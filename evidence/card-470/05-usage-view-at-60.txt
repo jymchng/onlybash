@@ -1,0 +1,44 @@
+● Hello from the stand-in. You said: Write the tests for the
+  login page
+
+✻ Brewed for 0s · 120 tokens · $1.00
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Context window
+  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  0% used
+  /compact frees it · /autocompact sets when it happens by
+    itself
+
+  Session
+  Estimated cost:         $1.0000
+  Total duration (API):   0s
+  Total duration (wall):  10s
+  Turns:                  1
+  Usage:                  120 tokens
+  Prompt cache:           not reported by this provider
+
+  This project, today
+    ~/shop
+    Total                          $4.00  480 tokens
+
+  By day
+    2026-12-28                     $4.00  480 tokens
+
+  By model
+    standin-1                      $4.00  480 tokens
+
+  Most expensive conversations
+    run: echo one                  $2.00  240 tokens
+    Fix the login page             $1.00  120 tokens
+    Write the tests for the login  $1.00  120 tokens
+
+  Estimated from token counts and the prices in effect at
+    the time.
+  Deleted conversations count.
+  Runs with --no-session-persistence do not.
+
+  d today · w 7 days · m 30 days · a all · p this
+  project/all projects · r reload · ←/→ to switch · esc to
+  close
+

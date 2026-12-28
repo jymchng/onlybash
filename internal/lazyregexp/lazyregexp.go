@@ -42,6 +42,8 @@ func (r *Regexp) FindStringSubmatch(s string) []string { return r.get().FindStri
 
 func (r *Regexp) FindString(s string) string { return r.get().FindString(s) }
 
+func (r *Regexp) FindStringIndex(s string) []int { return r.get().FindStringIndex(s) }
+
 func (r *Regexp) FindAllStringIndex(s string, n int) [][]int { return r.get().FindAllStringIndex(s, n) }
 
 func (r *Regexp) FindAllString(s string, n int) []string { return r.get().FindAllString(s, n) }

@@ -36,7 +36,7 @@ func luminance(t *testing.T, code string) float64 {
 }
 
 // Every colour of a theme has WCAG AA contrast (4.5 to 1) with what is behind
-// it. The ANSI themes are the terminal's own colours, which only the terminal
+// it, and AAA (7 to 1) in the themes with high contrast. The ANSI themes are the terminal's own colours, which only the terminal
 // knows; they must use nothing else.
 func TestThemeContrast(t *testing.T) {
 	t.Parallel()
@@ -57,12 +57,17 @@ func TestThemeContrast(t *testing.T) {
 		if strings.HasPrefix(th.name, "light") {
 			grounds, text = []string{"231"}, "16"
 		}
+		light, high := strings.HasPrefix(th.name, "light"), strings.HasSuffix(th.name, "-contrast")
 		check := func(name, fg, bg string) {
 			a, b := luminance(t, fg), luminance(t, bg)
 			ratio := (max(a, b) + 0.05) / (min(a, b) + 0.05)
 			t.Logf("%-17s %-14s %3s on %3s  %5.2f", th.name, name, fg, bg, ratio)
-			if ratio < 4.5 {
-				t.Errorf("%s: %s (%s on %s) has contrast %.2f, less than 4.5", th.name, name, fg, bg, ratio)
+			least := 4.5
+			if high && !(light && fg == "58") { // no darker yellow is a fixed colour
+				least = 7
+			}
+			if ratio < least {
+				t.Errorf("%s: %s (%s on %s) has contrast %.2f, less than %.1f", th.name, name, fg, bg, ratio, least)
 			}
 		}
 		for name, c := range tokens {
@@ -72,8 +77,14 @@ func TestThemeContrast(t *testing.T) {
 		}
 		for name, c := range agentColours {
 			colour := c[0]
-			if strings.HasPrefix(th.name, "light") {
+			if light {
 				colour = c[1]
+			}
+			if high {
+				colour = c[3]
+				if light {
+					colour = c[4]
+				}
 			}
 			for _, bg := range grounds {
 				check("agent "+name, colour, bg)
@@ -103,6 +114,24 @@ func TestColoursComeFromTheThemes(t *testing.T) {
 		}
 		if named.Match(b) {
 			t.Errorf("%s names a colour: use the theme's styles", f)
+		}
+	}
+}
+
+// The text field has a colour of its own for the text of an empty prompt.
+func TestPlaceholderContrast(t *testing.T) {
+	m := agentModel()
+	was := themeName()
+	defer SetTheme(was)
+	for _, th := range themes {
+		m.showTheme(th.name)
+		m.width, m.height = 100, 30
+		view := m.View()
+		if !strings.Contains(stripANSI(view), defaultPlaceholder) {
+			t.Fatalf("no text of an empty prompt:\n%s", view)
+		}
+		if strings.Contains(view, "38;5;240m") {
+			t.Errorf("%s: the text of an empty prompt is not in the theme's colour", th.name)
 		}
 	}
 }

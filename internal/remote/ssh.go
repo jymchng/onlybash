@@ -25,7 +25,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -658,10 +657,8 @@ func (r *Registry) Diagnose(ctx context.Context, name string) ([]Step, Check) {
 // IdleAfter is how long an SSH tunnel with no mirrored session stays open
 // unused (ONLYBASH_REMOTE_IDLE_MS, default 15 minutes).
 func IdleAfter() time.Duration {
-	if v := envvar.Get("ONLYBASH_REMOTE_IDLE_MS"); v != "" {
-		if ms, err := strconv.Atoi(v); err == nil && ms > 0 {
-			return time.Duration(ms) * time.Millisecond
-		}
+	if d, ok := envvar.Millis("ONLYBASH_REMOTE_IDLE_MS"); ok && d > 0 {
+		return d
 	}
 	return 15 * time.Minute
 }

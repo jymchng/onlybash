@@ -10,6 +10,9 @@ package runtime
 import (
 	"slices"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/model"
 )
 
 // UserMessage is one message typed while a turn ran.
@@ -25,6 +28,12 @@ type UserMessage struct {
 	NamedFiles   []string `json:"-"`
 	// NotTyped marks a message that the daemon or another agent wrote.
 	NotTyped bool `json:"-"`
+	// Shell marks a "!" command of the person with its output: an entry of its
+	// own, as when it is a turn.
+	Shell bool `json:"-"`
+	// Keep has a message that the turn never read stay in the conversation:
+	// its client is gone and cannot send it again.
+	Keep bool `json:"-"`
 }
 
 // inbox is one running turn's.
@@ -169,4 +178,14 @@ func userMessageText(msgs []UserMessage) string {
 	}
 	b.WriteString("\n\nTake it into account now: if it changes what you should do, adjust; otherwise answer it once the current step is done.")
 	return b.String()
+}
+
+// addShellOutput adds a "!" command that ended while the turn ran; more is
+// what a UserPromptSubmit hook has to say to it.
+func (e *EngineImpl) addShellOutput(cfg *Config, st *runState, text, more string) {
+	entry := TranscriptEntry{Role: model.RoleUser, Content: text + more, Timestamp: e.now(cfg)}
+	if more != "" {
+		entry.Shown = &core.Shown{Text: text}
+	}
+	st.tr.Append(entry)
 }

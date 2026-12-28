@@ -360,10 +360,13 @@ func (m *model) renderAgentPanel(width int) (string, []footerSpan) {
 }
 
 // agentColours are the colours an agent file may name, for dark themes, light
-// ones and those with the terminal's own colours.
-var agentColours = map[string][3]string{
-	"red": {"203", "160", "1"}, "blue": {"75", "25", "4"}, "green": {"42", "28", "2"}, "yellow": {"220", "94", "3"},
-	"purple": {"141", "91", "5"}, "orange": {"208", "130", "3"}, "pink": {"205", "126", "13"}, "cyan": {"44", "23", "6"},
+// ones, those with the terminal's own colours, and the dark and the light one
+// with high contrast.
+var agentColours = map[string][5]string{
+	"red": {"203", "160", "1", "210", "124"}, "blue": {"75", "25", "4", "117", "18"},
+	"green": {"42", "28", "2", "120", "22"}, "yellow": {"220", "94", "3", "226", "58"},
+	"purple": {"141", "91", "5", "183", "54"}, "orange": {"208", "130", "3", "215", "52"},
+	"pink": {"205", "126", "13", "219", "90"}, "cyan": {"44", "23", "6", "123", "23"},
 }
 
 // agentColour is the colour of name in the active theme, "" for none.
@@ -372,6 +375,10 @@ func agentColour(name string) string {
 	switch {
 	case strings.HasSuffix(theme, "-ansi"):
 		return c[2]
+	case theme == "dark-contrast":
+		return c[3]
+	case theme == "light-contrast":
+		return c[4]
 	case strings.HasPrefix(theme, "light"):
 		return c[1]
 	}
@@ -449,11 +456,14 @@ func (m *model) handleMouse(msg tea.MouseMsg) (*model, tea.Cmd) {
 	// The TUI owns the screen (alternate screen, mouse reporting), so the
 	// terminal's own scrollback cannot move the conversation: the wheel
 	// scrolls it here.
-	if msg.Action == tea.MouseActionPress && m.overlay == nil {
+	if msg.Action == tea.MouseActionPress {
 		if msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelDown {
 			if cmd, ok := m.wheelList(msg); ok {
 				return m, cmd
 			}
+		}
+		if m.overlay != nil && msg.Button != tea.MouseButtonLeft {
+			return m, nil
 		}
 		switch msg.Button {
 		case tea.MouseButtonWheelUp:

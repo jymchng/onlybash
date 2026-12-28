@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-467/runE/…
+
+! echo $APP_MODE $APP_LOCAL $DISABLE_TELEMETRY $HTTPS_PROXY
+  ⎿  mine project 1 http://127.0.0.1:9
+
+Thought for 0s
+
+● Hello from the stand-in. You said:
+  http://127.0.0.1:9</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Brewed for 0s · 120 tokens
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

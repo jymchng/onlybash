@@ -48,6 +48,8 @@ func (e *EngineImpl) skillCommandHook(ctx context.Context, cfg *Config, ws *Work
 	switch sk.Scope {
 	case skills.ScopeUser, skills.ScopeProject:
 		source += "Settings"
+	case skills.ScopeManaged:
+		source = "policySettings"
 	case skills.ScopeBundled:
 		source = "builtin"
 	}

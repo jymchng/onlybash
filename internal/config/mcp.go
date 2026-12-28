@@ -182,7 +182,7 @@ func SetMCPServer(scope mcp.Scope, projectDir, name string, cfg *mcp.ServerConfi
 	}
 	value := ""
 	if cfg != nil {
-		b, err := json.Marshal(cfg)
+		b, err := json.Marshal(cfg.Written())
 		if err != nil {
 			return err
 		}
@@ -198,6 +198,26 @@ func SetMCPServer(scope mcp.Scope, projectDir, name string, cfg *mcp.ServerConfi
 		return mcp.WriteProjectFile(projectDir, name, cfg)
 	}
 	return errs.Errorf("unknown scope %q (want user, project or local)", scope)
+}
+
+// MCPServerIn is the server called name as a scope has it, also when another
+// scope hides it.
+func MCPServerIn(scope mcp.Scope, projectDir, name string) (mcp.ServerConfig, bool) {
+	if scope == mcp.ScopeProject {
+		servers, _ := mcp.ReadProjectFile(projectDir)
+		c, ok := servers[name]
+		return c, ok
+	}
+	path := SettingsPath()
+	if scope == mcp.ScopeLocal {
+		_, path = projectSettingsPaths(projectDir)
+	}
+	layer, err := readLayer(path)
+	if err != nil {
+		return mcp.ServerConfig{}, false
+	}
+	c, ok := layer.MCPServers[name]
+	return c, ok
 }
 
 // SwitchMCP switches a server that is not a project's off or on in one project

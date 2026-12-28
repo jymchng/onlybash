@@ -174,7 +174,11 @@ func sessionGet(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "  lease      %s\n", formatTime(s.LeaseExpiry))
 	fmt.Fprintf(stdout, "  tokens     %d / %d\n", s.Resources.UsedTokens, s.Resources.MaxTokens)
-	fmt.Fprintf(stdout, "  spend      $%.4f / $%.2f\n", s.Resources.UsedCost, s.Resources.MaxCost)
+	spend := fmt.Sprintf("$%.4f", s.Resources.UsedCost)
+	if s.Resources.UsedCost == 0 && s.Resources.UsedTokens > 0 {
+		spend = "price unknown"
+	}
+	fmt.Fprintf(stdout, "  spend      %s / %s\n", spend, formatBudget(s.Resources.MaxCost))
 	return exitOK
 }
 

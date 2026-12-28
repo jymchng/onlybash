@@ -144,11 +144,16 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			turns = int(t)
 		}
 		obj := resultLine(subtype, res, sessionID, data)
+		usd, _ := obj["total_cost_usd"].(float64)
+		opts.spentUSD += usd
 		obj["num_turns"], obj["duration_ms"], obj["permission_denials"] = turns, durationMS, denied
 		reason, _ := data["reason"].(string)
 		switch {
 		case !isError:
 			obj["terminal_reason"] = "completed"
+			if data["deferred_tool_use"] != nil {
+				obj["terminal_reason"] = "tool_deferred"
+			}
 		case reason == "cancelled" || ctx.Err() != nil:
 			obj["terminal_reason"] = "aborted_streaming"
 			for _, c := range calls {

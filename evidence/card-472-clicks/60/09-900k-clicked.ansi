@@ -1,0 +1,36 @@
+  ed":false,"stderr":"","stdout":"package shapes\n\n// Area
+  is w
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: seq 40 > odd.txt; wc odd.txt [49m
+
+[38;5;205m● [39mBash[38;5;245m(seq 40 > odd.txt; wc odd.txt)[39m
+  [38;5;245m⎿ [39m [38;5;245m 40  40 111 odd.txt[39m
+[38;5;245mThought for 1s, ran 1 shell command[39m
+
+[38;5;205m● [39mDone. It said:
+  {"duration_ms":183,"exit_code":0,"ok":true,"output_truncat
+  ed":false,"stderr":"","stdout":" 40 40 111
+  odd.txt\n","timed_
+
+[38;5;245m✻ Pondered for 1s · 360 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mAuto-compact window[0m
+  [38;5;245mCurrent setting for standin-1: 400k tokens (default)[39m
+
+  Auto-compact summarises the conversation as its context
+  nears this size, so the next turn starts from the
+  summary instead of the full history.
+
+  The auto setting uses OnlyBash's default of 400k tokens
+  and is [1mrecommended[0m. You can override it below.
+
+  Window: [1m[38;5;75m900k tokens[0m
+  [38;5;245m───────────────────────────────────────────────────────[1m[39m▲[0m[38;5;245m─[39m
+  [38;5;245mauto[39m  [38;5;245m100k[39m  [38;5;245m200k[39m  [38;5;245m300k[39m  [38;5;245m400k[39m  [38;5;245m500k[39m  [38;5;245m600k[39m  [38;5;245m700k[39m  [38;5;245m800k[39m  [1m[38;5;75m900k
+[0m  [38;5;245m───[39m
+  [38;5;245m 1m [39m
+
+  [38;5;245m←/→ to adjust · enter to apply · esc to cancel[39m
+

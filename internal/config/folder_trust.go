@@ -196,6 +196,11 @@ func ProjectFolders(dir string) []string {
 	return folders
 }
 
+// InFolders reports whether dir is one of these folders, by whatever name.
+func InFolders(folders []string, dir string) bool {
+	return slices.ContainsFunc(folders, func(f string) bool { return samePath(f, dir) || pin.Resolved(f) == pin.Resolved(dir) })
+}
+
 func isHomeFolder(dir string) bool {
 	home, err := os.UserHomeDir()
 	return err == nil && filepath.IsAbs(home) && samePath(dir, home)
@@ -225,6 +230,7 @@ func (s *Settings) risky() map[string]any {
 	t := *s
 	t.RemoteHosts, t.Fabric, t.Sandbox, t.AgentDefinitions, t.AgentModels = nil, nil, nil, nil, nil
 	t.VimInsertModeRemaps, t.BudgetExceededCommand = nil, ""
+	t.FooterLinksRegexes, t.ExternalEditorContext, t.SpinnerTipsOverride = nil, nil, t.SpinnerTipsOverride.texts()
 	safe := t.narrowed()
 	safe.MCPServers, safe.AvailableModels, safe.SkillOverrides = nil, nil, nil
 	if autonomy(t.Mode) > 0 {

@@ -266,7 +266,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.Interrupted = exec.Interrupted
 	apiSrv.SetModelSwitchHooks(exec)
 	apiSrv.TaskActive = exec.active
-	apiSrv.FlushSpending = s.ledger.flush
+	apiSrv.FlushSpending, apiSrv.ProjectKey = s.ledger.flush, s.spendingProject
 	apiSrv.ActiveTasks = exec.Active
 	apiSrv.SetSessionCompactor(exec.CompactSession)
 	apiSrv.Subtask = exec.Subtask

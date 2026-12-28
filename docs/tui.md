@@ -152,13 +152,16 @@ Every click has a key that does the same.
 | a prompt in the `Ctrl+R` list | puts it into the prompt | `↑` `↓` `Enter` |
 | an option of a question, a row of a list (`/model`, `/resume`, `/permissions`, …) | chooses it. A box is marked or cleared, `Next` goes on, and the row for your own text waits for it | `↑` `↓` `Enter` |
 | a setting in `/config` | the next value, or the list it is chosen from | `Enter` |
+| a session in the [agent hub](#agents) | opens it; with a task typed the cursor only goes there, and with a reply or a new name typed nothing happens | `↑` `↓` `Enter` |
+| a step of the slider of `/effort` or `/autocompact`, or the line above it | goes to it; `Enter` saves | `←` `→` |
+| `Ultracode` beside the slider of `/effort` | switches it | `Tab` |
 | `↑ 3 more`, `↓ 3 more` in a list | goes to that end and chooses nothing | `↑` `↓` |
-| an underlined path in an answer | shows the file [beside the conversation](#a-file-beside-the-conversation) | `Ctrl+X` `F` |
+| an underlined path in an answer or a call | shows the file [beside the conversation](#a-file-beside-the-conversation) | `Ctrl+X` `F` |
 | a result that is cut (`… +7 lines`), its call, or what a `!` command wrote | opens it in place, and closes it again | [`Ctrl+O`](#transcript-view) shows everything |
 | `Ran 3 shell commands (ctrl+o to expand)`, a long error | opens it; a group closes with a click on its first row | `Ctrl+O` |
 
 The wheel over a list moves its cursor, and over the answer of `/btw` or the preview of `/resume` it
-scrolls that; elsewhere it scrolls the conversation.
+scrolls that, and over a slider it does nothing; elsewhere it scrolls the conversation.
 
 A click approves nothing by accident. A question that has just come up takes no click for
 0.7 seconds, like no key, and the second click of a double click chooses nothing. Nor does the
@@ -354,7 +357,7 @@ scanner, not a parser: in rare places, such as a regular expression with a quote
 is wrong, but never a character. `/diff` colours code by the end of the file's name. To turn it off, set
 [`syntaxHighlightingDisabled`](#screen-settings).
 
-**A path is a link** when it names a file of the project: it is underlined, and a click shows the
+**A path is a link** when it names a file of the project, in an answer and in the line of a call (`Read(src/main.go)`): it is underlined, and a click shows the
 file [beside the conversation](#a-file-beside-the-conversation).
 
 **`owner/repo#123` is a link** to that issue or pull request, on the host of the
@@ -547,8 +550,15 @@ working directory and with the user's own permissions — the user acting, not
 the agent — echoes it as `! <command>` with a `⎿` block of stdout and red
 stderr (30 lines, then `… +N lines`), then sends the command and its output
 to the model as the next turn in `<bash-input>` / `<bash-stdout>` /
-`<bash-stderr>` tags. `Esc` or `Ctrl+C` stops a running command. A line
-pasted as `!cmd` runs the same way.
+`<bash-stderr>` tags, at most 30,000 bytes of each. `Esc` or `Ctrl+C` stops a
+running command, and the model hears nothing of it. A line pasted as `!cmd` runs
+the same way.
+
+A command that ends while a turn runs (you sent a prompt meanwhile, or a
+background command woke the agent) joins that turn, which reads the output at its
+next tool boundary, like a prompt that you type during a turn. Output that comes
+too late for the turn starts the next one; after a turn that you stopped or that
+failed it waits for your next prompt.
 
 `Tab` completes what you typed from the earlier `!` lines of the project, newest
 first; `Tab` again shows an older one that begins the same way. When the last
@@ -560,9 +570,11 @@ Use forward slashes on Windows too.
 
 With `respondToBashCommands: false` in the settings a command starts no answer.
 Its output is shown, and the model reads it with your next prompt, so you can
-run several commands and ask about them together. Until that prompt it is only
-in this window: `/clear`, switching to another conversation or leaving OnlyBash
-drops it. When more than 400 KB wait, the output of the oldest commands is left
+run several commands and ask about them together. `/clear`, switching to another
+conversation or leaving OnlyBash puts what still waits into the conversation it
+belongs to: the model reads it there when you go on with that one. If that does
+not work, OnlyBash says so; output of a conversation in which nothing was said yet
+is gone when you leave OnlyBash. When more than 400 KB wait, the output of the oldest commands is left
 out, and the model is told so.
 
 **Assistant message.** A filled accent bullet `●` at column 0, message text
@@ -705,7 +717,7 @@ fallback, no box drawing).
 
 ### Themes
 
-`dark`, `light`, their `-daltonized` and `-ansi` forms, and:
+`dark`, `light`, their `-daltonized`, `-contrast` and `-ansi` forms, and:
 
 - `auto` takes `dark` or `light` as your terminal's background is. OnlyBash asks the terminal at the start, on `/theme auto` and
   whenever the window gets the focus. A terminal that does not answer counts as dark.
@@ -722,6 +734,55 @@ have a colour here: `claude`, `inactive`, `suggestion`, `permission` (goals and 
 `/theme` without a name opens the list: `↑`/`↓` show the marked theme at once, `Enter` keeps it, `Esc` goes back to the one before,
 and `Ctrl+T` switches the colours of code (`syntaxHighlightingDisabled`). In plain and [screen reader](#screen-reader-mode) mode it is a list to read.
 
+### Tips of your own
+
+```json
+{"spinnerTipsOverride": {
+  "label": "Acme tip",
+  "tips": [
+    "Run /review before you open a pull request",
+    {"id": "gateway", "text": "5xx errors? Look at the status page first", "cooldownSessions": 5, "priority": 2}
+  ],
+  "tipsFile": "~/acme/tips.json",
+  "excludeDefault": false
+}}
+```
+
+They take turns with the built-in tips, or stand alone with `excludeDefault: true`. The tip that was not shown for the
+longest time comes next, and of two alike the one with the higher `priority` (-10 to 10). After a tip with an `id` was
+shown, it stays away until OnlyBash was started `cooldownSessions` times more. `tipsFile` is an absolute path, or one from `~/`, of a JSON file
+of up to 256 KB with a list of such tips, or an object with a list `tips`. It is read at the start. A tip is one line of
+up to 500 characters; there are 200 at most, and an entry that is no tip is left out. When none can be used, the built-in
+ones stay.
+
+Tips of all settings files are shown. A project's file can only add plain texts, and they have the label `Tip`.
+
+### Links in the footer
+
+```json
+{"footerLinksRegexes": [
+  {"type": "regex", "pattern": "\\b(?<key>PROJ-\\d+)\\b", "url": "https://issues.example.com/browse/{key}", "label": "{key}"}
+]}
+```
+
+When `PROJ-12` appears in an answer or in the lines that the screen shows of a tool's result, a link `PROJ-12` stands under
+the footer: the five newest, as far as they fit. `{key}` stands for the group of that name; without a `label` the text that
+matched is shown. In tmux, and in a terminal that is not known to show links, the address is written behind the name
+(`FORCE_HYPERLINK=1` makes a link of it all the same).
+
+The patterns are [Go's](https://pkg.go.dev/regexp/syntax): no lookahead and no backreference, and none can make the screen
+hang. An entry that cannot be used is named at the start. The text can come from a file or a web page that others wrote, so
+it is escaped and only fills its place in the address: it cannot lead to another host or up with `..`. The address must
+begin with `https://` or `http://`.
+
+### Compaction while you are away
+
+With the one-hour prompt cache (`promptCacheTTL: "1h"`), a conversation of 200,000 tokens or more that you leave alone is
+compacted about 54 minutes after the last answer. The provider still has it in its cache then, so the summary costs little,
+and your next message sends the summary instead of the whole conversation. A line in the conversation says so. This needs
+automatic compaction, and OnlyBash open and the computer awake until then; a question, an open menu or a queued message puts it off.
+`idleCompaction: false` turns it off, and `ONLYBASH_IDLE_COMPACT_MIN_TOKENS` is another size, from 100000.
+
 ### Screen settings
 
 These have Claude Code's names and may stand in any settings file. They count from the next start.
@@ -730,6 +791,10 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | --- | --- |
 | `spinnerVerbs` | `{"mode": "append", "verbs": ["Pondering"]}`: words for the working line, beside the built-in ones or, with `replace`, instead of them |
 | `spinnerTipsEnabled` | `false`: no tips under the working line; notices such as a wait for a rate limit stay |
+| `spinnerTipsOverride` | [tips of your own](#tips-of-your-own) under the working line |
+| `footerLinksRegexes` | [links in the footer](#links-in-the-footer) for IDs such as `PROJ-12`; your own and the managed settings only |
+| `externalEditorContext` | `true`: `Ctrl+G` opens the editor with the agent's last answer above your prompt, as lines that begin with `#`, at most its last 50. Only what is below the marker line becomes your prompt. Your own and the managed settings only |
+| `idleCompaction` | `false`: a long conversation that you leave alone is not [compacted while idle](#compaction-while-you-are-away); a project's file can only turn it off |
 | `showTurnDuration` | `false`: no line with the time, tokens and cost after an answer |
 | `timeFormat` | times in the [transcript view](#transcript-view) and of the next [reminder](#repeating-a-prompt): `12-hour`, `24-hour`, `24-hour-utc` or a strftime pattern such as `%Y-%m-%d %H:%M`; without it, 24 hours |
 | `timeZone` | the zone of those times, such as `Europe/Dublin` |
@@ -1044,8 +1109,11 @@ Enter instead.
 
 When you are in another window, your terminal tells you once that OnlyBash
 finished, stopped with an error, or needs an answer (a permission prompt, a
-question or a plan). The text names the project folder and nothing of the
-conversation. A goal or goal-max counts as finished when all of it is done or
+question or a plan). The text names the project folder and the conversation, and
+begins the answer or the question: `OnlyBash finished in web · Fix the login: All
+tests pass now.` Notifications may show on a locked screen:
+`"showNotificationPreviews": false`, or "Show previews in local notifications" off
+in `/config`, leaves only `OnlyBash finished in web`. A goal or goal-max counts as finished when all of it is done or
 paused, not after each turn.
 
 `preferredNotifChannel` in `settings.json` says how:
@@ -1064,7 +1132,40 @@ needs `set -g focus-events on`) counts as left after 30 seconds without a key.
 set. `terminal_bell` needs no setting there: tmux marks the window. GNU screen
 only knows the bell.
 
-A setting changed while the client runs counts from its next start.
+A change of `preferredNotifChannel` while the client runs counts from its next start.
+
+**Another terminal, a sound, a message elsewhere.** `Notification` hooks run
+[when OnlyBash waits for you](configuration.md#hooks), whatever the terminal and
+`preferredNotifChannel`. OnlyBash starts no program for a notification by itself. In
+`~/.onlybash/settings.json` (then `onlybash hooks approve --user`):
+
+```json
+{ "hooks": { "Notification": [ { "hooks": [
+  { "type": "command", "command": "jq -r .message | xargs -0 notify-send OnlyBash" },
+  { "type": "http", "url": "https://hooks.example.com/onlybash", "timeout": 10 }
+] } ] } }
+```
+
+| For | Hook |
+| --- | --- |
+| Linux desktop | the command above |
+| the Mac | `"command": "osascript -e 'display notification \"OnlyBash waits for you\" with title \"OnlyBash\"'"` |
+| a server of yours | `"type": "http"`, as above: it gets the hook's JSON as a POST, with `session_id`, `cwd`, `notification_type` and `message` |
+| Slack, or another service with JSON of its own | `"command": "jq '{text: .message}' \| curl -sS -m 10 -H 'Content-Type: application/json' -d @- https://hooks.example.com/…"` |
+
+A `matcher` chooses the kind, such as `idle_prompt` (60 seconds after the work ended)
+or `permission_prompt`. What fails there stops nothing;
+the daemon's log (`onlybash logs`) says why. A project's hooks run
+only after you approved them, so a repository cannot send your notifications to a
+server of its own.
+
+**Terminals with a status display.** A terminal that knows the
+[Program Status Protocol](https://control-codes.page/proposals/osc-7501/) (OSC 7501)
+is told whether the session works, waits for a permission or an answer, is done,
+failed or is idle, and nothing of the conversation. The title then has no sign.
+OnlyBash asks the terminal at the start; there is nothing to turn on. In tmux it is
+tmux that would have to know it. `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1` turns it off with
+the title.
 
 ## Accessibility
 
@@ -1072,7 +1173,7 @@ A setting changed while the client runs counts from its next start.
 | --- | --- |
 | a screen reader | `onlybash --ax-screen-reader`, or for good `"axScreenReader": true` in `~/.onlybash/settings.json` |
 | reduced motion | `"prefersReducedMotion": true` in any settings file: the sign of the working line stands still, its tip does not change, and its time counts once a second. Without the setting OnlyBash follows the system, asked once at the start: GNOME's "Reduce Animation" and the Mac's "Reduce motion". `"prefersReducedMotion": false`, or "Reduce motion" off in `/config`, brings the animations back |
-| another choice of colours | `/theme`: the two `-daltonized` themes tell states apart by blue and orange, the two `-ansi` themes use your terminal's own 16 colours |
+| another choice of colours | `/theme`: the two `-daltonized` themes tell states apart by blue and orange, the two `-ansi` themes use your terminal's own 16 colours, and `dark-contrast` and `light-contrast` have a high contrast |
 | no colours | `NO_COLOR=1` |
 | only a keyboard | nothing: each sheet says its keys, and what can be clicked has a key (`←` the agents, `↓` then Enter one agent) |
 
@@ -1080,7 +1181,8 @@ These are Claude Code's names, and they mean the same.
 
 **Contrast.** Every colour of the dark and light themes has a contrast of at
 least 4.5 to 1 (WCAG AA) with what is behind it: black and dark grey (`#1c1c1c`),
-or white. `TestThemeContrast` measures it. The colours of the `-ansi` themes are
+or white. In `dark-contrast` and `light-contrast`, which Claude Code does not have, it is at least 7 to 1
+(AAA), dim text too, but for the yellow of the light one, with 6.7. `TestThemeContrast` measures it. The colours of the `-ansi` themes are
 your terminal's, so only it can say.
 
 ### Screen reader mode
@@ -1393,7 +1495,7 @@ others are described [at the top](#starting-a-conversation).
 | `/status` | The **Settings** sheet (`Settings  Status  Config  Usage  Stats`, `←/→` to switch, esc to close) on Status: version, session id and kind, cwd, server, control socket (the session's `uds:` address other agents reach it at: `onlybash msg`, Codex, Claude Code; `unavailable: <why>` when the daemon could not open it, `(opens with the session)` before the first message, `none` on a server without sockets), agent, model, effort and where it comes from, mode, MCP servers (`2 connected, 1 failed · /mcp`), skills, setting sources, how often the server sends a failed model request again, the fallback models, the budget of conversations, goal, and instruction files that are large, cut or left out. When a session is on screen (opened from the agents hub, or `onlybash agents`), the id, agent, directory and goal are that session's, and the kind reads `background job · attached`. |
 | `/config` | The Settings sheet on Config: a row for each setting that people change, saved in `~/.onlybash/settings.json`. Type to search; Enter changes a row, opens the command that chooses (`/model`, `/output-style`), or puts `/config key=` into the prompt; `←/→` steps through a row with `‹ ›`. A row says when another file or a variable counts more. What your organization set cannot be changed. |
 | `/config key=value …` | Save one or more settings in `~/.onlybash/settings.json`, as `onlybash config set` does: `/config theme=dark compactKeepTokens=5`, `/config permissions.defaultMode=plan`; `key=` removes one. The answer says from when it counts, and names a file that counts more. An unknown key or value is not saved, nor is a secret (`apiKey`, a token): use `onlybash auth`. `/config --help` lists the keys. Also `/settings`. |
-| `/usage` (`/cost`) | The Settings sheet on Usage: a context-window bar, then the session's estimated cost, API and wall durations, turns and tokens, then what all conversations spent per day, project and model (`d` today, `w` 7 days, `m` 30 days, `a` all by month, `r` reload; [details](configuration.md#what-was-spent)). Stats lists the session's tool calls by tool. |
+| `/usage` (`/cost`) | The Settings sheet on Usage: a context-window bar, then the session's estimated cost, API and wall durations, turns and tokens, then what all conversations spent per day, project and model, and the ten that cost most (`d` today, `w` 7 days, `m` 30 days, `a` all by month, `p` this project alone or all, `r` reload; [details](configuration.md#what-was-spent)). Stats lists the session's tool calls by tool. |
 | `/hooks` | The **Hooks** panel: settings files with hooks and their state (`✔` approved, `⚠` needs approval, `✘` cannot be checked, `◯` denied or off). Enter shows one file in full: event, matcher, whole command, pinned scripts, what changed since the last decision, with Approve, Deny and Back (selected first). Approve works once every line was on screen, and approves what is shown. Against another machine the panel only reads. |
 | `/mcp` | The **MCP servers** panel: servers grouped as Local / Project (`.mcp.json`) / User, `✔ name  N tools`, `⚠ needs approval`, `✘ failed`; Enter opens a server's page (Status, Scope, Config, Command or URL, Capabilities, Error) with View tools, Approve / Deny / Disable in this project, Reconnect, Back. `/mcp approve\|deny NAME` still works. |
 | `/code-review`, `/review`, `/security-review` | Review a change and report the findings; see [skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review). A line `✻ Reviewing <what> · N files` says what is looked at; `⚠ The diff is too large…` names the files left out of the prompt. As with every command, the first Enter in the menu fills the name in and the second runs it. |
@@ -1407,7 +1509,7 @@ others are described [at the top](#starting-a-conversation).
 | `/workflows` | The [workflows](workflows.md) that ran or run in this session. Enter opens a run, a phase, an agent; ← goes back; `x` stops the run or the agent. |
 | `/tasks` (`/bashes`) | The Background dialog's list: this session's background work, reminders, goal and copies. See [`/tasks`](#tasks). |
 | `/stats` | The Settings sheet on Stats: the session's tool calls by tool. |
-| `/cd <path>` | Go on with this conversation in another folder. While you type the path, the folders that match are listed: `Tab` takes the marked one, `Enter` goes to what is typed. If you have not trusted it, you are asked as at a start there, and a no stays where you are. Then the settings, permission rules, hooks, MCP servers, instructions, skills and agents of the new folder apply, and no longer those of the old one, its deny rules included. The permission mode, the flags you started with, `--add-dir` and `/add-dir` folders and prompts that wait stay; what you allowed "for this session" ends, and so does bypass mode where the new settings disable it. Environment variables from the old folder's settings stay unless the new ones set them. During a turn it waits for the end. From its first message there, `--resume` in the new folder lists the conversation. [`Cd(…)` rules](configuration.md#where-cd-may-go) limit where it may go. |
+| `/cd <path>` | Go on with this conversation in another folder. While you type the path, the folders that match are listed: `Tab` takes the marked one, `Enter` goes to what is typed. If you have not trusted it, you are asked as at a start there, and a no stays where you are. Then the settings, permission rules, hooks, MCP servers, instructions, skills and agents of the new folder apply, and no longer those of the old one, its deny rules included. The permission mode, the flags you started with, `--add-dir` and `/add-dir` folders and prompts that wait stay; what you allowed "for this session" ends, and so does bypass mode where the new settings disable it. Environment variables that the old folder's settings set get back their values of your shell. During a turn it waits for the end. From its first message there, `--resume` in the new folder lists the conversation. [`Cd(…)` rules](configuration.md#where-cd-may-go) limit where it may go. |
 | `/sandbox [auto-allow\|regular\|off]` | Choose whether this project's commands run in the [command sandbox](configuration.md#command-sandbox). It cannot loosen what the settings ask for, and says so. |
 | `/debug [what is wrong]` | Turn on the debug log for this session (`~/.onlybash/debug/`), unless `--debug` did, and give the model the end of it and this session's lines of the daemon's log, with keys, tokens and headers hidden. It says what the likely cause is. The log begins with the command: when the problem comes again, `/debug` shows more. |
 | `/loop [interval] [prompt]` | Repeat a prompt in this conversation while it is open. See [Repeating a prompt](#repeating-a-prompt). |
@@ -1502,7 +1604,7 @@ keeps the keys.
 
 ### A file beside the conversation
 
-In a window of at least 110 columns a path in an answer is underlined when it names a file of the
+In a window of at least 110 columns a path in an answer or in a call is underlined when it names a file of the
 project, and a click shows that file at the right, where [`/diff`](#the-changes-diff) is else.
 `internal/tui/app.go:120`, `app.go:120-140` and `app.go#L120` open it at that line, which has a `❯`.
 
@@ -1520,7 +1622,7 @@ A question that comes up while the file has these keys waits: `Esc`, or a click 
 * It is read when you click, up to 2 MB, and shown by OnlyBash itself: no other program is started, and
   the terminal gets no address to open. Control and invisible characters are written out, `\u001b`.
 * Not in [plain or screen reader mode](#screen-reader-mode), nor when clicks are turned off. In a block
-  of code nothing is a link.
+  of code and in the output of a command nothing is a link, nor is a path that the end of the call's line cuts.
 
 ### Starting a new conversation
 
@@ -1557,7 +1659,8 @@ loaded on screen: prompts, answers, and each tool call with its result, in
 order. A name ending in `.md` gives Markdown, any other plain text; a name
 without an extension gets `.txt`. Relative names start in the current folder,
 and `~` and quoted names work. A stopped turn ends with
-`Interrupted`. A file that is already there is kept.
+`Interrupted`. A notice stands before an answer that broke off, and before one of
+another model, as in the conversation. A file that is already there is kept.
 `/export` alone offers the clipboard or a file, and there asks before it
 replaces one. From a shell, `onlybash session export ID|NAME [FILE]` does the
 same for any stored session, with `--force` to replace a file.
@@ -1591,12 +1694,12 @@ Measured in tmux with Claude Code 2.1.346:
   `see status.claude.com`. `-p` says it on stderr. `onlybash run`
   prints the same as `↻ <reason> · retrying in 8s · attempt 3/10` on stderr.
 * A provider that sends nothing for 20 s (`model.waiting`) is said in the same
-  place: `⎿  Waiting for the provider · will retry in 4m 40s · check your network`.
+  place: `⎿  Waiting for the provider · will retry in 9m 40s · check your network`.
   After the last try it says `will give up in`, with a fallback model `will ask another model in`. For a provider on this computer the
   end is `the model may still be loading`. In a narrow window the end has a row of
   its own. It goes when a part of the answer comes; a keep-alive signal starts the
-  time anew and leaves it there. The time is `API_TIMEOUT_MS` (5 minutes), or
-  30 s while there is no connection yet. `onlybash run` prints it on stderr, `-p` does not.
+  time anew and leaves it there. The time is 10 minutes until the answer begins and
+  5 minutes once it has begun (`API_TIMEOUT_MS` sets both), or 30 s while there is no connection yet. `onlybash run` prints it on stderr, `-p` does not.
 * When another model takes over (`model.fallback`), the wait goes away and a
   line says so: `⚠ Switched to B because A is not available. …`. It is there
   again when the conversation is opened later.

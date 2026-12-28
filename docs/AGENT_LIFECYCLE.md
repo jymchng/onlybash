@@ -124,11 +124,11 @@ it, and agents described in files, is in [agents.md](agents.md).
    `{"status": "dispatched"}` at once; the answer, or the error of a child that
    failed, reaches the parent as a `<task-notification>` before its next model call,
    or starts a turn when the parent is idle.
-5. **Depth cap.** Four levels (`ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH` sets another
+5. **Depth cap.** Three levels (`ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH` sets another
    number) bound recursive spawning. Depth is
    carried on the per-run `delegator` and is immutable, so the cap survives the
    goroutine boundary each child run crosses; a delegator already at the cap
-   refuses with `delegation depth limit (4) exceeded` before it starts anything.
+   refuses with `delegation depth limit (3) exceeded` before it starts anything.
    **At once.** The `task` tool takes a place for each subagent of a conversation, nested ones
    included, and refuses the call when all are taken: 64, or 32 with 4 GB of memory or less
    (`ONLYBASH_MAX_CONCURRENT_SUBAGENTS`). Agents of workflows and teammates take none.

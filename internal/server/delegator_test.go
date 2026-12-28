@@ -375,6 +375,9 @@ func TestDelegatorChildFailureIsSurfaced(t *testing.T) {
 // depths and ParentTaskID links form a real nesting. Three levels complete; a
 // delegator at the cap (and beyond it) refuses before any resolution or spawn.
 func TestDelegatorDepthChainAndCap(t *testing.T) {
+	if maxDelegationDepth != 3 {
+		t.Fatalf("%d levels, Claude Code allows 3", maxDelegationDepth)
+	}
 	srv, exec := executorHarness(t, []model.FakeTurn{
 		{Text: "chain done"}, {Text: "chain done"}, {Text: "chain done"},
 	})
