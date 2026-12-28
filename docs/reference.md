@@ -326,7 +326,7 @@ there: `onlybash -c -p "/compact keep the names"`.
 | `/keybindings` | Create `~/.onlybash/keybindings.json` if missing, reload it and list the bindings and actions |
 | `/statusline [what to show\|command\|delete]` | Have the agent write a status line, or set, show or remove its command (setting `statusLine`) |
 | `/focus` | Show only the last prompt, one line for the tool calls and the answer, or everything again; kept for the next conversation ([The focus view](tui.md#the-focus-view)) |
-| `/theme [name]` | List the colour themes or switch (dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi, auto, custom:NAME); saved as `theme` in user settings |
+| `/theme [name]` | List the colour themes or switch (dark, light, dark-daltonized, light-daltonized, dark-contrast, light-contrast, dark-ansi, light-ansi, auto, custom:NAME); saved as `theme` in user settings |
 | `/rewind [n]` (`/checkpoint`, `/undo`) | Choose a prompt from a list with the files its turn changed, or open the menu for prompt n: restore files, conversation or both, summarize from it or up to it |
 | `/rewind n conversation` | Drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
 | `/rewind n files`, `/rewind n both` | Put the files back that the turns since prompt n changed, or the conversation too; shows what it would do first |

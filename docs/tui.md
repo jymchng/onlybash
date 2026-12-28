@@ -152,13 +152,16 @@ Every click has a key that does the same.
 | a prompt in the `Ctrl+R` list | puts it into the prompt | `↑` `↓` `Enter` |
 | an option of a question, a row of a list (`/model`, `/resume`, `/permissions`, …) | chooses it. A box is marked or cleared, `Next` goes on, and the row for your own text waits for it | `↑` `↓` `Enter` |
 | a setting in `/config` | the next value, or the list it is chosen from | `Enter` |
+| a session in the [agent hub](#agents) | opens it; with a task typed the cursor only goes there, and with a reply or a new name typed nothing happens | `↑` `↓` `Enter` |
+| a step of the slider of `/effort` or `/autocompact`, or the line above it | goes to it; `Enter` saves | `←` `→` |
+| `Ultracode` beside the slider of `/effort` | switches it | `Tab` |
 | `↑ 3 more`, `↓ 3 more` in a list | goes to that end and chooses nothing | `↑` `↓` |
-| an underlined path in an answer | shows the file [beside the conversation](#a-file-beside-the-conversation) | `Ctrl+X` `F` |
+| an underlined path in an answer or a call | shows the file [beside the conversation](#a-file-beside-the-conversation) | `Ctrl+X` `F` |
 | a result that is cut (`… +7 lines`), its call, or what a `!` command wrote | opens it in place, and closes it again | [`Ctrl+O`](#transcript-view) shows everything |
 | `Ran 3 shell commands (ctrl+o to expand)`, a long error | opens it; a group closes with a click on its first row | `Ctrl+O` |
 
 The wheel over a list moves its cursor, and over the answer of `/btw` or the preview of `/resume` it
-scrolls that; elsewhere it scrolls the conversation.
+scrolls that, and over a slider it does nothing; elsewhere it scrolls the conversation.
 
 A click approves nothing by accident. A question that has just come up takes no click for
 0.7 seconds, like no key, and the second click of a double click chooses nothing. Nor does the
@@ -354,7 +357,7 @@ scanner, not a parser: in rare places, such as a regular expression with a quote
 is wrong, but never a character. `/diff` colours code by the end of the file's name. To turn it off, set
 [`syntaxHighlightingDisabled`](#screen-settings).
 
-**A path is a link** when it names a file of the project: it is underlined, and a click shows the
+**A path is a link** when it names a file of the project, in an answer and in the line of a call (`Read(src/main.go)`): it is underlined, and a click shows the
 file [beside the conversation](#a-file-beside-the-conversation).
 
 **`owner/repo#123` is a link** to that issue or pull request, on the host of the
@@ -714,7 +717,7 @@ fallback, no box drawing).
 
 ### Themes
 
-`dark`, `light`, their `-daltonized` and `-ansi` forms, and:
+`dark`, `light`, their `-daltonized`, `-contrast` and `-ansi` forms, and:
 
 - `auto` takes `dark` or `light` as your terminal's background is. OnlyBash asks the terminal at the start, on `/theme auto` and
   whenever the window gets the focus. A terminal that does not answer counts as dark.
@@ -1170,7 +1173,7 @@ the title.
 | --- | --- |
 | a screen reader | `onlybash --ax-screen-reader`, or for good `"axScreenReader": true` in `~/.onlybash/settings.json` |
 | reduced motion | `"prefersReducedMotion": true` in any settings file: the sign of the working line stands still, its tip does not change, and its time counts once a second. Without the setting OnlyBash follows the system, asked once at the start: GNOME's "Reduce Animation" and the Mac's "Reduce motion". `"prefersReducedMotion": false`, or "Reduce motion" off in `/config`, brings the animations back |
-| another choice of colours | `/theme`: the two `-daltonized` themes tell states apart by blue and orange, the two `-ansi` themes use your terminal's own 16 colours |
+| another choice of colours | `/theme`: the two `-daltonized` themes tell states apart by blue and orange, the two `-ansi` themes use your terminal's own 16 colours, and `dark-contrast` and `light-contrast` have a high contrast |
 | no colours | `NO_COLOR=1` |
 | only a keyboard | nothing: each sheet says its keys, and what can be clicked has a key (`←` the agents, `↓` then Enter one agent) |
 
@@ -1178,7 +1181,8 @@ These are Claude Code's names, and they mean the same.
 
 **Contrast.** Every colour of the dark and light themes has a contrast of at
 least 4.5 to 1 (WCAG AA) with what is behind it: black and dark grey (`#1c1c1c`),
-or white. `TestThemeContrast` measures it. The colours of the `-ansi` themes are
+or white. In `dark-contrast` and `light-contrast`, which Claude Code does not have, it is at least 7 to 1
+(AAA), dim text too, but for the yellow of the light one, with 6.7. `TestThemeContrast` measures it. The colours of the `-ansi` themes are
 your terminal's, so only it can say.
 
 ### Screen reader mode
@@ -1600,7 +1604,7 @@ keeps the keys.
 
 ### A file beside the conversation
 
-In a window of at least 110 columns a path in an answer is underlined when it names a file of the
+In a window of at least 110 columns a path in an answer or in a call is underlined when it names a file of the
 project, and a click shows that file at the right, where [`/diff`](#the-changes-diff) is else.
 `internal/tui/app.go:120`, `app.go:120-140` and `app.go#L120` open it at that line, which has a `❯`.
 
@@ -1618,7 +1622,7 @@ A question that comes up while the file has these keys waits: `Esc`, or a click 
 * It is read when you click, up to 2 MB, and shown by OnlyBash itself: no other program is started, and
   the terminal gets no address to open. Control and invisible characters are written out, `\u001b`.
 * Not in [plain or screen reader mode](#screen-reader-mode), nor when clicks are turned off. In a block
-  of code nothing is a link.
+  of code and in the output of a command nothing is a link, nor is a path that the end of the call's line cuts.
 
 ### Starting a new conversation
 

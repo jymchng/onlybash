@@ -1,0 +1,36 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash[0m [38;5;245mv0.1.0-dev[39m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mNew sessions: standin-…[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m1 awaiting input[39m
+
+  [38;5;245mYour session moved to the background · enter/→ to open · …
+
+[39m  [1mNeeds input[0m
+  [38;5;214m✻[39m [1mtalk about circles[0m  [38;5;245mtalk about circles[39m                [38;5;245m0s
+
+[39m  [1mCompleted[0m
+[38;5;75m❯[39m [38;5;42m✔[39m [1m[38;5;75mrun: cat internal/shapes/area.go | head -3[0m  [38;5;245mrun: seq…[39m [38;5;245m2s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+[38;5;75m❯ [39ma new task[7m [0m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  enter to create · esc twice to clear · ctrl+f to find
+

@@ -52,7 +52,7 @@ var toolGroupMarkerRE = lazyregexp.New("\x00tools:([^\x00]*)\x00")
 // startToolRow adds a call's header to the transcript, folding it into the
 // run of calls just before it.
 func (m *model) startToolRow(callID, name, command, preview string) {
-	act := &toolGroupAct{name: name, command: command, preview: preview, head: clipLine(RenderTool(&m.opts, name, preview))}
+	act := &toolGroupAct{name: name, command: command, preview: preview, head: clipLine(linkedCall(&m.opts, name, preview))}
 	if m.toolActsByCall == nil {
 		m.toolActsByCall = map[string]*toolGroupAct{}
 	}
@@ -156,7 +156,7 @@ func (m *model) renderToolGroup(g *toolGroup) string {
 	if last.preview != "" {
 		call += "(" + previewOneLine(last.preview) + ")"
 	}
-	return head + clipLine("  "+st.dim.Render("⎿  "+truncate(call, previewCells))) + "\n"
+	return head + clipLine("  "+dimPaths(st, "⎿  "+truncate(call, previewCells))) + "\n"
 }
 
 // capitalize upper-cases the first letter ("ran 3 …" → "Ran 3 …").

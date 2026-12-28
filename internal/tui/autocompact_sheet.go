@@ -182,11 +182,12 @@ func (m *model) renderAutocompactSheet(width int) string {
 			if len(labels) > 0 && 2+cells+len(l) > width {
 				break
 			}
+			hit := st.hit(hitMove, i, i == s.sel)
 			if i == s.sel {
 				markAt = cells + 1
-				labels = append(labels, pick.Render(l))
+				labels = append(labels, hit+pick.Render(l))
 			} else {
-				labels = append(labels, st.dim.Render(l))
+				labels = append(labels, hit+st.dim.Render(l))
 			}
 			cells += len(l) + 2
 		}

@@ -3166,7 +3166,8 @@ func (m *model) layout() (string, []footerSpan) {
 					m.input.Placeholder = ""
 				}
 			}
-			input := &m.input // the model is View's own copy
+			input := &m.input                                // the model is View's own copy
+			input.PlaceholderStyle = m.styles.dim.lipgloss() // textinput's own is too dark
 			if text := m.shownSuggestion(); text != "" {
 				if input.Placeholder = text; input.Width > 0 {
 					input.Placeholder = fitWidth(text, input.Width)

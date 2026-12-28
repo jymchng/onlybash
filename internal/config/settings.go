@@ -185,7 +185,8 @@ type Settings struct {
 	MaxEffortLevel string                  `json:"maxEffortLevel,omitempty"`
 	ModelSettings  map[string]ModelSetting `json:"modelSettings,omitempty"`
 	// Theme is the TUI's colour theme (/theme): dark, light,
-	// dark-daltonized, light-daltonized, dark-ansi or light-ansi.
+	// dark-daltonized, light-daltonized, dark-contrast, light-contrast,
+	// dark-ansi or light-ansi.
 	Theme string `json:"theme,omitempty"`
 	// StatusLine runs a command whose first output line shows under the
 	// TUI's footer, as Claude Code's statusLine does (/statusline).
