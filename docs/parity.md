@@ -191,7 +191,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `auto-mode` | missing | the settings are in `onlybash config` |
 | `daemon` | same | also `onlybash status` and `restart` |
 | `doctor` | partly | see `/doctor` |
-| `gateway`, `remote-control`, `self-hosted-…`, `ultrareview` | not for OnlyBash | Anthropic's services |
+| `gateway`, `remote-control`, `self-hosted-…`, `ultrareview` | not for OnlyBash | Anthropic's services. To read and answer from a phone without one: [`onlybash web`](web.md) |
 | `import` | same | see `/import` |
 | `install` | missing | `update`, or the install script |
 | `mcp add`, `add-json`, `get`, `list`, `remove`, `login`, `logout` | same | also `approve` |

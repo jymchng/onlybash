@@ -420,9 +420,9 @@ func (e *EngineImpl) askBlocked(ctx context.Context, cfg *Config, class permClas
 		Header:   "Blocked by auto mode",
 		Question: blockedText(class, a) + "\n\n" + reason + " Do you want to allow it?",
 		Options: []core.QuestionOption{
-			{Label: autoYes},
+			{Label: autoYes, Scope: core.ScopeOnce},
 			{Label: autoAlways},
-			{Label: "No, and tell OnlyBash what to do differently (esc)"},
+			{Label: "No, and tell OnlyBash what to do differently (esc)", Scope: core.ScopeNo},
 		},
 	}
 	if limited {

@@ -89,7 +89,7 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
 ```
 
 * The daemon serves all your conversations, so a key that belongs to it cannot
-  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `budgetExceededCommand`,
+  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `budgetExceededCommand`, `disableWebUI`,
   `enableHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars`, `enabledPlugins`, `pluginConfigs`,
   `extraKnownMarketplaces`, `goalFlow`, `remoteHosts`, `fabric`, `acceptRemoteSpawn`,
   `executor`, `sandboxImage`, and where the daemon runs, stores and logs. Such a
@@ -342,6 +342,7 @@ onlybash trust --revoke             # forget the answer
   "workflowKeywordTriggerEnabled": true, // false: the word ultracode in a prompt is only a word
   "workflowSizeGuideline": "small", // aim for fewer than 5 agents a workflow; medium: 10, large: 50, unrestricted
   "disableWorkflows": false, // true: no workflow scripts (docs/workflows.md); a project may only set true
+  "disableWebUI": false, // true: no browser UI, onlybash web (docs/web.md); user and managed settings only
   "disableSkillShellExecution": false, // true: no command in a skill runs (docs/skills-and-mcp.md); a project may only set true
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
   "pluginConfigs": { "fmt@team": { "options": { "width": 100 } } }, // values plugins ask for; yours and the managed ones only (docs/plugins.md)

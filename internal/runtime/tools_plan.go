@@ -99,8 +99,8 @@ func (e *EngineImpl) exitPlanModeTool(cfg *Config) tool {
 				Question: "Here is OnlyBash's plan:\n\n" + strings.TrimSpace(args.Plan) + "\n\nWould you like to proceed?",
 				Options: []core.QuestionOption{
 					{Label: yes, Description: does},
-					{Label: planManual, Description: "Leave plan mode; each edit asks first"},
-					{Label: planKeep, Description: "Stay in plan mode"},
+					{Label: planManual, Description: "Leave plan mode; each edit asks first", Scope: core.ScopeOnce},
+					{Label: planKeep, Description: "Stay in plan mode", Scope: core.ScopeNo},
 				},
 			}
 			answers, err := cfg.Ask(ctx, []core.Question{q})

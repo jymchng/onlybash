@@ -703,7 +703,8 @@ question.answered  {"approval_id":"apr_…","answers":{"Which library?":"React"}
 
 `POST /v1/approvals/{id}/answer` answers every question (an answer may be an
 option's label, several labels joined with ", ", or the user's own words);
-a missing answer is `400`, an approval already decided `409`. With `"by": "timeout"`
+a missing answer is `400`, an approval already decided `409`: of several clients that
+answer at the same time, one is taken. The same holds for a decision. With `"by": "timeout"`
 a client answers for a person who is away: answers may then be missing, and the model
 reads that the user did not answer in time. Declining is the
 `denied` decision. The model reads `User has answered your questions:
@@ -721,6 +722,11 @@ which is then the one approved or commented on, and, with the first option, `cle
 `{"answers":{…},"plan":"1. …","clear_context":true}`. `clear_context` ends the turn: the client
 starts a new session with the plan as its prompt. Both are `400` with other questions.
 `question.answered` has them as `answers[" plan"]` and `answers[" clear"]`.
+
+An option has `"scope"` when the runtime knows how far it goes: `"once"` allows this one
+action, `"no"` refuses it. Without it the choice lasts longer ("don't ask again", another
+mode), needs the person's computer (opening a link), or its reach is not known; the
+[browser UI](web.md) then does not offer it.
 
 An option of a permission prompt with `"comment":true` (the first, which allows
 this one action, and the last, which refuses it) takes a comment with the
