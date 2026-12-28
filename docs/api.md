@@ -275,7 +275,8 @@ daemon ended and its log when it crashed or was killed, and its session
 `stopped`. The task is not started again. Its event stream ends with a
 `task.failed` whose data has `"interrupted": true`; its sequence is at least
 10,000 above the last stored one, so a client that resumes after an event the
-crash lost still gets it. A new task is saved at once.
+crash lost still gets it, and `partial_output` is the answer it was writing. A
+task whose own end is in the event log keeps that end. A new task is saved at once.
 
 A run that panics fails only its own task, also with `"interrupted": true`; a
 tool that panics returns an error to the model; a request that panics answers

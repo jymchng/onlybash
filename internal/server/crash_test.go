@@ -112,5 +112,7 @@ func TestCrashEndsTheStreamOfTheInterruptedTurn(t *testing.T) {
 		t.Fatalf("%s %q", got.State, got.Error)
 	}
 	// The model still learns about the call it does not remember.
-	wantIn(t, crashTurn(t, srv, p, "tsk_after"), "stopped without warning", "make")
+	crashTurn(t, srv, p, "tsk_after")
+	msgs := p.Requests()[0].Messages
+	wantIn(t, msgs[len(msgs)-2].Content, "stopped without warning", "make")
 }
