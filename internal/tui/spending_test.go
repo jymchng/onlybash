@@ -21,7 +21,7 @@ func TestSpendingLinesNameTheProvider(t *testing.T) {
 	long := "a-vendor/a-model-with-a-long-name-20261224"
 	r := &core.SpendingReport{Days: 7, Total: core.SpendingGroup{Tokens: 40, CostUSD: usd(6)}, ByModel: []core.SpendingGroup{
 		{Name: long, Provider: "openrouter", Tokens: 10, CostUSD: usd(3)}, {Name: long, Provider: "work", Tokens: 10, CostUSD: usd(2)}, {Name: "old", Tokens: 20, CostUSD: usd(1)}}}
-	for width, want := range map[int][]string{100: {long + " · openr", long[:10], "old  "}, 60: {"… · openrouter", "… · work", "old  "}} {
+	for width, want := range map[int][]string{100: {"a-vendor/a-model-with-a-long-name-… · openrouter", "… · work", "old  "}, 60: {"… · openrouter", "… · work", "old  "}} {
 		lines := SpendingLines(r, width)
 		text := strings.Join(lines, "\n")
 		for _, w := range want {
