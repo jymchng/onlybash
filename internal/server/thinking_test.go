@@ -2,11 +2,13 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/model"
@@ -18,15 +20,13 @@ func TestThinkingOfRuns(t *testing.T) {
 	var mu sync.Mutex
 	off := map[string]bool{}
 	w := newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
-		who := "main"
-		if first := req.Messages[0].Content; strings.Contains(first, "CHILD") {
-			who = "child"
-		}
+		first := req.Messages[0].Content
+		who := first[strings.LastIndex(first, " ")+1:] // main1, child1
 		mu.Lock()
 		off[who] = req.NoThinking
 		mu.Unlock()
-		if last := lastMessage(req); who == "main" && last == "go" {
-			return toolCall("t1", "task", map[string]any{"agent_id": "agt_test", "description": "d", "input": "CHILD"}), nil
+		if last := lastMessage(req); last == "go "+who && strings.HasPrefix(who, "main") {
+			return toolCall("t1", "task", map[string]any{"agent_id": "agt_test", "description": "d", "input": "go child" + who[4:]}), nil
 		}
 		return say("ok")
 	})
@@ -40,7 +40,7 @@ func TestThinkingOfRuns(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, c := range []struct {
+	for i, c := range []struct {
 		user, shared, said string
 		off                bool
 	}{
@@ -53,16 +53,23 @@ func TestThinkingOfRuns(t *testing.T) {
 	} {
 		write(config.SettingsPath(), c.user)
 		write(filepath.Join(project, config.ProjectDir, config.SettingsFile), c.shared)
-		mu.Lock()
-		clear(off)
-		mu.Unlock()
+		main, child := fmt.Sprintf("main%d", i), fmt.Sprintf("child%d", i)
 		md := withMode("bypassPermissions", ProjectDirKey, project)
 		if c.said != "" {
 			md["thinking"] = c.said
 		}
-		waitTask(t, w.srv, w.start("", "go", md))
+		waitTask(t, w.srv, w.start("", "go "+main, md))
+		for range 1000 { // the child works on beside its parent
+			mu.Lock()
+			_, ok := off[child]
+			mu.Unlock()
+			if ok {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
 		mu.Lock()
-		if m, ok := off["child"]; !ok || m != c.off || off["main"] != c.off {
+		if m, ok := off[child]; !ok || m != c.off || off[main] != c.off {
 			t.Errorf("%+v: thinking off %v", c, off)
 		}
 		mu.Unlock()
