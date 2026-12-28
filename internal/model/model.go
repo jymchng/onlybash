@@ -94,6 +94,9 @@ type Request struct {
 	// NoThinking asks for a reply without thinking, where the model and the
 	// settings (reasoning.off) allow it.
 	NoThinking bool
+	// HasFallback says that another model takes over when this one is not
+	// available: a silent provider is then not asked again.
+	HasFallback bool
 }
 
 // Search limits a provider's web search. Allowed and Blocked are domains; the

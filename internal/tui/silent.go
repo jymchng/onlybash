@@ -10,7 +10,8 @@ import (
 // retry is: "Waiting for the provider · will retry in 4m 40s · check your
 // network".
 type silentWait struct {
-	again bool // the request is sent again at the end, else the turn fails
+	again bool // the request is sent again at the end
+	other bool // or to another model; with neither, the turn fails
 	local bool // the provider is on this computer
 }
 
@@ -18,7 +19,7 @@ func newSilentWait(ev *core.Event, now time.Time) *retryWait {
 	left, _ := ev.Data["left_ms"].(float64)
 	return &retryWait{
 		until:  now.Add(time.Duration(left) * time.Millisecond),
-		silent: &silentWait{again: ev.Data["again"] == true, local: ev.Data["local"] == true},
+		silent: &silentWait{again: ev.Data["again"] == true, other: ev.Data["another_model"] == true, local: ev.Data["local"] == true},
 	}
 }
 
@@ -30,9 +31,12 @@ func (s *silentWait) hint() string {
 }
 
 func (r *retryWait) silentLine(now time.Time) string {
-	what, after := "will retry in ", "retrying now"
-	if !r.silent.again {
-		what, after = "will give up in ", "giving up now"
+	what, after := "will give up in ", "giving up now"
+	switch {
+	case r.silent.again:
+		what, after = "will retry in ", "retrying now"
+	case r.silent.other:
+		what, after = "will ask another model in ", "asking another model"
 	}
 	if left := r.until.Sub(now).Round(time.Second); left > 0 {
 		after = what + shortDuration(left)
@@ -43,7 +47,7 @@ func (r *retryWait) silentLine(now time.Time) string {
 // silentFits reports whether the hint has room behind the line; else it has
 // a line of its own. The room is measured with the longest time.
 func (m *model) silentFits(r *retryWait) bool {
-	return m.width == 0 || m.width >= len("  -  Waiting for the provider - will give up in 59m 59s - ")+len(r.silent.hint())
+	return m.width == 0 || m.width >= len("  -  Waiting for the provider - will ask another model in 59m 59s - ")+len(r.silent.hint())
 }
 
 // SilentProvider is a model.waiting event in one line, "" for its end.
