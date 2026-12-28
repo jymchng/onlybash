@@ -57,7 +57,7 @@ func init() {
 	showThinkingSummaries skillListingBudgetFraction
 	skillListingMaxDescChars skipAutoPermissionPrompt skipDangerousModePermissionPrompt skipWebFetchPreflight
 	sshConfigs sshHostAllowlist sshHostCommands
-	strictPluginOnlyCustomization subagentPromptCacheTtl switchModelsOnFlag
+	subagentPromptCacheTtl switchModelsOnFlag
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
 	teammateMode tui
 	voice voiceEnabled wheelScrollAccelerationEnabled

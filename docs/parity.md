@@ -322,7 +322,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `autoMemoryEnabled`, `autoMemoryDirectory`, `disableSkillShellExecution`, `preferredNotifChannel` | same | `internal/config/memory_test.go` |
 | `statusLine` | same | [Status line](tui.md#status-line) (`internal/tui/statusline_test.go`) |
 | `deniedModels`, `disableBundledSkills`, `requiredMinimumVersion`, `requiredMaximumVersion` | same | `deniedModels` and the versions count in the managed settings only (run) |
-| restrictions that are only listed as ignored: `enforceAvailableModels`, `strictPluginOnlyCustomization` | missing | the second is named at the start |
+| `strictPluginOnlyCustomization` | same | also `--settings` hooks and servers written out in agent files are locked ([Only what plugins bring](configuration.md#only-what-plugins-bring), `internal/config/plugin_only_test.go`, `internal/hooks/plugin_only_test.go`, `internal/server/plugin_only_test.go`) |
+| `enforceAvailableModels` | on purpose | always so: the default model is one that `availableModels` lets through, else the first of the provider's that it does (`defaultModelIn` in `internal/server/models.go`); the key is listed as ignored |
 | `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | on purpose | a project's lists can only limit (`internal/hooks/http_test.go`) |
 | `attribution`, `includeCoAuthoredBy` | partly | OnlyBash adds no line by default; what is set is an instruction to the model (`internal/config/claude_settings_test.go`) |
 | `includeGitInstructions` | not for OnlyBash | there are no such instructions and no git snapshot in the prompt to turn off |
