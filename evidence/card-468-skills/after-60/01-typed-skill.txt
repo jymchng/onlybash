@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   DIR/proj
+
+❯ /release
+
+● Bash(touch released.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":599,"exit_code":0,"ok":true,"output_truncat
+  ed":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

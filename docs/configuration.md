@@ -142,6 +142,8 @@ onlybash config check     # in the project's folder: every file, and what is wro
   `/permissions list` name the key. A misspelled `"dney"` is such a key, so its
   rules do not apply; look at the warning. Only an unknown key inside `sandbox`
   stops turns, since it may have been a restriction.
+* A permission rule that is neither `Tool` nor `Tool(content)`, such as `Bash(rm *) now`, is
+  about no call. `config check` names it; look there when a `deny` rule does nothing.
 * A missing file is fine. So is one that is just being saved: OnlyBash looks
   again for a quarter of a second first.
 * **Managed settings always apply**: their permission rules, sandbox and
@@ -2034,6 +2036,7 @@ call, in every conversation and its subagents:
 | Rule | Matches |
 | --- | --- |
 | `Skill(deploy)`, `Skill(deploy *)` | the skill `deploy`, with any arguments; also `plugin:deploy`. You can still type `/deploy` |
+| `Skill(review)`, `Skill(code-review)` | the review that comes with OnlyBash, by both of its names |
 | `Skill(plugin:*)` | every skill of that plugin |
 | `Skill(docs:pdf)`, `Skill(mcp__docs__*)` | a skill, or every skill, of the MCP server `docs` ([more](skills-and-mcp.md#skills-of-a-server)); a deny rule stops the typed command too |
 | `Agent(Explore)`, `Task(Explore)` | that subagent, by name in any case |

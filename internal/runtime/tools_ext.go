@@ -172,6 +172,7 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 			if cfg.SkillUsed != nil {
 				cfg.SkillUsed(sk.Name)
 			}
+			cfg.allowSkill(&sk)
 			if len(sk.DisallowedTools) > 0 {
 				res.Data["disallowed_tools"] = sk.DisallowedTools
 				cfg.useSkill(sk)
@@ -305,6 +306,7 @@ func (e *EngineImpl) typedSkill(ctx context.Context, cfg *Config, ws *Workspace,
 	if err != nil {
 		return "", errs.Errorf("/%s: %w", sk.Name, err)
 	}
+	cfg.allowSkill(&sk)
 	cfg.useSkill(sk)
 	if cfg.SkillUsed != nil {
 		cfg.SkillUsed(sk.Name)

@@ -439,7 +439,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | folders, `SKILL.md`, `commands/*.md`, files beside it | partly | none from the managed folder or from `--add-dir` (P121, P124); folders below the start folder count from the first command that names a file there, without their `commands` ([Skills of folders below](skills-and-mcp.md#skills-of-folders-below), `internal/server/skills_below_test.go`) |
-| `name`, `description`, `argument-hint`, `allowed-tools`, `disable-model-invocation`, `user-invocable` | partly | a name has letters, digits, `-`, `_` and `.` only, no blanks and no other alphabet (`internal/skills/names_test.go`) |
+| `name`, `description`, `argument-hint`, `allowed-tools`, `disable-model-invocation`, `user-invocable` | partly | `allowed-tools` of a project's skill need a trusted repository, there also an untrusted one counts (`internal/runtime/skill_allows_test.go`); a name has letters, digits, `-`, `_` and `.` only, no blanks and no other alphabet (`internal/skills/names_test.go`) |
 | `disallowed-tools` | same | [Skills](skills-and-mcp.md), `internal/skills/fields_test.go` |
 | `when_to_use`, `arguments`, `model`, `effort` | same | `internal/skills` |
 | `paths` | same | named with the first command that uses a matching file (`internal/runtime/scoped_test.go`) |

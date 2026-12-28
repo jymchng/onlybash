@@ -40,3 +40,17 @@ func TestReadPipedStdinSlowWriterAfterFirstByte(t *testing.T) {
 		t.Fatalf("got %q waited=%v err=%v", data, waited, err)
 	}
 }
+
+// As in Claude Code: more than 10 MB is an error, not a prompt no model takes.
+func TestReadPipedStdinLimit(t *testing.T) {
+	for size, want := range map[int]error{maxPiped: nil, maxPiped + 1: errPiped, maxPiped + 100_000: errPiped} {
+		data, _, err := readPipedStdin(io.LimitReader(zeros{}, int64(size)), 10*time.Second)
+		if err != want || err == nil && len(data) != size {
+			t.Errorf("%d bytes: got %d, %v", size, len(data), err)
+		}
+	}
+}
+
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) { return len(p), nil }
