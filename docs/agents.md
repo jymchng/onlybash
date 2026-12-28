@@ -68,7 +68,7 @@ your folders (`user`) or the project's (`project`).
 
 The model gets the name and the description of every agent with every request: that is
 how it knows when to use one. 40 agents with descriptions of 500 characters are 20 KB,
-about 5,300 tokens; a provider with prompt caching reads them from the cache after the
+about 5,100 tokens; a provider with prompt caching reads them from the cache after the
 first request. Up to 60,000 bytes (about 15,000 tokens) every description is sent. The agents after that
 are sent by name only, and `onlybash doctor` tells you so. Keep descriptions
 short, and put details below the header: that part is read only when the agent runs.
