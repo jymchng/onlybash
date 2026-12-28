@@ -22,7 +22,7 @@ fine before. Captures: README-killed.md (738), README-damaged.md (757), README-c
 | `settings.json` | the file and the line | nothing | fine |
 | `daemon/state.json` | the daemon does not start; `onlybash daemon new-state` | with that command: the list of conversations | clear, not mended |
 | events, turn context, spending, history, skill uses, stderr, last ending | works | that file's own content | fine |
-| `daemon.lock` | works | was: a second daemon, see below | fixed, this one |
+| `daemon.lock` | works | was: a second daemon, see below | fixed, 779 |
 | **Files of another owner** | was: "permission denied". Now the owner and the `chown` | nothing | fixed, 757 |
 | Working folder of another owner | the command says "Permission denied" | nothing | fine |
 | **Clock** an hour forward, back | was: "Pondered for 1h 0m" after 12 s. Now 12 s. Order of prompts right, also after a restart | nothing | fixed, 772 |
@@ -38,9 +38,9 @@ fine before. Captures: README-killed.md (738), README-damaged.md (757), README-c
 | proxy refuses | names the proxy, the host and `NO_PROXY` | nothing | fine |
 | certificate unknown, or of another host | names the host and the way out | nothing | fine |
 | **Two daemons**: five clients at once, none runs | one daemon, five answers | nothing | fine |
-| the daemon does not answer for 1.5 s | was: nothing. Now "slow to answer; waiting for it" | was: a second daemon; the first then overwrote its list, and a conversation was gone from it | fixed, this one |
-| it never answers | the process and what to do, after 20 s | nothing | fixed, this one |
-| the next one starts while the last still saves | nothing | was possible: the last seconds | fixed, this one |
+| the daemon does not answer for 1.5 s | was: nothing. Now "slow to answer; waiting for it" | was: a second daemon; the first then overwrote its list, and a conversation was gone from it | fixed, 779 |
+| it never answers | the process and what to do, after 20 s | nothing | fixed, 779 |
+| the next one starts while the last still saves | nothing | was possible: the last seconds | fixed, 779 |
 | **v0.8.180** client, today's daemon | works; an idle daemon is replaced by the client's own build | nothing | fine |
 | today's client, daemon of v0.8.180 | the same, the other way round | nothing | fine |
 
