@@ -314,9 +314,11 @@ func (s *SandboxSettings) tightened(f *SandboxSettings) *SandboxSettings {
 		out.opens(f, s)
 		out.Network.AllowedDomains = appendNew(slices.Clone(f.Network.AllowedDomains), s.Network.AllowedDomains...)
 		out.Network.DeniedDomains = appendNew(slices.Clone(f.Network.DeniedDomains), s.Network.DeniedDomains...)
+		out.Network.closeAs(&f.Network, &s.Network)
 		return &out
 	}
 	out := *s
+	out.Network.closeAs(&f.Network, &s.Network)
 	if modeRank(f.Mode) > modeRank(out.Mode) {
 		out.Mode = f.Mode
 	}

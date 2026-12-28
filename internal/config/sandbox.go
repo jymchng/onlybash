@@ -184,7 +184,11 @@ func (s *SandboxSettings) under(m *SandboxSettings) *SandboxSettings {
 	out.Filesystem.DenyWrite = appendNew(append([]string{}, s.Filesystem.DenyWrite...), m.Filesystem.DenyWrite...)
 	out.Filesystem.DenyRead = appendNew(append([]string{}, s.Filesystem.DenyRead...), m.Filesystem.DenyRead...)
 	out.opens(s, m)
-	out.Network.AllowedDomains = appendNew(slices.Clone(s.Network.AllowedDomains), m.Network.AllowedDomains...)
+	out.Network.AllowedDomains = m.Network.AllowedDomains
+	if !m.Network.AllowManagedDomainsOnly {
+		out.Network.AllowedDomains = appendNew(slices.Clone(s.Network.AllowedDomains), m.Network.AllowedDomains...)
+	}
+	out.Network.closeAs(&s.Network, &m.Network)
 	out.Network.DeniedDomains = appendNew(slices.Clone(s.Network.DeniedDomains), m.Network.DeniedDomains...)
 	return &out
 }
@@ -249,6 +253,15 @@ func SandboxSettingIn(dirs []string, flag ...*Settings) (*SandboxSettings, error
 }
 
 func sandboxSetting(tries int, dirs []string, flag ...*Settings) (*SandboxSettings, error) {
+	out, err := mergedSandbox(tries, dirs, flag...)
+	if err != nil || !out.On() {
+		return nil, err
+	}
+	return out, nil
+}
+
+// mergedSandbox is sandboxSetting also when the sandbox is off.
+func mergedSandbox(tries int, dirs []string, flag ...*Settings) (*SandboxSettings, error) {
 	own, managed, err := sandboxLayers(tries)
 	if err != nil {
 		return nil, err
@@ -262,8 +275,10 @@ func sandboxSetting(tries int, dirs []string, flag ...*Settings) (*SandboxSettin
 		return nil, errs.Errorf("cannot tell whether commands must be sandboxed: %w", err)
 	}
 	more := []*SandboxSettings{choice.settings()}
-	if f := flagLayer(flag); f != nil {
-		more = append(more, f.Sandbox)
+	if f := flagLayer(flag); f != nil && f.Sandbox != nil {
+		s := *f.Sandbox
+		s.Network.readFrom("--settings", nil)
+		more = append(more, &s)
 	}
 	for _, f := range more {
 		if f == nil {
@@ -273,9 +288,6 @@ func sandboxSetting(tries int, dirs []string, flag ...*Settings) (*SandboxSettin
 		if out = out.tightened(f); off && managed != nil {
 			out = out.under(managed) // it had nothing to restrict before
 		}
-	}
-	if !out.On() {
-		return nil, nil
 	}
 	return out, nil
 }
@@ -303,6 +315,11 @@ func sandboxLayers(tries int) (user, managed *SandboxSettings, err error) {
 			if s.Sandbox != nil {
 				if errs := s.Sandbox.check(); len(errs) > 0 {
 					return errors.Join(errs...)
+				}
+				if path == SettingsPath() {
+					s.Sandbox.Network.readFrom(path, nil)
+				} else {
+					s.Sandbox.Network.readFrom(path, &s)
 				}
 			}
 			own = s.Sandbox

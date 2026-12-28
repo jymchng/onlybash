@@ -224,6 +224,20 @@ func (r *Modes) RefuseHost(sessionID, host string) bool {
 	return true
 }
 
+// ClosedHostReason is why a host cannot be allowed where by, a setting with
+// its file, closes all but the listed ones.
+func ClosedHostReason(by string) string {
+	return "Sandbox: commands can connect to listed hosts only, and no other can be allowed here (" + by + ")."
+}
+
+// ListClosedHost lists a host that was refused and that nobody can allow.
+func (r *Modes) ListClosedHost(sessionID, host, by string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.autoLocked(sessionID).list(autoBlock{exact: host, AutoBlock: core.AutoBlock{ID: core.NewID("blk_"), Tool: ToolNetwork, Detail: visibleCommand(host),
+		At: core.Now(), Reason: ClosedHostReason(by)}})
+}
+
 // BlockedHost is the host of a listed block, "" for one about another thing.
 func (r *Modes) BlockedHost(sessionID, id string) string {
 	if r == nil {

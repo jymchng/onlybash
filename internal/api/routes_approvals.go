@@ -10,6 +10,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // approvalDecision is the body for POST /v1/approvals/{id}/decision.
@@ -38,6 +39,12 @@ func (s *Server) mountApprovalRoutes(r chi.Router) {
 	})
 	r.Get("/sessions/{session_id}/blocks", func(w http.ResponseWriter, r *http.Request) {
 		blocks := s.modes.AutoBlocks(pathID(r, "session_id"))
+		closed := config.HostsClosedBy(nil) // perhaps since the block was listed
+		for i := range blocks {
+			if closed != "" && blocks[i].Tool == runtime.ToolNetwork {
+				blocks[i].Approvable, blocks[i].Reason = false, runtime.ClosedHostReason(closed)
+			}
+		}
 		if blocks == nil {
 			blocks = []core.AutoBlock{}
 		}
@@ -60,10 +67,16 @@ func (s *Server) approveBlock(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	if host := s.modes.BlockedHost(pathID(r, "session_id"), pathID(r, "block_id")); host != "" && in.Always {
-		if err := config.AllowSandboxHost(host); err != nil {
-			respondError(w, r, err)
+	if host := s.modes.BlockedHost(pathID(r, "session_id"), pathID(r, "block_id")); host != "" {
+		if by := config.HostsClosedBy(nil); by != "" {
+			respondError(w, r, errConflict("only listed hosts can be reached, so this one cannot be allowed here ("+by+")"))
 			return
+		}
+		if in.Always {
+			if err := config.AllowSandboxHost(host); err != nil {
+				respondError(w, r, err)
+				return
+			}
 		}
 	}
 	if in.Always {
