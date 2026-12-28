@@ -341,7 +341,7 @@ answer of `/goal-max`:
 | `> quote`, `---` | a dim bar at the side; a line |
 | `[text](address)` | the text, then the address in brackets, so you see where it leads |
 | a code block | its lines indented by two, every character as written; a tab is drawn as spaces to the next fourth column; a line that is too long goes on in the next row |
-| a table | with a frame and aligned columns. Long cells wrap; where a column would be too narrow for its words, each row is a list of `Header: value` lines |
+| a table | with a frame and aligned columns. Long cells wrap; where a column would be too narrow for its words, each row is a list of `Header: value` lines. With the mouse, [wide tables](#wide-tables) go sideways instead |
 
 A half-written table shows its finished rows, and its columns only get wider.
 A mark that opens `**bold**` or `` `code` `` is hidden before its end arrives.
@@ -701,6 +701,22 @@ to answer`. The question comes when it is closed, and then not even Esc counts
 for the first 0.7 seconds. The keys that scroll the conversation work while a
 question is open.
 
+### Wide tables
+
+A table of three columns or more keeps its width when the window would leave a cell fewer than 12
+columns. Its first column stays, and `Shift` and the wheel, or the wheel sideways, moves the others;
+a `‹` or a `›` at the edge says that there is more on that side:
+
+```
+  │ City   │‹to none │ third in line │ fourth estate │ fift›
+```
+
+Each table moves on its own. A column is then at most 40 columns wide and wraps longer text; the first
+one takes at most a third of the window. Marking and copying take whole cells, also what is not on
+the screen. Everything else wraps as before: code, `Ctrl+O`, `/export`, `-p`, a
+[screen reader](#screen-reader-mode), a window under 38 columns, `ONLYBASH_DISABLE_MOUSE=1`, and all
+tables with `ONLYBASH_HORIZONTAL_SCROLL=0`. Some terminals keep `Shift` and the wheel for themselves.
+
 ## Colour
 
 | Role | Colour |
@@ -865,7 +881,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `Ctrl+D` | On an empty prompt: `ctrl+d again to exit`; a second one within 800 ms [leaves](#leaving-a-conversation). With text in the prompt it deletes the character after the cursor. |
 | `Ctrl+L` | Draw the screen again, when something garbled it; the conversation and your input stay. |
 | `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped; the answer so far and what a stopped command had printed stay, on the screen and for the model, and after reopening the conversation shows where it was stopped); while viewing a live agent, stop it (otherwise return to main). |
-| `↑` / `↓` | Input history, as Claude Code's: `↑` shows what you typed before in this project (prompts, slash commands, `!` lines; this and earlier sessions, newest first, from `~/.onlybash/history.jsonl`), `↓` steps forward and back to your draft. With queued input and an empty prompt, `↑` edits the last queued item first. Navigate the slash menu while it is open. With no history, `↑` scrolls; the wheel and PgUp/PgDn always do. |
+| `↑` / `↓` | Input history, as Claude Code's: `↑` shows what you typed before in this project (prompts, slash commands, `!` lines; this and earlier sessions, newest first, from `~/.onlybash/history.jsonl`), `↓` steps forward and back to your draft. With queued input `↑` takes back the messages that the turn has not read, ahead of your draft, and records them in the history. A queued command comes back alone, into an empty prompt, and what waits before it stays: joined with a message it would take that as its arguments. Navigate the slash menu while it is open. With no history, `↑` scrolls; the wheel and PgUp/PgDn always do. |
 | Mouse wheel, `PgUp` / `PgDn`, `Ctrl+Home` / `Ctrl+End` | Scroll the conversation: 3 lines a notch, half a screen, to the start, to the end. `Ctrl+PgUp` / `Ctrl+PgDn` go a whole screen and `Ctrl+Shift+↑` / `Ctrl+Shift+↓` a line. All of them can be bound (`scroll:*`). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. Then the first row names the newest prompt above the view, and the last one says how many lines are below, or `3 new messages` when something came since; a click on either goes there. What you send (a prompt, a command, a `!` line) goes to the end again. |
 | Drag with the mouse | Marks text in the conversation and, when you let go, copies it ([Select and copy](#select-and-copy)). |
 | `↓` (empty prompt) | Focus the agent panel. There: `↑`/`↓` select, `Enter` views, `x` stops a live agent or dismisses a finished row, `Esc` returns to the prompt. |
@@ -876,7 +892,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `Ctrl+X F` | Open the last file whose path is on the screen [beside the conversation](#a-file-beside-the-conversation); again, the one before it. |
 | `Ctrl+T` | Hide or show the agent's task list above the prompt. It shows by itself while a turn runs, and a list shared with subagents also between turns while something in it is left. |
 | `Alt+P` | Open the model picker (`/model`); your draft stays. |
-| `Alt+T` | Turn the model's thinking off or on for this session. **Thinking** in `/config` does the same. A model that cannot do without it says `Thinking can't be turned off for this model`: Claude from 5.5 on and Fable, and models of another provider without [`reasoning.off`](configuration.md#reasoning). |
+| `Alt+T` | Turn the model's thinking off or on for this session. **Thinking mode** in `/config` keeps it for all of them ([Without thinking](configuration.md#without-thinking)). A model that cannot do without it says `Thinking can't be turned off for this model`: Claude from 5.5 on and Fable, and models of another provider without [`reasoning.off`](configuration.md#reasoning). |
 | `Shift+↑` / `Shift+↓`, or `Ctrl+X` then `=` / `-` | The next higher or lower effort level that the model takes, for this session. `/effort` keeps one for later sessions too. |
 | `Ctrl+G`, `Ctrl+X Ctrl+E` | Edit the prompt in `$VISUAL` or `$EDITOR`; `Ctrl+G` at the question about a plan edits the plan. |
 | `Ctrl+_` | Take back the last edit of the prompt, a typed word at a time. |
@@ -1517,7 +1533,7 @@ others are described [at the top](#starting-a-conversation).
 | `/list-agents` (`/peers`) | This session's name, its subagents, and your other sessions, newest first, with the name, state, ID and folder of each: those the agent can write to. |
 | `/workflows` | The [workflows](workflows.md) that ran or run in this session. Enter opens a run, a phase, an agent; ← goes back; `x` stops the run or the agent. |
 | `/tasks` (`/bashes`) | The Background dialog's list: this session's background work, reminders, goal and copies. See [`/tasks`](#tasks). |
-| `/stats` | The Settings sheet on Stats: the session's tool calls by tool. |
+| `/stats` | The Settings sheet on Stats: on which days you were active, and what this session's tool calls were. See [Your activity](#your-activity). |
 | `/cd <path>` | Go on with this conversation in another folder. While you type the path, the folders that match are listed: `Tab` takes the marked one, `Enter` goes to what is typed. If you have not trusted it, you are asked as at a start there, and a no stays where you are. Then the settings, permission rules, hooks, MCP servers, instructions, skills and agents of the new folder apply, and no longer those of the old one, its deny rules included. The permission mode, the flags you started with, `--add-dir` and `/add-dir` folders and prompts that wait stay; what you allowed "for this session" ends, and so does bypass mode where the new settings disable it. Environment variables that the old folder's settings set get back their values of your shell. During a turn it waits for the end. From its first message there, `--resume` in the new folder lists the conversation. [`Cd(…)` rules](configuration.md#where-cd-may-go) limit where it may go. |
 | `/sandbox [auto-allow\|regular\|off]` | Choose whether this project's commands run in the [command sandbox](configuration.md#command-sandbox). It cannot loosen what the settings ask for, and says so. |
 | `/debug [what is wrong]` | Turn on the debug log for this session (`~/.onlybash/debug/`), unless `--debug` did, and give the model the end of it and this session's lines of the daemon's log, with keys, tokens and headers hidden. It says what the likely cause is. The log begins with the command: when the problem comes again, `/debug` shows more. |
@@ -1686,6 +1702,22 @@ in the same conversation with less context, use `/compact`.
 There is no command that only empties the screen. `Ctrl+L` draws it again.
 `/clear` runs the `SessionEnd` [hooks](configuration.md#hooks) with reason
 `clear`, and `SessionStart` with source `clear` before the next prompt.
+
+### Your activity
+
+`/stats` shows a map of the last weeks, a column for each week with its days from Monday to
+Sunday: a fuller square is a day with more tokens, a dot one without any. Below it are the
+active days, the longest streak of days in a row and the current one, the most active day, the
+favourite model (the one with the most tokens), the tokens of each model, and the tool calls of
+this conversation.
+
+* The keys are those of `/usage`, which has the costs: `d` today, `w` 7 days, `m` 30 days, `a` all,
+  `p` this project or all, `r` reload. The map and the streaks always go over all days.
+* A day is active when a model replied, to a subagent or a workflow too. It counts from what
+  was spent, not from conversations, so deleted ones count and those with
+  `--no-session-persistence` do not. Days are those of this computer's time zone.
+* A streak goes on until the end of the next day: today without activity does not end it yet.
+* With a [screen reader](#screen-reader-mode) or without colours the map is a line for each week, in words.
 
 ### Exporting a conversation
 

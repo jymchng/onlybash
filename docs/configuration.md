@@ -9,6 +9,7 @@ OnlyBash keeps everything that belongs to a user in **`~/.onlybash`**
 | `auth.json` | Stored credentials: API keys, the ChatGPT session and your [OnlyBash account](account.md) (mode 0600). |
 | `daemon.lock` | The running per-user daemon: pid, version, URL, start time, who started it. |
 | `daemon/control.key` | Bearer token for the daemon (0600). |
+| `daemon/running` | Empty. The running daemon holds a lock on it, so that there is only one. |
 | `daemon.log` | The daemon's log (`onlybash logs`). |
 | `crashes/` | A log for each failure of OnlyBash itself: time, version, reason and stack, without the text of a panic (it could be private). The newest 20 are kept. |
 | `daemon/last-ending.json` | When and how the last daemon ended unexpectedly; `onlybash doctor` shows it. |
@@ -180,9 +181,9 @@ your user settings instead.
 | `providers.NAME` | Only `model`, `models`, `discoverModels`, `hidden` and `disabled`, for a provider you have. Never `baseUrl`, `headers`, or anything about keys. |
 | `permissions` | `ask` and `deny` rules, and `"disable"` for the two `disable…Mode` keys. |
 | `env` | `CI`, `TZ`, `LANG`, `LC_*`, `NO_COLOR`, `FORCE_COLOR`, `NODE_ENV`, `RAILS_ENV`, `PYTHONUNBUFFERED`, `RUST_LOG` and others like them ([the list](../internal/config/committed.go)), and names starting with `APP_`, `PROJECT_`, `VITE_`, `NEXT_PUBLIC_` or `REACT_APP_`. |
-| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection`, `promptSuggestionEnabled`, `awaySummaryEnabled`, `autoContinueAtUsageLimit`, `bashEditDiffEnabled` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
+| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection`, `promptSuggestionEnabled`, `awaySummaryEnabled`, `autoContinueAtUsageLimit`, `useAutoModeDuringPlan`, `bashEditDiffEnabled` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `disableSkillShellExecution`, `disableWorkflows` | Only `true`. |
-| `ultracode`, `workflowKeywordTriggerEnabled` | Only `false`. |
+| `ultracode`, `workflowKeywordTriggerEnabled`, `enableWorkflows`, `alwaysThinkingEnabled` | Only `false`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
@@ -301,6 +302,7 @@ onlybash trust --revoke             # forget the answer
   "compactKeepTokens": 0,             // keep about this many tokens of the newest messages word for word
   "effortLevel": "medium",            // reasoning effort: low | medium | high | xhigh (see Reasoning effort)
   "modelSettings": {"gpt-6-luna": {"effortLevel": "high"}}, // the effort of one model; /effort writes it
+  "alwaysThinkingEnabled": true,      // false: answers without thinking, where the model can (see Without thinking)
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // its output under the footer (tui.md#status-line)
   "axScreenReader": false,             // true: the TUI as plain lines for a screen reader; user settings only (docs/tui.md, Accessibility)
   "prefersReducedMotion": false,       // true: nothing in the TUI moves; unset: as the system asks (GNOME, macOS)
@@ -333,6 +335,7 @@ onlybash trust --revoke             # forget the answer
   "terminalTitleFromRename": true,
   "emojiCompletionEnabled": true,
   "syntaxHighlightingDisabled": false,
+  "useAutoModeDuringPlan": true,       // false: in plan mode you are asked, not auto mode's judge (#plan-mode)
   "respondToBashCommands": true,       // false: a "!" command starts no answer (tui.md#screen-settings)
   "showClearContextOnPlanAccept": false, // true: a plan can start a new conversation (tui.md#screen-settings)
   "viewMode": "default",               // or verbose, focus: the view a conversation starts in (tui.md#the-focus-view)
@@ -348,6 +351,7 @@ onlybash trust --revoke             # forget the answer
   "ultracode": false, // true: the model plans workflows without being asked (docs/workflows.md)
   "workflowKeywordTriggerEnabled": true, // false: the word ultracode in a prompt is only a word
   "workflowSizeGuideline": "small", // aim for fewer than 5 agents a workflow; medium: 10, large: 50, unrestricted
+  "enableWorkflows": true, // false: no workflow scripts for you (Dynamic workflows in /config); a project may only set false
   "disableWorkflows": false, // true: no workflow scripts (docs/workflows.md); a project may only set true
   "disableSkillShellExecution": false, // true: no command in a skill runs (docs/skills-and-mcp.md); a project may only set true
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
@@ -674,6 +678,16 @@ the hidden instructions). Other vendors' models are not asked about.
 ```json
 {"effortLevel": "medium", "modelSettings": {"claude-opus-4-8": {"effortLevel": "xhigh"}}}
 ```
+
+#### Without thinking
+
+`"alwaysThinkingEnabled": false` (**Thinking mode** in `/config`) has the model
+answer without thinking first, in every conversation. It is quicker and costs less;
+hard tasks turn out worse. `Alt+T` changes it for one session, and
+`MAX_THINKING_TOKENS=0` turns thinking off for the conversations started with it, a
+positive number on, whatever the setting says. Subagents do as their conversation. It
+works where `Alt+T` does ([Interaction](tui.md#interaction)): not with Claude from 5.5 on or
+Fable, which always think. A repository can turn thinking off, not on.
 
 #### A limit for the effort
 
@@ -1111,7 +1125,9 @@ and `auth.json` keys are re-read on use.
 The daemon keeps its conversations (agents with their provider and model,
 sessions, tasks, events) in `~/.onlybash/daemon/state.json` (mode 0600),
 saved within seconds of a change and on exit, so they survive `restart`,
-`update` and the idle exit. A turn that was running when the daemon stopped
+`update` and the idle exit. Once that file is larger than 1 MiB, what changes
+goes into `state.json.journal` beside it until the file is next written whole,
+at the latest on exit. A turn that was running when the daemon stopped
 is marked failed with the reason; resume the conversation to go on. A
 conversation's own file that is damaged, as by a power cut, is mended when it is
 opened: what can be read stays, the prompts and answers after it come from the list
@@ -1119,7 +1135,7 @@ above, and a line says that commands and their results may be missing. The damag
 file stays beside it as `transcript.json.bak`. A list that is damaged, that a newer
 OnlyBash than yours wrote, or that cannot be read is left as it is: the daemon does
 not start and the command says why. To go on without a damaged one, run `onlybash daemon new-state`: it keeps the file
-as `state.json.bad-<time>`, and the next start has an empty list of
+as `state.json.bad-<time>` (and its journal as `state.json.bad-<time>.journal`), and the next start has an empty list of
 conversations. With `dbUrl` set, Postgres holds them instead.
 
 When the disk is full, over quota or read-only, a conversation goes on in
@@ -1548,6 +1564,12 @@ limit is lower, its error names that limit; the request is retried at it,
 and later requests to that model use it from the start. Anthropic replies
 are streamed, so a long reply is not cut off by a request timeout.
 
+An answer that reaches the cap, or that the provider's content filter or the
+model's safety rules stop, ends the turn with an error that says which it was
+and what to do: `continue` asks for the rest, `/rewind` goes back to before the
+message. The text so far stays in the conversation. With `-p` it is printed, and
+the exit code is 1. A subagent's text goes to its parent with a word on it.
+
 **Prompt caching.** The conversation id is the cache key, and each
 provider gets the hints it understands:
 
@@ -1792,7 +1814,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Delegated child answer | `64 KiB` |
 | `ask_user_question` | At most 4 questions, 2–4 options each, 12-character headers |
 | `todo_write` list | At most 100 items |
-| Structured-output nudges | `2` reminders before a structured-output run fails |
+| Structured output | `5` answers without the form of the schema, then the run fails (`MAX_STRUCTURED_OUTPUT_RETRIES`) |
 | Web fetch | `10 MiB` read, `100 KiB` text to the model, `10` redirects, `30 s` timeout, `15 min` cache |
 | MCP startup timeout / a prompt's wait for it / tool timeout / output | `30 s` (`MCP_TIMEOUT`) / `5 s` (`MCP_CONNECT_TIMEOUT_MS`) / unbounded unless `MCP_TOOL_TIMEOUT` or the server's `timeout`; [5 or 30 minutes without a sign of life](skills-and-mcp.md#how-long-a-server-may-take) / `25000` tokens (`MAX_MCP_OUTPUT_TOKENS`) |
 | MCP JSON-RPC message | `32 MiB` |
@@ -1824,7 +1846,7 @@ The `permissions` block is Claude Code's:
   every mode, bypass included; an ask rule prompts in every mode
   that can ask, bypass included, and where nobody can answer (`-p`, `dontAsk`) the call
   is refused with the name of the rule; an allow rule runs without a prompt (plan mode still makes no
-  changes; [dangerous removals](#dangerous-removals) ask anyway). Forms: `Bash` / `Bash(cmd)` / `Bash(prefix *)` / `Bash(prefix:*)`;
+  changes, see [Plan mode](#plan-mode); [dangerous removals](#dangerous-removals) ask anyway). Forms: `Bash` / `Bash(cmd)` / `Bash(prefix *)` / `Bash(prefix:*)`;
   `Read(path)` (the `view_image` tool), `Edit(path)` (every file change) and `Write(path)`, with
   gitignore-style paths (`./x` and `/x` from the project, `//x` absolute,
   `~/x` home, `*.key` at any depth, `dir/**`); `WebFetch(domain:host)`
@@ -1918,6 +1940,28 @@ The `permissions` block is Claude Code's:
   Nothing is said about globs and `mcp__` names, whose server may not be
   connected, or about Claude Code's tools
   that OnlyBash lacks (`Grep`). A refusal names the file its rule is in.
+* <a id="plan-mode"></a>**Plan mode.** The agent looks around and writes a plan, and is not to change anything before you
+  approve it. The tools that write files are refused. Commands that only read run. What is known to change files, the repository or packages (`sed -i`, `echo x > file`, `git commit`,
+  `rm`, `npm install`, `gofmt -w`) is refused at once, also inside a longer line, in `sh -c` and with an allow rule.
+  For every other command, such as `go test ./...` or `make`, the first of these that applies:
+
+  | When | Such a command |
+  | --- | --- |
+  | nobody can be asked (`-p`, `--bg`, a schedule), or the agent is made to only read (`Explore`, `Plan`) | is refused |
+  | a rule or a hook allows it | runs. A rule for a program that runs any code, such as `Bash(python *)` or `Bash(npm run *)`, does not count here, and neither does an earlier "don't ask again" for one |
+  | the session was in `dontAsk` before | is refused |
+  | [auto mode](#auto-mode) can be used, and `useAutoModeDuringPlan` is not `false` | goes to auto mode's judge, who is told that a plan is being made and refuses what is there to change something. A refusal gives the reason, and `ctrl+x o` allows the command once |
+  | otherwise | asks you |
+
+  So files can still change in plan mode: a test, a build or a script that was let through does what it does, and the
+  judge is a model that can be wrong. For `make check`, `npm run lint`, `python3 report.py` or `sh check.sh` the judge is
+  shown the recipe or the script from the project's files, up to 12 KB in all, as text that cannot give permission. What cannot be
+  read (an included makefile, a script of another workspace package, `just`, `task`, a program that is not text) is named to it as such.
+  Files that a `Read` rule in `deny` or `ask` covers are not shown. What must not change under any circumstances
+  belongs in a `deny` rule or behind the [sandbox](#command-sandbox).
+
+  Subagents of a conversation in plan mode follow the same table. What a command changed all the same,
+  `/rewind` puts back, as in every mode. Set in a repository, `useAutoModeDuringPlan` can only be `false`.
 * **`defaultMode`** is the mode the TUI starts in (`--permission-mode`
   overrides it) and the mode of tasks that name none.
 * **`dontAsk`** refuses, instead of asking, whatever manual mode would ask
@@ -2620,6 +2664,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `attribution`, `includeCoAuthoredBy` | OnlyBash adds no line of its own, so unset leaves it to the model; a text or `""` is an instruction to the model, not a check. `sessionUrl` is accepted and means nothing here |
 | `claudeMd`, `claudeMdExcludes` | the same ([Project memory](#project-memory)) |
 | `companyAnnouncements`, `respectGitignore`, `fileSuggestion`, `copyFullResponse`, `copyOnSelect` | the same |
+| `useAutoModeDuringPlan` | the same: [Plan mode](#plan-mode) |
 | `bashEditDiffEnabled` | the same, from the [file snapshots](tui.md#what-a-command-changed): also outside Git, and only in the folder OnlyBash was started in |
 | `bashOutputMaxChars` | the same, except that it holds for failed commands too; it goes before `BASH_MAX_OUTPUT_LENGTH` |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
@@ -2631,6 +2676,8 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `autoContinueAtUsageLimit` | the same, with any provider that says when the limit ends ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn)) |
 | `askUserQuestionTimeout` | the same ([Questions that nobody answers](tui.md#questions-that-nobody-answers)) |
 | `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); `modelSettings.MODEL.autoCompactWindow` is accepted and not used |
+| `alwaysThinkingEnabled` | the same ([Without thinking](#without-thinking)) |
+| `disableWorkflows`, `enableWorkflows` | the same; workflows are on unless one of them turns them off ([workflows.md](workflows.md#limits)) |
 | `maxEffortLevel`, `modelSettings.MODEL.maxEffortLevel` | the same ([A limit for the effort](#a-limit-for-the-effort)) |
 | `pluginConfigs` | the same, from your settings and the managed ones; sensitive values are kept apart ([plugins.md](plugins.md#options)) |
 | `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
@@ -2975,7 +3022,7 @@ sessions are not removed.
 | `Interrupt` (`source`) | `user`; `system`, when a hook ended the turn. `reason` is `stop` or `permission_denied`; `via`, where it is known, `terminal` or `client` |
 | `PreModelSwitch`, `PostModelSwitch` | the new model's usual name, such as `claude-opus-5` for every spelling of it. For a model that is not a Claude model every hook runs: check `to_model` |
 | `Notification` (`notification_type`) | `permission_prompt`: a permission, plan or question is open and no key was pressed for 6 seconds; `idle_prompt`: 60 seconds after the work ended, no key since; `agent_needs_input`, `agent_completed`: another session changed while the agents view is open; `elicitation_dialog`, `elicitation_url_dialog`: an MCP server asks, or wants a page opened (instead of `permission_prompt`); `quota_auto_resume_fired`, `quota_auto_resume_stale`, `quota_auto_resume_disabled`: after a rate limit OnlyBash goes on, waits for Enter because the computer slept, or has stopped going on by itself |
-| `StopFailure` (`error`) | `rate_limit`; `authentication_failed` (HTTP 401 or 403, or the ChatGPT session expired); `billing_error`; `invalid_request`, also a conversation that is too long; `model_not_found`; `server_error`, also an overloaded service or a stream that broke off; `unknown`, such as no connection |
+| `StopFailure` (`error`) | `rate_limit`; `authentication_failed` (HTTP 401 or 403, or the ChatGPT session expired); `billing_error`; `invalid_request`, also a conversation that is too long and an answer that a content filter stopped; `max_output_tokens`, an answer cut off at the output limit; `model_not_found`; `server_error`, also an overloaded service or a stream that broke off; `unknown`, such as no connection |
 
 ```jsonc
 { "hooks": {
@@ -3108,8 +3155,8 @@ experimental and prefers command hooks). `CwdChanged` is about `/cd` only, becau
 starts in the project's folder. `InstructionsLoaded` does
 not run after a compaction. `context_window`
 has no figures about use. `StopFailure` never has the errors
-`oauth_org_not_allowed`, `account_on_hold`, `cloud_credential_error` and
-`max_output_tokens`: OnlyBash does not tell them apart, or ends no turn for them.
+`oauth_org_not_allowed`, `account_on_hold` and `cloud_credential_error`:
+OnlyBash does not tell them apart.
 
 ## Skills and MCP servers
 

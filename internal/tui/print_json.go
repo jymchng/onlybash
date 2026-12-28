@@ -186,11 +186,16 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 
 	var withheld withheldNote
 	var waiting waitingNote
+	var given givenAnswer
 	for {
 		ev, serr, done := readStream(stream)
 		if done {
+			var data map[string]any
+			if text := given.left(ctx); text != "" {
+				data = map[string]any{"partial_output": text}
+			}
 			if serr != nil {
-				return "", result(true, "error_during_execution", serr.Error(), nil)
+				return "", result(true, "error_during_execution", serr.Error(), data)
 			}
 			if lost := (*lostOutput)(nil); errors.As(context.Cause(ctx), &lost) {
 				return "", lost
@@ -199,13 +204,14 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			if ctx.Err() != nil {
 				why = "Interrupted"
 			}
-			return "", result(true, "error_during_execution", why, nil)
+			return "", result(true, "error_during_execution", why, data)
 		}
 		if sessionID == "" && ev.SessionID != "" {
 			sessionID = ev.SessionID
 		}
 		withheld.see(opts, ev)
 		waiting.see(opts, ev)
+		given.see(ev)
 		if ev.Type == "subagent.started" {
 			flush()
 		}
@@ -311,6 +317,8 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			subtype := "error_during_execution"
 			if strings.Contains(msg, "max turns reached") {
 				subtype = "error_max_turns" // Claude Code's subtype for --max-turns
+			} else if ev.Data["reason"] == "structured_output_retry_exhausted" {
+				subtype = "error_max_structured_output_retries"
 			} else if ev.Data["reason"] == "budget_exhausted" && strings.Contains(msg, "cost ") {
 				subtype = "error_max_budget_usd"
 			}

@@ -153,6 +153,8 @@ func (m *model) spotAt(lines []string, x, y int) spot {
 	at := spot{min(start+max(0, y), end-1), max(0, x)}
 	if start+y >= end {
 		at.col = m.contentWidth() // below the last line
+	} else {
+		at.col = m.slideColumn(lines[at.line], at.col)
 	}
 	return at
 }

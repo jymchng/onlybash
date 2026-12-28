@@ -1,0 +1,8 @@
+$ onlybash -p hello from a second client --dangerously-skip-permissions
+⚠ The OnlyBash daemon is slow to answer; waiting for it
+The first paragraph is whole. It has two sentences.
+
+The second paragraph is whole as well.
+
+The end. This was request 1.
+exit status 0 after 8 s

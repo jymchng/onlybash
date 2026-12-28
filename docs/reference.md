@@ -44,6 +44,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash sockets` | Sessions with their control sockets | [control-socket.md](control-socket.md) |
 | `onlybash remote list\|test\|login\|add` | Other OnlyBash servers: name, check and sign in. `attach`, `logs`, `stop`, `rm` and `msg` take `HOST:NAME` for a session there | [configuration.md](configuration.md#remote-hosts) |
 | `onlybash daemon new-state` | Put a damaged list of conversations aside, so that the daemon starts again (`daemon ensure` and `daemon key` are for SSH hosts) | [configuration.md](configuration.md#the-per-user-daemon) |
+| `onlybash daemon status\|stop\|logs` | The same as `onlybash status`, `stop` and `logs`; `daemon status` ends with exit code 1 when no daemon runs | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash status` / `restart` | The per-user daemon: state, or restart with a new binary or settings | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash stop [ID]` | Stop a session's work, or the daemon with no id | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash respawn ID\|--all` | Restart a session, running or stopped, from its saved conversation; `--all`: every one that is working | [tui.md](tui.md#standalone-agent-hub) |
@@ -173,7 +174,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--betas LIST` | With `-p`: beta features for the `anthropic-beta` header, separated by commas, behind those of `ANTHROPIC_BETAS`. Only Anthropic-style APIs get them |
 | `--agents JSON` | Subagents for this conversation: `{"reviewer": {"description": "…", "prompt": "…", "tools": ["Read"]}}`, with the fields of [agent files](agents.md#from-the-command-line); with `-p` also the path of a JSON file |
 | `--autocompact auto\|TOKENS` | The window this conversation is compacted in, which starts 33,000 tokens earlier: `200000`, `200k`, `1m`; a number from 100 to 1000 means thousands. `auto` is 400,000. Turns automatic compaction on and saves nothing. The managed settings and the [environment](configuration.md) go before it; `/autocompact` saves for later conversations and does not change this one |
-| `--json-schema SCHEMA` | With `-p`: the result must match this JSON Schema object; the agent delivers it through a `structured_output` tool, JSON output adds `structured_output` |
+| `--json-schema SCHEMA` | With `-p`: the result must match this JSON Schema object; the agent delivers it through a `structured_output` tool, JSON output adds `structured_output`. After five answers without the form (`MAX_STRUCTURED_OUTPUT_RETRIES`) the run fails |
 | `-d`, `--debug[=FILTER]` | Log every API call (`api`) and streamed event (`events`) to `~/.onlybash/debug/<time>.log`; the path is printed on stderr. `--debug=api` keeps one category, `--debug='!events'` drops one |
 | `--debug-file PATH` | Write the debug log to PATH (turns `--debug` on) |
 | `--settings FILE\|JSON` | A settings layer for this conversation, over the settings files and under the managed ones: any key of `settings.json`. Other flags win. A key that all conversations share ends the start with a message ([which](configuration.md#settings-for-one-conversation)) |
@@ -201,7 +202,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--from-pr PR` | Pick among this folder's conversations that opened or worked on a pull request: a number or its address ([Pull requests](tui.md#pull-requests)) |
 | `--fork-session` | With `--resume`/`--continue`: continue in a new session with a copy of the conversation; the original is left as it was |
 | `--no-session-persistence` | With `-p`: leaves nothing of the run behind. Before the command returns, also after a failure or ctrl+c, the session is deleted with its folder (transcript, workspace, memory), tasks, events, artifacts, file snapshots, subagents and background shells; what still runs is stopped. With `--input-format stream-json` this happens after the last message. With `--resume`/`--continue` the run works on a copy of the conversation and only the copy is deleted; the original is left as it was (`session_id` in the output is the copy's). Not removed: files the run changed in the project, and sessions it started with `spawn_session`, which are conversations of their own. If the client is killed (SIGKILL), a plain `-p` run still loses its session and folder when it ends, but its task record and events (the prompt and the answer) and its subagents' sessions stay; after `--input-format stream-json` or `--goal-max` everything stays |
-| `--session-id UUID` | Start the conversation under this session id (a UUID not in use) |
+| `--session-id UUID` | Start the conversation under this session id (a UUID not in use); `--resume UUID` goes on with it |
 | `--add-dir DIR` | Another folder the file tools may use (repeatable), as `permissions.additionalDirectories`. Its [skills, commands and agents](skills-and-mcp.md#skills-of-added-folders) count too |
 | `--fallback-model MODELS` | Models to go on with, in order (comma separated), when the model is overloaded or not available, not after a rate limit; goes before the setting `fallbackModel` |
 | `--allowed-tools` / `--allowedTools RULES` | Permission rules allowed without asking for this conversation, e.g. `"Bash(git *) Edit"` (comma or space separated, repeatable) |
@@ -233,13 +234,15 @@ only one of several has none; that model's `costUSD` in `modelUsage` is `null`.
 A turn that used no model costs `0`. [`modelPricing`](configuration.md) sets a
 price.
 
-`terminal_reason` is `completed`, `max_turns`, `budget_exhausted`,
+`terminal_reason` is `completed`, `max_turns`, `budget_exhausted`, `structured_output_retry_exhausted`,
 `prompt_too_long`, `api_error`, `hook_stopped`, `turn_setup_failed`,
 `aborted_tools` or `aborted_streaming` (stopped while a tool ran, or not), and
 `null` when it is not known. `subtype` is `success`, `error_max_turns`,
-`error_max_budget_usd` or `error_during_execution`. When the provider broke off
+`error_max_budget_usd`, `error_max_structured_output_retries` or `error_during_execution`. When the provider broke off
 in the middle of the last answer each time, `partial_output` has the longest part
-that came; the text format prints it before the error, which goes to stderr.
+that came; the text format prints it before the error, which goes to stderr. The
+same holds for an answer that the output limit or a content filter cut short, and
+for the answer of a run that you stop while it waits for background work.
 
 `contextWindow` in `modelUsage` is there when the provider's list of models, or
 Claude's own, says how large it is.
@@ -337,7 +340,7 @@ one and say its id. A value that is wrong, and a command that only the terminal 
 | `/reload-skills` | Fetch the skills again and say which were added or removed |
 | `/stop` | Stop this session's work and leave; the conversation is kept |
 | `/list-agents` (`/peers`) | This session, its subagents and your other sessions, which the agent can write to |
-| `/stats` | What this session used: the Stats tab of `/usage` |
+| `/stats` | A map of your active days, streaks, the favourite model, and this session's tool calls: the [Stats tab](tui.md#your-activity) of `/usage` |
 | `/debug [what is wrong]` | Turn on the debug log and let the model look for the cause |
 | `/login`, `/logout` | Sign in to your OnlyBash account in the browser, and out ([account.md](account.md)) |
 | `/import [codex\|gemini\|cursor] [--dry-run] [--yes]` | Mark what to bring over from Codex, Gemini CLI or Cursor ([how](tui.md)). With `-p` it only lists |

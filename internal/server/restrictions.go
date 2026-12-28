@@ -15,10 +15,15 @@ const disallowedFromKey = "disallowed_tools_from"
 // which settings files, MCP servers and skills a run may use. What a run was
 // granted (allowed_tools, add_dirs, …) is not among them. --betas and
 // --append-subagent-system-prompt go the same way, and so does
-// --exclude-dynamic-system-prompt-sections.
+// --exclude-dynamic-system-prompt-sections. A subagent thinks if its
+// conversation does.
 var restrictionKeys = []string{"disallowed_tools", disallowedFromKey, "tools", "bare", "disable_skills",
 	"setting_sources", flagKey, "mcp_config", "strict_mcp_config", runtime.AgentToolsKey, agentDefinitionKey, agentsKey, RequireHooksKey, NoSpendingKey,
-	safeModeKey, betasKey, promptsKey, runtime.SubagentPromptKey, runtime.MovedSectionsKey, sandboxDirsKey}
+	safeModeKey, betasKey, "thinking", promptsKey, runtime.SubagentPromptKey, runtime.MovedSectionsKey, sandboxDirsKey, onlyReadsKey}
+
+// onlyReadsKey is task metadata: the agent is made to only read, and so are
+// those it starts (runtime.Config.OnlyReads).
+const onlyReadsKey = "only_reads"
 
 // flagKey is task metadata: the --settings layer of the conversation, as
 // config.TaskFlag writes it. A subagent has it like the settings files.

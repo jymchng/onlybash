@@ -83,6 +83,7 @@ settings:
   allowedMcpServers[]..serverCommand[].
   allowedMcpServers[]..serverName
   allowedMcpServers[]..serverUrl
+  alwaysThinkingEnabled
   apiAddr
   apiKeyHelper
   apiToken
@@ -156,6 +157,7 @@ settings:
   emojiCompletionEnabled
   enableAllProjectMcpServers
   enableHooks
+  enableWorkflows
   enabledMcpjsonServers[]
   enabledMcpjsonServers[].
   enabledPlugins{}
@@ -411,6 +413,7 @@ settings:
   timeZone
   transport
   ultracode
+  useAutoModeDuringPlan
   verbose
   viewMode
   vimInsertModeRemaps{}

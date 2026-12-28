@@ -1059,6 +1059,8 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			run.SystemPrompt, run.AppendSystemPrompt, run.Agents = systemPrompt, appendSystemPrompt, agents
 			run.MainAgent = mainAgent
 			run.SafeMode = given.safe
+			run.Screen = screen
+			run.NoThinking, _ = screen.ThinkingNow()
 			md := tui.TaskMetadata(run)
 			delete(md, "no_approval_queue") // a person may answer later
 			maps.Copy(md, backgroundMetadata(ws))
@@ -1066,7 +1068,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				md["piped_input"] = "true"
 			}
 			run.Effort, run.SavedEffort, run.Model = effort, savedEffort, effectiveModel
-			run.Ultracode, run.Screen = ultracode, screen
+			run.Ultracode = ultracode
 			run.PutEffort(md)
 			execution.Mode, execution.PermissionMode = autonomy, perm
 			if goalStart != nil {
@@ -1234,6 +1236,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		opts.Out = f
 	}
 	mv.fill(&opts)
+	opts.NoThinking, _ = screen.ThinkingNow()
 	opts.DebugLog = debugLog
 	opts.OpenDebug = func() (string, error) {
 		path, _, err := openDebugLog("") // until the client ends

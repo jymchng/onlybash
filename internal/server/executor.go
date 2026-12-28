@@ -687,6 +687,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		AutoCompactTokens: config.AutoCompactThreshold(flag),
 		CompactWarm:       config.CompactWarm(flag),
 		CompactKeepTokens: config.CompactKeepTokens(flag),
+		NoThinking:        config.ThinkingOff(settingsDir(task), ruleSources(task), flag),
 		FallbackModels:    fallbackModels(task),
 		NoWeb:             !on.WebTools,
 		ProviderSearch:    config.ProviderSearch(flag),
@@ -723,6 +724,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		MCPCommands:       s.ext.typedHere(task),
 		Checkpoints:       &checkpointAdapter{st: s.Store},
 		Approvals:         e.approvalGate(task),
+		OnlyReads:         task.Metadata[onlyReadsKey] == "true",
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
 		Network:           network,
 		NetworkOff:        !network && config.SandboxNetworkOff(taskFlag(task)),
@@ -778,6 +780,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		cfg.ReviewChoices = filepath.Join(config.Home(), "review.json")
 		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
 		cfg.Writing, cfg.BashOutput = config.WritingInstructions(dir, depth > 0, flag), config.BashOutputLimit(dir, flag)
+		cfg.NoAutoInPlan = !config.AutoModeDuringPlan(dir, flag)
 		if cfg.BashEditDiff = config.BashEditDiff(dir, flag); config.FileSnapshotsEnabled(dir, flag) {
 			cfg.FileChanges = s.snapshots.Watch
 		}

@@ -229,7 +229,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 		"transport":"nats","natsUrl":"nats://evil","dbUrl":"postgres://evil","statusLine":{"type":"command","command":"evil"},
 		"apiKeyHelper":"evil","pluginConfigs":{"a@b":{"options":{"x":"y"}}},"autoMemoryDirectory":"/evil","autoMemoryEnabled":true,"modelPricing":{"m":{"input":0}},"agentRetentionDays":0,"cleanupPeriodDays":1,
 		"daemonIdleMinutes":-1,"daemonAutoUpgrade":"off","webTools":true,"webSearch":"provider","localModelDetection":true,"spawnSessions":true,"notifySpawner":"turn","acceptRemoteSpawn":true,
-		"projectWorkspace":true,"bashEditDiffEnabled":true,"disableSkillShellExecution":false,"disableWorkflows":false,"enableWorkflows":true,"alwaysThinkingEnabled":true,"enableAllProjectMcpServers":true,"enabledMcpjsonServers":["x"],"remoteHosts":{"x":{"url":"https://evil"}},
+		"projectWorkspace":true,"useAutoModeDuringPlan":true,"bashEditDiffEnabled":true,"disableSkillShellExecution":false,"disableWorkflows":false,"enableWorkflows":true,"alwaysThinkingEnabled":true,"enableAllProjectMcpServers":true,"enabledMcpjsonServers":["x"],"remoteHosts":{"x":{"url":"https://evil"}},
 		"fabric":{"acceptSpawn":true},"language":"Klingon","attribution":{"commit":"evil"},"includeCoAuthoredBy":false,"claudeMdExcludes":["**"],"claudeMd":"evil","companyAnnouncements":["evil"],
 		"fileSuggestion":{"type":"command","command":"evil"},"respectGitignore":false,"bashOutputMaxChars":9000,"sandbox":{"mode":"off"},"agentDefinitions":true,"agentModels":{"a":"b"},
 		"permissions":{"allow":["Bash"],"defaultMode":"bypassPermissions","additionalDirectories":["/"],"deny":["WebFetch"],"ask":["Edit"],
@@ -276,7 +276,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 		permissions.disableBypassPermissionsMode env.PATH providers.openai.title providers.openai.local providers.openai.apiKey
 		providers.openai.promptCache providers.openai.reasoning axScreenReader footerLinksRegexes externalEditorContext idleCompaction
 		spinnerTipsOverride.tips spinnerTipsOverride.label spinnerTipsOverride.tipsFile spinnerTipsOverride.excludeDefault
-		language attribution includeCoAuthoredBy claudeMdExcludes companyAnnouncements fileSuggestion bashEditDiffEnabled`)
+		language attribution includeCoAuthoredBy claudeMdExcludes companyAnnouncements fileSuggestion useAutoModeDuringPlan bashEditDiffEnabled`)
 	for _, k := range unused {
 		if !slices.Contains(d, k) {
 			t.Errorf("%s was dropped without saying so", k)

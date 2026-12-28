@@ -57,11 +57,13 @@ type Modes struct {
 	override map[string]bool
 	// beforePlan is the mode from which the model turned plan mode on.
 	beforePlan map[string]core.PermissionMode
-	auto       map[string]*autoState    // what auto mode blocked (auto_blocks.go)
-	said       map[string]*said         // what the person wrote (auto_judge.go)
-	held       map[string]bool          // questions whose time limit was lifted
-	unsaved    map[string]bool          // Save failed: the next Set tries again
-	byHooks    map[string]*sessionRules // hook_updates.go
+	// noQuestions are the sessions in plan mode that were in dontAsk mode.
+	noQuestions map[string]bool
+	auto        map[string]*autoState    // what auto mode blocked (auto_blocks.go)
+	said        map[string]*said         // what the person wrote (auto_judge.go)
+	held        map[string]bool          // questions whose time limit was lifted
+	unsaved     map[string]bool          // Save failed: the next Set tries again
+	byHooks     map[string]*sessionRules // hook_updates.go
 }
 
 // NewModes returns an empty registry.
@@ -109,6 +111,14 @@ func (r *Modes) set(sessionID string, m core.PermissionMode, override bool) erro
 	defer r.savingOf(sessionID)()
 	r.mu.Lock()
 	same := r.modes[sessionID] == m && !r.unsaved[sessionID]
+	if m != core.PermPlan {
+		delete(r.noQuestions, sessionID)
+	} else if r.modes[sessionID] == core.PermDontAsk {
+		if r.noQuestions == nil {
+			r.noQuestions = map[string]bool{}
+		}
+		r.noQuestions[sessionID] = true
+	}
 	r.modes[sessionID] = m
 	if override {
 		r.override[sessionID] = true
@@ -365,11 +375,7 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 			r := errorResult("Plan mode is on: files cannot be changed yet. Finish researching, then present your plan with exit_plan_mode; the user decides whether you go ahead.")
 			return &r
 		case permExec:
-			if readOnlyCommand(detail, cfg.Workspace) {
-				return nil
-			}
-			r := errorResult("Plan mode is on: only read-only commands run (this one may change something). Finish researching, then present your plan with exit_plan_mode.")
-			return &r
+			return e.permitPlanned(ctx, cfg, tool, detail, decision)
 		case permWeb:
 			return nil
 		}
@@ -429,6 +435,13 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 		if asked != "" {
 			allowed = allowed && cfg.Rules.answered(cfg.Modes, sessionID, detail, cfg.Workspace)
 			keys, scope = cfg.Rules.askedKeys(detail, cfg.Workspace, keys, scope)
+		}
+		if effectiveMode(cfg) == core.PermPlan && answersAnyCode(detail, cfg.Workspace) {
+			// As a rule for such a program, the answer does not count here.
+			allowed, keys, scope = false, []string{exactLine + detail}, scopeExact
+			if hasSubstitution(detail) {
+				keys, scope = nil, ""
+			}
 		}
 		writes := blockedWrites(cfg, detail)
 		if effectiveMode(cfg) == core.PermAcceptEdits {

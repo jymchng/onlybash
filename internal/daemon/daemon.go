@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"math"
 	"os"
 	"os/exec"
@@ -53,6 +54,8 @@ type Lock struct {
 	// Telemetry is what it exports and to which host, without keys; "" when
 	// nothing.
 	Telemetry string `json:"telemetry,omitempty"`
+	// Holds: it holds the home as long as it lives (see Manager.Hold).
+	Holds bool `json:"holds,omitempty"`
 }
 
 // BuildID is a short hash of the binary at path ("" when unreadable).
@@ -100,7 +103,7 @@ type Manager struct {
 	Version string // this binary's version, recorded by the daemon it starts
 	Exe     string // binary to launch; os.Executable() when empty
 	// Notice hears what the person should know about the last daemon when the
-	// next one starts. Optional.
+	// next one starts, and that a client waits for it. Optional.
 	Notice func(string)
 }
 
@@ -216,12 +219,13 @@ func (m Manager) RemoveLock(pid int) {
 type Status struct {
 	Lock    *Lock
 	Running bool // the API answers with our key
+	slow    bool // something took the question and did not answer in time
 }
 
 // Status reads the lock and probes the daemon.
 func (m Manager) Status(ctx context.Context) Status {
 	l, err := m.ReadLock()
-	if err != nil || l.PID == 0 || !alive(l.PID) {
+	if err != nil || l.PID == 0 || !m.lives(l) {
 		return Status{}
 	}
 	st := Status{Lock: l}
@@ -231,9 +235,15 @@ func (m Manager) Status(ctx context.Context) Status {
 	// /healthz is open; /v1/runtime/info proves the key is accepted.
 	if _, err := client.New(l.URL, client.WithToken(key)).RuntimeInfo(hctx); err == nil {
 		st.Running = true
+	} else {
+		st.slow = hctx.Err() != nil && ctx.Err() == nil
 	}
 	return st
 }
+
+// connectWait is how long a client waits for a daemon that starts, or that lives
+// and does not answer.
+const connectWait = 20 * time.Second
 
 // Connect returns a client for the running daemon, starting it if needed.
 // Concurrent callers (two `onlybash` launched together) share one daemon:
@@ -243,11 +253,33 @@ func (m Manager) Connect(ctx context.Context, label string) (*client.Client, *Lo
 	if err != nil {
 		return nil, nil, errs.Errorf("daemon control key: %w", err)
 	}
-	deadline := time.Now().Add(20 * time.Second)
-	checked := false
+	start := time.Now()
+	deadline := start.Add(connectWait)
+	checked, told := false, false
 	for {
-		if st := m.Status(ctx); st.Running {
+		st := m.Status(ctx)
+		if st.Running {
+			if now, err := m.ControlKey(); err == nil {
+				key = now // the daemon may have put its own back
+			}
 			return client.New(st.Lock.URL, client.WithToken(key)), st.Lock, nil
+		}
+		if st.Lock != nil && (st.Lock.Holds || st.slow) {
+			// It lives and is slow: the computer is overloaded, or the daemon
+			// ends and saves. A second one would work on the same files.
+			if !told && time.Since(start) > 3*time.Second {
+				told = true
+				m.notice("The OnlyBash daemon is slow to answer; waiting for it")
+			}
+			if time.Now().After(deadline) {
+				return nil, nil, errs.Errorf("the OnlyBash daemon (process %d) runs, but has not answered for %d s: the computer is overloaded, or the daemon hangs. Try again in a moment; `onlybash restart` ends it and starts another", st.Lock.PID, int(connectWait.Seconds()))
+			}
+			select {
+			case <-ctx.Done():
+				return nil, nil, ctx.Err()
+			case <-time.After(150 * time.Millisecond):
+			}
+			continue
 		}
 		if !checked {
 			if err := m.checkWritable(); err != nil {
@@ -292,6 +324,34 @@ func (m Manager) tryStartLock() (func(), bool) {
 	_, _ = fmt.Fprintf(f, "%d\n", os.Getpid())
 	_ = f.Close()
 	return func() { _ = disk.Remove(p) }, true
+}
+
+// WhileStopped calls f when no daemon runs, and keeps one from starting
+// meanwhile. With one running it does nothing.
+func (m Manager) WhileStopped(ctx context.Context, f func() error) error {
+	if _, err := os.Stat(m.dir()); errors.Is(err, fs.ErrNotExist) {
+		return nil // there never was one
+	}
+	for deadline := time.Now().Add(20 * time.Second); ; {
+		if release, ok := m.tryStartLock(); ok {
+			defer release()
+			if m.Status(ctx).Lock != nil {
+				return nil
+			}
+			return f()
+		}
+		if m.Status(ctx).Running {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return errs.Errorf("a daemon is starting and does not get ready (%s)", m.startLockPath())
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(150 * time.Millisecond):
+		}
+	}
 }
 
 func holderDied(path string) bool {
@@ -385,7 +445,7 @@ func (m Manager) waitRunning(ctx context.Context, deadline time.Time, exited <-c
 func (m Manager) Stop(ctx context.Context) (bool, error) {
 	m.noteEnding() // the lock is what tells of a crash
 	l, err := m.ReadLock()
-	if err != nil || l.PID == 0 || !alive(l.PID) {
+	if err != nil || l.PID == 0 || !m.lives(l) {
 		_ = disk.Remove(m.LockPath())
 		return false, nil
 	}
@@ -401,7 +461,7 @@ func (m Manager) Stop(ctx context.Context) (bool, error) {
 		}
 	}
 	if alive(l.PID) {
-		return true, errs.Errorf("daemon (pid %d) did not exit", l.PID)
+		return true, errs.Errorf("the daemon (process %d) did not end within 15 s. It may still be saving: try again in a moment. If it hangs, end it with `kill -9 %d`; the next one puts back what it had shown", l.PID, l.PID)
 	}
 	m.RemoveLock(l.PID)
 	return true, nil

@@ -1,0 +1,71 @@
+== -p --permission-mode bypassPermissions /simplify
+Hello from the stand-in. You said: o
++++ b/main.go
+@@ -1 +1,2 @@
+ package main
++// more
+</diff>
+  sent: '<command-name>/simplify</command-name>\nClean up a change without changing what it does. This is no hunt for bugs: when you see one, name it at the end' 1822
+== -p --permission-mode bypassPermissions /security-review
+Hello from the stand-in. You said: o
++++ b/main.go
+@@ -1 +1,2 @@
+ package main
++// more
+</diff>
+  sent: '<command-name>/security-review</command-name>\nReview a change for security holes that it opens: injection, missing or wrong checks of who may do what,' 1436
+== -p --permission-mode bypassPermissions /run
+Hello from the stand-in. You said: swer with how you started it, what you did and what you saw.
+  sent: "<command-name>/run</command-name>\nStart this project's app and use it, to see it work.\n\nFirst look for a recipe: a skill in .claude/skills or .onlybas" 1108
+== -p --permission-mode bypassPermissions /verify
+Hello from the stand-in. You said: ader. Change a recipe that is there only where it was wrong.
+  sent: "<command-name>/verify</command-name>\nStart this project's app and use it, to see it work.\n\nFirst look for a recipe: a skill in .claude/skills or .only" 1837
+== -p --permission-mode bypassPermissions /update-config theme
+Hello from the stand-in. You said: , say so and stop. After writing, run onlybash config check.
+  sent: '<command-name>/update-config</command-name>\n<command-args>theme</command-args>\nChange the settings of OnlyBash as the person asks.\n\nWhat they ask: the' 4111
+== -p --permission-mode bypassPermissions /loop 5m hi
+/loop does not work here. It needs a conversation that stays open, and the tool reminder, which ONLYBASH_DISABLE_CRON or a deny rule takes away.
+== -p --permission-mode bypassPermissions /goal
+Hello from the stand-in. You said: /goal
+  sent: '/goal\n\n<system-reminder>\nThe message above starts with /goal, which is not a command or skill that can run in this session. Nothing was run for it.\n</' 456
+set bashOutputMaxChars in DIR/home/.onlybash/settings.json
+== -p --permission-mode bypassPermissions run: seq 200
+The command said: {"duration_ms":19,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n
+== -p --permission-mode bypassPermissions run: seq 200; false
+The command said: {"duration_ms":179,"exit_code":1,"ok":true,"output_truncated":false,"stderr":"","stdout":"1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\
+set bashOutputMaxChars in DIR/home/.onlybash/settings.json
+== -p --permission-mode bypassPermissions run: seq 100
+The command said: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n3
+== -p --permission-mode bypassPermissions run: sleep 4; echo late
+The command said: {"duration_ms":4015,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"late\n","timed_out":false}
+== -p hi
+Hello from the stand-in. You said: hi
+model: standin-1 None
+== -p --permission-mode bypassPermissions call: task {"agent_id":"helper","input":"do it","description":"d","isolation":"none"}
+Hello from the stand-in. You said: ello from the stand-in. You said: do it
+</task-notification>
+   None 2 'call: task {"agent_id":"helper","input":"do it","description":"d","isolation":"n'
+   None 4 '{"agent_id":"helper","message":"It works in the background, and its answer will '
+   None 2 'do it\n\n<system-reminder>\nPermission mode: bypass permissions. Nothing asks for a'
+   None 6 '<task-notification>\nBackground agent "d" (helper) finished. Its answer:\nHello fr'
+== -p --settings {"claudeMd":"FROMSET","language":"French"} hi
+⚠ claudeMd in --settings has no effect in OnlyBash. It counts in the managed settings only: /etc/onlybash/managed-settings.json
+Hello from the stand-in. You said: hi
+'FROMSET' in the request: False
+'French' in the request: True
+== -p hi
+Hello from the stand-in. You said: hi
+'USERMD' in the request: True
+'LOCALMD' in the request: True
+usage: onlybash daemon <command>
+
+  status            the same as onlybash status; exit code 1 when no daemon runs
+{"time":"2026-12-28T15:36:35.036300621Z","level":"INFO","msg":"launching task","task_id":"tsk_my7fwr
+{"agents":["Explore","Plan"],"cwd":"DIR/proj","mcp_servers":[],"model":"standin-1","o
+{"message":{"content":[{"text":"Hello from the stand-in. You said: one","type":"text"}],"model":"standin-1","r
+{"duration_api_ms":4,"duration_ms":3,"is_error":false,"modelUsage":{"standin-1":{"cacheCreationInputTokens":0,
+{"message":{"content":[{"text":"Hello from the stand-in. You said: two","type":"text"}],"model":"standin-1","r
+{"duration_api_ms":0,"duration_ms":92,"is_error":false,"modelUsage":{"standin-1":{"cacheCreationInputTokens":0
+== -p --permission-mode bypassPermissions --disable-slash-commands /simplify
+Hello from the stand-in. You said: /simplify
+onlybash: --max-budget-usd requires print mode and a positive finite amount
