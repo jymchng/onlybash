@@ -66,7 +66,7 @@ func LoadAll(projectDir string) *Set {
 		set.AddFiles(SkillHooks(skills.ApplyOverrides(found, overrides)))
 	}
 	if st, err := config.LoadSettings(); err == nil && (st.AgentDefinitions == nil || *st.AgentDefinitions) {
-		set.AddFiles(AgentHooks(agentdefs.Discover(agentdefs.Roots(config.Home(), home, projectDir)).Definitions))
+		set.AddFiles(AgentHooks(agentdefs.Discover(agentdefs.Roots(config.Home(), home, config.ProjectFolders(projectDir)...)).Definitions))
 	}
 	return set
 }

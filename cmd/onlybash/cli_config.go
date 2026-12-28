@@ -479,7 +479,7 @@ func configCheck(stdout, stderr io.Writer) int {
 	}
 	home, _ := os.UserHomeDir()
 	_, unread := skills.Discover(skills.Roots(config.Home(), home, config.ProjectFolders(wd)...))
-	for _, p := range agentdefs.Discover(agentdefs.Roots(config.Home(), home, wd)).Problems {
+	for _, p := range agentdefs.Discover(agentdefs.Roots(config.Home(), home, config.ProjectFolders(wd)...)).Problems {
 		unread = append(unread, errors.New(p.String()))
 	}
 	for _, p := range unread {

@@ -101,7 +101,7 @@ func (x *extensions) agentDefs(dir, sources string, flag *config.Settings, extra
 	}
 	home, _ := os.UserHomeDir()
 	var roots []agentdefs.Root
-	for _, r := range append(agentdefs.Roots(config.Home(), home, x.projectDir(dir)), extra...) {
+	for _, r := range append(agentdefs.Roots(config.Home(), home, config.ProjectFolders(x.projectDir(dir))...), extra...) {
 		if sources == "" || r.Scope == agentdefs.ScopePlugin || slices.ContainsFunc(strings.Split(sources, ","),
 			func(s string) bool { return strings.TrimSpace(s) == string(r.Scope) }) {
 			roots = append(roots, r)
