@@ -1,0 +1,30 @@
+"/work/home/work/shop" is a git repository you have not trusted yet.
+OnlyBash works with its files and runs git there. A repository's own git configuration can start
+programs.
+
+Yes works here and does not ask again, no starts nothing.
+Do you trust this folder? [y/n]y
+Trusted.
+
+Instructions from outside the folder, as imports of this project's files or as rules of a folder
+above it:
+  /work/home/work/house-style.md
+    from @house-style.md in /work/home/work/CLAUDE.md
+  /work/home/work/.claude/rules/tickets.md
+    a rule of /work/home/work
+
+Yes sends them to the model with every task here, with what they import and whatever such files the
+project names later. No leaves them out. You are asked once.
+Load files from outside this folder? [y/n]
+
+
+
+
+
+
+
+
+
+
+
+

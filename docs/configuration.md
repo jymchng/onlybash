@@ -1227,8 +1227,9 @@ When you use the per-user daemon, OnlyBash loads Markdown instructions into
 the model's system prompt at the start of each task. User instructions come
 from `$ONLYBASH_HOME/{AGENTS,CLAUDE,ONLYBASH}.md` (default
 `~/.onlybash`), `~/.claude/CLAUDE.md`, and `~/.codex/AGENTS.md`.
-Project instructions come from the Git checkout root through the starting
-directory, or just the starting directory outside Git. OnlyBash looks for
+Project instructions come from every folder from the one below the root of the disk
+down to the starting directory, in Git or not, the nearest last ([Folders above the
+project](#folders-above-the-project)). OnlyBash looks for
 `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, `ONLYBASH.md`,
 `.onlybash/ONLYBASH.md`, `CLAUDE.local.md`, and `ONLYBASH.local.md`.
 Rules for every task are loaded too: the `.md` files in `~/.claude/rules`, after your own
@@ -1266,6 +1267,25 @@ under both names. The lists of all settings files count together, except a commi
 A file that is there twice, as a link or a hard link, is loaded once. HTML
 comments that start a line (`<!-- for maintainers -->`) are left out, unless they
 are in a code block.
+
+### Folders above the project
+
+A `~/work/CLAUDE.md` counts for every project in `~/work`, as in Claude Code. `/memory`
+lists these files, `/context` counts them, and [`claudeMdExcludes`](#project-memory)
+leaves them out, for example `["**/work/CLAUDE.md"]`. Only instructions come from there.
+Settings, skills, agents, hooks and `.mcp.json` are found where they were.
+
+* **Imports and rules:** what such a file imports with `@path`, and the rules in
+  `.claude/rules` or `.onlybash/rules` beside it, are outside the project. They load only
+  after your yes ([Files from outside the folder](#importing-files)). Rules with `paths` do not
+  load from there.
+* **Outside your home folder:** a file counts only when nobody else can change it: it and its
+  folders belong to you or to root, and no other person or shared group may write there. So a
+  `/tmp/CLAUDE.md` is never read. `/memory` and the first message say which files were left out. On Windows
+  nothing outside your home folder is read, since new folders on a disk are open to every
+  user there.
+* **Worktrees inside their repository** (`.onlybash/worktrees`, `.claude/worktrees`): the
+  files of the main checkout do not count besides the worktree's own copies.
 
 ### Importing files
 

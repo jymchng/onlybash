@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -40,9 +41,17 @@ func askAboutImports(dir string, again bool, in *bufio.Reader, w, stderr io.Writ
 	if len(outside) == 0 {
 		return
 	}
-	say(w, "\nInstruction files of this project import files from outside the folder:\n")
+	if slices.ContainsFunc(outside, func(f memory.Loaded) bool { return f.File.Above }) {
+		say(w, "\nInstructions from outside the folder, as imports of this project's files or as rules of a folder above it:\n")
+	} else {
+		say(w, "\nInstruction files of this project import files from outside the folder:\n")
+	}
 	for _, f := range outside[:min(len(outside), importsShown)] {
 		fmt.Fprintf(w, "  %s\n", termtext.Printable(f.File.Path()))
+		if f.File.Above {
+			fmt.Fprintf(w, "    a rule of %s\n", termtext.Printable(f.From))
+			continue
+		}
 		from, in := "    from @"+termtext.Printable(f.Named)+" in", termtext.Printable(f.From)
 		if wide := termtext.Width(w); wide > 0 && ansi.StringWidth(from+" "+in) > wide {
 			in = "\n      " + in // whole, on a row of its own
