@@ -2755,7 +2755,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.readUsage(ev)
 	case "todo.updated":
 		m.applyTodo(ev)
-	case "model.retry":
+	case "model.retry", "model.waiting":
 		at := time.Now()
 		if !ev.At.IsZero() && ev.At.Before(at) {
 			at = ev.At // read again, as in a conversation opened later
@@ -3354,14 +3354,14 @@ func (m *model) liveView() string {
 	if m.plain {
 		b.WriteString("\n" + glyph + " " + status + "\n")
 		if tip != "" {
-			b.WriteString("  ⎿  " + tip + "\n" + m.limitHint(style{}))
+			b.WriteString("  ⎿  " + tip + "\n" + m.waitHint(style{}))
 		}
 	} else {
 		b.WriteString("\n" + st.accent.Render(glyph) + st.dim.Render(" "+status) + "\n")
 		if tip == "" {
 			return b.String()
 		} else if tip != m.tip {
-			b.WriteString(st.yellow.Render("  ⎿  "+tip) + "\n" + m.limitHint(st.dim))
+			b.WriteString(st.yellow.Render("  ⎿  "+tip) + "\n" + m.waitHint(st.dim))
 		} else {
 			b.WriteString(st.dim.Render("  ⎿  "+tip) + "\n")
 		}

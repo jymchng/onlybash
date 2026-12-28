@@ -824,7 +824,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `run.waiting`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `run.waiting`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn),
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -929,6 +929,11 @@ for its background agents and workflows; only for a turn with
 `await_background_agents`. When they had it go on, `earlier_results` of its
 `task.completed` has the answers before the last one, and `ttft_ms` is how long the
 first reply took.
+
+`model.waiting` (`turn`, `silent_ms`, `left_ms`, `again`, `local`) says that the
+provider has sent nothing for 20 seconds: `left_ms` until the request is given up,
+`again` whether it is then sent again, `local` whether the provider is on this
+computer. With `over` = `true` that has ended, because data came or the request ended.
 
 `model.retry` (`turn`, `attempt`, `max_attempts`, `delay_ms`, `status`,
 `reason`, `retry_after_ms`) says a model request is waiting to be sent again:

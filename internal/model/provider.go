@@ -344,7 +344,9 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 		if err != nil {
 			return nil, nil, err
 		}
+		req, quiet := watchAnswer(ctx, req, attempt < p.attempts)
 		resp, err = client.Do(req)
+		quiet.stop()
 		info := RetryInfo{Attempt: attempt, MaxAttempts: p.attempts}
 		if err != nil {
 			if staysBroken(err) {
@@ -525,6 +527,7 @@ var streamBackoff = func(n int) int { return 500 * (1 << min(n-1, 4)) }
 func retryTransient(ctx context.Context, st *streamState, attempt func() (*Response, error)) (*Response, error) {
 	attempts := streamRetryAttempts()
 	for n := 1; ; n++ {
+		st.last = n >= attempts
 		resp, err := attempt()
 		if err == nil || !errors.Is(err, ErrTransient) || n >= attempts || ctx.Err() != nil {
 			return resp, brokeOffProblem(err, n)
