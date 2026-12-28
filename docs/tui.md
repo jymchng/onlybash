@@ -548,7 +548,8 @@ the agent — echoes it as `! <command>` with a `⎿` block of stdout and red
 stderr (30 lines, then `… +N lines`), then sends the command and its output
 to the model as the next turn in `<bash-input>` / `<bash-stdout>` /
 `<bash-stderr>` tags. `Esc` or `Ctrl+C` stops a running command. A line
-pasted as `!cmd` runs the same way.
+pasted as `!cmd` runs the same way. In auto mode the command is your word, its
+output is [not](configuration.md#auto-mode).
 
 `Tab` completes what you typed from the earlier `!` lines of the project, newest
 first; `Tab` again shows an older one that begins the same way. When the last

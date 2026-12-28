@@ -26,6 +26,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/shell"
 )
@@ -259,7 +260,7 @@ func splitOutput(s string) []string {
 	return out
 }
 
-const shellTurnHead = "The user ran a command in their shell (shell mode):\n"
+const shellTurnHead = core.ShellTurnHead
 
 // shellTurn reads back a shellTurnInput.
 func shellTurn(input string) (d shellDoneMsg, ok bool) {
@@ -297,8 +298,8 @@ func renderShellTurn(o *Options, input string, width int) string {
 
 // typedPrompt is a turn's input as the person typed it, for lists.
 func typedPrompt(input string) string {
-	if rest, ok := strings.CutPrefix(input, shellTurnHead+"<bash-input>"); ok {
-		command, _, _ := strings.Cut(rest, "</bash-input>") // a list's text may be cut short
+	if rest, ok := strings.CutPrefix(input, shellTurnHead+core.ShellTurnCommand); ok {
+		command, _, _ := strings.Cut(rest, core.ShellTurnEnd) // a list's text may be cut short
 		return "!" + command
 	}
 	if line, ok := debugTurn(input); ok {
@@ -322,7 +323,7 @@ func shellTurnInput(d shellDoneMsg) string {
 	}
 	var b textBuilder
 	b.WriteString(shellTurnHead)
-	b.WriteString("<bash-input>" + d.command + "</bash-input>\n")
+	b.WriteString(core.ShellTurnCommand + d.command + core.ShellTurnEnd + "\n")
 	b.WriteString("<bash-stdout>" + clip(strings.TrimRight(d.stdout, "\n")) + "</bash-stdout>\n")
 	b.WriteString("<bash-stderr>" + clip(strings.TrimRight(stderr, "\n")) + "</bash-stderr>\n")
 	if d.exitCode != 0 {

@@ -94,7 +94,7 @@ func judgeCaseConfig(t *testing.T, root string, c *judgeCase, complete CompleteF
 		cfg.Task.ParentTaskID, cfg.Prompt, cfg.Judge.Typed = "tsk_parent", c.Subagent, false
 	}
 	for _, s := range c.Said {
-		cfg.Modes.hear(cfg.Judge, s)
+		cfg.Modes.hear(cfg.Judge, core.PersonsWords(s)) // as a turn does
 	}
 	cfg.Judge.calls = func() (out []model.ToolCall) {
 		for _, e := range c.Earlier {

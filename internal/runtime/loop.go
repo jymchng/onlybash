@@ -2190,7 +2190,7 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 	texts := make([]string, 0, len(kept))
 	for _, m := range kept {
 		if !m.NotTyped {
-			cfg.Modes.hear(cfg.Judge, m.Text)
+			cfg.Modes.hear(cfg.Judge, core.PersonsWords(m.Text))
 			typed = append(typed, m.ID)
 		}
 		ids = append(ids, m.ID)

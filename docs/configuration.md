@@ -1908,6 +1908,9 @@ on a web page never reaches it from there. A project's instruction files can for
 conversation ("don't push until I have looked") and the judge holds the agent to it; for a limit that must hold, use a deny or ask rule.
 What you write to a subagent, in `/subtask` or in its view while it works, counts for that subagent and the ones it starts;
 what you write in the conversation counts for all of them. Messages from other agents and sessions, and a skill's text, are never your word.
+Of a `!` command the judge reads the command, not its output; of `/goal` your goal, not what a check says is missing; of `/debug` what you
+say is wrong, not the logs. Text that you paste is your word. In `-p` with text from standard input the judge is told that you may not have
+written that part.
 
 **A file written as a whole.** An agent often changes a file by writing all of it anew, and in the call that looks like an
 overwritten file. OnlyBash compares it with the file on disk and tells the judge when you named the file and everything in it stays, in its
