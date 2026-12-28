@@ -1962,8 +1962,8 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	cfg.Telemetry.Working()
 	countCall(cfg, call, out)
 	most := e.toolOutputBudget(cfg)
-	if call.Name == "bash" && cfg.BashOutput > 0 {
-		most = 2*cfg.BashOutput + 4096 // its output is cut already; here it is JSON
+	if call.Name == "bash" {
+		most = 2*e.bashOutputBudget(cfg) + 4096 // its output is cut already; here it is JSON
 	}
 	payload := out.encode()
 	if !out.fitted {
