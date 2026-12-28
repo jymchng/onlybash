@@ -10,10 +10,10 @@
 
 Thought for 0s
 
-● Hello from the stand-in. You said: nything else and use
-  its output here:
-  echo prod-$((40+2))
-  ).
+● Hello from the stand-in. You said: o not load it again.
+  Its instructions:
+
+  The host is prod-42.
 
 ✻ Brewed for 0s · 120 tokens
 
