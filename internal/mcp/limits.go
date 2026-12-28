@@ -202,7 +202,7 @@ func (c *Client) follow(ctx context.Context, params map[string]any) (done func()
 	if alive == nil {
 		return func() {}
 	}
-	token := "call-" + strconv.FormatInt(c.nextID.Add(1), 10)
+	token := "call-" + strconv.FormatInt(c.tokens.Add(1), 10)
 	params["_meta"] = map[string]any{"progressToken": token}
 	c.mu.Lock()
 	if c.followed == nil {
