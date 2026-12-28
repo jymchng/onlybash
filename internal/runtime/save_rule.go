@@ -55,6 +55,9 @@ func projectRule(cfg *Config, class permClass, tool, detail string, decided func
 			return ""
 		}
 		rule = commandRule(detail, cfg.Workspace)
+		if effectiveMode(cfg) == core.PermPlan && broadRule(rule) {
+			rule = "Bash(" + strings.TrimSpace(detail) + ")" // a wider one does not count here
+		}
 		if w := blockedWrites(cfg, detail); w != nil && rule != "" {
 			if w.unknown || w.protected {
 				return ""

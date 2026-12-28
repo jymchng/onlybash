@@ -1893,18 +1893,25 @@ The `permissions` block is Claude Code's:
   Nothing is said about globs and `mcp__` names, whose server may not be
   connected, or about Claude Code's tools
   that OnlyBash lacks (`Grep`). A refusal names the file its rule is in.
-* <a id="plan-mode"></a>**Plan mode.** Files stay as they are until you approve the plan. Commands that only read
-  run. What is known to change files, the repository or packages (`sed -i`, `echo x > file`, `git commit`,
+* <a id="plan-mode"></a>**Plan mode.** The agent looks around and writes a plan, and is not to change anything before you
+  approve it. The tools that write files are refused. Commands that only read run. What is known to change files, the repository or packages (`sed -i`, `echo x > file`, `git commit`,
   `rm`, `npm install`, `gofmt -w`) is refused at once, also inside a longer line, in `sh -c` and with an allow rule.
   For every other command, such as `go test ./...` or `make`, the first of these that applies:
 
   | When | Such a command |
   | --- | --- |
   | nobody can be asked (`-p`, `--bg`, a schedule), or the agent is made to only read (`Explore`, `Plan`) | is refused |
-  | a rule or a hook allows it | runs. A rule for a program that runs any code, such as `Bash(python *)`, does not count here |
+  | a rule or a hook allows it | runs. A rule for a program that runs any code, such as `Bash(python *)` or `Bash(npm run *)`, does not count here, and neither does an earlier "don't ask again" for one |
   | the session was in `dontAsk` before | is refused |
   | [auto mode](#auto-mode) can be used, and `useAutoModeDuringPlan` is not `false` | goes to auto mode's judge, who is told that a plan is being made and refuses what is there to change something. A refusal gives the reason, and `ctrl+x o` allows the command once |
   | otherwise | asks you |
+
+  So files can still change in plan mode: a test, a build or a script that was let through does what it does, and the
+  judge is a model that can be wrong. For `make check`, `npm run lint`, `python3 report.py` or `sh check.sh` the judge is
+  shown the recipe or the script from the project's files, up to 12 KB in all, as text that cannot give permission. What cannot be
+  read (an included makefile, a script of another workspace package, `just`, `task`, a program that is not text) is named to it as such.
+  Files that a `Read` rule in `deny` or `ask` covers are not shown. What must not change under any circumstances
+  belongs in a `deny` rule or behind the [sandbox](#command-sandbox).
 
   Subagents of a conversation in plan mode follow the same table. What a command changed all the same,
   `/rewind` puts back, as in every mode. Set in a repository, `useAutoModeDuringPlan` can only be `false`.

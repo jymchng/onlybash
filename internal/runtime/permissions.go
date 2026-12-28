@@ -404,6 +404,13 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 			allowed = allowed && cfg.Rules.answered(cfg.Modes, sessionID, detail, cfg.Workspace)
 			keys, scope = cfg.Rules.askedKeys(detail, cfg.Workspace, keys, scope)
 		}
+		if effectiveMode(cfg) == core.PermPlan && answersAnyCode(detail, cfg.Workspace) {
+			// As a rule for such a program, the answer does not count here.
+			allowed, keys, scope = false, []string{exactLine + detail}, scopeExact
+			if hasSubstitution(detail) {
+				keys, scope = nil, ""
+			}
+		}
 		writes := blockedWrites(cfg, detail)
 		if effectiveMode(cfg) == core.PermAcceptEdits {
 			// Here echo x > file and cp ask because of the file they write.
