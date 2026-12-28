@@ -30,6 +30,13 @@ func TestRegistry(t *testing.T) {
 	if len(cc) < 300 {
 		t.Fatalf("Claude Code list has %d names", len(cc))
 	}
+	names := map[string]bool{}
+	for _, name := range cc {
+		if names[name] {
+			t.Errorf("%s is twice in Claude Code's list", name)
+		}
+		names[name] = true
+	}
 	seen := map[string]bool{}
 	for _, v := range Vars {
 		if v.ClaudeCode != "" && !slices.Contains(cc, v.ClaudeCode) {

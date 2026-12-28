@@ -39,7 +39,7 @@ func (r *PermissionRules) add(rule string) {
 func (r *PermissionRules) allows() []string {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	return append(slices.Clone(r.Allow), r.saved...)
+	return append(append(slices.Clone(r.Allow), r.saved...), r.byHooks.list("allow")...)
 }
 
 // projectRule is the rule offered for this call, or "" when none can be
@@ -76,7 +76,7 @@ func projectRule(cfg *Config, class permClass, tool, detail string, decided func
 	if rule == "" || len([]rune(rule)) > maxSavedRule || visibleCommand(rule) != rule {
 		return ""
 	}
-	with := &PermissionRules{Allow: []string{rule}, Ask: cfg.Rules.Ask, Deny: cfg.Rules.denies()}
+	with := &PermissionRules{Allow: []string{rule}, Ask: cfg.Rules.askRules(), Deny: cfg.Rules.denies()}
 	if d, _ := with.decide(tool, detail, cfg.Workspace); decided(d) != ruleAllow {
 		return ""
 	}

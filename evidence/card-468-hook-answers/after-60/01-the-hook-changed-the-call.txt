@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   DIR/proj
+
+  2 user hooks need approval · /hooks
+
+❯ run: touch a
+
+  UserPromptSubmit hook: named this conversation payments
+
+● Bash(touch a)
+  PermissionRequest hook: changed the call to: touch b
+
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+───────────────────────────────────────────────── payments ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

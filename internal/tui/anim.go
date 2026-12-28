@@ -52,7 +52,7 @@ func (m *model) advanceAnimation(now time.Time) {
 	m.animFrame = (m.animFrame + 1) % len(AnimFrames)
 	// Tip: rotate on the slow timer.
 	if now.Sub(m.tipStart) >= tipInterval {
-		m.tip = nextRotating(m.tip, WorkingTips)
+		m.nextTip()
 		m.tipStart = now
 	}
 }

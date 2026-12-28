@@ -71,6 +71,9 @@ func runSandbox(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
+	if err := st.Close(wd, nil); err != nil {
+		return fail(stderr, err)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	hosts := server.SandboxHosts(&st, cfg.SandboxNet)

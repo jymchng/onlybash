@@ -6,13 +6,25 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // streamIdleTimeout ends a stream that has sent nothing for this long. A
 // whole-request timeout would cut off long replies that are still arriving.
-var streamIdleTimeout = requestTimeout()
+// API_TIMEOUT_MS sets it too.
+var streamIdleTimeout = func() time.Duration {
+	if d, ok := envvar.Millis("API_TIMEOUT_MS"); ok && d > 0 {
+		return requestTimeout()
+	}
+	return 5 * time.Minute
+}()
+
+// answerTimeout is how long a request on an open connection waits for its
+// answer to begin.
+var answerTimeout = requestTimeout()
 
 // streamHTTPClient has no overall timeout: it bounds the wait for response
 // headers, and readers bound the gaps between events.
@@ -60,11 +72,12 @@ const maxStreamBlocks = 10000
 
 // readAnthropicStream folds a Messages API event stream into the response
 // the non-streaming endpoint would have returned.
-func readAnthropicStream(ctx context.Context, resp *http.Response, st *streamState) (*anthropicResponse, error) {
+func readAnthropicStream(ctx context.Context, resp *http.Response, st *streamState) (whole *anthropicResponse, err error) {
 	quiet := watchStream(ctx, resp, st)
 	defer quiet.stop()
 
 	out := &anthropicResponse{}
+	defer func() { lostUsage(ctx, err, out.usage()) }()
 	var blocks []anthropicPart
 	var inputs, texts []*strings.Builder // pointers: a Builder must not move once written
 	var kept *blockKeeper                // this attempt's; nil unless reasoning is kept

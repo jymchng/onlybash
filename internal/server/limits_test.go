@@ -99,7 +99,7 @@ func TestSkillDisallowedTools(t *testing.T) {
 func TestDisableBundledSkills(t *testing.T) {
 	w := newWakeHarness(t, func(context.Context, model.Request) (*model.Response, error) { return answer("ok"), nil })
 	names := func() (out []string) {
-		found, _ := w.srv.ext.skills("", nil)
+		found, _ := w.srv.ext.skills("", nil, nil)
 		for _, s := range found {
 			out = append(out, s.Name)
 		}

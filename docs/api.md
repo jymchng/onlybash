@@ -168,8 +168,8 @@ compactions and `web_fetch` answers included.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). With `&session_id=` also those of folders below that the session has; they have `folder`. `&plugin_dir=FOLDER` (repeatable) adds the plugins of `--plugin-dir`, for the per-user daemon only. There `uses` says how often each skill ran: `{"since":"<time>","count":{"<name>":3}}`. |
-| `GET` | `/v1/agent-definitions` | Agents defined in files (`?project_dir=`, `&plugin_dir=` as above): `{"definitions":[{"name","description","scope","path","tools","disallowed_tools","permission_mode","model","effort","isolation","max_turns","skills","mcp_servers","memory","omit_claude_md","color","warnings"}],"problems":["<path>: <reason>"]}`. Empty on a shared server. See `docs/agents.md`. |
+| `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). With `&session_id=` also those of folders below that the session has; they have `folder`. `&plugin_dir=FOLDER` (repeatable) adds the plugins of `--plugin-dir`, for the per-user daemon only; `&add_dir=FOLDER` (repeatable) adds the skills of the folders of `--add-dir`, which have `added`. There `uses` says how often each skill ran: `{"since":"<time>","count":{"<name>":3}}`. |
+| `GET` | `/v1/agent-definitions` | Agents defined in files (`?project_dir=`, `&plugin_dir=`, `&add_dir=` as above): `{"definitions":[{"name","description","scope","path","added","tools","disallowed_tools","permission_mode","model","effort","isolation","max_turns","skills","mcp_servers","memory","omit_claude_md","color","warnings"}],"problems":["<path>: <reason>"]}`. Empty on a shared server. See `docs/agents.md`. |
 | `POST` | `/v1/agent-definitions/main` | Looks up the agent a new conversation is to run as: `{"name","metadata","model","provider","permission_mode"}`, with the metadata of its tasks and what it would run with otherwise. The answer has `name`, `path` and, where the agent says so, `model`, `provider`, `effort`, `permission_mode`, `initial_prompt` and `warnings`; 400 says why there is none. The first task then has the metadata `main_agent`, and the session keeps it. A server that can do this has `main_agent` in the `capabilities` of `GET /v1/runtime/info`. |
 | `GET` | `/v1/mcp` | MCP servers a run would get and their live state (`?project_dir=`, `&plugin_dir=` as above); connects each startable server. `unset` names the variables of a server's entry that have no value and no default, `held_back` those that a remote server does not get. |
 | `POST` | `/v1/mcp/{server}/reconnect` | The same after connecting again to that server; `all`: to those not connected. |
@@ -615,11 +615,14 @@ server that the daemon started gets 422 (seen on Linux). See
 
 ## Spending
 
-`GET /v1/spending?days=7` is what every conversation spent in the last days (1 to
+`GET /v1/spending?days=7&project=DIR` is what every conversation spent in the last days (1 to
 3660, today included, by the server's calendar), deleted ones included (PRD-078):
 with `days=all` since the first day, where `from` is empty, `days` is 0 and `by_day`
-has months. The answer has `days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
-and `by_model` (most expensive first). Each entry has `name`, `tokens`,
+has months. `project` counts one project alone, named by a folder in it; the answer
+then has `project`. The answer has `days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
+and `by_model` (most expensive first), and `by_conversation`: the ten most expensive,
+each with `session_id`, `project`, its title as `name` (or else the first words of its first prompt) and, when it is
+gone, `deleted: true`. Each entry has `name`, `tokens`,
 `input_tokens` (uncached), `output_tokens`, `cache_read_tokens`,
 `cache_write_tokens`, `cost_usd` and `unpriced_tokens`: the tokens of replies whose
 model had no known price, which `cost_usd` leaves out. It is `null` when none had
@@ -657,8 +660,8 @@ run. Its tasks also have the metadata `reminder`. No request can set the field.
 | `GET` | `/v1/approvals` | List approvals (`?task_id=&state=`). |
 | `POST` | `/v1/approvals/{approval_id}/decision` | `{"decision":"approved","by":"user"}`. |
 | `POST` | `/v1/approvals/{approval_id}/hold` | Lift the time limit of a question that has `timeout_seconds`; `409` once decided. |
-| `GET` | `/v1/sessions/{session_id}/blocks` | What auto mode blocked, and the hosts the sandbox refused (`tool` is `network`, `detail` the host), newest first: `id`, `tool`, `detail`, `reason`, `at`, `approvable`; for one of a subagent that ended also its name (`agent`) and folder (`dir`). `subagent.finished` has their number (`blocked`). |
-| `POST` | `/v1/sessions/{session_id}/blocks/{block_id}/approve` | Let that exact action run once, or with `{"always":true}` for the session. A host: for the session, or with `always` in the user's settings; `409` when not `approvable`. |
+| `GET` | `/v1/sessions/{session_id}/blocks` | What auto mode blocked, the hosts the sandbox refused (`tool` is `network`, `detail` the host) and the paths that `sandbox.filesystem.ask` closed to a command (`path`; `write`, `session_only` and `why` say how), newest first: `id`, `tool`, `detail`, `reason`, `at`, `approvable`; for one of a subagent that ended also its name (`agent`) and folder (`dir`). `subagent.finished` has their number (`blocked`). |
+| `POST` | `/v1/sessions/{session_id}/blocks/{block_id}/approve` | Let that exact action run once, or with `{"always":true}` for the session. A host or a path: for the session, or with `always` in the user's settings; `409` when not `approvable`, or for `always` with `session_only`. |
 | `POST` | `/v1/approvals/{approval_id}/answer` | Answer a question: `{"answers":{"<question>":"<answer>"},"by":"user"}`. |
 
 A task in `WAITING_FOR_APPROVAL` resumes on approval and fails on denial.
@@ -842,7 +845,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
 `task.cancelled`, `run.waiting`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
-`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn),
+`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn), `sandbox.path_closed` (`path`),
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
 `hook.started`, `hook.finished`, `hooks.withheld`, `monitor.started`, `session.titled` (`title`, given by a hook; a generated title comes as the notification `session.changed`), `session.worktree` (`folder` it works in now, `worktree` when that is one, `message`), `settings.switches_off`.
 
@@ -1005,7 +1008,9 @@ end the run. It is sent once per run and model; the run goes on.
 (`elapsed_sec`, `max_runtime`) of the run. `session` is true when the dollars are
 the conversation's (`defaultSessionBudgetUsd`), false when they are the run's own.
 It is sent once for each limit, after a reply, to clients only: the model does not
-see it.
+see it. When a subagent or workflow
+spends the 80%, it is still an event of the run that has the budget, perhaps after
+that run's end.
 
 `storage.failed` (`reason`, `remedy`: plain words, such as "the disk is full"
 and "free some space") says the server cannot save the conversation now. The
@@ -1045,7 +1050,7 @@ daemon's session log, with its `tool.end`). Clients draw it under the running ro
 Tool calls of one turn that only read and need no approval — `view_image`,
 `web_fetch`, `web_search`, read-only `bash` commands (the same classifier the
 permission modes use), `session_status` reads and non-blocking
-`shell_output` — run side by side when two or more are next to each other,
+`shell_output`, and MCP tools with `readOnlyHint` — run side by side when two or more are next to each other,
 at most `ONLYBASH_TOOL_CONCURRENCY` (default 8) at a time. Any other call is a
 barrier: it waits for the calls before it and runs alone. Results and
 transcript entries stay in call order; `tool.start`/`tool.end` of concurrent
@@ -1182,7 +1187,8 @@ names (Claude Code or OnlyBash names, comma or space separated). MCP tools,
 
 Task metadata `add_dirs` (absolute folders, one per line) adds folders the
 file tools may use for that task, like `permissions.additionalDirectories`;
-the system prompt names them.
+the system prompt names them. On the per-user daemon their
+[skills, commands and agents](skills-and-mcp.md#skills-of-added-folders) count too.
 
 Task metadata `named_files` (absolute paths, one per line, at most 20) lists the
 files a person named in this prompt; `view_image` may open them outside the
@@ -1271,7 +1277,7 @@ json|stream-json` builds Claude Code's result object from it.
 
 `task.completed`, `task.failed` and `task.cancelled` also say `cache_read_tokens`,
 `cache_write_tokens`, `api_ms` (how long the model's replies took, with the
-waits before a retry; a request that got no reply is not in it) and `stop_reason` (why its last reply ended, `""` without
+waits before a retry; a request that got no reply is not in it) and `deferred_tool_use` (`id`, `name`, `input` of a call that a hook put off; else left out) and `stop_reason` (why its last reply ended, `""` without
 one). `task.failed` has `reason`, one of Claude Code's `terminal_reason` words:
 `max_turns`, `budget_exhausted`, `prompt_too_long`, `hook_stopped`,
 `api_error`, `turn_setup_failed`; it is absent when the run could not begin.

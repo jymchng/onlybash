@@ -80,10 +80,9 @@ func DeadRules(from RuleSources) []DeadRule {
 	if err != nil || st.AgentDefinitions != nil && !*st.AgentDefinitions {
 		return out
 	}
-	home, _ := os.UserHomeDir()
 	on, _ := config.Plugins(from.Dir)
-	roots := slices.DeleteFunc(append(agentdefs.Roots(config.Home(), home, config.ProjectFolders(from.Dir)...), agentdefs.PluginRoots(on)...), func(r agentdefs.Root) bool {
-		return len(sources) > 0 && r.Scope != agentdefs.ScopePlugin && !slices.Contains(sources, string(r.Scope))
+	roots := slices.DeleteFunc(append(config.AgentRoots(from.Dir), agentdefs.PluginRoots(on)...), func(r agentdefs.Root) bool {
+		return len(sources) > 0 && r.Scope != agentdefs.ScopePlugin && r.Scope != agentdefs.ScopeManaged && !slices.Contains(sources, string(r.Scope))
 	})
 	for _, d := range agentdefs.Discover(roots).Definitions {
 		for _, w := range d.DeadRules() {

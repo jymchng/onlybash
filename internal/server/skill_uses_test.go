@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
@@ -66,7 +67,7 @@ func TestSkillUsesAndDoctor(t *testing.T) {
 	if g, a := strings.Index(s, "gamma"), strings.Index(s, "alpha"); len(reqs) != n || g < 0 || a < g || !strings.Contains(s, "used 2 times") || strings.Contains(s, "code-review") {
 		t.Errorf("%d requests\n%s", len(reqs)-n, s)
 	}
-	if l := w.srv.ext.Skills(context.Background(), project, "", nil); l.Uses == nil || l.Uses.Count["alpha"] != 2 {
+	if l := w.srv.ext.Skills(context.Background(), project, "", api.Folders{}); l.Uses == nil || l.Uses.Count["alpha"] != 2 {
 		t.Errorf("GET /v1/skills: %+v", l.Uses)
 	}
 

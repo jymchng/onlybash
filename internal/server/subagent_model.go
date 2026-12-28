@@ -150,7 +150,7 @@ func (e *Executor) place(conversation string, limit int) (leave func()) {
 
 // maxSubagents is ONLYBASH_MAX_CONCURRENT_SUBAGENTS, else what the memory allows.
 func maxSubagents() int {
-	if n, ok := envvar.Int(envvar.MaxSubagents); ok && n > 0 {
+	if n, ok := envvar.Digits(envvar.MaxSubagents); ok && n > 0 {
 		return n
 	}
 	return subagentsFor(totalMemory())
