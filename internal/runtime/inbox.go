@@ -59,6 +59,18 @@ func (e *EngineImpl) unread(cfg *Config, st *runState, msgs []UserMessage) {
 	}
 }
 
+// leftBehind passes on what came for a run that ended before its loop began.
+func (cfg *Config) leftBehind() {
+	if cfg.Shells == nil || cfg.Unread == nil || cfg.Session == nil || cfg.Task == nil {
+		return
+	}
+	for _, m := range cfg.Shells.DropInbox(cfg.Session.ID, cfg.Task.ID) {
+		if m.needsTurn() {
+			cfg.Unread(&m)
+		}
+	}
+}
+
 // inbox is one running turn's.
 type inbox struct {
 	taskID string

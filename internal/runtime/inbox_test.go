@@ -2,6 +2,8 @@ package runtime_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -144,5 +146,28 @@ func TestInboxWaitsWhenDeclined(t *testing.T) {
 		if ev.Type == "user.message" {
 			t.Fatalf("a turn that ended without an answer read the message: %v", ev.Data)
 		}
+	}
+}
+
+// A run that fails before its first step passes on what came for it.
+func TestUnreadWhenTheRunDoesNotBegin(t *testing.T) {
+	t.Parallel()
+	shells := runtime.NewShells()
+	defer shells.Close()
+	tr := newTestRun(t)
+	var got []string
+	tr.cfg.Shells, tr.cfg.Unread = shells, func(m *runtime.UserMessage) { got = append(got, m.ID) }
+	tr.cfg.Workspace = filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(tr.cfg.Workspace, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	shells.OpenInbox("ses_test", tr.cfg.Task.ID)
+	shells.PostUserMessage("ses_test", runtime.UserMessage{ID: "agent", Text: "1", NotTyped: true})
+	shells.PostUserMessage("ses_test", runtime.UserMessage{ID: "typed", Text: "2"})
+	if _, err := tr.engine.Run(context.Background(), tr.cfg); err == nil {
+		t.Fatal("a run in a file")
+	}
+	if len(got) != 1 || got[0] != "agent" {
+		t.Fatalf("passed on %q", got)
 	}
 }

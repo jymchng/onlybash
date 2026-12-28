@@ -243,6 +243,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	now := func() time.Time { return e.now(&cfg) }
 	startedAt, watch := now(), e.stopwatch(&cfg)
 	cfg.useHookRules()
+	defer cfg.leftBehind()
 
 	// A pause requested before Run begins holds the first turn until Resume,
 	// and a Cancel requested before the run starts is honoured by the loop
