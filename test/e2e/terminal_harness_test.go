@@ -286,6 +286,19 @@ func (p *terminal) waitGone(text string) {
 	})
 }
 
+// waitStill waits until the screen stops changing: the turn is over, with its
+// last lines. A running turn's sign moves.
+func (p *terminal) waitStill() {
+	p.t.Helper()
+	last, since := "", time.Now()
+	p.until("the screen never stood still", func(screen string) bool {
+		if screen != last {
+			last, since = screen, time.Now()
+		}
+		return time.Since(since) > 2*time.Second
+	})
+}
+
 // until waits for a screen that is right, or fails with the last one.
 func (p *terminal) until(problem string, right func(screen string) bool) {
 	p.t.Helper()

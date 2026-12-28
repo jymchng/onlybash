@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work/s…
+
+❯ /add-dir ../cli
+  ⎿  Added /work/cli as a working
+     directory for this session.
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Skills
+  4 skills
+
+  ⌕ Search skills…
+
+  ❯ ✔ cli:verify   from cli · < 20 tokens
+    ✔ guard        from cli · < 20 tokens
+    ✔ tags         from cli · < 20 tokens
+    ✔ verify       project · < 20 tokens
+
+  from /work/cli/.claude/skills/v…
+
+  ↑/↓ to navigate · space to change · / to search · t to
+  sort · esc to close
+

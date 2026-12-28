@@ -12,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -52,9 +53,9 @@ func (m *model) debugCommand(args string) tea.Cmd {
 }
 
 const (
-	debugTurnHead = "Something is wrong in this OnlyBash session, and the person asks you to find out what."
-	debugTurnSays = " They say: "
-	debugTurnRest = "\nBelow is the end of its logs, "
+	debugTurnHead = core.DebugTurnHead
+	debugTurnSays = core.DebugTurnSays
+	debugTurnRest = core.DebugTurnRest
 )
 
 // debugTurn reads back the line that made a debugPrompt.

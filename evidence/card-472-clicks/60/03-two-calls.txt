@@ -1,0 +1,36 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/ob-round/w472-clicks-60…
+
+❯ run: cat internal/shapes/area.go | head -3
+
+● Bash(cat internal/shapes/area.go | head -3)
+  ⎿  package shapes
+
+     // Area is what a square of side n covers.
+Thought for 0s, ran 1 shell command
+
+● Done. It said:
+  {"duration_ms":179,"exit_code":0,"ok":true,"output_truncat
+  ed":false,"stderr":"","stdout":"package shapes\n\n// Area
+  is w
+
+✻ Brewed for 0s · 240 tokens
+
+❯ run: seq 40 > odd.txt; wc odd.txt
+
+● Bash(seq 40 > odd.txt; wc odd.txt)
+  ⎿   40  40 111 odd.txt
+Thought for 1s, ran 1 shell command
+
+● Done. It said:
+  {"duration_ms":183,"exit_code":0,"ok":true,"output_truncat
+  ed":false,"stderr":"","stdout":" 40 40 111
+  odd.txt\n","timed_
+
+✻ Pondered for 1s · 360 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

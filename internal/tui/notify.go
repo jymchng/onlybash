@@ -60,6 +60,7 @@ type notifier struct {
 	lastKey time.Time
 	sent    [noticeKinds]bool // during this absence
 	turnEnd turnEnd
+	reply   string // how the last turn's answer begins
 }
 
 // newNotifier reads the setting and the terminal's environment.
@@ -113,9 +114,8 @@ func knownTerminal(getenv func(string) string) string {
 	return ""
 }
 
-// text is what the terminal shows. The folder's name may come from a
-// repository, so only printable characters of it are kept; nothing of the
-// conversation or of an error is ever included.
+// text is what the terminal shows without a preview. The folder's name may
+// come from a repository, so only printable characters of it are kept.
 func (k notice) text(folder string) string {
 	s := "OnlyBash finished"
 	switch k {
@@ -279,7 +279,7 @@ func (m *model) sendNotice(msg noticeMsg) tea.Cmd {
 	if !due || m.notify.sent[msg.kind] || !m.notify.away() {
 		return nil
 	}
-	seq := m.notify.sequence(msg.kind.text(m.projectFolder()))
+	seq := m.notify.sequence(msg.kind.text(m.projectFolder()) + m.noticePreview(msg.kind))
 	if seq == "" {
 		return nil
 	}

@@ -1,0 +1,19 @@
+the program starts
+  status       ?
+  title        onlybash
+  status       state=idle:app=onlybash
+typed: slow please (the answer takes 26 s)
+  status       state=working:app=onlybash
+  title        slow please
+  status       state=done:app=onlybash
+typed: run: touch made
+  status       state=working:app=onlybash
+  status       state=blocked:kind=permission:app=onlybash
+answered: yes
+  status       state=working:app=onlybash
+  status       state=done:app=onlybash
+typed: slow again, then Esc
+  status       state=working:app=onlybash
+pressed: Esc
+  status       state=idle:app=onlybash
+  status       state=clear

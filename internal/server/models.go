@@ -483,15 +483,22 @@ func (s *Server) pricedCall(ctx context.Context, p model.Provider, provider, mod
 	price := s.pricingFor(ctx, provider, modelID)
 	var usd float64
 	last := s.latestTask(ctx, sessionID)
-	spent, counted := s.spentBy(last, nil, sessionID), s.outside(sessionID, last)
+	conversation := sessionID
+	if last != nil {
+		conversation = s.executor.conversation(ctx, last, &core.Session{ID: sessionID})
+	}
+	spent, counted := s.spentBy(last, nil, conversation, sessionID), s.outside(sessionID, last)
 	complete = func(ctx context.Context, req model.Request) (*model.Response, error) {
 		sentAt := time.Now()
-		resp, err := p.Complete(ctx, req)
+		count := func(r telemetry.Reply) {
+			r.Model, r.Query, r.USD = modelID, telemetry.MadeFor(ctx), model.UsageCost(r.Usage, price.At(sentAt))
+			usd += r.USD
+			spent(modelID, sentAt, r.Usage, r.USD, price.HasPrice())
+			counted.Reply(r)
+		}
+		resp, err := p.Complete(model.WithLostUsage(ctx, func(u model.Usage) { count(telemetry.Reply{Usage: u, Lost: true}) }), req)
 		if err == nil && resp != nil {
-			c := model.UsageCost(resp.Usage, price.At(sentAt))
-			usd += c
-			spent(modelID, sentAt, resp.Usage, c, price.HasPrice())
-			counted.Reply(telemetry.Reply{Model: modelID, Usage: resp.Usage, USD: c, Query: telemetry.MadeFor(ctx), Took: time.Since(sentAt)})
+			count(telemetry.Reply{Usage: resp.Usage, Took: time.Since(sentAt)})
 		} else if ctx.Err() == nil {
 			counted.RequestFailed(modelID, "", telemetry.MadeFor(ctx), err, time.Since(sentAt))
 		}
@@ -607,7 +614,7 @@ func (e *Executor) skillModel(ctx context.Context, task *core.Task, session *cor
 	a.Model = e.srv.providers.offered(ctx, cfg, agent.Provider, sk.Model)
 	why := ""
 	if a.Model == "" {
-		a.Model, a.Provider, why = namedModel(cfg, st, sk.Model, sk.Scope == skills.ScopeUser, agent.Provider)
+		a.Model, a.Provider, why = namedModel(cfg, st, sk.Model, sk.Scope == skills.ScopeUser || sk.Scope == skills.ScopeManaged, agent.Provider)
 	}
 	switch {
 	case why == noSuchModel:

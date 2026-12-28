@@ -65,7 +65,7 @@ func goalPrompt(cond string) string {
 }
 
 func goalContinue(cond, reason string) string {
-	return fmt.Sprintf("Goal check: «%s» is not met yet: %s Keep working toward it and stop when it is met.", cond, strings.TrimSpace(reason))
+	return core.GoalTurnHead + cond + core.GoalTurnRest + strings.TrimSpace(reason) + " Keep working toward it and stop when it is met."
 }
 
 // goalCommand runs /goal [condition|clear].

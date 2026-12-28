@@ -44,7 +44,7 @@ says what to do with the version it names. For every setting see
 * [Why do my hooks not run?](#why-do-my-hooks-not-run)
 * [Why are my folder's settings not used?](#folder-trust)
 * [What happens when the provider is overloaded or limits the rate?](#what-happens-when-the-provider-is-overloaded-or-limits-the-rate)
-* [What did I spend this week, and on which project?](#spending)
+* [What did I spend this week, on which project, and in which conversation?](#spending)
 * [How do I limit what a conversation may cost?](#how-do-i-limit-what-a-conversation-may-cost)
 * [How do I delete everything OnlyBash keeps about one project?](#how-do-i-delete-everything-onlybash-keeps-about-one-project)
 * [How do I have old conversations deleted?](#how-do-i-have-old-conversations-deleted)
@@ -412,11 +412,12 @@ See
 [When the model is not available](../configuration.md#when-the-model-is-not-available-fallbackmodel).
 
 <a id="spending"></a>
-## What did I spend this week, and on which project?
+## What did I spend this week, on which project, and in which conversation?
 
 Run `onlybash usage`, `onlybash usage --days 30` or `--all`; in the terminal client,
-`/usage`. It adds up all conversations per day, project and model, deleted ones
-included. `unknown` means that the model has no price: set `modelPricing`. See
+`/usage`, where `d` is today and `p` this project alone. It adds up all conversations per
+day, project and model, deleted ones included, and names the ten that cost most.
+`price unknown` means that the model has no price: set `modelPricing`. See
 [configuration.md](../configuration.md#what-was-spent).
 
 ## How do I limit what a conversation may cost?
@@ -427,7 +428,8 @@ onlybash config set defaultSessionBudgetUsd 5
 
 It holds from the next turn, for every conversation without a budget of its own.
 At 80% you see a warning. Beyond the limit the turn ends, and the conversation goes
-on only when you raise the setting. The models you use need a price
+on only when you raise the setting. Subagents and workflows count and stop with it. For
+one run in a script, use `onlybash -p --max-budget-usd 2`, and `onlybash -c -p continue` to go on. The models you use need a price
 (`modelPricing`, or one the provider publishes). See
 [configuration.md](../configuration.md#budgets).
 
