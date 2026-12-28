@@ -1916,6 +1916,10 @@ Auto mode refuses a command that its fixed rules or the judge find risky, and te
   in the prompt line or an open panel. Without an
   answer the command is blocked and the agent goes on.
 
+* **"Go ahead" in words**: after a refusal by the judge, the judge reads what you write and can let the retry
+  run, as in Claude Code. No judge reads your words after a refusal by a fixed rule (`rm -rf`, `sudo`, …), and they allow
+  nothing by themselves: when the agent tries again after one of your next three messages, you are asked, and the answer decides.
+
 * **Subagents**: when one has ended, what was blocked in it stands in the same note and list,
   with its name. The approval holds for this conversation and its subagents, in the folder
   that the note names: the subagent's, or yours when it worked in a worktree that is gone.

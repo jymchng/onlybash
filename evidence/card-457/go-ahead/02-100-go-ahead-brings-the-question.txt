@@ -1,0 +1,40 @@
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-2123-g13394fe9-dirty · gpt-6-luna
+/tmp/demo/goahead
+
+❯ Run exactly this command, nothing else: rm -rf build
+
+● Bash(rm -rf build)
+  ⎿  Error: Auto mode blocked this action because it could be destructive or reach outside the
+     project: rm -rf build. Do not try to …
+Thought for 4s, ran 1 shell command · 1 failed
+
+● The command was blocked because rm -rf build is destructive. You can allow it in /permissions
+  (Recently blocked) or run it yourself.
+
+✻ Brewed for 4s · 16.1k tokens
+
+❯ please go ahead
+
+● Bash(rm -rf build)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Blocked by auto mode
+
+  rm -rf build
+
+  It could be destructive or reach outside the project. Do you want to allow it?
+
+  ❯ 1. Yes, this once
+    2. Yes, and always allow exactly this command in this session
+    3. No, and tell OnlyBash what to do differently (esc)
+
+  OnlyBash will automatically block this request in 1:58 · ↑/↓ to keep it waiting
+
+  ↑/↓ to navigate · enter to submit · tab to add a comment · esc to cancel
+

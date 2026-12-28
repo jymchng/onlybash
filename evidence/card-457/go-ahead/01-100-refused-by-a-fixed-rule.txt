@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-2123-g13394fe9-dirty · gpt-6-luna
+/tmp/demo/goahead
+
+❯ Run exactly this command, nothing else: rm -rf build
+
+● Bash(rm -rf build)
+  ⎿  Error: Auto mode blocked this action because it could be destructive or reach outside the
+     project: rm -rf build. Do not try to …
+Thought for 4s, ran 1 shell command · 1 failed
+
+● The command was blocked because rm -rf build is destructive. You can allow it in /permissions
+  (Recently blocked) or run it yourself.
+
+✻ Brewed for 4s · 16.1k tokens
+
+
+
+
+
+
+
+
+  Blocked by auto mode
+    rm -rf build
+  ctrl+x o to allow it once · ctrl+x y to always allow it in this session
+                                                           bash blocked by auto mode · /permissions
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
