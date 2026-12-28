@@ -22,6 +22,7 @@ type resumeRow struct {
 	prompt    string // the newest one
 	auto      bool   // title is the first prompt
 	when      time.Time
+	dir       string // where it was started
 }
 
 // resumeListMsg lists this project's conversations for the /resume picker.
@@ -121,11 +122,18 @@ func projectConversations(ctx context.Context, c *client.Client, ws, current str
 	if err != nil {
 		return nil, err
 	}
+	return conversationRows(tasks, titles, current, func(dir string) bool { return dir == ws }), nil
+}
+
+// conversationRows are the conversations of tasks, newest first, without the current
+// one and those of folders that are not in.
+func conversationRows(tasks []*core.Task, titles map[string]string, current string, in func(dir string) bool) []resumeRow {
 	sort.SliceStable(tasks, func(i, j int) bool { return tasks[i].CreatedAt.After(tasks[j].CreatedAt) })
 	var rows []resumeRow
 	seen := map[string]bool{current: true}
 	for _, t := range tasks {
-		if t.ParentTaskID != "" || t.SessionID == "" || seen[t.SessionID] || t.Metadata["project_dir"] != ws {
+		dir := t.Metadata["project_dir"]
+		if t.ParentTaskID != "" || t.SessionID == "" || seen[t.SessionID] || t.Metadata["no_session_persistence"] == "true" || !in(dir) {
 			continue
 		}
 		seen[t.SessionID] = true
@@ -133,9 +141,9 @@ func projectConversations(ctx context.Context, c *client.Client, ws, current str
 		if title == "" {
 			title = firstLine(typedPrompt(t.Input))
 		}
-		rows = append(rows, resumeRow{id: t.SessionID, title: title, auto: titles[t.SessionID] == "", prompt: typedPrompt(t.Input), when: t.CreatedAt})
+		rows = append(rows, resumeRow{id: t.SessionID, title: title, auto: titles[t.SessionID] == "", prompt: typedPrompt(t.Input), when: t.CreatedAt, dir: dir})
 	}
-	return rows, nil
+	return rows
 }
 
 func firstLine(s string) string {
@@ -177,8 +185,10 @@ func (m *model) openResumePicker(msg resumeListMsg) tea.Cmd {
 		m.sessionReply(msg.command, "Wait for the turn to finish before switching conversations.", true)
 	default:
 		m.resumePanel, m.panelFocus = newResumePicker(m.opts.Client, msg.dir, msg.rows, m.styles, m.errTextLater()), false
-		m.resumePanel.Hide(msg.hidden)
-		return m.resumePanel.SetQuery(safeLine(msg.query))
+		p := m.resumePanel
+		p.look.remote, p.look.current, p.look.typing = m.opts.RemoteServer, m.sessionID, msg.query != ""
+		p.Hide(msg.hidden)
+		return tea.Batch(p.SetQuery(safeLine(msg.query)), p.Start())
 	}
 	return nil
 }
@@ -193,6 +203,13 @@ func (m *model) updateResumePicker(msg tea.Msg) tea.Cmd {
 	switch action {
 	case ResumeChosen:
 		m.resumePanel = nil
+		switch dir, place := p.Place(); place {
+		case PlaceTree:
+			return m.moveTo("/resume "+p.Selected(), dir, p.Selected())
+		case PlaceElsewhere:
+			m.sessionReply("/resume", CopyResume(dir, p.Selected()), false)
+			return nil
+		}
 		return m.execCommandArgs("/resume", p.Selected()) // esc leaves it while it loads
 	case ResumeClosed:
 		m.resumePanel = nil

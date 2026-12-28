@@ -264,8 +264,8 @@ func load(dir, top string) (*Skill, error) {
 	if sk.Name == "" {
 		sk.Name = filepath.Base(dir)
 	}
-	if !validName(sk.Name) {
-		return nil, errs.Errorf("%s: invalid skill name %q (lowercase letters, digits and hyphens, at most %d)", path, sk.Name, MaxNameLen)
+	if strings.Contains(sk.Name, ":") || !ValidCommandName(sk.Name) { // as a command's file
+		return nil, errs.Errorf("%s: invalid skill name %q (letters, digits, \".\", \"_\" and \"-\", at most %d)", path, sk.Name, MaxNameLen)
 	}
 	return sk, nil
 }
@@ -347,7 +347,7 @@ func parse(doc string) (sk Skill, meta map[string]string, body string, err error
 			}
 		}
 	}
-	sk.Description = oneLine(sk.Description, MaxDescriptionLen)
+	sk.Description = oneLine(sk.Description, MaxListed)
 	sk.AllowedTools, sk.DisallowedTools = toolRules(meta["allowed-tools"]), toolRules(meta["disallowed-tools"])
 	sk.WhenToUse = oneLine(meta["when_to_use"], MaxListed-len([]rune(sk.Description)))
 	sk.Paths = oneLine(strings.Join(frontmatter.List(meta["paths"]), ", "), maxPaths)
@@ -535,9 +535,7 @@ func (s Skill) ReadFile(rel string) (string, error) {
 var nameRE = lazyregexp.New(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // ValidName reports a name as the Agent Skills specification has it.
-func ValidName(n string) bool { return validName(n) }
-
-func validName(n string) bool { return len(n) <= MaxNameLen && nameRE.MatchString(n) }
+func ValidName(n string) bool { return len(n) <= MaxNameLen && nameRE.MatchString(n) }
 
 // Find returns the skill named name.
 //

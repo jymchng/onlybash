@@ -293,6 +293,15 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	cfg.Telemetry.Working()
 	defer cfg.Telemetry.Waiting()
 	styleNotice := st.openStyle()
+	if len(cfg.ShellOutput) > 0 {
+		// Saved at once: a turn that ends before its prompt keeps them too.
+		for _, ran := range cfg.ShellOutput {
+			tr.Append(TranscriptEntry{Role: model.RoleUser, Content: ran, Timestamp: now()})
+		}
+		if err := tr.Save(); err != nil {
+			return nil, errs.Errorf("runtime: save transcript: %w", err)
+		}
+	}
 	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 {
 		st.meter.session = b
 		st.meter.nearBudget() // an earlier turn has said so
@@ -561,7 +570,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// clients can show "rate limited · retrying in 8s (3/10)" (PRD-045).
 		turn := st.turn
 		modelCtx := model.WithRetryNotifier(runCtx, func(i model.RetryInfo) {
-			e.emit(&cfg, "model.retry", map[string]any{
+			data := map[string]any{
 				"turn":           turn,
 				"attempt":        i.Attempt,
 				"max_attempts":   i.MaxAttempts,
@@ -570,12 +579,16 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				"reason":         i.Reason,
 				"retry_after_ms": i.RetryAfter.Milliseconds(),
 				"host":           i.Host,
-			})
+			}
+			if i.Waited > 0 {
+				data["waited_ms"] = i.Waited.Milliseconds()
+			}
+			e.emit(&cfg, "model.retry", data)
 		})
 		modelCtx = model.WithSilenceNotifier(modelCtx, func(i model.SilenceInfo) {
 			data := map[string]any{"turn": turn, "over": true}
 			if !i.Over {
-				data = map[string]any{"turn": turn, "silent_ms": i.Silent.Milliseconds(), "left_ms": i.Left.Milliseconds(), "again": i.Again, "local": i.Local}
+				data = map[string]any{"turn": turn, "silent_ms": i.Silent.Milliseconds(), "left_ms": i.Left.Milliseconds(), "again": i.Again, "another_model": i.Another, "local": i.Local}
 			}
 			e.emit(&cfg, "model.waiting", data)
 		})
@@ -907,7 +920,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		// Background shells or agents that ended while this run worked are
 		// reported before the next model call, not only next run.
-		if stopErr == nil && !finished && cfg.Shells != nil && cfg.Session != nil {
+		if stopErr == nil && !finished && hookStop != planMoved && cfg.Shells != nil && cfg.Session != nil {
 			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, true); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 			}
@@ -933,7 +946,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			if hookStop != "" {
 				source, result.Output = "system", hookStop
 			}
-			e.interruptHook(runCtx, &cfg, source)
+			if hookStop != planMoved {
+				e.interruptHook(runCtx, &cfg, source)
+			}
 		}
 		if doneAt != 0 {
 			st.stopRow = 0 // it worked before it said it was done
@@ -1030,6 +1045,7 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 		TranscriptPath: transcript,
 		ArtifactDir:    artifacts,
 		Executor:       executorName(cfg),
+		OnlyPython3:    executorName(cfg) == "local" && onlyPython3(),
 		Tools:          st.tools.schemas(),
 		DefaultTimeout: defaultTimeout(cfg),
 		MaxToolOutput:  e.toolOutputBudget(cfg),

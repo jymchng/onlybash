@@ -118,11 +118,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 	case "/context":
 		return m.contextCommand(args)
 	case "/btw":
-		if strings.TrimSpace(args) == "" {
-			m.sessionReply("/btw", "Usage: /btw <question> — asked aside; it does not join the conversation", true)
-			return nil
-		}
-		return m.sideQuestion(strings.TrimSpace("/btw "+args), args)
+		return m.btwCommand(args)
 	case "/recap":
 		if m.sessionID == "" {
 			m.sessionReply("/recap", "Nothing to recap yet.", false)
@@ -157,6 +153,9 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		return nil
 	case "/statusline":
 		return m.statusLineCommand(args)
+	case "/focus":
+		m.focusCommand()
+		return nil
 	case "/theme":
 		return m.themeCommand(args)
 	case "/output-style":

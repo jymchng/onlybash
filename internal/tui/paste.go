@@ -209,14 +209,7 @@ func (m *model) pasteIDs() map[int]bool {
 // expandPastes swaps each paste token for its text: what is sent. A token
 // typed by hand, with no paste behind it, stays as typed.
 func (m *model) expandPastes(s string) string {
-	return pasteTokenRE.ReplaceAllStringFunc(s, func(tok string) string {
-		sub := pasteTokenRE.FindStringSubmatch(tok)
-		id, _ := strconv.Atoi(sub[1])
-		if c, ok := m.pastes[id]; ok {
-			return c
-		}
-		return tok
-	})
+	return expandTokens(s, m.pastes)
 }
 
 // pasteTokenKey makes a paste or image token act as one character, as in Claude

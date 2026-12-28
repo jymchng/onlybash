@@ -99,7 +99,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		fs.BoolVar(&printResult, "print", false, "print the response and exit")
 		fs.StringVar(&outputFormat, "output-format", "text", "with --print: text, json (one result object) or stream-json (one JSON event per line; needs --verbose)")
 		fs.StringVar(&inputFormat, "input-format", "text", "with --print: text, or stream-json (one user message per stdin line; needs --output-format=stream-json)")
-		fs.BoolVar(&verbose, "verbose", false, "with --print: show running commands' new output lines on stderr (text), or emit every event (stream-json)")
+		fs.BoolVar(&verbose, "verbose", false, "show the tool calls and their output unfolded; with --print: running commands' new output lines on stderr (text), or every event (stream-json)")
 		fs.StringVar(&systemPrompt, "system-prompt", "", "replace OnlyBash's system prompt for this conversation")
 		fs.StringVar(&appendSystemPrompt, "append-system-prompt", "", "add text to the end of the system prompt")
 		fs.StringVar(&systemPromptFile, "system-prompt-file", "", "the same from a file; with --system-prompt both count, the file first")
@@ -679,6 +679,10 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	earlier := 0 // entries before the fetched ones (PRD-049)
 	var attached *attachment
 	connected := func() {}
+	moved := func(e *tui.MovedError) []string {
+		return movedArgs(fs, e, movedFlags{startDir: startDir, settings: settingsArg, mcpConfig: mcpConfig, agents: agents,
+			systemPrompt: systemPrompt, appendSystemPrompt: appendSystemPrompt, pluginDirs: pluginDirs})
+	}
 	if latest || resume {
 		var selected, session *core.Session
 		var ag *core.Agent // of session
@@ -730,6 +734,20 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			}
 		} else {
 			selected, entries, earlier, err = pickConversation(ctx, c, ws, latest, printResult, selector, pr, stdout)
+		}
+		if errors.As(err, &mv.next) { // it opens in its own folder
+			ok, done := askAbout(mv.next.Dir, background, stdout, stderr)
+			if !ok {
+				mv.next = nil
+				return exitError
+			}
+			mv.next.Done, mv.next.Permission, mv.next.Effort = done, perm, effort
+			mv.next.AddDirs, mv.next.AllowedTools, mv.next.Denied = addDirs, allowedTools, disallowedTools
+			mv.args = moved(mv.next)
+			if forkSession {
+				mv.args = append(mv.args, "--fork-session")
+			}
+			return exitOK
 		}
 		if err != nil {
 			return fail(stderr, err)
@@ -864,9 +882,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			}
 			effectiveModel = firstNonEmptyStr(sess.Model, effectiveModel)
 			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
-			if !flagVisited(fs, "permission-mode") && !*skipPerms && mv.from == nil {
+			if !flagVisited(fs, "permission-mode") && !*skipPerms && (mv.from == nil || mv.from.Resumed) {
 				live := command == "attach" || resumedBackground || activeTask != "" && !background && !forkSession
-				picked := resume && resumeID != sessionID && (resumeID == "" || !strings.EqualFold(resumeID, sess.Title))
+				picked := mv.from != nil || resume && resumeID != sessionID && (resumeID == "" || !strings.EqualFold(resumeID, sess.Title))
 				was, launch := sess.PermissionMode, perm
 				perm = resumedMode(was, launch, live, picked || printResult, noBypass)
 				if noAuto && perm == core.PermAuto {
@@ -1277,8 +1295,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	if err := tui.Run(ctx, opts); err != nil {
 		if errors.As(err, &mv.next) {
-			mv.args = movedArgs(fs, mv.next, movedFlags{startDir: startDir, settings: settingsArg, mcpConfig: mcpConfig, agents: agents,
-				systemPrompt: systemPrompt, appendSystemPrompt: appendSystemPrompt, pluginDirs: pluginDirs})
+			mv.args = moved(mv.next)
 			return exitOK
 		}
 		var bg *tui.BackgroundedError

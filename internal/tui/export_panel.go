@@ -269,6 +269,7 @@ func (m *model) exportTab(width int) []string {
 		} else {
 			rows[i] = "  " + rows[i]
 		}
+		rows[i] = st.hit(hitEnter, i, i == chosen) + rows[i]
 	}
 	long := "Long tool results: shortened"
 	if v.all {

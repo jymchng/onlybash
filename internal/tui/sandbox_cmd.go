@@ -200,7 +200,7 @@ func (m *model) sandboxTab() []string {
 		if i == v.sel {
 			row = st.bold.Render(row)
 		}
-		out = append(out, row)
+		out = append(out, st.hit(hitEnter, i, i == v.sel)+row)
 	}
 	if by := config.SandboxedBy(v.dirs[0], v.dirs); len(by) > 0 {
 		out = append(out, "", "Always on here, asked for by "+strings.Join(by, ", ")+". What you choose can only add to it.")

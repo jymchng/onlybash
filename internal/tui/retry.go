@@ -113,6 +113,8 @@ func (r *retryWait) line(now time.Time) string {
 		what = "Provider overloaded"
 	case r.status >= 500:
 		what = fmt.Sprintf("Provider error %d", r.status)
+	case r.status == 0 && strings.Contains(r.reason, "sent nothing for "):
+		what = "The provider sent nothing"
 	case r.status == 0 && strings.HasPrefix(r.reason, "response stream interrupted"):
 		what = "Response interrupted"
 	case r.status == 0:

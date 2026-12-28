@@ -335,7 +335,7 @@ func (p *transcriptPart) render(o *Options, results map[string]map[string]any, w
 			summary = "Declined"
 		}
 		if summary != "" {
-			b.WriteString(RenderToolBlock(o, fitWidth(summary, room), fitLines(detail, room), fitLines(errs, room), more, failed))
+			b.WriteString(cutBlock(o, str(en["tool_call_id"]), RenderToolBlock(o, fitWidth(summary, room), fitLines(detail, room), fitLines(errs, room), more, failed), more))
 		}
 		if comment != "" {
 			b.WriteString(commentLine(o, comment))

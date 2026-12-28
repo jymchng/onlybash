@@ -14,9 +14,12 @@ import (
 type SilenceInfo struct {
 	Silent time.Duration // how long already
 	Left   time.Duration // until the request is given up
-	Again  bool          // it is then sent again; false: the turn fails
-	Local  bool          // the provider is on this computer: no network is in between
-	Over   bool          // data came, or the request ended: nothing else is set
+	Again  bool          // it is then sent again
+	// Another says that another model is asked then (Request.HasFallback).
+	// With neither, the turn fails.
+	Another bool
+	Local   bool // the provider is on this computer: no network is in between
+	Over    bool // data came, or the request ended: nothing else is set
 }
 
 // SilenceNotifier receives the beginning and the end of each silence. It
@@ -44,6 +47,7 @@ const connectLimit = 30 * time.Second
 type silence struct {
 	say   SilenceNotifier // or nil
 	again bool
+	other bool // SilenceInfo.Another
 	local bool
 	end   func() // ends a stream at its limit; nil: the transport has a limit of its own
 
@@ -60,7 +64,7 @@ type silence struct {
 
 func watchSilence(ctx context.Context, req *http.Request, limit time.Duration, again bool, end func()) *silence {
 	say, _ := ctx.Value(silenceNotifierKey{}).(SilenceNotifier)
-	s := &silence{say: say, again: again, limit: limit, end: end, began: time.Now(), said: -1}
+	s := &silence{say: say, again: again, other: silencesOf(ctx).allowed == 0, limit: limit, end: end, began: time.Now(), said: -1}
 	s.local = req != nil && OnThisComputer(req.URL.String())
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -93,7 +97,7 @@ func (s *silence) look() {
 	if s.say != nil && quiet >= silenceAfter && s.said != last {
 		s.said = last
 		s.shown.Store(true)
-		s.say(SilenceInfo{Silent: quiet, Left: s.limit - quiet, Again: s.again, Local: s.local})
+		s.say(SilenceInfo{Silent: quiet, Left: s.limit - quiet, Again: s.again, Another: s.other, Local: s.local})
 	}
 	s.timer.Reset(s.next(quiet))
 }

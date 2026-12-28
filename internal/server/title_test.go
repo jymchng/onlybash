@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -139,5 +141,36 @@ func TestTitleYieldsToAName(t *testing.T) {
 	w.srv.executor.changeSession(context.Background(), k.SessionID, func(s *core.Session) { s.Title, s.TitleAuto = "Generated", true })
 	if s := rename("again"); s.Title != "again" || s.TitleAuto {
 		t.Errorf("renamed: %q, auto %v", s.Title, s.TitleAuto)
+	}
+}
+
+// A conversation knows the branch its folder was on, also one that the turn
+// changed to.
+func TestConversationBranch(t *testing.T) {
+	dir := t.TempDir()
+	head := func(branch string) {
+		if err := os.MkdirAll(filepath.Join(dir, ".git"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, ".git", "HEAD"), []byte("ref: refs/heads/"+branch+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	head("main")
+	during := ""
+	var w *wakeHarness
+	w = newWakeHarness(t, func(context.Context, model.Request) (*model.Response, error) {
+		all, _ := w.srv.Store.ListSessions(context.Background(), store.SessionFilter{})
+		during = all[0].Branch
+		head("feature/login")
+		return say("ok")
+	})
+	sid := w.session(map[string]string{InteractiveKey: "true", ProjectDirKey: dir})
+	eventually(t, "the new branch", func() bool {
+		s, _ := w.srv.Store.GetSession(context.Background(), sid)
+		return s.Branch == "feature/login"
+	})
+	if during != "main" {
+		t.Errorf("during the turn: %q", during)
 	}
 }

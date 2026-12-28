@@ -342,6 +342,9 @@ func (o *reader) newExtras(m *model, byKey bool) []string {
 		if o.moved && m.mentionOpen {
 			t[6] = mentionMenu(m.mentionTargets(activeToken(m.input.Value())), m.mentionSel, readerWidth, m.styles)
 		}
+		if o.moved && m.shellAid.open() {
+			t[6] = m.shellPathMenu(readerWidth)
+		}
 		if m.showHelp {
 			t[7] = m.shortcutGuide(readerWidth) + "\n"
 		}
@@ -383,7 +386,7 @@ func (o *reader) newExtras(m *model, byKey bool) []string {
 		lines[0] = "Permission Required: " + strings.TrimSpace(lines[0])
 	}
 	news := newLines(o.extras, lines, byKey)
-	if o.moved && (m.menuOpen || m.mentionOpen) {
+	if o.moved && (m.menuOpen || m.mentionOpen || m.shellAid.open()) {
 		news = slices.DeleteFunc(news, func(l string) bool { return !strings.Contains(l, "selected: ") })
 	}
 	o.extras, o.moved = lines, false

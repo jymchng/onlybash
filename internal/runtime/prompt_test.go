@@ -301,3 +301,13 @@ func TestPromptUnlimitedBudget(t *testing.T) {
 		t.Fatalf("unlimited budget leaked finite/negative wording:\n%s", prompt)
 	}
 }
+
+// Card #457: a model types python, and lost a step where only python3 is.
+func TestPromptNamesPython3(t *testing.T) {
+	const line = "There is no python command here, only python3."
+	for _, only := range []bool{true, false} {
+		if got := runtime.BuildSystemPrompt(runtime.PromptContext{OnlyPython3: only}); strings.Contains(got, line) != only {
+			t.Errorf("only python3 %v: the prompt has the line: %v", only, !only)
+		}
+	}
+}

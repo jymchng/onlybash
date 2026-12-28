@@ -17,6 +17,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	goruntime "runtime"
@@ -114,15 +115,20 @@ func (m *model) startShell(command string) tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
 	m.shellCancel = cancel
 	m.shellRunning = true
-	dir := ""
+	return runShell(ctx, command, m.shellDir())
+}
+
+// shellDir is where "!" commands run; "" is the client's own folder.
+func (m *model) shellDir() string {
 	if m.opts.Attached && !m.opts.RemoteServer {
-		dir = projectDir(&m.opts)
+		return projectDir(&m.opts)
 	}
-	return runShell(ctx, command, dir)
+	return ""
 }
 
 // finishShell renders a command's output and, unless it was interrupted,
-// hands it to the model.
+// hands it to the model, which answers it. With respondToBashCommands false
+// it waits for the next prompt instead.
 func (m *model) finishShell(msg shellDoneMsg) tea.Cmd {
 	interrupted := !m.shellRunning
 	m.shellRunning = false
@@ -133,12 +139,18 @@ func (m *model) finishShell(msg shellDoneMsg) tea.Cmd {
 	if interrupted {
 		return nil
 	}
-	m.history = append(m.history, RenderShellOutput(&m.opts, msg, flowWidth))
+	input := shellTurnInput(msg)
+	m.history = append(m.history, shellBlock(&m.opts, msg, input, flowWidth))
+	m.keepWhole(input, msg)
+	if turnedOff(m.opts.screen().RespondToBashCommands) {
+		m.shellAid.hold(msg)
+		return nil
+	}
 	if m.running || m.opts.Client == nil {
 		return nil
 	}
 	m.startTurn()
-	return m.submit(shellTurnInput(msg))
+	return m.submit(input)
 }
 
 // interruptShell stops a running shell-mode command.
@@ -170,6 +182,19 @@ func RenderShellCommand(o *Options, command string) string {
 // as the reference interleaves them, "(No output)" when both are empty, and
 // "… +N lines" past shellBlockLines. Lines are clipped to the width.
 func RenderShellOutput(o *Options, d shellDoneMsg, width int) string {
+	out, _ := shellOutput(o, d, max(10, min(width-5, previewCells)), shellBlockLines)
+	return out
+}
+
+// wholeShellOutput leaves nothing out.
+func wholeShellOutput(o *Options, d shellDoneMsg) string {
+	out, _ := shellOutput(o, d, flowWidth, math.MaxInt)
+	return strings.TrimSuffix(out, "\n")
+}
+
+// shellOutput is the block with at most limit lines of room cells, and how
+// many it left out.
+func shellOutput(o *Options, d shellDoneMsg, room, limit int) (string, int) {
 	st := stylesFor(o)
 	type line struct {
 		text string
@@ -192,11 +217,10 @@ func RenderShellOutput(o *Options, d shellDoneMsg, width int) string {
 		}
 	}
 	more := 0
-	if len(lines) > shellBlockLines {
-		more = len(lines) - shellBlockLines
-		lines = lines[:shellBlockLines]
+	if len(lines) > limit {
+		more = len(lines) - limit
+		lines = lines[:limit]
 	}
-	room := max(10, min(width-5, previewCells))
 	var b textBuilder
 	for i, l := range lines {
 		prefix := "     "
@@ -212,7 +236,14 @@ func RenderShellOutput(o *Options, d shellDoneMsg, width int) string {
 	if more > 0 {
 		b.WriteString("     " + st.dim.Render(fmt.Sprintf("… +%d lines", more)) + "\n")
 	}
-	return b.String() + "\n"
+	return b.String() + "\n", more
+}
+
+// shellBlock is a command's output in the conversation: input is what the
+// model was told of it.
+func shellBlock(o *Options, d shellDoneMsg, input string, width int) string {
+	out, more := shellOutput(o, d, max(10, min(width-5, previewCells)), shellBlockLines)
+	return cutBlock(o, input, out, more)
 }
 
 // splitOutput splits command output into lines, dropping the final newline.
@@ -261,7 +292,7 @@ func renderShellTurn(o *Options, input string, width int) string {
 		}
 		return ""
 	}
-	return RenderShellCommand(o, d.command) + RenderShellOutput(o, d, width)
+	return RenderShellCommand(o, d.command) + shellBlock(o, d, input, width)
 }
 
 // typedPrompt is a turn's input as the person typed it, for lists.
@@ -303,6 +334,9 @@ func shellTurnInput(d shellDoneMsg) string {
 // handleShellKey enters shell mode on "!" at an empty prompt and leaves it
 // on backspace at an empty prompt or esc. ok reports the key was consumed.
 func (m *model) handleShellKey(key string) (tea.Cmd, bool) {
+	if m.shellCompleteKey(key) {
+		return nil, true
+	}
 	empty := m.input.Value() == "" && len(m.pasteHead) == 0 && len(m.pasteTail) == 0
 	switch {
 	case key == "!" && empty && !m.shellMode && m.viewKey == "":

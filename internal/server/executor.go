@@ -788,6 +788,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		cfg.About = about
 	}
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
+	cfg.ShellOutput = shellOutput(task)
 	applyPermissionSettings(&cfg, perms)
 	cfg.Judge = e.autoJudge(ctx, task, judgeAs, perms, conversation, below)
 	if task.Metadata[promptsKey] == "none" && !cfg.NoPrompts {
@@ -817,6 +818,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	if depth == 0 && conversation == session.ID {
 		e.giveTitle(ctx, task, session, agent, provider)
+		e.noteBranch(ctx, task, session)
+		defer e.noteBranch(ctx, task, session) // the turn may have changed it
 		cfg.SkillUsed = e.monitorTurn(ctx, task, session, workdir, monitors, cfg.SkillUsed)
 	}
 	cfg.SkillUsed = s.ext.countSkills(cfg.SkillUsed)
@@ -1475,8 +1478,8 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 	}
 	at := 0
 	if in.Part != "" {
-		if at = promptAt(tr.Entries(), in.Prompt, in.TaskID); at < 0 {
-			return nil, api.ErrNoSuchPrompt
+		if at, err = partAt(tr, in); err != nil {
+			return nil, err
 		}
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)

@@ -331,6 +331,10 @@ type Config struct {
 	// people who write them may read this computer's files.
 	FileMentions           []string
 	MentionsOff, TypedHere bool
+	// ShellOutput are the commands the person ran since the last prompt, with
+	// their output, which nobody has answered (core.MetaShellOutput). Each is
+	// an entry of its own before the prompt.
+	ShellOutput []string
 	// OutputStyle is the style in force; nil leaves the conversation's alone.
 	OutputStyle *core.OutputStyle
 	// Reply, when set, is the whole answer: the model is not asked.
