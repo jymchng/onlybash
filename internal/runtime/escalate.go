@@ -185,7 +185,7 @@ func (e *EngineImpl) permitUnsandboxed(ctx context.Context, cfg *Config, command
 		return no("policy", "%s, and nobody is asked in the background.", critical)
 	}
 	// A PermissionRequest hook may refuse, never approve.
-	if r, done := e.permissionHook(ctx, cfg, true); done && r != nil {
+	if r, done := e.permissionHook(ctx, cfg, true, ""); done && r != nil {
 		return refuse("hook", *r)
 	}
 	text := visibleCommand(command) + "\n\nThe agent says: " + justification

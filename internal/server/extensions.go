@@ -221,7 +221,7 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 		desc += " (MCP server " + b.Server + ")"
 		tools = append(tools, runtime.ExternalTool{
 			Schema: model.ToolSchema{Name: b.Name, Description: desc, Parameters: params, Strict: strictTool(&b.Tool, desc)},
-			Server: b.Server, Tool: b.Tool.Name, OnDemand: b.Loading == mcp.LoadOnDemand, MayDefer: b.Loading == "", Ambiguous: b.Ambiguous, MaxResult: b.Tool.MaxResultSize(), NeedsPerson: b.Tool.NeedsPerson(),
+			Server: b.Server, Source: sourceOf(entries, own, b.Server), Tool: b.Tool.Name, OnDemand: b.Loading == mcp.LoadOnDemand, MayDefer: b.Loading == "", Ambiguous: b.Ambiguous, MaxResult: b.Tool.MaxResultSize(), NeedsPerson: b.Tool.NeedsPerson(),
 			Call: func(ctx context.Context, args json.RawMessage) (string, bool, error) {
 				res, err := b.Call(ctx, args)
 				if err != nil {

@@ -397,7 +397,7 @@ func (e *EngineImpl) askBlocked(ctx context.Context, cfg *Config, class permClas
 		cfg.Modes.allowBlocked(session, a, always)
 		return nil, true
 	}
-	if r, done := e.permissionHook(ctx, cfg, false); done {
+	if r, done := e.permissionHook(ctx, cfg, false, ""); done {
 		if r == nil {
 			return allow(false)
 		}

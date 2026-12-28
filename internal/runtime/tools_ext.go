@@ -33,6 +33,9 @@ type ExternalTool struct {
 	Schema model.ToolSchema
 	// Server names its provider (e.g. the MCP server), for events.
 	Server string
+	// Source is where the definition of the server came from: a scope, "plugin",
+	// "managed" or "agent".
+	Source string
 	// Tool is the server's own name for the tool, before it was made safe
 	// for Schema.Name.
 	Tool string

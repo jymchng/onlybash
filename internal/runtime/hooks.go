@@ -68,7 +68,9 @@ func (e *EngineImpl) hookRequest(cfg *Config, event string) hooks.Request {
 	req := hooks.Request{Event: event, TranscriptPath: cfg.TranscriptPath, Model: agentModel(cfg),
 		PermissionMode: string(effectiveMode(cfg))}
 	if cfg.Session != nil {
-		req.SessionID, req.SessionTitle = cfg.Session.ID, cfg.Session.Title
+		if req.SessionID = cfg.Session.ID; !cfg.Session.TitleAuto {
+			req.SessionTitle = cfg.Session.Title
+		}
 	}
 	if cfg.Task != nil {
 		req.TaskID = cfg.Task.ID
@@ -194,8 +196,7 @@ func (e *EngineImpl) preToolUse(ctx context.Context, cfg *Config, st *runState, 
 	if hookConcerns(cfg, *call) {
 		// From here on the hooks and the tool read the same arguments.
 		call.Arguments = string(hc.input)
-		req := e.hookRequest(cfg, hooks.PreToolUse)
-		req.Tool, req.ToolCallID, req.Input = hc.tool, hc.id, hc.input
+		req := e.toolHook(cfg, hooks.PreToolUse, hc.tool, hc.id, hc.input)
 		out := e.runHooks(ctx, cfg, req)
 		notes = hookNotes(st.ws, hooks.PreToolUse, out.Context)
 		if out.Decision == hooks.Allow {
@@ -236,14 +237,17 @@ func hookedRule(ctx context.Context, d ruleDecision) ruleDecision {
 
 // permissionHook runs the PermissionRequest hooks before a prompt. done is
 // false when the prompt goes ahead. They cannot allow what an ask rule (or
-// a hook acting as one) sent to the person.
-func (e *EngineImpl) permissionHook(ctx context.Context, cfg *Config, ruled bool) (result *toolResult, done bool) {
+// a hook acting as one) sent to the person. rule is the one that the prompt
+// offers to save.
+func (e *EngineImpl) permissionHook(ctx context.Context, cfg *Config, ruled bool, rule string) (result *toolResult, done bool) {
 	hc, ok := ctx.Value(hookedCallKey{}).(hookedCall)
 	if cfg.Hooks == nil || !ok || !cfg.Hooks.Matches(hooks.PermissionRequest, hc.tool, hc.input) {
 		return nil, false
 	}
-	req := e.hookRequest(cfg, hooks.PermissionRequest)
-	req.Tool, req.ToolCallID, req.Input = hc.tool, hc.id, hc.input
+	req := e.toolHook(cfg, hooks.PermissionRequest, hc.tool, hc.id, hc.input)
+	if s := suggestions(rule); s != nil {
+		req.More = withMore(req.More, "permission_suggestions", s)
+	}
 	switch out := e.runHooks(ctx, cfg, req); {
 	case out.Decision == hooks.Block:
 		decidedBy(ctx, "hook")
@@ -264,17 +268,21 @@ func (e *EngineImpl) permissionHook(ctx context.Context, cfg *Config, ruled bool
 // to the model, and what it reads in place of the output, or nil. A call that
 // was refused did not happen. A prompt hook's no sets out to end the turn.
 func (e *EngineImpl) postToolUse(ctx context.Context, cfg *Config, st *runState, call model.ToolCall, out *toolResult, ms int64) (notes []string, output json.RawMessage) {
-	event := hooks.PostToolUse
-	if out.IsError {
+	event, failure := hooks.PostToolUse, failureOf(call, out)
+	if failure != "" {
 		event = hooks.PostToolUseFailure
 	}
 	input := callInput(call)
 	if cfg.Hooks == nil || out.refused || ctx.Err() != nil || !cfg.Hooks.Matches(event, call.Name, input) {
 		return nil, nil
 	}
-	req := e.hookRequest(cfg, event)
-	req.Tool, req.ToolCallID, req.Input, req.Response, req.DurationMS = call.Name, call.ID, input, out.Data, ms
-	req.Error, _ = out.Data["error"].(string)
+	req := e.toolHook(cfg, event, call.Name, call.ID, input)
+	req.Response, req.DurationMS = out.Data, ms
+	req.Error = failure
+	if failure != "" {
+		// Of a call that was stopped no hook hears (ctx.Err above).
+		req.More = withMore(req.More, "is_interrupt", false)
+	}
 	res := e.runHooks(ctx, cfg, req)
 	texts := res.Context
 	if res.Decision == hooks.Block {
@@ -419,8 +427,7 @@ func (e *EngineImpl) deniedHook(ctx context.Context, cfg *Config, refusal *toolR
 	if cfg.Hooks == nil || !ok || !cfg.Hooks.Matches(hooks.PermissionDenied, hc.tool, hc.input) {
 		return
 	}
-	req := e.hookRequest(cfg, hooks.PermissionDenied)
-	req.Tool, req.ToolCallID, req.Input = hc.tool, hc.id, hc.input
+	req := e.toolHook(cfg, hooks.PermissionDenied, hc.tool, hc.id, hc.input)
 	req.Reason, _ = refusal.Data["error"].(string)
 	if e.runHooks(ctx, cfg, req).Retry {
 		refusal.Data["error"] = req.Reason + " A PermissionDenied hook the user configured says that you may try this call again."
@@ -631,6 +638,7 @@ func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, la
 		if cfg.Hooks.Matches(event, kind, nil) {
 			req := e.hookRequest(cfg, event)
 			req.Kind = kind
+			cfg.stopFields(ctx, &req)
 			req.StopActive, req.LastMessage = st.stopTotal > 0, last
 			out := e.runHooks(ctx, cfg, req)
 			if out.Stop {
