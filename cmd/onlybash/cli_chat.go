@@ -512,7 +512,16 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				}
 				return exitError
 			}
-			return fail(stderr, errors.New(problem))
+			if f, ok := termtext.File(stdout); !cfg.NoSignIn() || printResult || cf.json || !ok || !onTerminal(stdout) || !terminalFile(os.Stdin) || !canAskOnScreen(f) {
+				return fail(stderr, errors.New(problem))
+			} else if code, done := firstSignIn(os.Stdin, f, stdout, stderr); code < 0 {
+				return fail(stderr, errors.New(problem))
+			} else if !done {
+				return code
+			}
+			if cfg, err = config.Load(); err != nil {
+				return fail(stderr, err)
+			}
 		}
 		if !cfg.Configured(cfg.Provider) {
 			// A warning, not a blocker: the TUI may still be used to pick
