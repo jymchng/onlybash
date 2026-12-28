@@ -1,0 +1,40 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/tmp/demo/…
+
+[38;5;205m[48;5;236m❯ [39mrun: ls [49m
+
+[38;5;205m● [39mBash[38;5;245m(ls)[39m
+  [38;5;245m⎿ [39m [38;5;245mMakefile[39m
+     [38;5;245mnotes.txt[39m
+[38;5;245mThought for 0s, listed 1 directory[39m
+
+[38;5;205m● [39mDone.
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/branch [49m
+[38;5;245m  ⎿  Branched conversation. You're now in the new one[39m
+     [38;5;245m(ses_my7hanq84c3d93d6f4c8e249). Back to the original:[39m
+     [38;5;245monlybash --resume ses_my7halc756976457f1225a67 in a new
+[39m     [38;5;245mterminal.[39m
+
+[38;5;205m[48;5;236m❯ [39m/subtask run: ls -a [49m
+[38;5;245m  ⎿  A subagent with this conversation works on it. Its[39m
+     [38;5;245manswer comes back here.[39m
+
+[38;5;42m●[39m Agent "run: ls -a" finished[38;5;245m · 0s[39m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mDone waiting.
+
+[38;5;245m✻ Pondered for 0s · 120 tokens
+
+
+
+────────────────────────────────────────────────────── try ─
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;205m⏵⏵ accept edits on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

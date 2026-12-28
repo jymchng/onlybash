@@ -74,6 +74,15 @@ type SpendingReport struct {
 	Project string `json:"project,omitempty"`
 	// ByConversation has the most expensive ones, MaxConversations at most.
 	ByConversation []ConversationSpending `json:"by_conversation"`
+	// Activity has every day with a reply, the oldest first, whatever Days
+	// says. Nil: it was not asked for, or the server does not know it.
+	Activity []DayTokens `json:"activity,omitzero"`
+}
+
+// DayTokens is a day on which models replied, and all their tokens.
+type DayTokens struct {
+	Day    string `json:"day"`
+	Tokens int64  `json:"tokens"`
 }
 
 // MaxConversations is how many conversations a report lists.

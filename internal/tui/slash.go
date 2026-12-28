@@ -40,7 +40,7 @@ var slashCommands = []slashCommand{
 	{Name: "/goal-max", Description: "Clarify, Plan Goals, Then Implement and Verify Each", Hint: flowHint},
 	{Name: "/status", Description: "Show Version, Session, Model and Connections"},
 	{Name: "/usage", Description: "Show Context and Session Usage (also /cost)", Aliases: []string{"/cost"}},
-	{Name: "/stats", Description: "Show What This Session Used (the Stats Tab of /usage)"},
+	{Name: "/stats", Description: "Show on Which Days You Were Active, Streaks, Models and Tool Calls"},
 	{Name: "/config", Description: "Show the Effective Settings, or Save One (also /settings)", Hint: "[key=value …]", Aliases: []string{"/settings"}},
 	{Name: "/autocompact", Description: "Set How Full the Context Gets Before Auto-Summarizing", Hint: "[on|off|<tokens>]"},
 	{Name: "/hooks", Description: "Review and approve command hooks"},

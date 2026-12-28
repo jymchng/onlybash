@@ -1,0 +1,32 @@
+
+  Line 38 of forty.
+
+  Line 39 of forty.
+
+  Line 40 of forty.
+
+  The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Pondered for 11s · 0 tokens
+
+❯ after the end
+
+Thought for 0s
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Noodled for 0s · 0 tokens
+             This conversation is open in another terminal too; the two can't see each other's work
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

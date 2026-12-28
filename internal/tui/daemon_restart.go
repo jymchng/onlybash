@@ -27,6 +27,7 @@ type restartInfoMsg struct {
 // daemonReboundMsg reports a restart or handover's end.
 type daemonReboundMsg struct {
 	restarted bool
+	kept      bool // it was not restarted: the same one goes on
 	url       string
 	err       error
 }
@@ -44,6 +45,9 @@ func (m *model) restartDaemonCommand() tea.Cmd {
 		info, err := c.RuntimeInfo(ctx)
 		if err != nil {
 			return restartInfoMsg{err: err}
+		}
+		if info.Unsaved != nil {
+			info.RunningTasks-- // counted as one, so that no update comes in between
 		}
 		return restartInfoMsg{tasks: info.RunningTasks, shells: info.BackgroundShells}
 	}
@@ -79,7 +83,8 @@ func (m *model) restartDaemon() tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
 		if err := restart(ctx); err != nil {
-			return daemonReboundMsg{restarted: true, err: err}
+			_, gone := c.RuntimeInfo(ctx)
+			return daemonReboundMsg{restarted: true, kept: gone == nil, err: err}
 		}
 		err := c.Reconnect(ctx)
 		return daemonReboundMsg{restarted: true, url: c.BaseURL(), err: err}
@@ -128,6 +133,10 @@ func (m *model) handleHandoverNote(n client.Notification) tea.Cmd {
 // applyRebound reports the switch and re-opens the notification stream on
 // the next daemon.
 func (m *model) applyRebound(msg daemonReboundMsg) tea.Cmd {
+	if msg.kept {
+		m.history = append(m.history, m.errorLine("Not restarted: "+msg.err.Error()))
+		return nil
+	}
 	if msg.err != nil {
 		text := m.errText(msg.err, "/restart-daemon")
 		if text == msg.err.Error() { // only the reason, not yet what to do

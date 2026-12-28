@@ -181,20 +181,10 @@ func OpenPostgres(ctx context.Context, dsn string) (*Postgres, error) {
 		db.Close()
 		return nil, errs.Errorf("store: ping postgres: %w", err)
 	}
-	if _, err := db.ExecContext(ctx, schema); err != nil {
-		db.Close()
-		return nil, errs.Errorf("store: create schema: %w", err)
-	}
-	// (task_id, seq) must be unique before batched appends rely on it; old
-	// databases may hold duplicates from the unlocked MAX(seq)+1 race.
-	if err := migrateEventSequences(ctx, db); err != nil {
+	p := &Postgres{db: db}
+	if err := p.migrate(ctx); err != nil {
 		db.Close()
 		return nil, err
-	}
-	p := &Postgres{db: db}
-	if err := p.migrateSpending(ctx); err != nil {
-		db.Close()
-		return nil, errs.Errorf("store: create spending: %w", err)
 	}
 	return p, nil
 }

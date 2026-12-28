@@ -141,3 +141,16 @@ func TestAppendSubagentPrompt(t *testing.T) {
 		}
 	}
 }
+
+// --exclude-dynamic-system-prompt-sections counts for subagents at every depth.
+func TestMovedSectionsOfSubagents(t *testing.T) {
+	h := newDefsHarness(t, texts(2)...)
+	h.parent.Metadata["exclude_dynamic_system_prompt_sections"] = "true"
+	child, _, _ := h.run(h.parent, "helper")
+	h.run(child, "helper")
+	for i, r := range h.fake.Requests() {
+		if strings.Contains(r.System, "Workspace root: ") || !strings.Contains(r.Messages[0].Content, "Workspace root: ") {
+			t.Errorf("request %d: %s", i, r.Messages[0].Content)
+		}
+	}
+}

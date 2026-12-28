@@ -39,8 +39,13 @@ func TestWhatAStopHookHears(t *testing.T) {
 	}
 	session := &core.Session{ID: first.SessionID}
 	f := w.srv.executor.hookFields(first, session, first.SessionID)
-	got := f.Waiting(t.Context())
-	tasks, _ := got["background_tasks"].([]map[string]any)
+	var got map[string]any
+	var tasks []map[string]any
+	// The subagent starts in the background: the turn can be over before it has a task.
+	for end := time.Now().Add(10 * time.Second); len(tasks) < 2 && time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		got = f.Waiting(t.Context())
+		tasks, _ = got["background_tasks"].([]map[string]any)
+	}
 	if len(tasks) != 2 || f.MainTranscript != "" {
 		t.Fatalf("%v %q", got, f.MainTranscript)
 	}

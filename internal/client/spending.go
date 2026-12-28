@@ -16,6 +16,16 @@ var errOldDaemon = errors.New("the running daemon is too old for it; run: onlyba
 // ever when days is not positive (PRD-078); in the project of a folder, or in
 // all when that is empty.
 func (c *Client) Spending(ctx context.Context, days int, project string) (*core.SpendingReport, error) {
+	return c.spending(ctx, days, project, "")
+}
+
+// Activity is Spending with every active day. An older server leaves
+// them out.
+func (c *Client) Activity(ctx context.Context, days int, project string) (*core.SpendingReport, error) {
+	return c.spending(ctx, days, project, "&activity=1")
+}
+
+func (c *Client) spending(ctx context.Context, days int, project, more string) (*core.SpendingReport, error) {
 	var out core.SpendingReport
 	last := "all"
 	if days > 0 {
@@ -25,7 +35,7 @@ func (c *Client) Spending(ctx context.Context, days int, project string) (*core.
 	if project != "" {
 		path += "&project=" + url.QueryEscape(project)
 	}
-	err := c.do(ctx, "GET", path, nil, &out)
+	err := c.do(ctx, "GET", path+more, nil, &out)
 	var api *APIError
 	if errors.As(err, &api) && api.Status == http.StatusNotFound {
 		return nil, errOldDaemon

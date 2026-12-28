@@ -165,6 +165,7 @@ func (m *model) branchCommand(args string) tea.Cmd {
 	}
 	c, agentID, from := m.opts.Client, m.opts.AgentID, m.sessionID
 	title, known := strings.TrimSpace(args), m.opts.SessionTitle
+	mode := m.opts.Permission
 	ws, _ := os.Getwd()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -180,6 +181,7 @@ func (m *model) branchCommand(args string) tea.Cmd {
 		to, err := copySession(ctx, c, agentID, ws, from)
 		if err == nil {
 			err = c.RenameSession(ctx, to, title)
+			_ = c.MarkBranch(ctx, to, from, mode) // for /subtask before its first turn; an older daemon refuses it
 		}
 		return branchedMsg{from: from, to: to, title: title, err: err}
 	}

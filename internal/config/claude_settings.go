@@ -129,6 +129,23 @@ func WritingInstructions(dir string, subagent bool, flag ...*Settings) string {
 	return strings.Join(lines, "\n")
 }
 
+// AutoModeDuringPlan is useAutoModeDuringPlan for a run in dir, on when it is
+// not set. A file of the project can only turn it off.
+func AutoModeDuringPlan(dir string, flag ...*Settings) bool {
+	on := true
+	for _, path := range runSettingsPaths(dir, flag) {
+		s, err := readLayerOr(path, flag, readLayer)
+		if err != nil || s.UseAutoModeDuringPlan == nil {
+			continue
+		}
+		if *s.UseAutoModeDuringPlan && path != SettingsPath() && path != FlagPath && path != ManagedSettingsPath() {
+			continue
+		}
+		on = *s.UseAutoModeDuringPlan
+	}
+	return on
+}
+
 // BashOutputLimit is bashOutputMaxChars for a run in dir, 0 when it is not set.
 func BashOutputLimit(dir string, flag ...*Settings) int { return writing(dir, flag).bash }
 

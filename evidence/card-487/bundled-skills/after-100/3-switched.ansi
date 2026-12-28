@@ -1,0 +1,40 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/tmp/demo/proj[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSkills[0m
+  [38;5;245m0 skills[39m
+
+  [38;5;245m⌕ Search skills…[39m
+
+  [38;5;245mNo skills. Add .claude/commands/<name>.md or .claude/skills/<name>/SKILL.md[39m
+    16 bundled skills[38;5;245m · ← to close[39m
+    [38;5;42m✔[39m deep-research              [38;5;245mbundled[39m
+  [38;5;37m❯[39m [38;5;42m✔[39m [38;5;37mcode-review             [39m   [38;5;245mname-only · bundled[39m
+    [38;5;42m✔[39m review                     [38;5;245mbundled[39m
+    [38;5;42m✔[39m security-review            [38;5;245mbundled[39m
+    [38;5;42m✔[39m simplify                   [38;5;245mbundled[39m
+    [38;5;42m✔[39m verify                     [38;5;245mbundled[39m
+    [38;5;42m✔[39m run                        [38;5;245mbundled[39m
+    [38;5;42m✔[39m fewer-permission-prompts   [38;5;245mbundled[39m
+    [38;5;42m✔[39m update-config              [38;5;245mbundled[39m
+    [38;5;42m✔[39m loop                       [38;5;245mbundled[39m
+    [38;5;42m✔[39m proactive                  [38;5;245mbundled[39m
+    [38;5;42m✔[39m statusline                 [38;5;245mbundled[39m
+    [38;5;42m✔[39m doctor                     [38;5;245mbundled[39m
+    [38;5;42m✔[39m batch                      [38;5;245mbundled[39m
+    [38;5;42m✔[39m ship                       [38;5;245mbundled[39m
+    [38;5;42m✔[39m steward                    [38;5;245mbundled[39m
+
+  [38;5;245mfrom OnlyBash; the model is not told of it until you start it[39m
+
+  [38;5;245m↑/↓ to navigate · space to change · / to search · t to sort · esc to close[39m
+

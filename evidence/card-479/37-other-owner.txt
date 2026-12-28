@@ -1,0 +1,9 @@
+$ ls -ld daemon/state.json; onlybash -p two
+-rw------- 1 root root 2889 Dec 28 15:48 /data/workspace/wt/
+onlybash: OnlyBash cannot start: /data/workspace/wt/tmp-479/w-sudo2/ob/daemon/state.json belongs to root, as after `sudo onlybash`. Make the files yours again: sudo chown -R 1000 "/data/workspace/wt/tmp-479/w-sudo2/ob"
+$ ls -ld daemon.log; onlybash -p two
+-rw------- 1 root root 404 Dec 28 15:48 /data/workspace/wt/t
+onlybash: OnlyBash cannot start: /data/workspace/wt/tmp-479/w-sudo2/ob/daemon.log belongs to root, as after `sudo onlybash`. Make the files yours again: sudo chown -R 1000 "/data/workspace/wt/tmp-479/w-sudo2/ob"
+$ ls -ld sessions; onlybash -p two
+drwxr-xr-x 3 root root 4096 Dec 28 15:48 /data/workspace/wt/
+onlybash: OnlyBash cannot start: /data/workspace/wt/tmp-479/w-sudo2/ob/sessions belongs to root, as after `sudo onlybash`. Make the files yours again: sudo chown -R 1000 "/data/workspace/wt/tmp-479/w-sudo2/ob"

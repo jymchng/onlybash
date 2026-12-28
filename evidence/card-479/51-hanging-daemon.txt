@@ -1,0 +1,7 @@
+$ onlybash -p hello --dangerously-skip-permissions
+⚠ The OnlyBash daemon is slow to answer; waiting for it
+onlybash: the OnlyBash daemon (process PID) runs, but has not answered for 20 s: the computer is overloaded, or the daemon hangs. Try again in a moment; `onlybash restart` ends it and starts another
+exit status 1 after 21 s
+$ onlybash restart
+onlybash: the daemon (process PID) did not end within 15 s. It may still be saving: try again in a moment. If it hangs, end it with `kill -9 PID`; the next one puts back what it had shown
+exit status 1 after 15 s
