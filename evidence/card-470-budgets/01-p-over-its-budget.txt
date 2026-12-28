@@ -1,0 +1,44 @@
+onlybash: budget exceeded: this turn cost $2.0000, with its subagents, of its $1.50 (--max-budget-
+usd, or the max_budget of the agent or task). To go on, send “continue”, which starts a turn with
+the whole budget, or raise it
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

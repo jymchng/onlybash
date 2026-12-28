@@ -30,6 +30,10 @@ type SpendingStore interface {
 	// ListSpending returns the sums from day since on ("" = all), ordered by
 	// day, project and model.
 	ListSpending(ctx context.Context, since string) ([]core.Spending, error)
+	// ListConversationSpending returns what the most expensive conversations
+	// cost from day since on, in all or in one project, at most limit of them.
+	// Those with the same cost are ordered by their tokens.
+	ListConversationSpending(ctx context.Context, since, project string, limit int) ([]core.Spending, error)
 }
 
 // SpendingFile is beside the file store's state file. One JSON object a line,
@@ -37,47 +41,69 @@ type SpendingStore interface {
 // from the conversations that are still stored.
 const SpendingFile = "spending.jsonl"
 
-type spendingKey struct{ day, project, model string }
+type spendingKey struct{ day, project, model, session string }
 
 // spendingBook is the file store's sums, and its file unless path is "".
 type spendingBook struct {
 	mu   sync.Mutex
 	path string
-	sums map[spendingKey]core.Spending
-	err  error // why the file could not be read
+	rows spendingRows // what the file holds
+	sums spendingRows // over all conversations
+	err  error        // why the file could not be read
 }
 
-func (b *spendingBook) addLocked(s core.Spending) {
-	if b.sums == nil {
-		b.sums = map[spendingKey]core.Spending{}
-	}
-	k := spendingKey{s.Day, s.Project, s.Model}
-	sum, ok := b.sums[k]
-	if !ok {
-		sum = core.Spending{Day: s.Day, Project: s.Project, Model: s.Model}
+// spendingRows adds up by key. The list is what a report goes through: with
+// 100,000 rows that is several times as fast as going through a map of them.
+type spendingRows struct {
+	at   map[spendingKey]*core.Spending
+	list []*core.Spending
+}
+
+func (r *spendingRows) add(s core.Spending) {
+	k := spendingKey{s.Day, s.Project, s.Model, s.Session}
+	sum := r.at[k]
+	if sum == nil {
+		if r.at == nil {
+			r.at = map[spendingKey]*core.Spending{}
+		}
+		sum = &core.Spending{Day: s.Day, Project: s.Project, Model: s.Model, Session: s.Session}
+		r.at[k], r.list = sum, append(r.list, sum)
 	}
 	sum.Add(s)
-	b.sums[k] = sum
 }
 
-func (b *spendingBook) listLocked(since string) []core.Spending {
-	out := []core.Spending{}
-	for _, s := range b.sums {
-		if s.Day >= since {
-			out = append(out, s)
+// since returns copies of the rows from a day on, in order.
+func (r *spendingRows) since(day string) []core.Spending {
+	some := make([]*core.Spending, 0, len(r.list))
+	for _, s := range r.list {
+		if s.Day >= day {
+			some = append(some, s)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := out[i], out[j]
+	sort.Slice(some, func(i, j int) bool {
+		a, b := some[i], some[j]
 		if a.Day != b.Day {
 			return a.Day < b.Day
 		}
 		if a.Project != b.Project {
 			return a.Project < b.Project
 		}
-		return a.Model < b.Model
+		if a.Model != b.Model {
+			return a.Model < b.Model
+		}
+		return a.Session < b.Session
 	})
+	out := make([]core.Spending, len(some))
+	for i, s := range some {
+		out[i] = *s
+	}
 	return out
+}
+
+func (b *spendingBook) addLocked(s core.Spending) {
+	b.rows.add(s)
+	s.Session = ""
+	b.sums.add(s)
 }
 
 // open reads the file. Without one it starts with earlier, what the stored
@@ -111,17 +137,17 @@ func (b *spendingBook) open(path string, earlier func() []core.Spending) error {
 		b.err = errs.Errorf("spending: %s: %w", path, sc.Err())
 		return b.err
 	}
-	if lines > 1000+2*len(b.sums) || len(data) > 0 && data[len(data)-1] != '\n' {
+	if lines > 1000+2*len(b.rows.list) || len(data) > 0 && data[len(data)-1] != '\n' {
 		return b.rewriteLocked()
 	}
 	return nil
 }
 
-// rewriteLocked replaces the file by one line per sum.
+// rewriteLocked replaces the file by one line per row.
 func (b *spendingBook) rewriteLocked() error {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
-	for _, s := range b.listLocked("") {
+	for _, s := range b.rows.since("") {
 		if err := enc.Encode(s); err != nil {
 			return errs.Errorf("spending: %w", err)
 		}
@@ -211,7 +237,52 @@ func (m *Memory) ListSpending(ctx context.Context, since string) ([]core.Spendin
 	if b.err != nil {
 		return nil, b.err
 	}
-	return b.listLocked(since), nil
+	return b.sums.since(since), nil
+}
+
+// ListConversationSpending implements SpendingStore.
+func (m *Memory) ListConversationSpending(ctx context.Context, since, project string, limit int) ([]core.Spending, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	b := &m.spending
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.err != nil {
+		return nil, b.err
+	}
+	sums := map[string]*core.Spending{}
+	for _, s := range b.rows.list {
+		if s.Session == "" || s.Day < since || project != "" && s.Project != project {
+			continue
+		}
+		sum := sums[s.Session]
+		if sum == nil {
+			sum = &core.Spending{Session: s.Session}
+			sums[s.Session] = sum
+		}
+		sum.Project = max(sum.Project, s.Project)
+		sum.Add(*s)
+	}
+	all := make([]*core.Spending, 0, len(sums))
+	for _, s := range sums {
+		all = append(all, s)
+	}
+	sort.Slice(all, func(i, j int) bool {
+		a, b := all[i], all[j]
+		if a.CostUSD != b.CostUSD {
+			return a.CostUSD > b.CostUSD
+		}
+		if x, y := a.Tokens(), b.Tokens(); x != y {
+			return x > y
+		}
+		return a.Session < b.Session
+	})
+	out := make([]core.Spending, 0, limit)
+	for _, s := range all[:min(limit, len(all))] {
+		out = append(out, *s)
+	}
+	return out, nil
 }
 
 // openSpending reads the sums beside the state file.
@@ -243,7 +314,7 @@ func (m *Memory) earlierSpending() []core.Spending {
 		}
 		num := func(k string) float64 { v, _ := e.Data[k].(float64); return v }
 		s := core.Spending{
-			Day: e.At.Local().Format(time.DateOnly), Project: t.Metadata["settings_dir"],
+			Day: e.At.Local().Format(time.DateOnly), Project: t.Metadata["settings_dir"], Session: m.conversationLocked(t),
 			InputTokens: int64(num("input_tokens")), OutputTokens: int64(num("output_tokens")), CostUSD: num("cost_usd"),
 		}
 		if s.Project == "" {
@@ -265,6 +336,19 @@ func (m *Memory) earlierSpending() []core.Spending {
 	return out
 }
 
+// conversationLocked is the session in which t's work was asked for: a
+// subagent's is its parent's.
+func (m *Memory) conversationLocked(t *core.Task) string {
+	for depth := 0; t.ParentTaskID != "" && depth < 100; depth++ {
+		up := m.tasks[t.ParentTaskID]
+		if up == nil {
+			break
+		}
+		t = up
+	}
+	return t.SessionID
+}
+
 const spendingSchema = `CREATE TABLE spending (
 	day         text NOT NULL,
 	project     text NOT NULL,
@@ -276,6 +360,23 @@ const spendingSchema = `CREATE TABLE spending (
 	usd         double precision NOT NULL,
 	unpriced    bigint NOT NULL,
 	PRIMARY KEY (day, project, model)
+)`
+
+// spendingSessionsSchema has the same sums for each conversation. It is a
+// table of its own, so that an older server on the same database still adds to
+// the first one.
+const spendingSessionsSchema = `CREATE TABLE spending_sessions (
+	day         text NOT NULL,
+	project     text NOT NULL,
+	model       text NOT NULL,
+	session     text NOT NULL,
+	input       bigint NOT NULL,
+	output      bigint NOT NULL,
+	cache_read  bigint NOT NULL,
+	cache_write bigint NOT NULL,
+	usd         double precision NOT NULL,
+	unpriced    bigint NOT NULL,
+	PRIMARY KEY (day, project, model, session)
 )`
 
 // earlierSpendingSQL is earlierSpending in SQL; $1 is the server's offset
@@ -299,16 +400,16 @@ FROM (SELECT
 WHERE input + output > 0
 GROUP BY day, project, model`
 
-// migrateSpending creates the table once, with what the stored runs cost. The
-// lock serialises servers that open the same database.
+// migrateSpending creates the tables once, the first with what the stored runs
+// cost. The lock serialises servers that open the same database.
 func (p *Postgres) migrateSpending(ctx context.Context) error {
 	exists := func(q interface {
 		QueryRowContext(context.Context, string, ...any) *sql.Row
-	}) (done bool, err error) {
-		err = q.QueryRowContext(ctx, `SELECT to_regclass('spending') IS NOT NULL`).Scan(&done)
-		return done, err
+	}) (first, second bool, err error) {
+		err = q.QueryRowContext(ctx, `SELECT to_regclass('spending') IS NOT NULL, to_regclass('spending_sessions') IS NOT NULL`).Scan(&first, &second)
+		return first, second, err
 	}
-	if done, err := exists(p.db); err != nil || done {
+	if first, second, err := exists(p.db); err != nil || first && second {
 		return err
 	}
 	tx, err := p.db.BeginTx(ctx, nil)
@@ -319,15 +420,23 @@ func (p *Postgres) migrateSpending(ctx context.Context) error {
 	if _, err := tx.ExecContext(ctx, `LOCK TABLE events IN SHARE ROW EXCLUSIVE MODE`); err != nil {
 		return err
 	}
-	if done, err := exists(tx); err != nil || done {
+	first, second, err := exists(tx)
+	if err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, spendingSchema); err != nil {
-		return err
+	if !first {
+		if _, err := tx.ExecContext(ctx, spendingSchema); err != nil {
+			return err
+		}
+		_, offset := time.Now().Zone()
+		if _, err := tx.ExecContext(ctx, earlierSpendingSQL, offset); err != nil {
+			return err
+		}
 	}
-	_, offset := time.Now().Zone()
-	if _, err := tx.ExecContext(ctx, earlierSpendingSQL, offset); err != nil {
-		return err
+	if !second {
+		if _, err := tx.ExecContext(ctx, spendingSessionsSchema); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
@@ -337,11 +446,15 @@ func (p *Postgres) AddSpending(ctx context.Context, s core.Spending) error {
 	if s.Day == "" {
 		return errs.Errorf("spending: day is required: %w", ErrInvalidArgument)
 	}
-	_, err := p.db.ExecContext(ctx, `INSERT INTO spending AS o VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-		ON CONFLICT (day, project, model) DO UPDATE SET input = o.input + EXCLUDED.input, output = o.output + EXCLUDED.output,
+	const more = ` DO UPDATE SET input = o.input + EXCLUDED.input, output = o.output + EXCLUDED.output,
 		cache_read = o.cache_read + EXCLUDED.cache_read, cache_write = o.cache_write + EXCLUDED.cache_write,
-		usd = o.usd + EXCLUDED.usd, unpriced = o.unpriced + EXCLUDED.unpriced`,
-		s.Day, s.Project, s.Model, s.InputTokens, s.OutputTokens, s.CacheReadTokens, s.CacheWriteTokens, s.CostUSD, s.UnpricedTokens)
+		usd = o.usd + EXCLUDED.usd, unpriced = o.unpriced + EXCLUDED.unpriced`
+	// One statement: both tables get the reply, or none does.
+	_, err := p.db.ExecContext(ctx, `WITH per_session AS (INSERT INTO spending_sessions AS o
+		SELECT $1::text,$2::text,$3::text,$4::text,$5::bigint,$6::bigint,$7::bigint,$8::bigint,$9::double precision,$10::bigint WHERE $4::text <> ''
+		ON CONFLICT (day, project, model, session)`+more+`)
+		INSERT INTO spending AS o VALUES ($1,$2,$3,$5,$6,$7,$8,$9,$10) ON CONFLICT (day, project, model)`+more,
+		s.Day, s.Project, s.Model, s.Session, s.InputTokens, s.OutputTokens, s.CacheReadTokens, s.CacheWriteTokens, s.CostUSD, s.UnpricedTokens)
 	if err != nil {
 		return errs.Errorf("spending: %w", err)
 	}
@@ -360,6 +473,27 @@ func (p *Postgres) ListSpending(ctx context.Context, since string) ([]core.Spend
 	for rows.Next() {
 		var s core.Spending
 		if err := rows.Scan(&s.Day, &s.Project, &s.Model, &s.InputTokens, &s.OutputTokens, &s.CacheReadTokens, &s.CacheWriteTokens, &s.CostUSD, &s.UnpricedTokens); err != nil {
+			return nil, errs.Errorf("spending: %w", err)
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// ListConversationSpending implements SpendingStore.
+func (p *Postgres) ListConversationSpending(ctx context.Context, since, project string, limit int) ([]core.Spending, error) {
+	rows, err := p.db.QueryContext(ctx, `SELECT session, max(project), sum(input)::bigint, sum(output)::bigint, sum(cache_read)::bigint,
+			sum(cache_write)::bigint, sum(usd), sum(unpriced)::bigint
+		FROM spending_sessions WHERE day >= $1 AND ($2::text = '' OR project = $2) GROUP BY session
+		ORDER BY sum(usd) DESC, sum(input + output + cache_read + cache_write) DESC, session COLLATE "C" LIMIT $3`, since, project, limit)
+	if err != nil {
+		return nil, errs.Errorf("spending: %w", err)
+	}
+	defer rows.Close()
+	out := []core.Spending{}
+	for rows.Next() {
+		var s core.Spending
+		if err := rows.Scan(&s.Session, &s.Project, &s.InputTokens, &s.OutputTokens, &s.CacheReadTokens, &s.CacheWriteTokens, &s.CostUSD, &s.UnpricedTokens); err != nil {
 			return nil, errs.Errorf("spending: %w", err)
 		}
 		out = append(out, s)

@@ -60,7 +60,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		return m.fetchControlSocket()
 	case "/usage":
 		m.openInfo("Usage")
-		return tea.Batch(m.fetchControlSocket(), m.loadSpending(0))
+		return tea.Batch(m.fetchControlSocket(), m.loadSpending(0, false))
 	case "/stats":
 		m.openInfo("Stats")
 		return m.fetchControlSocket()
@@ -252,7 +252,10 @@ func (m *model) compactCommand(args string) tea.Cmd {
 }
 
 // compactDoneMsg reports a finished /compact.
-type compactDoneMsg struct{ res *client.CompactResult }
+type compactDoneMsg struct {
+	res  *client.CompactResult
+	idle bool // nobody asked for it (idle_compact.go)
+}
 
 // autocompactCommand toggles automatic compaction in the user settings file,
 // which the daemon reads before every run: "on"/"off" set it, and a token

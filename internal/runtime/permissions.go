@@ -57,10 +57,11 @@ type Modes struct {
 	override map[string]bool
 	// beforePlan is the mode from which the model turned plan mode on.
 	beforePlan map[string]core.PermissionMode
-	auto       map[string]*autoState // what auto mode blocked (auto_blocks.go)
-	said       map[string]*said      // what the person wrote (auto_judge.go)
-	held       map[string]bool       // questions whose time limit was lifted
-	unsaved    map[string]bool       // Save failed: the next Set tries again
+	auto       map[string]*autoState    // what auto mode blocked (auto_blocks.go)
+	said       map[string]*said         // what the person wrote (auto_judge.go)
+	held       map[string]bool          // questions whose time limit was lifted
+	unsaved    map[string]bool          // Save failed: the next Set tries again
+	byHooks    map[string]*sessionRules // hook_updates.go
 }
 
 // NewModes returns an empty registry.
@@ -425,7 +426,8 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 		r := errorResult("This action needs permission and the session is in dontAsk mode, so it was refused. %s%sAn allow rule in the settings (permissions.allow) can permit it; tell the user what you needed.", asked, strings.TrimPrefix(why+" ", " "))
 		return &r
 	}
-	if r, done := e.permissionHook(ctx, cfg, ruled); done {
+	rule := projectRule(cfg, class, tool, detail, func(d ruleDecision) ruleDecision { return hookedRule(ctx, d) })
+	if r, done := e.permissionHook(ctx, cfg, ruled, ruleOfPrompt(cfg, rule)); done {
 		return r
 	}
 	if name := promptToolName(cfg); name != "" {
@@ -445,7 +447,6 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 	}
 	q, always := permissionQuestion(class, tool, detail, scope, why, cfg)
 	file := ""
-	rule := projectRule(cfg, class, tool, detail, func(d ruleDecision) ruleDecision { return hookedRule(ctx, d) })
 	if rule != "" {
 		if file = cfg.RuleStore.File(); file != "" {
 			offerRule(cfg, &q, rule, file)

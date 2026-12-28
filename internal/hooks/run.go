@@ -71,7 +71,7 @@ type Request struct {
 	// ("" for a model when its usual name is not known: then every
 	// hook runs).
 	Kind string
-	// SessionTitle, SinceResponse (seconds) and ContextTokens tell a
+	// SessionTitle (a name that the person or a hook gave), SinceResponse (seconds) and ContextTokens tell a
 	// SessionStart hook about the conversation; the last two on resume only.
 	SessionTitle  string
 	SinceResponse int64
@@ -95,6 +95,8 @@ const (
 	None  Decision = ""
 	Allow Decision = "allow"
 	Ask   Decision = "ask"
+	// Defer puts a tool call off (PreToolUse in print mode).
+	Defer Decision = "defer"
 	// Block refuses the action (or, for Stop, keeps the run going).
 	Block Decision = "block"
 )
@@ -105,6 +107,9 @@ type Outcome struct {
 	Reason   string
 	// Input replaces the call's arguments (OnlyBash's names); nil keeps them.
 	Input json.RawMessage
+	// Updates are the changes to the permissions that go with an Allow of
+	// PermissionRequest.
+	Updates []Update
 	// Output replaces what the model reads of a PostToolUse call; nil keeps it.
 	Output json.RawMessage
 	// Retry tells the model that it may try a call again that auto mode denied.
@@ -117,7 +122,7 @@ type Outcome struct {
 	Failed string
 	// Context is text for the model.
 	Context []string
-	// Title is the name a SessionStart hook gives the session.
+	// Title is the name a SessionStart or UserPromptSubmit hook gives the session.
 	Title string
 	// FirstMessage is the user message with which a SessionStart hook has a
 	// print-mode conversation begin; ReloadSkills has the skills read again.
@@ -246,6 +251,7 @@ type result struct {
 	decision Decision
 	reason   string
 	input    json.RawMessage
+	updates  []Update
 	output   json.RawMessage
 	retry    bool
 	stop     bool
@@ -349,11 +355,16 @@ func combine(results []result) Outcome {
 		}
 	}
 	out.Reason = strings.Join(reasons, "\n")
+	if out.Decision == Allow {
+		for _, res := range results {
+			out.Updates = append(out.Updates, res.updates...)
+		}
+	}
 	return out
 }
 
 func rank(d Decision) int {
-	return slices.Index([]Decision{None, Allow, Ask, Block}, d)
+	return slices.Index([]Decision{None, Allow, Ask, Defer, Block}, d)
 }
 
 // document is the JSON object a hook reads on stdin.
@@ -393,6 +404,9 @@ func (r *Runner) document(req Request) json.RawMessage {
 		doc["reason"] = req.Reason
 	case UserPromptSubmit, UserPromptExpansion:
 		doc["prompt"] = req.Prompt
+		if req.Event == UserPromptSubmit && req.SessionTitle != "" {
+			doc["session_title"] = req.SessionTitle
+		}
 	case PostCompact:
 		doc["trigger"], doc["compact_summary"] = req.Kind, req.Summary
 	case InstructionsLoaded:
@@ -443,6 +457,9 @@ func (r *Runner) stillPinned(j job) bool {
 	pl := userPlaces()
 	if j.src.Scope != config.ScopeUser {
 		pl = projectPlaces(r.set.dir, r.cwd)
+		if at := j.src.Added; at != "" { // its own scripts were pinned; variables and relative paths still mean the project
+			pl.Roots = append(pl.Roots, projectPlaces(at, at).Roots...)
+		}
 	}
 	now, err := j.h.pin(pl)
 	if err != nil {
@@ -938,7 +955,18 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	case PostToolUse:
 		take(specific, "additionalContext", &extra)
 		take(specific, "updatedToolOutput", &a.output)
-	case PostToolUseFailure, Stop, SubagentStop, UserPromptSubmit, UserPromptExpansion, SubagentStart, PostToolBatch, PostModelSwitch:
+		if strings.HasPrefix(tool, "mcp__") {
+			var older json.RawMessage // Claude Code's, for these tools only
+			if take(specific, "updatedMCPToolOutput", &older); a.output == nil {
+				a.output = older
+			}
+		}
+	case UserPromptSubmit:
+		take(specific, "additionalContext", &extra)
+		take(specific, "sessionTitle", &a.title)
+		var hide bool // the message about a blocked prompt never repeats it here
+		take(specific, "suppressOriginalPrompt", &hide)
+	case PostToolUseFailure, Stop, SubagentStop, UserPromptExpansion, SubagentStart, PostToolBatch, PostModelSwitch:
 		take(specific, "additionalContext", &extra)
 	case PermissionDenied:
 		take(specific, "retry", &a.retry)
@@ -996,6 +1024,11 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		set(Ask, permissionReason)
 	case "deny":
 		set(Block, permissionReason)
+	case "defer":
+		if event != PreToolUse {
+			return a, errs.Errorf("permissionDecision \"defer\" is for PreToolUse")
+		}
+		set(Defer, permissionReason)
 	default:
 		return a, errs.Errorf("permissionDecision %q is not known", permission)
 	}
@@ -1025,6 +1058,12 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		case "allow":
 			set(Allow, message)
 			a.stop = !goOn // interrupt is for deny
+			var input, updates json.RawMessage
+			take(verdict, "updatedInput", &input)
+			take(verdict, "updatedPermissions", &updates)
+			if err := a.allowed(tool, input, updates); err != nil {
+				return a, err
+			}
 		case "deny":
 			set(Block, message)
 		default:

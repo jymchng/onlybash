@@ -62,7 +62,7 @@ func (m *model) openPanel() (panel, bool) {
 	case m.hooksPanel != nil:
 		return panel{(*model).handleHooksKey, (*model).renderHooksSheet}, true
 	case m.permPanel != nil:
-		return panel{(*model).handlePermissionsKey, (*model).renderPermissionsSheet}, true
+		return panel{(*model).permissionsKey, (*model).renderPermissionsSheet}, true
 	case m.themes != nil:
 		return panel{(*model).handleThemeKey, (*model).renderThemePicker}, true
 	case m.rewindPanel != nil:

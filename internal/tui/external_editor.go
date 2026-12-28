@@ -9,11 +9,13 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // externalEditorMsg carries the edited text back.
@@ -47,12 +49,13 @@ func onTerminal(c *exec.Cmd) *exec.Cmd {
 
 // openExternalEditor suspends the TUI and runs the editor on the input.
 func (m *model) openExternalEditor() tea.Cmd {
-	return editFile("onlybash-prompt-*.md", strings.Join(m.inputLines(), "\n"), func(path string, err error) tea.Msg {
+	above := m.answerForEditor()
+	return editFile("onlybash-prompt-*.md", above+strings.Join(m.inputLines(), "\n"), func(path string, err error) tea.Msg {
 		if err != nil {
 			return externalEditorMsg{err: err}
 		}
 		data, err := os.ReadFile(path)
-		return externalEditorMsg{text: strings.TrimRight(string(data), "\r\n"), err: err}
+		return externalEditorMsg{text: strings.TrimRight(withoutAnswer(string(data), above), "\r\n"), err: err}
 	})
 }
 
@@ -94,4 +97,49 @@ func (m *model) applyExternalEdit(msg externalEditorMsg) {
 	}
 	m.setComposed(msg.text)
 	m.input.CursorEnd()
+}
+
+// The last answer stands above the prompt in the editor with
+// externalEditorContext, in Claude Code's words.
+const (
+	editorAnswerHead = "# ─── The agent's last response (for reference; removed on save) ───"
+	editorAnswerCut  = "# … (earlier output truncated)"
+	editorAnswerEnd  = "# ─── Write your reply below this line ──────────────────────────"
+	editorAnswerMost = 50 // lines
+)
+
+// answerForEditor is that part of the file, "" without the setting or an
+// answer.
+func (m *model) answerForEditor() string {
+	if on := m.opts.screen().ExternalEditorContext; on == nil || !*on || len(m.answers) == 0 {
+		return ""
+	}
+	lines := strings.Split(strings.TrimSpace(m.answers[len(m.answers)-1]), "\n")
+	out := []string{editorAnswerHead}
+	if n := len(lines) - editorAnswerMost; n > 0 {
+		out, lines = append(out, editorAnswerCut), lines[n:]
+	}
+	for _, l := range lines {
+		out = append(out, strings.TrimRight("# "+termtext.Printable(strings.ReplaceAll(l, "\t", "    ")), " \r"))
+	}
+	return strings.Join(append(out, editorAnswerEnd), "\n") + "\n\n"
+}
+
+// withoutAnswer is the saved text below the line. Without the line, the lines
+// that were written above it are taken off as far as they are still there.
+func withoutAnswer(text, above string) string {
+	if above == "" {
+		return text
+	}
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	wrote := strings.Split(strings.TrimSpace(above), "\n")
+	for i, l := range lines {
+		if strings.TrimSpace(l) == editorAnswerEnd {
+			return strings.TrimLeft(strings.Join(lines[i+1:], "\n"), "\n")
+		}
+	}
+	for len(lines) > 0 && slices.Contains(wrote, strings.TrimRight(lines[0], " ")) {
+		lines = lines[1:]
+	}
+	return strings.TrimLeft(strings.Join(lines, "\n"), "\n")
 }

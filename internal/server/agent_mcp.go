@@ -21,8 +21,8 @@ func (x *extensions) writtenOut(file *agentdefs.Definition, task *core.Task, dir
 		return nil
 	}
 	list := file.Entries()
-	if file.Scope != agentdefs.ScopeUser && file.Scope != agentdefs.ScopeFlag {
-		config.CheckAgentServers(dir, file.Name, list)
+	if !file.Trusted() {
+		config.CheckAgentServers(folderOf(file.Added, dir), file.Name, list)
 	}
 	config.BlockMCP(dir, list, taskFlag(task))
 	return list
@@ -35,6 +35,9 @@ func (d *delegator) ownServers(x *extensions, file *agentdefs.Definition) (names
 		if why := notNow(&e); why != "" {
 			if e.NeedsApproval && e.Blocked == "" && !e.Config.Disabled {
 				why = "waits for your approval: /mcp approve agent:" + file.Name + ":" + e.Name
+				if file.Added != "" {
+					why += " in a conversation in " + file.Added
+				}
 			}
 			warnings = append(warnings, "mcpServers: "+strconv.Quote(e.Name)+" "+why)
 		} else {

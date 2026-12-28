@@ -157,7 +157,12 @@ func (m *model) takeSteerable() []postedMsg {
 }
 
 func (m *model) canDrainQueue() bool {
-	return len(m.queued) > 0 && !m.running && !m.moving && !m.compacting && !m.shellRunning && m.question == nil && m.overlay == nil && m.picker == nil && m.memoryPanel == nil && m.skillsPanel == nil && m.pluginPanel == nil && m.info == nil && m.mcpPanel == nil && m.login == nil && m.hooksPanel == nil && m.autocompact == nil && m.bg == nil && m.runs == nil && m.rewindPanel == nil && m.leaving == nil && !m.takingBack() && m.diff == nil && m.resumePanel == nil
+	return len(m.queued) > 0 && m.mayStartTurn()
+}
+
+// mayStartTurn reports whether a turn that nobody asks for now can start.
+func (m *model) mayStartTurn() bool {
+	return !m.running && !m.moving && !m.compacting && !m.shellRunning && m.question == nil && m.overlay == nil && m.picker == nil && m.memoryPanel == nil && m.skillsPanel == nil && m.pluginPanel == nil && m.info == nil && m.mcpPanel == nil && m.login == nil && m.hooksPanel == nil && m.autocompact == nil && m.bg == nil && m.runs == nil && m.rewindPanel == nil && m.leaving == nil && !m.takingBack() && m.diff == nil && m.resumePanel == nil
 }
 
 type advanceQueue struct{}
@@ -265,6 +270,9 @@ func (m *model) applyUserMessage(ev *core.Event) {
 	texts := anyStrings(ev.Data["texts"])
 	m.flushAnswer()
 	for i, id := range ids {
+		if m.shellAid.read(id) {
+			continue
+		}
 		text := ""
 		if i < len(texts) {
 			text = texts[i]

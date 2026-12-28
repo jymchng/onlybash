@@ -28,7 +28,7 @@ func BashFor(cfg *config.Config, dir string) (run func(ctx context.Context, args
 		run := &runtime.Config{Workspace: dir, Rules: taskPermissionRules(task, perms), ExtraDirs: taskExtraDirs(task, perms)}
 		applyPermissionSettings(run, perms)
 		run.Execution.PermissionMode = core.PermBypass
-		ex, network, err := e.executorFor(ctx, &core.Agent{}, dir, core.PermBypass, run.ExtraDirs, sandboxDirs(task), nil, nil)
+		ex, network, err := e.executorFor(ctx, &core.Agent{}, dir, core.PermBypass, run.ExtraDirs, sandboxDirs(task), nil, asked{dir: dir})
 		if err != nil {
 			return err.Error(), true
 		}
