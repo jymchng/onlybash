@@ -13,17 +13,19 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/daemon"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 // PRD-052 S52-3: a daemon of another version with work running is asked to
 // hand over once idle, and the notice says so; the same build is left
 // alone.
 func TestUpgradeDaemonBusy(t *testing.T) {
-	var handovers, shells atomic.Int32
+	var handovers, tasks, shells atomic.Int32
+	tasks.Store(1)
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/runtime/info":
-			fmt.Fprintf(w, `{"version":"0.0.1","running_tasks":1,"background_shells":%d}`, shells.Load())
+			fmt.Fprintf(w, `{"version":"0.0.1","running_tasks":%d,"background_shells":%d}`, tasks.Load(), shells.Load())
 		case "/v1/runtime/handover":
 			handovers.Add(1)
 			w.WriteHeader(http.StatusAccepted)
@@ -36,6 +38,7 @@ func TestUpgradeDaemonBusy(t *testing.T) {
 	c := client.New(ts.URL)
 	var out bytes.Buffer
 	mgr := daemon.Manager{Home: t.TempDir(), Version: version}
+	t.Setenv(sandbox.InCommand, "")
 	got := upgradeDaemon(context.Background(), mgr, c, &daemon.Lock{Version: "0.0.1"}, &out)
 	if got != c || handovers.Load() != 1 {
 		t.Fatalf("client replaced or no handover (%d)", handovers.Load())
@@ -54,6 +57,17 @@ func TestUpgradeDaemonBusy(t *testing.T) {
 	if upgradeDaemon(context.Background(), mgr, c, &daemon.Lock{Version: version, BuildID: ownBuildID()}, &out) != c || out.Len() != 0 || handovers.Load() != 1 {
 		t.Fatalf("same build touched: %q", out.String())
 	}
+	// Card #485: a command of the agent does not ask, and leaves an idle one
+	// alone too: the daemon would wait for the turn, and the turn for it.
+	t.Setenv(sandbox.InCommand, "1")
+	for _, n := range []int32{0, 1} {
+		tasks.Store(n)
+		shells.Store(0)
+		out.Reset()
+		if upgradeDaemon(context.Background(), mgr, c, &daemon.Lock{Version: "0.0.1"}, &out) != c || handovers.Load() != 1 || !strings.Contains(out.String(), "the daemon runs 0.0.1") || strings.Contains(out.String(), "will switch") {
+			t.Errorf("in a command, %d tasks: %d handovers, %q", n, handovers.Load(), out.String())
+		}
+	}
 }
 
 // Card #209: `onlybash update` stops no running turn or background shell. The
@@ -71,8 +85,10 @@ func TestUpdateLeavesAWorkingDaemonAlone(t *testing.T) {
 	if err := mgr.WriteLock(daemon.Lock{PID: os.Getpid(), Version: "v0.0.1", URL: ts.URL}); err != nil {
 		t.Fatal(err)
 	}
-	for n, want := range []string{"1 task and 0 background shells run", "1 task and 1 background shell run"} {
-		shells.Store(int32(n))
+	// The last one is run by the agent, whose turn the daemon would wait for.
+	for n, want := range []string{"1 task and 0 background shells run", "1 task and 1 background shell run", "1 task and 0 background shells run"} {
+		shells.Store(int32(n % 2))
+		t.Setenv(sandbox.InCommand, []string{"", "", "1"}[n])
 		var out, errs bytes.Buffer
 		st := mgr.Status(context.Background())
 		if !st.Running {

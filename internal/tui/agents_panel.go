@@ -457,6 +457,9 @@ func (m *model) handleMouse(msg tea.MouseMsg) (*model, tea.Cmd) {
 	// terminal's own scrollback cannot move the conversation: the wheel
 	// scrolls it here.
 	if msg.Action == tea.MouseActionPress {
+		if m.slideWheel(msg) {
+			return m, nil
+		}
 		if msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelDown {
 			if cmd, ok := m.wheelList(msg); ok {
 				return m, cmd

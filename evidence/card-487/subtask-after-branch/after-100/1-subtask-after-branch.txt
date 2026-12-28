@@ -1,0 +1,40 @@
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/demo/proj
+
+❯ run: ls
+
+● Bash(ls)
+  ⎿  Makefile
+     notes.txt
+Thought for 0s, listed 1 directory
+
+● Done.
+
+✻ Brewed for 0s · 240 tokens
+
+❯ /branch
+  ⎿  Branched conversation. You're now in the new one (ses_my7h3osp3007323a8aad4cfa). Back to the
+     original: onlybash --resume ses_my7h3ls4cd554b84dc78c45c in a new terminal.
+
+❯ /subtask run: ls -a
+  ⎿  A subagent with this conversation works on it. Its answer comes back here.
+
+● Agent "run: ls -a" finished · 0s
+
+Thought for 0s
+
+● Done waiting.
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────── try ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ accept edits on (shift+tab to cycle) · ← for agents
+

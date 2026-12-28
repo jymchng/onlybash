@@ -1,0 +1,32 @@
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-479/w-full/repo[39m
+
+[38;5;205m[48;5;236m❯ [39mhello one [49m
+
+[38;5;205m● [39mThe first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+[38;5;205m[48;5;236m❯ [39msecond on a full disk [49m
+
+[38;5;205m● [39mThe first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+[38;5;203m●[39m The file with this conversation was damaged
+  [38;5;245m⎿ [39m [38;5;245mmessages read from it: 3 · put back from the list of turns: 1 · commands and their results may[39m
+     [38;5;245mbe missing[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;203m⏵⏵ bypass permissions on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

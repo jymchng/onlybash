@@ -181,3 +181,44 @@ func BenchmarkSpendingReport(b *testing.B) {
 		}
 	}
 }
+
+// Card #488: with activity=1 the report has every day with a reply, whatever
+// period and project the sums are of; a client can tell a server without it.
+func TestSpendingActivity(t *testing.T) {
+	srv, mem := newTestAPI(t)
+	get := func(query string) string {
+		t.Helper()
+		w := doReq(t, srv.Handler(), http.MethodGet, "/v1/spending"+query, nil, nil)
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", query, w.Code, w.Body)
+		}
+		return w.Body.String()
+	}
+	if body := get("?activity=1"); !strings.Contains(body, `"activity":[]`) {
+		t.Errorf("empty: %s", body)
+	}
+	day := func(ago int) string { return time.Now().AddDate(0, 0, -ago).Format(time.DateOnly) }
+	for _, s := range []core.Spending{
+		{Day: day(0), Project: "/a", Model: "m", InputTokens: 100}, {Day: day(0), Project: "/b", Model: "n", OutputTokens: 5}, {Day: day(40), Project: "/a", Model: "m", CacheReadTokens: 7},
+	} {
+		if err := mem.AddSpending(context.Background(), s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if body := get(""); strings.Contains(body, `"activity"`) {
+		t.Errorf("not asked for: %s", body)
+	}
+	for query, want := range map[string]string{
+		"?activity=1":                     `"activity":[{"day":"` + day(40) + `","tokens":7},{"day":"` + day(0) + `","tokens":105}]`,
+		"?activity=1&days=1&project=/a":   `"activity":[{"day":"` + day(40) + `","tokens":7},{"day":"` + day(0) + `","tokens":100}]`,
+		"?activity=1&days=all&project=/b": `"activity":[{"day":"` + day(0) + `","tokens":5}]`,
+	} {
+		if body := get(query); !strings.Contains(body, want) {
+			t.Errorf("%s: no %s in %s", query, want, body)
+		}
+	}
+	var r core.SpendingReport
+	if _ = json.Unmarshal([]byte(get("?activity=1&days=7")), &r); r.Total.Tokens != 105 {
+		t.Errorf("the sums are of %d tokens", r.Total.Tokens)
+	}
+}

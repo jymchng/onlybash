@@ -368,6 +368,10 @@ func TestNoPersistenceKeepsExistingSession(t *testing.T) {
 	if code, o, e := run("-p", "--server", url, "--agent", "agt_g", "--session-id", id, "one"); code != exitOK {
 		t.Fatalf("exit %d: %q %q", code, o, e)
 	}
+	// --resume takes the id, as --session-id did.
+	if code, o, e := run("-p", "--server", url, "-r", id, "again"); code != exitOK || strings.Contains(e, "title") {
+		t.Fatalf("exit %d: %q %q", code, o, e)
+	}
 	for _, extra := range [][]string{{"two"}, {"--goal-max", "two"}} {
 		if code, _, e := run(append([]string{"-p", "--server", url, "--agent", "agt_g", "--no-session-persistence", "--session-id", id}, extra...)...); code == exitOK || !strings.Contains(e, "already in use") {
 			t.Fatalf("exit %d: %q", code, e)

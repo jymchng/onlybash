@@ -1,0 +1,32 @@
+
+Thought for 0s
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Brewed for 0s · 0 tokens
+
+❯ third, read-only
+
+⚠ this conversation cannot be saved: access was refused. It goes on in memory. Please check the
+  folder's permissions; it is then saved by itself. Until then, do not stop OnlyBash or this
+  computer.
+⚠ /rewind cannot put this turn's files back: git write-tree: fatal: Unable to create
+  '/data/workspace/wt/tmp-479/w-ro/ob/snapshots/e75f34aac6b181cc.git/index.lock': Permission denied
+Thought for 0s
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Pondered for 0s · 0 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

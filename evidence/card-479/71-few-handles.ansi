@@ -1,0 +1,32 @@
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-479/w-fd/repo[39m
+
+[38;5;205m[48;5;236m❯ [39mhello one [49m
+
+[38;5;205m● [39mThe first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+[38;5;205m[48;5;236m❯ [39mrun: for i in 1 2 3; do echo $i; done; ls | head [49m
+
+[38;5;205m● [39mI run it.
+
+[38;5;205m● [39mBash[38;5;245m(for i in 1 2 3; do echo $i; done; ls | head)[39m
+  [38;5;245m⎿ [39m [38;5;245m1[39m
+     [38;5;245m2[39m
+     [38;5;245m3[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":91,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"1\n2\n3\n
+  ","timed_out":false}
+               [38;5;245mThis conversation is open in 3 other terminals too; they can't see each other's work[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;203m⏵⏵ bypass permissions on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

@@ -63,7 +63,7 @@ func pullRequestRows(ctx context.Context, c *client.Client, rows []*core.Task, p
 // them when it is nil.
 func pickConversation(ctx context.Context, c *client.Client, ws string, latest, printing bool, args []string, pr *pullrequest.Ref, out io.Writer) (_ *core.Session, _ []map[string]any, earlier int, _ error) {
 	var id string
-	if len(args) == 1 && strings.HasPrefix(args[0], "ses_") {
+	if len(args) == 1 && (strings.HasPrefix(args[0], "ses_") || uuidPattern.MatchString(args[0])) { // --session-id takes UUIDs
 		id = args[0]
 	} else {
 		var err error

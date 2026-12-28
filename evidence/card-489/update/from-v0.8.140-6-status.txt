@@ -1,0 +1,34 @@
+daemon: not running (it starts with the next `onlybash`)
+binary: onlybash 0.8.250 (commit none, built unknown)
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

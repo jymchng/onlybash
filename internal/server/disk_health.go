@@ -72,6 +72,19 @@ func (s *Server) unsaved() bool {
 	return s.disk.err != nil || s.transcripts.Len() > 0
 }
 
+// Unsaved says why something is in memory only, and what to do, or "".
+func (s *Server) Unsaved() (reason, remedy string) {
+	if !s.unsaved() {
+		return "", ""
+	}
+	s.disk.mu.Lock()
+	defer s.disk.mu.Unlock()
+	if reason, remedy = disk.Why(s.disk.err); reason == "" {
+		reason, remedy = "it could not be written", "look at daemon.log"
+	}
+	return reason, remedy
+}
+
 // watch calls tell when the session has to be told, now or later, until stop.
 func (h *diskHealth) watch(session string, tell func(reason, remedy string)) (stop func()) {
 	w := &diskWatcher{session, tell}

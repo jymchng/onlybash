@@ -1,0 +1,34 @@
+❯ say: the table
+
+                                                                                   17:58 · standin-1
+● Eight columns:
+
+  | City | January | February | March | April | May | June | July |
+  |---|---|---|---|---|---|---|---|
+  | Berlin | first of all | second to none | third in line | fourth estate | fifth element | sixth
+  sense | seventh heaven |
+  | 東京都 | ichi ichi ichi | ni ni ni ni ni | san san san san | shi shi shi shi | go go go go go |
+  roku roku roku | shichi shichi |
+
+  And **more** text.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · ctrl+o or esc to close · ? for keys
+
