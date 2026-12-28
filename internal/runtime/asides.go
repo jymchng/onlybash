@@ -37,7 +37,7 @@ func (r *Shells) Aside(sessionID, event, said string, once bool) {
 // nextNotices are takeNotices and the asides, for a request that goes on with
 // entries. A turn that is about to end does not take asides: they keep none
 // going.
-func (r *Shells) nextNotices(sessionID, turn string, entries []TranscriptEntry) notices {
+func (r *Shells) nextNotices(sessionID, turn string, entries func() []TranscriptEntry) notices {
 	out := r.takeNotices(sessionID, turn, true)
 	out.texts = append(out.texts, r.takeAsides(sessionID, entries)...)
 	return out
@@ -45,15 +45,22 @@ func (r *Shells) nextNotices(sessionID, turn string, entries []TranscriptEntry) 
 
 // takeAsides are the texts for a request that goes on with entries. Only here
 // is it certain what the conversation has: one hook can end while another's
-// text waits, or was taken and is not in the transcript yet.
-func (r *Shells) takeAsides(sessionID string, entries []TranscriptEntry) (texts []string) {
+// text waits, or was taken and is not in the transcript yet. Entries are a
+// copy, so they are asked for only when there is such a text.
+func (r *Shells) takeAsides(sessionID string, entries func() []TranscriptEntry) (texts []string) {
 	r.mu.Lock()
 	waiting := r.asides[sessionID]
 	delete(r.asides, sessionID)
 	r.mu.Unlock()
+	var have []TranscriptEntry
 	for i, a := range waiting {
-		if a.once && (slices.Contains(waiting[:i], a) || saidIn(entries, a.said)) {
-			continue
+		if a.once {
+			if have == nil {
+				have = entries()
+			}
+			if slices.Contains(waiting[:i], a) || saidIn(have, a.said) {
+				continue
+			}
 		}
 		texts = append(texts, a.text())
 	}

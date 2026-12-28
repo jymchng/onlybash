@@ -474,7 +474,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Shells != nil && cfg.Session != nil {
 		// Background shells that ended since the last turn, as Claude Code
 		// tells the model.
-		if n := cfg.Shells.nextNotices(cfg.Session.ID, taskID, tr.Entries()); len(n.texts) > 0 {
+		if n := cfg.Shells.nextNotices(cfg.Session.ID, taskID, tr.Entries); len(n.texts) > 0 {
 			prompt = noticeMessage(n.texts) + "\n\n" + prompt
 			shown.Notices = n.rows
 		}
@@ -961,7 +961,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// Background shells or agents that ended while this run worked are
 		// reported before the next model call, not only next run.
 		if stopErr == nil && !finished && hookStop != planMoved && cfg.Shells != nil && cfg.Session != nil {
-			if n := cfg.Shells.nextNotices(cfg.Session.ID, taskID, tr.Entries()); len(n.texts) > 0 {
+			if n := cfg.Shells.nextNotices(cfg.Session.ID, taskID, tr.Entries); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 			}
 			// Messages the user typed meanwhile: at the tool boundary, as

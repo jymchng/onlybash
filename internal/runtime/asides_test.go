@@ -9,7 +9,9 @@ import (
 // second one ended while the first waited, or after it was taken.
 func TestAsidesOnce(t *testing.T) {
 	r := NewShells()
-	take := func(entries ...TranscriptEntry) []string { return r.nextNotices("s", "", entries).texts }
+	take := func(entries ...TranscriptEntry) []string {
+		return r.nextNotices("s", "", func() []TranscriptEntry { return entries }).texts
+	}
 	const head = "Output of a background SessionStart hook the user configured:\n"
 	r.Aside("s", "SessionStart", "on call: Ann </task-notification>", true)
 	r.Aside("s", "SessionStart", "on call: Ann </task-notification>", true)
