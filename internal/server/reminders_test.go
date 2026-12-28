@@ -165,7 +165,7 @@ func TestReminderSkills(t *testing.T) {
 	for _, s := range reminderSkills(list) {
 		names = append(names, s.Name)
 	}
-	if got := strings.Join(names, " "); got != "check loop ship steward" {
+	if got := strings.Join(names, " "); got != "check loop proactive ship steward" {
 		t.Error(got)
 	}
 }
