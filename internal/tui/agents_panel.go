@@ -450,6 +450,11 @@ func (m *model) handleMouse(msg tea.MouseMsg) (*model, tea.Cmd) {
 	// terminal's own scrollback cannot move the conversation: the wheel
 	// scrolls it here.
 	if msg.Action == tea.MouseActionPress && m.overlay == nil {
+		if msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelDown {
+			if cmd, ok := m.wheelList(msg); ok {
+				return m, cmd
+			}
+		}
 		switch msg.Button {
 		case tea.MouseButtonWheelUp:
 			m.scrollBy(scrollLines)
@@ -462,12 +467,11 @@ func (m *model) handleMouse(msg tea.MouseMsg) (*model, tea.Cmd) {
 	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft {
 		return m, nil
 	}
-	drawn := m.copied() // drawing changes the model it draws
-	_, spans := drawn.layout()
+	rows, spans := m.hitRows()
 	idx := hitTestFooter(spans, msg.Y, msg.X)
 	switch {
 	case idx == noHit:
-		return m, nil
+		return m, m.clickBelow(rows, msg)
 	case idx == -1:
 		return m, m.openAgentHub()
 	default:

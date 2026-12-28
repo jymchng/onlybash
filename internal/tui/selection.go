@@ -93,6 +93,9 @@ func (m *model) selectMouse(msg tea.MouseMsg) (tea.Cmd, bool) {
 		return nil, false
 	case msg.Action == tea.MouseActionRelease:
 		s.dragging = false
+		if !s.on && s.clicks == 1 {
+			return m.clickText(s.head), true
+		}
 		if set, err := config.LoadSettings(); !s.on || err == nil && turnedOff(set.CopyOnSelect) {
 			return nil, true
 		}

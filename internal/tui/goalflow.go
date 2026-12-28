@@ -959,7 +959,7 @@ func (m *model) goalsTab(width int) []string {
 			cursor = st.goal.Render("❯ ")
 		}
 		text := truncate(g.Text, textW)
-		row := fmt.Sprintf("%s%s %-3d %s", cursor, goalGlyph(st, g.Status), i+1, text)
+		row := fmt.Sprintf("%s%s %-3d %s", st.hit(hitEnter, i, i == f.sel)+cursor, goalGlyph(st, g.Status), i+1, text)
 		if note := goalNote(g, f.goals.Phase); note != "" {
 			row += strings.Repeat(" ", max(2, textW-len([]rune(text))+2)) + st.dim.Render(note)
 		}

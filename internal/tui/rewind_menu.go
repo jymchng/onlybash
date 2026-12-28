@@ -185,7 +185,7 @@ func (m *model) renderRewindMenu(b *textBuilder, line func(string)) {
 		} else if r.summary() {
 			text += st.dim.Render(" · add context (optional)")
 		}
-		line(mark + text)
+		line(st.hit(hitEnter, i, i == s.sel) + mark + text)
 	}
 	b.WriteString("\n")
 	line(st.dim.Render("↑/↓ or a number · enter to apply · esc to leave"))

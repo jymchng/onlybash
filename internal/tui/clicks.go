@@ -1,0 +1,317 @@
+package tui
+
+// Clicks on what is drawn below the conversation: the prompt line, the menus
+// above it, a question, a list. After Claude Code's documentation of
+// fullscreen rendering ("Use the mouse"). A click finds its row by laying the
+// screen out once more with a mark before each row that can be chosen, and
+// then presses the keys that choose it, so every rule about keys holds.
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
+)
+
+// What a click on a marked row does.
+const (
+	hitEnter  = iota + 1 // goes there and presses Enter
+	hitSpace             // or Space, where Enter takes the whole list
+	hitMove              // only goes there
+	hitPrompt            // puts the cursor there
+)
+
+// hit marks a row of a list: i is its place, on says that the list's cursor
+// is there. It is empty but in the copy that a click lays out.
+func (st *styles) hit(kind, i int, on bool) string {
+	if st.clean == nil {
+		return ""
+	}
+	at := 0
+	if on {
+		at = 1
+	}
+	return hitMark(kind, i, at)
+}
+
+func hitMark(kind, i, at int) string { return fmt.Sprintf("\x1b[%d;%d;%dz", kind, max(0, i), at) }
+
+var hitRE = lazyregexp.New("\x1b\\[([0-9]+);([0-9]+);([0-9]+)z")
+
+// rowHit is a mark: at is 1 on the cursor's row, and in the prompt the place
+// of the row's first character in its line.
+type rowHit struct{ kind, i, at int }
+
+func hitIn(row string) (h rowHit, ok bool) {
+	f := hitRE.FindStringSubmatch(row)
+	if f == nil {
+		return h, false
+	}
+	h.kind, _ = strconv.Atoi(f[1])
+	h.i, _ = strconv.Atoi(f[2])
+	h.at, _ = strconv.Atoi(f[3])
+	return h, true
+}
+
+// marked is a copy of the model that draws the marks.
+func (m *model) marked() *model {
+	c := m.copied()
+	st := *m.styles
+	st.clean = m.styles
+	c.styles = &st
+	if c.resumePanel != nil {
+		p := *c.resumePanel
+		own := *p.st
+		own.clean = p.st
+		p.st = &own
+		c.resumePanel = &p
+	}
+	return c
+}
+
+// hitRows are the lines of the screen, with the marks.
+func (m *model) hitRows() ([]string, []footerSpan) {
+	text, spans := m.marked().layout()
+	return strings.Split(text, "\n"), spans
+}
+
+// clickState is what clicks leave for the next one.
+type clickState struct {
+	cameAt   time.Time // when the window came to the front
+	chose    time.Time // the last choice, and where the mouse was
+	x, y     int
+	armed    int            // 1 + the row that a second click chooses
+	question *questionSheet // whose row that is; nil for a panel's
+	cuts     map[uint32]*cutResult
+}
+
+// waits reports a row that was clicked once and takes one click more.
+func (c *clickState) waits(q *questionSheet) bool { return c != nil && c.armed > 0 && c.question == q }
+
+func (m *model) clicked() *clickState {
+	if m.clicks == nil {
+		m.clicks = &clickState{}
+	}
+	return m.clicks
+}
+
+// clickBelow takes a click under the conversation.
+func (m *model) clickBelow(rows []string, msg tea.MouseMsg) tea.Cmd {
+	c := m.clicked()
+	armed := c.armed
+	c.armed = 0
+	if m.overlay != nil || msg.Y < 0 || msg.Y >= len(rows) || msg.Shift || msg.Alt || msg.Ctrl {
+		return nil
+	}
+	row := rows[msg.Y]
+	h, ok := hitIn(row)
+	switch {
+	case !ok:
+		return nil
+	case h.kind == hitPrompt:
+		m.clickPrompt(h, msg.X)
+		return nil
+	case msg.X >= ansi.StringWidth(strings.TrimRight(stripANSI(row), " ")):
+		return nil // beside the row's text
+	}
+	now := time.Now()
+	if now.Sub(c.chose) < clickAgain && c.x == msg.X && c.y == msg.Y {
+		return nil // a double click chooses once: what is there now came after it
+	}
+	if now.Sub(c.cameAt) < questionPause {
+		return nil // it brought the window to the front
+	}
+	q := m.question
+	if m.questionReady() && now.Before(q.pauseEnds) {
+		q.pauseEnds = now.Add(questionPause) // as for a key
+		return nil
+	}
+	return m.clickRow(h, armed, msg)
+}
+
+func (m *model) clickRow(h rowHit, armed int, msg tea.MouseMsg) tea.Cmd {
+	c, q := m.clicked(), m.question
+	approves := m.approves()
+	cmd, there := m.moveTo(h.i)
+	if !there || h.kind == hitMove {
+		return cmd
+	}
+	if approves && m.notify.focus == focusUnknown && (armed != h.i+1 || c.question != q) {
+		// This terminal does not say when its window comes to the front, so
+		// this click may be the one that brought it there.
+		c.armed, c.question = h.i+1, q
+		return cmd
+	}
+	c.chose, c.x, c.y = time.Now(), msg.X, msg.Y
+	key := tea.KeyMsg{Type: tea.KeyEnter}
+	if h.kind == hitSpace {
+		key = tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}
+	}
+	return tea.Batch(cmd, m.press(key))
+}
+
+// approves reports that a row of what is open lets a command, a hook, a
+// server or a plugin run.
+func (m *model) approves() bool {
+	if m.questionReady() {
+		q := m.question
+		return q.questions[min(q.tab, len(q.questions)-1)].Kind != ""
+	}
+	return m.hooksPanel != nil && m.hooksPanel.page != nil || m.mcpPanel != nil && m.mcpPanel.page != "" ||
+		m.pluginPanel != nil && m.pluginPanel.staged != nil
+}
+
+// moveTo brings the open list's cursor to row i with the arrow keys, and
+// reports whether it is there.
+func (m *model) moveTo(i int) (tea.Cmd, bool) {
+	var cmds []tea.Cmd
+	if s := m.permPanel; s != nil && s.form == nil && s.confirm == nil && !s.focus && s.search == "" {
+		cmds = append(cmds, m.press(tea.KeyMsg{Type: tea.KeyDown})) // into the list
+	}
+	for range 4 {
+		at := m.listCursor()
+		if at == i {
+			return tea.Batch(cmds...), true
+		}
+		key, n := tea.KeyMsg{Type: tea.KeyDown}, i-at
+		if n < 0 {
+			key, n = tea.KeyMsg{Type: tea.KeyUp}, -n
+		}
+		if m.memoryPanel != nil && at*i == 0 && at >= 0 {
+			key, n = tea.KeyMsg{Type: tea.KeyTab}, 1 // to and from the switch
+		}
+		for range n {
+			cmds = append(cmds, m.press(key))
+		}
+	}
+	return tea.Batch(cmds...), false
+}
+
+// listCursor is the row where the open list's cursor is, -1 for none.
+func (m *model) listCursor() int {
+	rows, _ := m.hitRows()
+	for _, row := range rows {
+		if h, ok := hitIn(row); ok && h.kind != hitPrompt && h.at == 1 {
+			return h.i
+		}
+	}
+	return -1
+}
+
+// press is a key that a click stands for. What keybindings.json makes of the
+// key does not count.
+func (m *model) press(key tea.KeyMsg) tea.Cmd {
+	bound, draft := m.keymap, m.draftState()
+	m.keymap = nil
+	_, cmd := m.update(key)
+	m.keymap = bound
+	m.noteDraft(draft, key)
+	return cmd
+}
+
+// wheelList moves the cursor of the list under the mouse.
+func (m *model) wheelList(msg tea.MouseMsg) (tea.Cmd, bool) {
+	if _, open := m.openPanel(); !open && !m.questionReady() && !m.menuOpen && !m.mentionOpen || msg.Y < m.viewportHeight() {
+		return nil, false
+	}
+	rows, _ := m.hitRows()
+	if msg.Y >= len(rows) {
+		return nil, false
+	}
+	if h, ok := hitIn(rows[msg.Y]); !ok || h.kind == hitPrompt {
+		return nil, false
+	}
+	key := tea.KeyMsg{Type: tea.KeyDown}
+	if msg.Button == tea.MouseButtonWheelUp {
+		// Not out of the list: ↑ on the first row of some goes elsewhere.
+		if key.Type = tea.KeyUp; m.listCursor() <= 0 {
+			return nil, true
+		}
+	}
+	return m.press(key), true
+}
+
+// promptUsable is how many cells a row of the prompt holds.
+func (m *model) promptUsable() int {
+	if m.input.Width < 1 {
+		return m.contentWidth() - 4 // the size is not known yet
+	}
+	return m.input.Width
+}
+
+// promptHits marks the rows of a line of the prompt.
+func (m *model) promptHits(rows []string, line int, text string) []string {
+	if m.styles.clean == nil || m.histSearch != nil {
+		return rows
+	}
+	at := 0
+	texts, _, _ := wrapWithCursor(strings.ReplaceAll(text, "\t", " "), 0, m.promptUsable())
+	out := make([]string, len(rows))
+	for i := range rows {
+		out[i] = hitMark(hitPrompt, line, at) + rows[i]
+		if i < len(texts) {
+			at += utf8.RuneCountInString(texts[i])
+		}
+	}
+	return out
+}
+
+// clickPrompt puts the cursor where the prompt was clicked: h is the row, x
+// the column on the screen.
+func (m *model) clickPrompt(h rowHit, x int) {
+	lines := m.inputLines()
+	if h.i >= len(lines) {
+		return
+	}
+	m.panelFocus, m.bgFocus = false, false
+	line := lines[h.i]
+	texts, _, _ := wrapWithCursor(strings.ReplaceAll(line, "\t", " "), 0, m.promptUsable())
+	pos, from := utf8.RuneCountInString(line), 0
+	for i, text := range texts {
+		n := utf8.RuneCountInString(text)
+		if from == h.at && n > 0 {
+			pos = from + runesTo(text, x-ansi.StringWidth(m.input.Prompt))
+			if pos == from+n && i < len(texts)-1 {
+				pos-- // the place behind it is the start of the next row
+			}
+			break
+		}
+		from += n
+	}
+	pos = outOfToken(line, pos)
+	m.pasteHead, m.pasteTail = append([]string(nil), lines[:h.i]...), append([]string(nil), lines[h.i+1:]...)
+	m.editRow(line, pos)
+	m.syncMenus()
+}
+
+// runesTo counts the runes of text before column col.
+func runesTo(text string, col int) int {
+	n, at := 0, 0
+	for _, g := range graphemesOf(text) {
+		if at += ansi.StringWidth(g); at > col {
+			break
+		}
+		n += utf8.RuneCountInString(g)
+	}
+	return n
+}
+
+// outOfToken moves a place inside "[Pasted text #1 +20 lines]" or a picture's
+// token behind it: the cursor takes them as one character.
+func outOfToken(line string, pos int) int {
+	for _, re := range []*lazyregexp.Regexp{pasteTokenRE, imageTokenRE} {
+		for _, loc := range re.FindAllStringIndex(line, -1) {
+			from, to := utf8.RuneCountInString(line[:loc[0]]), utf8.RuneCountInString(line[:loc[1]])
+			if pos > from && pos < to {
+				return to
+			}
+		}
+	}
+	return pos
+}

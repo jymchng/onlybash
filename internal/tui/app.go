@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
@@ -135,11 +136,14 @@ type model struct {
 	// used: this terminal sent a prompt in the conversation, so leaving it
 	// ends it; ending is closed when the SessionEnd hooks of the one before
 	// are through; hooksOf is the event whose hooks the turn waits for.
-	startSource string
-	startedAs   string // the last one sent, to say again when Esc stops its hooks
-	ending      chan struct{}
-	hooksOf     string
-	exitArmed   time.Time // first ctrl+c on an idle prompt; see exitWindow
+	startSource  string
+	startedAs    string // the last one sent, to say again when Esc stops its hooks
+	ending       chan struct{}
+	hooksOf      string
+	clicks       *clickState
+	offered      string    // the ID of the block agentBlocked is about, and of the last one that
+	offeredTwice string    // is not offered again, nor what is older
+	exitArmed    time.Time // first ctrl+c on an idle prompt; see exitWindow
 	// viewPermSaved is the main conversation's permission mode while a
 	// hub session (with its own mode) is on screen; see view_permission.go.
 	viewPermSaved core.PermissionMode
@@ -406,14 +410,12 @@ type model struct {
 	todosPinned       bool
 	undone            bool
 	undoTyping        bool
-	yanked            bool   // the last key was one of them
-	turnBlocked       bool   // auto mode blocked something this turn
-	agentBlocked      bool   // and in a subagent that ended: not offered yet
-	offered           string // the ID of that block, and of the last one that
-	offeredTwice      string // is not offered again, nor what is older
-	counting          bool   // a countdownMsg is on its way
-	teamList          bool   // todos is the list shared with the agents (team_tasks.go)
-	idleOpen          bool   // the panel shows every idle teammate
+	yanked            bool // the last key was one of them
+	turnBlocked       bool // auto mode blocked something this turn
+	agentBlocked      bool // and in a subagent that ended: not offered yet
+	counting          bool // a countdownMsg is on its way
+	teamList          bool // todos is the list shared with the agents (team_tasks.go)
+	idleOpen          bool // the panel shows every idle teammate
 	stashedShell      bool
 	titleAuto         bool // the title is not one the person gave
 	ctxOnDemand       bool // MCP tools were sent by name
@@ -2684,7 +2686,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 			if ev.Data["unsandboxed"] == true {
 				summary = outsideNote(true, "") + " · " + summary
 			}
-			block = RenderToolBlock(&m.opts, summary, detail, anyStrings(ev.Data["stderr"]), int(more), failed)
+			block = cutBlock(&m.opts, callID, RenderToolBlock(&m.opts, summary, detail, anyStrings(ev.Data["stderr"]), int(more), failed), int(more))
 		}
 		m.endToolRow(callID, block, failed)
 		if comment := str(ev.Data["comment"]); comment != "" {
@@ -3047,6 +3049,9 @@ func (m *model) layout() (string, []footerSpan) {
 		if m.stray {
 			bottom.WriteString("  " + m.styles.yellow.Render("Enter once more to choose · what you typed is no answer") + "\n")
 		}
+		if m.clicks.waits(nil) {
+			bottom.WriteString("  " + m.styles.yellow.Render("Click it once more, or press Enter, to choose") + "\n")
+		}
 		if note := m.questionBehind(); note != "" {
 			bottom.WriteString(note + "\n")
 		}
@@ -3133,6 +3138,7 @@ func (m *model) layout() (string, []footerSpan) {
 				}
 				inputRows = appendHint(inputRows)
 			}
+			inputRows = m.promptHits(inputRows, len(m.pasteHead), input.Value())
 			if several || len(inputRows) > 1 {
 				// Cap the rows to what the terminal height leaves after the
 				// fixed chrome: two rules, the footer (and the status line),
@@ -3303,6 +3309,9 @@ func (m *model) notesLine(width int) string {
 func rowsOf(text string, width int) int { return strings.Count(layoutText(text, width), "\n") }
 
 func (m *model) layoutBottom(bottomText string, spans []footerSpan) (string, []footerSpan) {
+	if m.styles != nil && m.styles.clean != nil {
+		m.styles = m.styles.clean // the marks are for the rows below
+	}
 	bottomText, spans = m.wrapBottom(bottomText, spans)
 	bottomLines := strings.Count(bottomText, "\n")
 	avail := m.height - bottomLines - 1
@@ -3414,7 +3423,7 @@ func Run(ctx context.Context, opts Options) error {
 		_, _ = io.WriteString(opts.Out, keepTitle)
 	}
 	m.progressBar = progressTerminal(os.Getenv) && !turnedOff(opts.screen().TerminalProgressBarEnabled)
-	if m.notify.channel != "" || movingTheme() || opts.Recap || questionLimit(&opts) > 0 {
+	if !envvar.Truthy(envvar.DisableMouseClicks) || m.notify.channel != "" || movingTheme() || opts.Recap || questionLimit(&opts) > 0 {
 		programOpts = append(programOpts, tea.WithReportFocus())
 	}
 	run, signalled, hungUp, stop := watchSignals(ctx)

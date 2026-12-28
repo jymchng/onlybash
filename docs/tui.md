@@ -131,6 +131,29 @@ Terminal.app: `Fn`). The first copy says so. `ONLYBASH_DISABLE_MOUSE=1` leaves
 the mouse to the terminal for good; then the wheel does not scroll here, but `PgUp` and `PgDn`
 do. `ONLYBASH_DISABLE_MOUSE_CLICKS=1` takes only the wheel.
 
+### Click
+
+Every click has a key that does the same.
+
+| Click on | What it does | Key |
+| --- | --- | --- |
+| the prompt | puts the cursor there, also in a wrapped line or another line of the prompt | `←` `→` `↑` `↓` |
+| a row of the `/` or `@` menu | takes it | `↑` `↓` `Enter` |
+| an option of a question, a row of a list (`/model`, `/resume`, `/permissions`, …) | chooses it. A box is marked or cleared, `Next` goes on, and the row for your own text waits for it | `↑` `↓` `Enter` |
+| a setting in `/config` | the next value, or the list it is chosen from | `Enter` |
+| `↑ 3 more`, `↓ 3 more` in a list | goes to that end and chooses nothing | `↑` `↓` |
+| a result that is cut (`… +7 lines`), its call, or what a `!` command wrote | opens it in place, and closes it again | [`Ctrl+O`](#transcript-view) shows everything |
+| `Ran 3 shell commands (ctrl+o to expand)`, a long error | opens it; a group closes with a click on its first row | `Ctrl+O` |
+
+The wheel over a list moves its cursor; elsewhere it scrolls the conversation.
+
+A click approves nothing by accident. A question that has just come up takes no click for
+0.7 seconds, like no key, and the second click of a double click chooses nothing. Nor does the
+click that only brings the window to the front, where the terminal says when that happens.
+Where it does not (tmux without `focus-events on`, for one), the first click on an option that
+lets something run (a command, a plan, a hook, a server, a plugin) only goes to it, and the next
+one chooses.
+
 ### A change that costs
 
 A provider keeps a long conversation in its cache, and reading it from there is

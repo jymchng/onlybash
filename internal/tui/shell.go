@@ -17,6 +17,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	goruntime "runtime"
@@ -132,12 +133,14 @@ func (m *model) finishShell(msg shellDoneMsg) tea.Cmd {
 	if interrupted {
 		return nil
 	}
-	m.history = append(m.history, RenderShellOutput(&m.opts, msg, flowWidth))
+	input := shellTurnInput(msg)
+	m.history = append(m.history, shellBlock(&m.opts, msg, input, flowWidth))
+	m.keepWhole(input, msg)
 	if m.running || m.opts.Client == nil {
 		return nil
 	}
 	m.startTurn()
-	return m.submit(shellTurnInput(msg))
+	return m.submit(input)
 }
 
 // interruptShell stops a running shell-mode command.
@@ -169,6 +172,19 @@ func RenderShellCommand(o *Options, command string) string {
 // as the reference interleaves them, "(No output)" when both are empty, and
 // "… +N lines" past shellBlockLines. Lines are clipped to the width.
 func RenderShellOutput(o *Options, d shellDoneMsg, width int) string {
+	out, _ := shellOutput(o, d, max(10, min(width-5, previewCells)), shellBlockLines)
+	return out
+}
+
+// wholeShellOutput leaves nothing out.
+func wholeShellOutput(o *Options, d shellDoneMsg) string {
+	out, _ := shellOutput(o, d, flowWidth, math.MaxInt)
+	return strings.TrimSuffix(out, "\n")
+}
+
+// shellOutput is the block with at most limit lines of room cells, and how
+// many it left out.
+func shellOutput(o *Options, d shellDoneMsg, room, limit int) (string, int) {
 	st := stylesFor(o)
 	type line struct {
 		text string
@@ -191,11 +207,10 @@ func RenderShellOutput(o *Options, d shellDoneMsg, width int) string {
 		}
 	}
 	more := 0
-	if len(lines) > shellBlockLines {
-		more = len(lines) - shellBlockLines
-		lines = lines[:shellBlockLines]
+	if len(lines) > limit {
+		more = len(lines) - limit
+		lines = lines[:limit]
 	}
-	room := max(10, min(width-5, previewCells))
 	var b textBuilder
 	for i, l := range lines {
 		prefix := "     "
@@ -211,7 +226,14 @@ func RenderShellOutput(o *Options, d shellDoneMsg, width int) string {
 	if more > 0 {
 		b.WriteString("     " + st.dim.Render(fmt.Sprintf("… +%d lines", more)) + "\n")
 	}
-	return b.String() + "\n"
+	return b.String() + "\n", more
+}
+
+// shellBlock is a command's output in the conversation: input is what the
+// model was told of it.
+func shellBlock(o *Options, d shellDoneMsg, input string, width int) string {
+	out, more := shellOutput(o, d, max(10, min(width-5, previewCells)), shellBlockLines)
+	return cutBlock(o, input, out, more)
 }
 
 // splitOutput splits command output into lines, dropping the final newline.
@@ -260,7 +282,7 @@ func renderShellTurn(o *Options, input string, width int) string {
 		}
 		return ""
 	}
-	return RenderShellCommand(o, d.command) + RenderShellOutput(o, d, width)
+	return RenderShellCommand(o, d.command) + shellBlock(o, d, input, width)
 }
 
 // typedPrompt is a turn's input as the person typed it, for lists.
