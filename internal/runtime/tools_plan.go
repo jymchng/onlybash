@@ -112,27 +112,43 @@ func (e *EngineImpl) exitPlanModeTool(cfg *Config) tool {
 				}
 				return errorResult("%v", err)
 			}
+			edited := changedPlan(answers[core.PlanAnswer], args.Plan)
 			switch a := answers[q.Question]; a {
 			case yes:
 				e.setPermissionMode(cfg, next)
+				if answers[core.PlanClearAnswer] != "" {
+					return toolResult{stop: true, hookStop: planMoved, Data: map[string]any{"approved": true, "mode": string(next), "message": planMoved + edited}}
+				}
 				told := "Plan mode is off and file edits are accepted automatically."
 				if next != core.PermAcceptEdits {
 					told = "Plan mode is off; the permission mode is again the one from before."
 				}
-				return toolResult{Data: map[string]any{"approved": true, "mode": string(next), "message": "The user approved your plan. " + told + " Carry out the plan now."}}
+				return toolResult{Data: map[string]any{"approved": true, "mode": string(next), "message": "The user approved your plan. " + told + edited + " Carry out the plan now."}}
 			case planManual:
 				e.setPermissionMode(cfg, core.PermManual)
-				return toolResult{Data: map[string]any{"approved": true, "mode": string(core.PermManual), "message": "The user approved your plan. Plan mode is off; each edit asks the user first. Carry out the plan now."}}
+				return toolResult{Data: map[string]any{"approved": true, "mode": string(core.PermManual), "message": "The user approved your plan. Plan mode is off; each edit asks the user first." + edited + " Carry out the plan now."}}
 			case planKeep, "":
-				r := errorResult("The user wants to keep planning. Stay in plan mode and wait for their feedback.")
+				r := errorResult("The user wants to keep planning. Stay in plan mode and wait for their feedback.%s", edited)
 				r.stop = true
 				return r
 			default:
 				// "Type something else": feedback on the plan.
-				return errorResult("The user did not approve the plan yet. Their feedback: %s\nRevise the plan (still in plan mode) and present it again.", a)
+				return errorResult("The user did not approve the plan yet. Their feedback: %s%s\nRevise the plan (still in plan mode) and present it again.", a, edited)
 			}
 		},
 	}
+}
+
+// planMoved is how a turn ends whose plan goes on in a new conversation.
+const planMoved = "The user approved the plan. It is carried out in a new conversation, which starts with nothing but the plan."
+
+// changedPlan tells the model of a plan that the person changed; "" when it
+// is the model's own.
+func changedPlan(plan, own string) string {
+	if plan == "" || plan == strings.TrimSpace(own) {
+		return ""
+	}
+	return "\nThe user changed the plan before answering. This version replaces yours:\n\n" + plan + "\n\n"
 }
 
 // planReminder tells the model it is in plan mode.

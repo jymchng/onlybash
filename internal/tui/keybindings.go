@@ -73,7 +73,7 @@ var claudeActions = map[string]map[string]string{
 	"Chat": {
 		"chat:cancel": "esc", "chat:clearInput": "ctrl+l", "chat:clearScreen": "ctrl+l", "chat:killAgents": "ctrl+x ctrl+k",
 		"chat:cycleMode": "shift+tab", "chat:modelPicker": "alt+p", "chat:increaseEffort": "shift+up", "chat:decreaseEffort": "shift+down",
-		"chat:thinkingToggle": "alt+t", "chat:submit": "enter", "chat:sendNow": "ctrl+x ctrl+s", "chat:newline": "ctrl+j",
+		"chat:thinkingToggle": "alt+t", "chat:submit": "enter", "chat:queueSubmit": "ctrl+x enter", "chat:sendNow": "ctrl+x ctrl+s", "chat:newline": "ctrl+j",
 		"chat:undo": "ctrl+_", "chat:externalEditor": "ctrl+g", "chat:stash": "ctrl+s", "chat:imagePaste": "ctrl+v",
 	},
 	"DiffPanel": {"app:cycleDiffBase": "ctrl+x b"},
@@ -99,7 +99,7 @@ Task task:background=ctrl+b
 ThemePicker theme:toggleSyntaxHighlighting=ctrl+t
 Footer footer:up=up footer:down=down footer:openSelected=enter footer:clearSelection=esc footer:close=x
 DiffDialog diff:dismiss=esc diff:back=esc diff:nextSource=tab diff:previousFile=up diff:nextFile=down diff:viewDetails=enter scroll:pageUp=pgup scroll:pageDown=pgdown scroll:top=home scroll:bottom=end
-ModelPicker modelPicker:thisSessionOnly=ctrl+s
+ModelPicker modelPicker:decreaseEffort=left modelPicker:increaseEffort=right modelPicker:thisSessionOnly=ctrl+s
 EffortSlider effortSlider:decreaseEffort=left effortSlider:increaseEffort=right effortSlider:toggleUltracode=tab effortSlider:thisSessionOnly=s
 PermissionPrompt permissionPrompt:allowBlocked=ctrl+x_y permissionPrompt:allowBlockedOnce=ctrl+x_o
 Plugin plugin:toggle=space`
@@ -354,7 +354,7 @@ func (m *model) keyContexts() (names string, dialog, field bool) {
 		return "Confirmation Select Global", true, s.comment || s.tab < len(s.questions) && s.cursor[s.tab] == s.otherRow(s.tab)
 	case m.histSearch != nil:
 		return "HistorySearch Global", true, true
-	case m.menuOpen || m.mentionOpen:
+	case m.menuOpen || m.mentionOpen || m.shellAid.open():
 		return "Autocomplete Chat Global", false, false
 	case m.showHelp:
 		return "Help Chat Global", false, false

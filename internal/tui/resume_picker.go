@@ -471,10 +471,11 @@ func (p *ResumePicker) View(width, height int) string {
 	fit := min(8, max(1, (height-8-strings.Count(keys.String(), "\n"))/per))
 	start := max(0, p.sel-fit+1)
 	for i := start; i < min(start+fit, len(p.shown)); i++ {
-		p.row(line, p.shown[i], i == p.sel, width-1)
+		hit := p.st.hit(hitEnter, i, i == p.sel)
+		p.row(func(text string) { line(hit + text) }, p.shown[i], i == p.sel, width-1)
 	}
 	if more := len(p.shown) - start - fit; more > 0 {
-		line(p.st.dim.Render(fmt.Sprintf("  … %d more", more)))
+		line(p.st.hit(hitMove, len(p.shown)-1, false) + p.st.dim.Render(fmt.Sprintf("  … %d more", more)))
 	}
 	if len(p.shown) > 0 {
 		b.WriteString("\n")

@@ -112,7 +112,7 @@ func (m *model) followTranscript(wasRunning bool) tea.Cmd {
 func (m *model) transcriptLines() []string {
 	t := m.transcript
 	full := m.copied() // draws every error whole
-	full.transcript, full.rc = nil, nil
+	full.transcript, full.rc, full.whole = nil, nil, true
 	full.expandTools, full.expandedErrs = true, map[int]bool{}
 	for id := range m.errTexts {
 		full.expandedErrs[id] = true
@@ -305,8 +305,17 @@ func fields(o *Options, obj map[string]any) string {
 
 // fullResult is all that a call gave back.
 func fullResult(o *Options, name, content string) string {
+	text := fullResultBlock(o, name, content)
+	if comment, _ := transcriptComment(content); comment != "" {
+		text += commentLine(o, comment)
+	}
+	return text
+}
+
+// fullResultBlock is that without what the person said to it.
+func fullResultBlock(o *Options, name, content string) string {
 	summary, _, _, _, failed := transcriptToolResult(name, content)
-	comment, declined := transcriptComment(content)
+	_, declined := transcriptComment(content)
 	var obj map[string]any
 	_ = json.Unmarshal([]byte(content), &obj)
 	split := func(s string) []string {
@@ -336,14 +345,10 @@ func fullResult(o *Options, name, content string) string {
 			summary, out = out[0], out[1:]
 		}
 	}
-	text := ""
-	if summary != "" {
-		text = RenderToolBlock(o, summary, out, errOut, 0, failed) + rest
+	if summary == "" {
+		return ""
 	}
-	if comment != "" {
-		text += commentLine(o, comment)
-	}
-	return text
+	return RenderToolBlock(o, summary, out, errOut, 0, failed) + rest
 }
 
 func (m *model) closeTranscript() tea.Cmd {

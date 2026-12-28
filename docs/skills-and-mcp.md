@@ -30,8 +30,8 @@ See template.md for the format.
 
 | Field | |
 | --- | --- |
-| `name` | lowercase letters, digits, hyphens; at most 64 |
-| `description`, `when_to_use` | what the model reads to decide |
+| `name` | letters, digits, `-`, `_` and `.`; at most 64 |
+| `description`, `when_to_use` | what the model reads to decide, 1,536 characters together |
 | `argument-hint` | shown dim after `/release-notes ` when the name is complete |
 | `arguments` | names for `$version` and so on |
 | `allowed-tools` | rules that allow the skill's own commands |
@@ -160,8 +160,7 @@ it gets only the folder you start in.
 
 A file that cannot be used hides no other: `/skills` and `onlybash skills` name
 it and say why. That is a header that does not end, an empty file, a name with
-other characters than letters, digits, `.`, `_` and `-` (skills: lowercase
-letters, digits and hyphens), or a link that leads out of the project to a file
+other characters than letters, digits, `.`, `_` and `-`, or a link that leads out of the project to a file
 without a `description`.
 
 #### Skills of folders below
@@ -375,7 +374,11 @@ for `/code-review`.
 | `main...topic internal/server` | the commits, only this file or folder |
 | other text | the default, with the text as a wish: `/code-review look at the locking` |
 
-- A level sets the reasoning effort for this one turn. The level and the
+- A level sets the reasoning effort for this one turn and what the review is asked to do, so it
+  also counts for a model without effort levels. `low` reports only what is certain; `medium` is the
+  review you get without a level; `high` also reads whole files, callers and tests, goes over the diff
+  twice and reports likely bugs, marked as not certain; `xhigh` also thinks through odd input for each
+  function; `max` also runs code where it helps, until nothing new turns up. The level and the
   `--max-findings` you typed last count for later reviews too, also in other
   conversations; the first lines of the review say so. `/code-review default` ends that
   for the level, `--max-findings default` for the limit. What a `-p` run is given is not
@@ -674,6 +677,13 @@ background: the agent works on and gets the result as a notification.
   comes later, from the background, is declined, and the agent is told.
 * Pictures of such a result are kept as files, and the agent opens those it needs.
 
+**Tools that ask every time.** A server can mark a tool with `"_meta": {"anthropic/requiresUserInteraction": true}`
+in its list of tools. Then you are asked about each call, in every permission mode, bypass too:
+
+* There is no "don't ask again". Allow rules and hooks do not answer for you; deny rules and a hook's refusal count.
+* Where nobody can be asked the call is refused: with `-p`, in don't ask mode, in the background, with
+  `denyInsteadOfPrompting`. A `--permission-prompt-tool` cannot allow it.
+
 **Long results.** A result of more than 50,000 characters is kept whole in a file of the
 conversation, which ends with it. The agent gets its beginning and the path.
 
@@ -775,6 +785,7 @@ wins over them:
   out, and their values are replaced in the URL it gets.
 * A project's helper runs only once its server is approved, a plugin's once the plugin is.
 
+The server finds the project's folder in `CLAUDE_PROJECT_DIR` and `ONLYBASH_PROJECT_DIR`.
 `cwd` is the folder a stdio server starts in: absolute, or from the project's folder
 (a plugin's: from the plugin's).
 
@@ -952,7 +963,7 @@ instead of a static `Authorization` header:
 
 The first connection (or `onlybash mcp login linear`) discovers the server's
 authorization server (RFC 9728 + RFC 8414), registers a client (dynamic
-registration, or a fixed `auth.clientId`), opens the browser to authorize with
+registration, or a fixed `oauth.clientId`), opens the browser to authorize with
 PKCE, receives the code on a loopback redirect, exchanges it, and stores the
 token in `~/.onlybash/mcp-auth.json` (mode **0600**). The token is scoped to its
 server and never reused for another. It is refreshed silently when it nears
@@ -963,7 +974,7 @@ terminal or the TUI. Tokens are never logged, printed by `onlybash mcp get`, or
 shown by `/mcp`.
 
 Optional fields under `auth`-adjacent `"oauth"`: `"clientId"` (skip
-registration), `"scopes": ["read", "write"]`, and `"authorizeUrl"`,
+registration), `"scopes": "read write"` (a list works too), and `"authorizeUrl"`,
 `"tokenUrl"`, `"registrationUrl"` to override discovery for a server whose
 metadata is missing.
 

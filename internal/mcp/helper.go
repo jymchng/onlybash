@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/shell"
@@ -67,7 +68,7 @@ func (e *Entry) withHelper(ctx context.Context, cfg ServerConfig, dir, home stri
 	defer cancel()
 	cmd := shell.Command(ctx, shell.Path(), cfg.HeadersHelper)
 	cmd.Dir = dir
-	env, url := os.Environ(), cfg.URL
+	env, url := envvar.WithoutTelemetry(os.Environ()), cfg.URL
 	switch e.Scope {
 	case ScopeProject, ScopePlugin:
 		env, url = withoutCredentials(env, url)

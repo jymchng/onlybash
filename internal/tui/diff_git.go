@@ -22,6 +22,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/snapshot"
 )
@@ -78,7 +79,7 @@ func (c *capBuffer) Write(p []byte) (int, error) {
 // repository names is run: no fsmonitor, diff driver or textconv.
 func diffGit(ctx context.Context, dir string, args ...string) (out string, cut bool, err error) {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "core.fsmonitor=false", "-c", "core.quotePath=false"}, args...)...)
-	cmd.Dir, cmd.Env = dir, append(os.Environ(), "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0", "LC_ALL=C")
+	cmd.Dir, cmd.Env = dir, append(envvar.WithoutTelemetry(os.Environ()), "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0", "LC_ALL=C")
 	cmd.WaitDelay = time.Second
 	var stderr bytes.Buffer
 	b := capBuffer{limit: diffLimit}

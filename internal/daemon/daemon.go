@@ -50,6 +50,9 @@ type Lock struct {
 	// Network is its proxy and certificate variables as netenv.InUse shows
 	// them, so without passwords; nil: written by a version without it.
 	Network map[string]string `json:"network"`
+	// Telemetry is what it exports and to which host, without keys; "" when
+	// nothing.
+	Telemetry string `json:"telemetry,omitempty"`
 }
 
 // BuildID is a short hash of the binary at path ("" when unreadable).

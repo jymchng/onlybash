@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-455/tm60/…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  /compact      Summarise the Conversation to Free Conte…
+  /usage        Show Context and Session Usage (also /co…
+❯ /config       Show the Effective Settings, or Save One…
+  /autocompact  Set How Full the Context Gets Before Aut…
+  /context      Show What Fills the Context and What Wou…
+  /color        Set the Prompt Bar Colour for This Sessi…
+  /resume       Resume Another Conversation From This Pr…
+  /copy         Copy the Last Response to the Clipboard …
+────────────────────────────────────────────────────────────
+❯ /co
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

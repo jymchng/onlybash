@@ -46,7 +46,7 @@ type OAuthConfig struct {
 	// support registration, or a pre-registered client).
 	ClientID string
 	// Scopes the client requests; when empty the server's metadata decides.
-	Scopes []string
+	Scopes Scopes
 	// AuthorizeURL, TokenURL and RegistrationURL override discovery, for a
 	// server whose metadata is missing or unreachable.
 	AuthorizeURL    string

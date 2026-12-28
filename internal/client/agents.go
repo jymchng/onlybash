@@ -430,6 +430,20 @@ func (c *Client) AnswerQuestions(ctx context.Context, id string, answers map[str
 	return c.do(ctx, "POST", "/v1/approvals/"+id+"/answer", in, nil)
 }
 
+// AnswerPlan answers the question about a plan (exit_plan_mode): plan is the
+// plan as the person changed it, "" for unchanged, and clear says that the
+// caller carries it out in a new conversation.
+func (c *Client) AnswerPlan(ctx context.Context, id, question, answer, plan string, clear bool) error {
+	in := map[string]any{"answers": map[string]string{question: answer}, "by": "user"}
+	if plan != "" { // an older daemon refuses the fields
+		in["plan"] = plan
+	}
+	if clear {
+		in["clear_context"] = true
+	}
+	return c.do(ctx, "POST", "/v1/approvals/"+id+"/answer", in, nil)
+}
+
 // HoldQuestion lifts the time limit of a question that has one.
 func (c *Client) HoldQuestion(ctx context.Context, id string) error {
 	return c.do(ctx, "POST", "/v1/approvals/"+id+"/hold", map[string]any{}, nil)
@@ -565,6 +579,16 @@ func (c *Client) PostTyped(ctx context.Context, sessionID, taskID, id, text stri
 		body["file_mentions"], body["named_files"] = mentions, named
 	}
 	return c.post(ctx, path, body)
+}
+
+// WithdrawMessages takes back messages posted to a running turn and returns the
+// IDs of those that it had not read, and now will not.
+func (c *Client) WithdrawMessages(ctx context.Context, sessionID string, ids []string) ([]string, error) {
+	var out struct {
+		Withdrawn []string `json:"withdrawn"`
+	}
+	err := c.do(ctx, "DELETE", "/v1/sessions/"+sessionID+"/messages?"+url.Values{"id": ids}.Encode(), nil, &out)
+	return out.Withdrawn, err
 }
 
 func (c *Client) post(ctx context.Context, path string, body map[string]any) (bool, error) {

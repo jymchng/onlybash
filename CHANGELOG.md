@@ -11,6 +11,26 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.199] - 2026-12-28
+
+### Security
+- **A hook that refuses is obeyed whatever its exit code.** A `PreToolUse` hook that printed a `deny` and then ended with exit code 1 refused nothing: its JSON was read with exit code 0 only, and the command ran. Now the JSON decides with every exit code but 2, which always blocks, as in Claude Code. If you have hooks that print a decision, update. (card #456)
+- An MCP tool that says it needs a person's approval (`anthropic/requiresUserInteraction`) asks at every call, in every mode; no rule, hook or earlier answer gives it. (card #456)
+
+### Added
+- **`/rewind` and `Esc Esc` open a list to choose from**, with the newest prompt marked and what each turn changed. `Esc` goes back a step and leaves nothing in the conversation; after `/clear` the first row is the conversation before. (card #453)
+- **"Yes, and switch to auto mode"** in the question about a command, in manual and accept edits mode. "No" is one row further down in these questions; Esc is "No" everywhere. (card #458)
+- **You see when the provider is silent.** After 20 seconds without data the working line says `Waiting for the provider · will retry in 4m 40s · check your network` and counts down. For a model on your own computer it says that the model may still be loading. (card #459)
+
+### Changed
+- When a fixed rule of auto mode refuses a command and you answer that it should go ahead, OnlyBash asks you about that command when the agent tries it again. Before, it was refused again. Your answer to the question decides, not the words. (card #457)
+- `"continue": false` of a hook ends the turn on every event of a turn, and `additionalContext` of `Stop` keeps the agent at work with that text. (card #456)
+- A wait counts `attempt 3/10`, a limit that is too long to wait for is said in one short sentence, and for an overloaded server you see which one to ask. (card #458)
+
+### Fixed
+- **An answer that breaks off is not lost.** When the provider breaks off in the middle of an answer, OnlyBash asks again as before, and no command runs twice. If every try fails, the longest part stays on the screen and in the conversation, and `continue` goes on from there. `-p` and `run` print it too, and the JSON result has it as `partial_output`. An answer that lost only its end marker is no longer asked for again. With a ChatGPT sign-in, a cut-off answer no longer passes for a whole one, and answers may take longer than 5 minutes. (card #459)
+- Enter runs a command that is typed in full, such as `/compact`, at once. Before, it only completed it, and the next prompt was added to that line. (card #462)
+
 ## [0.8.198] - 2026-12-26
 
 ### Added
