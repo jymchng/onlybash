@@ -79,9 +79,9 @@ func restricts(v json.RawMessage) bool {
 
 // ownSandbox turns Claude Code's sandbox object, when it is enabled, into
 // OnlyBash's; nil when it is not. As there, commands run without a sandbox
-// where there is none, unless failIfUnavailable is set; implied says that this is
-// all their leave to do so rests on (see MayBeMissing). Of one that is not enabled the keys of the network stay when
-// they close it: they count when the sandbox is turned on elsewhere.
+// where there is none, unless failIfUnavailable is set; implied says that nobody
+// wrote so (see MayBeMissing). Of one that is not enabled the keys of the network
+// stay when they close it: they count when the sandbox is turned on elsewhere.
 func ownSandbox(v json.RawMessage) (own json.RawMessage, implied bool) {
 	var obj map[string]json.RawMessage
 	if json.Unmarshal(v, &obj) != nil {
