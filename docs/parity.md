@@ -121,7 +121,7 @@ Cards and names such as P19 are explained under
 | `/focus` | same | [The focus view](tui.md#the-focus-view), `internal/tui/focus_test.go`; the lines are counted from the file snapshots |
 | `/theme` | partly | [Themes](tui.md#themes): `auto`, files, nine of the tokens; the list shows the marked one, `Ctrl+T` switches the colours of code; no editor; a changed file counts on the next focus (`internal/tui/theme_file_test.go`) |
 | `/tui`, `/scroll-speed` | missing | OnlyBash always uses the whole screen |
-| `/update-config` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) (`internal/runtime/bundled_test.go`) |
+| `/update-config` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) |
 | `/usage`, `/cost` | same | with spending per day, project and model |
 | `/voice` | missing | P24 |
 | `/workflows` | partly | watch, stop, pause, resume, restart an agent, filter, save ([workflows.md](workflows.md)); an agent's detail has no tool calls; P22 |
@@ -527,7 +527,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | vim keys | same | [Vim keys](tui.md#vim-keys) (`internal/tui/vim_test.go`) |
 | `keybindings.json` | partly | also in dialogs, `internal/tui/keybindings_test.go`, `internal/tui/small_gaps_test.go`; Attachments, AbovePrompt, Pane and Agents have no counterpart here and are named by `/keybindings` and doctor; a change counts after `/keybindings` |
 | status line | partly | no `rate_limits`, `agent`, GitLab merge requests or counts of cache misses; `total_duration_ms` starts again after `--resume` ([Status line](tui.md#status-line)) |
-| screen reader, reduced motion (also as GNOME or macOS asks), colours | same | [Accessibility](tui.md#accessibility) (`internal/tui/screen_reader_test.go`) |
+| screen reader, reduced motion (also as GNOME or macOS asks), colours | same | [Accessibility](tui.md#accessibility) |
 | notifications | same | [Notifications](tui.md#notifications) (`internal/tui/notify_test.go`) |
 | pull request in the footer | partly | [Pull requests](tui.md#pull-requests); no GitLab merge requests (`internal/tui/pull_request_test.go`) |
 | what the screen says while a request is retried | same, with one difference on purpose: the reason is named from the first attempt, not from the third | `retrying in 8s · attempt 3/10`; for an overloaded server the host to ask (`internal/tui/retry_test.go`) |
@@ -537,7 +537,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
-| `text` | same | (run) |
+| `text` | same | |
 | `system/init` | partly | `tools`, `mcp_servers`, `plugins` and the others for a script (run); `slash_commands` without the built-in commands; `onlybash_version` in place of `claude_code_version`; no `apiKeySource`; [What a script reads](reference.md#what-a-script-reads-from--p) |
 | `assistant` and `user` lines | partly | a subagent's only with `--forward-subagent-text`, without its thinking |
 | `result` | partly | with `permission_denials`, `modelUsage`, cache tokens and the reason it ended (run); `contextWindow` when it is known, no `maxOutputTokens`; the message of an error is in `errors`, and in `result` too (`internal/tui/print_lines_test.go`) |
@@ -548,7 +548,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | "Waiting for API response · will retry in …" | same | after 20 s without data, as `Waiting for the provider`; Claude Code waits 45 s on other routes than Anthropic's (`internal/model/silence_test.go`, `internal/tui/silent_test.go`) |
 | "No response from API" | same | a silent provider is asked once more, for `-p` too; a stall in the middle of the text as well, where Claude Code ends the turn. The first wait is 5 minutes on every route (Claude Code: 3 on Anthropic's) and the second as long (Claude Code: 10). `CLAUDE_CODE_RETRY_WATCHDOG`, which goes on asking, is missing (`internal/model/silent_retry_test.go`) |
 | an answer that breaks off | differs | Claude Code keeps the blocks that were whole, runs their calls and does not ask again. OnlyBash asks again (up to 4 times), because no call runs before the answer is whole; when that fails it keeps the longest part and says that it may be incomplete (`internal/model/broken_stream_test.go`, `internal/runtime/broken_answer_test.go`). A subagent and `-p` do not go on by themselves from the part |
-| `stream-json` input | same | `internal/tui/stream_input.go` (`cmd/onlybash/cli_goalflow_test.go` and run) |
+| `stream-json` input | same | `internal/tui/stream_input.go` |
 | background work at the end | partly | shells that still run are named in `background_shells`; `earlier_results` and the line on stderr are the same (`internal/runtime/loop_test.go`, `internal/tui/print_waiting_test.go`) |
 
 ## Gaps in order of use
