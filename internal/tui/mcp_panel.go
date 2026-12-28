@@ -225,6 +225,8 @@ func mcpStateCell(st *styles, s mcp.Status) (glyph, text string) {
 		return st.green.Render("✔"), label
 	case mcp.StateNeedsApproval:
 		return st.yellow.Render("⚠"), "needs approval"
+	case mcp.StateStarting:
+		return st.dim.Render("◌"), "starting…"
 	case mcp.StateDisabled:
 		return st.dim.Render("◯"), "disabled"
 	case mcp.StateIdle:

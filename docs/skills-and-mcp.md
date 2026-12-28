@@ -595,6 +595,16 @@ Servers are configured in Claude Code's format:
   usually for the names (see [On-demand tools](#on-demand-tools)).
 * `MCP_TIMEOUT` (milliseconds, default 30000) bounds a server's start-up.
 
+<a id="a-server-that-starts-slowly"></a>
+**A server that starts slowly** does not hold up the conversation. A prompt in the terminal
+waits until the servers have had 5 seconds (`MCP_CONNECT_TIMEOUT_MS`, in milliseconds) and then
+goes on without the late ones. They begin to start with the terminal, so it seldom waits at
+all. Late servers go on starting (`◌ starting…` in `/mcp`), the model is told so, and their
+tools join the turn, or the next one, as soon as they are there. A server that was once so late is not waited
+for again until it has been there. `-p` and `onlybash run`, where nobody waits and the first
+answer may be the last, wait as long as `MCP_TIMEOUT` allows, but also not a second time for a
+server that let that time pass.
+
 <a id="logins-that-read-as-empty"></a>
 **Logins that read as empty.** A repository's `.mcp.json` must not be able to send your
 logins to a server that it names. In `url` and `headers` these are therefore empty, set or not,

@@ -1991,7 +1991,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case mcpLoadedMsg:
 		m.applyMCP(msg)
-		return m, nil
+		return m, m.mcpAgain(msg)
 
 	case hooksLoadedMsg:
 		m.applyHooks(msg)

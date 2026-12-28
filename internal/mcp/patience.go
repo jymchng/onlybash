@@ -1,0 +1,132 @@
+package mcp
+
+import (
+	"context"
+	"errors"
+	"os"
+	"strconv"
+	"time"
+)
+
+// StateStarting is a server that a run or a list did not wait for any longer.
+// It goes on starting, and has the time that every server has.
+const StateStarting = "starting"
+
+var errOver = errors.New("the connection was closed")
+
+// Patience is how long a person's prompt waits: MCP_CONNECT_TIMEOUT_MS, which
+// Claude Code has too, or 5 s. A run that nobody waits for has all the time
+// that a server may take.
+func (m *Manager) Patience(someoneWaits bool) time.Duration {
+	if !someoneWaits {
+		return m.timeout() + time.Second
+	}
+	if ms, err := strconv.Atoi(os.Getenv("MCP_CONNECT_TIMEOUT_MS")); err == nil && ms >= 0 {
+		return time.Duration(ms) * time.Millisecond
+	}
+	return 5 * time.Second
+}
+
+// Soon is Tools for a run: a server that is not there after wait, counted from
+// when it began to start, holds nothing up. Its state is StateStarting, and one
+// that was once so late is not waited for again until it has been there. arrived
+// reports whether one of them has connected or failed since; it is nil when
+// none is late.
+func (m *Manager) Soon(ctx context.Context, entries []Entry, dir string, wait time.Duration) (_ []BoundTool, _ []Status, arrived func() bool) {
+	late, waits := map[int]chan struct{}{}, map[int]time.Time{} // until when
+	for i, e := range entries {
+		cfg, _ := e.Config.Expanded(m.lookup)
+		key := e.key(cfg, dir)
+		if e.Blocked != "" || e.Config.Disabled || e.NeedsApproval || e.Agent != "" || m.settled(key) {
+			continue
+		}
+		if !m.wasLate(key) {
+			waits[i] = m.began(key).Add(wait)
+		}
+		done := make(chan struct{})
+		late[i] = done
+		go func() {
+			defer close(done)
+			// The run's end does not stop it: the next one has the server.
+			_, _, _ = m.connect(context.WithoutCancel(ctx), e, dir)
+		}()
+	}
+	for i, until := range waits {
+		timer := time.NewTimer(time.Until(until))
+		select {
+		case <-late[i]:
+		case <-ctx.Done():
+		case <-timer.C:
+		}
+		timer.Stop()
+		select {
+		case <-late[i]:
+			delete(late, i)
+		default:
+			if ctx.Err() == nil {
+				cfg, _ := entries[i].Config.Expanded(m.lookup)
+				m.setLate(entries[i].key(cfg, dir), true)
+			}
+		}
+	}
+	if len(late) > 0 {
+		arrived = func() bool {
+			for _, done := range late {
+				select {
+				case <-done:
+					return true
+				default:
+				}
+			}
+			return false
+		}
+	}
+	tools, statuses := m.tools(ctx, entries, dir, func(i int) bool { return late[i] != nil })
+	return tools, statuses, arrived
+}
+
+// began is when the server began to start: now, if it has not yet.
+func (m *Manager) began(key string) time.Time {
+	m.mu.Lock()
+	c := m.conns[key]
+	m.mu.Unlock()
+	if c != nil && !c.mu.TryLock() {
+		if at := c.began.Load(); at != nil {
+			return *at
+		}
+	} else if c != nil {
+		c.mu.Unlock()
+	}
+	return time.Now()
+}
+
+// settled reports whether connect would answer at once.
+func (m *Manager) settled(key string) bool {
+	m.mu.Lock()
+	c := m.conns[key]
+	m.mu.Unlock()
+	if c == nil || !c.mu.TryLock() {
+		return false
+	}
+	defer c.mu.Unlock()
+	return c.client != nil && !c.client.gone() || c.client == nil && c.err != nil && time.Since(c.failedAt) < retryAfter
+}
+
+func (m *Manager) wasLate(key string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.late[key]
+}
+
+func (m *Manager) setLate(key string, late bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if late && m.late == nil {
+		m.late = map[string]bool{}
+	}
+	if late {
+		m.late[key] = true
+	} else {
+		delete(m.late, key)
+	}
+}

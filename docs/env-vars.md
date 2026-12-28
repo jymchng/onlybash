@@ -108,6 +108,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_WORKFLOW_MAX_CONCURRENT_AGENTS` | `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS` | how many agents of a workflow work at once, 1 to 256 (default 16, fewer on a small machine) |
 | `ONLYBASH_WEBFETCH_CACHE_TTL_MS` | `CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS` | how long a fetched page is reused, in ms (default 900000) |
 | `MCP_TIMEOUT` | same name | MCP server startup timeout in ms (default 30000) |
+| `MCP_CONNECT_TIMEOUT_MS` | same name | how long a prompt in the terminal waits for MCP servers that are still starting, in ms (default 5000) |
 | `MCP_TOOL_TIMEOUT` | same name | MCP tool call timeout in ms |
 | `ENABLE_TOOL_SEARCH` | same name | when only the names of MCP tools are sent until one is used: `true` (default) always, `false` never, `auto` or `auto:N` when their schemas take 10 (N) percent of the context window ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `MCP_PROTOCOL_NEGOTIATION` | same name | legacy: do not ask MCP servers for revision 2026-07-28; auto: also ask again those that did not answer |
@@ -583,7 +584,7 @@ OnlyBash does with it.
 | `MAX_THINKING_TOKENS` | — use the effort level (ONLYBASH_EFFORT_LEVEL) |
 | `MCP_CLIENT_SECRET` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_CONNECTION_NONBLOCKING` | — MCP connection batching, caching and OAuth of Claude Code's client |
-| `MCP_CONNECT_TIMEOUT_MS` | — MCP connection batching, caching and OAuth of Claude Code's client |
+| `MCP_CONNECT_TIMEOUT_MS` | ✅ read as is: how long a prompt in the terminal waits for MCP servers that are still starting, in ms (default 5000) |
 | `MCP_DISCOVERY_CACHE` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_DISCOVERY_CACHE_MAX_STALE_S` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_DISCOVERY_CACHE_STRIKES` | — MCP connection batching, caching and OAuth of Claude Code's client |
@@ -636,4 +637,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-121 of Claude Code's 431 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+122 of Claude Code's 431 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

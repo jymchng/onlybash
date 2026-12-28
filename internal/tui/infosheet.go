@@ -429,6 +429,9 @@ func mcpSummary(st []mcp.Status) string {
 	if n := counts[string(mcp.StateConnected)]; n > 0 {
 		parts = append(parts, fmt.Sprintf("%d connected", n))
 	}
+	if n := counts[string(mcp.StateStarting)]; n > 0 {
+		parts = append(parts, fmt.Sprintf("%d starting", n))
+	}
 	if n := counts[string(mcp.StateFailed)]; n > 0 {
 		parts = append(parts, fmt.Sprintf("%d failed", n))
 	}

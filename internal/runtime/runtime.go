@@ -195,7 +195,10 @@ type Config struct {
 	MCPServers []MCPServer
 	// MCPAgain returns ExternalTools and MCP as they are after a server
 	// changed one of its lists.
-	MCPAgain func(context.Context) ([]ExternalTool, []*mcp.Live)
+	MCPAgain func(context.Context) MCPNow
+	// MCPArrived reports whether a server that was starting has connected or
+	// failed since; nil when there is none.
+	MCPArrived func() bool
 	// About, when set, goes out with task.started, and the names of the run's
 	// tools in it: what the turn has, for a client that asked (MetaDescribe).
 	About map[string]any

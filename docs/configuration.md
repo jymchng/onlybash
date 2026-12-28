@@ -1677,7 +1677,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | `todo_write` list | At most 100 items |
 | Structured-output nudges | `2` reminders before a structured-output run fails |
 | Web fetch | `10 MiB` read, `100 KiB` text to the model, `10` redirects, `30 s` timeout, `15 min` cache |
-| MCP startup timeout / tool timeout / output | `30 s` (`MCP_TIMEOUT`) / unbounded unless `MCP_TOOL_TIMEOUT` / `25000` tokens (`MAX_MCP_OUTPUT_TOKENS`) |
+| MCP startup timeout / a prompt's wait for it / tool timeout / output | `30 s` (`MCP_TIMEOUT`) / `5 s` (`MCP_CONNECT_TIMEOUT_MS`) / unbounded unless `MCP_TOOL_TIMEOUT` / `25000` tokens (`MAX_MCP_OUTPUT_TOKENS`) |
 | MCP JSON-RPC message | `32 MiB` |
 | Skill listing | `16000` characters |
 

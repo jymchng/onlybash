@@ -554,9 +554,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		st.turn = st.meter.Turns()
 		st.lastStep = fmt.Sprintf("turn-%d", st.turn)
-		if cfg.MCPAgain != nil && slices.ContainsFunc(cfg.MCP, (*mcp.Live).Changed) {
-			cfg.ExternalTools, cfg.MCP = cfg.MCPAgain(runCtx)
-			cfg.HookTools = cfg.ExternalTools
+		if cfg.MCPAgain != nil && (slices.ContainsFunc(cfg.MCP, (*mcp.Live).Changed) || cfg.MCPArrived != nil && cfg.MCPArrived()) {
+			cfg.takeMCP(cfg.MCPAgain(runCtx))
 			st.tools = e.buildTools(&cfg, ws, tr)
 		}
 

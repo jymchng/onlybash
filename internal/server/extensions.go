@@ -185,21 +185,22 @@ func serverDir(projectDir string) string {
 
 // forRun returns the skills and MCP tools for a run. Failures never stop
 // the run: a broken skill or server is simply absent, and the statuses say why.
+// The last result is that of mcp.Manager.Soon.
 // own are the servers of the run's agent.
-func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]string, own ...mcp.Entry) ([]skills.Skill, []runtime.ExternalTool, []mcp.Status) {
+func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]string, own ...mcp.Entry) ([]skills.Skill, []runtime.ExternalTool, []mcp.Status, func() bool) {
 	dir := x.projectDir(rawDir)
 	flag := taskFlag(&core.Task{Metadata: md})
 	found, _ := x.skills(dir, flag)
 	entries := runEntries(dir, md)
 	found, entries = x.withPluginDirs(ctx, dir, md, found, entries)
 	if entries = withOwn(entries, own); len(entries) == 0 {
-		return found, nil, nil
+		return found, nil, nil, nil
 	}
 	if flag != nil && len(flag.Env) > 0 {
 		entries = withEnv(entries, flag.Env)
 	}
 	config.BlockMCP(dir, entries, flag) // those of --mcp-config and --plugin-dir too
-	bound, statuses := x.mcp.Tools(mcp.WithRoots(ctx, rootsFor(dir, md)), entries, serverDir(dir))
+	bound, statuses, arrived := x.mcp.Soon(mcp.WithRoots(ctx, rootsFor(dir, md)), entries, serverDir(dir), x.mcp.Patience(md[InteractiveKey] == "true"))
 	for i := range serverSkills(dir, flag, statuses) {
 		for _, sk := range statuses[i].Skills {
 			if _, taken := skills.Find(found, sk.Name); !taken { // a plugin's goes first
@@ -238,7 +239,7 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 			},
 		})
 	}
-	return found, tools, statuses
+	return found, tools, statuses, arrived
 }
 
 // pluginParts are the language servers of the plugins a run has, and the folders
@@ -316,6 +317,8 @@ func connections(list []mcp.Status) (out []runtime.MCPServer) {
 	for i := range list {
 		if s := &list[i]; s.State == mcp.StateConnected || s.State == mcp.StateFailed {
 			out = append(out, runtime.MCPServer{Name: mcp.SafeName(s.Name), Missing: s.Why})
+		} else if s.State == mcp.StateStarting {
+			out = append(out, runtime.MCPServer{Name: mcp.SafeName(s.Name), Starting: true})
 		} else if s.State == mcp.StateNeedsApproval {
 			out = append(out, runtime.MCPServer{Name: mcp.SafeName(s.Name), Missing: "it waits for the user's approval"})
 		}
@@ -391,7 +394,7 @@ func (x *extensions) Skills(ctx context.Context, rawDir, session string, pluginD
 }
 
 // MCP implements api.Extensions: it connects every startable server, so the
-// states are live.
+// states are live. One that is slow is StateStarting: ask again.
 func (x *extensions) MCP(ctx context.Context, rawDir, reconnect string, pluginDirs []string) api.MCPList {
 	dir := x.projectDir(rawDir)
 	entries, err := config.MCPList(dir)
@@ -405,7 +408,7 @@ func (x *extensions) MCP(ctx context.Context, rawDir, reconnect string, pluginDi
 	if reconnect != "" {
 		x.mcp.Reconnect(entries, reconnect, serverDir(dir))
 	}
-	_, statuses := x.mcp.Tools(mcp.WithRoots(ctx, rootsFor(dir, map[string]string{ProjectDirKey: dir})), entries, serverDir(dir))
+	_, statuses, _ := x.mcp.Soon(mcp.WithRoots(ctx, rootsFor(dir, map[string]string{ProjectDirKey: dir})), entries, serverDir(dir), x.mcp.Patience(true))
 	if serverSkills(dir, nil, statuses); statuses == nil {
 		statuses = []mcp.Status{}
 	}
