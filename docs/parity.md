@@ -239,11 +239,11 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | Event | Status | Difference, and proof |
 | --- | --- | --- |
 | `PreToolUse` | partly | a matcher `Edit` or `Write` never fires, as there is no such tool; it is named with that reason (`internal/hooks/config.go`) |
-| `PostToolUse`, `PostToolUseFailure` | partly | no `classifierContext` (`internal/runtime/more_hooks_test.go`) |
+| `PostToolUse`, `PostToolUseFailure` | partly | no `classifierContext` (`internal/runtime/more_hooks_test.go`, `internal/runtime/hook_fields_test.go`) |
 | `PermissionRequest` | on purpose | cannot allow what an ask rule sends to you; no `updatedInput` or `updatedPermissions` |
 | `PreCompact` | same | `internal/hooks/run_test.go` |
-| `UserPromptSubmit` | partly | no `sessionTitle` and `suppressOriginalPrompt` in the answer; the input has no `session_title` (`internal/hooks/run_test.go`) |
-| `Stop`, `SubagentStop` | partly | `additionalContext` keeps the agent at work, `continue: false` ends the turn (`internal/hooks/exit_codes_test.go`, `internal/runtime/stop_hooks_test.go`); the input has no `background_tasks`, `session_crons` and `agent_transcript_path` |
+| `UserPromptSubmit` | partly | no `sessionTitle` and `suppressOriginalPrompt` in the answer (`internal/hooks/run_test.go`) |
+| `Stop`, `SubagentStop` | partly | `additionalContext` keeps the agent at work, `continue: false` ends the turn (`internal/hooks/exit_codes_test.go`, `internal/runtime/stop_hooks_test.go`) |
 | `SessionStart` | same | runs with the first prompt; `CLAUDE_ENV_FILE`, `initialUserMessage` (`-p`) and `reloadSkills` work |
 | `SessionEnd`, `StopFailure` | same | four error names never come ([Hooks](configuration.md#hooks)) |
 | `Notification` | partly | nine of the fourteen kinds (`internal/tui/small_gaps_test.go`); `auth_success` is not sent yet, the others belong to things OnlyBash does not have |
@@ -280,7 +280,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | output `continue`, `stopReason` | partly | the same, but a call that a `PreToolUse` hook stops the turn at does not run (`internal/hooks/exit_codes_test.go`) |
 | output `decision`, `systemMessage`, `permissionDecision`, `updatedInput`, `additionalContext`, `sessionTitle` | partly | `sessionTitle` on `SessionStart` only; `permissionDecision: "defer"` asks; `updatedInput` on `PreToolUse` only; fields that are not used are named |
 | output `suppressOriginalPrompt`, `updatedMCPToolOutput`, `updatedPermissions` | missing | P123 |
-| input `background_tasks`, `session_crons`, `agent_transcript_path`, `mcp_server`, `permission_suggestions`, `is_interrupt` | missing | P122 |
+| input `background_tasks`, `session_crons`, `agent_transcript_path`, `mcp_server`, `permission_suggestions`, `is_interrupt`, `session_title` | partly | an MCP task has no `server` and `tool`; `schedule` is left out where cron has no words for the interval; one suggestion at most, the rule of the prompt (`internal/server/hook_fields_test.go`, `internal/runtime/hook_fields_test.go`) |
 | output `updatedToolOutput`, `retry` | same | `internal/runtime/more_hooks_test.go` |
 | output `terminalSequence` | partly | of OSC 9, 99 and 777 only notifications and the progress bar; not for hooks between two turns, except `Notification` (`internal/hooks/terminal_test.go`) |
 | environment | on purpose | a short list of variables, no provider keys; `CLAUDE_PROJECT_DIR` is there |

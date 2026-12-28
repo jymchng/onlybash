@@ -2489,7 +2489,7 @@ at a point in a turn or a session; it can refuse, allow or change what happens, 
 | `PreToolUse` | before a tool call | refuses the call; stderr is the reason |
 | `PreSkillShellCommand` | before a [command that a skill runs](skills-and-mcp.md#commands-in-a-skill) while it loads | the command does not run; the skill loads without it, and the model reads the reason |
 | `PermissionRequest` | before a permission prompt, also in `-p` | denies it; with `"interrupt": true` beside `"behavior": "deny"` the turn ends, too |
-| `PostToolUse`, `PostToolUseFailure` | after a call | tells the model; the call is not undone |
+| `PostToolUse`, `PostToolUseFailure` | after a call; `PostToolUseFailure` in place of the other one when the tool failed or a command ended with an exit code (1 of `grep`, `rg`, `find`, `diff` and `test` is an answer, no failure) | tells the model; the call is not undone |
 | `UserPromptSubmit` | before a prompt is read | drops the prompt; a task's first prompt fails the task |
 | `UserPromptExpansion` | when you type `/NAME` of a skill or command | drops the prompt, as above; what the hook prints is context for the model |
 | `PermissionDenied` | when auto mode refuses a call, not for a deny rule | nothing |
@@ -2638,6 +2638,15 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
 `scratchpad_dir`, the session's folder for temporary files. `UserPromptSubmit` gets
 `attachments` when you sent pictures or PDF files with the prompt: `type` (`image` or
 `document`), `media_type` and `file_path`, the copy that the session keeps. Files named with `@` are not in it.
+
+| Event | Further fields |
+| --- | --- |
+| `PreToolUse`, `PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `PermissionDenied` | `tool_name`, `tool_input`, `tool_use_id`; for a tool of an MCP server also `mcp_server`: its `name`, and in `source` where its definition came from (`user`, `project`, `local`, `plugin`, `dynamic` for `--mcp-config`, `managed`, `agent`). Trust the `source`: anybody can choose a name |
+| `PermissionRequest` | `permission_suggestions`: the rule that the prompt offers to save, as `[{"type": "addRules", "rules": [{"toolName": "Bash", "ruleContent": "npm test:*"}], "behavior": "allow", "destination": "localSettings"}]`; left out when it offers none |
+| `PostToolUse`, `PostToolUseFailure` | `tool_response`, `duration_ms`; after a failure `error` (of a command: `Exit code N`, then its output) and `is_interrupt`, always `false`: a call that was stopped runs no hook |
+| `Stop`, `SubagentStop` | `stop_hook_active`, `last_assistant_message`; `background_tasks`, what still runs for the conversation (`id`, `type`: `shell`, `subagent`, `workflow`, `monitor`, `teammate` or `MCP task`; `status`, `description`, and `command`, `agent_type` or `name`); `session_crons`, its reminders (`id`, `schedule` as a cron expression, `recurring`, `prompt`). `schedule` is left out for an interval that cron cannot say, such as 7 minutes. Texts have at most 1,000 characters |
+| `SubagentStop` | `agent_transcript_path`, the subagent's own transcript; `transcript_path` is that of the conversation |
+| `SessionStart`, `UserPromptSubmit` | `session_title`, when you or a hook gave the conversation a name |
 
 **Ending the turn.** `{"continue": false, "stopReason": "…"}` ends the turn after the hook, on `PreToolUse`,
 `PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`, `Stop` and `SubagentStop`; in a subagent only the

@@ -71,7 +71,7 @@ type Request struct {
 	// ("" for a model when its usual name is not known: then every
 	// hook runs).
 	Kind string
-	// SessionTitle, SinceResponse (seconds) and ContextTokens tell a
+	// SessionTitle (a name that the person or a hook gave), SinceResponse (seconds) and ContextTokens tell a
 	// SessionStart hook about the conversation; the last two on resume only.
 	SessionTitle  string
 	SinceResponse int64
@@ -393,6 +393,9 @@ func (r *Runner) document(req Request) json.RawMessage {
 		doc["reason"] = req.Reason
 	case UserPromptSubmit, UserPromptExpansion:
 		doc["prompt"] = req.Prompt
+		if req.Event == UserPromptSubmit && req.SessionTitle != "" {
+			doc["session_title"] = req.SessionTitle
+		}
 	case PostCompact:
 		doc["trigger"], doc["compact_summary"] = req.Kind, req.Summary
 	case InstructionsLoaded:
