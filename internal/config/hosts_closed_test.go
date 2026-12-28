@@ -75,6 +75,64 @@ func TestClosedHostsNeedTheSandbox(t *testing.T) {
 	}
 }
 
+// The sandbox is turned on in one place and the hosts are closed in another, in
+// every combination: then no command may run without a sandbox. A false that
+// a person wrote may still say so, one that only "enabled" stands for may not.
+func TestClosedHostsNeedTheSandboxTurnedOnElsewhere(t *testing.T) {
+	const enabled, written = `"enabled":true`, `"enabled":true,"failIfUnavailable":false`
+	const strict, only = `"network":{"strictAllowlist":true}`, `"network":{"allowManagedDomainsOnly":true}`
+	places := []string{"user", "managed", "flag"}
+	at := func(set map[string][]string, place string) string {
+		if len(set[place]) == 0 {
+			return ""
+		}
+		return `{"sandbox":{` + strings.Join(set[place], ",") + `}}`
+	}
+	for _, on := range places {
+		for _, closes := range places {
+			for _, key := range []string{strict, only, `"mode":"off",` + strict, `"network":{}`} {
+				for _, by := range []string{enabled, written} {
+					if on == closes && strings.HasPrefix(key, `"mode"`) {
+						continue
+					}
+					set := map[string][]string{on: {by}}
+					set[closes] = append(set[closes], key)
+					limitsHome(t, at(set, "user"), "", at(set, "managed"))
+					var flag []*Settings
+					if text := at(set, "flag"); text != "" {
+						raw, err := parseFlag(t, text).TaskFlag() // as the task carries it
+						if err != nil {
+							t.Fatal(err)
+						}
+						f, err := ParseTaskFlag(raw, false)
+						if err != nil {
+							t.Fatalf("%s: %v", raw, err)
+						}
+						flag = append(flag, f)
+					}
+					closed := strings.Contains(key, "strict") || key == only && closes == "managed"
+					s, err := SandboxSetting(flag...)
+					if err != nil || !s.On() || s.Network.Closed() != closed || s.MayBeMissing() != (!closed || by == written) {
+						t.Errorf("%s in %s, %s in %s: %+v %v", by, on, key, closes, s, err)
+					}
+				}
+			}
+		}
+	}
+}
+
+// Of two that turn the sandbox on, one with a written false: the other did not
+// say so.
+func TestClosedHostsOneSaysMayBeMissing(t *testing.T) {
+	const strict, written = `{"sandbox":{"enabled":true,"network":{"strictAllowlist":true}}}`, `{"sandbox":{"enabled":true,"failIfUnavailable":false}}`
+	for _, c := range [][2]string{{strict, written}, {written, strict}} {
+		limitsHome(t, c[0], "", c[1])
+		if s, err := SandboxSetting(); err != nil || s.MayBeMissing() {
+			t.Errorf("%v: %+v %v", c, s, err)
+		}
+	}
+}
+
 // What does nothing where it stands is named with its file.
 func TestClosedHostsIgnored(t *testing.T) {
 	for _, form := range []string{`{"sandbox":{"mode":"workspace-write","network":{KEY}}}`, `{"sandbox":{"enabled":true,"network":{KEY}}}`, `{"sandbox":{"network":{KEY}}}`} {

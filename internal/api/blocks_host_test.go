@@ -68,3 +68,24 @@ func TestApproveHostClosed(t *testing.T) {
 		}
 	}
 }
+
+// A host that a run refused for good stays refused, also when only that run's
+// --settings close the hosts, and nothing is written.
+func TestApproveHostClosedByTheRun(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(home, "managed.json"))
+	srv, _ := newTestAPI(t)
+	modes := runtime.NewModes()
+	srv.SetModes(modes)
+	modes.ListClosedHost("ses_1", "new.test", "sandbox.network.strictAllowlist in --settings")
+	id := modes.AutoBlocks("ses_1")[0].ID
+	for _, always := range []bool{false, true} {
+		if rec := doReq(t, srv.Handler(), "POST", "/v1/sessions/ses_1/blocks/"+id+"/approve", map[string]any{"always": always}, nil); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "strictAllowlist in --settings") {
+			t.Errorf("always %t: %d %s", always, rec.Code, rec.Body)
+		}
+	}
+	if _, err := os.Stat(config.SettingsPath()); err == nil {
+		t.Error("the settings were written")
+	}
+}
