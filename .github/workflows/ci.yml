@@ -72,6 +72,15 @@ jobs:
       - name: the examples of the documentation
         run: go build -o "$RUNNER_TEMP/onlybash" ./cmd/onlybash && python3 scripts/docs-run.py "$RUNNER_TEMP/onlybash"
 
+      # The counted limits are the ones that mean something here; the times only
+      # stop a turn that waits for others. docs/OPERATIONS.md has the numbers.
+      - name: many conversations at once, and one with 60 subagents beside others
+        run: >-
+          go test -tags load -count=1 -run 'TestTurns|TestFair' ./test/load/turns
+          -load.http 2 -load.tool false -load.turns 100 -load.rounds 2 -load.watch
+          -load.allocs.max 14000 -load.written.max 400 -load.max 10s
+          -load.crowd 60 -load.crowd.max 3s
+
       - name: tmux, for the walk through the real program
         run: command -v tmux || { sudo apt-get update -q && sudo apt-get install -yq tmux; }
 
