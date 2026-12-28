@@ -36,12 +36,15 @@ the GitHub release notes.
 - MCP tools that only read, as their server says, run side by side. When a connection breaks, such a call is made once more; for any other the agent hears that it may have been done. (card #468)
 
 ### Fixed
+- A terminal that closes just as a turn ends no longer leaves the daemon using a whole processor. (card #481)
 - The output of a `!` command that ends while the agent works reaches the model, once. (card #473)
 - Auto mode no longer refuses to write a new file of the project because it might replace one. (card #469)
 - The warning at 80% of a budget comes for subagents, workflows and `/compact` too, and answers that broke off are counted. An unknown price is called unknown, not `$0.0000`. (card #470)
 - `/export` says that an answer broke off or that another model took over. The log says why a `Notification` hook failed. (card #464)
 
 ### Security
+- Auto mode's judge sees the newest calls whole: it let through some long files whose hidden end did harm, and refused harmless ones. It also no longer takes a subagent for an agent without approvals. (card #476)
+- In auto mode only what you wrote counts as your word: no longer the output of a `!` command, the reason of a `/goal` check or the logs of `/debug`. (card #476)
 - A stored sign-in or client secret of an MCP server is no longer sent to another server that has the same name. (card #465)
 
 ## [0.8.200] - 2026-12-28
