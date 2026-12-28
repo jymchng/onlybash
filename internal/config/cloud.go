@@ -94,7 +94,7 @@ func (c *Config) cloud(ps ProviderSettings, baseURL string) model.Cloud {
 // asked: a machine at AWS that gets its credentials from there counts once the
 // person chose the provider.
 func (c *Config) cloudReady(name string, ps ProviderSettings) bool {
-	if name == c.Provider && !c.unchosen || hostedByEnv() == name ||
+	if name == c.Provider && !c.unchosen ||
 		model.CloudSwitch("SKIP_BEDROCK_AUTH") || c.Settings().AWSCredentialExport != "" || aws.Found() {
 		return true
 	}
