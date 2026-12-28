@@ -150,6 +150,7 @@ export function question(approval, { agent = '', done }) {
     // Another answer is asked about anew.
     return el('form', { class: 'choices', on: { submit, input: ends } },
       el('h2', { id }, from || (server ? `The MCP server ${printable(first.from)} asks` : asked.length > 1 ? `OnlyBash has ${count(asked.length, 'question', 'questions')}` : 'OnlyBash asks')),
+      server && el('p', { class: 'dim' }, 'Answers go to this server. Do not enter passwords.'),
       groups.map((g) => g.node), wrong, last);
   }
 

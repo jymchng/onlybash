@@ -42,9 +42,10 @@ type Server struct {
 	streams streams
 	news    news
 	sending sending
-	bad     *rate // sign-ins with a wrong code, by address
-	strange *rate // requests without a session, by address
-	busy    *rate // requests of a device
+	bad     *rate         // sign-ins with a wrong code, by address
+	strange *rate         // requests without a session, by address
+	busy    *rate         // requests of a device
+	every   time.Duration // watchEvery, when it was made
 }
 
 // requestTime bounds one request to the daemon.
@@ -53,7 +54,7 @@ const requestTime = 30 * time.Second
 // New builds the server. o.Reach must have passed Check.
 func New(o Options) *Server {
 	_, port, _ := net.SplitHostPort(o.Reach.Addr)
-	s := &Server{o: o, api: o.API, cookie: "onlybash_web_" + port, mux: http.NewServeMux(),
+	s := &Server{o: o, api: o.API, cookie: "onlybash_web_" + port, mux: http.NewServeMux(), every: watchEvery,
 		bad: newRate(10), strange: newRate(120), busy: newRate(1200)}
 	s.news.first = make(chan struct{}, 1)
 	s.routes()
@@ -232,7 +233,7 @@ func (s *Server) Serve(ctx context.Context, l net.Listener) error {
 var watchEvery = time.Second
 
 func (s *Server) watch(ctx context.Context, stop context.CancelCauseFunc) {
-	t := time.NewTicker(watchEvery)
+	t := time.NewTicker(s.every)
 	defer t.Stop()
 	for n := 0; ; n++ {
 		select {

@@ -208,8 +208,9 @@ func TestChoices(t *testing.T) {
 }
 
 func TestSend(t *testing.T) {
-	hold := make(chan struct{})
+	hold, runs := make(chan struct{}), make(chan struct{}, 10)
 	l := newLab(t, func(ctx context.Context, req model.Request) model.Message {
+		runs <- struct{}{}
 		if strings.Contains(req.Messages[len(req.Messages)-1].Content, "slow") {
 			select {
 			case <-hold:
@@ -233,6 +234,8 @@ func TestSend(t *testing.T) {
 	if st, again := post("slow please", "message-1"); st != 202 || again != first {
 		t.Errorf("sent twice: %d %+v", st, again)
 	}
+	<-runs // of "hello"
+	<-runs
 	st, second := post("and more", "message-2")
 	if st != 202 {
 		t.Errorf("while it runs: %d %+v", st, second)

@@ -110,7 +110,7 @@ await step('an MCP server asks', async () => {
   await type(0, 'open the door');
   const yes = async () => { await sleep(700); await page.press('Yes'); await page.sees('Let it run?'); await page.press('Yes'); };
   await page.sees('Do you want to proceed?'); await yes();
-  await page.sees('Which door?'); await sleep(700);
+  await page.sees('Which door?'); await page.sees('Do not enter passwords'); await sleep(700);
   await shot('mcp-question');
   await page.getByText('front', { exact: true }).first().click();
   await page.press('Send the answer');
