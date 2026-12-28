@@ -30,8 +30,8 @@ See template.md for the format.
 
 | Field | |
 | --- | --- |
-| `name` | lowercase letters, digits, hyphens; at most 64 |
-| `description`, `when_to_use` | what the model reads to decide |
+| `name` | letters, digits, `-`, `_` and `.`; at most 64 |
+| `description`, `when_to_use` | what the model reads to decide, 1,536 characters together |
 | `argument-hint` | shown dim after `/release-notes ` when the name is complete |
 | `arguments` | names for `$version` and so on |
 | `allowed-tools` | rules that allow the skill's own commands |
@@ -160,8 +160,7 @@ it gets only the folder you start in.
 
 A file that cannot be used hides no other: `/skills` and `onlybash skills` name
 it and say why. That is a header that does not end, an empty file, a name with
-other characters than letters, digits, `.`, `_` and `-` (skills: lowercase
-letters, digits and hyphens), or a link that leads out of the project to a file
+other characters than letters, digits, `.`, `_` and `-`, or a link that leads out of the project to a file
 without a `description`.
 
 #### Skills of folders below

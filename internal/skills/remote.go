@@ -64,7 +64,7 @@ func (r *Remote) File(ctx context.Context, name string) (string, error) {
 // fields that give a skill something, such as allowed-tools and hooks, are not
 // read.
 func (s *Skill) FromFields(field func(name string) string) {
-	s.Description = oneLine(field("description"), MaxDescriptionLen)
+	s.Description = oneLine(field("description"), MaxListed)
 	s.WhenToUse = oneLine(field("when_to_use"), MaxListed-len([]rune(s.Description)))
 	s.ArgumentHint = oneLine(field("argument-hint"), MaxDescriptionLen)
 	s.Arguments = strings.FieldsFunc(field("arguments"), func(r rune) bool { return !nameRune(r) && r != '-' })

@@ -34,7 +34,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ANTHROPIC_CUSTOM_HEADERS` | same name | extra headers for the anthropic provider, one "Name: value" per line |
 | `ANTHROPIC_BETAS` | same name | anthropic-beta header value for the anthropic provider |
 | `ANTHROPIC_MODEL` | same name | model for the anthropic provider (the default model when it is active) |
-| `ANTHROPIC_DEFAULT_MODEL` | same name | same as ANTHROPIC_MODEL, which wins |
+| `ANTHROPIC_DEFAULT_MODEL` | same name | the model when no setting, no `/model` you saved and no `ANTHROPIC_MODEL` chooses one |
 | `ANTHROPIC_DEFAULT_HAIKU_MODEL` | same name | anthropic provider: the model that "haiku" means in an agent or skill file |
 | `ANTHROPIC_DEFAULT_SONNET_MODEL` | same name | anthropic provider: the model that "sonnet" means in an agent or skill file |
 | `ANTHROPIC_DEFAULT_OPUS_MODEL` | same name | anthropic provider: the model that "opus" means in an agent or skill file |
@@ -220,7 +220,7 @@ OnlyBash does with it.
 | `ANTHROPIC_DEFAULT_HAIKU_MODEL_DESCRIPTION` | — a label for Claude Code's own model menu; OnlyBash lists the provider's models |
 | `ANTHROPIC_DEFAULT_HAIKU_MODEL_NAME` | — a label for Claude Code's own model menu; OnlyBash lists the provider's models |
 | `ANTHROPIC_DEFAULT_HAIKU_MODEL_SUPPORTED_CAPABILITIES` | — a label for Claude Code's own model menu; OnlyBash lists the provider's models |
-| `ANTHROPIC_DEFAULT_MODEL` | ✅ read as is: same as ANTHROPIC_MODEL, which wins |
+| `ANTHROPIC_DEFAULT_MODEL` | ✅ read as is: the model when no setting, no `/model` you saved and no `ANTHROPIC_MODEL` chooses one |
 | `ANTHROPIC_DEFAULT_OPUS_MODEL` | ✅ read as is: anthropic provider: the model that "opus" means in an agent or skill file |
 | `ANTHROPIC_DEFAULT_OPUS_MODEL_DESCRIPTION` | — a label for Claude Code's own model menu; OnlyBash lists the provider's models |
 | `ANTHROPIC_DEFAULT_OPUS_MODEL_NAME` | — a label for Claude Code's own model menu; OnlyBash lists the provider's models |
