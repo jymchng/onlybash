@@ -96,7 +96,7 @@ Cards and names such as P19 are explained under
 | `/reload-skills` | same | |
 | `/rename` | same | without a name it is made from the first prompt, not by a model |
 | `/restart` | missing | `/restart-daemon` is something else ([Updating](configuration.md#updating)) |
-| `/resume`, `/continue` | partly | with the picker, `Ctrl+E` archives and `Ctrl+S` shows the archived ([Reopening a conversation](tui.md#reopening-a-conversation); `internal/tui/resume_archive_test.go`); the picker lists only this project, has no preview, and cannot rename (`internal/tui/resume_picker.go`) |
+| `/resume`, `/continue` | partly | the picker with all its keys: preview, name, all projects, worktrees, branch, archive ([The keys of the picker](tui.md#the-keys-of-the-picker), `internal/tui/resume_look_test.go`). A name is looked up in this folder only, not in the other worktrees; conversations that added this folder with `/add-dir` are not listed; those of `-p` are |
 | `/rewind`, `/undo`, `/checkpoint` | same | conversation, files or both, also what `bash` changed; summarize from or up to a prompt; it also goes back before a summary (`internal/runtime/whole_test.go`); the prompts in a list to choose from, and `/rewind n` goes to the menu for one at once (`internal/tui/rewind_list.go`, `rewind_menu.go`) |
 | `/run`, `/verify` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings); the model cannot start them |
 | `/run-skill-generator` | missing | `/verify` writes down the steps that worked |

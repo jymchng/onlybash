@@ -40,6 +40,10 @@ func TestConversationSelection(t *testing.T) {
 // PRD-077: --resume with a phrase from an answer.
 func TestConversationPickerSearchesMessages(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/sessions/details" { // an older server
+			http.NotFound(w, r)
+			return
+		}
 		if r.Method+r.URL.Path != "POST/v1/sessions/search" {
 			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
 		}
@@ -50,9 +54,20 @@ func TestConversationPickerSearchesMessages(t *testing.T) {
 	p := &conversationPicker{rows: []*core.Task{{SessionID: "a", Input: "one"}, {SessionID: "b", Input: "two"}},
 		query: "cache was", client: client.New(srv.URL), dir: "/one"}
 	p.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
-	for cmd := p.Init(); cmd != nil; {
-		_, cmd = p.Update(cmd())
+	var run func(tea.Cmd)
+	run = func(cmd tea.Cmd) {
+		for cmd != nil {
+			msg := cmd()
+			if batch, ok := msg.(tea.BatchMsg); ok {
+				for _, c := range batch {
+					run(c)
+				}
+				return
+			}
+			_, cmd = p.Update(msg)
+		}
 	}
+	run(p.Init())
 	if view := p.View(); !strings.Contains(view, "agent: the cache was stale") || !strings.Contains(view, "this project (/one)") {
 		t.Fatalf("view:\n%s", view)
 	}

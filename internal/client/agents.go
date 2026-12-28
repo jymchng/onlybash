@@ -264,6 +264,34 @@ func (c *Client) Conversations(ctx context.Context, dir string) ([]*core.Task, m
 	return tasks, titles, nil
 }
 
+// AllConversations is Conversations for every folder. A conversation that went
+// into a worktree is one of the folder it came from.
+func (c *Client) AllConversations(ctx context.Context) ([]*core.Task, error) {
+	tasks, err := c.ListTasks(ctx, map[string]string{"latest_per_session": "true", "resumable": "true", "slim": "true"})
+	for _, t := range tasks {
+		if from := t.Metadata["worktree_from"]; from != "" {
+			t.Metadata["project_dir"] = from
+		}
+	}
+	return tasks, err
+}
+
+// SessionDetails tells what a list shows beside the titles of ids. A server
+// from before it says that the path is not there (IsNotFound).
+func (c *Client) SessionDetails(ctx context.Context, ids []string) (map[string]core.SessionDetails, error) {
+	var in struct {
+		Sessions []core.SessionDetails `json:"sessions"`
+	}
+	if err := c.do(ctx, "POST", "/v1/sessions/details", map[string]any{"session_ids": ids}, &in); err != nil {
+		return nil, err
+	}
+	out := make(map[string]core.SessionDetails, len(in.Sessions))
+	for _, d := range in.Sessions {
+		out[d.SessionID] = d
+	}
+	return out, nil
+}
+
 // Archived tells which sessions are archived. A server that does not know the
 // filter sends them all.
 func (c *Client) Archived(ctx context.Context) (map[string]bool, error) {

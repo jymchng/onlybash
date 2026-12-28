@@ -2077,7 +2077,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	case resumeListMsg:
 		return m, m.openResumePicker(msg)
-	case resumeSearchMsg, resumeArchiveMsg:
+	case resumeSearchMsg, resumeArchiveMsg, resumeNewsMsg:
 		return m, m.updateResumePicker(msg)
 	case resumedMsg:
 		if msg.err != nil {

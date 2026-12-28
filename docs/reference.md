@@ -328,7 +328,7 @@ note that nothing was run for it.
 | `/rewind n conversation` | Drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
 | `/rewind n files`, `/rewind n both` | Put the files back that the turns since prompt n changed, or the conversation too; shows what it would do first |
 | `/rewind undo` | Bring back the files the last restore replaced, or the messages of the last summary |
-| `/resume [n\|id\|title]` (`/continue`) | Pick another conversation of this project, or switch to one; other text searches in what was said; `Ctrl+E` in the list archives one |
+| `/resume [n\|id\|title]` (`/continue`) | Pick another conversation, or switch to one; other text searches in what was said. The list has a [preview, names, other projects, worktrees and branches](tui.md#the-keys-of-the-picker) |
 | `/branch [name]` | Copy the conversation to a new session and continue there; the original stays |
 | `/fork [prompt]` | Copy the conversation into a [background session](tui.md#fork-and-subtask) and stay here; the copy starts on the prompt, or waits for one, and changes files in a worktree of its own |
 | `/subtask <task>` | Give a task to a [subagent that has this conversation](tui.md#fork-and-subtask); its answer comes back here |
