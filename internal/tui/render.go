@@ -122,6 +122,8 @@ type Options struct {
 	// AllowBypass adds "bypass permissions" to the cycle
 	// (--dangerously-skip-permissions).
 	AllowBypass bool
+	// DontAskPlan: plan mode was turned on in dontAsk mode.
+	DontAskPlan bool
 	// NoAuto takes auto mode out of it (permissions.disableAutoMode).
 	NoAuto  bool
 	Version string

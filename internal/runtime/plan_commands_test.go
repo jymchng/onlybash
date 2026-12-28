@@ -79,7 +79,10 @@ func TestPlanModeAsksWithoutTheJudge(t *testing.T) {
 		"an agent made to only read": {func(c *runtime.Config) { c.OnlyReads = true }, "Yes", cmd, false, 0, 0},
 		"a phase that only reads":    {func(c *runtime.Config) { c.Execution.PermissionMode, c.ModeCeiling = core.PermAuto, core.PermPlan }, "Yes", cmd, false, 0, 0},
 		"dontAsk before":             {func(c *runtime.Config) { _ = c.Modes.Set("ses_b", core.PermDontAsk) }, "Yes", cmd, false, 0, 0},
-		"dontAsk before, a rule":     {func(c *runtime.Config) { _ = c.Modes.Set("ses_b", core.PermDontAsk); allow("Bash(go test *)")(c) }, "Yes", cmd, true, 0, 0},
+		"dontAsk before, in the terminal": {func(c *runtime.Config) {
+			c.Task.Metadata = map[string]string{runtime.DontAskPlanKey: "true"}
+		}, "Yes", cmd, false, 0, 0},
+		"dontAsk before, a rule": {func(c *runtime.Config) { _ = c.Modes.Set("ses_b", core.PermDontAsk); allow("Bash(go test *)")(c) }, "Yes", cmd, true, 0, 0},
 		"a subagent of a planner": {func(c *runtime.Config) {
 			c.Task.ParentTaskID, c.Judge.Conversation = "tsk_p", "ses_p"
 			_ = c.Modes.Set("ses_p", core.PermPlan)

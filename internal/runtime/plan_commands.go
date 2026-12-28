@@ -220,6 +220,25 @@ func goReads(args []shellWord) bool {
 	return false
 }
 
+// DontAskPlanKey is task metadata: the terminal was in dontAsk mode before the
+// person turned plan mode on, which the daemon may not have heard of.
+const DontAskPlanKey = "dont_ask_plan"
+
+func (r *Modes) planWithoutQuestions(sessionID string) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.modes[sessionID] != core.PermPlan {
+		return
+	}
+	if r.noQuestions == nil {
+		r.noQuestions = map[string]bool{}
+	}
+	r.noQuestions[sessionID] = true
+}
+
 // neverAsked reports whether the session was in dontAsk mode before plan mode.
 func (r *Modes) neverAsked(sessionID string) bool {
 	if r == nil {

@@ -60,6 +60,9 @@ func taskMetadata(o *Options) map[string]string {
 	if dir := projectDir(o); dir != "" {
 		md[projectDirKey] = dir
 	}
+	if o.DontAskPlan && o.Permission == core.PermPlan {
+		md["dont_ask_plan"] = "true" // runtime.DontAskPlanKey
+	}
 	// Claude Code's --system-prompt and --append-system-prompt.
 	if o.PrintResult {
 		// Nobody wakes a print-mode run later: it waits for its
