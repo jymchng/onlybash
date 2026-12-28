@@ -51,7 +51,7 @@ var commandFlags = map[string][]string{
 	"hooks":       {"--json", "--file", "--user", "--hash"},
 	"respawn":     {"--all", "--json"},
 	"trust":       {"--hash", "--revoke"},
-	"usage":       {"--days", "--json"},
+	"usage":       {"--all", "--days", "--json", "--project"},
 	"cleanup":     {"--dry-run", "--json"},
 	"import":      {"--dry-run", "--yes"},
 	"purge":       {"--dry-run", "--yes", "--interactive", "--json"},

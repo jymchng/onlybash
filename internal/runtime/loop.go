@@ -165,6 +165,8 @@ type runState struct {
 	endedByTool string
 	// stopReason is why the model's last reply ended.
 	stopReason string
+	// deferred is the call that a hook put off (defer.go).
+	deferred *deferredCall
 	// sent is the last request that was answered (aside.go).
 	sent sentRequest
 	// firstReply is how long the first reply took, 0 before it.
@@ -172,6 +174,7 @@ type runState struct {
 	// earlier are the answers after which background work that ended had the
 	// run go on.
 	earlier   []string
+	stopped   []string             // background work that ran past the wait for it (print_wait.go)
 	startedAt time.Time            // when the run began
 	watch     func() time.Duration // since then, for the completion's elapsed_ms
 	clock     func() time.Time
@@ -211,6 +214,9 @@ type runState struct {
 	// compactRetryAt is the context size at which automatic compaction is
 	// tried again after it failed (PRD-057).
 	compactRetryAt int
+	// compactedAt is the turn before which the conversation was summarised
+	// last, and refills how often in a row it was full again right after.
+	compactedAt, refills int
 	// fellBack counts the fallback models taken; notice says it before the
 	// next reply.
 	fellBack int
@@ -240,6 +246,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	notePluginBins(cfg.PluginBins)
 	now := func() time.Time { return e.now(&cfg) }
 	startedAt, watch := now(), e.stopwatch(&cfg)
+	cfg.useHookRules()
 
 	// A pause requested before Run begins holds the first turn until Resume,
 	// and a Cancel requested before the run starts is honoured by the loop
@@ -306,8 +313,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 {
 		st.meter.session = b
-		st.meter.nearBudget(startedAt) // an earlier turn has said so
 	}
+	st.meter.within = cfg.Within
+	st.meter.tell = func(kind string, data map[string]any) { e.emit(&cfg, kind, data) }
+	st.meter.unpriced = func(modelName string) { e.unpriced(&cfg, st, modelName) }
+	runCtx = withBudget(runCtx, st.meter)
 	var instructions []memory.Loaded
 	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		instructions = loadInstructions(runCtx, &cfg)
@@ -336,8 +346,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		started["about"] = cfg.About
 	}
 	e.emit(&cfg, "task.started", started)
+	st.meter.warnEarlier()
 	e.reportImports(&cfg, instructions)
 
+	waiting := takeDeferred(ws) // a prompt drops it
+	cfg.resumesCall = waiting != nil && cfg.NoPrompt
 	hookAdd := ""
 	e.instructionsHook(runCtx, &cfg, instructions)
 	if cfg.Hooks != nil && isSubagent(&cfg) {
@@ -386,7 +399,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Reply != "" || cfg.SetupOnly {
 		return e.answerAlone(st, cfg.Reply)
 	}
-	if cfg.NoPrompt {
+	if cfg.NoPrompt && !cfg.resumesCall {
 		e.failRun(st, errNoPrompt, "failed")
 		return &Result{Elapsed: watch()}, errNoPrompt
 	}
@@ -401,7 +414,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		cfg.guardShip(reviewGit{ctx: runCtx, cfg: &cfg, dir: ws.Workspace}, &shipTurn{alone: true, noWatch: "nobody typed this turn"})
 	}
 	var prompt string
-	if args, ok := invokedLoop(&cfg); ok {
+	if cfg.resumesCall {
+		prompt = hookAdd
+	} else if args, ok := invokedLoop(&cfg); ok {
 		if !st.tools.has("reminder") {
 			return e.answerAlone(st, "/loop does not work here. It needs a conversation that stays open, and the tool reminder, which ONLYBASH_DISABLE_CRON or a deny rule takes away.")
 		}
@@ -453,7 +468,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		prompt += keywordNote
 	}
 	shown := core.Shown{Text: cfg.Prompt}
-	if core.IsWakeInput(cfg.Prompt) {
+	if core.IsWakeInput(cfg.Prompt) || cfg.resumesCall {
 		shown.Text = "" // nobody typed it
 	}
 	taskID := ""
@@ -485,7 +500,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if shown.Files = files; prompt != shown.Text {
 		entry.Shown = &shown
 	}
-	tr.Append(entry)
+	if !cfg.resumesCall || strings.TrimSpace(prompt) != "" {
+		tr.Append(entry)
+	}
 	if err := tr.Save(); err != nil {
 		return nil, errs.Errorf("runtime: save transcript: %w", err)
 	}
@@ -499,13 +516,17 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		cfg.Shells.OpenInbox(cfg.Session.ID, taskID)
 	}
 	finalize := func(err error) (*Result, error) {
-		if serr := tr.saveIfChanged(); serr != nil && err == nil {
-			err = errs.Errorf("runtime: save transcript: %w", serr)
-		}
 		if cfg.Shells != nil && cfg.Session != nil {
 			// Unread messages go back to the client, which sends them as
 			// the next turn (a finished run has none: see CloseInbox).
-			cfg.Shells.DropInbox(cfg.Session.ID, taskID)
+			for _, m := range cfg.Shells.DropInbox(cfg.Session.ID, taskID) {
+				if m.Keep {
+					tr.Append(TranscriptEntry{Role: model.RoleUser, Content: m.Text, Timestamp: now()})
+				}
+			}
+		}
+		if serr := tr.saveIfChanged(); serr != nil && err == nil {
+			err = errs.Errorf("runtime: save transcript: %w", serr)
 		}
 		result.Turns = st.meter.Turns()
 		result.Usage = st.meter.Usage()
@@ -513,6 +534,19 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		result.Elapsed = watch()
 		result.Cancelled = errors.Is(err, ErrCancelled)
 		return result, err
+	}
+	if cfg.resumesCall {
+		text, ended, err := e.makeDeferred(runCtx, &cfg, st, waiting)
+		if text != "" {
+			result.Output = text
+			_ = e.checkpoint(runCtx, st, "completed")
+			e.transitionTask(&cfg, core.TaskCompleted, text, "")
+			e.reportEnded(&cfg, st)
+			e.emit(&cfg, "task.completed", completionPayload(st, text))
+		}
+		if ended {
+			return finalize(err)
+		}
 	}
 
 	for {
@@ -560,9 +594,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		st.turn = st.meter.Turns()
 		st.lastStep = fmt.Sprintf("turn-%d", st.turn)
-		if cfg.MCPAgain != nil && slices.ContainsFunc(cfg.MCP, (*mcp.Live).Changed) {
-			cfg.ExternalTools, cfg.MCP = cfg.MCPAgain(runCtx)
-			cfg.HookTools = cfg.ExternalTools
+		if cfg.MCPAgain != nil && (slices.ContainsFunc(cfg.MCP, (*mcp.Live).Changed) || cfg.MCPArrived != nil && cfg.MCPArrived()) {
+			cfg.takeMCP(cfg.MCPAgain(runCtx))
 			st.tools = e.buildTools(&cfg, ws, tr)
 		}
 
@@ -601,7 +634,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if st.autoCompactDue() {
 			// A failed compaction is reported and the turn goes ahead: the
 			// provider may still accept the request.
-			_ = e.compactRun(modelCtx, st, CompactAuto, "")
+			if err := e.compactRun(modelCtx, st, CompactAuto, ""); errors.Is(err, errRefilled) {
+				e.failRun(st, err, "failed")
+				return finalize(err)
+			}
 			if berr := e.interruption(runCtx, st); berr != nil {
 				return finalize(berr)
 			}
@@ -756,7 +792,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				continue
 			}
 		}
-		if len(resp.Message.ToolCalls) == 0 && awaitsAgents(&cfg) && e.waitAgents(runCtx, &cfg) {
+		if len(resp.Message.ToolCalls) == 0 && awaitsAgents(&cfg) && e.waitAgents(runCtx, &cfg, st) {
 			// A run nobody wakes later (print mode, a subagent answering
 			// its parent) does not end while its background agents work:
 			// it waits for the next one to finish and goes on with its
@@ -879,6 +915,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				Timestamp:  now(),
 
 				Instructions: out.instructions,
+				Changes:      shownChanges(out.changes),
 			})
 			if batched {
 				batch = append(batch, hooks.BatchCall(call.Name, call.ID, callInput(call), payload))
@@ -919,8 +956,12 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		for _, call := range resp.Message.ToolCalls {
 			if p := parallel[call.ID]; p != nil {
 				<-p.done
-				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: p.payload, ToolCallID: call.ID, Name: call.Name, Images: p.out.images, Timestamp: now(), Instructions: p.out.instructions})
+				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: p.payload, ToolCallID: call.ID, Name: call.Name, Images: p.out.images, Timestamp: now(), Instructions: p.out.instructions, Changes: shownChanges(p.out.changes)})
 			}
+		}
+		if st.deferred != nil && stopErr == nil {
+			result.Output = ""
+			return finalize(e.endDeferred(runCtx, st))
 		}
 		if batched && stopErr == nil && !finished && !stopTurn {
 			result.Output = e.batchHook(runCtx, &cfg, st, batch)
@@ -1261,7 +1302,7 @@ func (e *EngineImpl) checkpoint(ctx context.Context, st *runState, state string)
 // the turn used, however it ended.
 func endPayload(st *runState, key, text string) map[string]any {
 	used := st.meter.Usage()
-	return map[string]any{
+	data := map[string]any{
 		key:                  text,
 		"turn":               st.turn,
 		"tokens":             used.Total(),
@@ -1273,6 +1314,10 @@ func endPayload(st *runState, key, text string) map[string]any {
 		"api_ms":             st.spending.waited().Milliseconds(),
 		"stop_reason":        st.stopReason,
 	}
+	if st.deferred != nil {
+		data["deferred_tool_use"] = st.deferred
+	}
+	return data
 }
 
 // interruption classifies a stopped-run condition at a loop boundary. A
@@ -1354,16 +1399,15 @@ func (e *EngineImpl) answerAlone(st *runState, text string) (*Result, error) {
 // budgetBreach reports an exhausted budget before a turn starts.
 func budgetBreach(m *BudgetMeter, now time.Time) error {
 	snap := m.Snapshot(now)
-	tokens, cost, runtime := snap.Remaining(now)
+	tokens, _, runtime := snap.Remaining(now)
 	var breaches []string
 	if snap.MaxTokens > 0 && tokens <= 0 {
 		breaches = append(breaches, fmt.Sprintf("tokens exhausted (%d)", tokens))
 	}
-	if snap.MaxCost > 0 && cost <= 0 {
-		breaches = append(breaches, fmt.Sprintf("cost exhausted ($%.4f)", cost))
-	}
-	if used, limit := m.budget(); m.session != nil && used >= limit {
-		breaches = append(breaches, sessionSpent(used, limit))
+	if used, limit := m.budget(); limit > 0 && used >= limit {
+		breaches = append(breaches, m.usedUp(used, limit))
+	} else if text := m.exhausted(); text != "" {
+		breaches = append(breaches, text)
 	}
 	if snap.MaxRuntime > 0 && runtime <= 0 {
 		breaches = append(breaches, "wall time exhausted")
@@ -1371,7 +1415,7 @@ func budgetBreach(m *BudgetMeter, now time.Time) error {
 	if len(breaches) == 0 {
 		return nil
 	}
-	return errs.Errorf("%w: %s", ErrBudgetExceeded, strings.Join(breaches, ", "))
+	return limitReached(breaches)
 }
 
 // effectiveExecution merges the run, task and agent execution configs, with
@@ -1666,6 +1710,9 @@ func completionPayload(st *runState, output string) map[string]any {
 	if len(st.earlier) > 0 {
 		data["earlier_results"] = st.earlier
 	}
+	if len(st.stopped) > 0 {
+		data["stopped_background_tasks"] = st.stopped
+	}
 	if st.endedByTool != "" {
 		data["ended_by_tool"] = st.endedByTool
 	}
@@ -1925,11 +1972,17 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	// mcp__server__tool with the inner arguments (PRD-068). The transcript
 	// keeps the call as the model wrote it.
 	call, via := st.tools.resolveMCP(call)
+	if cfg.FilesSaved != nil { // before its hooks, which can change files too
+		cfg.FilesSaved()
+	}
 	decider, mode := "", core.PermissionMode("")
 	if cfg.Telemetry != nil {
 		ctx, mode = context.WithValue(ctx, deciderKey{}, &decider), effectiveMode(cfg)
 	}
 	ctx, refused, notes := e.preToolUse(ctx, cfg, st, &call)
+	if refused != nil && refused.deferred {
+		return *refused, refused.encode()
+	}
 	startData := map[string]any{
 		"tool_call_id": call.ID,
 		"tool":         call.Name,
@@ -1943,26 +1996,15 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	}
 	e.emit(cfg, "tool.start", startData)
 	watch := e.stopwatch(cfg)
-	var out toolResult
 	ctx, comments := withComments(ctx)
 	byHook := refused != nil
-	if !byHook {
-		if refused = cfg.Rules.refusesCall(call.Name); refused == nil {
-			ctx, refused = e.permitCall(ctx, cfg, call)
-		}
-	}
-	if refused != nil {
-		out = *refused
-		out.refused = true
-	} else {
-		out = safeDispatch(ctx, cfg, st, call)
-	}
+	ctx, out := e.decidedCall(ctx, cfg, &call, refused, func(ctx context.Context) toolResult { return safeDispatch(ctx, cfg, st, call) })
 	took := watch().Milliseconds()
 	cfg.Telemetry.Working()
 	countCall(cfg, call, out)
 	most := e.toolOutputBudget(cfg)
-	if call.Name == "bash" && cfg.BashOutput > 0 {
-		most = 2*cfg.BashOutput + 4096 // its output is cut already; here it is JSON
+	if call.Name == "bash" {
+		most = 2*e.bashOutputBudget(cfg) + 4096 // its output is cut already; here it is JSON
 	}
 	payload := out.encode()
 	if !out.fitted {
@@ -2020,6 +2062,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	}
 	if comment != "" {
 		endData["comment"] = comment
+	}
+	if shown := shownChanges(out.changes); shown != nil {
+		endData["changes"] = shown
 	}
 	add := e.scopedFor(ctx, cfg, st, call, out)
 	if len(add.notes) > 0 {
@@ -2144,7 +2189,7 @@ const waitingAfter = 5 * time.Second
 
 // waitAgents is Shells.WaitAgents, and tells a print-mode client of a wait
 // that takes long.
-func (e *EngineImpl) waitAgents(ctx context.Context, cfg *Config) bool {
+func (e *EngineImpl) waitAgents(ctx context.Context, cfg *Config, st *runState) bool {
 	if cfg.Task.ParentTaskID == "" {
 		told := time.AfterFunc(waitingAfter, func() {
 			if n := cfg.Shells.Awaited(cfg.Session.ID); n > 0 {
@@ -2153,7 +2198,7 @@ func (e *EngineImpl) waitAgents(ctx context.Context, cfg *Config) bool {
 		})
 		defer told.Stop()
 	}
-	return cfg.Shells.WaitAgents(ctx, cfg.Session.ID)
+	return e.waitWithin(ctx, cfg, st)
 }
 
 // answered keeps an answer that is not the run's last.
@@ -2177,7 +2222,12 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 			e.emit(cfg, "user.message", map[string]any{"ids": []string{m.ID}, "texts": []string{m.Text}, "blocked": true, "reason": blocked})
 			continue
 		}
-		kept, add = append(kept, m), add+more
+		kept = append(kept, m)
+		if m.Shell {
+			e.addShellOutput(cfg, st, m.Text, more)
+			continue
+		}
+		add += more
 	}
 	if len(kept) == 0 {
 		return false
@@ -2193,14 +2243,20 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 	texts := make([]string, 0, len(kept))
 	for _, m := range kept {
 		if !m.NotTyped {
-			cfg.Modes.hear(cfg.Judge, m.Text)
+			cfg.Modes.hear(cfg.Judge, core.PersonsWords(m.Text))
 			typed = append(typed, m.ID)
 		}
 		ids = append(ids, m.ID)
 		texts = append(texts, m.Text)
 	}
-	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Images: pictures, Timestamp: e.now(cfg),
-		Shown: &core.Shown{Text: strings.Join(texts, "\n\n"), Files: files}})
+	if said := slices.DeleteFunc(slices.Clone(kept), func(m UserMessage) bool { return m.Shell }); len(said) > 0 {
+		shown := make([]string, len(said))
+		for i, m := range said {
+			shown[i] = m.Text
+		}
+		st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(said) + add + block, Images: pictures, Timestamp: e.now(cfg),
+			Shown: &core.Shown{Text: strings.Join(shown, "\n\n"), Files: files}})
+	}
 	data := map[string]any{"ids": ids, "texts": texts, "typed_ids": typed}
 	if len(files) > 0 {
 		data["files"] = files

@@ -68,7 +68,7 @@ func TestSpendingIsRecorded(t *testing.T) {
 			}
 			var sum core.Spending
 			for _, r := range rows {
-				if r.Project != project || r.Model != "fake-1" {
+				if r.Project != project || r.Model != "fake-1" || r.Provider != "fake" {
 					t.Errorf("row %+v", r)
 				}
 				sum.Add(r)
@@ -93,7 +93,12 @@ func TestSpendingIsRecorded(t *testing.T) {
 	}
 	n = counted(n + 1)
 	_, _ = exec.CompactSession(ctx, sid, &api.CompactRequest{}) // paid for, even when refused
-	counted(n + 1)
+	n = counted(n + 1)
+	// All of it belongs to the one conversation, the subagent's part too.
+	conversations, err := srv.Store.ListConversationSpending(ctx, "", project, 10)
+	if err != nil || len(conversations) != 1 || conversations[0].Session != sid || conversations[0].InputTokens != int64(n)*1_000_000 {
+		t.Errorf("%d requests in %s, by conversation %+v %v", n, sid, conversations, err)
+	}
 }
 
 // Card #166: a run with --no-session-persistence leaves no sum behind, nor do
@@ -509,7 +514,7 @@ func BenchmarkRecordSpending(b *testing.B) {
 		b.SetParallelism(max(1, 64/goruntime.GOMAXPROCS(0)))
 		b.ResetTimer()
 		b.RunParallel(func(pb *testing.PB) {
-			spent := srv.spentBy(&core.Task{Metadata: map[string]string{ProjectDirKey: "/work"}}, &runTally{}, "")
+			spent := srv.spentBy(&core.Task{Metadata: map[string]string{ProjectDirKey: "/work"}}, &runTally{}, "fake", "ses_1", "")
 			for pb.Next() {
 				spent("fake-1", time.Now(), model.Usage{InputTokens: 10}, 1, true)
 			}

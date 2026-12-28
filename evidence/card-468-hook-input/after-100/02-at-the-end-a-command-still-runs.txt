@@ -1,0 +1,30 @@
+
+❯ run: ls nowhere
+
+● Bash(ls nowhere)
+  ⎿  Error: Exit code 2
+     ls: cannot access 'nowhere': No such file or directory
+Thought for 0s, listed 1 directory · 1 failed
+
+● The command said:
+  {"duration_ms":391,"exit_code":2,"ok":true,"output_truncated":false,"stderr":"ls: cannot access
+  'nowhere': No such file or directory\n","stdout":"","timed_out":false}
+
+✻ Pondered for 0s · 240 tokens
+
+❯ later: sleep 40
+
+● Bash(sleep 40)
+  ⎿  Running in the background (↓ to manage)
+Thought for 4s, ran 1 shell command
+
+● The command said: {"background":true,"message":"Command running in background with ID: sh_59274_2.
+  You will be told when it ends, so do not poll it; carry on, or end your turn. Read its output with
+  shell_output.","ok":
+
+✻ Noodled for 4s · 240 tokens · 1 shell still running
+───────────────────────────────────────────────────────────────────────────────────────── payments ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · 1 shell · ← for agents · ↓ to manage
+

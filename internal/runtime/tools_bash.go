@@ -14,6 +14,7 @@ import (
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/snapshot"
 )
 
 // bashArgs is the documented argument object for the bash tool.
@@ -94,9 +95,18 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			req.Unsandboxed = args.Unsandboxed // approved above
 			req.ReadOnly = readOnly
 			watch := cfg.watchFiles(args.Command)
+			var changes func(context.Context) *snapshot.Changes
+			if !req.Background {
+				changes = cfg.watchChanges(ctx, args.Command, ws.Workspace)
+			}
 			r := e.runCommand(ctx, cfg, ws, req, args.Description, notify, limitsFor(cfg, req.Timeout, time.Duration(args.TimeoutSeconds)*time.Second))
 			linkPR(ctx, cfg, ws, args.Command, &r)
 			countCommand(cfg, args.Command, &r)
+			if changes != nil {
+				if c := changes(ctx); r.Data["background"] != true { // the person may have moved it there
+					r.changes = c
+				}
+			}
 			if watch != nil && !req.Background && ctx.Err() == nil {
 				noteDiagnostics(ctx, watch, &r)
 			}
@@ -152,6 +162,9 @@ func (e *EngineImpl) runCommand(ctx context.Context, cfg *Config, ws *Workspace,
 		r = bashResult(res, e.bashOutputBudget(cfg))
 	}
 	noteSandbox(cfg, &r, req.Unsandboxed, req.ReadOnly)
+	if !req.Unsandboxed {
+		e.noteClosed(cfg, &r, req.Dir)
+	}
 	return r
 }
 
@@ -375,7 +388,7 @@ type shellArgs struct {
 	TimeoutSeconds int    `json:"timeout_seconds,omitempty"`
 }
 
-func shellOutputTool(cfg *Config) tool {
+func (e *EngineImpl) shellOutputTool(cfg *Config) tool {
 	return tool{
 		schema: model.ToolSchema{
 			Name:        "shell_output",
@@ -429,6 +442,9 @@ func shellOutputTool(cfg *Config) tool {
 			}
 			r := toolResult{Data: data}
 			noteSandbox(cfg, &r, info.Unsandboxed, info.ReadOnly)
+			if !info.Unsandboxed {
+				e.noteClosed(cfg, &r, cfg.Workspace)
+			}
 			return r
 		},
 	}

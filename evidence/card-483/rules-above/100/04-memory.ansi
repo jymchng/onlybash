@@ -1,0 +1,40 @@
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/tmp/demo/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: cat src/a.go [49m
+
+[38;5;205m● [39mBash[38;5;245m(cat src/a.go)[39m
+  [38;5;245m⎿ [39m [38;5;245mpackage shop[39m
+     [38;5;245mLoaded ../.claude/rules/go.md[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mDone.
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mMemory[0m
+
+    Auto-memory  on
+
+  [38;5;205m❯ [39mUser · ONLYBASH.md
+    [38;5;245m/tmp/demo/home/.onlybash/ONLYBASH.md[39m
+    Project · CLAUDE.md
+    [38;5;245m/tmp/demo/proj/CLAUDE.md[39m
+    Project · ONLYBASH.md
+    [38;5;245m/tmp/demo/proj/ONLYBASH.md[39m
+    Auto memory · MEMORY.md
+    [38;5;245m/tmp/demo/home/.onlybash/projects/[39m
+    [38;5;245m4d3ea368269aa80beb9e38f399aaf90011e1b24da837ae5429549cb4f56e0126/memory/MEMORY.md[39m
+    Project · go.md
+    [38;5;245mwith the files it is for · /tmp/demo/.claude/rules/go.md[39m
+  [1mFor some files (load when one is used)[0m
+    Open learned notes folder
+
+  [38;5;245m↑/↓ choose file · enter open · tab auto-memory · esc close[39m
+

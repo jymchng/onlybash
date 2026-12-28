@@ -1,0 +1,30 @@
+
+❯ db: query=a query=b query=c write=d query=e
+
+● Used 5 tools (ctrl+o to expand)
+  ⎿  db - query (MCP)(q: "e")
+
+❯ db: query=die
+
+● db - query (MCP)(q: "die")
+  ⎿  Error: mcp__db__query: server closed its output
+Thought for 8s, used 6 tools · 1 failed
+
+● The command said: {"error":"mcp__db__query: server closed its output","ok":false}
+
+✻ Brewed for 8s · 360 tokens
+
+❯ db: write=die
+
+● db - write (MCP)(q: "die")
+  ⎿  Error: mcp__db__write: server closed its output
+Thought for 0s, used 1 tool · 1 failed
+
+● The command said: {"error":"mcp__db__write: server closed its output","ok":false}
+
+✻ Pondered for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

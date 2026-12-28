@@ -16,10 +16,10 @@ type skillGrant struct {
 }
 
 // skillAllows are the rules of a skill's allowed-tools that count here: none of
-// a project whose folder the person has not trusted, and none but a bundled
-// skill's when only the administrator's rules count.
+// a folder that the person has not trusted, the project's or one of --add-dir,
+// and none but a bundled skill's when only the administrator's rules count.
 func (cfg *Config) skillAllows(sk *skills.Skill) []string {
-	if len(sk.AllowedTools) == 0 || sk.Remote != nil || sk.Scope == skills.ScopeProject && !cfg.ProjectTrusted ||
+	if len(sk.AllowedTools) == 0 || sk.Remote != nil || sk.Scope == skills.ScopeProject && !trustedSkill(cfg, sk) ||
 		cfg.ManagedRulesOnly && sk.Scope != skills.ScopeBundled {
 		return nil
 	}
@@ -49,10 +49,13 @@ func (r *PermissionRules) Grant(dir string, rules []string) {
 	r.granted = &skillGrant{dir, rules}
 }
 
-// allowsNow are the allow rules for one action: the person's and those of
-// Grant.
+// allowsNow are the allow rules for one action: the person's, those of Grant and
+// those that a hook made. What the person approved is not a hook's to allow.
 func (r *PermissionRules) allowsNow(detail string) []string {
-	rules := r.allows()
+	rules := r.ownAllows()
+	if more := r.byHooks.list("allow"); len(more) > 0 && !touchesApprovals(detail) {
+		rules = append(rules, more...)
+	}
 	r.mu.RLock()
 	g := r.granted
 	r.mu.RUnlock()

@@ -2,7 +2,6 @@ package tui
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"math/rand/v2"
@@ -496,8 +495,8 @@ func (m *model) setUp(o *Options) {
 	// from the first frame.
 	now := time.Now()
 	m.verb = m.opts.randomVerb()
-	m.tip = WorkingTips[0]
 	m.tipStart = now
+	m.startExtras()
 
 	if f, err := readKeybindings(); err == nil && !o.SafeMode {
 		m.keymap = f.keys
@@ -577,7 +576,7 @@ func (m *model) begin() tea.Cmd {
 		frame = m.animTick()
 	}
 	return tea.Batch(m.showTitle(), resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
-		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
+		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.askStatus(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.pollShells(),        // what it left running
 		m.findFlow(nil, true)) // and its goal-max
@@ -720,6 +719,9 @@ func (m *model) updated(was *model, msg tea.Msg) tea.Cmd {
 	// A resize puts what was in view back itself.
 	_, isResize := msg.(tea.WindowSizeMsg)
 	_, isReflow := msg.(reflowMsg)
+	if _, isBig := msg.(bigLaidMsg); isBig {
+		isReflow = true
+	}
 	if _, isDiff := msg.(diffReadMsg); isDiff {
 		isResize = true // the panel may open beside it
 	}
@@ -780,6 +782,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	if move := m.movePlan(); move != nil {
 		cmd = tea.Batch(cmd, move)
 	}
+	if pass := m.passShellOutput(); pass != nil {
+		cmd = tea.Batch(cmd, pass)
+	}
 	if m.canDrainQueue() {
 		queuedCmd := m.dispatchQueued()
 		cmd = tea.Batch(cmd, queuedCmd)
@@ -814,6 +819,12 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	}
 	if title := m.showTitle(); title != nil {
 		cmd = tea.Batch(cmd, title)
+	}
+	if state := m.showStatus(); state != nil {
+		cmd = tea.Batch(cmd, state)
+	}
+	if due := m.idleDue(was, time.Now()); due != nil {
+		cmd = tea.Batch(cmd, due)
 	}
 	if due := m.prDue(was); due != nil {
 		cmd = tea.Batch(cmd, due)
@@ -854,6 +865,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case reflowMsg:
 		return m, m.reflowNext()
+
+	case bigLaidMsg:
+		return m, m.bigLaid(msg)
 
 	case waitShowMsg:
 		msg.w.shown = true
@@ -1510,6 +1524,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case limitTickMsg:
 		return m, m.lookAtLimit(msg.w, time.Now())
 
+	case shellNotKeptMsg:
+		m.history = append(m.history, m.errorLine(msg.say(m)))
+		return m, nil
+
 	case shellPathsMsg:
 		m.shellAid.listed(msg)
 		return m, nil
@@ -1923,6 +1941,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m.handleEvent(msg.ev)
 
+	case statusKnownMsg:
+		if m.tab != nil {
+			m.tab.protocol = true
+		}
+		return m, nil
 	case spendingMsg:
 		m.showSpending(msg)
 		return m, nil
@@ -1962,11 +1985,20 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		// server could not stop it keeps the two from diverging silently.
 		m.history = append(m.history, m.errorLine("The turn may still run: it could not be stopped. "+m.errText(msg.err, "")))
 		return m, nil
+	case idleDueMsg:
+		return m, m.compactIdle(msg, time.Now())
+	case idleFailedMsg:
+		m.compacting, m.notify.turnEnd = false, turnStopped // no notice
+		m.addFailedCompact(msg.err)
+		return m, nil
 	case compactDoneMsg:
 		m.addSessionCost(msg.res.CostUSD)
 		m.sessTokens += msg.res.Tokens
 		m.compacting = false
 		m.ctxPercent = 0
+		if m.compactedIdle(&msg) {
+			return m, nil
+		}
 		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf(
 			"✻ Conversation compacted · %s → %s tokens · the next turn starts from the summary",
 			humanTokens(int64(msg.res.TokensBefore)), humanTokens(int64(msg.res.TokensAfter))))+"\n\n")
@@ -1997,7 +2029,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case mcpLoadedMsg:
 		m.applyMCP(msg)
-		return m, nil
+		return m, m.mcpAgain(msg)
 
 	case hooksLoadedMsg:
 		m.applyHooks(msg)
@@ -2025,6 +2057,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				}
 				m.mcpPanel.err = ""
 				m.mcpPanel.page = ""
+				if msg.secret { // the toast is behind the panel
+					m.history = append(m.history, "  "+m.styles.dim.Render("Signed out of "+shownText(msg.name)+". Its client secret is deleted too: to sign in again, remove the server and add it with --client-secret.")+"\n\n")
+				}
 				m.toast, m.toastUntil = verb+" "+msg.name, time.Now().Add(4*time.Second)
 			}
 		}
@@ -2184,18 +2219,14 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case commandResultMsg:
 		if msg.label == "compact" {
 			m.compacting = false
-			var failed *client.APIError
-			if errors.As(msg.err, &failed) && failed.Usage != nil {
-				m.addSessionCost(failed.Usage.CostUSD) // spent all the same
-				m.sessTokens += failed.Usage.Tokens
-			}
+			m.addFailedCompact(msg.err)
 		}
 		if msg.err != nil {
 			m.history = append(m.history, m.errorLine(commandFailed[msg.label]+m.errText(msg.err, "/"+msg.label)))
 			return m, nil
 		}
 		if msg.label == "compact" {
-			m.answered = nil
+			m.noteCompacted()
 		}
 		elapsed := time.Since(m.commandStart).Round(time.Second)
 		// RenderAssistant emits no trailing blank line because in a turn the
@@ -2736,6 +2767,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		block := ""
 		if summary != "" {
 			detail := append(anyStrings(ev.Data["preview"]), anyStrings(ev.Data["output"])...)
+			m.findFooterLinks(strings.Join(append([]string{summary}, append(detail, anyStrings(ev.Data["stderr"])...)...), "\n"))
 			more, _ := ev.Data["more"].(float64)
 			if ev.Data["unsandboxed"] == true {
 				summary = outsideNote(true, "") + " · " + summary
@@ -2746,6 +2778,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		if comment := str(ev.Data["comment"]); comment != "" {
 			// Not in the call's block: folded calls would hide it.
 			m.history = append(m.history, commentLine(&m.opts, comment))
+		}
+		if changes := changesBlock(&m.opts, ev.Data["changes"], changedShown, flowWidth); changes != "" {
+			m.history = append(m.history, changes)
 		}
 		if callID == m.openTool {
 			m.flushNotices()
@@ -2767,6 +2802,10 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		host, _ := ev.Data["host"].(string)
 		m.turnBlocked = true
 		m.toast, m.toastUntil = "The sandbox refused a connection to "+shownText(host)+" · /permissions", time.Now().Add(8*time.Second)
+	case core.EventPathClosed:
+		path, _ := ev.Data["path"].(string)
+		m.turnBlocked = true
+		m.toast, m.toastUntil = "The sandbox closes "+shownText(path)+" to commands · /permissions", time.Now().Add(8*time.Second)
 	case "session.notice_delivered":
 		// A session this one spawned finished its turn (spawn_session).
 		m.showSessionNotice(ev)
@@ -2920,14 +2959,15 @@ func (m *model) readContext(ev *core.Event) {
 	}
 	switch ev.Type {
 	case "context.compacted":
-		m.answered = nil // the summary is a new, short prompt
+		m.noteCompacted() // the summary is a new, short prompt
 	case "context.usage":
 		m.ctxOnDemand, _ = ev.Data["mcp_on_demand"].(bool)
+		read, _ := ev.Data["cache_read_tokens"].(float64)
+		m.noteCache(int64(read))
 		m.noteAnswer(ev)
 		m.noteUsage(ev.Data)
 		// Prompt-cache accounting per request, summed for /usage (PRD-044).
 		in, _ := ev.Data["input_tokens"].(float64)
-		read, _ := ev.Data["cache_read_tokens"].(float64)
 		write, _ := ev.Data["cache_write_tokens"].(float64)
 		m.promptIn += int64(in)
 		m.promptCacheRead += int64(read)
@@ -2976,7 +3016,9 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 		return
 	}
 	output := m.answer
+	m.notify.reply = ""
 	if res != nil && res.Output != "" {
+		m.notify.reply = noticeLine(res.Output)
 		output = res.Output
 	}
 	elapsed := time.Since(m.started)
@@ -2990,6 +3032,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 		output = "task completed"
 	} else {
 		m.answers = append(m.answers, output) // for /copy
+		m.findFooterLinks(output)
 	}
 	m.sessTurns++
 	m.sessCost += m.cost
@@ -3062,7 +3105,7 @@ func (m model) View() string {
 		return m.renderTranscriptBar(m.contentWidth())
 	}
 	out, _ := m.layout()
-	out = m.linkPR(m.linkPaths(m.linkIssues(termtext.NoWrap(termtext.Filter(out)))))
+	out = m.linkFooter(m.linkPR(m.linkPaths(m.linkIssues(termtext.NoWrap(termtext.Filter(out))))))
 	if m.overlay == nil && m.sideShown() {
 		return m.beside(out)
 	}
@@ -3078,9 +3121,9 @@ func (m *model) layout() (string, []footerSpan) {
 	if m.overlay != nil {
 		width = m.screenWidth()
 		if note := m.questionBehind(); note != "" {
-			return layoutText(m.renderAgentHub(width, m.height-2)+"\n"+note, width), nil
+			return fitRows(m.renderAgentHub(width, m.height-2)+"\n"+layoutText(note, width), m.height, nil)
 		}
-		return layoutText(m.renderAgentHub(width, m.height-1), width), nil
+		return fitRows(m.renderAgentHub(width, m.height-1), m.height, nil)
 	}
 	var bottom textBuilder
 	if m.histSearch != nil {
@@ -3137,7 +3180,8 @@ func (m *model) layout() (string, []footerSpan) {
 					m.input.Placeholder = ""
 				}
 			}
-			input := &m.input // the model is View's own copy
+			input := &m.input                                // the model is View's own copy
+			input.PlaceholderStyle = m.styles.dim.lipgloss() // textinput's own is too dark
 			if text := m.shownSuggestion(); text != "" {
 				if input.Placeholder = text; input.Width > 0 {
 					input.Placeholder = fitWidth(text, input.Width)
@@ -3245,7 +3289,7 @@ func (m *model) layout() (string, []footerSpan) {
 			Monitors:   len(m.backgroundShells()) - m.stillRunning(),
 			Ultracode:  m.opts.ultracodeOn(),
 			BgFocus:    m.bgFocus,
-			Status:     m.statusRows(),
+			Status:     append(m.statusRows(), m.footerLinkRow(width)...),
 			StatusPad:  max(0, min(m.opts.StatusLine.Padding, width/2)), // any number may be in the settings
 			Vim:        m.vimIndicator(),
 			Next:       m.nextReminder(),
@@ -3287,7 +3331,7 @@ func (m *model) layout() (string, []footerSpan) {
 		bottom.WriteString(frame)
 		statusLine := frameStart + strings.Count(frame, "\n") - 1
 		if col, end := footerAgentsSpan(fs, width); col >= 0 && !m.showHelp {
-			spans = append(spans, footerSpan{Line: statusLine, Col: col, End: end, Index: -1})
+			spans = append(spans, footerSpan{Line: statusLine - len(fs.Status), Col: col, End: end, Index: -1})
 		}
 		spans = append(spans, shiftSpans(panelSpans, statusLine+1)...)
 		bottom.WriteString(panel)
@@ -3339,7 +3383,7 @@ func (m *model) notesLine(width int) string {
 		notes = append(notes, m.styles.dim.Render("draft stashed"))
 	}
 	if n := m.notice(); n != "" {
-		notes = append(notes, m.styles.dim.Render(n))
+		notes = append(notes, m.styles.dim.Render(flatRow(n)))
 	}
 	if g := m.goalIndicator(); g != "" {
 		notes = append(notes, m.styles.goal.Render(g))
@@ -3371,6 +3415,12 @@ func (m *model) layoutBottom(bottomText string, spans []footerSpan) (string, []f
 	bottomText, spans = m.wrapBottom(bottomText, spans)
 	bottomLines := strings.Count(bottomText, "\n")
 	avail := m.height - bottomLines - 1
+	if m.height > 0 && avail < 1 { // no room for the conversation
+		if m.metrics != nil {
+			m.metrics.avail = 0
+		}
+		return fitRows(bottomText, m.height, spans)
+	}
 	if m.metrics != nil {
 		m.metrics.avail = avail
 	}
@@ -3464,10 +3514,10 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	// Keep escape sequences (mouse reports) whole across reads: a split
 	// sequence would otherwise leak its tail into the composer as text.
-	background := make(chan bool, 1)
+	background, statusKnown := make(chan bool, 1), make(chan bool, 1)
 	if in, cleanup, ok := inputEscapeOptions(os.Stdin); ok {
 		if r, ok := in.(*escapeReader); ok {
-			r.background = background
+			r.background, r.status = background, statusKnown
 		}
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
@@ -3476,6 +3526,7 @@ func Run(ctx context.Context, opts Options) error {
 	m.setUp(&opts)
 	m.background = background
 	if m.tab = newTabTitle(); m.tab != nil {
+		m.tab.known = statusKnown
 		_, _ = io.WriteString(opts.Out, keepTitle)
 	}
 	m.progressBar = progressTerminal(os.Getenv) && !turnedOff(opts.screen().TerminalProgressBarEnabled)
@@ -3501,6 +3552,9 @@ func Run(ctx context.Context, opts Options) error {
 		}
 	}
 	if m.tab != nil {
+		if m.tab.protocol { // the model's copies share it
+			_, _ = io.WriteString(opts.Out, statusClear)
+		}
 		_, _ = io.WriteString(opts.Out, backTitle)
 	}
 	if fm != nil {
@@ -3514,6 +3568,7 @@ func Run(ctx context.Context, opts Options) error {
 		pauseGoalsOnExit(ctx, fm)
 	}
 	if fm != nil {
+		keepShellOnExit(ctx, fm, hungUp.Load())
 		endOnExit(ctx, fm, signalled.Load() || err != nil, hungUp.Load())
 	}
 	if fm != nil && err == nil && fm.backgrounded != nil {
@@ -3574,6 +3629,11 @@ func runPlain(ctx context.Context, opts *Options) error {
 
 	if opts.Client == nil {
 		return errs.Errorf("no API client configured")
+	}
+	if opts.PrintResult {
+		if said, ours, err := printCommand(ctx, opts, &text); ours {
+			return printSaid(opts, said, err)
+		}
 	}
 	ctx, opts.outputLost = context.WithCancelCause(ctx)
 	defer opts.outputLost(nil)
@@ -3942,6 +4002,7 @@ func (m *model) maxScroll() int {
 func (m *model) flushAnswer() {
 	if strings.TrimSpace(m.answer) != "" {
 		m.history = append(m.history, RenderAssistant(&m.opts, m.answer, flowWidth))
+		m.findFooterLinks(m.answer)
 	}
 	m.answer = ""
 }

@@ -1,0 +1,30 @@
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-467/runE/…
+
+! echo $APP_MODE $APP_LOCAL $DISABLE_TELEMETRY $HTTPS_PROXY
+  ⎿  mine project 1 http://127.0.0.1:9
+
+● Hello from the stand-in. You said:
+  http://127.0.0.1:9</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+❯ /cd /data/workspace/wt/tmp-467/runE/other
+  ⎿  Now in /data/workspace/wt/tmp-467/runE/other. The
+     settings, rules, hooks, MCP servers, instructions and
+     skills of this folder apply.
+
+! echo $APP_MODE $APP_LOCAL
+  ⎿  mine shell
+
+Thought for 0s
+
+● Hello from the stand-in. You said: -stdout>mine
+  shell</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Brewed for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

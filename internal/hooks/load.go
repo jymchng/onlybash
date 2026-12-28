@@ -45,6 +45,9 @@ type Source struct {
 	Project string `json:"project,omitempty"`
 	File    string `json:"file,omitempty"`
 	Status  Status `json:"status"`
+	// Added is the folder of --add-dir that the file is in, whose hooks are
+	// approved there.
+	Added string `json:"added,omitempty"`
 	// Hash pins the definitions and Files the scripts they name;
 	// ApprovalHash covers both.
 	Hash         string            `json:"hash,omitempty"`
@@ -109,6 +112,8 @@ type Set struct {
 	// For AddFiles: the switches, the setting sources and the http limits.
 	offUser, offProject, useUser, useProject bool
 	limit                                    func(*Source)
+	offAdmin                                 bool // the same for the administrator's
+	limitAdmin                               func(*Source)
 }
 
 // PendingCount counts the hooks waiting for a decision.
@@ -208,6 +213,7 @@ func Load(projectDir string, sources []string, flag ...*config.Settings) *Set {
 		}
 	}
 	set.limit = func(src *Source) { own.or(project).limit(src) }
+	set.offAdmin, set.limitAdmin = off, byAdmin.limit
 	return set
 }
 

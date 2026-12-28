@@ -29,7 +29,7 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 	for {
 		sentAt = e.now(cfg)
 		req.HasFallback = st.fallbackLeft()
-		resp, err = completeCapped(ctx, cfg.Provider, req, deltas)
+		resp, err = completeCapped(e.countLost(ctx, cfg, st, req.Model, "", sentAt), cfg.Provider, req, deltas)
 		if err == nil {
 			if first != nil {
 				st.notice = core.SwitchedModel(from, req.Model)
@@ -54,6 +54,9 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 				cerr := e.compactRun(ctx, st, CompactOverflow, "")
 				if berr := budgetBreach(st.meter, e.now(cfg)); berr != nil {
 					return nil, sentAt, berr
+				}
+				if errors.Is(cerr, errRefilled) {
+					return nil, sentAt, cerr
 				}
 				if again = cerr == nil; !again {
 					what = fmt.Sprintf("The conversation is too long for %s and could not be summarised (%v)", req.Model, cerr)

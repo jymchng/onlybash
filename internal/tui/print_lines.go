@@ -3,6 +3,7 @@ package tui
 import (
 	"crypto/rand"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -56,6 +57,9 @@ func resultLine(subtype, text, sessionID string, data map[string]any) map[string
 	}
 	if stop != "" {
 		line["stop_reason"] = stop
+	}
+	if call := data["deferred_tool_use"]; call != nil {
+		line["deferred_tool_use"] = call
 	}
 	usage, total, priced := map[string]map[string]any{}, 0.0, true
 	rows, ok := data["model_usage"].([]any)
@@ -130,4 +134,18 @@ func compactLine(data map[string]any) map[string]any {
 	}
 	return map[string]any{"subtype": "compact_boundary", "compact_metadata": map[string]any{
 		"trigger": trigger, "pre_tokens": data["tokens_before"], "post_tokens": data["tokens_after"]}}
+}
+
+// initLine is the first line of a stream-json run; about is what its turn has.
+func initLine(o *Options, sessionID string, about map[string]any) map[string]any {
+	line := map[string]any{"type": "system", "subtype": "init", "session_id": sessionID,
+		"cwd": o.Workspace, "model": o.Model, "permissionMode": string(o.Permission),
+		"output_style": "default", "onlybash_version": o.Version, "uuid": lineUUID()}
+	maps.Copy(line, about)
+	for _, k := range []string{"tools", "mcp_servers", "slash_commands", "agents", "skills", "plugins"} {
+		if line[k] == nil { // none, or the turn failed before it had any
+			line[k] = []any{}
+		}
+	}
+	return line
 }

@@ -121,7 +121,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		fs.StringVar(&debugFile, "debug-file", "", "write the debug log to this file (turns --debug on)")
 		given.define(fs)
 		fs.StringVar(&promptTool, "permission-prompt-tool", "", "with --print: an MCP tool (mcp__server__tool) that answers permission prompts")
-		fs.StringVar(&settingSources, "setting-sources", "", "comma-separated settings files to use for permissions: user, project, local (managed settings always apply)")
+		fs.StringVar(&settingSources, "setting-sources", "", "where settings, skills, commands, agents and workflows are read from: user, project, local, with commas (managed ones always apply)")
 		fs.StringVar(&settingsArg, "settings", "", "a settings file or JSON string for this conversation, over the settings files")
 		fs.Var(&worktree, "worktree", "work in a new git worktree (.onlybash/worktrees/NAME, branch worktree-NAME); NAME is optional; '#123' or an address takes a pull request")
 		fs.Var(&worktree, "w", "short for --worktree")
@@ -453,10 +453,11 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	if noPrompt {
 		dir, _ := os.Getwd()
-		if bare || given.safe || cf.server != "" || !hookMayBegin(dir, settingSources, pluginDirs, flagSettings) {
+		if !bare && !given.safe && cf.server == "" && hookMayBegin(dir, settingSources, pluginDirs, flagSettings) {
+			prompt = "Do what the SessionStart hook says." // the hook's message replaces it
+		} else if !resume && !latest { // else resumedCall looks
 			return fail(stderr, errs.Errorf("input must be provided either through stdin or as a prompt argument when using --print"))
 		}
-		prompt = "Do what the SessionStart hook says." // the hook's message replaces it
 	}
 
 	autonomy, err := core.ParseAutonomyMode(*mode)
@@ -765,6 +766,11 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		if selected == nil {
 			return exitOK
 		}
+		if noPrompt {
+			if prompt, err = resumedCall(entries, prompt); err != nil {
+				return fail(stderr, err)
+			}
+		}
 		sessionID, *agent = selected.ID, selected.AgentID
 		// -c / --resume on a background session attaches to it, exactly as
 		// `onlybash attach` does: ctrl+z (or ctrl+c twice) detaches and the
@@ -813,7 +819,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		if bare || given.safe { // only the managed settings and --settings
 			run.sources = []string{"none"}
 		}
-		run.metadata = tui.TaskMetadata(&tui.Options{Workspace: ws, Agents: agents, SettingSources: settingSources, Settings: flagTask, Bare: bare, SafeMode: given.safe, PluginDirs: pluginDirs})
+		run.metadata = tui.TaskMetadata(&tui.Options{Workspace: ws, Agents: agents, SettingSources: settingSources, Settings: flagTask, Bare: bare, SafeMode: given.safe, PluginDirs: pluginDirs, AddDirs: addDirs})
 		def, notes, err := run.resolve(ctx)
 		if err != nil {
 			return fail(stderr, err)

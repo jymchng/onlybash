@@ -1,0 +1,40 @@
+
+● odd - find (MCP)(id: 7, title: "x")
+  ⎿  got {"id": 7, "title": "x"}
+Thought for 0s, used 1 tool
+
+● Done.
+
+✻ Pondered for 0s · 240 tokens
+
+❯ call: mcp__odd__tags {"names":["a"]}
+
+● odd - tags (MCP)(names: ["a"])
+  ⎿  got {"names": ["a"]}
+Thought for 0s, used 1 tool
+
+● Done.
+
+✻ Noodled for 0s · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  odd
+  MCP server
+
+  Status:        ✔ connected
+  Scope:         user
+  Command:       python3 -I odd.py
+  Server:        odd 1
+  Protocol:      MCP 2025-11-25
+  Capabilities:  5 tools · 1 tool problem
+
+  Tool broken: not offered to models of the Anthropic API
+  and the OpenAI API: its input schema is of the type
+  "string", not object
+
+  ❯ View tools
+    Reconnect
+    Disable
+    Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+

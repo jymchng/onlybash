@@ -163,11 +163,12 @@ first):
 
 | Directory | Scope |
 | --- | --- |
+| `.onlybash/skills/<name>/SKILL.md` and `.claude/skills/<name>/SKILL.md` in the folder of the [managed settings](configuration.md#settings-files), `/etc/onlybash` on Linux | [the administrator](#from-the-administrator), everybody on the machine |
 | `~/.onlybash/skills/<name>/SKILL.md` | you, every project |
 | `~/.claude/skills/<name>/SKILL.md` | you, shared with Claude Code |
 | `<folder>/.onlybash/skills/<name>/SKILL.md` | the project (commit it) |
 | `<folder>/.claude/skills/<name>/SKILL.md` | the project, shared with Claude Code |
-| the same four with `commands/<name>.md` | commands: a skill of the same name wins |
+| the same with `commands/<name>.md` | commands: a skill of the same name wins |
 
 `<folder>` is the folder you start in and, in a git repository, every folder
 above it up to the top of the repository; the nearest wins. Folders further
@@ -181,6 +182,37 @@ A file that cannot be used hides no other: `/skills` and `onlybash skills` name
 it and say why. That is a header that does not end, an empty file, a name with
 other characters than letters, digits, `.`, `_` and `-`, or a link that leads out of the project to a file
 without a `description`.
+
+#### From the administrator
+
+Skills, commands and agents in `.claude` or `.onlybash` beside the managed settings, such as
+`/etc/onlybash/.claude/skills/deploy/SKILL.md` and `/etc/onlybash/.claude/agents/reviewer.md`, go before all others
+of their name, and `/skills` and `@` mark them `managed`. Their hooks and MCP servers need no approval, and
+`disableSkillShellExecution` does not count for their commands. `disableAllHooks` in the managed settings switches
+their hooks off; your own does not. `--setting-sources` does not leave them out; `--bare` and `--safe-mode` do.
+
+For that a file must be the administrator's: the file and each folder up to the one of the managed settings
+belong to root, and neither their group nor others can write to them. On Windows the owner is SYSTEM, the
+Administrators or TrustedInstaller. A link must stay in that folder. A file for which this is not so
+does not count, and `onlybash config check` says why.
+
+#### Skills of added folders
+
+A folder that you name with `--add-dir` or `/add-dir` brings its skills and commands, and
+its [agents](agents.md#where-files-are-read), from the next turn on. They come after your
+own and the project's. The `/` menu says `(from cli)`, `/skills` shows the file.
+
+- When the name of a skill is taken, it has the folder's name before it: with
+  `--add-dir ../cli`, `/cli:verify` runs next to your project's `/verify`. When two added folders have
+  one name, the folder above comes first: `/b/cli:verify`. A command whose name is taken is
+  left out. `verify` in `skillOverrides` counts for both.
+- Trust in your project does not cover the folder. Commands in its skills, its `hooks` and the
+  MCP servers in its agent files wait for your yes there: `onlybash trust ../cli`, and
+  `onlybash hooks approve` as the notice says. A folder that is not in a git repository cannot get it.
+- Each turn reads the files again, so changes count during the conversation. Its settings, hooks files,
+  `.mcp.json` and instruction files do not count.
+- `permissions.additionalDirectories` of a settings file brings no skills: a repository could name any folder there.
+- None of them with `--bare`, `--safe-mode`, or `--setting-sources` without `project`.
 
 #### Skills of folders below
 
@@ -615,6 +647,16 @@ Servers are configured in Claude Code's format:
 * `"timeout"` is the longest a call to this server may take, in milliseconds
   (see [How long a server may take](#how-long-a-server-may-take)).
 
+<a id="a-server-that-starts-slowly"></a>
+**A server that starts slowly** does not hold up the conversation. A prompt in the terminal
+waits until the servers have had 5 seconds (`MCP_CONNECT_TIMEOUT_MS`, in milliseconds) and then
+goes on without the late ones. They begin to start with the terminal, so it seldom waits at
+all. Late servers go on starting (`◌ starting…` in `/mcp`), the model is told so, and their
+tools join the turn, or the next one, as soon as they are there. A server that was once so late is not waited
+for again until it has been there. `-p` and `onlybash run`, where nobody waits and the first
+answer may be the last, wait as long as `MCP_TIMEOUT` allows, but also not a second time for a
+server that let that time pass.
+
 <a id="logins-that-read-as-empty"></a>
 **Logins that read as empty.** A repository's `.mcp.json` must not be able to send your
 logins to a server that it names. In `url` and `headers` these are therefore empty, set or not,
@@ -712,6 +754,16 @@ background: the agent works on and gets the result as a notification.
   comes later, from the background, is declined, and the agent is told.
 * Pictures of such a result are kept as files, and the agent opens those it needs.
 
+**Tools that only read.** A server can say so in a tool's `annotations`. Calls of tools with `"readOnlyHint": true` that stand next to each
+other in one answer run at the same time, at most `ONLYBASH_TOOL_CONCURRENCY` (default 8), and the agent gets the results in the order of
+the calls. A call without the hint waits for those before it and runs alone. The hint is the server's word, so it permits nothing: your
+rules, the permission mode, hooks and questions count as before, and a call that you, auto mode's judge or a hook looks at runs alone, too.
+An allow rule such as `mcp__db__query` lets them overlap.
+
+**When the connection breaks during a call.** A call of a tool with `readOnlyHint` or `"idempotentHint": true` (twice does the same as once)
+is made once more over a new connection; so is one that never left, as when the server had ended before. For any other call the agent hears that it
+may have been done, so that it looks first. Answers of the server that say no, and calls that take too long, are not repeated.
+
 **Tools that ask every time.** A server can mark a tool with `"_meta": {"anthropic/requiresUserInteraction": true}`
 in its list of tools. Then you are asked about each call, in every permission mode, bypass too:
 
@@ -719,17 +771,21 @@ in its list of tools. Then you are asked about each call, in every permission mo
 * Where nobody can be asked the call is refused: with `-p`, in don't ask mode, in the background, with
   `denyInsteadOfPrompting`. A `--permission-prompt-tool` cannot allow it.
 
-**Tools that a provider would refuse.** The Anthropic API refuses a whole request for one tool that it does not
-take. So one odd tool does not stop the others, when tools are [sent whole](#on-demand-tools) to it:
+**Tools that a provider would refuse.** The Anthropic API and the OpenAI API refuse a whole request for one tool that
+they do not take. So one odd tool does not stop the others, when tools are [sent whole](#on-demand-tools):
 
 * An input schema with `anyOf`, `oneOf` or `allOf` at its root is sent as one object with the properties of all
   branches. Required is what every branch requires; with `allOf`, what any of them does. A sentence before the
   tool's description says which parameters belong together. The server gets what the model wrote and checks it itself.
 * A tool is left out if its schema is not valid JSON Schema (draft 2020-12, unless `$schema` names another), is not
-  of an object, or has a property name with other characters than `A-Z a-z 0-9 _ . -` or of more than 64.
+  of an object. The Anthropic API also does not get one that has a property name with other characters than
+  `A-Z a-z 0-9 _ . -` or of more than 64.
+* The OpenAI protocol (`openai`, `chatgpt` and every compatible provider) also gets `properties` where the schema
+  has none, and `items` for a list that does not say what is in it. A list with one schema for each place gets any
+  of them. `enum` and `not` at the root become a sentence before the description. A provider on this computer
+  (`http://localhost`, `127.0.0.1`) gets a tool that would be left out as the server wrote it.
 * `/mcp`, `onlybash mcp list` and `mcp get` name each such tool and the reason.
 * Tools that are loaded on demand, the usual way, are not concerned: they work with the server's own schema.
-  Other providers get the server's schema too.
 
 A tool without a name, or whose entry in the server's list cannot be read, is left out everywhere and named in the
 same places. A long name is shortened to 64 characters, so none is too long for a provider.
@@ -1003,7 +1059,8 @@ scope if one of them objects.
 
 Remote servers that need a user's consent (GitHub's hosted MCP, Linear, Sentry,
 …) authenticate with OAuth 2.1 + PKCE. Set `"auth": "oauth"` on the entry
-instead of a static `Authorization` header:
+instead of a static `Authorization` header. An `"oauth"` object does it too, unless the
+entry has an `Authorization` header or a `headersHelper`:
 
 ```json
 {"mcpServers": {
@@ -1023,10 +1080,32 @@ refreshes on its own but cannot open a browser, so a fresh sign-in runs in your
 terminal or the TUI. Tokens are never logged, printed by `onlybash mcp get`, or
 shown by `/mcp`.
 
-Optional fields under `auth`-adjacent `"oauth"`: `"clientId"` (skip
-registration), `"scopes": "read write"` (a list works too), and `"authorizeUrl"`,
-`"tokenUrl"`, `"registrationUrl"` to override discovery for a server whose
-metadata is missing.
+Optional fields under `auth`-adjacent `"oauth"`:
+
+| Field | For |
+| --- | --- |
+| `"clientId"` | a client that you registered with the server; OnlyBash then registers none |
+| `"callbackPort"` | the port of `http://localhost:PORT/callback`, where the browser brings the answer. Without it any free port is taken. If another program has the port, the sign-in ends with an error that names it |
+| `"scopes"` | what to ask for: `"read write"`, or a list |
+| `"authServerMetadataUrl"` | the `https` address of the authorization server's metadata, in place of looking for it; its scopes are asked for unless you set some |
+| `"authorizeUrl"`, `"tokenUrl"`, `"registrationUrl"` | single addresses, for a server whose metadata is missing |
+
+<a id="a-client-of-your-own"></a>
+**A client of your own.** Some servers take only a client that you registered with them, often
+with `http://localhost:8080/callback` as its address and with a secret:
+
+```sh
+onlybash mcp add --transport http --client-id YOUR-ID --client-secret --callback-port 8080 my-server https://mcp.example.com/mcp
+onlybash mcp add-json my-server '{"type":"http","url":"https://mcp.example.com/mcp","oauth":{"clientId":"YOUR-ID","callbackPort":8080}}' --client-secret
+```
+
+* `--client-secret` takes no value: it asks for the secret without showing it, or takes it from `MCP_CLIENT_SECRET`.
+  `MCP_OAUTH_CALLBACK_PORT` stands in for `--callback-port` when there is a `--client-id`.
+* The secret is kept with the tokens in `mcp-auth.json`, never in the settings. `mcp get` says only that there is one.
+* It is sent to the server's token address only, over `https` or to this machine, and no redirect is followed. It belongs
+  to the server's address, the client's id and the addresses in `"oauth"`: when one of them changes, or a project has a server of
+  the same name elsewhere, it is not used.
+* `onlybash mcp remove` and signing out delete it. To set another, remove the server and add it again.
 
 **During a call.** When a server refuses a call because the sign-in has ended, the
 conversation in your terminal asks you: it names the server and its address. Only after

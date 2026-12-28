@@ -37,6 +37,11 @@ func (r *PermissionRules) add(rule string) {
 }
 
 func (r *PermissionRules) allows() []string {
+	return append(r.ownAllows(), r.byHooks.list("allow")...)
+}
+
+// ownAllows are allows without those that a hook made.
+func (r *PermissionRules) ownAllows() []string {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return append(slices.Clone(r.Allow), r.saved...)
@@ -76,7 +81,7 @@ func projectRule(cfg *Config, class permClass, tool, detail string, decided func
 	if rule == "" || len([]rune(rule)) > maxSavedRule || visibleCommand(rule) != rule {
 		return ""
 	}
-	with := &PermissionRules{Allow: []string{rule}, Ask: cfg.Rules.Ask, Deny: cfg.Rules.denies()}
+	with := &PermissionRules{Allow: []string{rule}, Ask: cfg.Rules.askRules(), Deny: cfg.Rules.denies()}
 	if d, _ := with.decide(tool, detail, cfg.Workspace); decided(d) != ruleAllow {
 		return ""
 	}

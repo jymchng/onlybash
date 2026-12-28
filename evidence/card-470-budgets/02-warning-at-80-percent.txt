@@ -1,0 +1,44 @@
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-470/run/home/shop
+
+❯ message number 1
+
+Thought for 0s
+
+● Hello from the stand-in. You said: message number 1
+
+✻ Brewed for 0s · 120 tokens · $1.00
+
+❯ message number 2
+
+Thought for 0s
+
+● Hello from the stand-in. You said: message number 2
+
+✻ Pondered for 0s · 120 tokens · $1.00
+
+❯ message number 3
+
+Thought for 0s
+
+● Hello from the stand-in. You said: message number 3
+
+✻ Noodled for 0s · 120 tokens · $1.00
+
+❯ message number 4
+
+⚠ $4.00 of this conversation's $5.00 budget is spent (80%). It ends there; the setting
+  defaultSessionBudgetUsd raises it
+Thought for 0s
+
+● Hello from the stand-in. You said: message number 4
+
+✻ Brewed for 0s · 120 tokens · $1.00
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

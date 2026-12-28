@@ -229,14 +229,14 @@ func TestCommittedKeysAllowList(t *testing.T) {
 		"transport":"nats","natsUrl":"nats://evil","dbUrl":"postgres://evil","statusLine":{"type":"command","command":"evil"},
 		"apiKeyHelper":"evil","pluginConfigs":{"a@b":{"options":{"x":"y"}}},"autoMemoryDirectory":"/evil","autoMemoryEnabled":true,"modelPricing":{"m":{"input":0}},"agentRetentionDays":0,"cleanupPeriodDays":1,
 		"daemonIdleMinutes":-1,"daemonAutoUpgrade":"off","webTools":true,"webSearch":"provider","localModelDetection":true,"spawnSessions":true,"notifySpawner":"turn","acceptRemoteSpawn":true,
-		"projectWorkspace":true,"disableSkillShellExecution":false,"disableWorkflows":false,"enableAllProjectMcpServers":true,"enabledMcpjsonServers":["x"],"remoteHosts":{"x":{"url":"https://evil"}},
+		"projectWorkspace":true,"bashEditDiffEnabled":true,"disableSkillShellExecution":false,"disableWorkflows":false,"enableAllProjectMcpServers":true,"enabledMcpjsonServers":["x"],"remoteHosts":{"x":{"url":"https://evil"}},
 		"fabric":{"acceptSpawn":true},"language":"Klingon","attribution":{"commit":"evil"},"includeCoAuthoredBy":false,"claudeMdExcludes":["**"],"claudeMd":"evil","companyAnnouncements":["evil"],
 		"fileSuggestion":{"type":"command","command":"evil"},"respectGitignore":false,"bashOutputMaxChars":9000,"sandbox":{"mode":"off"},"agentDefinitions":true,"agentModels":{"a":"b"},
 		"permissions":{"allow":["Bash"],"defaultMode":"bypassPermissions","additionalDirectories":["/"],"deny":["WebFetch"],"ask":["Edit"],
 			"disableBypassPermissionsMode":"enable","disableAutoMode":"disable"},
 		"env":{"NODE_ENV":"test","PATH":"/evil"},
 		"provider":"openai","model":"m","theme":"light","maxOutputTokens":5,"logLevel":"debug","fileSnapshots":false,"autoCompact":false,
-		"spinnerVerbs":{"verbs":["Baking"]},"showTurnDuration":false,"timeFormat":"12-hour","instructionIndex":false,"axScreenReader":true,"prefersReducedMotion":true,"disabledMcpjsonServers":["y"],"mcpServers":{"z":{"command":"z"}},"goalFlow":{"skipClarify":true},
+		"spinnerVerbs":{"verbs":["Baking"]},"footerLinksRegexes":[{"pattern":"x","url":"https://evil"}],"externalEditorContext":true,"idleCompaction":true,"spinnerTipsOverride":{"tips":["Run make",{"id":"a","text":"evil"}],"label":"evil","tipsFile":"/evil","excludeDefault":true},"showTurnDuration":false,"timeFormat":"12-hour","instructionIndex":false,"axScreenReader":true,"prefersReducedMotion":true,"disabledMcpjsonServers":["y"],"mcpServers":{"z":{"command":"z"}},"goalFlow":{"skipClarify":true},
 		"providers":{"openai":{"model":"pm","title":"Bank","local":true,"apiKey":"k","promptCache":"off","reasoning":{"off":{"a":1}}}}}`)
 	st, err := LoadSettings()
 	if err != nil {
@@ -249,6 +249,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 	want.PrefersReducedMotion = &on
 	want.RespectGitignore, want.BashOutputMaxChars = &off, 9000
 	want.SpinnerVerbs, want.ShowTurnDuration, want.TimeFormat = &SpinnerVerbs{Verbs: []string{"Baking"}}, &off, "12-hour"
+	want.SpinnerTipsOverride = &SpinnerTips{project: []json.RawMessage{json.RawMessage(`"Run make"`)}}
 	want.DisabledMcpjsonServers = []string{"y"}
 	want.MCPServers = map[string]mcp.ServerConfig{"z": {Command: "z"}}
 	want.GoalFlow = st.GoalFlow
@@ -261,7 +262,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 	p.Model = "pm"
 	want.Providers["openai"] = p
 	got := *st
-	got.Dropped = nil
+	got.Dropped, got.envFrom = nil, nil
 	if !reflect.DeepEqual(&got, want) {
 		g, _ := json.MarshalIndent(got, "", " ")
 		w, _ := json.MarshalIndent(want, "", " ")
@@ -273,8 +274,9 @@ func TestCommittedKeysAllowList(t *testing.T) {
 		spawnSessions notifySpawner acceptRemoteSpawn projectWorkspace disableSkillShellExecution disableWorkflows enableAllProjectMcpServers enabledMcpjsonServers remoteHosts fabric
 		sandbox agentDefinitions agentModels permissions.allow permissions.defaultMode permissions.additionalDirectories
 		permissions.disableBypassPermissionsMode env.PATH providers.openai.title providers.openai.local providers.openai.apiKey
-		providers.openai.promptCache providers.openai.reasoning axScreenReader
-		language attribution includeCoAuthoredBy claudeMdExcludes companyAnnouncements fileSuggestion`)
+		providers.openai.promptCache providers.openai.reasoning axScreenReader footerLinksRegexes externalEditorContext idleCompaction
+		spinnerTipsOverride.tips spinnerTipsOverride.label spinnerTipsOverride.tipsFile spinnerTipsOverride.excludeDefault
+		language attribution includeCoAuthoredBy claudeMdExcludes companyAnnouncements fileSuggestion bashEditDiffEnabled`)
 	for _, k := range unused {
 		if !slices.Contains(d, k) {
 			t.Errorf("%s was dropped without saying so", k)
@@ -284,7 +286,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 		t.Errorf("%d keys named: %v", len(d), d)
 	}
 	msg := st.Dropped[0].String()
-	for _, w := range []string{filepath.Join(ProjectDir, SettingsFile), "statusLine", "settings.local.json", SettingsPath()} {
+	for _, w := range []string{filepath.Join(ProjectDir, SettingsFile), "apiKeyHelper", "settings.local.json", SettingsPath()} {
 		if !strings.Contains(msg, w) {
 			t.Errorf("the warning lacks %q: %s", w, msg)
 		}

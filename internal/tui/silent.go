@@ -38,7 +38,11 @@ func (r *retryWait) silentLine(now time.Time) string {
 	case r.silent.other:
 		what, after = "will ask another model in ", "asking another model"
 	}
-	if left := r.until.Sub(now).Round(time.Second); left > 0 {
+	left := r.until.Sub(now).Round(time.Second)
+	if left > 24*time.Hour { // API_TIMEOUT_MS=0
+		return "Waiting for the provider"
+	}
+	if left > 0 {
 		after = what + shortDuration(left)
 	}
 	return "Waiting for the provider · " + after

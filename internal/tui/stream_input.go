@@ -5,11 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // runStreamInput is --input-format stream-json: every stdin line is a user
@@ -69,7 +71,23 @@ func runStreamInput(ctx context.Context, opts *Options, in io.Reader) error {
 		if text == "" {
 			continue
 		}
+		if said, ours, err := printCommand(ctx, opts, &text); ours {
+			if err = printSaid(opts, said, err); errors.Is(err, ErrPrintFailed) {
+				failed = true
+			} else if err != nil {
+				return err
+			}
+			continue
+		}
 		execution := opts.turnExecution()
+		if opts.MaxCost > 0 { // for all messages together, as in Claude Code
+			left := opts.MaxCost - opts.spentUSD
+			if left <= 0 {
+				fmt.Fprintf(errOut(opts), "onlybash: %s of the %s of --max-budget-usd is spent: this message and those after it were not sent. To go on, start again with --resume %s and another budget.\n", Dollars(opts.spentUSD), runtime.LimitText(opts.MaxCost), opts.SessionID)
+				return ErrPrintFailed
+			}
+			execution.MaxBudgetUSD = min(execution.MaxBudgetUSD, left)
+		}
 		md := startMetadata(taskMetadata(opts), opts.SessionStart)
 		opts.SessionStart = ""
 		// The daemon would delete the session after this message; it goes

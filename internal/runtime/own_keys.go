@@ -369,7 +369,7 @@ func (e *EngineImpl) permitKeys(ctx context.Context, cfg *Config, class permClas
 	if mode == core.PermDontAsk {
 		return no("don't ask mode never asks")
 	}
-	if r, done := e.permissionHook(ctx, cfg, true); done && r != nil {
+	if r, done := e.permissionHook(ctx, cfg, true, ""); done && r != nil {
 		return r
 	}
 	if name := promptToolName(cfg); name != "" && mode != core.PermAuto {

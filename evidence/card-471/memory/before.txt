@@ -1,0 +1,17 @@
+new                    daemon    idle: 0s of processor time in 15s
+new                    client    idle: 70ms of processor time in 15s
+new                    daemon    heap     1.1 MB  rss   28.0 MB  peak   28.0 MB  allocated      2.5 MB  goroutines 19
+new                    client    heap     1.2 MB  rss   31.8 MB  peak   31.8 MB  allocated      6.5 MB  goroutines 21
+50 turns               daemon    heap    10.9 MB  rss   61.1 MB  peak   69.8 MB  allocated    670.8 MB  goroutines 23
+50 turns               client    heap     2.0 MB  rss   35.8 MB  peak   35.8 MB  allocated    146.5 MB  goroutines 173
+100 turns              daemon    heap    20.7 MB  rss   76.9 MB  peak  105.9 MB  allocated   1830.1 MB  goroutines 23
+100 turns              client    heap     2.6 MB  rss   38.2 MB  peak   38.2 MB  allocated    295.9 MB  goroutines 324
+200 turns              daemon    heap    39.4 MB  rss  185.7 MB  peak  187.7 MB  allocated   5761.2 MB  goroutines 23
+200 turns              client    heap     3.6 MB  rss   41.0 MB  peak   41.0 MB  allocated    642.0 MB  goroutines 339
+after the turns        daemon    idle: 130ms of processor time in 15s
+after the turns        client    idle: 120ms of processor time in 15s
+all sessions           daemon    heap    58.7 MB  rss  153.7 MB  peak  187.7 MB  allocated   7365.7 MB  goroutines 113
+all sessions           client-1  heap     1.4 MB  rss   33.3 MB  peak   33.3 MB  allocated     79.3 MB  goroutines 19
+all sessions           client-19 heap     1.4 MB  rss   32.6 MB  peak   33.0 MB  allocated     16.9 MB  goroutines 38
+all sessions           daemon    idle: 60ms of processor time in 15s
+model requests 658, most memory in all processes 807 MB

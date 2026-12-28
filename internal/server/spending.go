@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -29,7 +30,7 @@ type ledger struct {
 	writing sync.Mutex // held by flush, so that a second one waits
 
 	mu   sync.Mutex
-	rows []core.Spending // one for each day, project and model: a few
+	rows []core.Spending // one for each day, project, model and conversation: a few
 	// others is what each conversation cost besides its own turns' replies,
 	// since its last turn ended.
 	others map[string][]core.Spending
@@ -48,12 +49,13 @@ func (l *ledger) add(s core.Spending) {
 	l.rows = addSpending(l.rows, s)
 }
 
-// addSpending adds s to the row of its day, project and model.
+// addSpending adds s to the row of its day, project, model, provider and
+// conversation.
 //
 //go:noinline
 func addSpending(rows []core.Spending, s core.Spending) []core.Spending {
 	for i := range rows {
-		if r := &rows[i]; r.Model == s.Model && r.Project == s.Project && r.Day == s.Day {
+		if r := &rows[i]; r.Model == s.Model && r.Provider == s.Provider && r.Project == s.Project && r.Day == s.Day && r.Session == s.Session {
 			r.Add(s)
 			return rows
 		}
@@ -145,23 +147,28 @@ func (s *Server) withModelUsage(task *core.Task, tally *runTally, window func(mo
 	}
 }
 
+// spendingProject is the project under which spending in dir is counted.
+func (s *Server) spendingProject(dir string) string {
+	if s.ext != nil && s.ext.localProjects {
+		return config.ProjectKey(dir)
+	}
+	return dir
+}
+
 // spentBy adds each reply of a run, or of a call made for its conversation,
-// to what its project spent (PRD-078). Subagents are runs of their own, so
+// to what its project and the conversation session spent (PRD-078). Subagents are runs of their own, so
 // they are counted there and nowhere else; a run that leaves nothing behind is
-// not counted. tally, when set, gets each reply too, and so does the
+// not counted. provider is whose models answer. tally, when set, gets each reply too, and so does the
 // conversation of, unless that is "".
-func (s *Server) spentBy(task *core.Task, tally *runTally, of string) func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
+func (s *Server) spentBy(task *core.Task, tally *runTally, provider, session, of string) func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
 	counted := task == nil || task.Metadata[NoSpendingKey] != "true"
 	project := ""
 	if counted {
-		project = settingsDir(task) // a subagent's worktree has its parent's
-		if s.ext != nil && s.ext.localProjects {
-			project = config.ProjectKey(project)
-		}
+		project = s.spendingProject(settingsDir(task)) // a subagent's worktree has its parent's
 	}
 	return func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
 		sp := core.Spending{
-			Day: sentAt.Local().Format(time.DateOnly), Project: project, Model: modelID, CostUSD: usd,
+			Day: sentAt.Local().Format(time.DateOnly), Project: project, Model: modelID, Provider: provider, Session: session, CostUSD: usd,
 			InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, CacheReadTokens: u.CacheRead, CacheWriteTokens: u.CacheWrite,
 		}
 		if !priced {
@@ -195,7 +202,7 @@ func (s *Server) sessionBudget(ctx context.Context, task *core.Task, agent *core
 	if err != nil {
 		return nil, err
 	}
-	return &runtime.SessionBudget{LimitUSD: limit,
+	return &runtime.SessionBudget{LimitUSD: limit, Told: func() bool { return s.warned(ctx, tasks, limit) },
 		Earlier: func() float64 { return spentIn(tasks, task.ID) + s.ledger.other(sessionID, false) },
 		Total: func() float64 {
 			now, err := s.Store.ListTasks(context.WithoutCancel(ctx), store.TaskFilter{SessionID: sessionID, Roots: true})
@@ -204,6 +211,24 @@ func (s *Server) sessionBudget(ctx context.Context, task *core.Task, agent *core
 			}
 			return spentIn(now, "") + s.ledger.other(sessionID, false)
 		}}, nil
+}
+
+// warned reports whether one of the turns has warned that limit is near.
+func (s *Server) warned(ctx context.Context, tasks []*core.Task, limit float64) bool {
+	for _, t := range slices.Backward(tasks) {
+		s.executor.flushEvents(t.ID)
+		evs, err := s.Store.ListEvents(ctx, t.ID, 0, 0)
+		if err != nil {
+			slog.Warn("look for an earlier budget warning", "task_id", t.ID, "err", err)
+			return false // twice rather than never
+		}
+		for _, ev := range evs {
+			if ev.Type == "budget.warning" && ev.Data["max_cost"] == limit {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // spentIn is what the turns cost, without the one named.

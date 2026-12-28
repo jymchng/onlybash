@@ -44,6 +44,7 @@ type Executor struct {
 	srv      *Server
 	// events batches event persistence (PRD-030); one writer per server.
 	events *eventWriter
+	parts  *answerParts // nil but in a daemon
 
 	// stateMu guards the State of the tasks that run: only the run changes
 	// it, but what works beside it reports events with it.
@@ -521,14 +522,15 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	var about map[string]any
 	var live []*mcp.Live
 	var connected []runtime.MCPServer
-	var again func(context.Context) ([]runtime.ExternalTool, []*mcp.Live)
+	var again func(context.Context) runtime.MCPNow
+	var arrived func() bool
 	var skillsAgain func(context.Context) []skills.Skill
 	bare, custom := task.Metadata["bare"] == "true", customized(task)
 	if s.ext != nil {
 		md := task.Metadata
 		if bare {
 			// --bare: only --mcp-config servers, and no skills.
-			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true", flagKey: task.Metadata[flagKey]}
+			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true", flagKey: task.Metadata[flagKey], InteractiveKey: task.Metadata[InteractiveKey]}
 		}
 		if task.Metadata[safeModeKey] == "true" {
 			md = map[string]string{"strict_mcp_config": "true"}
@@ -537,7 +539,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		if task.Metadata[agentServersKey] != "" {
 			defer s.ext.mcp.Leave(task.ID)
 		}
-		runSkills, runTools, servers = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
+		runSkills, runTools, servers, arrived = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
 		if !custom {
 			runSkills = nil
 		}
@@ -550,13 +552,13 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		live, connected = liveServers(servers), connections(servers)
 		if custom && task.Metadata[core.MetaReminder] == "" {
 			skillsAgain = func(ctx context.Context) []skills.Skill {
-				found, _, _ := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
+				found, _, _, _ := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
 				return found
 			}
 		}
-		again = func(ctx context.Context) ([]runtime.ExternalTool, []*mcp.Live) {
-			_, tools, servers := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
-			return tools, liveServers(servers)
+		again = func(ctx context.Context) runtime.MCPNow {
+			_, tools, servers, arrived := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
+			return runtime.MCPNow{Tools: tools, Live: liveServers(servers), Servers: connections(servers), Arrived: arrived}
 		}
 		if task.Metadata[core.MetaDescribe] == "true" {
 			about = s.ext.about(ctx, task.Metadata, servers)
@@ -564,7 +566,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	var nested *skillsBelow
 	if s.ext != nil && custom && task.Metadata[core.MetaReminder] == "" && session != nil {
-		nested = s.ext.skillsBelow(s.ext.projectDir(task.Metadata[ProjectDirKey]), runSkills, taskFlag(task), session.SkillFolders)
+		nested = s.ext.skillsBelow(s.ext.projectDir(task.Metadata[ProjectDirKey]), task.Metadata[sourcesKey], runSkills, taskFlag(task), session.SkillFolders)
 		if nested != nil {
 			runSkills = append(runSkills, nested.all...)
 		}
@@ -596,7 +598,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)
-	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task), e.hostRefused(ctx, task, session))
+	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task), e.asksPerson(ctx, task, session))
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -627,14 +629,21 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	of := ""
 	var budget *runtime.SessionBudget
-	team := false // it spends from the budget of the lead's conversation
+	team := false // it spends from the budget of the conversation above it
 	if depth > 0 {
 		of = conversation // a subagent's cost counts there
 		team = task.Metadata[teammateKey] != ""
 	} else if s.teams.of(session.ID) != nil { // the person wrote to a teammate
 		of, team = conversation, true
+	} else if len(below) > 0 { // a subagent that goes on
+		of, team = conversation, true
+	}
+	var within *runtime.BudgetMeter
+	if depth > 0 && runtime.SpentInScript(ctx) == nil { // a workflow counts its agents itself
+		within = runtime.BudgetOf(ctx)
 	}
 	switch {
+	case within != nil: // it spends from the budget of the turn that started it
 	case team:
 		budget = s.teamBudget(ctx, conversation, tally, on.SessionBudgetUSD)
 	case depth == 0 || forked != nil: // other subagents have none (childExecution)
@@ -645,7 +654,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 		return
 	}
-	spent := s.spentBy(task, tally, of)
+	spent := s.spentBy(task, tally, agent.Provider, conversation, of)
 	if add := runtime.SpentInScript(ctx); add != nil { // an agent of a workflow, or one of its agents
 		count := spent
 		spent = func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
@@ -665,6 +674,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		PricingFor:     s.pricesOf(ctx, agent.Provider),
 		Spent:          spent,
 		SessionBudget:  budget,
+		Within:         within,
 		Telemetry:      e.telemetry(ctx, task, conversation, depth > 0 || conversation != session.ID),
 		RepeatNotice:   config.RepeatCallNotice(flag),
 		DefaultTimeout: 120 * time.Second,
@@ -693,6 +703,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Team:              e.teamFor(conversation, session, agent),
 		Messenger:         talk,
 		StopAgent:         talk.stopAgent,
+		StopWaiting:       talk.stopWaiting,
 		Spawner:           e.spawnerFor(task, session, on),
 		ControlSocket:     s.ctl.ensure(session.ID),
 		Fork:              forked,
@@ -703,9 +714,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		SettingsProblem:   settingsWatch(task),
 		ExternalTools:     runTools,
 		HookTools:         runTools,
+		HookFields:        e.hookFields(task, session, conversation),
 		HookModel:         e.hookModel(task, agent, depth),
 		MCP:               live,
 		MCPAgain:          again,
+		MCPArrived:        arrived,
 		MCPServers:        connected,
 		MCPCommands:       s.ext.typedHere(task),
 		Checkpoints:       &checkpointAdapter{st: s.Store},
@@ -766,6 +779,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		cfg.ReviewChoices = filepath.Join(config.Home(), "review.json")
 		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
 		cfg.Writing, cfg.BashOutput = config.WritingInstructions(dir, depth > 0, flag), config.BashOutputLimit(dir, flag)
+		if cfg.BashEditDiff = config.BashEditDiff(dir, flag); config.FileSnapshotsEnabled(dir, flag) {
+			cfg.FileChanges = s.snapshots.Watch
+		}
 	}
 	if s.ext != nil && s.ext.localProjects && custom {
 		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
@@ -889,11 +905,12 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			e.recordEvent(ctx, &as, session, core.Event{Type: "storage.failed", Data: map[string]any{"reason": reason, "remedy": remedy}})
 		})()
 	}
-	snap, began := e.beginSnapshot(ctx, task, session, depth), projectWorkdir(task)
+	snap, began := e.snapshotBeside(ctx, task, session, depth, &cfg), projectWorkdir(task)
 	result, err := engine.Run(runCtx, cfg)
 	s.shells.DropInbox(session.ID, task.ID) // when the run ended before it took over
-	e.endSnapshot(ctx, task, session, snap, began)
-	inserted, deleted := snap.Lines()
+	taken := snap()
+	e.endSnapshot(ctx, task, session, taken, began)
+	inserted, deleted := taken.Lines()
 	cfg.Telemetry.Changed(inserted, deleted, cfg.Agent.Model)
 	settle()
 	e.interruptHooks(ctx, task, session, err != nil && ctx.Err() != nil)
@@ -1072,6 +1089,9 @@ func (e *Executor) recordEvent(ctx context.Context, task *core.Task, session *co
 	}
 	if ev.At.IsZero() {
 		ev.At = core.Now()
+	}
+	if e.parts != nil && session != nil {
+		e.parts.see(&ev, func() (string, error) { return e.workspace(session) })
 	}
 	// The notification is published after the write, from the writer's
 	// goroutine, with the sequence the store assigned (PRD-030). Capture what
@@ -1350,9 +1370,9 @@ func (e *Executor) reportUnenforced(ctx context.Context, task *core.Task, sessio
 // network value in force. With the settings' sandbox on, local commands are
 // confined or the run does not start; chosenIn are the folders whose /sandbox
 // counts; the permission mode, --bare and
-// --setting-sources do not change that. asked answers for hosts that the
-// settings do not name.
-func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs, chosenIn []string, flag *config.Settings, asked askHost) (sandbox.Executor, bool, error) {
+// --setting-sources do not change that. ask answers for hosts that the
+// settings do not name, and for paths that they close.
+func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs, chosenIn []string, flag *config.Settings, ask asked) (sandbox.Executor, bool, error) {
 	sb := agent.Sandbox
 	policy := sandboxPolicyFor(agent, workdir, mode)
 	policy.Network = policy.Network || e.srv.Config.SandboxNet
@@ -1380,9 +1400,12 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	if !st.On() {
 		return sandbox.NewLocal(policy), policy.Network, nil
 	}
+	if err := st.Close(ask.dir, ask.paths, flag); err != nil {
+		return nil, false, err
+	}
 	unconfined := policy
 	network := e.sandboxNetwork(agent, flag, st)
-	policy.Network, policy.Hosts = network, sandboxHosts(st, network, flag, asked)
+	policy.Network, policy.Hosts = network, sandboxHosts(st, network, flag, ask.host)
 	if policy.Hosts != nil {
 		policy.Network = false // not as a whole
 	}
@@ -1501,6 +1524,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		At:                at,
 		Memory:            s.instructionFiles(ctx, last),
 		Running:           s.shells.StillRunning(session.ID),
+		Folder:            projectWorkdir(last),
 		KeepTokens:        config.CompactKeepTokens(flag),
 		AutoCompactTokens: config.CompactAt(config.AutoCompactThreshold(flag), s.providers.contextWindow(ctx, providerName, modelName)),
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},

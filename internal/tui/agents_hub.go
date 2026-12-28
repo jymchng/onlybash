@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -978,7 +979,7 @@ func (m *model) renderAgentHub(width, height int) string {
 			// The host badge: the session runs there, not here.
 			nameText += " " + st.dim.Render("@"+h.Host)
 		}
-		return pointer + glyph + " " + nameText + "  " + st.dim.Render(brief) + strings.Repeat(" ", gap) + st.dim.Render(age) + "\n"
+		return st.hit(hitEnter, slices.Index(flat, i), i == selIdx) + pointer + glyph + " " + nameText + "  " + st.dim.Render(brief) + strings.Repeat(" ", gap) + st.dim.Render(age) + "\n"
 	}
 	groups := o.groups()
 	if len(groups) == 0 {
@@ -1069,8 +1070,9 @@ func (m *model) renderAgentHub(width, height int) string {
 		}
 		bottom.WriteString("  " + st.dim.Render(m.opts.Model+hint) + "\n")
 	}
-	top := b.String()
-	available := max(1, height-strings.Count(bottom.String(), "\n"))
+	// What wraps in a narrow window takes its rows from the list.
+	top, below := layoutText(b.String(), width), layoutText(bottom.String(), width)
+	available := max(1, height-strings.Count(below, "\n"))
 	lines := strings.Split(strings.TrimSuffix(top, "\n"), "\n")
 	if len(lines) > available && height > 0 {
 		end := available
@@ -1082,11 +1084,11 @@ func (m *model) renderAgentHub(width, height int) string {
 		}
 		top = strings.Join(lines[end-available:end], "\n") + "\n"
 	}
-	pad := height - strings.Count(top, "\n") - strings.Count(bottom.String(), "\n")
+	pad := height - strings.Count(top, "\n") - strings.Count(below, "\n")
 	if pad < 0 {
 		pad = 0
 	}
-	return top + strings.Repeat("\n", pad) + bottom.String()
+	return top + strings.Repeat("\n", pad) + below
 }
 
 // filepathBase returns the last path element ("" stays "").

@@ -211,19 +211,21 @@ func TestServerToolsChange(t *testing.T) {
 	defer ts.Close()
 	m := &mcp.Manager{}
 	defer m.Close()
-	read := func(ctx context.Context) (tools []runtime.ExternalTool, live []*mcp.Live) {
+	read := func(ctx context.Context) (now runtime.MCPNow) {
 		bound, st := m.Tools(ctx, []mcp.Entry{{Name: "s", Config: mcp.ServerConfig{URL: ts.URL}}}, "")
 		for _, b := range bound {
-			tools = append(tools, runtime.ExternalTool{Schema: model.ToolSchema{Name: b.Name, Parameters: map[string]any{"type": "object"}}, Server: "s",
+			now.Tools = append(now.Tools, runtime.ExternalTool{Schema: model.ToolSchema{Name: b.Name, Parameters: map[string]any{"type": "object"}}, Server: "s",
 				Call: func(ctx context.Context, args json.RawMessage) (string, bool, error) {
 					_, err := b.Call(ctx, args)
 					return "", false, err
 				}})
 		}
-		return tools, []*mcp.Live{st[0].Live}
+		now.Live = []*mcp.Live{st[0].Live}
+		return now
 	}
 	run := newTestRun(t, toolTurn(call("c1", "mcp__s__one", map[string]any{})), textTurn("ok", model.Usage{}))
-	run.cfg.ExternalTools, run.cfg.MCP = read(context.Background())
+	first := read(context.Background())
+	run.cfg.ExternalTools, run.cfg.MCP = first.Tools, first.Live
 	run.cfg.MCPAgain = read
 	if _, err := run.engine.Run(context.Background(), run.cfg); err != nil || !changed {
 		t.Fatal(err, changed)

@@ -47,15 +47,15 @@ var flagUses = map[string]flagUse{
 	"allowedMcpServers": flagTask, "deniedMcpServers": flagTask, "maxEffortLevel": flagTask, "modelSettings": flagTask,
 	"skillOverrides": flagTask, "availableModels": flagTask, "fallbackModel": flagTask, "disableAllHooks": flagTask,
 	"defaultSessionBudgetUsd": flagTask, "outputStyle": flagTask, "agent": flagTask, "disableBundledSkills": flagTask,
-	"language": flagTask, "attribution": flagTask, "includeCoAuthoredBy": flagTask, "claudeMdExcludes": flagTask, "bashOutputMaxChars": flagTask,
+	"language": flagTask, "attribution": flagTask, "includeCoAuthoredBy": flagTask, "claudeMdExcludes": flagTask, "bashOutputMaxChars": flagTask, "bashEditDiffEnabled": flagTask,
 	"env": flagTask, "hooks": flagTask, // see PersonalKeys
 
 	"provider": flagClient, "model": flagClient, "mode": flagClient, "effortLevel": flagClient,
 	"theme": flagClient, "statusLine": flagClient, "preferredNotifChannel": flagClient, "editorMode": flagClient, "askUserQuestionTimeout": flagClient,
 	"vimInsertModeRemaps": flagClient, "mcpServers": flagClient, "axScreenReader": flagClient, "prefersReducedMotion": flagClient,
 	"localModelDetection": flagClient, "companyAnnouncements": flagClient, "respectGitignore": flagClient, "copyFullResponse": flagClient, "copyOnSelect": flagClient, "fileSuggestion": flagClient,
-	"spinnerVerbs": flagClient, "spinnerTipsEnabled": flagClient, "showTurnDuration": flagClient,
-	"timeFormat": flagClient, "timeZone": flagClient, "terminalProgressBarEnabled": flagClient, "terminalTitleFromRename": flagClient, "emojiCompletionEnabled": flagClient, "respondToBashCommands": flagClient, "showClearContextOnPlanAccept": flagClient,
+	"spinnerVerbs": flagClient, "spinnerTipsEnabled": flagClient, "spinnerTipsOverride": flagClient, "footerLinksRegexes": flagClient, "externalEditorContext": flagClient, "idleCompaction": flagClient, "showTurnDuration": flagClient,
+	"timeFormat": flagClient, "timeZone": flagClient, "terminalProgressBarEnabled": flagClient, "terminalTitleFromRename": flagClient, "showNotificationPreviews": flagClient, "emojiCompletionEnabled": flagClient, "respondToBashCommands": flagClient, "showClearContextOnPlanAccept": flagClient,
 	"viewMode": flagClient, "verbose": flagClient, "autoScrollEnabled": flagClient, "maxProseWidth": flagClient,
 	"syntaxHighlightingDisabled": flagClient, "promptSuggestionEnabled": flagClient, "awaySummaryEnabled": flagClient, "autoContinueAtUsageLimit": flagClient,
 	"ultracode": flagClient, "workflowKeywordTriggerEnabled": flagClient,
@@ -76,7 +76,7 @@ var flagUses = map[string]flagUse{
 var ownFlag atomic.Pointer[Settings]
 
 // UseFlag makes s the --settings layer of this process.
-func UseFlag(s *Settings) { ownFlag.Store(s) }
+func UseFlag(s *Settings) { ownFlag.Store(s.underManagedEnv()) }
 
 //go:noinline
 func flagLayer(flag []*Settings) *Settings {
@@ -264,7 +264,7 @@ func ParseTaskFlag(raw string, shared bool) (*Settings, error) {
 			return nil, errs.Errorf("invalid --settings: %w", errors.Join(bad...))
 		}
 	}
-	return &s, nil
+	return s.underManagedEnv(), nil
 }
 
 // looserThan reports whether want asks for something s, the person's

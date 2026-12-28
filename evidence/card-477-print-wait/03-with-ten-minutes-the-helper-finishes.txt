@@ -1,0 +1,30 @@
+Waiting for background work to finish: Read the logs
+Hello from the stand-in. You said: ed. Its answer:
+The helper works on it.
+</task-notification>
+exit code 0
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

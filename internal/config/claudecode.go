@@ -33,7 +33,7 @@ func init() {
 	alwaysThinkingEnabled appendPlugins
 	attributionProject attributionProjectPolicy autoConnectIde autoInstallIdeExtension
 	autoUpdatesChannel availableModelsMatch
-	awsAuthRefresh awsCredentialExport bashEditDiffEnabled
+	awsAuthRefresh awsCredentialExport
 	browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled
 	crossSessionInbound
 	customHeadersHelper defaultShell defaultToAgentsView desktopMcpServersListScope
@@ -43,10 +43,10 @@ func init() {
 	disableMobileSimulatorTools disableRemoteControl disableRemotePreviewScripts disableSideloadFlags
 	disableWindowsBashCommandSplit
 	enableArtifact enableWorkflows enforceAnthropicSignIn
-	enforceAvailableModels externalEditorContext fastMode
+	enforceAvailableModels fastMode
 	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate
-	footerLinksRegexes forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
-	gatewayInternalNetworks gcpAuthRefresh idleCompaction
+	forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
+	gatewayInternalNetworks gcpAuthRefresh
 	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor
 	leftArrowOpensAgents managedMcpServers managedSourcesBehavior minimumVersion
 	modelOverrides modelPicker otelHeadersHelper parentSettingsBehavior
@@ -56,7 +56,7 @@ func init() {
 	requiredMaximumVersion
 	showThinkingSummaries skillListingBudgetFraction
 	skillListingMaxDescChars skipAutoPermissionPrompt skipDangerousModePermissionPrompt skipWebFetchPreflight
-	spellcheck spinnerTipsOverride sshConfigs sshHostAllowlist sshHostCommands
+	spellcheck sshConfigs sshHostAllowlist sshHostCommands
 	strictPluginOnlyCustomization subagentPromptCacheTtl switchModelsOnFlag
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
 	teammateMode tui

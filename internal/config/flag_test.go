@@ -21,8 +21,8 @@ var flagSamples = map[string]string{
 	"theme": `"light"`, "statusLine": `{"type":"command","command":"echo x"}`, "preferredNotifChannel": `"terminal_bell"`,
 	"askUserQuestionTimeout": `"5m"`, "editorMode": `"vim"`, "vimInsertModeRemaps": `{"jj":"<Esc>"}`, "mcpServers": `{"s":{"command":"srv"}}`,
 	"axScreenReader": `true`, "prefersReducedMotion": `true`, "localModelDetection": `false`,
-	"spinnerVerbs": `{"mode":"replace","verbs":["Thinking"]}`, "spinnerTipsEnabled": `false`, "showTurnDuration": `false`, "timeFormat": `"24-hour"`,
-	"timeZone": `"UTC"`, "terminalProgressBarEnabled": `false`, "terminalTitleFromRename": `false`, "emojiCompletionEnabled": `false`, "syntaxHighlightingDisabled": `true`, "promptSuggestionEnabled": `true`, "awaySummaryEnabled": `false`, "autoContinueAtUsageLimit": `false`,
+	"spinnerVerbs": `{"mode":"replace","verbs":["Thinking"]}`, "spinnerTipsEnabled": `false`, "spinnerTipsOverride": `{"label":"Acme","tips":["Read the wiki",{"id":"a","text":"b"}]}`, "footerLinksRegexes": `[{"type":"regex","pattern":"A-1","url":"https://x.example/"}]`, "externalEditorContext": `true`, "idleCompaction": `false`, "showTurnDuration": `false`, "timeFormat": `"24-hour"`,
+	"timeZone": `"UTC"`, "terminalProgressBarEnabled": `false`, "terminalTitleFromRename": `false`, "showNotificationPreviews": `false`, "emojiCompletionEnabled": `false`, "syntaxHighlightingDisabled": `true`, "promptSuggestionEnabled": `true`, "awaySummaryEnabled": `false`, "autoContinueAtUsageLimit": `false`,
 
 	"permissions": `{"ask":["Bash(ls)"]}`, "sandbox": `{"mode":"read-only"}`, "sandboxNetwork": `false`,
 	"autoMode": `{"allow":["$defaults","Deploys to staging."]}`,
@@ -38,7 +38,7 @@ var flagSamples = map[string]string{
 	"skillOverrides": `{"deploy":"off"}`, "availableModels": `["small-*"]`, "fallbackModel": `["small-1"]`, "disableAllHooks": `true`,
 	"defaultSessionBudgetUsd": `2.5`, "outputStyle": `"Concise"`, "agent": `"reviewer"`,
 	"language": `"Welsh"`, "attribution": `{"commit":"Made-With: x"}`, "includeCoAuthoredBy": `false`, "claudeMdExcludes": `["**/CLAUDE.md"]`, "claudeMd": `"rule"`,
-	"companyAnnouncements": `["hello"]`, "respectGitignore": `false`, "copyFullResponse": `true`, "copyOnSelect": `false`, "respondToBashCommands": `false`, "showClearContextOnPlanAccept": `true`, "viewMode": `"focus"`, "verbose": `true`, "autoScrollEnabled": `false`, "maxProseWidth": `80`, "fileSuggestion": `{"type":"command","command":"ls"}`, "bashOutputMaxChars": `9000`,
+	"companyAnnouncements": `["hello"]`, "respectGitignore": `false`, "copyFullResponse": `true`, "copyOnSelect": `false`, "respondToBashCommands": `false`, "showClearContextOnPlanAccept": `true`, "viewMode": `"focus"`, "verbose": `true`, "autoScrollEnabled": `false`, "maxProseWidth": `80`, "fileSuggestion": `{"type":"command","command":"ls"}`, "bashOutputMaxChars": `9000`, "bashEditDiffEnabled": `true`,
 
 	"server": `"http://127.0.0.1:1"`, "apiToken": `"x"`, "env": `{"A_B":"c"}`, "providers": `{"p":{"api":"openai","baseUrl":"http://127.0.0.1:1"}}`,
 	"apiAddr": `"127.0.0.1:1"`, "dataDir": `"/tmp/d"`, "executor": `"docker"`, "sandboxImage": `"img"`,
@@ -105,6 +105,7 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	"attribution":                func(dir string, f *Settings) any { return WritingInstructions(dir, false, f) },
 	"includeCoAuthoredBy":        func(dir string, f *Settings) any { return WritingInstructions(dir, false, f) },
 	"claudeMdExcludes":           func(dir string, f *Settings) any { l, _, _ := ProjectMemory(dir, f); return len(l) },
+	"bashEditDiffEnabled":        func(dir string, f *Settings) any { return BashEditDiff(dir, f) },
 	"bashOutputMaxChars":         func(dir string, f *Settings) any { return BashOutputLimit(dir, f) },
 	"maxOutputTokens":            func(_ string, f *Settings) any { return MaxOutputTokens(f) },
 	"promptCaching":              func(_ string, f *Settings) any { off, _ := PromptCachePolicy(f); return off },

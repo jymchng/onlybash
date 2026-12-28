@@ -43,16 +43,22 @@ type HookList struct {
 	Pending int `json:"pending"`
 }
 
+// Folders are those of a conversation's --plugin-dir and --add-dir, honoured
+// like its project's, and its --setting-sources.
+type Folders struct {
+	Plugins, Added []string
+	Sources        string
+}
+
 // Extensions serves the skills and MCP servers a run would get for a
 // project directory ("" = none; honoured only where the server allows it).
 type Extensions interface {
-	// pluginDirs are the --plugin-dir folders of a conversation, honoured like
-	// projectDir.
-	Skills(ctx context.Context, projectDir, session string, pluginDirs []string) SkillList
+	Skills(ctx context.Context, projectDir, session string, more Folders) SkillList
 	// MCP connects again first to the server called reconnect, or for "all"
-	// to those that are not connected.
+	// to those that are not connected. pluginDirs are the --plugin-dir folders
+	// of a conversation, honoured like projectDir.
 	MCP(ctx context.Context, projectDir, reconnect string, pluginDirs []string) MCPList
-	AgentDefinitions(ctx context.Context, projectDir string, pluginDirs []string) AgentDefinitionList
+	AgentDefinitions(ctx context.Context, projectDir string, more Folders) AgentDefinitionList
 	Hooks(ctx context.Context, projectDir string) HookList
 	// MainAgent looks an agent up for a conversation that is to run as it.
 	MainAgent(ctx context.Context, in *agentdefs.MainRequest) (*agentdefs.Main, error)
@@ -66,7 +72,7 @@ func (s *Server) mountExtensionRoutes(r chi.Router) {
 		out := SkillList{Skills: []skills.Skill{}}
 		if s.extensions != nil {
 			q := r.URL.Query()
-			out = s.extensions.Skills(r.Context(), q.Get("project_dir"), q.Get("session_id"), q["plugin_dir"])
+			out = s.extensions.Skills(r.Context(), q.Get("project_dir"), q.Get("session_id"), Folders{q["plugin_dir"], q["add_dir"], q.Get("setting_sources")})
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
@@ -74,7 +80,7 @@ func (s *Server) mountExtensionRoutes(r chi.Router) {
 		out := AgentDefinitionList{Definitions: []agentdefs.Definition{}}
 		if s.extensions != nil {
 			q := r.URL.Query()
-			out = s.extensions.AgentDefinitions(r.Context(), q.Get("project_dir"), q["plugin_dir"])
+			out = s.extensions.AgentDefinitions(r.Context(), q.Get("project_dir"), Folders{q["plugin_dir"], q["add_dir"], q.Get("setting_sources")})
 		}
 		writeJSON(w, http.StatusOK, out)
 	})

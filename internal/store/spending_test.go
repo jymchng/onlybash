@@ -23,10 +23,10 @@ func testSpending(t *testing.T, st Store) {
 		t.Fatal(err)
 	}
 	for _, s := range []core.Spending{
-		{Day: "2026-12-22", Project: "/a", Model: "m", InputTokens: 1, CostUSD: 0.5},
-		{Day: "2026-12-23", Project: "/a", Model: "m", InputTokens: 10, OutputTokens: 5, CacheReadTokens: 3, CacheWriteTokens: 2, CostUSD: 1.5},
-		{Day: "2026-12-23", Project: "/a", Model: "m", InputTokens: 10, UnpricedTokens: 10},
-		{Day: "2026-12-23", Project: "/b", Model: "m", OutputTokens: 1, CostUSD: 0.25},
+		{Day: "2026-12-22", Project: "/a", Model: "m", Session: "ses_b", InputTokens: 1, CostUSD: 0.5},
+		{Day: "2026-12-23", Project: "/a", Model: "m", Session: "ses_a", InputTokens: 10, OutputTokens: 5, CacheReadTokens: 3, CacheWriteTokens: 2, CostUSD: 1.5},
+		{Day: "2026-12-23", Project: "/a", Model: "m", Session: "ses_b", InputTokens: 10, UnpricedTokens: 10},
+		{Day: "2026-12-23", Project: "/b", Model: "m", OutputTokens: 1, CostUSD: 0.25}, // of no conversation
 	} {
 		if err := st.AddSpending(ctx, s); err != nil {
 			t.Fatal(err)
@@ -47,6 +47,64 @@ func testSpending(t *testing.T, st Store) {
 	}
 	if got, err := st.ListSpending(ctx, ""); err != nil || len(got) != 3 {
 		t.Errorf("all days: %+v %v", got, err)
+	}
+	testConversationSpending(t, st)
+	testProviderSpending(t, st)
+}
+
+// The same model at two providers is two rows; what has no provider is a third.
+func testProviderSpending(t *testing.T, st Store) {
+	t.Helper()
+	ctx := context.Background()
+	day := "2027-01-01"
+	for _, s := range []core.Spending{
+		{Day: day, Project: "/p", Model: "m", Provider: "work", InputTokens: 10, CostUSD: 0.1},
+		{Day: day, Project: "/p", Model: "m", Provider: "home", InputTokens: 20, CostUSD: 0.5},
+		{Day: day, Project: "/p", Model: "m", Provider: "home", OutputTokens: 4, UnpricedTokens: 4},
+		{Day: day, Project: "/p", Model: "m", InputTokens: 7, UnpricedTokens: 7},
+		{Day: day, Project: "/p", Model: "n", Provider: "home", CacheReadTokens: 3, CostUSD: 0.7},
+	} {
+		if err := st.AddSpending(ctx, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []core.Spending{
+		{Day: day, Project: "/p", Model: "m", InputTokens: 7, UnpricedTokens: 7},
+		{Day: day, Project: "/p", Model: "m", Provider: "home", InputTokens: 20, OutputTokens: 4, CostUSD: 0.5, UnpricedTokens: 4},
+		{Day: day, Project: "/p", Model: "m", Provider: "work", InputTokens: 10, CostUSD: 0.1},
+		{Day: day, Project: "/p", Model: "n", Provider: "home", CacheReadTokens: 3, CostUSD: 0.7},
+	}
+	got, err := st.ListSpending(ctx, day)
+	for i := range got { // PostgreSQL takes a difference for the first
+		if got[i].CostUSD < 1e-9 {
+			got[i].CostUSD = 0
+		}
+	}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("by provider: %+v %v", got, err)
+	}
+}
+
+func testConversationSpending(t *testing.T, st Store) {
+	t.Helper()
+	ctx := context.Background()
+	a := core.Spending{Session: "ses_a", Project: "/a", InputTokens: 10, OutputTokens: 5, CacheReadTokens: 3, CacheWriteTokens: 2, CostUSD: 1.5}
+	b := core.Spending{Session: "ses_b", Project: "/a", InputTokens: 11, CostUSD: 0.5, UnpricedTokens: 10}
+	today := b
+	today.InputTokens, today.CostUSD = 10, 0
+	for _, c := range []struct {
+		since, project string
+		limit          int
+		want           []core.Spending
+	}{
+		{"", "", 10, []core.Spending{a, b}},
+		{"", "", 1, []core.Spending{a}},
+		{"2026-12-23", "/a", 10, []core.Spending{a, today}},
+		{"", "/b", 10, []core.Spending{}},
+	} {
+		if got, err := st.ListConversationSpending(ctx, c.since, c.project, c.limit); err != nil || !reflect.DeepEqual(got, c.want) {
+			t.Errorf("since %q in %q: %+v %v, want %+v", c.since, c.project, got, err, c.want)
+		}
 	}
 }
 
@@ -76,6 +134,7 @@ func TestMemorySpending(t *testing.T) {
 		if got, err := m.ListSpending(context.Background(), ""); err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("read back %+v %v, want %+v", got, err, want)
 		}
+		testConversationSpending(t, m)
 	}
 	// A file that cannot be read is an error, not an empty report.
 	if err := os.Remove(file); err != nil {

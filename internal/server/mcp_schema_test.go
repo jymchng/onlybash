@@ -77,7 +77,7 @@ func TestOddToolsDoNotStopTheRequests(t *testing.T) {
 			x := newExtensions("test", true)
 			defer x.close()
 			servers, _ := json.Marshal(map[string]mcp.ServerConfig{"odd": {URL: ts.URL, ToolLoading: loading}})
-			_, bound, status := x.forRun(context.Background(), "", map[string]string{"mcp_config": string(servers), "strict_mcp_config": "true"})
+			_, bound, status, _ := x.forRun(context.Background(), "", map[string]string{"mcp_config": string(servers), "strict_mcp_config": "true"})
 			provider, err := model.NewAnthropic(model.ProviderConfig{BaseURL: api.URL, Model: "claude-test", APIKey: "k"})
 			if err != nil {
 				t.Fatal(err)

@@ -29,9 +29,9 @@ type skillsBelow struct {
 }
 
 // skillsBelow reads the skills of these folders; nil in a repository that the
-// person does not trust.
-func (x *extensions) skillsBelow(dir string, known []skills.Skill, flag *config.Settings, folders []string) *skillsBelow {
-	if dir == "" || !config.TrustedRepository(dir) {
+// person does not trust, and without the source "project".
+func (x *extensions) skillsBelow(dir, sources string, known []skills.Skill, flag *config.Settings, folders []string) *skillsBelow {
+	if dir == "" || !sourceCounts(sources, config.SourceProject) || !config.TrustedRepository(dir) {
 		return nil
 	}
 	overrides, err := config.SkillOverrides(dir, flag)
@@ -58,6 +58,9 @@ func (b *skillsBelow) read(dir string) bool {
 	name := filepath.ToSlash(rel)
 	if err != nil || strconv.Quote(name) != `"`+name+`"` { // it stands in a list for the model
 		return false
+	}
+	if slices.ContainsFunc(b.known, func(s skills.Skill) bool { return s.Added != "" && config.InFolders([]string{s.Added}, dir) }) {
+		return false // --add-dir named it, so they are there
 	}
 	found, bad := skills.Below(b.start, name, b.known, b.overrides)
 	if len(found)+len(bad) == 0 {

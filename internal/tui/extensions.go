@@ -13,10 +13,12 @@ package tui
 // per-user daemon gives runs this project's skills and servers.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -28,6 +30,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -64,6 +67,7 @@ func taskMetadata(o *Options) map[string]string {
 		// Nobody wakes a print-mode run later: it waits for its
 		// background agents before it answers.
 		md["await_background_agents"] = "true"
+		md[runtime.WaitCeilingKey] = strconv.FormatInt(printWait().Milliseconds(), 10)
 		if o.InputFormat != "stream-json" {
 			md["one_prompt"] = "true" // runtime.OnePromptKey
 		}
@@ -205,7 +209,7 @@ type mcpLoadedMsg struct {
 
 // loadSkills fetches the skills for this project.
 func (m *model) loadSkills(show bool) tea.Cmd {
-	c, dir, own, session, plugged := m.opts.Client, projectDir(&m.opts), m.opts.Agents, m.sessionID, m.opts.PluginDirs
+	c, dir, own, session, more := m.opts.Client, projectDir(&m.opts), m.opts.Agents, m.sessionID, m.opts.folders()
 	if c == nil || m.opts.SafeMode && !show {
 		return nil
 	}
@@ -213,7 +217,7 @@ func (m *model) loadSkills(show bool) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		list, err := c.ListSkills(ctx, dir, session, plugged...)
+		list, err := c.ListSkills(ctx, dir, session, more)
 		msg := skillsLoadedMsg{list: list, err: err, show: show}
 		if unseen {
 			stamp := config.PluginStamp(dir)
@@ -222,7 +226,7 @@ func (m *model) loadSkills(show bool) tea.Cmd {
 			}
 		}
 		// An older daemon has no such route: no agents to offer then.
-		if defs, derr := c.ListAgentDefinitions(ctx, dir, plugged...); derr == nil {
+		if defs, derr := c.ListAgentDefinitions(ctx, dir, more); derr == nil {
 			msg.agents = agentdefs.ParseJSON(own).Over(agentdefs.Set{Definitions: defs.Definitions}).Definitions
 		}
 		return msg
@@ -266,7 +270,7 @@ func skillCommands(list []skills.Skill) []slashCommand {
 			continue // /statusline and /doctor of the terminal start theirs
 		}
 		desc := strings.Join(strings.Fields(s.Description), " ")
-		c := slashCommand{Name: "/" + s.Name, Description: desc + " (" + string(s.Scope) + ")", Skill: true, Hint: s.ArgumentHint}
+		c := slashCommand{Name: "/" + s.Name, Description: desc + " (" + cmp.Or(fromAdded(s.Added), string(s.Scope)) + ")", Skill: true, Hint: s.ArgumentHint}
 		if c.Replaces = s.Scope == skills.ScopeProject && (fullCommandName(c.Name) != c.Name || hasCommand(slashCommands, c.Name)); c.Replaces {
 			c.Description = "Replaces the built-in one · " + c.Description // first: a narrow menu cuts the end
 		}
@@ -353,11 +357,26 @@ func (m *model) applyMCP(msg mcpLoadedMsg) {
 		// The panel draws the fresh state.
 	case msg.show:
 		m.history = append(m.history, renderMCPList(m.styles, msg.list, flowWidth))
-	case msg.startup:
+	case msg.startup && !mcpStarting(msg.list.Servers):
 		if n := mcpNotice(msg.list.Servers); n != "" {
 			m.history = append(m.history, m.styles.dim.Render("  "+n)+"\n\n")
 		}
 	}
+}
+
+func mcpStarting(st []mcp.Status) bool {
+	return slices.ContainsFunc(st, func(s mcp.Status) bool { return s.State == mcp.StateStarting })
+}
+
+// mcpAgain asks once more after a while when a server was still starting: its
+// state, and what it offers, come without being asked for.
+func (m *model) mcpAgain(msg mcpLoadedMsg) tea.Cmd {
+	if msg.err != nil || !mcpStarting(msg.list.Servers) {
+		return nil
+	}
+	return tea.Tick(time.Second, func(time.Time) tea.Msg {
+		return bgMsg(func(m *model) tea.Cmd { return m.loadMCP(false, msg.startup) })
+	})
 }
 
 // mcpNotice is the start-up line for servers that need attention.
@@ -419,6 +438,8 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 			if s.Error != "" {
 				state += st.dim.Render(" · " + previewOneLine(s.Error))
 			}
+		case mcp.StateStarting:
+			state = st.dim.Render("starting…")
 		case mcp.StateDisabled:
 			state = st.dim.Render("disabled")
 		case mcp.StateIdle:

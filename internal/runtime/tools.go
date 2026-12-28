@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/snapshot"
 )
 
 // Delegator forwards a subtask to another agent. The runtime only knows this
@@ -110,11 +111,19 @@ type toolResult struct {
 	// refused marks a call that a rule, the person or a hook did not let
 	// run, so no hook hears that it failed.
 	refused bool
+	// deferred marks a call that a hook put off (defer.go): no client hears
+	// that it began or ended.
+	deferred bool
+	// redo are the arguments with which a PermissionRequest hook wants the call
+	// started again (hook_updates.go).
+	redo json.RawMessage
 	// fitted: the text is within a limit of its own, longer perhaps than
 	// that of other results, and is not cut again.
 	fitted bool
 	// found says for the person how much a language server found wrong.
 	found string
+	// changes are the files that a command changed (bash_changes.go).
+	changes *snapshot.Changes
 	// instructions are the files added to the result (scoped.go).
 	instructions []string
 	// hosts are those the sandbox did not let the command connect to.
@@ -158,6 +167,7 @@ func (r toolResult) encode() string {
 type tool struct {
 	schema model.ToolSchema
 	exec   func(ctx context.Context, raw json.RawMessage) toolResult
+	reads  bool // an MCP server says that the tool only reads
 }
 
 // toolRegistry dispatches JSON tool calls by name.
@@ -395,7 +405,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.register(e.webSearchTool(cfg))
 	}
 	if cfg.Shells != nil {
-		r.register(shellOutputTool(cfg))
+		r.register(e.shellOutputTool(cfg))
 		r.register(killShellTool(cfg))
 	}
 	if cfg.Ask != nil {

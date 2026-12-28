@@ -45,7 +45,7 @@ func newEnv(t *testing.T) *env {
 	isolate(t)
 	e := &env{t: t, dir: t.TempDir(), data: t.TempDir()}
 	l := DefaultLimits()
-	l.Time = time.Minute // a slow machine must not turn the snapshots off
+	l.Time, l.Look = time.Minute, time.Minute // a slow machine must not turn the snapshots off
 	e.m = e.manager(l)
 	return e
 }

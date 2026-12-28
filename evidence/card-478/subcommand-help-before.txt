@@ -1,0 +1,7 @@
+$ onlybash mcp approve --help 2>&1 | head -6
+onlybash mcp: no project server named "--help"
+$ onlybash config unset --help 2>&1 | head -6
+unset --help in /work/.onlybash/settings.json
+$ onlybash completion --help
+onlybash: completion: unknown shell "--help" (bash, zsh, fish or powershell)
+$
