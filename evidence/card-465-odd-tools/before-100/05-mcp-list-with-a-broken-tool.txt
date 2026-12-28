@@ -1,0 +1,1 @@
+odd  user  python3 -I odd.py text  ✘ failed: tools/list: decode result: json: cannot unmarshal string into Go struct field Tool.inputSchema of type map[string]interface {}

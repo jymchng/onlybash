@@ -404,7 +404,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | packages without a version | on purpose | a warning (**npx**) |
 | OAuth, also without a browser | partly | [Signing in](skills-and-mcp.md#signing-in-with-oauth); it needs `"auth": "oauth"`; asked also during a call; no `callbackPort`, `authServerMetadataUrl` and client secret (P120) |
 | `headersHelper`, `cwd` | same | a server that still refuses is shown as failed, not as needing sign-in |
-| tools | partly | names, output limit; a schema that the provider refuses is not mended (P115); `readOnlyHint` and `idempotentHint` do nothing (P125) |
+| tools | partly | names, output limit; a schema that the Anthropic API refuses is made one object, or the tool is left out and named in `/mcp`, but the model is not told; no second try without a schema that is refused all the same; long names are shortened, not left out ([MCP servers](skills-and-mcp.md#mcp-servers), `internal/mcp/tool_schema_test.go`, `internal/server/mcp_schema_test.go`); `readOnlyHint` and `idempotentHint` do nothing (P125) |
 | `anthropic/requiresUserInteraction` | same | asked for every call, in every mode ([MCP servers](skills-and-mcp.md#mcp-servers), `internal/runtime/tool_person_test.go`) |
 | `timeout` of a server, limits of a silent one | missing | `MCP_TIMEOUT` and `MCP_TOOL_TIMEOUT` count for all (P119) |
 | `alwaysLoad`, `anthropic/alwaysLoad` | same | [On-demand tools](skills-and-mcp.md#on-demand-tools) |
@@ -552,5 +552,5 @@ What each card asks for is with the maintainers; this is the order.
 | P22 | mods |
 | P23 | `/ide` and `--ide` |
 | P96 to P114 | how it feels: mouse, scrolling, `/rewind`, `/resume`, leaving, titles and others of the rows marked *run* |
-| P115 to P127 | what reading those pages to the end found: MCP tools with an odd schema, `CLAUDE.md` above the repository, `env`, agent folders, limits of MCP servers and others named above |
+| P116 to P127 | what reading those pages to the end found: `CLAUDE.md` above the repository, `env`, agent folders, limits of MCP servers and others named above |
 | P24 | the rest, for few people |

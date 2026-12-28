@@ -172,6 +172,7 @@ func cloneRequest(r Request) Request {
 			Name:        t.Name,
 			Description: t.Description,
 			Parameters:  cloneParams(t.Parameters),
+			Strict:      t.Strict,
 		}
 	}
 	c.Stop = append([]string(nil), r.Stop...)

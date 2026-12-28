@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -42,11 +43,13 @@ type Status struct {
 	State     string `json:"state"`
 	Error     string `json:"error,omitempty"`
 	// Why is Error for the model: OnlyBash's own words, none of the server's.
-	Why      string   `json:"-"`
-	Tools    []string `json:"tools,omitempty"`
-	Server   string   `json:"server_info,omitempty"`
-	Protocol string   `json:"protocol,omitempty"` // the MCP revision spoken with it
-	Source   string   `json:"source,omitempty"`
+	Why   string   `json:"-"`
+	Tools []string `json:"tools,omitempty"`
+	// ToolProblems says why a model does not get some tools.
+	ToolProblems []string `json:"tool_problems,omitempty"`
+	Server       string   `json:"server_info,omitempty"`
+	Protocol     string   `json:"protocol,omitempty"` // the MCP revision spoken with it
+	Source       string   `json:"source,omitempty"`
 	// HeadersHelper and Cwd are as configured.
 	HeadersHelper string `json:"headers_helper,omitempty"`
 	Cwd           string `json:"cwd,omitempty"`
@@ -209,6 +212,10 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 			}
 			m.reread(ctx, e.Name, c)
 			tools, client, live := c.tools, c.client, c.live
+			var leftOut []string
+			if client != nil {
+				leftOut = client.LeftOut()
+			}
 			c.mu.Unlock()
 			if client == nil {
 				statuses[i].State, statuses[i].Error, statuses[i].Why = StateFailed, "the connection was closed", "the connection was closed"
@@ -221,6 +228,9 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 				if Mentionable(r.URI) {
 					statuses[i].Resources = append(statuses[i].Resources, r)
 				}
+			}
+			for _, p := range append(slices.Clone(leftOut), toolProblems(&e, tools)...) {
+				statuses[i].ToolProblems = append(statuses[i].ToolProblems, plainText(e.hide(p)))
 			}
 			statuses[i].State = StateConnected
 			statuses[i].Protocol = oneLine(client.Protocol)

@@ -191,6 +191,9 @@ func mcpList(wd string, stdout, stderr io.Writer) int {
 				fmt.Fprintf(stdout, "Warning: %s: %s\n", s.Name, note)
 			}
 		}
+		for _, p := range s.ToolProblems {
+			fmt.Fprintf(stdout, "Warning: %s: tool %s\n", s.Name, p)
+		}
 	}
 	return exitOK
 }
@@ -254,6 +257,9 @@ func mcpGet(wd, name string, stdout, stderr io.Writer) int {
 				}
 				for _, t := range s.Tools {
 					fmt.Fprintf(stdout, "    %s\n", mcp.ToolName(name, t))
+				}
+				for _, p := range s.ToolProblems {
+					fmt.Fprintf(stdout, "  Warning: tool %s\n", p)
 				}
 				for i := range s.Skills {
 					fmt.Fprintf(stdout, "    /%s (skill)\n", s.Skills[i].Name)

@@ -218,8 +218,9 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 		if desc == "" {
 			desc = b.Tool.Title
 		}
+		desc += " (MCP server " + b.Server + ")"
 		tools = append(tools, runtime.ExternalTool{
-			Schema: model.ToolSchema{Name: b.Name, Description: desc + " (MCP server " + b.Server + ")", Parameters: params},
+			Schema: model.ToolSchema{Name: b.Name, Description: desc, Parameters: params, Strict: strictTool(&b.Tool, desc)},
 			Server: b.Server, Tool: b.Tool.Name, OnDemand: b.Loading == mcp.LoadOnDemand, MayDefer: b.Loading == "", Ambiguous: b.Ambiguous, MaxResult: b.Tool.MaxResultSize(), NeedsPerson: b.Tool.NeedsPerson(),
 			Call: func(ctx context.Context, args json.RawMessage) (string, bool, error) {
 				res, err := b.Call(ctx, args)
@@ -239,6 +240,21 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 		})
 	}
 	return found, tools, statuses
+}
+
+// strictTool is an MCP tool for the Anthropic API, nil if it goes there as it is.
+func strictTool(t *mcp.Tool, desc string) *model.StrictTool {
+	schema, note, err := t.StrictSchema()
+	if err != nil {
+		return &model.StrictTool{Refused: true}
+	}
+	if schema == nil {
+		return nil
+	}
+	if note != "" {
+		desc = note + " " + desc
+	}
+	return &model.StrictTool{Description: desc, Parameters: schema}
 }
 
 // pluginParts are the language servers of the plugins a run has, and the folders
