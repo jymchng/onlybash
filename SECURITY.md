@@ -55,6 +55,41 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   not changed**, `-p` included, because programs read it: `cat` of such a file
   can still act on your terminal.
 
+### What counts as your yes
+
+A cloned repository, a web page or file the agent reads, an MCP server and a subagent's
+text can ask for anything. These do not give a yes:
+
+* **A repository's files.** Before you trust the folder, its agents, the `allowed-tools`
+  of its skills and the commands in them do not count. Its committed settings can only
+  narrow what is allowed, choose among the providers you have set up, or change looks
+  and defaults, also after your yes ([the
+  list](docs/configuration.md#what-a-committed-file-may-set)). Hooks and MCP servers
+  need an approval of their own, for exactly what you were shown; a change needs a new
+  one. Your trust is for the repository, not for one state of it: after a `git pull`
+  its skills and agents count as they are then.
+* **A folder added with `--add-dir`.** Its skills follow the trust of that folder, not
+  that of the project.
+* **A hook.** It can refuse more than your rules do, never less: its yes does not lift a
+  `deny` or `ask` rule, and does not approve a dangerous removal, a command outside the
+  sandbox, a read of OnlyBash's stored keys, or a change to what you approved. In plan
+  mode it does not allow an edit or a command that is known to change something; [any
+  other command](docs/configuration.md#plan-mode) runs with it. A call that a hook changed is checked again. It cannot turn on bypass
+  mode. Within these limits a hook that says yes to everything is as good as your yes
+  to everything.
+* **An earlier moment.** A call that a hook put off is checked by the rules and the mode
+  at the time it is made. What a hook allowed for a conversation ends when the
+  conversation goes on in another folder.
+* **Text.** Auto mode's judge takes only what you typed as your word: no tool output, no
+  message of another agent, no summary; piped input is marked as text that may not be
+  yours. It is a model all the same and can be wrong: use a `deny` rule or the sandbox
+  for what must never happen.
+
+A stored client secret of an MCP server belongs to the address and the sign-in settings
+it was stored with; another entry of the same name does not get it. It is sent over
+https or to this machine only, and no redirect is followed. A sign-in is used only for
+the server it was made with.
+
 ### What holds in every run
 
 With `--bare`, with any `--setting-sources`, in subagents and in schedules, the
@@ -134,6 +169,18 @@ file; this is about a daemon that is already running.
   script file, `find -delete`, another program that deletes, a variable set
   elsewhere. It catches mistakes, not an attacker. In bypass mode it is the only
   question, and `ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1` removes it.
+* What counts as a change to your approvals is read from the command's text
+  (the names of the files and commands). A script can hide it. The sandbox is the
+  limit that holds: commands in it cannot write there.
+* `onlybash -p` does not ask whether you trust a repository. It uses a
+  `.onlybash/settings.local.json` that git does not track in full. A clone cannot bring such a
+  file, an archive with a `.git` folder can.
+* An approved hook, MCP server, status line or plugin runs with all your rights,
+  outside the sandbox.
+* `onlybash mcp serve` asks nobody: what a `deny` or `ask` rule, a hook or the check for
+  dangerous removals stops is refused, and whoever can call it can run the rest.
+* Without the sandbox a path is checked before a command starts, not while it runs.
+  A program that swaps a folder for a link in between can lead a write elsewhere.
 * Bearer-token auth is the only built-in authentication. Put OnlyBash behind a real
   identity-aware proxy for multi-tenant deployments.
 * Artifacts are references; the server does not provide access control on the

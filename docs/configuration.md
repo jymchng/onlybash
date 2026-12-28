@@ -3113,8 +3113,8 @@ here as `plugin NAME`. A project's settings cannot switch them off
 ([plugins.md](plugins.md#hooks)).
 
 **Permissions.** Deny beats ask beats allow, across hooks and rules. A hook's
-allow is an allow rule for that one call: a deny or ask rule and plan mode
-still win. A hook's deny holds in bypass mode, where its ask does nothing. Arguments a hook rewrites
+allow is an allow rule for that one call: a deny or ask rule still wins, and so
+does [plan mode](#plan-mode) for edits and for commands that are known to change something. A hook's deny holds in bypass mode, where its ask does nothing. Arguments a hook rewrites
 (`updatedInput`) pass every check again. Calls with a hook run one at a time.
 
 **Running.** Hooks run on your machine, outside any sandbox, in the run's
