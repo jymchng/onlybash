@@ -80,6 +80,9 @@ func TestRulesAboutABundledSkillsOtherName(t *testing.T) {
 		{"Skill(code-review)", "/Review", nil, true},
 		{"Skill(review)", "code-review", own, false},
 		{"Skill(security-review)", "code-review", nil, false},
+		{"Skill(loop)", "proactive", nil, true},
+		{"Skill(proactive)", "loop", nil, true},
+		{"Skill(loop)", "proactive", []skills.Skill{{Name: skills.Proactive, Scope: skills.ScopeUser}}, false},
 	} {
 		args := map[string]any{"name": c.name}
 		for list, r := range map[ruleDecision]*PermissionRules{ruleDeny: {Deny: []string{c.rule}}, ruleAsk: {Ask: []string{c.rule}}} {

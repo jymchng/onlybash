@@ -1,0 +1,169 @@
+#### ! line
+● Hello from the stand-in. You said: hello there
+✻ Brewed for 0s · 120 tokens
+! echo from-the-shell
+  ⎿  from-the-shell
+Thought for 0s
+● Hello from the stand-in. You said: out>from-the-shell</bash-stdout>
+  <bash-stderr></bash-stderr>
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────�
+❯ Try "how does <filepath> work?"
+────────────────────────────────────�
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+#### ! Tab from earlier lines
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────�
+! echo from-the-shell
+────────────────────────────────────�
+  ! for shell mode
+#### Esc Esc clears
+────────────────────────────────────�
+❯ Try "how does <filepath> work?"
+────────────────────────────────────�
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+#### up brings it back
+────────────────────────────────────�
+❯ a draft
+────────────────────────────────────�
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+#### Esc Esc opens rewind
+✻ Brewed for 0s · 120 tokens
+! echo from-the-shell
+  ⎿  from-the-shell
+Thought for 0s
+● Hello from the stand-in. You said: out>from-the-shell</bash-stdout>
+  <bash-stderr></bash-stderr>
+✻ Pondered for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔�
+  Rewind to before a prompt
+    hello there · no code changes
+  ❯ !echo from-the-shell · no code changes
+  ↑/↓ to choose · enter to go on · esc to leave
+#### emoji
+● Hello from the stand-in. You said: out>from-the-shell</bash-stdout>
+  <bash-stderr></bash-stderr>
+✻ Pondered for 0s · 120 tokens
+❯ 🚀  :rocket:
+────────────────────────────────────�
+❯ :rock
+────────────────────────────────────�
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+#### ctrl+s
+                                                                                      draft stashed
+────────────────────────────────────�
+❯ Try "how does <filepath> work?"
+────────────────────────────────────�
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+#### ctrl+s back
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────�
+❯ stash me
+────────────────────────────────────�
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+#### ?
+────────────────────────────────────�
+❯ Try "how does <filepath> work?"
+────────────────────────────────────�
+  ! for shell mode                                 ctrl+x f to open a path
+  / for commands                                   ctrl+t to toggle tasks
+  ctrl+f to search                                 alt+p or /model for models
+  ctrl+r to search history                         alt+t or /config for thinking
+  ctrl+g to edit in $EDITOR                        shift+↑/↓ or /effort for effort
+  ctrl+v to paste images                           ctrl+_ to undo
+  ← for agents                                     esc esc to clear or /rewind
+  shift+tab to cycle modes                         esc to interrupt
+  ctrl+s to stash prompt                           ctrl+x ctrl+s to send queued input
+  ctrl+o for the transcript                        ctrl+x enter to send after the turn
+  ctrl+x a to view latest agent                    ? to toggle shortcuts
+#### @
+✻ Pondered for 0s · 120 tokens
+❯ @main.go  file
+────────────────────────────────────�
+❯ @ma
+────────────────────────────────────�
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+#### shift+tab
+────────────────────────────────────�
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+#### again
+────────────────────────────────────�
+  ⏵⏵ accept edits on (shift+tab to cycle) · ← for agents
+#### again
+────────────────────────────────────�
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents
+#### again
+────────────────────────────────────�
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+#### ctrl+l
+────────────────────────────────────�
+❯ one two
+────────────────────────────────────�
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+#### ctrl+c on a draft
+────────────────────────────────────�
+❯ Try "how does <filepath> work?"
+────────────────────────────────────�
+  ctrl+c again to exit
+#### ctrl+d once
+────────────────────────────────────�
+❯ Try "how does <filepath> work?"
+────────────────────────────────────�
+  ctrl+d again to exit
+#### ctrl+d twice
+  <bash-stderr></bash-stderr>
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────�
+❯ Try "how does <filepath> work?"
+────────────────────────────────────�
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+Added stdio MCP server "t" (local scope)
+t  local  python3 -I HERE/mcp.py  ✔ connected · 1 tool
+t (local scope)
+  {
+    "command": "python3",
+    "args": [
+      "-I",
+      "HERE/mcp.py"
+    ]
+  }
+  Status: ✔ connected · 1 tool
+    mcp__t__echo
+== -p --permission-mode bypassPermissions call: mcp__t__echo {"x":"1"}
+The command said: {"content":"echoed {\"x\": \"1\"}","ok":true,"server":"t"}
+== -p --permission-mode bypassPermissions call: mcp_resources {"server":"t"}
+The command said: {"content":"Server t:\n- mem://a · a\n","ok":true}
+== -p --permission-mode bypassPermissions call: mcp_resources {"server":"t","uri":"mem://a"}
+The command said: {"content":"RESOURCETEXT","ok":true}
+== -p /mcp__t__ask
+Hello from the stand-in. You said: he prompt "ask" of the MCP server "t". Its text:
+
+PROMPTTEXT
+== -p --allowedTools mcp__t__* --permission-mode dontAsk call: mcp__t__echo {"x":"2"}
+The command said: {"content":"echoed {\"x\": \"2\"}","ok":true,"server":"t"}
+Removed MCP server "t" (local scope)
+No MCP servers configured. Add one with: onlybash mcp add NAME COMMAND [ARGS...]
+== agents --json
+[]
+== daemon status
+daemon:  running
+pid:     469432
+version: dev
+url:     http://127.0.0.1:41437
+uptime:  45s
+started: by onlybash (pid 469259) in DIR/proj
+log:     DIR/home/.onlybash/daemon.log
+binary:  onlybash dev (commit none, built unknown)
+== respawn
+onlybash: respawn: expected one session ID, or --all
+
+Usage:
+  onlybash respawn ID     Restart a background session, running or stopped
+  onlybash respawn --all  Restart every session that is working
+
+A session that was stopped is on the list of onlybash agents again and waits for
+a message. In one that is working, the turn is stopped and a new one goes on
+from the saved conversation. The sessions run in the daemon: for a new onlybash
+binary run onlybash restart first.
+== -p --permission-mode bypassPermissions call: web_fetch {"url":"http://127.0.0.1:1/x","prompt":"p"}
+The command said: {"error":"fetch https://127.0.0.1:1/x: Get \"https://127.0.0.1:1/x\": dial tcp 127.0.0.1:1: connect: connection refused","ok":false}

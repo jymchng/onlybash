@@ -74,6 +74,7 @@ func (h *scheduler) start() {
 	h.mu.Lock()
 	h.started = true
 	h.mu.Unlock()
+	h.adopt(context.Background())
 	h.arm(0)
 }
 

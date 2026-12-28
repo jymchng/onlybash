@@ -81,7 +81,23 @@ func (x *extensions) skills(projectDir string, flag *config.Settings, md map[str
 	if config.BundledSkillsOff(projectDir, flag) {
 		return found, problems
 	}
-	return skills.WithBundled(found, overrides), problems
+	return skills.WithBundled(x.bundledModes(found, projectDir, overrides, flag), overrides), problems
+}
+
+// bundledModes says what skillOverrides makes of the workflow that comes with
+// OnlyBash, and lists it also when it is off, so that /skills can turn it on.
+func (x *extensions) bundledModes(list []skills.Skill, projectDir string, overrides map[string]string, flag *config.Settings) []skills.Skill {
+	w := saved.DeepResearch()
+	mode := overrides[w.Name]
+	if on, err := config.ReadSwitches(projectDir, nil, flag); mode == skills.ModeOff && err == nil && on.Workflows && on.WebTools {
+		list = withWorkflows(list, []saved.Workflow{w})
+	}
+	for i := range list {
+		if s := &list[i]; s.Name == w.Name && s.Scope == skills.ScopeBundled && skills.ValidMode(mode) {
+			s.Mode = mode
+		}
+	}
+	return list
 }
 
 // workflows are the saved workflow scripts of the person and of the project,

@@ -1,0 +1,67 @@
+4 requests
+ann, without the flag: system prompt 9788 bytes, sha256 6e0ad05c3edbbc73
+ann, with it: system prompt 8629 bytes, sha256 c35c47b13851ca9a
+bob, without the flag: system prompt 9788 bytes, sha256 c37a8e88e1302347
+bob, with it: system prompt 8629 bytes, sha256 c35c47b13851ca9a
+
+Without the flag the two system prompts differ:
+  --- 
+  +++ 
+  @@ -41 +41 @@
+  -Workspace root: /tmp/ob-demo/ann/work-ann
+  +Workspace root: /tmp/ob-demo/bob/work-bob
+  @@ -48,2 +48,2 @@
+  -Session: ses_my7j1l942202ece64fb24daf
+  -Control socket: uds:/tmp/onlybash-socks-1000/ses_my7j1l942202ece64fb24daf.sock (other agents on this machine, such as Codex, Claude Code or other Onl
+  +Session: ses_my7j1mv815aeda3d91aa9518
+  +Control socket: uds:/tmp/onlybash-socks-1000/ses_my7j1mv815aeda3d91aa9518.sock (other agents on this machine, such as Codex, Claude Code or other Onl
+  @@ -51 +51 @@
+  -Artifacts are written under /tmp/ob-demo/ann/.onlybash/sessions/ses_my7j1l942202ece64fb24daf/artifact and referenced as artifact://<session>/<name>.
+  +Artifacts are written under /tmp/ob-demo/bob/.onlybash/sessions/ses_my7j1mv815aeda3d91aa9518/artifact and referenced as artifact://<session>/<name>.
+  @@ -76 +76 @@
+  -/tmp/ob-demo/ann/.onlybash/sessions/ses_my7j1l942202ece64fb24daf/memory/transcript.json is editable working memory, not operational state. You may ap
+  +/tmp/ob-demo/bob/.onlybash/sessions/ses_my7j1mv815aeda3d91aa9518/memory/transcript.json is editable working memory, not operational state. You may ap
+  @@ -84 +84 @@
+  -### Project instructions ("/tmp/ob-demo/ann/work-ann/AGENTS.md")
+  +### Project instructions ("/tmp/ob-demo/bob/work-bob/AGENTS.md")
+  @@ -86 +86 @@
+  -Notes of ann
+  +Notes of bob
+
+With it they are the same byte for byte: True
+
+ann's first message with the flag:
+
+<system-reminder>
+About this computer, this folder and this person. It belongs to the system prompt and has the same weight.
+
+## Environment
+Workspace root: /tmp/ob-demo/ann/work-ann
+Every path passed to a file tool is relative to this root; absolute paths outside it are rejected.
+The workspace is a git repository.
+Platform: linux
+There is no python command here, only python3.
+Today's date: 2026-12-28
+Model: standin-1
+Session: ses_my7j1m6g672750d47874b875
+Control socket: uds:/tmp/onlybash-socks-1000/ses_my7j1m6g672750d47874b875.sock (other agents on this machine, such as Codex, Claude Code or other OnlyBash sessions, message this session there, e.g. `onlybash msg ses_my7j1m6g672750d47874b875 "…"`)
+Shell executor: local
+Artifacts are written under /tmp/ob-demo/ann/.onlybash/sessions/ses_my7j1m6g672750d47874b875/artifact and referenced as artifact://<session>/<name>.
+A single tool result is capped at 65536 bytes; redirect large output to a file and read it in pieces.
+You control execution order, working-memory management and delegation within the enforced limits.
+Your editable working memory: /tmp/ob-demo/ann/.onlybash/sessions/ses_my7j1m6g672750d47874b875/memory/transcript.json
+
+### Project instructions ("/tmp/ob-demo/ann/work-ann/AGENTS.md")
+
+Notes of ann
+
+</system-reminder>
+
+hello
+
+<system-reminder>
+Permission mode: auto. Actions run without asking; ones judged risky are refused with a reason.
+
+## Budget
+Remaining: unlimited tokens, unlimited spend, unlimited wall time.
+</system-reminder>

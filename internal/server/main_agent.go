@@ -124,6 +124,7 @@ func (c *childDefinition) forMain(meta map[string]string, file *agentdefs.Defini
 	}
 	ceiling := c.ceiling
 	c.ceiling, c.effort = "", ""
+	c.onlyReads = c.readOnly // permissionMode: plan is the mode it starts in, which the person can leave
 	c.restrict(meta, &core.ExecutionConfig{})
 	if c.readOnly {
 		if have := core.PermissionMode(meta[metaModeCeiling]); have != "" {

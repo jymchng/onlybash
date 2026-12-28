@@ -21,6 +21,7 @@ const (
 	FewerPrompts   = "fewer-permission-prompts"
 	UpdateConfig   = "update-config"
 	Loop           = "loop"
+	Proactive      = "proactive" // Claude Code's alias of Loop
 	StatusLine     = "statusline"
 	Doctor         = "doctor"
 	Batch          = "batch"
@@ -36,6 +37,28 @@ const WatchPrompt = "/" + Steward + " --tend "
 func Ships(prompt string) bool {
 	word, _ := CutCommand(prompt)
 	return word == "/"+Ship || word == "/"+Steward
+}
+
+// aliases are the second names of bundled skills, with the first.
+var aliases = map[string]string{Review: CodeReview, Proactive: Loop}
+
+// OtherName is the other name of a bundled skill that has two, else "".
+func OtherName(name string) string {
+	for alias, of := range aliases {
+		switch name {
+		case alias:
+			return of
+		case of:
+			return alias
+		}
+	}
+	return ""
+}
+
+// Loops reports whether the prompt is /loop, by either name.
+func Loops(prompt string) bool {
+	word, _ := CutCommand(prompt)
+	return word == "/"+Loop || word == "/"+Proactive
 }
 
 // shipSkill is Claude Code's name of /ship in skillOverrides.
@@ -56,6 +79,7 @@ var bundled = []Skill{
 	{Name: FewerPrompts, Description: "Allow the Harmless Commands You Are Asked About Most"},
 	{Name: UpdateConfig, Description: "Change the Settings in Your Own Words", ArgumentHint: "[request]"},
 	{Name: Loop, Description: "Repeat a Prompt While This Conversation Is Open", ArgumentHint: "[interval] [prompt]"},
+	{Name: Proactive, Description: "Same as /loop", ArgumentHint: "[interval] [prompt]"},
 	{Name: StatusLine, Description: "Write a Status Line in Your Own Words", ArgumentHint: "[what to show]"},
 	{Name: Doctor, Description: "Check the Installation and Offer to Repair It", ArgumentHint: "[fix|prompt-audit [path]]"},
 	{Name: Batch, Description: "Make a Large Change in Parts, Each by an Agent in Its Own Worktree", ArgumentHint: "<what to change>"},
@@ -65,18 +89,22 @@ var bundled = []Skill{
 
 // WithBundled adds the bundled skills to found. A skill of the person's own
 // takes the place of the bundled one with its name; as in Claude Code, the
-// alias /review then still runs the bundled review. overrides are the
-// settings' skillOverrides; switching code-review off covers the alias.
+// alias /review then still runs the bundled review, and /proactive the bundled
+// loop. overrides are the settings' skillOverrides; switching code-review or
+// loop off covers the alias.
 func WithBundled(found []Skill, overrides map[string]string) []Skill {
 	// As in Claude Code, a repository's skill steward is what a watch follows
 	// there, not another command.
 	found = slices.DeleteFunc(slices.Clone(found), func(s Skill) bool { return s.Name == Steward && s.Scope == ScopeProject })
 	for _, s := range bundled {
+		if m := overrides[s.Name]; ValidMode(m) {
+			s.Mode = m // /skills shows it; the model is told of none of them
+		}
 		if _, own := Find(found, s.Name); own {
 			continue
 		}
 		s.Scope, s.UserInvocable = ScopeBundled, true
-		if overrides[s.Name] == ModeOff || s.Name == Review && overrides[CodeReview] == ModeOff || s.Name == Ship && overrides[shipSkill] == ModeOff {
+		if overrides[s.Name] == ModeOff || aliases[s.Name] != "" && overrides[aliases[s.Name]] == ModeOff || s.Name == Ship && overrides[shipSkill] == ModeOff {
 			s.Mode = ModeOff
 		}
 		found = append(found, s)

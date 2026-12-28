@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.201
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-demo/project
+
+❯ say: the table
+
+Thought for 0s
+
+● Eight columns:
+
+  ┌────────┬────────────────┬────────────────┬─────────────›
+  │ City   │ January        │ February       │ March       ›
+  ├────────┼────────────────┼────────────────┼─────────────›
+  │ Berlin │ first of all   │ second to none │ third in lin›
+  │ 東京都 │ ichi ichi ichi │ ni ni ni ni ni │ san san san ›
+  └────────┴────────────────┴────────────────┴─────────────›
+
+  And more text.
+
+✻ Brewed for 0s · 1.3k tokens
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

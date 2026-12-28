@@ -114,6 +114,9 @@ type DaemonControl struct {
 	BuildID func() string
 	// Activity counts running tasks and running background shells.
 	Activity func() (tasks, backgroundShells int)
+	// Unsaved says why a conversation is in memory only and would be lost with
+	// the daemon, and what to do about it, or "".
+	Unsaved func() (reason, remedy string)
 	// Handover asks the daemon to exit once nothing runs, so the next
 	// client starts the newer binary. It reports whether it was already
 	// asked.
