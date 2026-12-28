@@ -12,6 +12,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -43,7 +44,7 @@ type waitingItem struct {
 // waitingItems are the entries in the order in which they were typed.
 func (m *model) waitingItems() []waitingItem {
 	posted := slices.Clone(m.posted)
-	slices.SortStableFunc(posted, func(a, b postedMsg) int { return a.before - b.before })
+	sort.SliceStable(posted, func(i, j int) bool { return posted[i].before < posted[j].before })
 	out := make([]waitingItem, 0, len(posted)+len(m.queued))
 	for i := 0; i <= len(m.queued); i++ {
 		for len(posted) > 0 && (posted[0].before <= i || i == len(m.queued)) {
