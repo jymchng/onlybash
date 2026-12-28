@@ -61,12 +61,19 @@ func Latest(ctx context.Context) (*Release, error) {
 		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return nil, errs.Errorf("GitHub releases: HTTP %d", resp.StatusCode)
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusForbidden, http.StatusTooManyRequests:
+		return nil, errs.Errorf("GitHub answers no more requests from this address for now (HTTP %d); nothing was changed. Wait an hour, or set GITHUB_TOKEN", resp.StatusCode)
+	default:
+		return nil, errs.Errorf("GitHub's list of releases answers HTTP %d; nothing was changed. Try again later", resp.StatusCode)
 	}
 	var r Release
-	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil {
-		return nil, err
+	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil || r.Tag == "" {
+		if err != nil && ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, errs.Errorf("something else answers in GitHub's place, such as a network's sign-in page; nothing was changed. Open https://github.com/%s/releases in a browser, then try again", Repo)
 	}
 	return &r, nil
 }
@@ -128,10 +135,13 @@ func Install(ctx context.Context, rel *Release, exe string) error {
 		}
 	}
 	if archiveURL == "" {
-		return errs.Errorf("release %s has no %s", rel.Tag, name)
+		return errs.Errorf("release %s has no %s; nothing was changed. If it was published only now, its files may still be on their way: try again in some minutes", rel.Tag, name)
 	}
 	if sumsURL == "" {
 		return errs.Errorf("release %s has no checksums.txt; refusing an unverified binary", rel.Tag)
+	}
+	if err := writable(filepath.Dir(exe)); err != nil { // before 30 MB are loaded for nothing
+		return err
 	}
 	archive, err := download(ctx, archiveURL)
 	if err != nil {
@@ -151,7 +161,7 @@ func Install(ctx context.Context, rel *Release, exe string) error {
 	}
 	got := sha256.Sum256(archive)
 	if want == "" || !strings.EqualFold(want, hex.EncodeToString(got[:])) {
-		return errs.Errorf("checksum mismatch for %s; not installing", name)
+		return errs.Errorf("checksum mismatch for %s: the download is damaged or was changed; nothing was installed. Try again", name)
 	}
 	bin, err := unpack(archive)
 	if err != nil {
@@ -171,9 +181,29 @@ func download(ctx context.Context, url string) ([]byte, error) {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return nil, errs.Errorf("download %s: HTTP %d", filepath.Base(url), resp.StatusCode)
+		return nil, errs.Errorf("download %s: HTTP %d; nothing was changed. Try again later", filepath.Base(url), resp.StatusCode)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, 256<<20))
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 256<<20))
+	if err != nil && ctx.Err() == nil {
+		err = errs.Errorf("the download of %s broke off after %d KiB (%w); nothing was changed. Try again", filepath.Base(url), len(b)>>10, err)
+	}
+	return b, err
+}
+
+// writable reports why no new program can be put into dir.
+func writable(dir string) error {
+	f, err := os.CreateTemp(dir, ".onlybash-new-*")
+	if err != nil {
+		return cannotWrite(dir, err)
+	}
+	return errors.Join(f.Close(), os.Remove(f.Name()))
+}
+
+func cannotWrite(dir string, err error) error {
+	if errors.Is(err, os.ErrPermission) {
+		return errs.Errorf("cannot write to %s (%w); nothing was changed. Re-run the installer or use sudo", dir, err)
+	}
+	return errs.Errorf("cannot write to %s: %w; nothing was changed", dir, disk.Explain(err))
 }
 
 // errNoBinary: unpack found no onlybash in a release archive.
@@ -197,7 +227,7 @@ func replace(exe string, bin []byte) error {
 	}
 	tmp, err := os.CreateTemp(dir, ".onlybash-new-*")
 	if err != nil {
-		return errs.Errorf("cannot write to %s (%w); re-run the installer or use sudo", dir, err)
+		return cannotWrite(dir, err)
 	}
 	_, err = tmp.Write(bin)
 	err = errors.Join(err, tmp.Sync(), tmp.Close())
