@@ -2195,7 +2195,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			return m, nil
 		}
 		if msg.label == "compact" {
-			m.answered = nil
+			m.noteCompacted()
 		}
 		elapsed := time.Since(m.commandStart).Round(time.Second)
 		// RenderAssistant emits no trailing blank line because in a turn the
@@ -2920,14 +2920,15 @@ func (m *model) readContext(ev *core.Event) {
 	}
 	switch ev.Type {
 	case "context.compacted":
-		m.answered = nil // the summary is a new, short prompt
+		m.noteCompacted() // the summary is a new, short prompt
 	case "context.usage":
 		m.ctxOnDemand, _ = ev.Data["mcp_on_demand"].(bool)
+		read, _ := ev.Data["cache_read_tokens"].(float64)
+		m.noteCache(int64(read))
 		m.noteAnswer(ev)
 		m.noteUsage(ev.Data)
 		// Prompt-cache accounting per request, summed for /usage (PRD-044).
 		in, _ := ev.Data["input_tokens"].(float64)
-		read, _ := ev.Data["cache_read_tokens"].(float64)
 		write, _ := ev.Data["cache_write_tokens"].(float64)
 		m.promptIn += int64(in)
 		m.promptCacheRead += int64(read)

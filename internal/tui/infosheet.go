@@ -469,7 +469,7 @@ func (m *model) usageTab(width int) []string {
 		{"Total duration (wall)", shortDuration(wall)},
 		{"Turns", fmt.Sprint(m.sessTurns)},
 		{"Usage", humanTokens(m.sessTokens) + " tokens"},
-		{"Prompt cache", promptCacheText(m.promptIn, m.promptCacheRead, m.promptCacheWrite)},
+		{"Prompt cache", m.cacheText()},
 	})...)
 	if m.spending != nil {
 		out = append(append(out, ""), m.spendingTab()...)

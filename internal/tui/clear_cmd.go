@@ -113,6 +113,7 @@ func (m *model) clearCommand(args string) tea.Cmd {
 	m.launched = time.Now()
 	m.sessCost, m.sessTokens, m.sessAPI, m.sessTurns, m.sessTools = 0, 0, 0, 0, nil
 	m.promptIn, m.promptCacheRead, m.promptCacheWrite = 0, 0, 0
+	m.status.cache, m.statusRequests = cacheCount{}, 0
 	m.sessionReply(command, text, false)
 	return tea.Batch(append(cmds, m.schedulesIn(old), m.statusLineSoon())...)
 }

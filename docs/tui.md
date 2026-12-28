@@ -1165,7 +1165,7 @@ status line scripts read:
 | `cost` | `total_cost_usd`, `total_duration_ms` (since you opened or cleared the conversation here), `total_api_duration_ms`, `total_lines_added` and `total_lines_removed` (from the file snapshots, absent without them) |
 | `context_window` | `total_input_tokens`, `total_output_tokens`, `context_window_size` (absent when the provider does not say), `used_percentage` of the auto-compact threshold, `remaining_percentage`, `current_usage`; OnlyBash's own `used_tokens` and `autocompact_tokens` |
 | `exceeds_200k_tokens`, `permission_mode`, `vim.mode` | |
-| `prompt_cache` | `warm`, `ttl`, `expires_at`, `caching_observed`, `requests`, `hit_ratio`, `cache_write_tokens`; OnlyBash does not count misses |
+| `prompt_cache` | `warm`, `ttl`, `expires_at`, `caching_observed`, `requests`, `hit_ratio`, `cache_write_tokens`, `misses`, `expected_rebuilds`, `last_miss_at`, `miss_recache_tokens` (tokens the misses had read again); no cause of a miss |
 | `pr` | `number`, `url`, `review_state` of the branch's open pull request, as in the [footer](#pull-requests) |
 | `worktree` | `name`, `path`, `branch`, `original_cwd`, `original_branch`, with `--worktree`, and when the agent went into one |
 
@@ -1628,8 +1628,14 @@ Measured in tmux with Claude Code 2.1.346:
   `onlybash run --verbose` and `-p --verbose` (text output) append the new
   lines to stderr as `  ⎿ line`: at most 8 per update, `…` where lines were
   left out. A progress bar is printed again every 5 s and at its end.
-* `/usage` shows `Prompt cache`: the share of this session's prompt tokens
-  read from the provider's cache, with tokens read and written.
+* `/usage` shows `Prompt cache`, for the main conversation since the start or
+  `/clear`: the requests, the share of the prompt tokens read from the
+  provider's cache with tokens read and written, the misses, expected rebuilds
+  after a compaction, and whether the cache is still warm (how long the
+  provider keeps it, and how long ago the last answer was). A miss is a request
+  that read at least 2,000 tokens and over 5% less than the one before left in
+  the cache: after a pause, or another model, effort level or tool list. The
+  number after it is what had to be read again at the full price.
 * The footer gains `· esc to interrupt` while a turn runs.
 
 ## Non-goals
