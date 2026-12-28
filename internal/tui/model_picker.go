@@ -44,6 +44,8 @@ type modelPicker struct {
 	// sessionOnly is the scope toggle: tab flips it, and Enter then applies
 	// to this session only instead of saving the default.
 	sessionOnly bool
+	// effort is the level that ←/→ chose, "" while they were not used.
+	effort string
 }
 
 // Scope values carried by modelSetMsg (the picker's two actions).
@@ -297,6 +299,9 @@ func (m *model) handlePickerKey(msg tea.KeyMsg) tea.Cmd {
 	p := m.picker
 	rows := m.selectableRows()
 	switch msg.Type {
+	case tea.KeyLeft, tea.KeyRight:
+		m.slidePickerEffort(rows, msg.Type == tea.KeyRight)
+		return nil
 	case tea.KeyTab:
 		p.sessionOnly = !p.sessionOnly
 		return nil
@@ -363,6 +368,10 @@ func (m *model) applyPickerRow(rows []pickerRow, scope string) tea.Cmd {
 	provider, id, text := r.provider.Name, r.model, ""
 	if p.targetSession == "" || p.targetSession == m.sessionID { // another's last answer is not known here
 		text = m.modelSwitchCost(provider, firstNonEmptyStr(newestOf(r.provider.Models, id), id))
+	}
+	if ask := m.pickerEffortAsk(provider, id, scope); ask != nil && text == "" {
+		m.askSwitch(ask)
+		return nil
 	}
 	return m.setModel(provider, id, scope, text, false)
 }
@@ -552,6 +561,7 @@ func (m *model) renderModelPicker(width, height int) string {
 	if p.sessionOnly {
 		scope = "this session only"
 	}
+	m.pickerEffortLine(&b)
 	pickerLine(&b, st.accent.Render("Scope: "+scope)+st.dim.Render(" · tab to change"))
 	pickerLine(&b, st.dim.Render("↑/↓ to select · enter to apply · ctrl+s this session only · type to filter · esc to close"))
 	return b.String()
