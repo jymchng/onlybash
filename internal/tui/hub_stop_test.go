@@ -27,9 +27,9 @@ func TestHubReplyStops(t *testing.T) {
 		}
 		switch r.URL.Path {
 		case "/v1/tasks":
-			fmt.Fprint(w, `{"tasks":[{"id":"tsk_2","session_id":"ses_2","state":"running"}]}`)
+			fmt.Fprint(w, `{"tasks":[{"task_id":"tsk_2","session_id":"ses_2","state":"running"}]}`)
 		case "/v1/sessions/ses_2":
-			fmt.Fprint(w, `{"id":"ses_2","status":"active","background":true}`)
+			fmt.Fprint(w, `{"session_id":"ses_2","status":"active","background":true}`)
 		default:
 			fmt.Fprint(w, `{}`)
 		}
@@ -49,7 +49,7 @@ func TestHubReplyStops(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if slices.Contains(did, "POST /v1/tasks") || !slices.ContainsFunc(did, func(s string) bool { return strings.Contains(s, "/v1/tasks/tsk_2") }) {
+	if slices.Contains(did, "POST /v1/agents/agt_2/tasks") || !slices.ContainsFunc(did, func(s string) bool { return strings.Contains(s, "/v1/tasks/tsk_2") }) {
 		t.Errorf("%q", did)
 	}
 }

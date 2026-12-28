@@ -160,7 +160,7 @@ func TestArgumentHintForSkill(t *testing.T) {
 	m.input.SetValue("/dep")
 	m.menuOpen = true
 	var mm tea.Model
-	mm, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	mm, _ = m.Update(tea.KeyMsg{Type: tea.KeyTab})
 	m = mm.(model)
 	if m.input.Value() != "/deploy " {
 		t.Fatalf("completing with arguments left %q, want /deploy ", m.input.Value())
