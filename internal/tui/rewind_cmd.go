@@ -18,7 +18,7 @@ import (
 // rewoundMsg reports /rewind: the conversation now ends before prompt.
 type rewoundMsg struct {
 	command   string
-	list      []string              // /rewind with no argument: the prompts, oldest first
+	list      []rewindPrompt        // /rewind with no argument: the prompts, oldest first
 	entries   []map[string]any      // what is left
 	prompt    string                // the prompt rewound to, put back in the input
 	files     []string              // what came of its @file mentions
@@ -56,7 +56,7 @@ const rewindUsage = "usage: /rewind [n] · /rewind n conversation, files or both
 const rewindTimeout = 55 * time.Second
 
 // rewindCommand runs /rewind. With no argument it lists the prompts of this
-// conversation; /rewind n opens a menu of what can be done with prompt n.
+// conversation to choose from (rewind_list.go); /rewind n opens a menu of what can be done with prompt n.
 // "/rewind n conversation" drops it and everything after it from the
 // conversation (what the model remembers) and puts the prompt back in the
 // input to edit or resend, "/rewind n files" puts the files back that the
@@ -81,11 +81,11 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 	// but its files can still be restored, and a restore undone.
 	earlier := (sel == "undo" && m.restoredIn != "") || (scope != "conversation" && m.rewound.task != "")
 	if c == nil || id == "" && !earlier {
-		text := "Nothing to rewind yet."
-		if m.previous != "" {
-			text += " /resume " + m.previous + " (previous session) goes back to before /clear."
+		if m.previous != "" && sel == "" {
+			m.openRewindList(nil, "")
+			return nil
 		}
-		m.sessionReply(command, text, m.previous == "")
+		m.sessionReply(command, "Nothing to rewind yet.", true)
 		return nil
 	}
 	if m.running {
@@ -119,15 +119,16 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 			info = nil
 		}
 		if sel == "" {
-			var list []string
+			var list []rewindPrompt
 			for i, at := range prompts {
 				shown := shownOf(entries[at])
 				s, _ := entries[at]["content"].(string)
 				s = firstLine(cmp.Or(typedPrompt(shown.Label()), s))
+				var turn *client.RewindPrompt
 				if info != nil {
-					s += changesLabel(info.Prompts[i])
+					turn = &info.Prompts[i]
 				}
-				list = append(list, s)
+				list = append(list, rewindPrompt{s, changesLabel(turn)})
 			}
 			msg := rewoundMsg{command: command, list: list}
 			if info != nil {
@@ -192,33 +193,12 @@ func transcriptPrompts(ctx context.Context, c *client.Client, id string) (entrie
 	return entries, prompts, nil
 }
 
-// changesLabel is " · 3 files +42 -17", or "" when the turn changed none.
-func changesLabel(p client.RewindPrompt) string {
-	if p.Files == 0 {
-		return ""
-	}
-	return fmt.Sprintf(" · %s +%d -%d", countFiles(p.Files), p.Insertions, p.Deletions)
-}
-
 //go:noinline
 func countFiles(n int) string {
 	if n == 1 {
 		return "1 file"
 	}
 	return fmt.Sprintf("%d files", n)
-}
-
-// rewindListText numbers the prompts for /rewind.
-func rewindListText(list []string) string {
-	if len(list) == 0 {
-		return "No prompts to rewind to. Send one first."
-	}
-	var b textBuilder
-	b.WriteString("Choose a prompt with /rewind <n>: go back to before it, with or without the files, or have the messages from it on, or before it, summarized:")
-	for i, p := range list {
-		fmt.Fprintf(&b, "\n%2d. %s", i+1, p)
-	}
-	return b.String()
 }
 
 // previewRewind asks the server what restoring would do and opens the

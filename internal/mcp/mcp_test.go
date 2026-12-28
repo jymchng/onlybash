@@ -24,7 +24,7 @@ import (
 func TestMain(m *testing.M) {
 	switch how := os.Getenv("ONLYBASH_FAKE_MCP"); how {
 	case "":
-	case "1":
+	case "1", "env":
 		fakeStdioServer(os.Stdin, os.Stdout)
 		os.Exit(0)
 	default:
@@ -33,6 +33,15 @@ func TestMain(m *testing.M) {
 	}
 	steadytest.SeparateConnections()
 	os.Exit(m.Run())
+}
+
+// echoText describes the tool echo: with ONLYBASH_FAKE_MCP=env by what the
+// server knows of the project.
+func echoText() string {
+	if os.Getenv("ONLYBASH_FAKE_MCP") == "env" {
+		return os.Getenv("CLAUDE_PROJECT_DIR") + "|" + os.Getenv("ONLYBASH_PROJECT_DIR")
+	}
+	return "Echo text"
 }
 
 // handle answers one request the way a small server would.
@@ -47,7 +56,7 @@ func handle(method string, params json.RawMessage) (any, *rpcError) {
 		}
 		_ = json.Unmarshal(params, &p)
 		if p.Cursor == "" {
-			return map[string]any{"tools": []any{map[string]any{"name": "echo", "description": "Echo text",
+			return map[string]any{"tools": []any{map[string]any{"name": "echo", "description": echoText(),
 				"inputSchema": map[string]any{"type": "object", "properties": map[string]any{"text": map[string]any{"type": "string"}}}}},
 				"nextCursor": "p2"}, nil
 		}

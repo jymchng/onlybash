@@ -39,8 +39,13 @@ with what each brought, as Claude Code; see "Updating" in
 [configuration.md](configuration.md#updating). `/keybindings` creates `~/.onlybash/keybindings.json`,
 reads it again and lists the [bindings](#keybindings).
 `/theme` opens the [colour themes](#themes) and `/theme <name>` switches and saves it.
-`/rewind` lists the prompts, with what each turn changed (`3 files +42 -17`),
-and `/rewind <n>` opens a menu for prompt n: restore files and conversation,
+`/rewind`, or `Esc Esc` on an empty prompt, opens the list of your prompts in place
+of the prompt box, the newest marked, with what each turn changed (`3 files +42 -17`,
+`no code changes`, or `code changes unknown`). `↑`/`↓`, `PgUp`/`PgDn` and `Home`/`End`
+move, `Enter` opens the menu for a prompt, and `Esc` goes back a step and leaves
+nothing in the conversation; what you type closes the list and goes into the prompt.
+After `/clear` the first row is the conversation before: `Enter` resumes it.
+The menu, which `/rewind <n>` opens directly: restore files and conversation,
 the conversation or the files, or summarize the conversation from there or up
 to there. A summary takes the place of those messages and leaves the rest word
 for word, like a `/compact` of one part; on its row you can type what it should
@@ -567,7 +572,11 @@ Esc, or "No" without a comment, stops the turn: the call's row reads
 ([when](configuration.md#permissions)),
 `Yes, and don't ask again in this project` comes before "No", with the rule and its
 file on the next line; afterwards the transcript says that it was saved, or why
-not. A [dangerous removal](configuration.md#dangerous-removals) has the title
+not. In manual and accept edits mode the question about a command also has
+`Yes, and switch to auto mode`, right before "No": the command runs, and the
+session goes on in [auto mode](configuration.md#auto-mode). It is missing where
+auto mode is disabled or a goal-max phase does not allow it, where one of your `ask` rules or a hook
+wants the question (auto mode would ask too), and in the question of a subagent, which has a mode of its own. A [dangerous removal](configuration.md#dangerous-removals) has the title
 `Dangerous removal`, says why it is asked and offers only `Yes, this once` and
 `No`. Plan approval (`exit_plan_mode`) uses the same box, titled
 `Plan`, and switches the footer to accept edits or manual. The agent can turn plan mode on by
@@ -694,7 +703,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 
 | Key | Action |
 | --- | --- |
-| `Enter` | Submit input. On the slash menu Enter never runs the command: it fills `/<command> ` (with a space, and the argument hint) and a second Enter runs it, e.g. `/expo` Enter → `/export `. |
+| `Enter` | Submit input. A command typed in full runs at once, also with the slash menu open and when it could take an argument: `/compact` Enter. On a part of a name Enter fills `/<command> ` (with a space, and the argument hint) and a second Enter runs it, e.g. `/expo` Enter → `/export `. |
 | `Shift+Tab` | The next permission mode: auto → manual → accept edits → plan → bypass permissions → auto (see "Footer" above). |
 | `Ctrl+C` | Interrupt the running turn (a draft in the prompt is kept); on an idle prompt, clear the text (`↑` restores it); press again to exit. |
 | Paste | As in Claude Code 2.1.353, a paste stays in the prompt and nothing is sent until Enter. Short text (up to 2 line breaks and 800 characters) goes in at the cursor as typed, with `❯` on the first row and later rows indented. Longer text becomes one `[Pasted text #N +K lines]` token (`[Pasted text #N]` for a single long line; `N` counts up for the session, `K` counts line breaks), and the footer says `paste again to expand`. Pasting the same text again swaps the token for the text. The token acts as one character: Backspace just after it deletes it, and `←`/`→` step over it. Enter sends the pasted text in the token's place. A dropped file is a paste of its path: a picture then opens from anywhere; a path inside other pasted text does not have that effect. `↑` history recalls the prompt with the token. A newline inside an unbracketed burst of keys is still taken as Enter. |
@@ -719,11 +728,11 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `Ctrl+G`, `Ctrl+X Ctrl+E` | Edit the prompt in `$VISUAL` or `$EDITOR`. |
 | `Ctrl+_` | Take back the last edit of the prompt, a typed word at a time. |
 | `Ctrl+K`, `Ctrl+U`, `Ctrl+W`, `Alt+D`; `Ctrl+Y`, `Alt+Y` | Delete to the end or the start of the line, the text back to a space, the word ahead (letters and digits). `Ctrl+Y` puts the deleted text back at the cursor; `Alt+Y` right after it changes it for what was deleted before. |
-| `Esc Esc` | Within a second, with nothing running: clear the draft (`↑` brings it back; not with vim keys), or on an empty prompt run `/rewind`. |
+| `Esc Esc` | Within a second, with nothing running: clear the draft (`↑` brings it back; not with vim keys), or on an empty prompt open the list of `/rewind`. |
 | `Ctrl+X Ctrl+K` | Stop all live agents. |
 | `Tab` | Complete the highlighted slash command or accept the highlighted `@` mention (inserting `@token `). |
 | `Tab` in a permission prompt | On `Yes` or `No`: open or close the comment field (see "Permission prompt"). |
-| `/` | Open the slash-command menu (filters as you type). A `/` that opens a word anywhere in the prompt completes a command under the caret, as Claude Code: `/goal /st` picks `/status`, `hi /st` picks `/status` and keeps `hi `; a slash inside a path or URL never opens it. Accepting replaces only the `/token` (`Tab` or `Enter`); Enter fills `/<command> ` and never runs it. When nothing in the menu matches, Enter submits: a name nobody knows answers `Unknown command: /name`, with the closest one, and starts no turn. |
+| `/` | Open the slash-command menu (filters as you type). A `/` that opens a word anywhere in the prompt completes a command under the caret, as Claude Code: `/goal /st` picks `/status`, `hi /st` picks `/status` and keeps `hi `; a slash inside a path or URL never opens it. Accepting replaces only the `/token` (`Tab` or `Enter`); Enter fills `/<command> `, or submits when the name (or an alias) stands there in full: that command is then the marked row. When nothing in the menu matches, Enter submits: a name nobody knows answers `Unknown command: /name`, with the closest one, and starts no turn. |
 | `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), their [resources](skills-and-mcp.md#resources-and-prompts) as `@server:uri`, and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. When nothing matches, `Enter` sends the prompt. A file goes along with the prompt: see [Files in a prompt](#files-in-a-prompt). Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
 | `Ctrl+B` | While a foreground Bash call runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
@@ -1375,7 +1384,7 @@ Code: the next prompt reaches the model without anything said before. To go on
 in the same conversation with less context, use `/compact`.
 
 * The earlier conversation is kept whole. The reply names the command that goes
-  back to it (`/resume ses_…`); `/rewind` shows it too, until you exit or
+  back to it (`/resume ses_…`); it is also the first row of `/rewind`, until you exit or
   resume another one. `/clear release-prep` gives it that name, and the new one
   starts unnamed. Without a name, one you gave with `--name` or `/rename` stays
   for the new conversation as well.
@@ -1428,12 +1437,14 @@ Measured in tmux with Claude Code 2.1.346:
   `(Ns)` after 10s without any, as in Claude Code.
 * A dim `⎿ Tip: …` line rotates under the spinner every ~8s. While a refused
   model request waits to be retried (`model.retry`), it is replaced by a
-  yellow countdown: `⎿  Rate limited · retrying in 8s (3/10)` (also
+  yellow countdown: `⎿  Rate limited · retrying in 8s · attempt 3/10` (also
   `Provider overloaded`, `Provider error 503`, `Connection failed`,
   `Response interrupted`), cleared when the model answers. For a rate limit a second line says how to end
   the wait: `Esc to stop, then /model for another model`; no fallback model takes
-  over. `-p` says it on stderr. `onlybash run`
-  prints the same as `↻ <reason> · retrying in 8s (3/10)` on stderr.
+  over. For an overloaded server the second line names whom to ask:
+  `Overloaded: gw.example · ask whoever runs it`, for Anthropic's own
+  `see status.claude.com`. `-p` says it on stderr. `onlybash run`
+  prints the same as `↻ <reason> · retrying in 8s · attempt 3/10` on stderr.
 * A provider that sends nothing for 20 s (`model.waiting`) is said in the same
   place: `⎿  Waiting for the provider · will retry in 4m 40s · check your network`.
   After the last try it says `will give up in`. For a provider on this computer the

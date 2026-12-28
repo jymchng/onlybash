@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math/rand/v2"
 	"net"
 	"net/http"
@@ -235,6 +236,7 @@ type RetryInfo struct {
 	Status      int           // HTTP status of the refusal; 0 for a connection failure
 	Reason      string        // the provider's error type and message, or the connection error
 	RetryAfter  time.Duration // what the provider asked for, 0 when it said nothing
+	Host        string        // the server that was asked, "" when a stream broke
 }
 
 // RetryNotifier receives each wait. It must not block.
@@ -283,6 +285,13 @@ func currentRetry() retryPolicy {
 	return p
 }
 
+// RetryLimits are how often a model request is sent in all and how long it
+// waits between, with the variables that set them, for onlybash doctor.
+func RetryLimits() string {
+	p := currentRetry()
+	return fmt.Sprintf("at most %d attempts (ONLYBASH_MAX_RETRIES) and %s of waiting (ONLYBASH_MAX_RETRY_WAIT_MS)", p.attempts, p.maxWait)
+}
+
 func retryAttempts() int {
 	if n, ok := envvar.Int("ONLYBASH_MAX_RETRIES"); ok {
 		return max(1, n+1)
@@ -323,7 +332,19 @@ type errRetryWait struct {
 }
 
 func (e errRetryWait) Error() string {
-	return fmt.Sprintf("the provider asked to retry after %s, more than ONLYBASH_MAX_RETRY_WAIT_MS allows", e.wait.Round(time.Second))
+	return "it asks to wait " + waitWords(e.wait)
+}
+
+// waitWords is a wait in whole seconds: "2h", "1m30s".
+func waitWords(d time.Duration) string {
+	s := max(time.Second, d.Round(time.Second)).String()
+	if strings.HasSuffix(s, "m0s") {
+		s = strings.TrimSuffix(s, "0s")
+	}
+	if strings.HasSuffix(s, "h0m") {
+		s = strings.TrimSuffix(s, "0m")
+	}
+	return s
 }
 
 // doWithRetry sends the request build makes, retrying connection failures
@@ -347,7 +368,7 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 		req, quiet := watchAnswer(ctx, req, attempt < p.attempts)
 		resp, err = client.Do(req)
 		quiet.stop()
-		info := RetryInfo{Attempt: attempt, MaxAttempts: p.attempts}
+		info := RetryInfo{Attempt: attempt, MaxAttempts: p.attempts, Host: req.URL.Host}
 		if err != nil {
 			if staysBroken(err) {
 				return nil, nil, err // say so now
@@ -392,6 +413,8 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 			}
 			if info.RetryAfter > 0 {
 				gaveUp = errRetryWait{wait: info.RetryAfter}
+				slog.Warn("the provider asks for a longer wait than ONLYBASH_MAX_RETRY_WAIT_MS allows; the request is not sent again",
+					"host", info.Host, "status", info.Status, "asked", info.RetryAfter, "waited", waited, "allowed", p.maxWait)
 			}
 			return resp, gaveUp, nil
 		}
@@ -598,7 +621,9 @@ func withGaveUp(err, gaveUp error) error {
 		return err
 	}
 	w, ok := gaveUp.(errRetryWait)
-	if !ok || !w.plan {
+	if p := (*Problem)(nil); ok && !w.plan && errors.As(err, &p) {
+		p.Do = "It asks to wait " + waitWords(w.wait) + ". Send it again then, or pick another model with /model."
+	} else if !ok || !w.plan {
 		err = errs.Errorf("%w (%s)", err, gaveUp.Error())
 	}
 	if ok {

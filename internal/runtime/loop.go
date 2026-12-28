@@ -566,6 +566,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				"status":         i.Status,
 				"reason":         i.Reason,
 				"retry_after_ms": i.RetryAfter.Milliseconds(),
+				"host":           i.Host,
 			})
 		})
 		modelCtx = model.WithSilenceNotifier(modelCtx, func(i model.SilenceInfo) {
