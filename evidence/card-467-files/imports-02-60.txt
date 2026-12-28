@@ -1,0 +1,30 @@
+
+  Load files from outside this folder?
+
+  /data/workspace/wt/tmp-467/run/proj
+
+  Instruction files of this project import files from
+  outside the folder. Yes sends them to the model with
+  every task here, with what they import and whatever such
+  files the project names later. No leaves them out. You
+  are asked once.
+
+  │ /data/workspace/wt/tmp-467/run/notes/mine.md
+  │   from @/data/workspace/wt/tmp-467/run/notes/mine.md i
+  │   n /data/workspace/wt/tmp-467/run/proj/CLAUDE.md
+  │ /data/workspace/wt/tmp-467/run/notes/style.md
+  │   from @/data/workspace/wt/tmp-467/run/notes/style.md
+  │   in /data/workspace/wt/tmp-467/run/proj/CLAUDE.md
+
+    No, leave them out
+  ❯ Yes, load them
+
+  ↑/↓ to choose · enter to confirm · esc to decide later
+
+
+
+
+
+
+
+

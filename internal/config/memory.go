@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -70,7 +71,7 @@ func ProjectMemory(projectDir string, flag ...*Settings) ([]memory.File, *memory
 // NotesProject is the folder whose notes a checkout uses: its main checkout,
 // or the bare repository of a worktree.
 func NotesProject(checkout string) string {
-	data, err := os.ReadFile(filepath.Join(checkout, ".git"))
+	data, err := disk.ReadRegular(filepath.Join(checkout, ".git"), maxGitPointer)
 	if err != nil {
 		return checkout
 	}

@@ -42,11 +42,17 @@ const (
 // after a key that was none: what is typed then was meant for something else.
 const trustPause = 700 * time.Millisecond
 
+// trustDialog asks one question; what it is about is in the fields up to no.
 type trustDialog struct {
-	q             *config.FolderQuestion
-	no            string // the label of the no
+	title   string
+	about   string                   // the folder, not ours
+	text    string                   // what a yes means
+	details func(width int) []string // what the folder holds, which can be scrolled
+	yes, no string
+	esc     string // what esc does
+
 	width, height int
-	yes           bool // the cursor is on it
+	onYes         bool // the cursor is on the yes
 	stray         bool // text was typed: the next Enter ends it
 	pauseEnds     time.Time
 	scroll, page  int
@@ -57,20 +63,35 @@ type trustDialog struct {
 	warn, chosen  lipgloss.Style
 }
 
-func newTrustDialog(q *config.FolderQuestion, no string, r *lipgloss.Renderer) *trustDialog {
-	if no == "" {
-		no = "No, exit"
-		if !q.Repository {
-			no = "No, go on without these settings"
-		}
-	}
-	return &trustDialog{q: q, no: no, now: time.Now, bold: r.NewStyle().Bold(true), dim: r.NewStyle().Faint(true),
-		warn: r.NewStyle().Foreground(lipgloss.Color("3")), chosen: r.NewStyle().Foreground(lipgloss.Color("6"))}
+// styled gives d what it draws with.
+func (d *trustDialog) styled(r *lipgloss.Renderer) *trustDialog {
+	d.now, d.bold, d.dim = time.Now, r.NewStyle().Bold(true), r.NewStyle().Faint(true)
+	d.warn, d.chosen = r.NewStyle().Foreground(lipgloss.Color("3")), r.NewStyle().Foreground(lipgloss.Color("6"))
+	return d
 }
 
-// askOnScreen shows the dialog on the terminal.
-func askOnScreen(q *config.FolderQuestion, no string, in io.Reader, out *os.File) (folderAnswer, error) {
-	d := newTrustDialog(q, no, lipgloss.NewRenderer(out))
+func newTrustDialog(q *config.FolderQuestion, no string, r *lipgloss.Renderer) *trustDialog {
+	d := (&trustDialog{
+		title: "Do you trust this folder?", about: q.Folder,
+		text: "It is not part of a git checkout, so its settings may not be yours. Yes uses them.",
+		yes:  "Yes, I trust this folder", no: "No, go on without these settings", esc: "decide later",
+	}).styled(r)
+	if q.Repository {
+		d.text = "It is a git repository you have not trusted yet. OnlyBash works with its files and runs git there, and a repository's own git configuration can start programs."
+		d.no, d.esc = "No, exit", "leave"
+	}
+	if q.Session {
+		d.yes += " for this session"
+	}
+	if no != "" {
+		d.no = no
+	}
+	d.details = func(width int) []string { return folderDetails(q, d, width) }
+	return d
+}
+
+// ask shows the dialog on the terminal.
+func (d *trustDialog) ask(in io.Reader, out *os.File) (folderAnswer, error) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 	_, err := tea.NewProgram(d, tea.WithContext(ctx), tea.WithoutSignalHandler(), tea.WithInput(in), tea.WithOutput(out), tea.WithAltScreen()).Run()
@@ -118,7 +139,7 @@ func (d *trustDialog) key(msg tea.KeyMsg) tea.Cmd {
 		d.layout()
 		return nil
 	case tea.KeyRunes, tea.KeySpace:
-		d.yes, d.stray, early = false, true, true
+		d.onYes, d.stray, early = false, true, true
 	}
 	if early {
 		d.pauseEnds = d.now().Add(trustPause) // still typing
@@ -129,9 +150,9 @@ func (d *trustDialog) key(msg tea.KeyMsg) tea.Cmd {
 	}
 	switch msg.Type {
 	case tea.KeyUp:
-		d.yes, d.stray = false, false
+		d.onYes, d.stray = false, false
 	case tea.KeyDown:
-		d.yes, d.stray = d.fits, false
+		d.onYes, d.stray = d.fits, false
 	case tea.KeyEsc:
 		return tea.Quit
 	case tea.KeyEnter:
@@ -140,7 +161,7 @@ func (d *trustDialog) key(msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		d.answer = folderNo
-		if d.yes && d.fits {
+		if d.onYes && d.fits {
 			d.answer = folderYes
 		}
 		return tea.Quit
@@ -150,27 +171,23 @@ func (d *trustDialog) key(msg tea.KeyMsg) tea.Cmd {
 
 // question is the part that is always in view, above what the folder holds.
 func (d *trustDialog) question(width int) []string {
-	out := []string{"", "  " + d.warn.Render(d.bold.Render("Do you trust this folder?")), ""}
-	for _, l := range hardLines(termtext.Printable(d.q.Folder), width-4) {
+	out := []string{"", "  " + d.warn.Render(d.bold.Render(d.title)), ""}
+	for _, l := range hardLines(termtext.Printable(d.about), width-4) {
 		out = append(out, "  "+d.bold.Render(l))
 	}
-	text := "It is not part of a git checkout, so its settings may not be yours. Yes uses them."
-	if d.q.Repository {
-		text = "It is a git repository you have not trusted yet. OnlyBash works with its files and runs git there, and a repository's own git configuration can start programs."
-	}
-	return append(append(append(out, ""), wrapped(text, width)...), "")
+	return append(append(append(out, ""), wrapped(d.text, width)...), "")
 }
 
-// details is what the folder holds.
-func (d *trustDialog) details(width int) []string {
+// folderDetails is what the folder of q holds.
+func folderDetails(q *config.FolderQuestion, d *trustDialog, width int) []string {
 	var out []string
 	files := "Settings files that count after a yes:"
-	if len(d.q.Files) == 0 {
+	if len(q.Files) == 0 {
 		files = "It has no settings files."
 	}
 	out = append(out, wrapped(files, width)...)
 	runs := false
-	for _, f := range d.q.Files {
+	for _, f := range q.Files {
 		path := hardLines(f.Path, width-6)
 		for _, l := range path {
 			out = append(out, "    "+l)
@@ -192,18 +209,18 @@ func (d *trustDialog) details(width int) []string {
 			out = append(out, "      "+d.warn.Render(l))
 		}
 	}
-	if runs && d.q.Repository {
+	if runs && q.Repository {
 		out = append(out, wrapped("Hooks, plugins and the repository's MCP servers are asked about again before they run.", width)...)
 	}
-	if len(d.q.Lines) == 0 {
+	if len(q.Lines) == 0 {
 		return out
 	}
 	sets := "Its local settings turn on, unless git tracks the file:"
-	if !d.q.Repository {
+	if !q.Repository {
 		sets = "It sets:"
 	}
 	out = append(append(out, ""), wrapped(sets, width)...)
-	for _, line := range d.q.Lines {
+	for _, line := range q.Lines {
 		for _, l := range hardLines(line, width-6) {
 			out = append(out, "  "+d.dim.Render("│")+" "+l)
 		}
@@ -219,10 +236,6 @@ func (d *trustDialog) choices(width int) []string {
 		}
 		return "    " + label
 	}
-	yes := "Yes, I trust this folder"
-	if d.q.Session {
-		yes += " for this session"
-	}
 	hint, style := "↑/↓ to choose · enter to confirm · esc to ", d.dim
 	switch {
 	case !d.fits:
@@ -230,13 +243,8 @@ func (d *trustDialog) choices(width int) []string {
 	case d.stray:
 		hint, style = "Text is no answer: ↑/↓ to choose, then enter · esc to ", d.warn
 	}
-	if d.q.Repository {
-		hint += "leave"
-	} else {
-		hint += "decide later"
-	}
-	out := []string{"", row(!d.yes, d.no), row(d.yes, yes), ""}
-	for _, l := range wrapped(hint, width) {
+	out := []string{"", row(!d.onYes, d.no), row(d.onYes, d.yes), ""}
+	for _, l := range wrapped(hint+d.esc, width) {
 		out = append(out, style.Render(l))
 	}
 	return out
@@ -255,7 +263,7 @@ func (d *trustDialog) layout() (details []string) {
 	}
 	d.page = max(1, room-1)
 	d.scroll = max(0, min(d.scroll, len(details)-room))
-	d.yes = d.yes && d.fits
+	d.onYes = d.onYes && d.fits
 	if len(details) <= room {
 		return details
 	}

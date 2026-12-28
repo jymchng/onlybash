@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -143,7 +144,7 @@ func Resolved(dir string) string {
 
 // HashFile is the hash of a file's content.
 func HashFile(path string) (string, error) {
-	f, err := os.Open(path)
+	f, err := disk.OpenRegular(path)
 	if err != nil {
 		return "", err
 	}
@@ -211,8 +212,8 @@ var pullRequestTree = lazyregexp.New(`(?i)[/\\]\.onlybash[/\\]worktrees[/\\]pr-[
 func OfPullRequest(dir string) bool { return pullRequestTree.MatchString(dir) }
 
 func readLine(path string) string {
-	data, err := os.ReadFile(path)
-	if err != nil || len(data) > 1<<16 {
+	data, err := disk.ReadRegular(path, 1<<16)
+	if err != nil {
 		return ""
 	}
 	return strings.TrimSpace(string(data))
