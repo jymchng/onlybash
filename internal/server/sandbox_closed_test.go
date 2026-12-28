@@ -1,6 +1,8 @@
 package server
 
 import (
+	"context"
+	"os"
 	"strings"
 	"testing"
 
@@ -54,13 +56,39 @@ func TestStrictHosts(t *testing.T) {
 	}
 }
 
-// Landlock cannot tell hosts apart: there the network is closed.
+// Landlock cannot tell hosts apart: there the network is closed, also where it
+// was on as a whole.
 func TestStrictHostsWithLandlock(t *testing.T) {
-	task, _, results := sandboxRun(t, `{"sandbox":{"mode":"workspace-write","backend":"landlock","network":{"strictAllowlist":true}},"sandboxNetwork":true}`,
-		sandbox.HelperCommand(), nil, bash(`bash -c 'exec 3<>/dev/tcp/127.0.0.1/9' 2>&1`))
-	needSandbox(t, task)
-	if out := strings.Join(results, ""); !strings.Contains(strings.ToLower(out), "permission denied") && !strings.Contains(strings.ToLower(out), "not permitted") {
-		t.Errorf("%s: a command may connect: %s %s", task.State, out, task.Error)
+	// Not in the temporary folder, see TestSandboxInfo.
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	home, err := os.MkdirTemp(wd, ".sandbox-home-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(home) })
+	t.Setenv("ONLYBASH_HOME", home)
+	open := func(n config.SandboxNetwork) error {
+		st := &config.SandboxSettings{Mode: "workspace-write", Backend: "landlock", Network: n}
+		ex, err := ConfinedExecutor(context.Background(), st, sandbox.Policy{Workspace: t.TempDir(), Network: true}, nil, home, sandbox.NewProber(sandbox.HelperCommand()))
+		if err != nil {
+			return err
+		}
+		if ex.Confinement().Network {
+			t.Error("the network is open")
+		}
+		return ex.Close()
+	}
+	if err := open(config.SandboxNetwork{StrictAllowlist: true}); err != nil {
+		if os.Getenv("ONLYBASH_TEST_REQUIRE_SANDBOX") == "1" {
+			t.Fatal(err)
+		}
+		t.Skip(err)
+	}
+	if err := open(config.SandboxNetwork{}); err == nil {
+		t.Error("without the key Landlock takes an open network")
 	}
 }
 
