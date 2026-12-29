@@ -20,7 +20,7 @@ import (
 // skill.
 func (e *Executor) monitorTurn(ctx context.Context, task *core.Task, session *core.Session, workdir string, list []*hooks.Monitor, used func(string)) func(string) {
 	typed := task.Metadata[InteractiveKey] == "true" && !daemonTurn(task)
-	if typed {
+	if clientTask([]*core.Task{task}) != nil { // also of onlybash -p, which waits for its workflows
 		e.srv.leaving.back(session.ID, task.CreatedAt)
 	}
 	keep := map[string]bool{}
