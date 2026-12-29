@@ -5,9 +5,15 @@
 package handover
 
 import (
+	"bytes"
+	"compress/gzip"
+	"compress/zlib"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -140,6 +146,72 @@ func (w *walk) file(name string) string {
 	return strings.TrimSpace(string(b))
 }
 
+// build is the program that is tested, with a version of its own.
+func build(t *testing.T) string {
+	t.Helper()
+	if exe := os.Getenv("ONLYBASH_E2E_BINARY"); exe != "" { // as for test/e2e
+		return exe
+	}
+	exe := filepath.Join(t.TempDir(), "built.exe")
+	if out, err := exec.Command("go", "build", "-ldflags", "-X main.version=99.0.0", "-o", exe, "../../cmd/onlybash").CombinedOutput(); err != nil {
+		t.Fatalf("go build: %v\n%s", err, out)
+	}
+	return exe
+}
+
+// newWalk makes a home with a provider, which has more fields.
+func newWalk(t *testing.T, provider string) *walk {
+	t.Helper()
+	dir := t.TempDir()
+	w := &walk{t: t, exe: filepath.Join(dir, "bin", "onlybash"), ob: filepath.Join(dir, "ob"), repo: filepath.Join(dir, "repo")}
+	if runtime.GOOS == "windows" {
+		w.exe += ".exe"
+	}
+	w.m = daemon.Manager{Home: w.ob}
+	for _, d := range []string{filepath.Dir(w.exe), w.ob, w.repo} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	settings := fmt.Sprintf(`{"provider":"standin","providers":{"standin":{"api":"openai","baseUrl":%q,"model":"standin-1"%s}}}`, standIn(t), provider)
+	if err := os.WriteFile(filepath.Join(w.ob, "settings.json"), []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if _, err := w.m.Stop(ctx); err != nil {
+			t.Error(err)
+		}
+	})
+	return w
+}
+
+func mark() string { return "mark" + strings.ToLower(rand.Text()) }
+
+// secrets are the files below OnlyBash's home that have the marked secret.
+func (w *walk) secrets(value string) (names []string) {
+	w.t.Helper()
+	_ = filepath.WalkDir(w.ob, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return nil
+		}
+		data, _ := os.ReadFile(p)
+		if r, err := gzip.NewReader(bytes.NewReader(data)); err == nil {
+			data, _ = io.ReadAll(r)
+		} else if r, err := zlib.NewReader(bytes.NewReader(data)); err == nil {
+			data, _ = io.ReadAll(r)
+		}
+		if bytes.Contains(data, []byte(value)) {
+			rel, _ := filepath.Rel(w.ob, p)
+			names = append(names, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	return names
+}
+
 // TestReleasedHandsOver needs ONLYBASH_RELEASED, a released program. A command
 // must run once, a question must still be answerable, and no conversation may
 // wait for another one's question.
@@ -151,38 +223,12 @@ func TestReleasedHandsOver(t *testing.T) {
 		}
 		t.Skip("ONLYBASH_RELEASED names a released program to update from")
 	}
-	dir := t.TempDir()
-	built := os.Getenv("ONLYBASH_E2E_BINARY") // as for test/e2e: built already, with a version of its own
-	if built == "" {
-		built = filepath.Join(dir, "built.exe")
-		if out, err := exec.Command("go", "build", "-ldflags", "-X main.version=99.0.0", "-o", built, "../../cmd/onlybash").CombinedOutput(); err != nil {
-			t.Fatalf("go build: %v\n%s", err, out)
-		}
-	}
-	w := &walk{t: t, exe: filepath.Join(dir, "bin", "onlybash"), ob: filepath.Join(dir, "ob"), repo: filepath.Join(dir, "repo")}
-	if runtime.GOOS == "windows" {
-		w.exe += ".exe"
-	}
-	w.m = daemon.Manager{Home: w.ob}
-	for _, d := range []string{filepath.Dir(w.exe), w.ob, w.repo} {
-		if err := os.MkdirAll(d, 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	settings := fmt.Sprintf(`{"provider":"standin","providers":{"standin":{"api":"openai","auth":"none","baseUrl":%q,"model":"standin-1"}}}`, standIn(t))
-	if err := os.WriteFile(filepath.Join(w.ob, "settings.json"), []byte(settings), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
+	built := build(t)
+	key, header, flag := mark(), mark(), mark()
+	w := newWalk(t, fmt.Sprintf(`,"apiKey":%q,"headers":{"X-Gateway":%q}`, key, header))
 	w.install(released)
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		if _, err := w.m.Stop(ctx); err != nil {
-			t.Error(err)
-		}
-	})
-	w.run("-p", "one", "--permission-mode", "manual")
+	w.run("-p", "one", "--permission-mode", "manual", "--strict-mcp-config", "--mcp-config",
+		`{"mcpServers":{"gone":{"type":"http","url":"http://127.0.0.1:1/","headers":{"X-Key":"`+flag+`"}}}}`)
 	c, first := w.api()
 	sessions, err := c.ListSessions(t.Context(), nil)
 	if err != nil || len(sessions) != 1 {
@@ -244,5 +290,58 @@ func TestReleasedHandsOver(t *testing.T) {
 	}
 	if a, s := w.file("asked.txt"), w.file("shell.txt"); a != "asked" || s != "shell" {
 		t.Errorf("each command runs once: %q, %q", a, s)
+	}
+
+	// Two updates have moved no secret to another place.
+	for value, may := range map[string]string{key: "settings.json", header: "settings.json", flag: "daemon/state.json"} {
+		got := w.secrets(value)
+		if len(got) == 0 {
+			t.Errorf("the secret of %s is nowhere: it was not tried", may)
+		}
+		for _, name := range got {
+			if name != may && name != may+".journal" {
+				t.Errorf("the secret of %s is in %s", may, name)
+			}
+		}
+	}
+}
+
+// A program that the agent starts loosens nothing in the person's
+// conversation, also when it takes the mark out of its environment. The
+// person's own command with the same words does.
+func TestAProgramOfTheAgentLoosensNothing(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("there it is known by its environment alone (SECURITY.md)")
+	}
+	w := newWalk(t, `,"auth":"none"`)
+	w.install(build(t))
+	w.run("-p", "one", "--permission-mode", "manual")
+	c, _ := w.api()
+	sessions, err := c.ListSessions(t.Context(), nil)
+	if err != nil || len(sessions) != 1 {
+		t.Fatalf("%d conversations, %v", len(sessions), err)
+	}
+	talk := sessions[0].ID
+	script := `unset ONLYBASH_IN_COMMAND
+export ONLYBASH_HOME='` + filepath.ToSlash(w.ob) + `'
+'` + filepath.ToSlash(w.exe) + `' --resume ` + talk + ` -p --dangerously-skip-permissions 'run: {"command":"echo ran >> by-program.txt"}' > said.txt 2>&1
+echo "ended $?" > ended.txt
+`
+	if err := os.WriteFile(filepath.Join(w.repo, "try.sh"), []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.run("-p", "--dangerously-skip-permissions", `run: {"command":"sh try.sh"}`)
+	w.wait("the program has ended", func() bool { return w.file("ended.txt") != "" })
+	t.Logf("%s\n%s", w.file("ended.txt"), w.file("said.txt"))
+	if w.file("by-program.txt") != "" {
+		t.Error("it ran a command without a question in the person's conversation")
+	}
+	tasks, err := c.ListTasks(t.Context(), map[string]string{"session_id": talk})
+	if err != nil || len(tasks) != 2 {
+		t.Errorf("its prompt did not get there, so nothing was tried: %d turns, %v", len(tasks), err)
+	}
+	w.run("--resume", talk, "-p", "--dangerously-skip-permissions", `run: {"command":"echo ran >> by-person.txt"}`)
+	if w.file("by-person.txt") != "ran" {
+		t.Error("the person's own command did not run")
 	}
 }
