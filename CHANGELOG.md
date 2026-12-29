@@ -39,6 +39,7 @@ the GitHub release notes.
 
 ### Fixed
 
+- First start: after signing in to a provider other than Anthropic, the conversation opens. Since v0.8.205 it ended with "anthropic has no API key", and only the second start worked. (card #510)
 - **Every built-in provider was checked against its documentation.** Repaired: Mistral's thinking and call ids, reasoning sent back to OpenRouter, Moonshot, Together, Fireworks and Cerebras, the output limit for Mistral, DeepSeek, Together and LM Studio, errors inside an answer, reset times, and Command Code's Claude models. xAI, Together, OpenCode and DeepSeek have their new addresses. See docs/providers.md. (card #502)
 - `onlybash update` can run again while older programs still run on Windows, a slow download only ends after 60 seconds of silence, and install.sh keeps links. (card #501)
 - A conversation on another computer survives an update there, and going back to an older version keeps settings and fields it does not know. (card #501)
