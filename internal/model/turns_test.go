@@ -41,7 +41,7 @@ type service struct {
 
 var services = map[string]service{
 	"openai": {at: "https://api.openai.com/v1/responses", thinks: "items", back: true, callID: "call_", refusal: "item"},
-	"xai":    {at: "https://api.grok.com/v1/responses", thinks: "items", back: true, callID: "call_"},
+	"xai":    {at: "https://api.grok.com/v1/responses", thinks: "items", back: true, callID: "call_", refuse: asksForSealed},
 
 	"gemini":   {at: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", thinks: "signature", back: true, callID: "function-call-", whole: true},
 	"mistral":  {at: "https://api.mistral.ai/v1/chat/completions", thinks: "parts", back: true, whole: true, refuse: refuses(true, false, true), cut: "model_length"},
@@ -69,6 +69,14 @@ func reasonsInAll(body map[string]any) string {
 		if m := v.(map[string]any); m["tool_calls"] != nil && m["reasoning_content"] == nil {
 			return fmt.Sprint("thinking is enabled but reasoning_content is missing in assistant tool call message at index ", i)
 		}
+	}
+	return ""
+}
+
+// xAI recommends asking for the encrypted reasoning by name.
+func asksForSealed(body map[string]any) string {
+	if fmt.Sprint(body["include"]) != "[reasoning.encrypted_content]" {
+		return "include"
 	}
 	return ""
 }
