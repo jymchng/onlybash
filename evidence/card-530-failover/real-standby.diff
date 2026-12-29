@@ -1,0 +1,66 @@
+diff --git a/internal/server/failover_test.go b/internal/server/failover_test.go
+index 6e7e343eb..23379cefa 100644
+--- a/internal/server/failover_test.go
++++ b/internal/server/failover_test.go
+@@ -5,6 +5,7 @@ import (
+ 	"database/sql"
+ 	"net/url"
+ 	"os"
++	"os/exec"
+ 	"strings"
+ 	"testing"
+ 	"time"
+@@ -54,23 +55,27 @@ func (d *ownDatabase) do(q string) {
+ 	}
+ }
+ 
+-func (d *ownDatabase) alone() {
+-	d.t.Helper()
+-	d.do("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '" + d.name + "'")
+-	time.Sleep(100 * time.Millisecond)
++func sh(t *testing.T, c string) {
++	t.Helper()
++	if out, err := exec.Command("bash", "-ec", c).CombinedOutput(); err != nil {
++		t.Fatalf("%s: %v %s", c, err, out)
++	}
+ }
+ 
+-// copyNow is how far the copy gets.
+ func (d *ownDatabase) copyNow() {
+-	d.alone()
+-	d.do("CREATE DATABASE " + d.name + "_copy TEMPLATE " + d.name)
++	sh(d.t, `sleep 1; docker exec standby psql -U postgres -c "ALTER SYSTEM SET primary_conninfo = ''" -c "SELECT pg_reload_conf()"; sleep 1`)
+ }
+ 
+-// failOver puts the copy in the place of the database.
+ func (d *ownDatabase) failOver() {
+-	d.alone()
+-	d.do("ALTER DATABASE " + d.name + " RENAME TO " + d.name + "_old")
+-	d.do("ALTER DATABASE " + d.name + "_copy RENAME TO " + d.name)
++	sh(d.t, `docker kill primary`)
++	d.url = strings.Replace(d.url, ":5432", ":5433", 1)
++}
++
++func promoteLater(t *testing.T) {
++	go func() {
++		time.Sleep(3 * time.Second) // it answers as a copy until then
++		_ = exec.Command("docker", "exec", "-u", "postgres", "standby", "pg_ctl", "promote").Run()
++	}()
+ }
+ 
+ // Two servers whose database fails, and a copy takes over that lacks the last
+@@ -113,7 +118,14 @@ func TestACopyThatIsBehindTakesOverPostgres(t *testing.T) {
+ 	time.Sleep(200 * time.Millisecond)
+ 	cut(true)
+ 	db.failOver()
++	for _, x := range sides {
++		x.l.mu.Lock()
++		x.l.target = "127.0.0.1:5433"
++		x.l.mu.Unlock()
++	}
++	promoteLater(t)
+ 	cut(false)
++	time.Sleep(6 * time.Second)
+ 
+ 	// Whoever looks through the other server may not take up a turn that runs.
+ 	for i, s := range sides {

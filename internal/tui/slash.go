@@ -60,6 +60,7 @@ var slashCommands = []slashCommand{
 	{Name: "/context", Description: i18n.Mark("Show What Fills the Context and What Would Help"), Hint: "[all]"},
 	{Name: "/btw", Description: i18n.Mark("Ask a Side Question Without Adding It to the Conversation"), Hint: "[question]"},
 	{Name: "/recap", Description: i18n.Mark("Recap Where This Conversation Stands")},
+	{Name: "/rate-limit-options", Description: i18n.Mark("Show How to Go On After a Rate Limit Stopped the Turn")},
 	{Name: "/plan", Description: i18n.Mark("Turn On Plan Mode or View the Plan"), Hint: "[open|description]"},
 	{Name: "/workflows", Description: i18n.Mark("Watch and Stop the Workflows of This Session")},
 	{Name: "/tasks", Description: i18n.Mark("List This Session's Background Shells and Subagents (also /bashes)"), Aliases: []string{"/bashes"}},

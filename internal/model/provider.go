@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
 
@@ -444,7 +445,9 @@ func doWithRetry(ctx context.Context, modelName string, client *http.Client, bui
 			head, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 			info.RetryAfter = retryAfter(resp.StatusCode, resp.Header, time.Now())
 			if resp.StatusCode == http.StatusTooManyRequests {
-				info.RetryAfter = max(info.RetryAfter, bodyReset(head, time.Now()))
+				if info.RetryAfter = max(info.RetryAfter, bodyReset(head, time.Now())); info.RetryAfter == 0 {
+					info.RetryAfter = saidWait(refusalReason(resp.StatusCode, head))
+				}
 			}
 			info.Reason = refusalReason(resp.StatusCode, head)
 			if resp.StatusCode == http.StatusTooManyRequests {
@@ -454,6 +457,9 @@ func doWithRetry(ctx context.Context, modelName string, client *http.Client, bui
 				io.Reader
 				io.Closer
 			}{io.MultiReader(bytes.NewReader(head), resp.Body), resp.Body}
+			if resp.StatusCode == http.StatusTooManyRequests && overRate.MatchString(string(head)) {
+				return resp, nil, nil // more than a whole minute's tokens: no wait helps
+			}
 			if resp.Header.Get("X-Should-Retry") == "false" {
 				return resp, nil, nil // OpenRouter knows that it does not help
 			}
@@ -509,7 +515,8 @@ func doWithRetry(ctx context.Context, modelName string, client *http.Client, bui
 // retryAfter reads the provider's guidance: Retry-After (seconds or an HTTP
 // date), then Anthropic's anthropic-ratelimit-*-reset (RFC 3339 times), then
 // OpenAI's x-ratelimit-reset-* (durations such as "1s" or "6m0s"). The
-// longest wait named wins; 0 means no guidance. The resets come with every
+// longest wait named wins, among the limits with nothing remaining when there are
+// such; 0 means no guidance. The resets come with every
 // answer and say nothing about a server's own failure.
 func retryAfter(status int, h http.Header, now time.Time) time.Duration {
 	if v := strings.TrimSpace(h.Get("Retry-After")); v != "" {
@@ -520,10 +527,11 @@ func retryAfter(status int, h http.Header, now time.Time) time.Duration {
 			return max(0, t.Sub(now))
 		}
 	}
-	var out time.Duration
+	var out, used time.Duration // used: the longest of those that are used up
 	if status != http.StatusTooManyRequests {
 		return 0
 	}
+	left := func(name string) string { return h.Get(strings.Replace(name, "-reset", "-remaining", 1)) }
 	for name, vals := range h {
 		lower := strings.ToLower(name)
 		if len(vals) == 0 {
@@ -534,16 +542,53 @@ func retryAfter(status int, h http.Header, now time.Time) time.Duration {
 		case strings.HasPrefix(lower, "anthropic-ratelimit-") && strings.HasSuffix(lower, "-reset"):
 			if t, err := time.Parse(time.RFC3339, v); err == nil {
 				out = max(out, t.Sub(now))
+				if left(lower) == "0" {
+					used = max(used, t.Sub(now))
+				}
 			}
 		case lower == "x-ratelimit-reset":
 			out = max(out, resetAt(v, now))
 		case strings.HasPrefix(lower, "x-ratelimit-reset-"):
 			if d, err := time.ParseDuration(v); err == nil {
 				out = max(out, d)
+				if left(lower) == "0" {
+					used = max(used, d)
+				}
 			}
 		}
 	}
+	if used > 0 {
+		return used
+	}
 	return max(0, out)
+}
+
+var (
+	// waitInText are OpenAI's "Please try again in 6m0s", Azure's "Please retry
+	// after 26 seconds" and Google's "Please retry in 35.1s".
+	waitInText = lazyregexp.New(`(?i)\b(?:try again|retry) (?:in|after) ((?:\d+(?:\.\d+)?(?:ms|h|m|s))+|\d+ (?:milli)?seconds?|\d+ minutes?)\b`)
+	// overRate is a single request with more tokens than the rate allows in a
+	// whole minute, as OpenAI and Groq say it. A shorter conversation helps.
+	overRate = lazyregexp.New(`(?i)request too large for [^{}]*\blimit:? \d+, requested:? \d+`)
+)
+
+// saidWait is the wait that a refusal's text names, 0 without one.
+func saidWait(text string) time.Duration {
+	m := waitInText.FindStringSubmatch(text)
+	if m == nil {
+		return 0
+	}
+	n, unit, _ := strings.Cut(strings.ToLower(m[1]), " ")
+	switch {
+	case strings.HasPrefix(unit, "milli"):
+		n += "ms"
+	case strings.HasPrefix(unit, "second"):
+		n += "s"
+	case strings.HasPrefix(unit, "minute"):
+		n += "m"
+	}
+	d, _ := time.ParseDuration(n)
+	return d
 }
 
 // refusalReason is the provider's error type and message from a refused
@@ -679,6 +724,9 @@ func IsContextOverflow(err error) bool {
 // one: a shorter conversation would not help.
 func isContextOverflow(s string) bool {
 	s = strings.ToLower(s)
+	if strings.Contains(s, "too many tokens") && (strings.Contains(s, "please wait") || strings.Contains(s, " per ")) {
+		return false // Bedrock's limit of the rate
+	}
 	for _, words := range []string{
 		"context_length_exceeded", "context length", "context window", "context limit", "context size", "maximum context",
 		"prompt is too long", "prompt too long", "maximum prompt length", "input is too long", "input token count",

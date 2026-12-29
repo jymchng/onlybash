@@ -38,9 +38,10 @@ type escapeReader struct {
 	status chan bool
 	// pasting: what was read last ended in a paste (plainKeys).
 	pasting bool
+	long    *longPastes
 }
 
-func newEscapeReader(f *os.File) *escapeReader { return &escapeReader{f: f} }
+func newEscapeReader(f *os.File) *escapeReader { return &escapeReader{f: f, long: new(longPastes)} }
 
 func (r *escapeReader) Fd() uintptr                 { return r.f.Fd() }
 func (r *escapeReader) Name() string                { return r.f.Name() }
@@ -51,7 +52,7 @@ func (r *escapeReader) Read(p []byte) (int, error) {
 	if len(p) == 0 {
 		return 0, nil // never consume input for a zero-length read
 	}
-	for len(r.pending) == 0 {
+	if len(r.pending) == 0 {
 		buf := make([]byte, max(64, len(p)))
 		n, err := r.f.Read(buf)
 		if n > 0 {
@@ -59,7 +60,7 @@ func (r *escapeReader) Read(p []byte) (int, error) {
 			r.finishTail()
 			r.takeAnswers("\x1b]11;", r.background, backgroundReply)
 			r.takeAnswers(statusPrefix, r.status, statusReply)
-			r.pending = plainKeys(r.pending, &r.pasting)
+			r.pending = r.long.keep(plainKeys(r.pending, &r.pasting))
 		} else if err != nil {
 			return 0, err
 		}

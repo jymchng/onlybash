@@ -29,9 +29,13 @@ type BudgetMeter struct {
 	scriptTokens int64
 	agentCost    float64 // of the subagents it started (addAgent)
 	session      *SessionBudget
-	within       *BudgetMeter    // of the run that started this one, when that has a budget
-	warned       map[string]bool // the limits that news was asked about
-	agents       map[*context.CancelCauseFunc]struct{}
+	within       *BudgetMeter // of the run that started this one, when that has a budget
+	// script is the budget of the run that started the workflow which the run
+	// works for: that counts what it spends itself.
+	script  *BudgetMeter
+	flights flights
+	warned  map[string]bool // the limits that news was asked about
+	agents  map[*context.CancelCauseFunc]struct{}
 	// Both nil outside a run: tell sends an event of it, and unpriced says that
 	// a model's replies are not measured.
 	tell     func(kind string, data map[string]any)

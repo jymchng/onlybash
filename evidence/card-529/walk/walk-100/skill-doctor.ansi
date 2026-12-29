@@ -1,0 +1,34 @@
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/tmp/demo/project[39m
+
+[38;5;205m[48;5;236m❯ [39muse the skill [49m
+
+[38;5;214m⚠ standin says that standin-1 writes at most 16.4k tokens in one reply. OnlyBash asks for no more[39m
+[38;5;214m  until 14:31, then it tries again.[39m
+
+[38;5;205m● [39mSkill[38;5;245m(count)[39m
+  [38;5;245m⎿ [39m [38;5;245mSuccessfully loaded skill[39m
+[38;5;245mThought for 5s, used 1 tool[39m
+
+[38;5;205m● [39mIt says: {"agent_id":"general-purpose","answer":"There are 2 files.","name":"count","ok":
+
+[38;5;245m✻ Brewed for 5s · done 13:31 · 240 tokens · <$0.01
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [38;5;205mPlugins[39m   Discover   Installed   Marketplaces   Errors  [1;7m Stats [0m
+
+  [38;5;245mSkills: 1. Their lines in every request: < 20 tokens. Never used but listed: 0, counted on this[39m
+  [38;5;245mcomputer since 2026-12-29.[39m
+
+  [38;5;37m❯ count[38;5;245m · < 20 tokens · used once[39m
+      [38;5;245m.claude/skills/count/SKILL.md[39m
+
+  [38;5;245menter to turn it off · tab for the next tab · esc to close[39m
+

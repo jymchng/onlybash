@@ -128,7 +128,7 @@ func RebuildMemoryFile(path, sessionsRoot string, deltaBytes int) (*Memory, *Reb
 	m.restore(snap)
 	m.saved = "" // to be written
 	m.logs = NewSessionLogs(sessionsRoot, deltaBytes)
-	if err := m.hydrateSessionLogs(); err != nil {
+	if err := m.hydrateSessionLogs(true); err != nil {
 		return nil, nil, err
 	}
 	err = m.openSpending()

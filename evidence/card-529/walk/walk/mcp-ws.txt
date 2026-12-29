@@ -1,0 +1,3 @@
+$ onlybash -p notes\ over\ socket 
+It says: {"content":"buy milk (read over ws)","ok":true,"server":"socket"}
+exit 0 after 1 s

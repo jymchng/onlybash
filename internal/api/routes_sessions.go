@@ -59,6 +59,7 @@ func (s *Server) mountSessionRoutes(r chi.Router) {
 	r.Post("/sessions/{session_id}/subtasks", s.postSubtask)
 	r.Post("/sessions/{session_id}/hooks", s.sessionHook)
 	r.Get("/sessions/{session_id}/rewind", s.getRewind)
+	r.Post("/sessions/{session_id}/opened", s.personsOwn(s.postOpened))
 	r.Post("/sessions/{session_id}/rewind", s.personsOwn(s.postRewind))
 	r.Get("/sessions/{session_id}/diff", s.getDiff)
 	r.Post("/sessions/{session_id}/goal/check", s.checkGoal)
@@ -1044,4 +1045,32 @@ func SessionTaskTree(ctx context.Context, st store.Store, sessionID string) ([]*
 		}
 	}
 	return out, nil
+}
+
+// postOpened keeps the flags with which a terminal opened a conversation, until
+// the person sends a prompt: what runs there meanwhile obeys them too.
+func (s *Server) postOpened(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Metadata map[string]string `json:"metadata"`
+	}
+	err := decodeJSON(w, r, &in)
+	if err == nil && s.extensions == nil {
+		err = errNotFound("this server keeps no flags")
+	}
+	if err == nil {
+		err = s.personal(r, "", in.Metadata)
+	}
+	if err == nil {
+		if _, bad := config.ParseTaskFlag(in.Metadata["settings"], false); bad != nil {
+			err = errBadRequest(bad.Error())
+		}
+	}
+	if err == nil {
+		err = s.extensions.Opened(r.Context(), pathID(r, "session_id"), in.Metadata)
+	}
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

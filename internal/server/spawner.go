@@ -795,6 +795,16 @@ func (e *Executor) tellTurnEnded(ctx context.Context, to, fallback, taskID strin
 // the event that shows it. It reports false
 // when the session to is gone.
 func (e *Executor) deliverNotice(ctx context.Context, to, fallback string, session *core.Session, notice string, data map[string]any) bool {
+	if session.Remote != nil && e.srv.remote != nil {
+		if _, err := e.srv.Store.GetSession(ctx, to); err == nil && e.srv.remote.gate.hold(to, fallback, session, notice, data, func(h *heldNotices) { e.tellHeld(to, h) }) {
+			return true
+		}
+	}
+	return e.deliverNow(ctx, to, fallback, session, notice, data)
+}
+
+// deliverNow is deliverNotice for what is not held back.
+func (e *Executor) deliverNow(ctx context.Context, to, fallback string, session *core.Session, notice string, data map[string]any) bool {
 	s := e.srv
 	ctx = context.WithoutCancel(ctx)
 	spawnerSession, err := s.Store.GetSession(ctx, to)
@@ -852,7 +862,7 @@ func (e *Executor) deliverNotice(ctx context.Context, to, fallback string, sessi
 
 // sessionBusy reports whether a session has a top-level task still running.
 func sessionBusy(ctx context.Context, st store.Store, sessionID string) bool {
-	tasks, err := st.ListTasks(ctx, store.TaskFilter{SessionID: sessionID})
+	tasks, err := st.ListTasks(ctx, store.TaskFilter{SessionID: sessionID, NoTexts: true})
 	if err != nil {
 		return false
 	}
