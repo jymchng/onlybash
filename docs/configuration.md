@@ -168,6 +168,27 @@ onlybash config check     # in the project's folder: every file, and what is wro
 [SECURITY.md](../SECURITY.md#settings-that-cannot-be-read) lists what every
 other setting does then.
 
+### Managed values that cannot be read
+
+In the managed settings a value that OnlyBash cannot read, `"yes"` where `true` belongs for example,
+does not leave a restriction out. It counts as below until the administrator corrects it, as in
+Claude Code ([its page](https://code.claude.com/docs/en/managed-settings#keys-that-fail-closed)). The start,
+`onlybash config check` and `onlybash doctor` name the key. `null` takes a key away.
+
+| Key | An unreadable value counts as |
+| --- | --- |
+| `disableAutoMode`, `permissions.disableAutoMode`, `permissions.disableBypassPermissionsMode` | `"disable"` |
+| `permissions.defaultMode` | `default`, which is manual |
+| `allowManagedHooksOnly`, `allowManagedMcpServersOnly`, `allowManagedPermissionRulesOnly`, `disableBundledSkills`, `disableSkillShellExecution`, `disableWebUI`, `disableWorkflows`, `permissions.blockReadsOutsideWorkingDirectories`, `permissions.blockWritesOutsideWorkingDirectories`, `permissions.denyInsteadOfPrompting`, `autoMode.classifyAllShell` | `true`; `"true"` and `"false"` in quotes count without them |
+| `strictPluginOnlyCustomization` | `true`, which locks all four; a name in the list that is unknown locks nothing |
+| `allowedMcpServers`, `allowedChannelPlugins`, `strictKnownMarketplaces`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | an empty list, which allows nothing; of a list, the entries that can be read |
+| `permissions.deny`, `permissions.ask` | the entries that can be read, and `permissions.allow` and `permissions.additionalDirectories` do not count |
+| `autoMode.soft_deny`, `autoMode.hard_deny` | the same, for `autoMode.allow` and `autoMode.environment` |
+| `disableAllHooks` | not there: `true` would turn the managed hooks off too |
+| `requiredMinimumVersion` with a text that is no version | not there |
+
+Any other value of the wrong type stops every turn, as in your own files.
+
 ### What a committed file may set
 
 Anyone who can push to a repository can write its `.onlybash/settings.json`,
@@ -2122,13 +2143,16 @@ The `permissions` block is Claude Code's:
   Subagents of a conversation in plan mode follow the same table. What a command changed all the same,
   `/rewind` puts back, as in every mode. Set in a repository, `useAutoModeDuringPlan` can only be `false`.
 * **`defaultMode`** is the mode the TUI starts in (`--permission-mode`
-  overrides it) and the mode of tasks that name none.
+  overrides it) and the mode of tasks that name none. A mode that does not exist
+  counts as manual, or as the mode of an earlier file when that is stricter; the start names it.
 * **`dontAsk`** refuses, instead of asking, whatever manual mode would ask
   about; allow rules still permit.
 * **`disableBypassPermissionsMode: "disable"`** refuses
   `--dangerously-skip-permissions` and bypass mode;
   **`disableAutoMode: "disable"`** runs auto as manual, and shift+tab leaves it out. Put them in managed
-  settings to enforce them. The answer `Yes, and switch to auto mode`
+  settings to enforce them. `disable` is their only value: another word locks nothing in your
+  own file, takes back no lock of another file, and is named at the start. In the managed settings
+  [it locks](#managed-values-that-cannot-be-read). The answer `Yes, and switch to auto mode`
   ([Permission prompt](tui.md)) is then missing too.
 * **`denyInsteadOfPrompting: true`** refuses whatever would wait for your
   answer, and the turn goes on; the agent also has no `ask_user_question` and
@@ -3114,6 +3138,9 @@ on stderr), by `onlybash config check` and by `onlybash doctor`, each with its f
 | a key for the managed settings in another file | the managed file |
 | an entry of `allowedMcpServers` or `deniedMcpServers` that does not have exactly one of `serverName`, `serverCommand`, `serverUrl` | correct it: it matches nothing |
 | a `maxEffortLevel` that is no level | `low`, `medium`, `high`, `xhigh` or `max` |
+| `disableAutoMode` or `disableBypassPermissionsMode` with another value than `"disable"` | `"disable"` |
+| a `defaultMode` that does not exist | `auto`, `default`, `acceptEdits`, `plan`, `dontAsk` or `bypassPermissions` |
+| a managed `requiredMinimumVersion` that is no version | a version such as `1.2.3` |
 | a `PreToolUse` hook on `Edit` or `Write` that must see every change | a `deny` rule such as `Edit(.env)`; [such hooks](#hooks-on-edit-and-write) hear only of files that a command names |
 
 

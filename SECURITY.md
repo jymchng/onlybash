@@ -163,6 +163,9 @@ file; this is about a daemon that is already running.
 | `providers`, `model`, `modelPricing`, `env` | The daemon keeps what it read when it started. |
 | `autoCompact…`, `compact…`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `notifySpawner`, `theme`, `statusLine` | The default. They restrict nothing. |
 
+Some values of the managed settings that cannot be read count as the restrictive value instead, and the rest of the file applies:
+[Managed values that cannot be read](docs/configuration.md#managed-values-that-cannot-be-read).
+
 ### Known limitations
 
 * Colours in model text and command output are kept, so such text can be drawn in

@@ -3,11 +3,13 @@ package config
 import (
 	"encoding/json"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/mcp"
 )
 
@@ -25,6 +27,8 @@ const (
 	strictHostsKey    = "sandbox.network.strictAllowlist"
 	managedDomainsKey = "sandbox.network.allowManagedDomainsOnly"
 	managedExcludeKey = "sandbox.allowManagedExcludedCommandsOnly"
+	defaultModeKey    = "permissions.defaultMode"
+	minimumKey        = "requiredMinimumVersion"
 )
 
 // misread are the restrictions that do nothing because of how they are
@@ -47,6 +51,16 @@ func (s *Settings) misread() (keys []string) {
 		}
 	}
 	level("maxEffortLevel", s.MaxEffortLevel)
+	if p := s.Permissions; p != nil {
+		for key, v := range map[string]string{"disableBypassPermissionsMode": p.DisableBypassPermissionsMode, "disableAutoMode": p.DisableAutoMode} {
+			if v != "" && v != lockWord {
+				keys = append(keys, "permissions."+key)
+			}
+		}
+		if _, ok := core.ParsePermissionMode(p.DefaultMode); !ok {
+			keys = append(keys, defaultModeKey)
+		}
+	}
 	_, unknown := locked(s.StrictPluginOnlyCustomization)
 	for _, name := range unknown {
 		keys = append(keys, "strictPluginOnlyCustomization "+name)
@@ -56,6 +70,8 @@ func (s *Settings) misread() (keys []string) {
 	}
 	return keys
 }
+
+var aVersion = regexp.MustCompile(`^\s*v?\d+\.\d+\.\d+([-+].*)?\s*$`)
 
 // managedOnly are the restrictions in s that count in the managed settings
 // alone.
@@ -205,11 +221,25 @@ func Limits(files bool, sources []string) (out []string) {
 			if (source == SourceProject || source == SourceLocal) && s.Sandbox != nil && s.Sandbox.Network.StrictAllowlist {
 				s.limits = append(s.limits, strictHostsKey)
 			}
+		} else if s.RequiredMinimumVersion != "" && !aVersion.MatchString(s.RequiredMinimumVersion) {
+			s.limits = append(s.limits, minimumKey)
+		}
+		for _, r := range s.repairs {
+			out = append(out, r.key+" in "+path+" has a value that cannot be read. "+r.effect)
 		}
 		sort.Strings(s.limits)
 		for _, k := range s.limits {
 			advice := limitAdvice[k]
 			switch {
+			case k == defaultModeKey:
+				if source != SourceProject { // there it never counts
+					out = append(out, k+" in "+path+" is no permission mode. It counts as manual, or as the mode of an earlier file when that is stricter. The modes are auto, default, acceptEdits, plan, dontAsk and bypassPermissions")
+				}
+				continue
+			case strings.HasSuffix(k, "disableAutoMode"), strings.HasSuffix(k, "disableBypassPermissionsMode"):
+				advice = `Its only value is the text "` + lockWord + `"`
+			case k == minimumKey && source == "":
+				advice = "It is a version such as 1.2.3"
 			case k == strictHostsKey:
 				advice = "It counts in your own and the managed settings only: " + SettingsPath()
 			case k == managedDomainsKey, k == managedExcludeKey:
