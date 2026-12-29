@@ -123,8 +123,8 @@ func (c *Codex) CompleteStream(ctx context.Context, req Request, h StreamHandler
 	if msgs := withoutPDF(req.Messages, pdfNotTakenText); msgs != nil {
 		req.Messages = msgs
 	}
-	return withoutRefusedImages(c.cfg, req, func(req Request) (*Response, error) {
-		return withoutRefusedEffort(c.cfg, req, func(req Request) (*Response, error) { return c.completeStream(ctx, req, h) })
+	return withoutRefusedImages(ctx, c.cfg, req, func(req Request) (*Response, error) {
+		return withoutRefusedEffort(ctx, c.cfg, req, func(req Request) (*Response, error) { return c.completeStream(ctx, req, h) })
 	})
 }
 

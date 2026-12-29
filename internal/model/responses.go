@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 
 	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -38,9 +37,9 @@ func (o *Responses) CompleteStream(ctx context.Context, req Request, h StreamHan
 	if msgs := withoutPDF(req.Messages, pdfNotTakenText); msgs != nil {
 		req.Messages = msgs
 	}
-	return withoutRefusedImages(o.cfg, req, func(req Request) (*Response, error) {
-		return withoutRefusedTemperature(o.cfg, req, func(req Request) (*Response, error) {
-			return withoutRefusedEffort(o.cfg, req, func(req Request) (*Response, error) { return o.completeStream(ctx, req, h) })
+	return withoutRefusedImages(ctx, o.cfg, req, func(req Request) (*Response, error) {
+		return withoutRefusedTemperature(ctx, o.cfg, req, func(req Request) (*Response, error) {
+			return withoutRefusedEffort(ctx, o.cfg, req, func(req Request) (*Response, error) { return o.completeStream(ctx, req, h) })
 		})
 	})
 }
@@ -226,9 +225,9 @@ func keptItems(m Message, provider, model string) []json.RawMessage {
 	return items
 }
 
-// otherAPI remembers the endpoints and models that refused Chat Completions
-// and named the API they want instead, for as long as this process runs.
-var otherAPI sync.Map
+// otherAPI are the endpoints and models that refused Chat Completions and
+// named the API they want instead.
+var otherAPI Lessons[Wire]
 
 // namesAPI is the API that a refusal says to use, "" for none: "Function
 // tools with reasoning_effort are not supported for … in
@@ -248,8 +247,8 @@ func namesAPI(text string) Wire {
 // that the server wants for the model.
 func (o *OpenAI) orOther(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
 	key := visionKey(o.cfg, firstNonEmpty(req.Model, o.cfg.Model))
-	if wire, ok := otherAPI.Load(key); ok {
-		return o.by(ctx, wire.(Wire), req, h)
+	if wire, ok := otherAPI.Of(ctx, key); ok {
+		return o.by(ctx, wire, req, h)
 	}
 	resp, err := o.completeStream(ctx, req, h)
 	if !errors.Is(err, ErrInvalidRequest) {
@@ -267,7 +266,7 @@ func (o *OpenAI) orOther(ctx context.Context, req Request, h StreamHandler) (*Re
 		}
 		return nil, again
 	}
-	otherAPI.Store(key, wire)
+	otherAPI.Learn(ctx, key, wire, &Lesson{Kind: LessonAPI, Provider: o.cfg.displayName(), Model: firstNonEmpty(req.Model, o.cfg.Model), API: wire})
 	return resp, nil
 }
 

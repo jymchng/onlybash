@@ -1892,8 +1892,12 @@ Measured in tmux with Claude Code 2.1.346:
   3 earlier replies have no reasoning to send back · /compact restores it`.
 * A provider that refuses the effort level (`model.effort_off`) is asked again
   without it, and one yellow line says so: `⚠ gw takes no effort level for
-  MODEL, so effort low is left out from now on …`. `onlybash run` and `-p` print
+  MODEL, so effort low is left out for now …`. `onlybash run` and `-p` print
   it on stderr.
+* What else a refusal said about the model (`model.learned`: the longest reply, no
+  pictures, no temperature, another API, or that the credit pays for a short reply
+  only) is such a line too, with the time until which OnlyBash goes by it. See
+  [What refusals teach](providers.md#what-refusals-teach).
 * At 80% of a dollar budget (`budget.warning`) one yellow line says so:
   `⚠ $4.10 of this conversation's $5.00 budget is spent (82%). …`. Only you see it,
   not the model ([budgets](configuration.md#budgets)).

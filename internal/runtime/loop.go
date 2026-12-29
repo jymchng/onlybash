@@ -642,6 +642,19 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 			e.emit(&cfg, "model.retry", data)
 		})
+		modelCtx = model.WithLessonTeller(modelCtx, func(l model.Lesson) {
+			data := map[string]any{"turn": turn, "kind": l.Kind, "provider": l.Provider, "model": l.Model}
+			if l.Limit > 0 {
+				data["limit"] = l.Limit
+			}
+			if l.API != "" {
+				data["api"] = string(l.API)
+			}
+			if !l.Until.IsZero() {
+				data["until"] = l.Until.UTC().Format(time.RFC3339)
+			}
+			e.emit(&cfg, "model.learned", data)
+		})
 		modelCtx = model.WithSilenceNotifier(modelCtx, func(i model.SilenceInfo) {
 			data := map[string]any{"turn": turn, "over": true}
 			if !i.Over {
@@ -1890,9 +1903,9 @@ func agentModel(cfg *Config) string {
 	return cfg.Agent.Model
 }
 
-// outputCaps remembers the output limit a model reported, so later requests
+// outputCaps are the output limits that models reported, so that later requests
 // do not fail on the configured cap first. Keyed by provider and model.
-var outputCaps sync.Map
+var outputCaps model.Lessons[int]
 
 // outputCap is the max_tokens for a request: the run's cap, lowered to a
 // limit the model reported earlier.
@@ -1906,8 +1919,8 @@ func outputCap(cfg *Config, fallback int) int {
 
 // OutputLimit is n, or the lower limit that the model reported.
 func OutputLimit(p model.Provider, modelName string, n int) int {
-	if v, ok := outputCaps.Load(capKey(p, modelName)); ok && (n <= 0 || v.(int) < n) {
-		return v.(int)
+	if v, ok := outputCaps.Of(context.Background(), capKey(p, modelName)); ok && (n <= 0 || v < n) {
+		return v
 	}
 	return n
 }
@@ -1919,8 +1932,10 @@ func capKey(p model.Provider, modelName string) string {
 	return p.Name() + "/" + modelName
 }
 
-// completeCapped sends req and, when the model rejects max_tokens as above
-// its limit, retries once at the limit the error names and remembers it.
+// completeCapped sends req and, when it is refused for the length of the reply
+// it asks for (max_tokens), sends it again with what the refusal allows. The
+// model's own limit counts for the next requests too; what is left of the
+// context or of the account's credit is for this request only.
 // A provider that streams passes text to deltas as it arrives (PRD-005);
 // deltas may be nil.
 func completeCapped(ctx context.Context, p model.Provider, req *model.Request, deltas *deltaStream) (*model.Response, error) {
@@ -1930,19 +1945,35 @@ func completeCapped(ctx context.Context, p model.Provider, req *model.Request, d
 		}
 		return p.Complete(ctx, *req)
 	}
-	resp, err := call()
-	if err == nil || ctx.Err() != nil {
-		return resp, err
+	key := capKey(p, req.Model)
+	outputCaps.Of(ctx, key) // a summary or the judge may have met it first: tell of it
+	lesson := func(limit model.OutputLimit) *model.Lesson {
+		return &model.Lesson{Kind: limit.Kind, Provider: p.Name(), Model: req.Model, Limit: limit.Tokens}
 	}
-	if n, ok := model.OutputCapFromError(err, req.MaxTokens); ok {
-		outputCaps.Store(capKey(p, req.Model), n)
-		req.MaxTokens = n
+	own := model.OutputLimit{}
+	for try := 1; ; try++ {
+		resp, err := call()
+		if err == nil && own.Tokens > 0 {
+			outputCaps.Learn(ctx, key, own.Tokens, lesson(own)) // it is so: the model answered
+		}
+		if err == nil || ctx.Err() != nil || try == 4 {
+			return resp, err
+		}
+		limit, ok := model.OutputLimitFrom(err, req.MaxTokens)
+		if !ok {
+			return resp, err
+		}
+		switch limit.Kind {
+		case model.LessonOutput:
+			own = limit
+		case model.LessonCredit:
+			model.Tell(ctx, lesson(limit))
+		}
+		req.MaxTokens = limit.Tokens
 		if deltas != nil {
 			deltas.restart()
 		}
-		return call()
 	}
-	return resp, err
 }
 
 // promptCache is the run's caching policy, keyed to the conversation.

@@ -1163,6 +1163,8 @@ func RenderEvent(o *Options, ev *core.Event) string {
 		return st.dim.Render("✻ "+said) + "\n"
 	case "model.effort_off":
 		return st.yellow.Render("⚠ "+EffortOff(ev.Data)) + "\n"
+	case "model.learned":
+		return st.yellow.Render("⚠ "+Learned(ev.Data)) + "\n"
 	case "budget.unpriced":
 		name, _ := ev.Data["model"].(string)
 		limit, _ := ev.Data["max_cost"].(float64)
@@ -1291,12 +1293,12 @@ func SkillModel(data map[string]any) (said string, problem bool) {
 }
 
 // EffortOff words the model.effort_off event: the provider refused the
-// request because of the effort, and gets none from now on.
+// request because of the effort, and gets none for a while.
 func EffortOff(data map[string]any) string {
 	name, _ := data["provider"].(string)
 	id, _ := data["model"].(string)
 	effort, _ := data["effort"].(string)
-	return fmt.Sprintf("%s takes no effort level for %s, so effort %s is left out from now on. To never send one: onlybash config set providers.%s.reasoning.efforts '[]'", name, id, effort, name)
+	return fmt.Sprintf("%s takes no effort level for %s, so effort %s is left out for now. To never send one: onlybash config set providers.%s.reasoning.efforts '[]'", name, id, effort, name)
 }
 
 // UnpricedBudget words the budget.unpriced event: a dollar budget that cannot
