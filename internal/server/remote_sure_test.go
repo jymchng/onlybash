@@ -19,7 +19,7 @@ import (
 func (p *remotePair) losing(path string, n int32) *atomic.Int32 {
 	var seen atomic.Int32
 	b := p.front.h
-	p.front.h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	p.front.answer(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, path) || seen.Add(1) > n {
 			b.ServeHTTP(w, r)
 			return
