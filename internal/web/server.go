@@ -35,18 +35,20 @@ type Options struct {
 
 // Server is the browser UI's server.
 type Server struct {
-	o       Options
-	api     *client.Client
-	cookie  string
-	mux     *http.ServeMux
-	streams streams
-	news    news
-	sending sending
-	entered entered
-	bad     *rate         // sign-ins with a wrong code, by address
-	strange *rate         // requests without a session, by address
-	busy    *rate         // requests of a device
-	every   time.Duration // watchEvery, when it was made
+	o          Options
+	api        *client.Client
+	cookie     string
+	mux        *http.ServeMux
+	streams    streams
+	news       news
+	sending    sending
+	entered    entered
+	bad        *rate         // sign-ins with a wrong code, by address
+	strange    *rate         // requests without a session, by address
+	busy       *rate         // requests of a device
+	differs    chan struct{} // one reads changes at a time
+	differWait time.Duration
+	every      time.Duration // watchEvery, when it was made
 }
 
 // requestTime bounds one request to the daemon.
@@ -55,7 +57,7 @@ const requestTime = 30 * time.Second
 // New builds the server. o.Reach must have passed Check.
 func New(o Options) *Server {
 	_, port, _ := net.SplitHostPort(o.Reach.Addr)
-	s := &Server{o: o, api: o.API, cookie: "onlybash_web_" + port, mux: http.NewServeMux(), every: watchEvery,
+	s := &Server{o: o, api: o.API, cookie: "onlybash_web_" + port, mux: http.NewServeMux(), every: watchEvery, differs: make(chan struct{}, 1), differWait: 5 * time.Second,
 		bad: newRate(10), strange: newRate(120), busy: newRate(1200)}
 	s.news.first = make(chan struct{}, 1)
 	s.routes()
@@ -74,6 +76,7 @@ func (s *Server) routes() {
 	})
 	s.handle("POST /web/sign-out", nil, s.signOut)
 	s.handle("POST /web/sessions/{id}/send", nil, s.send)
+	s.handle("GET /web/sessions/{id}/changes", []string{"path"}, s.changes)
 
 	page := []string{"limit", "after", "order"}
 	s.handle("GET /v1/sessions", page, s.sessions)
@@ -82,7 +85,7 @@ func (s *Server) routes() {
 	s.handle("GET /v1/tasks", append(page, "session_id", "state", "roots", "latest_per_session"), s.tasks)
 	s.handle("GET /v1/tasks/{id}", nil, s.task)
 	s.handle("GET /v1/tasks/{id}/events/stream", []string{"after_seq"}, s.taskStream)
-	s.handle("GET /v1/events/stream", []string{"session_id"}, s.changes)
+	s.handle("GET /v1/events/stream", []string{"session_id"}, s.notices)
 	s.handle("GET /v1/approvals", []string{"state", "task_id", "session_id"}, s.approvals)
 
 	s.handle("POST /v1/tasks/{id}/cancel", nil, s.cancel)

@@ -84,6 +84,12 @@ func placeInstructions(cfg *Config, files []memory.Loaded, limit int, workspace 
 	return memoryInstructions(files, limit-len(index)) + index
 }
 
+// RefusesRead reports whether a rule keeps the file path from being read
+// without a question, in a conversation of the project root.
+func (r *PermissionRules) RefusesRead(path, root string) bool {
+	return r != nil && r.refusesRead(path, root) != ""
+}
+
 // refusesRead says why the rules keep path out of a prompt, or "". Nobody
 // can be asked there, so an ask rule refuses too.
 func (r *PermissionRules) refusesRead(path, root string) string {

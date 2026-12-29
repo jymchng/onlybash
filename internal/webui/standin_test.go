@@ -226,6 +226,25 @@ func (s *standIn) serve(w http.ResponseWriter, r *http.Request) {
 			from, to = min(n, len(all)), min(n+min(limit, 200), len(all))
 		}
 		reply(w, 200, obj{"entries": all[from:to], "total": len(all), "offset": from})
+	case "GET /web/sessions/ID/changes":
+		if id != "ses_done" {
+			reply(w, 200, obj{"files": []obj{}, "reason": map[bool]string{true: "no turn of this conversation has a snapshot yet"}[id == "ses_failed"]})
+			return
+		}
+		files := []obj{{"path": ".env.local", "state": "new", "added": 0, "removed": 0, "secret": true},
+			{"path": "docs/changes.md", "added": 3, "removed": 1}, {"path": "docs/shot.png", "state": "new, binary", "added": 0, "removed": 0, "bytes": 48213},
+			{"path": "src/" + hostile + "\u202egnp.exe", "was": "src/" + hostile, "state": "renamed", "added": 1, "removed": 1}}
+		if !q.Has("path") {
+			reply(w, 200, obj{"files": files})
+			return
+		}
+		if o := s.find(files, "path", q.Get("path")); o != nil {
+			o["lines"] = []string{"@@ -1,4 +1,6 @@ # Changes", " ", "-## Next", "+## 2.4", "+", "+* The archive can be searched, with `find:` and `from:`, and exports use the time zone of the reader", " ## 2.3", "+" + hostile}
+			o["cut"] = q.Get("path") != "docs/changes.md"
+			reply(w, 200, o)
+			return
+		}
+		s.fail(w, 404, "not_found", "The conversation did not change this file, or the change was taken back.")
 	case "GET /v1/tasks":
 		out := []obj{}
 		for _, t := range slices.Backward(s.tasks) {

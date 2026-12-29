@@ -114,6 +114,7 @@ export const me = () => read('/web/me');
 export const sessions = (query) => read('/v1/sessions', query);
 export const session = (s) => read(`/v1/sessions/${id(s)}`);
 export const transcript = (s, query) => read(`/v1/sessions/${id(s)}/transcript`, query);
+export const changed = (s, path) => read(`/web/sessions/${id(s)}/changes`, { path });
 export const tasks = (query) => read('/v1/tasks', query);
 export const task = (t) => read(`/v1/tasks/${id(t)}`);
 export const approvals = () => read('/v1/approvals', { state: 'pending' });

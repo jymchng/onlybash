@@ -9,6 +9,7 @@ import { titleOf } from './list.js';
 import { markdown, settled } from './markdown.js';
 import { question } from './question.js';
 import { count, folder, oneLine, plainOutput, printable, took } from './text.js';
+import { words } from './words.js';
 
 const windowSize = 200;
 const grows = CSS.supports('field-sizing', 'content'); // the line, by itself
@@ -81,7 +82,7 @@ export class Talk {
     });
     this.foot = el('div', { class: 'foot' }, this.down, this.todos, this.asks, this.state, this.line, this.cannot);
     this.main.replaceChildren(
-      el('header', { class: 'top' }, inPage('/', { class: 'back', 'aria-label': 'All conversations' }, '←'), el('div', { class: 'names' }, this.name, this.under)),
+      el('header', { class: 'top' }, inPage('/', { class: 'back', 'aria-label': 'All conversations' }, '←'), el('div', { class: 'names' }, this.name, this.under), inPage(`/c/${encodeURIComponent(this.id)}/changes`, { class: 'side' }, words.changes)),
       this.scroll, this.foot);
     this.drawTop();
     this.grow();

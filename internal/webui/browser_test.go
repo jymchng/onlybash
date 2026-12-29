@@ -185,3 +185,55 @@ func TestSignOutThatFails(t *testing.T) {
 	p.Reload()
 	p.Sees("You are signed out")
 }
+
+// What a conversation changed: the files, and the lines of one.
+func TestChangesPage(t *testing.T) {
+	b := chrome.Start(t)
+	address := pageLab(t, nil)
+	p := b.Phone()
+	p.Go(address + "#code=standin-code")
+	p.Sees(first)
+	open := func(id string) {
+		t.Helper()
+		chrome.Eval[any](p, `(document.querySelector('a.row[href="#/c/`+id+`"]').click(), null)`)
+		p.Until("the way to the changes", `document.querySelector('a.side')`)
+		chrome.Eval[any](p, `(document.querySelector('a.side').click(), null)`)
+	}
+	open("ses_done")
+	p.Sees("4 files changed, 4 lines added, 2 lines removed.")
+	p.Sees("May hold secrets")
+	p.Sees("47.1 KB")
+	p.Sees(`\u202egnp.exe`)
+	if n := chrome.Eval[int](p, `document.querySelectorAll('.changes details').length`); n != 2 {
+		t.Errorf("%d files can be opened, want 2", n)
+	}
+	// With the keyboard.
+	chrome.Eval[any](p, `(document.querySelector('.changes summary').focus(), null)`)
+	if at := chrome.Eval[string](p, `document.activeElement.innerText`); !strings.Contains(at, "docs/changes.md") || !strings.Contains(at, "3 lines added, 1 removed") {
+		t.Errorf("the first that opens says %q", at)
+	}
+	p.Press("docs/changes.md")
+	p.Sees("The archive can be searched")
+	p.Shot("open")
+	if n := chrome.Eval[int](p, `document.querySelectorAll('.diff .in').length`); n != 4 {
+		t.Errorf("%d added lines", n)
+	}
+	if wide := chrome.Eval[bool](p, `document.querySelector('.scroll').scrollWidth > innerWidth`); wide {
+		t.Error("it is wider than the phone")
+	}
+	if n := chrome.Eval[int](p, `document.querySelectorAll('main img, main svg, main iframe, main script, main [onerror]').length`); n > 0 {
+		t.Errorf("%d elements were made of text", n)
+	}
+	// Back, and one that changed nothing, and one of which nothing is known.
+	chrome.Eval[any](p, `(document.querySelector('a.back').click(), null)`)
+	p.Until("the conversation", `document.querySelector('textarea')`)
+	for id, want := range map[string]string{"ses_long": "No file has changed", "ses_failed": "The changes are not known: no turn"} {
+		p.Go(address + "#/")
+		p.Sees(first)
+		open(id)
+		p.Sees(want)
+	}
+	for _, bad := range p.Wrong() {
+		t.Errorf("in the page: %s", bad)
+	}
+}

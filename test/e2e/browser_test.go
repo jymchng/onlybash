@@ -85,6 +85,7 @@ func TestBrowserUI(t *testing.T) {
 
 	// Nothing runs before the second tap.
 	made := filepath.Join(w.project, "made")
+	chrome.Eval[any](page, `(navigator.vibrate = () => { window.felt = (window.felt || 0) + 1; return true; }, null)`)
 	p.say("run: touch made")
 	yes()
 	page.Sees("Let it run?")
@@ -93,11 +94,33 @@ func TestBrowserUI(t *testing.T) {
 		t.Error("it ran after the first tap")
 	}
 	page.Press("Yes")
+	if n := chrome.Eval[int](page, `window.felt || 0`); n != 1 {
+		t.Errorf("the phone vibrated %d times for one question", n)
+	}
 	p.wait("The command is done.")
 	if _, err := os.Stat(made); err != nil {
 		t.Error(err)
 	}
 	p.waitStill()
+
+	// What it changed.
+	p.say("run: echo KEY=sesame > .env; echo hello > made")
+	yes()
+	page.Sees("Let it run?")
+	page.Press("Yes")
+	page.Gone("Let it run?")
+	p.waitStill()
+	chrome.Eval[any](page, `(document.querySelector('a.side').click(), null)`)
+	page.Sees("2 files changed, 1 line added, 0 lines removed.")
+	page.Sees("May hold secrets")
+	page.Press("made")
+	page.Sees("+hello")
+	page.Shot("changes")
+	if strings.Contains(chrome.Eval[string](page, "document.body.innerText"), "sesame") {
+		t.Error("the page shows what is in .env")
+	}
+	chrome.Eval[any](page, `(document.querySelector('a.back').click(), null)`)
+	page.Until("the conversation again", `document.querySelector('textarea')`)
 
 	// A question of the agent.
 	p.say("ask: Which color?")

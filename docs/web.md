@@ -83,6 +83,17 @@ phone a conversation takes the whole page; from 860 pixels on the list stands be
   go to the terminal.
 * **A message** to a turn that runs is read after its present step. One that could not be sent, or that no turn has read,
   stays with *Send again*; it is never sent twice.
+* **Changes**, at the top of a conversation, are the files that changed in its project folder since it began, by its turns,
+  by you or by another program; tap one for its diff. It is to read only. The files are those of OnlyBash's
+  [snapshots](api.md#rewind), so what git ignores and folders that were added are not there. A file that may hold secrets is
+  only named: by its name or folder (`.env`, `*.pem`, `secrets/`, `db-password.txt` and the like), by an old name of it, by
+  the same content as such a file, or by a `Read` rule under `deny` or `ask`. That goes by names: a secret in another file is
+  shown, and what the agent read or wrote stands in the conversation. At most 500 files and 256 KiB of one; `/diff` in the
+  terminal shows more.
+* **When a question waits** its conversation is counted in the page's title, and a phone vibrates shortly while the page is
+  open (an iPhone cannot do that for a page). Nothing is sent when the page is closed: a browser is then reached only
+  through the push service of its maker, so your computer would have to send to an outside service each time.
+  A [`Notification` hook](hooks.md) can call a service that you choose yourself.
 * **Without a connection** the page says so and goes on by itself where it was. A page that you do not look at holds no
   connection; it catches up when you come back.
 * **Long conversations** open at the end; earlier entries come as you scroll up.
@@ -112,6 +123,7 @@ end of a turn and a message that was not sent are read out, the text of an answe
 | Who has a lost phone | going on | `onlybash web devices revoke`; a device not used for 7 days, or 30 days old, is signed out |
 | A conversation with hostile text | running as a script in the page | a Content-Security-Policy without inline scripts, styles or other sites, and with Trusted Types; the page puts text in as text |
 | | hiding what is to be approved | the server writes invisible and direction characters out, as the terminal does |
+| A signed-in browser | reading files through the changes | the diff is made of snapshots; the name it asks for is only compared; what may hold secrets stays on the server |
 | A stolen device | doing more than you would | the list of routes below; no approval that lasts; no messages to a conversation without permission checks |
 | A flood | filling memory, or keeping you out | limits on connections, streams, sizes and tries; the daemon is another process, with limits of its own |
 
@@ -157,6 +169,7 @@ The page keeps `key` in `localStorage`, and removes it on `401`. The key alone o
 | `GET /v1/sessions` | `limit`, `after`, `order` | always slim |
 | `GET /v1/sessions/{id}` | | with `permission_mode`, and `cannot_send`, a sentence, when a message is refused |
 | `GET /v1/sessions/{id}/transcript` | `tail`, `offset`, `limit`; at most 200 entries, and 50 without any | `{"entries","total","offset"}` |
+| `GET /web/sessions/{id}/changes` | `path` | see below; `503 busy` when another one takes long |
 | `GET /v1/tasks` | `session_id`, `state`, `roots`, `latest_per_session`, `limit`, `after`, `order` | always slim |
 | `GET /v1/tasks/{id}` | | with `result` and `error` |
 | `GET /v1/approvals` | `state=pending`, `task_id`, `session_id` | |
@@ -172,6 +185,12 @@ Another parameter is `400`. An answer has the names of the [API](api.md), and on
   `task_id`, `notice`, `stopped`. `content` of a user entry is what the person typed, and is absent when nobody typed it:
   what the run added for the model, instructions among it, is not sent. `files` and `notices` are those of `shown`;
 * event: as it is, but `question.asked` has the questions as below.
+
+`GET /web/sessions/{id}/changes` answers `{"files":[{"path","was","state","added","removed","bytes","secret"}],"more","reason"}`:
+`state` is `new`, `deleted`, `renamed`, `binary`, `link`, `submodule` or two of them, or absent; `bytes` is the size of a binary
+file; of one with `"secret": true` nothing else is told; `"more": true` says that files are missing; `reason` says why nothing is known. With
+`path`, exactly as in the list, it answers that file with `lines`, those of its patch from the first `@@` on, and `cut` when some or
+the ends of some are missing. Another name is `404`: it is only looked for in the patch, never on the disk.
 
 A browser opens six connections to one address over plain http. A page that is not visible should close its streams, and go
 on with `Last-Event-ID` when it is.
@@ -218,6 +237,8 @@ The page is plain HTML, CSS and JavaScript modules, without a build step and wit
 | `api.js` | the only one that knows the server's addresses; reads streams and comes back after a loss |
 | `store.js`, `list.js` | the conversations and what waits for you; the list |
 | `talk.js`, `entries.js`, `question.js` | one conversation; what entries and events say; the questions |
+| `changes.js` | what a conversation changed |
+| `words.js` | what `changes.js` says; words of new parts go there |
 | `markdown.js`, `dom.js`, `text.js` | elements from an agent's text, which only ever goes in as text |
 
 `go test ./internal/webui` checks the headers and the files (nothing inline, no other address, no way to make markup from a

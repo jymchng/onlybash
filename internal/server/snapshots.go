@@ -18,6 +18,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/gitpatch"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -264,7 +265,7 @@ func (r *rewinder) Diff(ctx context.Context, sessionID, taskID string) (*api.Ses
 	if off := r.filesOff(ctx, session, turns); off != "" {
 		return &api.SessionDiff{Reason: off}, nil
 	}
-	patch, cut, err := r.srv.snapshots.Patch(ctx, sessionID, taskID)
+	patch, err := r.srv.snapshots.Patch(ctx, sessionID, taskID)
 	var no *snapshot.UnavailableError
 	if errors.As(err, &no) {
 		return &api.SessionDiff{Reason: no.Reason}, nil
@@ -272,7 +273,28 @@ func (r *rewinder) Diff(ctx context.Context, sessionID, taskID string) (*api.Ses
 	if err != nil {
 		return nil, err
 	}
-	return &api.SessionDiff{Patch: strings.ToValidUTF8(patch, "\uFFFD"), Cut: cut}, nil
+	out := &api.SessionDiff{Patch: strings.ToValidUTF8(patch.Text, "\uFFFD"), Cut: patch.Cut, Sizes: patch.Sizes}
+	out.Withheld = withheld(newestTopLevelTask(ctx, r.srv.Store, sessionID), turns.Project(), patch.Root, out.Patch)
+	return out, nil
+}
+
+// withheld are the names in a patch that a Read rule of task's conversation is
+// about, or all of them when its rules cannot be read.
+func withheld(task *core.Task, project, root, patch string) (names []string) {
+	var rules *runtime.PermissionRules
+	perms, err := taskPermissionSettings(task)
+	unknown := err != nil || task == nil
+	if !unknown {
+		rules = taskPermissionRules(task, perms)
+	}
+	for _, f := range gitpatch.Parse(patch) {
+		for _, name := range []string{f.Path, f.Was} {
+			if name != "" && (unknown || rules.RefusesRead(filepath.Join(root, filepath.FromSlash(name)), project)) {
+				names = append(names, name)
+			}
+		}
+	}
+	return names
 }
 
 func clipRunes(s string, n int) string {

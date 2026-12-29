@@ -1,7 +1,9 @@
 // The page: signed out or in, and which conversation is open. The address is
-// #/ for the list and #/c/ID for a conversation.
+// #/ for the list, #/c/ID for a conversation and #/c/ID/changes for what it
+// changed.
 
 import * as api from './api.js';
+import { Changes } from './changes.js';
 import { button, el } from './dom.js';
 import { List } from './list.js';
 import { Store } from './store.js';
@@ -144,8 +146,20 @@ async function start() {
     title();
     if (e.detail !== waited && (waited = e.detail)) say(waited);
   });
+  let known = null; // the questions that were there
+  store.addEventListener('asks', () => {
+    const now = new Set(store.asks.keys());
+    if (known && [...now].some((id) => !known.has(id))) buzz();
+    known = now;
+  });
   store.start(lost('notices'));
   route();
+}
+
+// buzz is felt while the page is looked at; an iPhone cannot do it. A browser
+// refuses it, and says so, before the page was touched.
+function buzz() {
+  if (document.visibilityState !== 'hidden' && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(80);
 }
 
 function title() {
@@ -162,8 +176,8 @@ function route() {
     return;
   }
   if (!store) return;
-  const m = /^#\/c\/([^/]+)$/.exec(location.hash), id = m ? decodeURIComponent(m[1]) : '';
-  if (talk && talk.id === id) return;
+  const m = /^#\/c\/([^/]+)(\/changes)?$/.exec(location.hash), id = m ? decodeURIComponent(m[1]) : '', View = m?.[2] ? Changes : Talk;
+  if (talk && talk.id === id && talk instanceof View) return;
   const back = talk;
   talk?.close();
   talk = null;
@@ -171,7 +185,7 @@ function route() {
   list.show(id);
   document.body.dataset.view = id ? 'talk' : 'list';
   if (id) {
-    talk = new Talk(main, store, id, { lost: lost('talk'), say, title });
+    talk = new View(main, store, id, { lost: lost('talk'), say, title });
     talk.focus();
   } else {
     main.replaceChildren(el('p', { class: 'wait note' }, 'Choose a conversation.'));
