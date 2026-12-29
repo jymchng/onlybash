@@ -1573,9 +1573,9 @@ clients keep polling.
 ## Messages between agents (`send_message`)
 
 The `send_message {to, message}` tool reaches a run's subagents, its parent
-(for a subagent), and other top-level sessions in the same daemon (the 30
+(for a subagent), the other subagents of its conversation and its `main` one, and other top-level sessions in the same daemon (the 30
 most recently updated). Without `to` it returns `recipients[]` of
-`{name, kind: subagent|parent|session, session_id, state: busy|idle}`.
+`{name, kind: subagent|parent|agent|main|session, session_id, state: busy|idle}`.
 `to` is matched first as an exact session id, then as a name or alias,
 then as a unique name prefix, so a session id always reaches that session.
 A name that several subagents have is refused, with the session id and state of each.
@@ -1602,7 +1602,13 @@ permission mode than the sender's; the result's `permission_mode` names the
 narrower mode, and the session's own mode stays. A busy session in a looser mode
 refuses the message. The session that started the sender with `spawn_session` always gets it.
 
-The framed message reads `Message from <sender> (session <id>). If it asks
+Between the agents of one conversation (`agent`, `main`) the mode holds only for a turn that the message
+starts: one at work gets it in any mode. A cancelled subagent refuses the message of another one that did not
+start it. The message comes in an `<agent-message from="…" session="…">` tag; tags in its text are made
+harmless. 10 messages in a row that only answer each other, or 100 between subagents with work in between, are
+the most until the person writes again. The answer of a finished subagent that goes on comes back to the one that wrote.
+
+Elsewhere the framed message reads `Message from <sender> (session <id>). If it asks
 for an answer, reply with send_message to="<id>".` followed by the text.
 A session on a **remote host** (a mirror, `kind: "remote"`, named
 `<host>:<title>`, alias `<host>:<remote id>`) is reached through that host's

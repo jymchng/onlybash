@@ -296,10 +296,32 @@ A finished subagent keeps what it knows. When the model writes to it with `send_
 worktree, which is made again if it was removed because nothing had changed. The answer comes back to the
 conversation like the first one, and what it costs counts in the budget of the turn that wrote.
 
-A message that reaches a subagent while it gives its answer is answered, too: the conversation gets both answers.
+A message that reaches a subagent while it gives its answer is answered, too: the conversation gets both answers, or
+only the second one when that repeats the first.
+
+A subagent that is written to again keeps its place: one that could start no more agents, since it was three deep, still cannot.
 
 If several subagents have the same name, a message to that name is refused, and the model is told the
 session of each to choose from.
+
+## Subagents that write to each other
+
+The subagents of a conversation reach each other with `send_message`, wherever they stand below it, by the name
+in their row, and the main conversation as `main`. A new one is told who else is at work. One at work reads
+a message before its next step. A finished one goes on, and its answer goes to the subagent that wrote.
+The agents of a [workflow](workflows.md) and your `/subtask` are left out; [teammates](#agent-teams) have
+their own way.
+
+A message gives no permission. It is marked as the words of another subagent, not yours:
+
+- who reads it keeps its own permission mode, tools and sandbox;
+- a finished subagent that goes on for another one runs in no looser mode than the one that wrote;
+- one that you or its own agent stopped does not go on for another subagent;
+- auto mode's check does not count it as something you asked for.
+
+Two that only answer each other are stopped after 10 messages in a row. Work in between, any other tool, begins the
+count anew, up to 100 messages between subagents. The conversation then says who was stopped and why; both still
+finish their own task. Your next message begins both counts anew.
 
 ## Effort
 

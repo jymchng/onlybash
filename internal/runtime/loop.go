@@ -490,6 +490,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if taskFlag(&cfg, WorkflowKeywordKey) && e.startsWorkflows(&cfg) {
 		prompt += keywordNote
 	}
+	if cfg.Roster != "" && st.tools.has("send_message") {
+		prompt += cfg.Roster
+	}
 	shown := core.Shown{Text: cfg.Prompt}
 	if core.IsWakeInput(cfg.Prompt) || cfg.resumesCall {
 		shown.Text = "" // nobody typed it

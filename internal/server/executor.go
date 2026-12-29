@@ -66,6 +66,7 @@ type Executor struct {
 	children   map[string]context.CancelFunc
 	places     map[string]int       // subagents at work, by conversation: see place
 	comebacks  map[string]*comeback // by task
+	exchanges  exchanges
 	trees      treeUsers
 	engineOpts runtime.Options
 	// checked holds the sessions already searched for tool calls a crash
@@ -440,6 +441,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	if depth == 0 {
 		e.enterStored(ctx, task, session)
+		if typedByPerson(task) {
+			e.exchanges.over(session.ID)
+		}
 		s.turns.began(session.ID, task) // a first turn had no session yet
 		s.modes.In(session.ID, settingsDir(task))
 		if task.Metadata[SessionStartKey] != "" {
@@ -911,7 +915,14 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	engine := runtime.NewEngine(e.engineOpts)
 	// Give this run the ability to create subagents. Depth bounds recursion;
 	// the delegator spawns scoped child agents and runs them in child sessions.
-	engine.SetDelegator(e.delegatorFor(task, depth))
+	if depth > 0 {
+		cfg.Roster = talk.roster(ctx)
+	}
+	at := depth
+	if at == 0 && s.teams.of(session.ID) == nil {
+		at = len(below) // written to again, a subagent stands where it did
+	}
+	engine.SetDelegator(e.delegatorFor(task, at))
 	if s.ext != nil && s.ext.localProjects && (depth == 0 || forked != nil) && projectWorkdir(task) != "" && !bare {
 		in := &sessionTrees{e: e, task: task, session: session, agent: agent, cfg: &cfg, engine: engine}
 		defer in.close()
@@ -1682,6 +1693,9 @@ func (e *Executor) eventSink(ctx context.Context, task *core.Task, session *core
 			hold.put(ev.Data) // finish records it, after the state is saved
 		} else {
 			e.recordEvent(ctx, task, session, ev)
+		}
+		if ev.Type == "tool.start" && ev.Data["tool"] != "send_message" {
+			e.exchanges.worked(session.ID)
 		}
 		if ev.Type == "instructions.imports" {
 			files, _ := ev.Data["files"].([]map[string]any)

@@ -43,7 +43,7 @@ func (e *Executor) senderCeiling(ctx context.Context, sender core.PermissionMode
 	if last == nil {
 		last = &core.Task{}
 	}
-	theirs := runPermissionMode(e, last, sess)
+	theirs := e.modeNow(ctx, last, sess)
 	most := narrowMode(sender, theirs, "")
 	switch {
 	case most == theirs:

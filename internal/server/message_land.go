@@ -33,7 +33,13 @@ type landing struct {
 func (e *Executor) land(ctx context.Context, r *recipient, sender core.PermissionMode, m *runtime.SessionMessage) (*landing, error) {
 	for round := 0; ; round++ {
 		out := &landing{}
-		if sender != "" {
+		joins := r.State == "busy" && r.inConversation()
+		if r.Kind == kindAgent && !joins && r.last != nil && r.last.State == core.TaskCancelled {
+			return nil, errs.Errorf("%s was stopped. Only the agent that started it, or the user, can have it go on", r.Name)
+		}
+		// In one conversation an agent at work gets the message in any mode: it
+		// is another agent's word there, as the reports of its own agents are.
+		if sender != "" && !joins {
 			var err error
 			if out.mode, err = e.senderCeiling(ctx, sender, r); err != nil {
 				return nil, err

@@ -287,6 +287,9 @@ type Config struct {
 	ship                        *shipTurn
 	// Team offers the shared task list (nil: todo_write instead).
 	Team *Team
+	// Roster names the agents that a new subagent can write to, with the
+	// message that starts it.
+	Roster string
 	// Messenger delivers send_message (nil: the tool is not offered).
 	Messenger Messenger
 	// StopAgent lets kill_shell stop a subagent that the run's conversation

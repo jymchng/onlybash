@@ -50,6 +50,7 @@ func (m *messenger) Recipients(ctx context.Context) ([]runtime.Recipient, error)
 	if err != nil {
 		return nil, err
 	}
+	all, _ = listed(all)
 	out := make([]runtime.Recipient, len(all))
 	for i, r := range all {
 		out[i] = r.Recipient
@@ -133,6 +134,12 @@ func (m *messenger) recipients(ctx context.Context) ([]*recipient, error) {
 			add("subagent", t.SessionID, name, t.ID, ag.ID, ag.Name)
 		} else {
 			add("subagent", t.SessionID, name, t.ID, t.AgentID)
+		}
+	}
+	main := m.kin(ctx, tasks, byID, bySession, add)
+	for _, r := range out {
+		if r.SessionID == main {
+			r.aliases = append(r.aliases, kindMain) // also when it is the parent
 		}
 	}
 	// Other sessions on this machine, newest first; subagent sessions of
@@ -301,9 +308,13 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 		return nil, errs.Errorf("%d agents are called %q. Write to one by its session id: %s", len(alike), to, strings.Join(alike, ", "))
 	}
 	if r == nil {
-		names := make([]string, 0, len(all))
-		for _, c := range all {
+		shown, more := listed(all)
+		names := make([]string, 0, len(shown))
+		for _, c := range shown {
 			names = append(names, fmt.Sprintf("%s (%s, %s)", c.Name, c.Kind, c.SessionID))
+		}
+		if more > 0 {
+			names = append(names, fmt.Sprintf("and %d more that have finished", more))
 		}
 		back := ""
 		if m.fromElsewhere() {
@@ -326,17 +337,26 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 	if err := m.exec.noMessages(ctx, r.SessionID); err != nil {
 		return nil, err
 	}
-	frame := runtime.MessageText
-	if r.Kind == "subagent" {
-		frame = runtime.SubagentText
+	if err := m.mayWrite(ctx, r); err != nil {
+		return nil, err
 	}
-	text := frame(m.senderName(ctx), m.session.ID, message)
+	msg := &runtime.SessionMessage{From: m.session.ID, Row: m.row(ctx, r, message)}
 	sender := core.PermissionMode("")
-	if r.Kind == "session" && !m.answers(r) {
+	switch r.Kind {
+	case "subagent":
+		msg.Text = runtime.SubagentText(m.senderName(ctx), m.session.ID, message)
+	case kindAgent, kindMain:
 		sender = m.modeNow(ctx)
+		msg.Text = m.peerText(ctx, r, message)
+	case "parent":
+		msg.Text = m.peerText(ctx, r, message)
+	default:
+		msg.Text = runtime.MessageText(m.senderName(ctx), m.session.ID, message)
+		if !m.answers(r) {
+			sender = m.modeNow(ctx)
+		}
 	}
-	at, err := m.exec.land(ctx, r, sender, &runtime.SessionMessage{Text: text, From: m.session.ID,
-		Row: core.SessionNotice("message", m.senderName(ctx), "", message)})
+	at, err := m.exec.land(ctx, r, sender, msg)
 	if err != nil {
 		return nil, err
 	}
