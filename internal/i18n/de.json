@@ -475,7 +475,7 @@
   "Skills": "Skills",
   "Skip the /copy picker": "/copy ohne Auswahl",
   "Spelunking": "Erkunde Höhlen",
-  "Start OnlyBash Again on This Conversation, With an Installed Update (also /update)": "OnlyBash mit dieser Unterhaltung neu starten, mit einem installierten Update (auch /update)",
+  "Start OnlyBash Again on This Conversation, With an Installed Update (also /update)": "OnlyBash mit dieser Unterhaltung neu starten, auch nach Update (auch /update)",
   "Start a New Conversation (also /reset, /new)": "Neue Unterhaltung beginnen (auch /reset, /new)",
   "Started in:  %s": "Gestartet in:  %s",
   "Starting the subagent…": "Starte den Subagenten…",
