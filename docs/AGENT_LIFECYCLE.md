@@ -141,7 +141,8 @@ it, and agents described in files, is in [agents.md](agents.md).
 7. **What a child gets.** A session and a `transcript.json` of its own, the task's
    text, and the parent's restrictions: permission mode, deny rules, `--tools`,
    sandbox. In a git project it works in a worktree of its own, else in the parent's
-   folder. It does not see the parent's conversation; a `/subtask` starts with a copy.
+   folder. The worktrees of nested children are beside each other, not one in the other, and
+   one goes when its last turn ended and nothing changed in it (`internal/server/agent_trees.go`). It does not see the parent's conversation; a `/subtask` starts with a copy.
 
 ### Parallelism
 

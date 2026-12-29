@@ -284,12 +284,14 @@ A subagent that starts others waits for their answers before it gives its own. A
 they need.
 
 A subagent that fails or is stopped leaves what it changed in its worktree, and the conversation is
-told where. For a large change in many parts there is [`/batch`](skills-and-mcp.md#batch).
+told where. If git can make no worktree for one, as on a full disk, it works in your folder, and a line
+in the conversation says so. For a large change in many parts there is [`/batch`](skills-and-mcp.md#batch).
 
 ## Writing to a finished one
 
-A finished subagent keeps what it knows. When the model writes to it with `send_message`, it goes on. The answer
-comes back to the conversation like the first one, and what it costs counts in the budget of the turn that wrote.
+A finished subagent keeps what it knows. When the model writes to it with `send_message`, it goes on, in its
+worktree, which is made again if it was removed because nothing had changed. The answer comes back to the
+conversation like the first one, and what it costs counts in the budget of the turn that wrote.
 
 If several subagents have the same name, a message to that name is refused, and the model is told the
 session of each to choose from.

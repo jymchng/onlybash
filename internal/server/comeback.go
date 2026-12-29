@@ -50,8 +50,8 @@ func (e *Executor) comebackOf(taskID string) *comeback {
 }
 
 // cameBack delivers the end of task, once. cause is why it did not start, nil
-// when it did.
-func (e *Executor) cameBack(taskID string, cause error) {
+// when it did, and left what is to be said of its worktree.
+func (e *Executor) cameBack(taskID, left string, cause error) {
 	e.mu.Lock()
 	back := e.comebacks[taskID]
 	delete(e.comebacks, taskID)
@@ -64,6 +64,13 @@ func (e *Executor) cameBack(taskID string, cause error) {
 		var t *core.Task
 		if t, err = e.srv.Store.GetTask(context.Background(), taskID); err == nil {
 			answer, err = t.Result, taskFailure(t)
+		}
+	}
+	if left != "" {
+		if err != nil {
+			err = errs.Errorf("%w\n\n%s", err, left)
+		} else {
+			answer += "\n\n" + left
 		}
 	}
 	back.ended(answer, err)
