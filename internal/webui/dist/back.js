@@ -104,7 +104,7 @@ export class Back {
         return el('label', { class: 'pick' }, input, el('span', {}, text));
       })),
       p && !p.can_restore_files && p.reason && el('p', { class: 'dim' }, words.filesOff(p.reason)),
-      first && el('p', {}, words.firstMessage),
+      first && el('p', {}, words.isFirst),
       !first && (scope === 'both' || scope === 'conversation') && el('p', { class: 'loses' }, words.talkLost),
       files && (none ? el('p', {}, words.noFileBack) : el('p', { class: 'loses' }, words.filesLost)),
       files && names(words.putBack, got.restored),

@@ -110,7 +110,7 @@ export const words = {
   scopeBoth: 'The conversation and the files',
   scopeTalk: 'Only the conversation',
   scopeFiles: 'Only the files',
-  firstMessage: 'It is the first message: nothing of the conversation would be left, so only files can go back. For a new start, begin a new conversation.',
+  isFirst: 'It is the first message: nothing of the conversation would be left, so only files can go back. For a new start, begin a new conversation.',
   talkLost: 'This message and all after it leave the conversation. That cannot be undone. The message goes into the message line.',
   filesLost: 'Files in the project folder on your computer are changed. That can be undone here until the next time.',
   noFileBack: 'No file would change.',
