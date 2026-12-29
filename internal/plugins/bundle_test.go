@@ -44,7 +44,7 @@ const dbBundle = `{"manifest_version":"0.3","name":"My DB","version":"1.0.0","de
 func bundlePlugin(t *testing.T, manifest string) string {
 	return write(t, t.TempDir(), map[string]string{
 		".claude-plugin/plugin.json": `{"name":"data","mcpServers":"./servers/db.mcpb"}`,
-		"servers/db.mcpb":            packed(t, map[string]string{"manifest.json": manifest, "server/index.js": "// x", "bin/tool": "x"}),
+		"servers/db.mcpb":            packed(t, map[string]string{"manifest.json": manifest, "server/index.js": "// x", "bin/tool": "x", "bin/win.exe": "x"}),
 	})
 }
 
@@ -121,6 +121,35 @@ func TestBundleOfAProgram(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		if info, err := os.Stat(filepath.Join(p.Root, "servers", "db.mcpb.unpacked", "bin", "tool")); err != nil || info.Mode()&0o100 == 0 {
 			t.Errorf("the program cannot be run: %v %v", info, err)
+		}
+	}
+}
+
+func TestBundleCommands(t *testing.T) {
+	t.Parallel()
+	const own = "${CLAUDE_PLUGIN_ROOT}/servers/db.mcpb.unpacked/"
+	win := "bin/win" // finds its .exe on Windows
+	if runtime.GOOS == "windows" {
+		win += ".exe"
+	}
+	for command, want := range map[string]string{
+		"./bin/tool":              own + "bin/tool",
+		"${__dirname}/bin/tool":   own + "bin/tool",
+		"bin/win":                 own + win,
+		"${__dirname}/bin/win":    own + win,
+		"node":                    "node",
+		"/usr/bin/env":            "/usr/bin/env",
+		"${user_config.dir}/tool": "${user_config.dir}/tool",
+	} {
+		s := newStore(t)
+		g := install(t, s, bundlePlugin(t, `{"name":"tool","server":{"type":"binary","entry_point":"bin/tool","mcp_config":{"command":"`+command+`"}},
+			"user_config":{"dir":{"type":"directory","title":"Folder","description":"d"}}}`))
+		p, err := loaded(t, s, g.ID)
+		if err != nil || len(p.Servers) != 1 {
+			t.Fatalf("%s: %v %+v", command, err, p)
+		}
+		if got := p.Servers[0].Declared.Command; got != want {
+			t.Errorf("%s became %s", command, got)
 		}
 	}
 }

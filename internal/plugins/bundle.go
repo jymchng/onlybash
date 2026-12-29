@@ -319,7 +319,7 @@ func (l *loader) fromBundle(b *bundle) (Server, error) {
 	own := "${CLAUDE_PLUGIN_ROOT}/" + rel
 	dirname := func(s string) string { return strings.ReplaceAll(s, "${__dirname}", own) }
 	c := mcp.ServerConfig{Command: dirname(b.Server.Config.Command), Cwd: own}
-	if name := path.Clean(c.Command); strings.Contains(c.Command, "/") && safePath(name) {
+	if name := path.Clean(c.Command); strings.Contains(c.Command, "/") && !strings.HasPrefix(c.Command, "${") && safePath(name) {
 		c.Command = own + "/" + name // a program of the bundle
 	}
 	if prog, ok := strings.CutPrefix(c.Command, own+"/"); ok && runtime.GOOS == "windows" && !l.t.has(rel+"/"+prog) && l.t.has(rel+"/"+prog+".exe") {
