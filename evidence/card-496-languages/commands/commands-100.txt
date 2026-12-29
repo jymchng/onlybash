@@ -1,0 +1,235 @@
+=== en · the command menu
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+❯ /help      Show Keyboard Shortcuts and Usage
+  /model     Choose a Provider and Model (currently standin-1)
+  /compact   Summarise the Conversation to Free Context
+  /goal      Set a Goal OnlyBash Checks Before Stopping
+  /goal-max  Clarify, Plan Goals, Then Implement and Verify Each
+  /status    Show Version, Session, Model and Connections
+  /usage     Show Context and Session Usage (also /cost)
+  /stats     Show on Which Days You Were Active, Streaks, Models and Tool Calls
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== en · /re
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+❯ /clear           Start a New Conversation (also /reset, /new)
+  /rename          Rename the Current Conversation
+  /recap           Recap Where This Conversation Stands
+  /reload-plugins  Say What Changed in Plugins and Load It
+  /reload-skills   Pick Up Skills Added or Changed on Disk
+  /restart-daemon  Restart the Background Daemon on This Build
+  /changelog       See What Changed in Each Release (also /release-notes)
+  /rewind          Go Back to Before an Earlier Prompt, or Summarize From or Up to It (also /und…
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /re
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== en · ? shows the shortcuts
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ! for shell mode                                 ctrl+x d to dismiss a blocked note
+  / for commands                                   ctrl+t to toggle tasks
+  ctrl+f to search                                 alt+p or /model for models
+  ctrl+r to search history                         alt+t or /config for thinking
+  ctrl+g to edit in $EDITOR                        shift+↑/↓ or /effort for effort
+  ctrl+v to paste images                           ctrl+_ to undo
+  ← for agents                                     esc esc to clear or /rewind
+  shift+tab to cycle modes                         esc to interrupt
+  ctrl+s to stash prompt                           ctrl+x ctrl+s to send queued input
+  ctrl+o for the transcript                        ctrl+x enter to send after the turn
+  ctrl+x a to view latest agent                    ? to toggle shortcuts
+  ctrl+x f to open a path
+
+=== en · /help
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Help   General   Commands   Custom commands
+
+  OnlyBash works in your project and runs commands with your permission.
+
+  Shortcuts
+  ! for shell mode                                 ctrl+x d to dismiss a blocked note
+  / for commands                                   ctrl+t to toggle tasks
+  ctrl+f to search                                 alt+p or /model for models
+  ctrl+r to search history                         alt+t or /config for thinking
+  ctrl+g to edit in $EDITOR                        shift+↑/↓ or /effort for effort
+  ctrl+v to paste images                           ctrl+_ to undo
+  ← for agents                                     esc esc to clear or /rewind
+  shift+tab to cycle modes                         esc to interrupt
+  ctrl+s to stash prompt                           ctrl+x ctrl+s to send queued input
+  ctrl+o for the transcript                        ctrl+x enter to send after the turn
+  ctrl+x a to view latest agent                    ? to toggle shortcuts
+  ctrl+x f to open a path
+
+  For more help: https://github.com/jymchng/onlybash/tree/main/docs
+
+  ←/→ to switch · esc to close
+
+=== en · /help, commands
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Help   General   Commands   Custom commands
+
+  ❯ /add-dir                    Add a Working Directory
+    /autocompact                Set How Full the Context Gets Before Auto-Summarizing
+    /background                 Send This Session to the Background and Free the Terminal (also /bg)
+    /branch                     Branch the Conversation Into a New Session and Continue There
+    /btw                        Ask a Side Question Without Adding It to the Conversation
+    /cd                         Go On With This Conversation in Another Folder
+    /changelog                  See What Changed in Each Release (also /release-notes)
+    /clear                      Start a New Conversation (also /reset, /new)
+    /color                      Set the Prompt Bar Colour for This Session
+    /compact                    Summarise the Conversation to Free Context
+    /config                     Show the Effective Settings, or Save One (also /settings)
+    /context                    Show What Fills the Context and What Would Help
+    /copy                       Copy the Last Response to the Clipboard (/copy 2 for the One Before)
+    /debug                      Turn On the Debug Log and Let the Model Look for the Cause
+    /diff                       Show the Changed Files
+    /doctor                     Check the Installation and Settings
+    /effort                     Set the Model's Effort Level
+    /exit                       Exit OnlyBash
+    ↓ 42 more
+
+  For more help: https://github.com/jymchng/onlybash/tree/main/docs
+
+  ↑/↓ to navigate · ←/→ to switch · esc to close
+
+=== de · the command menu
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+❯ /help      Tastenkürzel und Bedienung zeigen
+  /model     Anbieter und Modell wählen (jetzt standin-1)
+  /compact   Unterhaltung zusammenfassen, um Kontext frei zu machen
+  /goal      Ein Ziel setzen, das OnlyBash vor dem Aufhören prüft
+  /goal-max  Klären, Ziele planen, dann jedes umsetzen und prüfen
+  /status    Version, Sitzung, Modell und Verbindungen zeigen
+  /usage     Verbrauch von Kontext und Sitzung zeigen (auch /cost)
+  /stats     Aktive Tage, Serien, Modelle und Werkzeugaufrufe zeigen
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten
+
+=== de · /re
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+❯ /clear           Neue Unterhaltung beginnen (auch /reset, /new)
+  /rename          Diese Unterhaltung umbenennen
+  /recap           Zusammenfassen, wo diese Unterhaltung steht
+  /reload-plugins  Sagen, was sich an Plugins geändert hat, und es laden
+  /reload-skills   Neue oder geänderte Skills von der Platte übernehmen
+  /restart-daemon  Daemon im Hintergrund mit dieser Version neu starten
+  /changelog       Sehen, was sich mit jeder Version änderte (auch /release-notes)
+  /rewind          Zurück vor eine Eingabe, oder ab oder bis zu ihr kürzen (auch /undo, /checkpo…
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /re
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten
+
+=== de · ? shows the shortcuts
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ! für den Shell-Modus                            ctrl+x d Hinweis ausblenden
+  / für Befehle                                    ctrl+t Aufgaben an/aus
+  ctrl+f durchsucht                                alt+p oder /model: Modelle
+  ctrl+r frühere Eingaben                          alt+t, /config: Nachdenken
+  ctrl+g öffnet $EDITOR                            shift+↑/↓, /effort: Effort
+  ctrl+v fügt Bilder ein                           ctrl+_ macht rückgängig
+  ← für Agenten                                    esc esc leert oder /rewind
+  shift+tab wechselt Modus                         esc unterbricht
+  ctrl+s legt Entwurf weg                          ctrl+x ctrl+s sendet Wartendes
+  ctrl+o für das Protokoll                         ctrl+x enter nach der Runde
+  ctrl+x a letzter Agent                           ? zeigt Tastenkürzel
+  ctrl+x f öffnet einen Pfad
+
+=== de · /help
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Hilfe   Allgemein   Befehle   Eigene Befehle
+
+  OnlyBash arbeitet in deinem Projekt und führt Befehle mit deiner Erlaubnis aus.
+
+  Tastenkürzel
+  ! für den Shell-Modus                            ctrl+x d Hinweis ausblenden
+  / für Befehle                                    ctrl+t Aufgaben an/aus
+  ctrl+f durchsucht                                alt+p oder /model: Modelle
+  ctrl+r frühere Eingaben                          alt+t, /config: Nachdenken
+  ctrl+g öffnet $EDITOR                            shift+↑/↓, /effort: Effort
+  ctrl+v fügt Bilder ein                           ctrl+_ macht rückgängig
+  ← für Agenten                                    esc esc leert oder /rewind
+  shift+tab wechselt Modus                         esc unterbricht
+  ctrl+s legt Entwurf weg                          ctrl+x ctrl+s sendet Wartendes
+  ctrl+o für das Protokoll                         ctrl+x enter nach der Runde
+  ctrl+x a letzter Agent                           ? zeigt Tastenkürzel
+  ctrl+x f öffnet einen Pfad
+
+  Mehr Hilfe: https://github.com/jymchng/onlybash/tree/main/docs
+
+  ←/→ wechselt · esc schließt
+
+=== de · /help, commands
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Hilfe   Allgemein   Befehle   Eigene Befehle
+
+  ❯ /add-dir                    Arbeitsverzeichnis hinzufügen
+    /autocompact                Festlegen, wie voll der Kontext vor dem Zusammenfassen wird
+    /background                 Sitzung in den Hintergrund schicken, Terminal wird frei (auch /bg)
+    /branch                     Unterhaltung in eine neue Sitzung abzweigen und dort weitermachen
+    /btw                        Eine Nebenfrage stellen, die nicht in die Unterhaltung kommt
+    /cd                         Mit dieser Unterhaltung in einem anderen Ordner weitermachen
+    /changelog                  Sehen, was sich mit jeder Version änderte (auch /release-notes)
+    /clear                      Neue Unterhaltung beginnen (auch /reset, /new)
+    /color                      Farbe der Eingabezeile für diese Sitzung setzen
+    /compact                    Unterhaltung zusammenfassen, um Kontext frei zu machen
+    /config                     Geltende Einstellungen zeigen oder eine speichern (auch /settings)
+    /context                    Zeigen, was den Kontext füllt und was helfen würde
+    /copy                       Letzte Antwort in die Zwischenablage kopieren (/copy 2: die davor)
+    /debug                      Debug-Log einschalten und das Modell die Ursache suchen lassen
+    /diff                       Geänderte Dateien zeigen
+    /doctor                     Installation und Einstellungen prüfen
+    /effort                     Effort-Stufe des Modells setzen
+    /exit                       OnlyBash beenden
+    ↓ 42 weitere
+
+  Mehr Hilfe: https://github.com/jymchng/onlybash/tree/main/docs
+
+  ↑/↓ bewegt · ←/→ wechselt · esc schließt
