@@ -172,9 +172,9 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--permission-prompts` | partly | `none` (`internal/server/run_flags_test.go`); `host`, given with stream-json input, asks the program that runs OnlyBash. Without the flag nobody is asked, as a program that does not know of the questions would leave them open; an answer cannot change the input or save a rule, and after 10 minutes without one the call is refused ([Questions to the program](reference.md#questions-to-the-program-and-interrupts), `cmd/onlybash/driven_host_test.go`) |
 | `interrupt` of the Agent SDK | partly | a `control_request` line, whose form is OnlyBash's own because the public documents do not show it; the other requests (model, permission mode) are answered with an error: `/model` works as a message (`cmd/onlybash/driven_host_test.go`) |
 | `--plugin-dir` | same | a folder, a `.zip` or a folder of plugins ([Plugins](plugins.md#from-a-folder), `internal/plugins/session_dir_test.go`); its hooks, monitors and programs do not run, as nobody approved them |
-| `--plugin-url` | missing | |
+| `--plugin-url` | same | an archive is used only after you have seen what is in it and said yes, or with its digest in the address: this is our own ([Plugins](plugins.md#from-an-address), `internal/plugins/url_test.go`); its hooks, monitors and programs do not run |
+| `--restricted` | same | `Read` also lists a folder, as there is no other way to; web search too needs its name in `--tools`, project instruction files are not read, and `--plugin-dir` does not go with it: these are our own ([Restricted conversations](configuration.md#restricted-conversations), `internal/server/restricted_test.go`) |
 | `--channels` | partly | see [MCP](#mcp) |
-| `--restricted` | missing | |
 | `--safe-mode` | same | `internal/server/run_flags_test.go`, `evidence/card-p18` |
 | `--setting-sources` | same | an unknown word is refused (run) |
 | `--settings` | partly | every key that can count for one conversation; what the daemon shares (`providers`, `enabledPlugins` and others) is refused by name (run); `env` cannot change what OnlyBash reads itself (`evidence/card-408`) |

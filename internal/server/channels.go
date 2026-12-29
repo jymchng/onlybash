@@ -60,7 +60,7 @@ type channel struct {
 func (e *Executor) listenTurn(ctx context.Context, task *core.Task, session *core.Session, servers []mcp.Status) {
 	entries := strings.Fields(task.Metadata[ChannelsKey])
 	switch {
-	case task.Metadata["restricted"] == "true":
+	case restricted(task):
 		entries = nil
 	case len(entries) == 0 && (daemonTurn(task) || !typedByPerson(task) || task.Metadata[core.MetaBrowser] != ""):
 		return // a turn between those of the terminal with --channels says nothing about them

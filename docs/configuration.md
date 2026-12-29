@@ -2545,13 +2545,14 @@ can run yourself:
 * `onlybash trust`, with `--hash` and `--revoke`, and the question about a folder when
   a session starts;
 * `onlybash plugin configure`, except for listing the options, and the answer that
-  `plugin install` and `plugin update` ask for;
+  `plugin install`, `plugin update` and `--plugin-url` ask for; a start with `--plugin-url` is yours as
+  a whole, as the digest in its address is a yes;
 * deleting a conversation: `onlybash rm --on-host`, and `DELETE /v1/sessions/ID`;
 * `onlybash purge` and `onlybash import`, except for `--dry-run`;
 * `onlybash web`, with `link` and `devices`.
 
-The files behind them are `hook-approvals.json`, `mcp-approvals.json`, `folder-trust.json`
-and the folder `web` with the browsers that are signed in, all in `~/.onlybash`. A command,
+The files behind them are `hook-approvals.json`, `mcp-approvals.json`, `folder-trust.json`,
+`plugin-urls.json` and the folder `web` with the browsers that are signed in, all in `~/.onlybash`. A command,
 an edit or an MCP tool that may change one, or that runs a command of the list above, asks
 you each time, whatever an allow rule, a hook, a skill or an earlier answer says; auto mode
 refuses it or asks. **Bypass mode does not ask, and there the agent can overwrite these files.**
@@ -2806,6 +2807,34 @@ where programs usually keep keys and sign-ins. They are Claude Code's:
   your own keep hidden.
 * With [`/sandbox`](tui.md) these keys count from your settings too, if the object
   there has a `mode` (`"off"` will do).
+
+### Restricted conversations
+
+`--restricted`, or `ONLYBASH_RESTRICTED=1`, is for a program that has the agent work on files it
+does not trust, such as a test harness:
+
+* The agent has the tools for files, images, its to-do list, questions, plans and subagents. What
+  starts a command or goes to the network is left out; `--tools "Read,Bash"` gives `bash` back, and
+  `WebFetch` and `WebSearch` in the same way. The other tools cannot be given back.
+* The file tools and `@` mentions stay in the working folder and those of `--add-dir`, in every
+  permission mode and whatever a rule allows. Where a link leads counts. `.git`, `.onlybash`,
+  `.claude` and `.mcp.json` can be read and not written, as programs are started from there. A folder
+  with `HEAD`, `objects`, `refs` and a `config` is a repository to git under any name: if you run git below
+  such a folder afterwards, set `safe.bareRepository` to `explicit`.
+* Only the managed settings and `--settings` count, except for what the server needs to reach
+  the model: provider, address and key. Skills, commands, plugins, agents of files, instruction files, notes,
+  schedules, workflows and language servers are left out, and no messages of other agents come or go.
+* **The servers of `--mcp-config`, the hooks of `--settings` and the managed hooks do run, outside the
+  sandbox:** you gave them. They are not held back by any of this.
+* `bypassPermissions` ends the start with a message.
+* With `bash`, commands run in the [sandbox](#command-sandbox) whatever the settings say, without the network
+  unless `sandboxNetwork` in the managed settings or in `--settings` is `true`, and none can ask to leave it. Where
+  there is no sandbox, nothing runs. **The sandbox confines what commands write. They can read
+  what you can**, except for logins and what `denyRead` names.
+
+The conversation stays restricted: when it is resumed, also without the flag, in its copies
+and in its subagents. A server that is older than this flag is refused. An older OnlyBash that opens
+the conversation later does not know of it.
 
 ### OnlyBash's own folder
 

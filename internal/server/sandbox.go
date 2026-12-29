@@ -26,7 +26,7 @@ var shownToCommands = []string{
 	hooks.StoreFile, config.MCPApprovalsFile, config.FolderTrustFile, "last-version.json", "daemon.lock", "daemon.log",
 	"agents", "bin", "ca", "commands", "crashes", "debug", "hooks", "output-styles", "pasted", "projects", "rules", "scripts",
 	"sessions", "skills", "tasks", "themes", "workflows", "worktrees",
-	"plugins/installed.json", "plugins/marketplaces", "plugins/cache", "plugins/data", "plugins/staging",
+	"plugins/installed.json", "plugins/marketplaces", "plugins/cache", "plugins/data", "plugins/staging", "plugins/urls",
 }
 
 // ConfinedExecutor is the local executor under the sandbox st describes

@@ -13,6 +13,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // chatServer is an MCP server that passes on the lines of a file.
@@ -69,6 +70,12 @@ func TestChannel(t *testing.T) {
 	r.turn(sid, "mcp_config", string(conf), ChannelsKey, "server:chat")
 	if n := len(r.srv.executor.listening(nil)); n != 1 {
 		t.Errorf("%d conversations listen", n)
+	}
+
+	rs := r.turn("", "mcp_config", string(conf), ChannelsKey, "server:chat")
+	r.turn(rs, "mcp_config", string(conf), ChannelsKey, "server:chat", runtime.RestrictedKey, "true")
+	if ids := r.srv.executor.listening(nil); len(ids) != 1 || ids[0] != sid {
+		t.Errorf("a restricted conversation listens: %v", ids)
 	}
 
 	if _, err := r.srv.executor.SessionHook(context.Background(), sid, api.SessionHookRequest{Event: hooks.SessionEnd, Kind: "exit"}); err != nil {
