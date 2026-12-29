@@ -70,13 +70,14 @@ func BenchmarkKeyRune(b *testing.B) {
 }
 
 // sameWork fails when a View of the long conversation allocates more than one
-// of the short: both draw one screen.
+// of the short: both draw one screen. With the race detector the bytes do not
+// count; CI runs the test without it too, on Windows.
 func sameWork(t *testing.T, what string, long, short model) {
 	t.Helper()
 	n, b := steadytest.Allocated(func() { _ = long.View() })
 	n0, b0 := steadytest.Allocated(func() { _ = short.View() })
 	t.Logf("%s, long: %d allocs, %d B; short: %d allocs, %d B", what, n, b, n0, b0)
-	if n > n0+n0/2 || b > b0+b0/2 {
+	if n > n0+n0/2 || b > b0+b0/2 && !steadytest.Race {
 		t.Errorf("%s: the long conversation costs %d allocs and %d B, the short one %d and %d B; budget 1.5 times", what, n, b, n0, b0)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -36,15 +37,8 @@ func TestSettingSourcesSkills(t *testing.T) {
 	project := []string{"part-skill", "repo-agent", "repo-command", "repo-flow", "repo-skill"}
 	mine := []string{"my-flow", "my-skill"}
 	session := h.turn("", "hello", nil).SessionID
-	s, err := h.srv.Store.GetSession(context.Background(), session)
-	if err != nil {
-		t.Fatal(err)
-	}
 	real, _ := filepath.EvalSymlinks(h.project)
-	s.SkillFolders = []string{filepath.Join(real, "part")}
-	if err := h.srv.Store.UpdateSession(context.Background(), s, s.Version); err != nil {
-		t.Fatal(err)
-	}
+	editSession(t, h.srv, session, func(s *core.Session) { s.SkillFolders = []string{filepath.Join(real, "part")} })
 	for sources, want := range map[string][]string{
 		"": append(slices.Clone(mine), project...), "user,project,local": append(slices.Clone(mine), project...),
 		"user": mine, "user, local": mine, "project": project, "local": nil, ",": nil,

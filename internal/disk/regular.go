@@ -20,7 +20,11 @@ func OpenRegular(path string) (*os.File, error) {
 	} else if !fi.Mode().IsRegular() {
 		return nil, &fs.PathError{Op: "read", Path: path, Err: ErrNotRegular}
 	}
-	f, err := os.OpenFile(path, os.O_RDONLY|nonblock, 0)
+	var f *os.File
+	err := patiently(isShut, func() (err error) {
+		f, err = os.OpenFile(path, os.O_RDONLY|nonblock, 0)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
