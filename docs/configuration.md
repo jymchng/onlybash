@@ -1087,6 +1087,10 @@ fill the memory here. Over the limit OnlyBash stops reading and says so.
 A repository of a marketplace is fetched to a temporary folder first. That
 download has no limit in size, only one of two minutes.
 
+`onlybash doctor` asks all hosts at once, for 10 seconds at most, and says of
+each whether it answers, its version and what to do. A host that is switched
+off does not count as an issue; a refused token or a wrong setting does.
+
 ## Cluster fabric
 
 Servers that share one Postgres (`ONLYBASH_DB_URL`) and one NATS
