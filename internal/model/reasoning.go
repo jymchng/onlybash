@@ -15,7 +15,8 @@ import (
 type Reasoning struct {
 	// Text is the reply's reasoning_content (ReplayContent).
 	Text string `json:"text,omitempty"`
-	// Native is the reply's whole Anthropic content array (ReplayThinking).
+	// Native is the reply's whole Anthropic content array (ReplayThinking), or
+	// its output items of the Responses API.
 	Native json.RawMessage `json:"native,omitempty"`
 	// Provider and Model name who wrote it, as configured and as requested.
 	Provider string `json:"provider"`
@@ -34,8 +35,10 @@ func (r *Reasoning) Size() int {
 		return n
 	}
 	for _, b := range blocks {
-		var p anthropicPart
-		if json.Unmarshal(b, &p) == nil && p.isThinking() {
+		var p struct {
+			Type string `json:"type"`
+		}
+		if json.Unmarshal(b, &p) == nil && (p.Type == "thinking" || p.Type == "redacted_thinking" || p.Type == "reasoning") {
 			n += len(compactJSON(b))
 		}
 	}

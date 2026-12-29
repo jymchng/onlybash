@@ -462,7 +462,7 @@ nothing is written. A running daemon uses the change from the next turn on. For 
 setting that it reads only when it starts, `set` and `unset` say so: `onlybash
 restart` ([which](#the-per-user-daemon)).
 
-`config add-provider NAME` flags: `--api openai|anthropic|codex`,
+`config add-provider NAME` flags: `--api openai|responses|anthropic|codex`,
 `--base-url URL`, `--auth apiKey|optional|none`, `--key-env VAR`,
 `--key-helper CMD`, `--model ID`, `--local`, `--use` (make it the active
 provider), `--scope user|project|local`. It writes `providers.NAME` with
@@ -530,7 +530,7 @@ What discovery reads, by `api`:
 
 | `api` | Request | Fields used |
 | --- | --- | --- |
-| `openai` | `GET <baseUrl>/models` with `Authorization: Bearer <key>` (or `authHeader`) | `data[].id`; `data[].context_length` and `data[].pricing` (`prompt`, `completion`, `input_cache_read`, `input_cache_write`, USD per token) when the provider publishes them, as OpenRouter does |
+| `openai`, `responses` | `GET <baseUrl>/models` with `Authorization: Bearer <key>` (or `authHeader`) | `data[].id`; `data[].context_length` and `data[].pricing` (`prompt`, `completion`, `input_cache_read`, `input_cache_write`, USD per token) when the provider publishes them, as OpenRouter does |
 | `anthropic` | `GET <baseUrl>/v1/models?limit=1000` with `x-api-key` (or `authHeader`) and `anthropic-version` | `data[].id` |
 | `codex` | the ChatGPT account's model catalogue | the models the plan includes |
 
@@ -569,7 +569,7 @@ Override or remove a built-in with the same keys:
 | Field | Meaning |
 | --- | --- |
 | `title` | Display name. |
-| `api` | Wire protocol: `openai` (Chat Completions: OpenAI and every compatible server), `anthropic` (Messages), `codex` (ChatGPT subscription). |
+| `api` | Wire protocol: `openai` (Chat Completions: every compatible server), `responses` (OpenAI's Responses API: the built-in `openai` and `xai`; see [Providers](providers.md#openais-two-apis)), `anthropic` (Messages), `codex` (ChatGPT subscription). |
 | `baseUrl` | API root. OpenAI-style roots include the version (`https://host/v1`, `…/v1beta/openai`) and are used verbatim; Anthropic-style roots do not (`https://api.anthropic.com`). |
 | `auth` | `apiKey` (default), `optional`, `none`, `chatgpt-oauth`, `aws-sigv4` ([Amazon Bedrock](config-guide.md#amazon-bedrock)) `google-oauth` ([Google Cloud](config-guide.md#google-cloud-vertex-ai)) or `azure` ([Azure](config-guide.md#azure)). |
 | `apiVersion` | Azure only: a dated `api-version`, for the older API. |

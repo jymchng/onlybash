@@ -69,6 +69,8 @@ func (c *Config) resolveProvider() error {
 	c.baseFromEnv = c.BaseURL != ""
 	if c.BaseURL == "" {
 		c.BaseURL = ps.BaseURL
+	} else {
+		c.Wire = ps.apiAt(c.BaseURL)
 	}
 	c.Model = pick("ONLYBASH_MODEL", c.Settings().Model, ps.Model)
 	if v := os.Getenv("ONLYBASH_API_KEY"); v != "" {

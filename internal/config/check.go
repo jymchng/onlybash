@@ -104,7 +104,7 @@ func (s *Settings) Check() []error {
 	for _, n := range names {
 		p := s.Providers[n]
 		key := "providers." + n
-		oneOf(key+".api", p.API, false, "openai", "anthropic", "codex", "fake")
+		oneOf(key+".api", p.API, false, "openai", "responses", "anthropic", "codex", "fake")
 		oneOf(key+".auth", p.Auth, true, "apiKey", "optional", "none", "chatgpt-oauth", AuthAWS, AuthGoogle, AuthAzure)
 		if p.PromptCache != "" {
 			if _, err := model.ParseCacheStyle(p.PromptCache); err != nil {
