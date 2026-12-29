@@ -391,8 +391,8 @@ func TestFollowerCatchesUpAfterDisconnect(t *testing.T) {
 // 016 S8: send_message from A to B's session, idle and running; the
 // answer comes back as a notice, not as a turn on A.
 func TestSendMessageForwardsToRemote(t *testing.T) {
-	flags := t.TempDir()
-	runs, over := filepath.Join(flags, "runs"), filepath.Join(flags, "over")
+	flags := filepath.ToSlash(t.TempDir()) // in a command, in JSON
+	runs, over := flags+"/runs", flags+"/over"
 	p := newRemotePair(t, nil, []model.FakeTurn{
 		{Text: "first done"},
 		{Text: "answer to your message"},
