@@ -59,8 +59,8 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 	}
 
 	var forward *forwarder
-	if opts.ForwardSubagents {
-		forward = newForwarder(ctx, opts.Client, emit)
+	if streaming && opts.Client != nil {
+		forward = newForwarder(ctx, opts.Client, opts.ForwardSubagents, emit)
 		defer forward.close()
 	}
 

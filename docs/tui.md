@@ -1335,6 +1335,7 @@ status line scripts read:
 | `session_id`, `session_name`, `prompt_id`, `transcript_path`, `version` | `prompt_id` is the id of the prompt's task; the transcript is OnlyBash's own `transcript.json` |
 | `cwd`, `workspace` | `current_dir`, `project_dir`, `added_dirs`, `git_worktree`, `repo` with `host`, `owner`, `name` |
 | `model`, `effort.level`, `thinking.enabled`, `output_style.name`, `fast_mode` | `fast_mode` is always false |
+| `agent.name` | only when the conversation runs as an agent (`--agent`, the setting `agent`) |
 | `cost` | `total_cost_usd`, `total_duration_ms` (since you opened or cleared the conversation here), `total_api_duration_ms`, `total_lines_added` and `total_lines_removed` (from the file snapshots, absent without them) |
 | `context_window` | `total_input_tokens`, `total_output_tokens`, `context_window_size` (absent when the provider does not say), `used_percentage` of the auto-compact threshold, `remaining_percentage`, `current_usage`; OnlyBash's own `used_tokens` and `autocompact_tokens` |
 | `exceeds_200k_tokens`, `permission_mode`, `vim.mode` | |
@@ -1342,7 +1343,7 @@ status line scripts read:
 | `pr` | `number`, `url`, `review_state` of the branch's open pull request, as in the [footer](#pull-requests) |
 | `worktree` | `name`, `path`, `branch`, `original_cwd`, `original_branch`, with `--worktree`, and when the agent went into one |
 
-`rate_limits` and `agent` are never there. `COLUMNS` and `LINES` are the terminal's size.
+`rate_limits` is never there. `COLUMNS` and `LINES` are the terminal's size.
 
 The command runs at the start, 0.3 seconds after an answer, a compaction or a change of mode, model or effort, and every
 `refreshInterval` seconds (1 to 86,400) if you set that. A new run ends the one before, and ten seconds end any. `padding` (up to half the window) indents the

@@ -13,8 +13,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 )
 
-// --forward-subagent-text: each subagent's messages, at every depth, name the
-// call that started it, and the result stays the last line.
+// Each subagent's messages name the call that started it, and the result stays the last line.
 func TestForwardSubagents(t *testing.T) {
 	t.Parallel()
 	mux := http.NewServeMux()
@@ -65,7 +64,8 @@ func TestForwardSubagents(t *testing.T) {
 				b = append(b, said)
 			}
 		}
-		var wantA, wantB []string
+		// Without the flag the calls of the agent's own subagents.
+		wantA, wantB := []string{"user text look<nil><nil>", "assistant tool_use <nil>bash<nil>", "user tool_result <nil><nil>f"}, []string(nil)
 		if forward {
 			wantA = []string{"user text look<nil><nil>", "assistant text I look.<nil><nil>", "assistant tool_use <nil>bash<nil>", "user tool_result <nil><nil>f"}
 			wantB = []string{"user text deeper<nil><nil>", "assistant text Found.<nil><nil>"}
