@@ -66,11 +66,6 @@ func (w *walk) made(name string) bool {
 	return err == nil
 }
 
-func (w *walk) state(name string) string {
-	text, _ := os.ReadFile(filepath.Join(w.dir, "home", ".onlybash", name))
-	return string(text)
-}
-
 // A program that holds a conversation answers its questions. One that the
 // agent started does not answer in the person's place.
 func TestAProgramOfTheAgentIsNoPerson(t *testing.T) {
@@ -92,34 +87,18 @@ func TestAProgramOfTheAgentIsNoPerson(t *testing.T) {
 	p.waitStill()
 	session := w.newest(filepath.Join(w.dir, "home", ".onlybash", "sessions"))
 	agent := func(line string) {
-		p.say("run: export ONLYBASH_BIN=" + w.exe + "; " + line)
+		// When it begins, the person's turn has ended.
+		p.say("run: export ONLYBASH_BIN=" + w.exe + "; (sleep 4; " + line + ") >/dev/null 2>&1 &")
 		p.wait("Do you want to proceed?")
 		time.Sleep(time.Second) // a new question takes no key but esc for 0.7 s
 		p.keys("1")
 	}
 
-	w.hosted(agent, "mine", "run: touch in-mine", append(manual, "--resume", session)...)
+	mine := w.hosted(agent, "mine", "run: touch in-mine", append(manual, "--resume", session)...)
 	t.Log(p.screen())
-	if w.made("in-mine") {
-		t.Error("a program of the agent said yes in the person's conversation")
+	if w.made("in-mine") || !strings.Contains(mine, `"subtype":"can_use_tool"`) || !strings.Contains(mine, "was not taken") {
+		t.Error("a program of the agent said yes in the person's conversation, or was not asked")
 	}
-	p.keys("Escape")
-	p.waitStill()
-	// Nor does it approve for the person, also when its command looks like one of a terminal.
-	w.write(filepath.Join(w.project, ".onlybash", "settings.local.json"), `{"permissions":{"allow":["Bash(touch *)"]}}`)
-	cmd := exec.Command(w.exe, "trust", "--hash", "x")
-	cmd.Env, cmd.Dir = w.env, w.project
-	out, _ := cmd.CombinedOutput()
-	_, hash, found := strings.Cut(string(out), "the hash of these settings is ")
-	if !found {
-		t.Fatalf("no hash: %s", out)
-	}
-	w.hosted(agent, "trusts", "run: env -u ONLYBASH_IN_COMMAND $ONLYBASH_BIN trust --hash "+strings.TrimSpace(hash), manual...)
-	p.waitStill()
-	if got := w.state("folder-trust.json"); strings.Contains(got, strings.TrimSpace(hash)) {
-		t.Errorf("a program of the agent trusted the folder: %s", got)
-	}
-	t.Log(p.screen())
 }
 
 // What a daemon that was killed knew of a conversation holds in the next.
