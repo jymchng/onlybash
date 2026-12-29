@@ -1,0 +1,33 @@
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.190 · standin-1
+/tmp/demo/proj
+
+⚠ The PostToolUse hook on Edit|Write in
+  /tmp/demo/home/.onlybash/settings.json does not see file changes: OnlyBash
+  makes them with bash. Use the matcher Bash
+
+  1 user hook needs approval · /hooks
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Hooks in ~/.onlybash/settings.json
+
+  /tmp/demo/home/.onlybash/settings.json
+  Status: needs approval
+
+  1. PostToolUse on Edit|Write
+     runs: ~/fmt.sh
+
+  Scripts this approval pins:
+     ~/fmt.sh  sha256:c944af1694c50b9b548ca68c4e159ef8b04a4bd4f7421ee512967bbb74068283
+
+  Hooks run outside the sandbox with your rights. Files these scripts load
+  in turn are not checked.
+  Hash: sha256:b669a0db7e2ee293cfc453799b228142a45cd3995ab95db8fd45da5fd48584dc
+
+    Approve
+    Deny
+  ❯ Back
+
+  ↑/↓ to navigate · enter to select · esc to go back

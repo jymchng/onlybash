@@ -1,0 +1,7 @@
+Projects with conversations on this computer:
+   1  2026-12-29  /tmp/demo/other/web
+ (1 conversation)
+   2  2026-12-29  /tmp/demo/proj  (1 c
+onversation)
+Which one? Its number shows what goes, before anything is de
+leted; Enter for none:

@@ -17,7 +17,8 @@ const (
 
 // rate allows a number of things a minute to each name.
 type rate struct {
-	perMinute int
+	perMinute int           // or in each per
+	per       time.Duration // a minute
 	now       func() time.Time
 
 	mu     sync.Mutex
@@ -26,7 +27,7 @@ type rate struct {
 }
 
 func newRate(perMinute int) *rate {
-	return &rate{perMinute: perMinute, now: time.Now, counts: map[string]int{}}
+	return &rate{perMinute: perMinute, per: time.Minute, now: time.Now, counts: map[string]int{}}
 }
 
 // allow counts one for name, and returns how many seconds to wait when that
@@ -35,7 +36,7 @@ func (r *rate) allow(name string) (wait int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := r.now()
-	if now.Sub(r.since) >= time.Minute || now.Before(r.since) {
+	if now.Sub(r.since) >= r.per || now.Before(r.since) {
 		r.since = now
 		clear(r.counts)
 	}
@@ -44,7 +45,7 @@ func (r *rate) allow(name string) (wait int) {
 	}
 	r.counts[name]++
 	if r.counts[name] > r.perMinute {
-		return int(time.Minute-now.Sub(r.since))/int(time.Second) + 1
+		return int(r.per-now.Sub(r.since))/int(time.Second) + 1
 	}
 	return 0
 }

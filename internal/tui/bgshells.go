@@ -188,6 +188,7 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 	if m.runs != nil && m.runs.run == "" {
 		m.runs.err = ""
 	}
+	m.noteLostShells(msg.shells)
 	m.shells = msg.shells
 	if m.shellSeen == nil {
 		m.shellSeen = map[string]bool{}

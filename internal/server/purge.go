@@ -78,12 +78,19 @@ type purge struct {
 	home string            // the OnlyBash folder, absolute
 	data string            // DataDir, which is most often the same
 	own  []string          // both, links resolved: they are no project
+	all  bool              // every project: root is ""
 	only bool              // root is the home folder: those below it are projects of their own
 	dirs map[string]string // each folder seen: itself resolved, "" for one that is not the project's
 }
 
 // in reports whether dir is the project's folder or below it.
 func (p *purge) in(dir string) bool {
+	if p.all {
+		if _, seen := p.dirs[dir]; !seen && filepath.IsAbs(dir) {
+			p.dirs[dir] = realPath(dir)
+		}
+		return true
+	}
 	if !filepath.IsAbs(dir) {
 		return false
 	}
@@ -133,9 +140,13 @@ func (s *Server) Purge(ctx context.Context, path string, items []string) (*core.
 	if err != nil {
 		return nil, err
 	}
-	p := &purge{s: s, root: realPath(path), home: home, data: data, own: []string{realPath(home), realPath(data)}, dirs: map[string]string{}}
-	p.only = isHome(p.root, false)
+	p := &purge{s: s, home: home, data: data, own: []string{realPath(home), realPath(data)}, dirs: map[string]string{}}
+	if p.all = path == core.EveryProject; !p.all {
+		p.root = realPath(path)
+		p.only = isHome(p.root, false)
+	}
 	switch {
+	case p.all:
 	case p.root == filepath.Dir(p.root) || !p.only && isHome(p.root, true):
 		return nil, api.PurgeRefused(p.root + " holds more than one project; name one")
 	case p.ours(p.root):
@@ -179,8 +190,14 @@ func (s *Server) Purge(ctx context.Context, path string, items []string) (*core.
 
 // plan finds everything. It changes nothing.
 func (p *purge) plan(ctx context.Context) (*core.PurgePlan, error) {
-	out := &core.PurgePlan{Path: p.root, Running: []core.PurgeItem{}, Items: []core.PurgeItem{}, Stays: []string{}}
-	p.in(p.root)
+	path, where := p.root, " in this project"
+	if p.all {
+		path, where = core.EveryProject, ""
+	}
+	out := &core.PurgePlan{Path: path, Running: []core.PurgeItem{}, Items: []core.PurgeItem{}, Stays: []string{}}
+	if !p.all {
+		p.in(p.root)
+	}
 	worktrees, err := p.conversations(ctx, out)
 	if err != nil {
 		return nil, err
@@ -199,7 +216,7 @@ func (p *purge) plan(ctx context.Context) (*core.PurgePlan, error) {
 		}
 	}
 	n, err := config.ProjectPrompts(p.in, false)
-	file("prompts", filepath.Base(config.HistoryPath()), "prompt typed in this project", "prompts typed in this project", n, err)
+	file("prompts", filepath.Base(config.HistoryPath()), "prompt typed"+where, "prompts typed"+where, n, err)
 	n, sandboxes, err := config.ProjectTrust(p.in, false)
 	file("trust", config.FolderTrustFile, "answer about trust in a folder", "answers about trust in a folder", n, err)
 	n, err = hooks.ProjectDecisions(p.in, false)
@@ -229,8 +246,8 @@ func (p *purge) plan(ctx context.Context) (*core.PurgePlan, error) {
 		}
 	}
 	stays(n, "Schedules: %d go on. See onlybash schedule list and rm.")
-	stays(sandboxes, "The choice of a sandbox for %d of its folders: without it, commands could do more than you allowed.")
-	stays(servers, "What %d approved MCP servers of the project were, so that a changed one asks again.")
+	stays(sandboxes, "The choice of a sandbox for %d folders: without it, commands could do more than you allowed.")
+	stays(servers, "What %d approved MCP servers were, so that a changed one asks again.")
 	stays(plugins, "Where %d plugins may run: onlybash plugin uninstall.")
 	out.Stays = append(out.Stays, "What was spent (onlybash usage).", "OnlyBash's logs and pasted images, which are not kept by project.")
 	return out, nil
@@ -261,7 +278,7 @@ func (p *purge) conversations(ctx context.Context, out *core.PurgePlan) (worktre
 				return nil, err
 			}
 		}
-		if x.Remote != nil || dir == "" || s.sessionFolder(x.ID) == "" ||
+		if x.Remote != nil || dir == "" && !p.all || s.sessionFolder(x.ID) == "" ||
 			!own && (x.MachineID != s.Config.MachineID || !exists(s.sessionFolder(x.ID))) {
 			continue
 		}
@@ -336,6 +353,10 @@ func (p *purge) links(ids []string) string {
 // memories lists the auto memory of the project's folder and of those below it
 // that OnlyBash saw.
 func (p *purge) memories(out *core.PurgePlan) {
+	if p.all {
+		p.allMemories(out)
+		return
+	}
 	var keys []string
 	for _, dir := range p.dirs {
 		for dir != "" {
@@ -371,6 +392,31 @@ func (p *purge) memories(out *core.PurgePlan) {
 			}
 			out.Items = append(out.Items, core.PurgeItem{ID: dir, Kind: "memory", What: dir,
 				Problem: linkProblem(linked(p.home, strings.Split(rel, string(filepath.Separator))...))})
+		}
+	}
+}
+
+// allMemories lists the auto memory of every project, known or not.
+func (p *purge) allMemories(out *core.PurgePlan) {
+	for _, base := range config.MemoryBases() {
+		rel, err := filepath.Rel(p.home, base)
+		if err != nil || !below(p.home, base) {
+			if exists(base) {
+				out.Stays = append(out.Stays, "Auto memory in "+base+", which autoMemoryDirectory put outside OnlyBash's folder. Delete it by hand.")
+			}
+			continue
+		}
+		way := strings.Split(rel, string(filepath.Separator))
+		if link := linked(p.home, way...); link != "" {
+			out.Items = append(out.Items, core.PurgeItem{ID: base, Kind: "memory", What: base, Problem: linkProblem(link)})
+			continue
+		}
+		dirs, _ := os.ReadDir(base)
+		for _, d := range dirs {
+			dir := filepath.Join(base, d.Name())
+			if link := linked(base, d.Name()); link != "" || d.IsDir() {
+				out.Items = append(out.Items, core.PurgeItem{ID: dir, Kind: "memory", What: dir, Problem: linkProblem(link)})
+			}
 		}
 	}
 }

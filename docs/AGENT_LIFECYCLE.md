@@ -34,7 +34,8 @@ POST /v1/agents/{agent_id}/tasks
 * `internal/api/routes_tasks.go` creates a task in `CREATED`, transitions it to
   `ACCEPTED`, persists it and returns `202 {task_id, state:ACCEPTED}`.
 * If `Idempotency-Key` is present and was seen before, the original task is
-  returned unchanged.
+  returned unchanged. The task's id comes from the key, so the store takes it
+  once, whatever became of an earlier answer (`internal/api/submit_once.go`).
 * The handler calls the injected `TaskExecutor` (wired in
   `internal/server/server.go` → `Executor.Run`), which returns immediately.
 

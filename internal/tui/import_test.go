@@ -96,6 +96,21 @@ func TestImportCommand(t *testing.T) {
 	if m = start("copilot"); m.info != nil || !strings.Contains(all(m), "copilot") {
 		t.Errorf("copilot:\n%s", all(m))
 	}
+	// Card #504: settings of three files, and what was left out is read after
+	// the list is closed, too.
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	put(filepath.Join(home, ".claude", "settings.json"), `{"theme": "light", "voiceEnabled": true, "permissions": {"allow": ["Bash(ls)"]}}`)
+	put(filepath.Join(o.Workspace, ".claude", "settings.json"), `{"permissions": {"allow": ["Bash(make)"], "deny": ["Bash(rm *)"]}}`)
+	m = start("claude")
+	for _, w := range []string{"permissions.allow\n", "permissions.deny (this project)", "[ ] setting permissions.allow of the repository (this project, only you)"} {
+		if v := m.View(); !strings.Contains(strings.ReplaceAll(v, " \n", "\n"), w) {
+			t.Errorf("no %q in\n%s", w, v)
+		}
+	}
+	m = pressKeys(t, m, kEnter)
+	if v := all(m); m.info != nil || !strings.Contains(v, "Left out: ") || !strings.Contains(v, "voiceEnabled") || !strings.Contains(v, "next start of") {
+		t.Errorf("claude:\n%s", v)
+	}
 	o.RemoteServer = true
 	if m = start("--yes"); written() != "" || !strings.Contains(all(m), "another computer") {
 		t.Errorf("remote: %q\n%s", written(), all(m))

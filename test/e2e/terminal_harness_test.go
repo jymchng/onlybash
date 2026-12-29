@@ -400,7 +400,7 @@ const prose = "The lighthouse keeper counted seventeen fishing boats before brea
 // standIn is a model that speaks OpenAI's chat completions. The prompt picks
 // the answer: "run: COMMAND" calls bash, "ask: QUESTION" asks whether red or
 // blue and says the answer back, "count to N" answers in N lines,
-// "tell a story" with prose, "slow N" with a word each tenth of a second;
+// "look at this" says how many pictures came with it, "tell a story" with prose, "slow N" with a word each tenth of a second;
 // anything else is said back.
 func standIn(rw http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -421,13 +421,18 @@ func standIn(rw http.ResponseWriter, r *http.Request) {
 	}
 	last := req.Messages[len(req.Messages)-1]
 	var text string
+	var pictures int
 	if json.Unmarshal(last.Content, &text) != nil {
 		var parts []struct {
+			Type string `json:"type"`
 			Text string `json:"text"`
 		}
 		_ = json.Unmarshal(last.Content, &parts)
 		for _, part := range parts {
 			text += part.Text
+			if part.Type == "image_url" {
+				pictures++
+			}
 		}
 	}
 	text, _, _ = strings.Cut(text, "<system-reminder>")
@@ -464,6 +469,8 @@ func standIn(rw http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(&b, "This is line %d.\n", i+1)
 		}
 		message["content"] = b.String()
+	case strings.HasPrefix(text, "look at this"):
+		message["content"] = fmt.Sprintf("I see %d of them.", pictures)
 	case text == "tell a story":
 		message["content"] = prose
 	default:

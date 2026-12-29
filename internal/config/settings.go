@@ -110,6 +110,10 @@ type Settings struct {
 	// DisableWebUI forbids `onlybash web`, the browser UI. Read from the
 	// managed settings and the person's own only.
 	DisableWebUI *bool `json:"disableWebUI,omitempty"`
+	// WebUINewConversations lets a browser begin conversations in folders
+	// that the person has worked in and trusts (default off). Read from the
+	// same two files only.
+	WebUINewConversations *bool `json:"webUINewConversations,omitempty"`
 	// DisableWorkflows switches workflow scripts off (PRD-081).
 	DisableWorkflows *bool `json:"disableWorkflows,omitempty"`
 	// EnableWorkflows false switches them off too (Claude Code's key for
@@ -1005,6 +1009,9 @@ func (s *Settings) merge(o *Settings) {
 	if o.DisableWebUI != nil {
 		s.DisableWebUI = o.DisableWebUI
 	}
+	if o.WebUINewConversations != nil {
+		s.WebUINewConversations = o.WebUINewConversations
+	}
 	if o.DisableWorkflows != nil {
 		s.DisableWorkflows = o.DisableWorkflows
 	}
@@ -1389,7 +1396,7 @@ func readKnown(path string) (*Settings, error) {
 // with mode 0600 (it may hold keys). key is a dotted path, e.g. "model",
 // "env.HTTPS_PROXY", "providers.gw.baseUrl" or "providers.gw.headers.X-Team".
 // value is parsed as JSON when it is a JSON literal (true, 3, ["a","b"],
-// {...}) and as a string otherwise; an empty value removes the key. The
+// {...}) and as a string otherwise, as is every variable of env; an empty value removes the key. The
 // result must still be valid settings, so typos are rejected.
 func SetSetting(key, value string) error { return setSettingAt(SettingsPath(), key, value) }
 
@@ -1401,7 +1408,7 @@ func setSettingAt(path, key, value string) error {
 	}
 	var val any = value
 	var parsed any
-	if t := strings.TrimSpace(value); t != "" && json.Unmarshal([]byte(t), &parsed) == nil {
+	if t := strings.TrimSpace(value); t != "" && parts[0] != "env" && json.Unmarshal([]byte(t), &parsed) == nil {
 		switch parsed.(type) {
 		case bool, float64, []any, map[string]any:
 			val = parsed

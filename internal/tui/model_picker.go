@@ -140,7 +140,7 @@ func (m *model) openModelPicker() tea.Cmd {
 		defer cancel()
 		cat, err := offeredModels(ctx, c, detect)
 		msg := modelCatalogMsg{picker: p, catalog: cat, err: err}
-		msg.currentProvider, msg.currentModel = conversationModel(ctx, c, targetSession, targetAgent)
+		msg.currentProvider, msg.currentModel = c.ConversationModel(ctx, targetSession, targetAgent)
 		return msg
 	}
 }

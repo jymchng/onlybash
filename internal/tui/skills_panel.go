@@ -46,6 +46,7 @@ type skillsSheet struct {
 	searching bool
 	byTokens  bool
 	problems  []string
+	locked    bool // they come from plugins only
 	loading   bool
 	err       string // why the skills could not be read
 }
@@ -249,7 +250,11 @@ func (m *model) renderSkillsSheet(width int) string {
 		b.WriteString("  " + st.dim.Render(i18n.T("⌕ Search skills…")) + "\n\n")
 	}
 	if len(s.all) == 0 && s.query == "" {
-		b.WriteString("  " + st.dim.Render(i18n.T("No skills. Add .claude/commands/<name>.md or .claude/skills/<name>/SKILL.md")) + "\n")
+		none := i18n.T("No skills. Add .claude/commands/<name>.md or .claude/skills/<name>/SKILL.md")
+		if s.locked {
+			none = i18n.T("No skills. Your administrator lets them come from plugins only · /plugin")
+		}
+		b.WriteString("  " + st.dim.Render(none) + "\n")
 	}
 	nameW := 0
 	for _, k := range vis {
