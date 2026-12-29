@@ -90,6 +90,14 @@ func TestStartIsCarriedOutOnce(t *testing.T) {
 		id, _ := postKeyed(ctx, w, "k", "", "")
 		one(t, w, id)
 	})
+	t.Run("the answer was lost, and there is no key", func(t *testing.T) {
+		w, st := open(t)
+		st.late.Store(true)
+		// A client repeats what is refused as "overloaded": a second turn.
+		if _, rec := postKeyed(ctx, w, "", "", ""); rec.Code < 400 || strings.Contains(rec.Body.String(), "overloaded") {
+			t.Errorf("%d %s", rec.Code, rec.Body)
+		}
+	})
 	t.Run("the client named the conversation", func(t *testing.T) {
 		w, _ := open(t)
 		const session = "0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d"
