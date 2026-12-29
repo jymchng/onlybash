@@ -154,6 +154,28 @@ func TestStartFailures(t *testing.T) {
 	}
 }
 
+// The smallest one that started once is proof enough: later denials are not
+// asked of it again. That of another kind is.
+func TestLeastIsProof(t *testing.T) {
+	asked := 0
+	p := NewProber([]string{"/bin/false"})
+	p.probe = func(context.Context, []string, *Plan) error { return missing{errors.New("not allowed")} }
+	p.least = func(context.Context, []string, *Plan) error {
+		if asked++; asked == 1 {
+			return nil
+		}
+		return missing{errors.New("not allowed")}
+	}
+	for i, c := range []struct{ network, missing bool }{{false, false}, {false, false}, {true, true}} {
+		if err := p.Check(context.Background(), &Plan{Network: c.network}); err == nil || errors.Is(err, ErrMissing) != c.missing {
+			t.Errorf("%d: %v", i, err)
+		}
+	}
+	if asked != 2 {
+		t.Errorf("asked %d times", asked)
+	}
+}
+
 // The smallest sandbox starts here, with each kind of network.
 func TestTryLeast(t *testing.T) {
 	for _, p := range []*Plan{{}, {Proxy: true}, {Network: true}, {Backend: BackendLandlock}} {

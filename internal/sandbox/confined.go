@@ -223,7 +223,7 @@ type Prober struct {
 
 	mu     sync.Mutex
 	ok     map[string]bool
-	worked map[string]bool // by backend: it is not missing here
+	worked map[string]bool // by kind: it is not missing here
 }
 
 // maxProbed bounds the remembered plans; past it they are tried again.
@@ -247,7 +247,7 @@ func (p *Prober) Check(ctx context.Context, plan *Plan) error {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	k := plan.key()
+	k, kind := plan.key(), plan.kind()
 	if p.ok[k] {
 		return nil
 	}
@@ -258,8 +258,12 @@ func (p *Prober) Check(ctx context.Context, plan *Plan) error {
 		// Whether there is none here says the smallest one, and only as
 		// long as none has worked.
 		m := missing{}
-		if !p.worked[plan.Backend] && errors.As(p.least(ctx, p.helper, plan), &m) {
-			return unavailable(plan, m)
+		if !p.worked[kind] {
+			least := p.least(ctx, p.helper, plan)
+			if errors.As(least, &m) {
+				return unavailable(plan, m)
+			}
+			p.worked[kind] = least == nil
 		}
 		if errors.As(err, &m) {
 			err = m.error
@@ -269,7 +273,7 @@ func (p *Prober) Check(ctx context.Context, plan *Plan) error {
 	if len(p.ok) >= maxProbed {
 		p.ok = map[string]bool{}
 	}
-	p.ok[k], p.worked[plan.Backend] = true, true
+	p.ok[k], p.worked[kind] = true, true
 	return nil
 }
 
@@ -299,4 +303,13 @@ func unavailable(p *Plan, cause error) error {
 		return errs.Errorf("the command sandbox does not work here, so nothing was run: %w. Choices: %s (%w)", cause, choices, ErrMissing)
 	}
 	return errs.Errorf("the command sandbox could not be started for sure, so nothing was run: %w. Try again; if it stays so: %s (%w)", cause, choices, ErrUnavailable)
+}
+
+// kind is what the system must have for the plan. The network asks for a newer
+// Landlock.
+func (p *Plan) kind() string {
+	if p.Network {
+		return p.Backend + " network"
+	}
+	return p.Backend
 }
