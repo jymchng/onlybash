@@ -31,6 +31,9 @@ type Options struct {
 	// Allowed says why the server may not run (the setting disableWebUI). It is
 	// asked again while it runs. Optional.
 	Allowed func() error
+	// MayStart says why browsers may not begin conversations; without it they
+	// may not. It is asked at each request.
+	MayStart func() error
 }
 
 // Server is the browser UI's server.
@@ -47,6 +50,7 @@ type Server struct {
 	bad        *rate         // sign-ins with a wrong code, by address
 	strange    *rate         // requests without a session, by address
 	busy       *rate         // requests of a device
+	begins     *rate         // conversations that a device began
 	differs    chan struct{} // one reads changes at a time
 	differWait time.Duration
 	every      time.Duration // watchEvery, when it was made
@@ -59,7 +63,8 @@ const requestTime = 30 * time.Second
 func New(o Options) *Server {
 	_, port, _ := net.SplitHostPort(o.Reach.Addr)
 	s := &Server{o: o, api: o.API, cookie: "onlybash_web_" + port, mux: http.NewServeMux(), every: watchEvery, differs: make(chan struct{}, 1), differWait: 5 * time.Second,
-		bad: newRate(10), strange: newRate(120), busy: newRate(1200)}
+		bad: newRate(10), strange: newRate(120), busy: newRate(1200), begins: newRate(5)}
+	s.begins.per = 10 * time.Minute
 	s.pictures = pictures{kept: map[string]*picture{}, busy: map[string]bool{}, slots: make(chan struct{}, picturesAtOnce), life: pictureLife}
 	s.news.first = make(chan struct{}, 1)
 	s.routes()
@@ -73,11 +78,13 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /web/sign-in", s.signIn)
 
 	s.handle("GET /web/me", nil, func(w http.ResponseWriter, r *http.Request) error {
-		answer(w, http.StatusOK, map[string]string{"device": deviceOf(r).Name, "version": s.o.Version})
+		answer(w, http.StatusOK, map[string]any{"device": deviceOf(r).Name, "version": s.o.Version, "new_conversations": s.mayStart() == nil})
 		return nil
 	})
 	s.handle("POST /web/sign-out", nil, s.signOut)
 	s.handle("POST /web/sessions/{id}/send", nil, s.send)
+	s.handle("GET /web/folders", nil, s.folders)
+	s.handle("POST /web/conversations", nil, s.begin)
 	s.handle("POST "+picturesPath, nil, s.addPicture)
 	s.handle("GET /web/sessions/{id}/changes", []string{"path"}, s.changes)
 

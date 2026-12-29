@@ -211,7 +211,7 @@ func (s *standIn) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	switch route := r.Method + " " + strings.Replace(r.URL.Path, id, "ID", min(1, len(id))); route {
 	case "GET /web/me":
-		reply(w, 200, obj{"device": "Browser", "version": "stand-in"})
+		reply(w, 200, obj{"device": "Browser", "version": "stand-in", "new_conversations": true})
 	case "POST /web/sign-out":
 		s.key = ""
 		s.cut++
@@ -270,6 +270,16 @@ func (s *standIn) serve(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, s.find(s.tasks, "task_id", id))
 	case "GET /v1/approvals":
 		reply(w, 200, obj{"approvals": s.asks})
+	case "GET /web/folders":
+		reply(w, 200, obj{"folders": []obj{
+			{"like": "ses_done", "folder": "/home/you/website", "mode": "manual"},
+			{"like": "ses_retry", "folder": "/home/you/a-folder-with-a-name-that-is-long/uploader", "mode": "plan", "left": []string{"--disallowedTools", "--settings"}}}})
+	case "POST /web/conversations":
+		if body["text"] == "too often" {
+			s.fail(w, 409, "conflict", "This did not begin.")
+			return
+		}
+		reply(w, 202, obj{"task_id": "tsk_done", "session_id": body["like"], "queued": false})
 	case "POST /web/pictures":
 		reply(w, 201, obj{"name": fmt.Sprintf("picture-%d", len(s.log))})
 	case "POST /web/sessions/ID/send":

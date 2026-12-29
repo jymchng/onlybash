@@ -208,6 +208,33 @@ func TestBrowserUI(t *testing.T) {
 		t.Errorf("a message after the restart is there %d times", n)
 	}
 
+	// A new conversation: only once the person allowed it, and it asks.
+	chrome.Eval[any](page, `(location.hash = '#/new', null)`)
+	page.Sees("set webUINewConversations to true")
+	settings := filepath.Join(w.dir, "home", ".onlybash", "settings.json")
+	now, err := os.ReadFile(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.write(settings, strings.Replace(string(now), "{", `{"webUINewConversations":true,`, 1))
+	chrome.Eval[any](page, `(location.hash = '#/', null)`)
+	chrome.Eval[any](page, `(setTimeout(() => { location.hash = '#/new'; }, 100), null)`)
+	page.Sees("It begins in manual mode")
+	page.Shot("new")
+	chrome.Eval[any](page, `(document.querySelector('#first').value = 'run: touch begun-by-phone', document.querySelector('.new form').requestSubmit(), null)`)
+	page.Until("the new conversation", `location.hash.startsWith('#/c/')`)
+	page.Sees("Do you want to proceed?")
+	if _, err := os.Stat(filepath.Join(w.project, "begun-by-phone")); err == nil {
+		t.Error("the new conversation did not ask")
+	}
+	yes()
+	page.Sees("Let it run?")
+	page.Press("Yes")
+	page.Sees("The command is done.")
+	if _, err := os.Stat(filepath.Join(w.project, "begun-by-phone")); err != nil {
+		t.Error(err)
+	}
+
 	// Signed out from the terminal.
 	w.open(100, "web", "devices", "revoke", "all").wait("[exit 0]")
 	page.Sees("You are signed out")

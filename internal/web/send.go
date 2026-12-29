@@ -18,6 +18,8 @@ const maxMessage = 100_000 // characters
 type sent struct {
 	TaskID string `json:"task_id"`
 	Queued bool   `json:"queued"`
+	// SessionID is a new conversation's.
+	SessionID string `json:"session_id,omitempty"`
 }
 
 // sending remembers what was sent, so that a browser that got no answer can
@@ -29,8 +31,9 @@ type sending struct {
 }
 
 type once struct {
-	mu  sync.Mutex
-	out *sent
+	mu    sync.Mutex
+	out   *sent
+	about string // what began a conversation, hashed
 }
 
 func (s *sending) of(key string) *once {

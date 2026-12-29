@@ -307,3 +307,38 @@ func TestPicturesOnThePage(t *testing.T) {
 		t.Errorf("in the page: %s", bad)
 	}
 }
+
+func TestNewConversationOnThePage(t *testing.T) {
+	b := chrome.Start(t)
+	address := pageLab(t, nil)
+	p := b.Phone()
+	p.Go(address + "#code=standin-code")
+	p.Sees(first)
+	chrome.Eval[any](p, `(document.querySelector('#list a[href="#/new"]').click(), null)`)
+	p.Until("the folders", `document.querySelectorAll('.new input[type=radio]').length === 2`)
+	p.Sees("It begins in manual mode")
+	if title := chrome.Eval[string](p, "document.title"); !strings.Contains(title, "New conversation") {
+		t.Errorf("the title is %q", title)
+	}
+	chrome.Eval[any](p, `(document.querySelectorAll('.new input[type=radio]')[1].click(), null)`)
+	p.Sees("The last one there had --disallowedTools, --settings")
+	p.Shot("folders")
+	if wide := chrome.Eval[bool](p, `document.querySelector('.scroll').scrollWidth > innerWidth`); wide {
+		t.Error("it is wider than the phone")
+	}
+	write := func(text string) {
+		chrome.Eval[any](p, fmt.Sprintf(`(document.querySelector('#first').value = %q, document.querySelector('.new form').requestSubmit(), null)`, text))
+	}
+	write("too often")
+	p.Sees("This did not begin.")
+	if kept := chrome.Eval[string](p, `document.querySelector('#first').value`); kept != "too often" {
+		t.Errorf("the field has %q", kept)
+	}
+	write("go")
+	p.Until("the conversation", `location.hash === '#/c/ses_retry' && document.querySelector('form.line')`)
+	for _, bad := range p.Wrong() {
+		if !strings.Contains(bad, "409") {
+			t.Errorf("in the page: %s", bad)
+		}
+	}
+}

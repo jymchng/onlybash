@@ -50,7 +50,7 @@ var flagSamples = map[string]string{
 	"hooks":                  `{"Stop":[{"hooks":[{"type":"command","command":"true"}]}]}`, "allowManagedHooksOnly": `true`, "enableHooks": `false`,
 	"allowedHttpHookUrls": `["https://a.example/*"]`, "httpHookAllowedEnvVars": `["A_TOKEN"]`,
 
-	"budgetExceededCommand": `"true"`, "disableWebUI": `true`,
+	"budgetExceededCommand": `"true"`, "disableWebUI": `true`, "webUINewConversations": `true`,
 
 	"deniedModels": `["big-1"]`, "requiredMinimumVersion": `"99.0.0"`, "disableBundledSkills": `true`,
 
