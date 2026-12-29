@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -12,7 +11,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/client"
-	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/i18n"
 )
 
@@ -50,7 +48,7 @@ type rewindFilesMsg struct {
 	err     error // nothing was restored
 }
 
-const rewindUsage = "usage: /rewind [n] · /rewind n conversation, files or both · /rewind undo"
+var rewindUsage = i18n.Mark("usage: /rewind [n] · /rewind n conversation, files or both · /rewind undo")
 
 // rewindTimeout bounds the restoring commands; the server gives the
 // snapshot it takes first up to 30 seconds.
@@ -75,7 +73,7 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 		scope = fields[1]
 	}
 	if len(fields) > 2 || sel == "undo" && len(fields) > 1 || scope != "conversation" && scope != "files" && scope != "both" {
-		m.sessionReply(command, rewindUsage, true)
+		m.sessionReply(command, i18n.Look(rewindUsage), true)
 		return nil
 	}
 	// After a rewind past the first prompt there is no session any more,
@@ -86,11 +84,11 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 			m.openRewindList(nil, "")
 			return nil
 		}
-		m.sessionReply(command, "Nothing to rewind yet.", true)
+		m.sessionReply(command, i18n.T("Nothing to rewind yet."), true)
 		return nil
 	}
 	if m.running {
-		m.sessionReply(command, "Wait for the turn to finish before rewinding.", true)
+		m.sessionReply(command, i18n.T("Wait for the turn to finish before rewinding."), true)
 		return nil
 	}
 	// Snapshots of a large folder take a while; the answer clears this.
@@ -147,7 +145,7 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 				changed = changed || p.Files > 0 || p.Unfinished
 			}
 			if changed && info.Prompts[n-1].CanRestoreFiles {
-				msg.note = fmt.Sprintf("Rewound the conversation to before this prompt; it is back in the input. Files changed since then are as the agent left them: /rewind %d both puts them back too.", n)
+				msg.note = i18n.F("Rewound the conversation to before this prompt; it is back in the input. Files changed since then are as the agent left them: /rewind %d both puts them back too.", n)
 			}
 		}
 		if n == 1 {
@@ -163,7 +161,7 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 
 //go:noinline
 func noSuchPrompt(sel string, n int) error {
-	return errs.Errorf("no prompt %q: /rewind lists them (1–%d)", sel, n)
+	return errors.New(i18n.F("no prompt %q: /rewind lists them (1–%d)", sel, n))
 }
 
 // transcriptPrompts fetches a conversation and where its prompts are.
@@ -195,10 +193,7 @@ func promptsOf(raw []any) (entries []map[string]any, prompts []int) {
 
 //go:noinline
 func countFiles(n int) string {
-	if n == 1 {
-		return "1 file"
-	}
-	return fmt.Sprintf("%d files", n)
+	return i18n.N(n, "%d file", "%d files")
 }
 
 // previewRewind asks the server what restoring would do and opens the
@@ -213,7 +208,7 @@ func (m *model) previewRewind(command, sel, scope string) tea.Cmd {
 		}
 		n, err := strconv.Atoi(sel)
 		if err != nil || n < 1 {
-			return fail(errors.New(rewindUsage))
+			return fail(errors.New(i18n.Look(rewindUsage)))
 		}
 		s := &rewindSheet{command: command, scope: scope, n: n, session: id}
 		var info *client.RewindInfo
@@ -221,7 +216,7 @@ func (m *model) previewRewind(command, sel, scope string) tea.Cmd {
 		if id != "" {
 			if info, err = c.WholeRewind(ctx, id); err != nil {
 				if client.IsNotFound(err) {
-					err = errors.New("this server cannot restore files; restart it to run the current version")
+					err = errors.New(i18n.T("this server cannot restore files; restart it to run the current version"))
 				}
 				return fail(err)
 			}
@@ -231,7 +226,7 @@ func (m *model) previewRewind(command, sel, scope string) tea.Cmd {
 		case n <= count:
 			p := info.Prompts[n-1]
 			if !p.CanRestoreFiles {
-				return fail(errs.Errorf("files cannot be restored: %s. /rewind %d rewinds the conversation only", strings.TrimSuffix(p.Reason, "."), n))
+				return fail(errors.New(i18n.F("files cannot be restored: %s. /rewind %d rewinds the conversation only", strings.TrimSuffix(p.Reason, "."), n)))
 			}
 			s.task, s.prompt = p.TaskID, typedPrompt(p.Text)
 			if scope == "both" {
@@ -274,7 +269,7 @@ func undoRestore(c *client.Client, command, id, restored string) tea.Cmd {
 				if _, err := c.Rewind(ctx, id, client.RewindRequest{Undo: true, Scope: "summary"}); err != nil {
 					return fail(err)
 				}
-				msg := rewoundMsg{command: command, keepInput: true, note: "The summarized messages are back in the conversation."}
+				msg := rewoundMsg{command: command, keepInput: true, note: i18n.T("The summarized messages are back in the conversation.")}
 				msg.reload(c, id)
 				return msg
 			}

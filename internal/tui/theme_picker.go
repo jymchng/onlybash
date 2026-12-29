@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 type themePicker struct {
@@ -28,9 +30,9 @@ func (p *themePicker) add(name, label string) {
 // themeList are the themes there are, the one in use marked.
 func (m *model) themeList() *themePicker {
 	p := &themePicker{was: themeName()}
-	p.add("auto", "Follows your terminal's background")
+	p.add("auto", i18n.T("Follows your terminal's background"))
 	for i := range themes {
-		p.add(themes[i].name, themes[i].label)
+		p.add(themes[i].name, i18n.Look(themes[i].label))
 	}
 	for _, slug := range themeFiles() {
 		if t, err := loadTheme(slug); err != nil {
@@ -95,14 +97,14 @@ func (m *model) renderThemePicker(width int) string {
 	if m.themes.edit != nil {
 		return m.renderThemeEditor(width)
 	}
-	p, text := m.themes, "\n  Syntax highlighting on · ctrl+t to switch it"
+	p, text := m.themes, "\n  "+i18n.T("Syntax highlighting on · ctrl+t to switch it")
 	if codeOff.Load() {
-		text = "\n  Syntax highlighting off · ctrl+t to switch it"
+		text = "\n  " + i18n.T("Syntax highlighting off · ctrl+t to switch it")
 	}
 	var b textBuilder
 	b.WriteString(m.styles.dim.Render(strings.Repeat("▔", width)) + "\n")
 	line := cutLines(&b, "  ", max(10, width-4))
-	line("Theme\n")
+	line(i18n.T("Theme") + "\n")
 	room := max(3, m.height-12)
 	for i := max(0, min(p.sel-room/2, len(p.rows)-room)); i < len(p.rows) && room > 0; i++ {
 		r := "  " + p.rows[i]
@@ -113,11 +115,11 @@ func (m *model) renderThemePicker(width int) string {
 		room--
 	}
 	line(text)
-	keys := "↑/↓ to look · enter to keep · esc to cancel"
+	keys := i18n.T("↑/↓ to look · enter to keep · esc to cancel")
 	if strings.HasPrefix(p.names[p.sel], "custom:") {
-		keys = "↑/↓ to look · enter to keep · ctrl+e to edit · esc to cancel"
+		keys = i18n.T("↑/↓ to look · enter to keep · ctrl+e to edit · esc to cancel")
 	} else if p.names[p.sel] == newTheme {
-		keys = "enter to name it · esc to cancel"
+		keys = i18n.T("enter to name it · esc to cancel")
 	}
 	line(keys)
 	return b.String()

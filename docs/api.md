@@ -1258,6 +1258,10 @@ unless the arguments are one plain word.
 Task metadata `ultracode` = `"true"` has the model plan [workflows](workflows.md#ultracode) without being asked;
 `workflow_keyword` = `"true"` says that the person asked for one in this prompt, and holds for this task only.
 
+Task metadata `plan_beside` = `"true"` says that the client shows a plan while the conversation goes on: `enter_plan_mode`
+and `exit_plan_mode` then work without turning plan mode on, and the permission mode stays as it is until the plan is answered.
+`plan_asked` = `"true"` with it says that the person wants a plan for this prompt first, and holds for this task only.
+
 Task metadata `thinking` = `off` asks for replies without thinking, where the model
 and the provider's `reasoning.off` allow it; `on` asks for them with it. Without either
 `alwaysThinkingEnabled` of the settings counts. A subagent has its parent's.

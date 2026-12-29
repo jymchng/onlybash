@@ -1,0 +1,34 @@
+❯ run the flow
+
+● Workflow(triage)
+  ⎿  Running in the background (/workflows to watch)
+Thought for 4s, used 1 tool
+
+● Done.
+
+✻ Brewed for 4s · done 09:23 · 240 tokens · 1 workflow still
+  running
+────────────────────────────────────────────────────────────
+  ● triage · running · 1/2 agents · 12s · 1.1k tokens
+
+  issue 14
+  running · 12s · 480 tokens
+
+  Prompt
+  Read issue 14 and say what it needs.
+
+  Its list
+  ■ Read the issue
+  ▸ Trying it out
+
+  Tool calls
+  ✔ bash printf 'title: empty name\nstate: open\nlabels: b…
+  ✗ bash ls no-such-file-14 · Error: Exit code 2
+  ● bash sleep 60
+
+  Result
+  It is not there yet.
+
+  ↑/↓ to scroll · enter to see all · x to stop it · r to
+  start it again · ← to go back · esc to close
+

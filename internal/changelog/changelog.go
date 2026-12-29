@@ -130,13 +130,9 @@ func Between(all []Release, from, to string) []Release {
 	return out
 }
 
-// Summary counts what releases bring: "3 features, 12 fixes, 1 security fix,
-// 4 other changes".
-func Summary(rs ...Release) string {
-	kinds := []struct {
-		one, many string
-		n         int
-	}{{"feature", "features", 0}, {"fix", "fixes", 0}, {"security fix", "security fixes", 0}, {"other change", "other changes", 0}}
+// Counts are the new features, fixes, security fixes and other changes that
+// releases bring.
+func Counts(rs ...Release) (n [4]int) {
 	for _, r := range rs {
 		for _, s := range r.Sections {
 			k := 3
@@ -148,17 +144,23 @@ func Summary(rs ...Release) string {
 			case "Security":
 				k = 2
 			}
-			kinds[k].n += len(s.Items)
+			n[k] += len(s.Items)
 		}
 	}
+	return n
+}
+
+// Summary says them: "3 features, 12 fixes, 1 security fix, 4 other changes".
+func Summary(rs ...Release) string {
+	kinds := [4][2]string{{"feature", "features"}, {"fix", "fixes"}, {"security fix", "security fixes"}, {"other change", "other changes"}}
 	var parts []string
-	for _, k := range kinds {
-		switch k.n {
+	for k, n := range Counts(rs...) {
+		switch n {
 		case 0:
 		case 1:
-			parts = append(parts, "1 "+k.one)
+			parts = append(parts, "1 "+kinds[k][0])
 		default:
-			parts = append(parts, fmt.Sprintf("%d %s", k.n, k.many))
+			parts = append(parts, fmt.Sprintf("%d %s", n, kinds[k][1]))
 		}
 	}
 	return strings.Join(parts, ", ")

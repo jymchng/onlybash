@@ -15,6 +15,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // rewindMenu is what there is to choose for one prompt.
@@ -58,20 +59,20 @@ func (m *model) openRewindMenu(command, sel string) tea.Cmd {
 			files = files && info.Prompts[n-1].CanRestoreFiles
 		}
 		if files {
-			add("Restore files and conversation", "both")
+			add(i18n.T("Restore files and conversation"), "both")
 		}
-		add("Restore conversation", "conversation")
+		add(i18n.T("Restore conversation"), "conversation")
 		if files {
-			add("Restore files", "files")
+			add(i18n.T("Restore files"), "files")
 		}
 		s.menu.whole = len(info.Entries) > 0
 		if info.Summaries && !info.Prompts[n-1].Summarized {
-			add("Summarize from here", "from")
+			add(i18n.T("Summarize from here"), "from")
 			if n > 1 {
-				add("Summarize up to here", "up_to")
+				add(i18n.T("Summarize up to here"), "up_to")
 			}
 		}
-		add("Never mind", "")
+		add(i18n.T("Never mind"), "")
 		return rewindPreviewMsg{sheet: s}
 	}
 }
@@ -138,13 +139,15 @@ func (m *model) pickRewind(row rewindRow) tea.Cmd {
 		res, err := c.SummarizePart(ctx, s.session, does, s.n, whole, s.task, wish)
 		if err != nil {
 			if errors.Is(ctx.Err(), context.Canceled) {
-				err = errSummaryStopped
+				err = errors.New(i18n.T("stopped; the conversation is as it was"))
 			}
 			return rewoundMsg{command: s.command, err: err}
 		}
-		msg := rewoundMsg{command: s.command, summary: res, note: fmt.Sprintf("Summarized the conversation %s this prompt · %s → %s tokens.%s /rewind undo brings the messages back.",
-			map[string]string{"from": "from", "up_to": "up to"}[does], humanTokens(int64(res.TokensBefore)), humanTokens(int64(res.TokensAfter)),
-			map[string]string{"from": " It is back in the input."}[does])}
+		was, is := humanTokens(int64(res.TokensBefore)), humanTokens(int64(res.TokensAfter))
+		msg := rewoundMsg{command: s.command, summary: res, note: i18n.F("Summarized the conversation up to this prompt · %s → %s tokens. /rewind undo brings the messages back.", was, is)}
+		if does == "from" {
+			msg.note = i18n.F("Summarized the conversation from this prompt · %s → %s tokens. It is back in the input. /rewind undo brings the messages back.", was, is)
+		}
 		if does == "from" {
 			msg.prompt, msg.target = s.prompt, rewindTarget{n: s.n, session: s.session, task: s.task}
 		}
@@ -153,15 +156,13 @@ func (m *model) pickRewind(row rewindRow) tea.Cmd {
 	}
 }
 
-var errSummaryStopped = errors.New("stopped; the conversation is as it was")
-
 // reload fetches what the conversation is now.
 func (msg *rewoundMsg) reload(c *client.Client, session string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	entries, _, err := transcriptPrompts(ctx, c, session)
 	if err != nil {
-		msg.note += " The conversation could not be drawn again; /resume opens it."
+		msg.note += i18n.T(" The conversation could not be drawn again; /resume opens it.")
 	}
 	msg.entries = entries
 }
@@ -169,7 +170,7 @@ func (msg *rewoundMsg) reload(c *client.Client, session string) {
 func (m *model) renderRewindMenu(b *textBuilder, line func(string)) {
 	st, s := m.styles, m.rewindPanel
 	if s.busy {
-		line("Summarizing… esc to cancel")
+		line(i18n.T("Summarizing… esc to cancel"))
 		return
 	}
 	for i, r := range s.menu.rows {
@@ -184,12 +185,12 @@ func (m *model) renderRewindMenu(b *textBuilder, line func(string)) {
 			}
 			text += " · " + wish + "▏"
 		} else if r.summary() {
-			text += st.dim.Render(" · add context (optional)")
+			text += st.dim.Render(i18n.T(" · add context (optional)"))
 		}
 		line(st.hit(hitEnter, i, i == s.sel) + mark + text)
 	}
 	b.WriteString("\n")
-	line(st.dim.Render("↑/↓ or a number · enter to apply · esc to " + s.escWord()))
+	line(st.dim.Render(i18n.T("↑/↓ or a number · enter to apply · ") + s.escHint()))
 }
 
 // countSummary adds what a summary cost, also one that failed.

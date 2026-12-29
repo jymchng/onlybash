@@ -91,11 +91,13 @@ func (r *runFlags) options(o *tui.Options) {
 	if r.prompts == "none" { // the tool is not asked either
 		o.RefusePrompts, o.PermissionPromptTool = true, ""
 	}
-	r.fs.Visit(func(f *flag.Flag) { // a program that does not know of the questions would leave them open
-		if f.Name == "permission-prompts" && r.prompts == "host" && o.InputFormat == "stream-json" && o.PermissionPromptTool == "" {
-			o.HostAnswers = true
-		}
-	})
+	if r.fs != nil { // attach and agents define none of these flags
+		r.fs.Visit(func(f *flag.Flag) { // a program that does not know of the questions would leave them open
+			if f.Name == "permission-prompts" && r.prompts == "host" && o.InputFormat == "stream-json" && o.PermissionPromptTool == "" {
+				o.HostAnswers = true
+			}
+		})
+	}
 	o.HookEvents = r.hookEvents
 	o.ForwardSubagents = r.forward || o.OutputFormat == "stream-json" && envvar.Truthy(envvar.ForwardSubagents)
 	switch {
