@@ -219,6 +219,14 @@ type TaskLeaseStore interface {
 	ReleaseTask(ctx context.Context, id, owner string) error
 }
 
+// AbandonedTaskStore is a TaskLeaseStore that finds the tasks nobody runs.
+type AbandonedTaskStore interface {
+	TaskLeaseStore
+	// AbandonedTasks are the tasks whose turn has begun and not ended, and whose
+	// lease has lapsed or was given back. The value changes when the lease does.
+	AbandonedTasks(ctx context.Context) (map[string]string, error)
+}
+
 // TaskClaimStore is a TaskLeaseStore that hands out the task with its lease,
 // so it need not be read after that.
 type TaskClaimStore interface {
