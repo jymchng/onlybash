@@ -3549,6 +3549,7 @@ func Run(ctx context.Context, opts Options) error {
 			programOpts = append(programOpts, tea.WithOutput(&keyboardFile{File: file, on: on, off: off}))
 		}
 	}
+	useLanguage(&opts)
 	m := new(model)
 	m.setUp(&opts)
 	m.background = background

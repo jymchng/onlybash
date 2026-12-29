@@ -207,6 +207,10 @@ type Settings struct {
 	// reader (docs/tui.md, Accessibility). Only the user's and the managed
 	// file count, as in Claude Code.
 	AxScreenReader *bool `json:"axScreenReader,omitempty"`
+	// InterfaceLanguage is the language of the TUI's own texts, unlike Claude
+	// Code's language, which is that of the answers: one of
+	// InterfaceLanguages (docs/i18n.md). A repository cannot set it.
+	InterfaceLanguage string `json:"interfaceLanguage,omitempty"`
 	// PrefersReducedMotion keeps the working line still.
 	PrefersReducedMotion *bool `json:"prefersReducedMotion,omitempty"`
 	// What the TUI shows, with Claude Code's names (docs/tui.md, "Screen").
@@ -1068,6 +1072,7 @@ func (s *Settings) merge(o *Settings) {
 		s.StatusLine = o.StatusLine
 	}
 	str(&s.PreferredNotifChannel, o.PreferredNotifChannel)
+	str(&s.InterfaceLanguage, o.InterfaceLanguage)
 	if o.AxScreenReader != nil {
 		s.AxScreenReader = o.AxScreenReader
 	}

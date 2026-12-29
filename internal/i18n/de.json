@@ -1,0 +1,44 @@
+{
+  " (shift+tab to cycle)": " (shift+tab wechselt)",
+  "%d MCP calls": {
+    "one": "%d MCP-Aufruf",
+    "other": "%d MCP-Aufrufe"
+  },
+  "%d background tasks": {
+    "one": "%d Hintergrundaufgabe",
+    "other": "%d Hintergrundaufgaben"
+  },
+  "%d monitors": {
+    "one": "%d Monitor",
+    "other": "%d Monitore"
+  },
+  "%d shells": {
+    "one": "%d Shell",
+    "other": "%d Shells"
+  },
+  "%d workflows": {
+    "one": "%d Workflow",
+    "other": "%d Workflows"
+  },
+  "%s · %d on %s": "%s · %d auf %s",
+  "%s · %d remote": "%s · %d entfernt",
+  "? for shortcuts": "? Tastenkürzel",
+  "Context left until auto-compact: %d%%": "Kontext bis zum automatischen Verdichten: %d%%",
+  "Large workflow (/workflows)": "Großer Workflow (/workflows)",
+  "enter to view tasks": "enter zeigt die Aufgaben",
+  "esc to interrupt": "esc unterbricht",
+  "esc to interrupt · goal-max pauses": "esc unterbricht · goal-max pausiert",
+  "esc to stop": "esc stoppt",
+  "← %d agents": {
+    "one": "← %d Agent",
+    "other": "← %d Agenten"
+  },
+  "← for agents": "← für Agenten",
+  "↓ to manage": "↓ verwalten",
+  "⏵⏵ accept edits on": "⏵⏵ Änderungen frei",
+  "⏵⏵ auto mode on": "⏵⏵ Auto-Modus an",
+  "⏵⏵ bypass permissions on": "⏵⏵ Erlaubnisprüfung aus",
+  "⏸ don't ask mode on (refuses what needs permission)": "⏸ Modus ohne Fragen an (lehnt ab, was eine Erlaubnis braucht)",
+  "⏸ manual mode on": "⏸ manueller Modus",
+  "⏸ plan mode on": "⏸ Planmodus an"
+}

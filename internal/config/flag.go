@@ -55,7 +55,7 @@ var flagUses = map[string]flagUse{
 	"vimInsertModeRemaps": flagClient, "mcpServers": flagClient, "axScreenReader": flagClient, "prefersReducedMotion": flagClient,
 	"localModelDetection": flagClient, "companyAnnouncements": flagClient, "respectGitignore": flagClient, "copyFullResponse": flagClient, "copyOnSelect": flagClient, "fileSuggestion": flagClient,
 	"spinnerVerbs": flagClient, "spinnerTipsEnabled": flagClient, "spinnerTipsOverride": flagClient, "footerLinksRegexes": flagClient, "spellcheck": flagClient, "externalEditorContext": flagClient, "idleCompaction": flagClient, "showTurnDuration": flagClient,
-	"timeFormat": flagClient, "timeZone": flagClient, "terminalProgressBarEnabled": flagClient, "terminalTitleFromRename": flagClient, "showNotificationPreviews": flagClient, "emojiCompletionEnabled": flagClient, "respondToBashCommands": flagClient, "showClearContextOnPlanAccept": flagClient,
+	"interfaceLanguage": flagClient, "timeFormat": flagClient, "timeZone": flagClient, "terminalProgressBarEnabled": flagClient, "terminalTitleFromRename": flagClient, "showNotificationPreviews": flagClient, "emojiCompletionEnabled": flagClient, "respondToBashCommands": flagClient, "showClearContextOnPlanAccept": flagClient,
 	"viewMode": flagClient, "verbose": flagClient, "autoScrollEnabled": flagClient, "maxProseWidth": flagClient,
 	"syntaxHighlightingDisabled": flagClient, "promptSuggestionEnabled": flagClient, "awaySummaryEnabled": flagClient, "autoContinueAtUsageLimit": flagClient,
 	"ultracode": flagClient, "workflowKeywordTriggerEnabled": flagClient,

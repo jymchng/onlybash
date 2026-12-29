@@ -114,6 +114,7 @@ func (m *model) configRows() ([]configRow, error) {
 	rows.add("model", "Model", modelNow, "/model", nil, false)
 	rows.add("outputStyle", "Output style", m.styleShown[1], "/output-style", nil, false)
 	rows.add("theme", "Theme", shownOr(s.Theme, "dark"), "", themeValues, true)
+	rows.add("interfaceLanguage", "Interface language", shownOr(s.InterfaceLanguage, "en"), "", config.InterfaceLanguages(), true)
 	rows.add("editorMode", "Editor mode", m.editorMode(), "", []string{"normal", "vim"}, true)
 	rows.onOff("externalEditorContext", "Show last response in external editor", s.ExternalEditorContext, false, true)
 	rows.add("preferredNotifChannel", "Local notifications", shownOr(s.PreferredNotifChannel, "auto"), "", config.NotifChannels, true)
@@ -275,6 +276,7 @@ func (m *model) configChanged() tea.Cmd {
 	if s, err := config.LoadSettings(); err == nil {
 		m.opts.Screen = s
 		codeOff.Store(syntaxOff(&m.opts))
+		useLanguage(&m.opts)
 		m.setProseWidth()
 		if s.ViewMode == "" && !m.opts.Verbose && m.opts.ScreenReader == "" {
 			m.expandTools = s.Verbose != nil && *s.Verbose

@@ -61,6 +61,7 @@ func (s *Settings) Check() []error {
 	oneOf("webSearch", s.WebSearch, false, "provider", "default")
 	oneOf("compactMethod", s.CompactMethod, false, "text", "warm")
 	oneOf("preferredNotifChannel", s.PreferredNotifChannel, false, NotifChannels...)
+	oneOf("interfaceLanguage", s.InterfaceLanguage, false, InterfaceLanguages()...)
 	oneOf("effortLevel", s.EffortLevel, false, savedEfforts...)
 	for _, name := range slices.Sorted(maps.Keys(s.ModelSettings)) {
 		oneOf("modelSettings."+name+".effortLevel", s.ModelSettings[name].EffortLevel, false, savedEfforts...)
