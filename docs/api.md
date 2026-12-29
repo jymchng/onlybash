@@ -822,6 +822,12 @@ has `action: "bash_unsandboxed"`, as has its approval, and the options
 `Yes, this once` and `No, …`; only the exact first label approves. Without an
 interactive client it is an approval with that action when the task has a queue.
 
+`403 only_the_person` answers a request that decides for the person and comes
+from [a program of the agent](configuration.md#programs-of-the-agent): on an
+approval, a blocked action, a looser `permission_mode`, a goal, a workflow, a
+rewind, the transcript or the output of a `!` command in a conversation that is
+not the program's own, and on creating, resuming or running a schedule.
+
 ## Artifacts
 
 | Method | Path | Description |

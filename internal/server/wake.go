@@ -378,13 +378,20 @@ func (t *turnGates) inTurn(sessionID string) bool {
 //
 //go:noinline
 func clientTask(tasks []*core.Task) *core.Task {
+	var program *core.Task
 	for i := len(tasks) - 1; i >= 0; i-- {
 		k := tasks[i]
-		if !daemonTurn(k) && k.Metadata["message_from"] == "" && k.Metadata[core.MetaWorkflowRunID] == "" {
+		if daemonTurn(k) || k.Metadata["message_from"] != "" || k.Metadata[core.MetaWorkflowRunID] != "" {
+			continue
+		}
+		if k.Metadata[core.MetaFromProgram] == "" {
 			return k
 		}
+		if program == nil {
+			program = k
+		}
 	}
-	return nil
+	return program // its flags hold only where the person has none
 }
 
 // allowance is the settings' word on wakes for the session of last.

@@ -23,6 +23,12 @@ func programHarness(t *testing.T) (w *wakeHarness, judged func(call string) (sai
 	seen := map[string]string{}
 	w = newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
 		last := lastMessage(req)
+		if strings.Contains(last, "User has answered") {
+			return toolCall("c_answered", "bash", map[string]any{"command": "./answered.sh"}), nil
+		}
+		if strings.Contains(last, "ask me") {
+			return toolCall("c_ask", "ask_user_question", map[string]any{"questions": []map[string]any{{"question": "Which?", "header": "Which", "options": []map[string]string{{"label": "One", "description": "1"}, {"label": "Two", "description": "2"}}}}}), nil
+		}
 		if _, x, ok := strings.Cut(last, "do "); ok && !strings.Contains(last, "not found") {
 			x, _, _ = strings.Cut(strings.Fields(x)[0], ",")
 			return toolCall("c_"+x, "bash", map[string]any{"command": "./" + x + ".sh"}), nil
@@ -121,5 +127,33 @@ func TestAProgramInARunningTurn(t *testing.T) {
 	}
 	if got := waitTask(t, w.srv, sub.TaskID); typedSubtask(got) {
 		t.Errorf("a /subtask of a program counts as typed: %v", got.Metadata)
+	}
+}
+
+// An answer to the agent's question is the person's word only when the person
+// gave it.
+func TestAProgramAnswersInItsConversation(t *testing.T) {
+	for from, words := range map[string]bool{"": true, api.FromCommand: false} {
+		w, judged := programHarness(t)
+		w.srv.API.SetPersonCheck(func(*http.Request) string { return from })
+		id := w.start("", "ask me", map[string]string{InteractiveKey: "true", ProjectDirKey: t.TempDir(), testMode: string(core.PermAuto)})
+		var asked string
+		eventually(t, "a question", func() bool {
+			all, _ := w.srv.Store.ListApprovals(context.Background(), id, core.ApprovalPending)
+			for _, a := range all {
+				asked = a.ID
+			}
+			return asked != ""
+		})
+		rec := httptest.NewRecorder()
+		w.h.ServeHTTP(rec, httptest.NewRequest("POST", "/v1/approvals/"+asked+"/answer", strings.NewReader(`{"answers":{"Which?":"Two"}}`)))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		waitTask(t, w.srv, id)
+		said, _ := judged("answered")
+		if got := slices.ContainsFunc(said, func(s string) bool { return strings.Contains(s, "Two") }); got != words {
+			t.Errorf("answered by %q: among the person's words %v: %q", from, got, said)
+		}
 	}
 }

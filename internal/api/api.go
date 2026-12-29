@@ -66,6 +66,7 @@ type Server struct {
 	// defaultModel picks a model for agents created without one. Optional.
 	defaultModel func(ctx context.Context, provider string) (string, error)
 	notAPerson   func(*http.Request) string // see SetPersonCheck
+	programs     programsSessions
 	// compact serves POST /v1/sessions/{id}/compact. Optional.
 	compact SessionCompactor
 	// sessionHooks runs the SessionEnd and Notification hooks.

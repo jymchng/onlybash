@@ -77,7 +77,7 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		s.shells.LeaveUserMessages(chi.URLParam(r, "session_id"), r.URL.Query()["id"])
 		w.WriteHeader(http.StatusNoContent)
 	})
-	r.Post("/sessions/{session_id}/shell-output", s.keepShellOutput)
+	r.Post("/sessions/{session_id}/shell-output", s.personsOwn(s.keepShellOutput))
 	r.Get("/sessions/{session_id}/team-tasks", s.getTeamTasks)
 	r.Get("/sessions/{session_id}/shells", func(w http.ResponseWriter, r *http.Request) {
 		out := ShellList{Shells: []runtime.ShellInfo{}}

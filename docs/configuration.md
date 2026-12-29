@@ -2008,6 +2008,11 @@ On Linux and Windows the daemon finds out who sent a prompt from the processes. 
 `ONLYBASH_IN_COMMAND` in its environment. Two limits: a program that the agent has something else start for it (cron, a service of the
 system, a terminal of yours that it can type into) is taken for yours, and so can be one that runs as root. The
 [sandbox](#command-sandbox) keeps commands away from the daemon.
+
+In your conversations such a program decides nothing for you. It cannot answer a question of the agent or a permission prompt, approve a
+blocked action, loosen the permission mode, set a goal, start a workflow, rewind or rewrite the conversation, and what it sends there runs
+in your mode or a stricter one. It cannot save a schedule or start one either. Its own conversations, those that only such programs wrote in,
+it can steer as a client does (`onlybash -p` with any flags, the SDK), but not approve for later ones.
 Of a `!` command the judge reads the command, not its output; of `/goal` your goal, not what a check says is missing; of `/debug` what you
 say is wrong, not the logs. Text that you paste is your word. In `-p` with text from standard input the judge is told that you may not have
 written that part.

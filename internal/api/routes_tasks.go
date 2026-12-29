@@ -158,6 +158,17 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 			task.Metadata = map[string]string{}
 		}
 		task.Metadata[core.MetaFromProgram] = "true"
+		// In the person's conversation it runs in no looser mode than they gave it.
+		if in.SessionID != "" {
+			is, err := s.persons(r.Context(), in.SessionID)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			if is && s.loosens(r.Context(), in.SessionID, task.Execution.PermissionMode) {
+				task.Execution.PermissionMode = s.sessionPermissionMode(r.Context(), in.SessionID)
+			}
+		}
 	}
 	// Continuing a session preserves the conversation transcript; validate it
 	// exists and belongs to this agent so a bad id fails fast.

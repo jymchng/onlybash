@@ -84,9 +84,12 @@ text can ask for anything. These do not give a yes:
   message of another agent, no summary; piped input is marked as text that may not be
   yours. It is a model all the same and can be wrong: use a `deny` rule or the sandbox
   for what must never happen.
-  One limit for now: a program that the agent starts outside the sandbox can reach
-  OnlyBash's daemon as you can; what it sends is not yet told apart from what you type.
-  The sandbox prevents that.
+  A program that the agent, a hook or an MCP server starts is told apart from you when it
+  uses OnlyBash's daemon: what it sends is not your word, and in your conversations it
+  answers no question and loosens no mode. Limits: on macOS this rests on a variable in the
+  program's environment, which it can remove. A program outside the sandbox can also have
+  something else start it (cron, a system service, a terminal of yours), and can write the
+  files that you can. [The sandbox](docs/configuration.md#command-sandbox) prevents that.
 
 A stored client secret of an MCP server belongs to the address and the sign-in settings
 it was stored with; another entry of the same name does not get it. It is sent over
