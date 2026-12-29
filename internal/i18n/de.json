@@ -1904,6 +1904,7 @@
   "gh auth login for PR status": "gh auth login für den PR-Status",
   "git ignored it before, so the old content is not known; stays as it is": "git hat es vorher ignoriert, der alte Inhalt ist unbekannt; bleibt so",
   "git no longer has the old content; stays as it is": "git hat den alten Inhalt nicht mehr; bleibt so",
+  "git took longer than %s in this folder. Try again: %s": "git hat in diesem Ordner länger als %s gebraucht. Noch einmal versuchen: %s",
   "giving up now": "gebe jetzt auf",
   "goal": "Ziel",
   "goal %d edited": "Ziel %d geändert",
