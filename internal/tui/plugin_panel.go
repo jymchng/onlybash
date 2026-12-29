@@ -15,6 +15,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/plugins"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -78,7 +79,7 @@ type pluginDoneMsg struct {
 	listErr error // why the list could not be read
 }
 
-const pluginHelp = "Usage: /plugin [install SOURCE | configure NAME | enable NAME | disable NAME | update NAME | uninstall NAME | marketplace add SOURCE | marketplace update NAME | marketplace remove NAME]"
+var pluginHelp = i18n.Mark("Usage: /plugin [install SOURCE | configure NAME | enable NAME | disable NAME | update NAME | uninstall NAME | marketplace add SOURCE | marketplace update NAME | marketplace remove NAME]")
 
 // pluginCommand runs /plugin [action NAME].
 func (m *model) pluginCommand(args string) tea.Cmd {
@@ -101,14 +102,14 @@ func (m *model) pluginCommand(args string) tea.Cmd {
 		tab = tabDiscover
 	}
 	if len(f) != 0 && len(f) != 2 {
-		m.sessionReply("/plugin "+args, pluginHelp, true)
+		m.sessionReply("/plugin "+args, i18n.Look(pluginHelp), true)
 		return nil
 	}
 	s := &pluginSheet{tab: tab}
 	m.pluginPanel = s
 	m.menuOpen, m.mentionOpen = false, false
 	if len(f) == 0 {
-		s.busy = "Reading…"
+		s.busy = i18n.T("Reading…")
 		return m.pluginAction(s, func(context.Context) (string, error) { return "", nil })
 	}
 	if markets {
@@ -121,7 +122,7 @@ func (m *model) pluginCommand(args string) tea.Cmd {
 			return m.pluginMarketRemove(s, f[1])
 		}
 		m.pluginPanel = nil
-		m.sessionReply("/plugin "+args, pluginHelp, true)
+		m.sessionReply("/plugin "+args, i18n.Look(pluginHelp), true)
 		return nil
 	}
 	switch name := f[1]; f[0] {
@@ -135,18 +136,18 @@ func (m *model) pluginCommand(args string) tea.Cmd {
 		return m.pluginSwitch(s, name, f[0] == "enable")
 	case "uninstall":
 		dir := projectDir(&m.opts)
-		s.busy = "Uninstalling…"
+		s.busy = i18n.T("Uninstalling…")
 		return m.pluginAction(s, func(ctx context.Context) (string, error) {
 			id, err := config.ResolvePluginID(name)
 			if err != nil {
 				return "", err
 			}
 			_, err = config.UninstallPlugin(ctx, dir, config.PluginScope(dir, id), id, false)
-			return "Uninstalled " + id, err
+			return i18n.F("Uninstalled %s", id), err
 		})
 	}
 	m.pluginPanel = nil
-	m.sessionReply("/plugin "+args, pluginHelp, true)
+	m.sessionReply("/plugin "+args, i18n.Look(pluginHelp), true)
 	return nil
 }
 
@@ -166,24 +167,24 @@ func (m *model) pluginAction(s *pluginSheet, work func(context.Context) (string,
 
 func (m *model) pluginSwitch(s *pluginSheet, name string, on bool) tea.Cmd {
 	dir := projectDir(&m.opts)
-	s.busy = "Saving…"
+	s.busy = i18n.T("Saving…")
 	return m.pluginAction(s, func(ctx context.Context) (string, error) {
 		id, err := config.ResolvePluginID(name)
 		if err != nil {
 			return "", err
 		}
-		verb := "Disabled "
+		said := i18n.F("Disabled %s", id)
 		if on {
-			verb = "Enabled "
+			said = i18n.F("Enabled %s", id)
 		}
-		return verb + id, config.SetPluginEnabled(ctx, dir, config.PluginScope(dir, id), id, on)
+		return said, config.SetPluginEnabled(ctx, dir, config.PluginScope(dir, id), id, on)
 	})
 }
 
 // pluginStage fetches a plugin for review.
 func (m *model) pluginStage(s *pluginSheet, name, scope string, update bool) tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
-	s.busy, s.cancel = "Fetching "+plugins.Clean(name)+"…", cancel
+	s.busy, s.cancel = i18n.F("Fetching %s…", plugins.Clean(name)), cancel
 	dir := projectDir(&m.opts)
 	if dir == "" {
 		dir, _ = os.Getwd()
@@ -223,12 +224,12 @@ func (m *model) applyPluginStaged(msg pluginStagedMsg) tea.Cmd {
 	s.busy, s.cancel = "", nil
 	switch {
 	case msg.err != nil:
-		s.busy = "Reading…"
+		s.busy = i18n.T("Reading…")
 		return m.pluginAction(s, func(context.Context) (string, error) { return "", msg.err })
 	case msg.scope == "" && msg.staged.Plugins[0].Unchanged:
-		note := msg.staged.Names() + " is up to date"
+		note := i18n.F("%s is up to date", msg.staged.Names())
 		msg.staged.Discard()
-		s.busy = "Reading…"
+		s.busy = i18n.T("Reading…")
 		return m.pluginAction(s, func(context.Context) (string, error) { return note, nil })
 	}
 	s.staged, s.scope, s.offset, s.seenEnd, s.menu = msg.staged, msg.scope, 0, false, 0
@@ -249,7 +250,7 @@ func (m *model) applyPluginDone(msg pluginDoneMsg) tea.Cmd {
 			s.note = m.errText(msg.err, "")
 		}
 		if msg.listErr != nil {
-			s.note = strings.TrimSpace(s.note + "\nCould not read every plugin setting. " + m.errText(msg.listErr, ""))
+			s.note = strings.TrimSpace(s.note + "\n" + i18n.T("Could not read every plugin setting. ") + m.errText(msg.listErr, ""))
 			s.failed = true
 		}
 	}
@@ -307,10 +308,10 @@ func (m *model) handlePluginKey(msg tea.KeyMsg) tea.Cmd {
 		s.seenEnd = s.seenEnd || s.offset >= last
 		if leave || key == "n" {
 			g := s.staged
-			s.staged, s.busy = nil, "Reading…"
+			s.staged, s.busy = nil, i18n.T("Reading…")
 			return m.pluginAction(s, func(context.Context) (string, error) {
 				g.Discard()
-				return "Nothing was installed", nil
+				return i18n.T("Nothing was installed"), nil
 			})
 		}
 		return nil
@@ -324,16 +325,16 @@ func (m *model) pluginApprove(s *pluginSheet, scope string) tea.Cmd {
 	s.staged = nil
 	return m.askPluginOptions(s, g, func(values map[string]map[string]any) tea.Cmd {
 		s.goTab(tabInstalled)
-		s.busy = "Installing…"
+		s.busy = i18n.T("Installing…")
 		return m.pluginAction(s, func(ctx context.Context) (string, error) {
 			if scope == "" {
 				one := g.Plugins[0]
 				if err := config.UpdatePlugin(ctx, one); err != nil {
 					return "", err
 				}
-				return "✔ Updated " + one.ID + ". It counts from your next message.", config.SetPluginOptions(ctx, one.ID, one.Plugin.Options, values[one.ID])
+				return "✔ " + i18n.F("Updated %s. It counts from your next message.", one.ID), config.SetPluginOptions(ctx, one.ID, one.Plugin.Options, values[one.ID])
 			}
-			return "✔ Installed " + g.Names() + ". It is active from your next message.", config.InstallPlugins(ctx, g, scope, dir, values)
+			return "✔ " + i18n.F("Installed %s. It is active from your next message.", g.Names()), config.InstallPlugins(ctx, g, scope, dir, values)
 		})
 	})
 }
@@ -381,11 +382,12 @@ func (m *model) renderPluginSheet(width int) string {
 	case s.busy != "":
 		m.renderPluginTabBar(&b, s, width)
 		b.WriteString("  " + st.dim.Render(s.busy) + "\n")
-		hint = "esc to cancel"
+		hint = i18n.T("esc to cancel")
 	case s.form != nil:
 		s.form.render(&b, st, width)
-		hint = "enter to save and go on · esc to stop"
+		hint = i18n.T("enter to save and go on · esc to stop")
 	case s.staged != nil:
+		// The plugins package lists the contents in English; see renderHooksSheet.
 		title := "Install this plugin?"
 		if s.scope == "" {
 			title = "Update this plugin?"
@@ -409,7 +411,7 @@ func (m *model) renderPluginSheet(width int) string {
 		hint = m.renderPluginTab(&b, s, width)
 	}
 	if s.partial && s.busy == "" && s.staged == nil && s.form == nil && !s.adding && s.page == "" {
-		hint = "↑/↓ to navigate · " + retryHint
+		hint = i18n.T("↑/↓ to navigate · ") + i18n.Look(retryHint)
 	}
 	if s.note != "" && s.busy == "" && s.staged == nil && s.form == nil {
 		text := st.dim.Render

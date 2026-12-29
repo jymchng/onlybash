@@ -2,12 +2,12 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/plugins"
 )
 
@@ -30,17 +30,17 @@ func (m *model) pluginConfigure(s *pluginSheet, name string) tea.Cmd {
 		options, err = config.PluginOptions(id)
 	}
 	if err != nil || len(options) == 0 {
-		s.busy = "Reading…"
-		return m.pluginAction(s, func(context.Context) (string, error) { return id + " asks for nothing", err })
+		s.busy = i18n.T("Reading…")
+		return m.pluginAction(s, func(context.Context) (string, error) { return i18n.F("%s asks for nothing", id), err })
 	}
 	f := &pluginForm{options: options}
 	for range options {
 		f.ids = append(f.ids, id)
 	}
 	return m.openPluginForm(s, f, func(values map[string]map[string]any) tea.Cmd {
-		s.busy = "Saving…"
+		s.busy = i18n.T("Saving…")
 		return m.pluginAction(s, func(ctx context.Context) (string, error) {
-			return "Saved the options of " + id, config.SetPluginOptions(ctx, id, options, values[id])
+			return i18n.F("Saved the options of %s", id), config.SetPluginOptions(ctx, id, options, values[id])
 		})
 	})
 }
@@ -87,7 +87,7 @@ func (m *model) pluginFormKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		v, err := o.Parse(string(f.text))
 		if err != nil {
-			f.problem = "That does not work: " + err.Error()
+			f.problem = i18n.T("That does not work: ") + err.Error()
 			return nil
 		}
 		id := f.ids[f.at]
@@ -114,7 +114,7 @@ func (m *model) pluginFormKey(msg tea.KeyMsg) tea.Cmd {
 
 func (f *pluginForm) render(b *textBuilder, st *styles, width int) {
 	o := &f.options[f.at]
-	b.WriteString("  " + st.bold.Render("Options of "+f.ids[f.at]) + "  " + st.dim.Render(fmt.Sprintf("%d of %d", f.at+1, len(f.options))) + "\n\n")
+	b.WriteString("  " + st.bold.Render(i18n.F("Options of %s", f.ids[f.at])) + "  " + st.dim.Render(i18n.F("%d of %d", f.at+1, len(f.options))) + "\n\n")
 	b.WriteString("  " + truncate(o.Title, max(10, width-4)) + "\n")
 	for _, text := range []string{o.Description, o.Hint()} {
 		if text == "" {

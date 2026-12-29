@@ -22,7 +22,6 @@ package tui
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/url"
 	"time"
 
@@ -30,8 +29,10 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/mcp"
 )
 
@@ -50,10 +51,10 @@ var mcpGroups = []struct {
 	scope mcp.Scope
 	title string
 }{
-	{mcp.ScopeLocal, "Local MCPs (this project, only you)"},
-	{mcp.ScopeProject, "Project MCPs (.mcp.json, agent files)"},
-	{mcp.ScopeUser, "User MCPs"},
-	{mcp.ScopePlugin, "Plugin MCPs"},
+	{mcp.ScopeLocal, i18n.Mark("Local MCPs (this project, only you)")},
+	{mcp.ScopeProject, i18n.Mark("Project MCPs (.mcp.json, agent files)")},
+	{mcp.ScopeUser, i18n.Mark("User MCPs")},
+	{mcp.ScopePlugin, i18n.Mark("Plugin MCPs")},
 }
 
 // openMCPSheet opens the panel and fetches the live state.
@@ -94,39 +95,40 @@ func (m *model) mcpPageServer() (mcp.Status, bool) {
 	return mcp.Status{}, false
 }
 
-// mcpActions is the server page's menu.
+// mcpActions is the server page's menu, in English: the code compares it, the
+// page translates it.
 func mcpActions(s mcp.Status) []string {
 	acts := []string{}
 	if s.State == mcp.StateBlocked { // only the settings change that
-		return append(acts, "Back")
+		return append(acts, i18n.Mark("Back"))
 	}
 	if len(s.Tools) > 0 {
-		acts = append(acts, "View tools")
+		acts = append(acts, i18n.Mark("View tools"))
 	}
 	if s.OAuth {
 		if s.SignedIn {
-			acts = append(acts, "Sign out")
+			acts = append(acts, i18n.Mark("Sign out"))
 		} else {
-			acts = append(acts, "Sign in")
+			acts = append(acts, i18n.Mark("Sign in"))
 		}
 	}
 	if s.Scope == mcp.ScopeProject {
 		switch s.State {
 		case mcp.StateNeedsApproval:
-			acts = append(acts, "Approve in this project", "Deny in this project")
+			acts = append(acts, i18n.Mark("Approve in this project"), i18n.Mark("Deny in this project"))
 		case mcp.StateDisabled:
-			acts = append(acts, "Approve in this project")
+			acts = append(acts, i18n.Mark("Approve in this project"))
 		default:
-			acts = append(acts, "Disable in this project")
+			acts = append(acts, i18n.Mark("Disable in this project"))
 		}
 	}
 	if s.State != mcp.StateDisabled && s.State != mcp.StateNeedsApproval && s.State != mcp.StateIdle {
-		acts = append(acts, "Reconnect")
+		acts = append(acts, i18n.Mark("Reconnect"))
 	}
 	if s.Scope != mcp.ScopeProject {
-		acts = append(acts, map[bool]string{true: "Enable", false: "Disable"}[s.State == mcp.StateDisabled])
+		acts = append(acts, map[bool]string{true: i18n.Mark("Enable"), false: i18n.Mark("Disable")}[s.State == mcp.StateDisabled])
 	}
-	return append(acts, "Back")
+	return append(acts, i18n.Mark("Back"))
 }
 
 func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
@@ -167,7 +169,7 @@ func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
 			case "Sign out":
 				return m.mcpSignOut(s)
 			case "Reconnect":
-				p.loading, p.busy, p.err = true, "Connecting again…", ""
+				p.loading, p.busy, p.err = true, i18n.T("Connecting again…"), ""
 				return m.reconnectMCP(s.Name)
 			case "Disable", "Enable":
 				if err := config.SwitchMCP(projectDir(&m.opts), s.Name, acts[p.action] == "Enable"); err != nil {
@@ -180,11 +182,11 @@ func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
 				approve := strings.HasPrefix(acts[p.action], "Approve")
 				dir := projectDir(&m.opts)
 				if dir == "" {
-					p.err = "The current folder cannot be read. Start onlybash in the project, then decide."
+					p.err = i18n.T("The current folder cannot be read. Start onlybash in the project, then decide.")
 					return nil
 				}
 				if err := config.ApproveProjectMCP(dir, s.Name, approve, s.ApprovalHash); err != nil {
-					p.err = "Not saved. " + m.errText(err, "")
+					p.err = i18n.T("Not saved. ") + m.errText(err, "")
 					return nil
 				}
 				p.loading, p.action = true, 0
@@ -219,9 +221,9 @@ const maxToolProblems = 5
 func mcpStateCell(st *styles, s mcp.Status) (glyph, text string) {
 	switch s.State {
 	case mcp.StateConnected:
-		label := plural(len(s.Tools), "tool", "tools")
+		label := i18n.N(len(s.Tools), "%d tool", "%d tools")
 		if n := len(s.ToolProblems); n > 0 {
-			label += " · " + plural(n, "tool problem", "tool problems")
+			label += " · " + i18n.N(n, "%d tool problem", "%d tool problems")
 		}
 		if s.OAuth {
 			label += " · oauth"
@@ -231,20 +233,20 @@ func mcpStateCell(st *styles, s mcp.Status) (glyph, text string) {
 		}
 		return st.green.Render("✔"), label
 	case mcp.StateNeedsApproval:
-		return st.yellow.Render("⚠"), "needs approval"
+		return st.yellow.Render("⚠"), i18n.T("needs approval")
 	case mcp.StateStarting:
-		return st.dim.Render("◌"), "starting…"
+		return st.dim.Render("◌"), i18n.T("starting…")
 	case mcp.StateDisabled:
-		return st.dim.Render("◯"), "disabled"
+		return st.dim.Render("◯"), i18n.T("disabled")
 	case mcp.StateIdle:
-		return st.green.Render("✔"), "starts with its agent"
+		return st.green.Render("✔"), i18n.T("starts with its agent")
 	case mcp.StateBlocked:
-		return st.red.Render("✘"), "blocked"
+		return st.red.Render("✘"), i18n.T("blocked")
 	}
 	if s.OAuth && !s.SignedIn {
-		return st.yellow.Render("⚠"), "sign-in required"
+		return st.yellow.Render("⚠"), i18n.T("sign-in required")
 	}
-	return st.red.Render("✘"), "failed"
+	return st.red.Render("✘"), i18n.T("failed")
 }
 
 func (m *model) renderMCPSheet(width int) string {
@@ -257,18 +259,18 @@ func (m *model) renderMCPSheet(width int) string {
 			return b.String()
 		}
 	}
-	b.WriteString("  " + st.bold.Render("MCP servers") + "\n")
+	b.WriteString("  " + st.bold.Render(i18n.T("MCP servers")) + "\n")
 	switch {
 	case p.loading:
-		b.WriteString("  " + st.dim.Render("Checking servers…") + "\n")
+		b.WriteString("  " + st.dim.Render(i18n.T("Checking servers…")) + "\n")
 	case p.err != "":
 		b.WriteString(errorRows(st, p.err, width))
 	default:
-		b.WriteString("  " + st.dim.Render(plural(len(m.mcpStatus), "server", "servers")) + "\n")
+		b.WriteString("  " + st.dim.Render(i18n.N(len(m.mcpStatus), "%d server", "%d servers")) + "\n")
 	}
 	b.WriteString("\n")
 	if len(m.mcpStatus) == 0 && !p.loading && p.err == "" {
-		b.WriteString("  " + st.dim.Render("No MCP servers. Add one: onlybash mcp add NAME -- COMMAND, or a .mcp.json in the project.") + "\n")
+		b.WriteString("  " + st.dim.Render(i18n.T("No MCP servers. Add one: onlybash mcp add NAME -- COMMAND, or a .mcp.json in the project.")) + "\n")
 	}
 	nameW := 0
 	for _, s := range m.mcpStatus {
@@ -282,7 +284,7 @@ func (m *model) renderMCPSheet(width int) string {
 			title := string(s.Scope)
 			for _, g := range mcpGroups {
 				if g.scope == s.Scope {
-					title = g.title
+					title = i18n.Look(g.title)
 				}
 			}
 			b.WriteString("    " + st.dim.Render(title) + "\n")
@@ -295,21 +297,21 @@ func (m *model) renderMCPSheet(width int) string {
 			name = st.cyan.Render(name)
 		}
 		glyph, text := mcpStateCell(st, s)
-		if text == "failed" || text == "blocked" {
-			text += " · enter shows why"
+		if s.State == mcp.StateBlocked || s.State == mcp.StateFailed && (!s.OAuth || s.SignedIn) {
+			text += i18n.T(" · enter shows why")
 		}
 		if len(s.Unset) > 0 {
-			text += " · not set: " + strings.Join(s.Unset, ", ")
+			text += i18n.T(" · not set: ") + strings.Join(s.Unset, ", ")
 		}
 		if len(s.HeldBack) > 0 {
-			text += " · held back: " + strings.Join(s.HeldBack, ", ")
+			text += i18n.T(" · held back: ") + strings.Join(s.HeldBack, ", ")
 		}
 		b.WriteString(st.hit(hitEnter, i, on) + prefix + glyph + " " + name + "   " + st.dim.Render(text) + "\n")
 	}
-	b.WriteString("\n  " + st.dim.Render("Learn more: docs/skills-and-mcp.md") + "\n")
-	hint := "↑/↓ to navigate · enter to view · esc to close"
+	b.WriteString("\n  " + st.dim.Render(i18n.T("Learn more: docs/skills-and-mcp.md")) + "\n")
+	hint := i18n.T("↑/↓ to navigate · enter to view · esc to close")
 	if p.err != "" {
-		hint = retryHint
+		hint = i18n.Look(retryHint)
 	}
 	b.WriteString("\n  " + st.dim.Render(hint) + "\n")
 	return b.String()
@@ -319,73 +321,74 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	p, st := m.mcpPanel, m.styles
 	var b textBuilder
 	b.WriteString("  " + st.bold.Render(s.Name) + "\n")
-	b.WriteString("  " + st.dim.Render("MCP server") + "\n\n")
+	b.WriteString("  " + st.dim.Render(i18n.T("MCP server")) + "\n\n")
 	if p.tools {
-		b.WriteString("  " + st.bold.Render("Tools") + "\n")
+		b.WriteString("  " + st.bold.Render(i18n.T("Tools")) + "\n")
 		for _, t := range s.Tools {
 			b.WriteString("    " + truncate(mcp.ToolName(s.Name, t), max(10, width-6)) + "\n")
 		}
-		b.WriteString("\n  " + st.dim.Render("esc to go back") + "\n")
+		b.WriteString("\n  " + st.dim.Render(i18n.T("esc to go back")) + "\n")
 		return b.String()
 	}
 	glyph, text := mcpStateCell(st, s)
-	status := glyph + " " + s.State
+	status := glyph + " " + stateWord(s.State)
 	switch s.State {
 	case mcp.StateConnected:
-		status = glyph + " connected"
+		status = glyph + " " + i18n.T("connected")
 	case mcp.StateIdle:
-		status = glyph + " approved, " + text
+		status = glyph + " " + i18n.F("approved, %s", text)
 	}
-	target := "Command:"
+	target := i18n.T("Command:")
 	if s.Transport != "stdio" {
 		target = "URL:"
 	}
+	source := strings.TrimSuffix(i18n.T("Config:"), ":") // “Config” alone is the tab of settings
 	rows := [][2]string{
-		{"Status", status},
-		{"Scope", string(s.Scope)},
+		{i18n.T("Status"), status},
+		{i18n.T("Scope"), string(s.Scope)},
 	}
 	if s.OAuth {
-		auth := st.yellow.Render("sign-in required") + st.dim.Render(" · run: onlybash mcp login "+s.Name)
+		auth := st.yellow.Render(i18n.T("sign-in required")) + st.dim.Render(i18n.F(" · run: onlybash mcp login %s", s.Name))
 		if s.SignedIn {
-			auth = st.green.Render("✔ signed in")
+			auth = st.green.Render("✔ " + i18n.T("signed in"))
 		}
-		rows = append(rows, [2]string{"Auth", auth})
+		rows = append(rows, [2]string{i18n.T("Auth"), auth})
 	}
 	if s.Source != "" {
-		rows = append(rows, [2]string{"Config", s.Source})
+		rows = append(rows, [2]string{source, s.Source})
 	}
 	rows = append(rows, [2]string{strings.TrimSuffix(target, ":"), s.Target})
 	if s.Cwd != "" {
-		rows = append(rows, [2]string{"Folder", s.Cwd})
+		rows = append(rows, [2]string{i18n.T("Folder"), s.Cwd})
 	}
 	if s.Server != "" {
-		rows = append(rows, [2]string{"Server", s.Server})
+		rows = append(rows, [2]string{i18n.T("Server"), s.Server})
 	}
 	if s.Protocol != "" {
-		rows = append(rows, [2]string{"Protocol", "MCP " + s.Protocol})
+		rows = append(rows, [2]string{i18n.T("Protocol"), "MCP " + s.Protocol})
 	}
 	if n := len(s.Resources); n > 0 {
-		text += " · " + plural(n, "resource", "resources")
+		text += " · " + i18n.N(n, "%d resource", "%d resources")
 	}
 	if n := len(s.Prompts); n > 0 {
-		text += " · " + plural(n, "prompt", "prompts")
+		text += " · " + i18n.N(n, "%d prompt", "%d prompts")
 	}
 	if n := len(s.Skills); n > 0 {
-		text += " · " + plural(n, "skill", "skills")
+		text += " · " + i18n.N(n, "%d skill", "%d skills")
 	}
-	rows = append(rows, [2]string{"Capabilities", text})
+	rows = append(rows, [2]string{i18n.T("Capabilities"), text})
 	if note := mcp.UnpinnedNote(s.Unpinned); note != "" {
-		rows = append(rows, [2]string{"Warning", previewOneLine(note)})
+		rows = append(rows, [2]string{i18n.T("Warning"), previewOneLine(note)})
 	}
 	for _, l := range m.kv(rows) {
-		b.WriteString("  " + truncate(l, max(10, width-4)) + "\n")
+		b.WriteString("  " + ansi.Truncate(l, max(10, width-3), "…") + "\n")
 	}
 	for _, note := range []string{mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack), s.TimeoutNote} {
 		if note == "" {
 			continue
 		}
 		b.WriteString("\n")
-		for _, l := range wrapText("Warning: "+note, max(20, width-4)) {
+		for _, l := range wrapText(i18n.T("Warning: ")+note, max(20, width-4)) {
 			b.WriteString("  " + st.yellow.Render(l) + "\n")
 		}
 	}
@@ -393,17 +396,17 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 		b.WriteString("\n")
 		for i, p := range s.ToolProblems {
 			if i == maxToolProblems {
-				b.WriteString("  " + st.yellow.Render(fmt.Sprintf("and %d more: onlybash mcp get %s", len(s.ToolProblems)-i, s.Name)) + "\n")
+				b.WriteString("  " + st.yellow.Render(i18n.F("and %d more: onlybash mcp get %s", len(s.ToolProblems)-i, s.Name)) + "\n")
 				break
 			}
-			for _, l := range wrapText("Tool "+p, max(20, width-4)) {
+			for _, l := range wrapText(i18n.T("Tool ")+p, max(20, width-4)) {
 				b.WriteString("  " + st.yellow.Render(l) + "\n")
 			}
 		}
 	}
-	title, text := "Runs for its headers:", s.HeadersHelper
+	title, text := i18n.T("Runs for its headers:"), s.HeadersHelper
 	if s.Whole != "" { // nothing of what an approval covers is cut off
-		title, text = "You would approve:", s.Whole
+		title, text = i18n.T("You would approve:"), s.Whole
 	}
 	if text != "" {
 		b.WriteString("\n  " + title + "\n")
@@ -414,17 +417,17 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 		}
 	}
 	if s.Error != "" {
-		label := "Error: "
+		label := i18n.T("Error: ")
 		if s.State == mcp.StateBlocked {
-			label = "Not started: "
+			label = i18n.T("Not started: ")
 		}
 		b.WriteString("\n" + errorRows(st, label+s.Error, width))
 		if s.State == mcp.StateFailed && (!s.OAuth || s.SignedIn) {
-			b.WriteString("  " + st.dim.Render("Correct the server's entry or start what it needs, then Reconnect.") + "\n")
+			b.WriteString("  " + st.dim.Render(i18n.T("Correct the server's entry or start what it needs, then Reconnect.")) + "\n")
 		}
 	}
 	if p.loading {
-		b.WriteString("\n  " + st.dim.Render(firstNonEmptyStr(p.busy, "Checking servers…")) + "\n")
+		b.WriteString("\n  " + st.dim.Render(firstNonEmptyStr(p.busy, i18n.T("Checking servers…"))) + "\n")
 	} else if p.err != "" {
 		b.WriteString("\n" + errorRows(st, p.err, width))
 	}
@@ -432,12 +435,12 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	for i, a := range mcpActions(s) {
 		b.WriteString(st.hit(hitEnter, i, i == p.action))
 		if i == p.action {
-			b.WriteString("  " + st.cyan.Render("❯ "+a) + "\n")
+			b.WriteString("  " + st.cyan.Render("❯ "+i18n.Look(a)) + "\n")
 		} else {
-			b.WriteString("    " + a + "\n")
+			b.WriteString("    " + i18n.Look(a) + "\n")
 		}
 	}
-	b.WriteString("\n  " + st.dim.Render("↑/↓ to navigate · enter to select · esc to go back") + "\n")
+	b.WriteString("\n  " + st.dim.Render(i18n.T("↑/↓ to navigate · enter to select · esc to go back")) + "\n")
 	return b.String()
 }
 
@@ -459,13 +462,13 @@ func (m *model) mcpSignIn(s mcp.Status) tea.Cmd {
 	}
 	cfg, ok := config.MCPEntry(projectDir(&m.opts), s.Name)
 	if !ok {
-		m.mcpPanel.err = "This project's settings here do not define " + s.Name + ". Sign in where it is defined: onlybash mcp login " + s.Name
+		m.mcpPanel.err = i18n.F("This project's settings here do not define %s. Sign in where it is defined: onlybash mcp login %s", s.Name, s.Name)
 		return nil
 	}
 	home := config.Home()
 	oauthCfg := cfg.SignIn(home, s.Name)
 	serverURL := cfg.URL
-	m.mcpPanel.loading, m.mcpPanel.busy, m.mcpPanel.err = true, "Waiting for you to sign in in the browser…", ""
+	m.mcpPanel.loading, m.mcpPanel.busy, m.mcpPanel.err = true, i18n.T("Waiting for you to sign in in the browser…"), ""
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer cancel()
@@ -492,15 +495,15 @@ func (m *model) mcpSignOut(s mcp.Status) tea.Cmd {
 // server's or the browser flow's, not the daemon's.
 func mcpAuthErrText(msg mcpAuthMsg, again string) string {
 	if !msg.signIn {
-		return "Could not sign out of " + msg.name + ": " + msg.err.Error()
+		return i18n.F("Could not sign out of %s: %s", msg.name, msg.err.Error())
 	}
 	why := msg.err.Error()
 	var ue *url.Error
 	switch {
 	case errors.As(msg.err, &ue):
-		why = "its server is not answering (" + rootCause(msg.err) + ")"
+		why = i18n.F("its server is not answering (%s)", rootCause(msg.err))
 	case errors.Is(msg.err, context.DeadlineExceeded):
-		why = "nobody finished it in the browser within 5 minutes"
+		why = i18n.T("nobody finished it in the browser within 5 minutes")
 	}
-	return "Could not sign in to " + msg.name + ": " + why + "." + again
+	return i18n.F("Could not sign in to %s: %s.", msg.name, why) + again
 }
