@@ -71,7 +71,7 @@ func TestConversationCost(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 	m.Update(sideAnswerMsg{command: "/recap", text: "all is well"}) // its cost is known to the server only
-	if m.paid.asides != 1 {
+	if m.aside.paid.asides != 1 {
 		t.Error("/recap is not asked for")
 	}
 	m.sessionID, m.sessCost = "ses_2", 0 // /clear, and a new one

@@ -279,7 +279,7 @@ func statusInterval(seconds float64) time.Duration {
 // statusChanged looks after each update whether the status line is due.
 func (m *model) statusChanged(was *model) tea.Cmd {
 	if m.opts.StatusLine.Command == "" || m.opts.Permission == was.opts.Permission && m.ctxUsed == was.ctxUsed && m.statusRequests == was.statusRequests &&
-		m.sessTurns == was.sessTurns && m.sessionID == was.sessionID && m.opts.SessionTitle == was.opts.SessionTitle && m.opts.Model == was.opts.Model &&
+		m.sessTurns == was.sessTurns && m.sessCost == was.sessCost && m.sessionID == was.sessionID && m.opts.SessionTitle == was.opts.SessionTitle && m.opts.Model == was.opts.Model &&
 		m.opts.Effort == was.opts.Effort && m.opts.NoThinking == was.opts.NoThinking && m.width == was.width {
 		return nil
 	}

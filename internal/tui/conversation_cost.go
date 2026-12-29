@@ -39,6 +39,13 @@ type paidMsg struct {
 	err     error
 }
 
+func paidOf(m *model) *paidSum {
+	if m.aside == nil {
+		return nil
+	}
+	return &m.aside.paid
+}
+
 // seenCost is what this terminal has seen being paid since it was opened.
 func seenCost(m *model) float64 { return m.sessCost + agentsCost(m) }
 
@@ -46,7 +53,7 @@ func seenCost(m *model) float64 { return m.sessCost + agentsCost(m) }
 // it had no price. Until the server has counted the newest replies, what the
 // terminal saw of them is added.
 func conversationCost(m *model) (usd float64, unpriced int64) {
-	seen, p := seenCost(m), m.paid
+	seen, p := seenCost(m), paidOf(m)
 	if p == nil || p.sum == nil || p.session != m.sessionID || p.sum.Tokens == 0 {
 		return seen, 0
 	}
@@ -58,10 +65,10 @@ func conversationCost(m *model) (usd float64, unpriced int64) {
 
 // paidDue asks for the sum once something new was paid.
 func (m *model) paidDue() tea.Cmd {
-	if m.paid == nil || m.opts.Client == nil || m.sessionID == "" || m.paid.busy {
+	p := paidOf(m)
+	if p == nil || m.opts.Client == nil || m.sessionID == "" || p.busy {
 		return nil
 	}
-	p := m.paid
 	now := paidMark{session: m.sessionID, seen: seenCost(m), turns: m.sessTurns, asides: p.asides}
 	for _, e := range m.subagents {
 		if !e.live() {
@@ -82,7 +89,7 @@ func (m *model) paidDue() tea.Cmd {
 }
 
 func (m *model) applyPaid(msg paidMsg) tea.Cmd {
-	p := m.paid
+	p := paidOf(m)
 	p.busy = false
 	if msg.err != nil || msg.session != m.sessionID {
 		return nil
@@ -97,8 +104,8 @@ func (m *model) applyPaid(msg paidMsg) tea.Cmd {
 
 // asidePaid notes an answer of /btw or /recap.
 func (m *model) asidePaid() {
-	if m.paid != nil {
-		m.paid.asides++
+	if p := paidOf(m); p != nil {
+		p.asides++
 	}
 }
 
@@ -119,7 +126,7 @@ func sessionCostText(m *model) string {
 // sessionTokensText is how many tokens the conversation used. Before the
 // server has said it, it is what the turns here used.
 func sessionTokensText(m *model) string {
-	if p := m.paid; p != nil && p.sum != nil && p.session == m.sessionID && p.sum.Tokens > 0 {
+	if p := paidOf(m); p != nil && p.sum != nil && p.session == m.sessionID && p.sum.Tokens > 0 {
 		return i18n.F("%s tokens · %s without the prompt cache", humanTokens(p.sum.Tokens), humanTokens(p.sum.InputTokens+p.sum.OutputTokens))
 	}
 	return i18n.F("%s tokens without the prompt cache", humanTokens(m.sessTokens))

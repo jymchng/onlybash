@@ -242,7 +242,6 @@ type model struct {
 	// Session totals for /usage and /status.
 	launched   time.Time
 	sessCost   float64
-	paid       *paidSum // what the server has counted (conversation_cost.go)
 	sessTokens int64
 	sessAPI    time.Duration
 	sessTurns  int
@@ -475,7 +474,7 @@ func (m *model) setUp(o *Options) {
 	m.styles = newStyles(plain)
 	m.plain = plain
 	m.turn = -1
-	m.aside, m.paid = &asides{recapped: -1}, &paidSum{}
+	m.aside = &asides{recapped: -1}
 	m.side = &diffSide{}
 	codeOff.Store(syntaxOff(o))
 	m.setProseWidth()
