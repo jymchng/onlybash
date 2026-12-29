@@ -63,7 +63,8 @@ type Executor struct {
 	// children are the subagents' runs, apart from inflight, which counts
 	// the turns that keep the daemon up.
 	children   map[string]context.CancelFunc
-	places     map[string]int // subagents at work, by conversation: see place
+	places     map[string]int       // subagents at work, by conversation: see place
+	comebacks  map[string]*comeback // by task
 	engineOpts runtime.Options
 	// checked holds the sessions already searched for tool calls a crash
 	// interrupted (PRD-062).
@@ -165,11 +166,13 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 	agent, err := e.srv.Store.GetAgent(ctx, task.AgentID)
 	if err != nil {
 		e.fail(ctx, task, errs.Errorf("load agent %s: %w", task.AgentID, err))
+		e.cameBack(task.ID, nil)
 		e.srv.turns.ended(task.SessionID, task.ID)
 		return nil
 	}
 	if _, err := e.srv.providerFor(agent.Provider); err != nil {
 		e.fail(ctx, task, err)
+		e.cameBack(task.ID, nil)
 		e.srv.turns.ended(task.SessionID, task.ID)
 		return nil
 	}
@@ -190,7 +193,10 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 		e.srv.turns.wait(runCtx, after)
 		// Before inflight is cleared, so a wake that follows keeps the
 		// daemon up without a gap. The first turn learns its session late.
-		defer func() { e.srv.turns.ended(task.SessionID, task.ID) }()
+		defer func() {
+			e.cameBack(task.ID, nil)
+			e.srv.turns.ended(task.SessionID, task.ID)
+		}()
 		e.execute(runCtx, task, agent)
 	}()
 	return nil
@@ -659,9 +665,12 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		of, team = conversation, true
 	} else if len(below) > 0 { // a subagent that goes on
 		of, team = conversation, true
+		if back := e.comebackOf(task.ID); back != nil {
+			ctx = runtime.PaidFrom(ctx, back.within)
+		}
 	}
 	var within *runtime.BudgetMeter
-	if depth > 0 && runtime.SpentInScript(ctx) == nil { // a workflow counts its agents itself
+	if runtime.SpentInScript(ctx) == nil { // a workflow counts its agents itself
 		within = runtime.BudgetOf(ctx)
 	}
 	switch {

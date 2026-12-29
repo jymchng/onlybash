@@ -812,17 +812,13 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				continue
 			}
 		}
-		if len(resp.Message.ToolCalls) == 0 && awaitsAgents(&cfg) && e.waitAgents(runCtx, &cfg, st) {
+		if len(resp.Message.ToolCalls) == 0 && awaitsAgents(&cfg) && e.heardOfAgents(runCtx, &cfg, st) {
 			// A run nobody wakes later (print mode, a subagent answering
 			// its parent) does not end while its background agents work:
 			// it waits for the next one to finish and goes on with its
 			// answer.
-			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, false); len(n.texts) > 0 {
-				tr.Append(n.entry(now()))
-				e.showChannels(&cfg, n.rows)
-				st.answered(text)
-				continue
-			}
+			st.answered(text)
+			continue
 		}
 		if len(resp.Message.ToolCalls) == 0 && cfg.next != nil {
 			more, err := e.goOn(runCtx, &cfg, st)
@@ -2294,6 +2290,31 @@ func (e *EngineImpl) waitAgents(ctx context.Context, cfg *Config, st *runState) 
 		defer told.Stop()
 	}
 	return e.waitWithin(ctx, cfg, st)
+}
+
+// heardOfAgents waits until a background agent ends, or a message comes, and
+// adds that to the transcript. false: there is nothing to wait for.
+func (e *EngineImpl) heardOfAgents(ctx context.Context, cfg *Config, st *runState) bool {
+	id, taskID := cfg.Session.ID, cfg.Task.ID
+	if cfg.Shells.Awaited(id) > 0 {
+		st.tr.SaveAsync() // it may take hours
+	}
+	for e.waitAgents(ctx, cfg, st) {
+		heard := false
+		if n := cfg.Shells.takeNotices(id, taskID, false); len(n.texts) > 0 {
+			st.tr.Append(n.entry(e.now(cfg)))
+			e.showChannels(cfg, n.rows)
+			heard = true
+		}
+		if msgs := cfg.Shells.TakeUserMessages(id, taskID); len(msgs) > 0 && e.deliverUserMessages(ctx, cfg, st, msgs) {
+			st.repeat.reset()
+			heard = true
+		}
+		if heard {
+			return true
+		}
+	}
+	return false
 }
 
 // answered keeps an answer that is not the run's last.

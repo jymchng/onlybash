@@ -283,8 +283,19 @@ follow in turn, those that have waited longest first.
 never refused. The agents of [workflows](workflows.md), which have a limit of their own, and
 [teammates](#agent-teams) do not count.
 
+A subagent that starts others waits for their answers before it gives its own. All of them run as long as
+they need.
+
 A subagent that fails or is stopped leaves what it changed in its worktree, and the conversation is
 told where. For a large change in many parts there is [`/batch`](skills-and-mcp.md#batch).
+
+## Writing to a finished one
+
+A finished subagent keeps what it knows. When the model writes to it with `send_message`, it goes on. The answer
+comes back to the conversation like the first one, and what it costs counts in the budget of the turn that wrote.
+
+If several subagents have the same name, a message to that name is refused, and the model is told the
+session of each to choose from.
 
 ## Effort
 

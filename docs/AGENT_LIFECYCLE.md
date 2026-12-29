@@ -124,7 +124,10 @@ it, and agents described in files, is in [agents.md](agents.md).
    top-level task, with the same state machine and event log. The tool returns
    `{"status": "dispatched"}` at once; the answer, or the error of a child that
    failed, reaches the parent as a `<task-notification>` before its next model call,
-   or starts a turn when the parent is idle.
+   or starts a turn when the parent is idle. A child that started children of its own
+   ends its turn when it has heard of all of them. A message of the parent to a child that
+   has ended starts a turn of that child, whose answer goes the same way
+   (`internal/server/comeback.go`).
 5. **Depth cap.** Three levels (`ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH` sets another
    number) bound recursive spawning. Depth is
    carried on the per-run `delegator` and is immutable, so the cap survives the
