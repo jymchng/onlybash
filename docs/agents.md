@@ -296,6 +296,8 @@ A finished subagent keeps what it knows. When the model writes to it with `send_
 worktree, which is made again if it was removed because nothing had changed. The answer comes back to the
 conversation like the first one, and what it costs counts in the budget of the turn that wrote.
 
+A message that reaches a subagent while it gives its answer is answered, too: the conversation gets both answers.
+
 If several subagents have the same name, a message to that name is refused, and the model is told the
 session of each to choose from.
 

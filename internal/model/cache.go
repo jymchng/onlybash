@@ -3,10 +3,7 @@ package model
 import (
 	"errors"
 	"net/url"
-	"strconv"
 	"strings"
-
-	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // PromptCache is the per-request prompt-caching policy. Each provider applies
@@ -96,36 +93,4 @@ func (c PromptCache) retentionValue() string {
 		return "24h"
 	}
 	return ""
-}
-
-var (
-	capNumber   = lazyregexp.New(`\d[\d,_]*`)
-	capStatus   = lazyregexp.New(`(HTTP|status) \d{3}\b`)
-	capKeywords = lazyregexp.New(`(?i)max_tokens|max_completion_tokens|max_output_tokens|maximum (allowed )?(number of )?(output|completion) tokens|output tokens`)
-)
-
-// OutputCapFromError reads a model's output-token limit from an error that
-// rejected requested as too many ("max_tokens: 128000 > 64000, which is the
-// maximum allowed…", "supports at most 16384 completion tokens", "must be
-// less than or equal to `32768`"). It returns the largest number named in
-// the message that is below requested.
-func OutputCapFromError(err error, requested int) (int, bool) {
-	if err == nil || requested <= 0 {
-		return 0, false
-	}
-	msg := capStatus.ReplaceAllString(err.Error(), "") // 400 is no limit
-	if !capKeywords.MatchString(msg) {
-		return 0, false
-	}
-	best := 0
-	for _, m := range capNumber.FindAllString(msg, -1) {
-		n, perr := strconv.Atoi(strings.NewReplacer(",", "", "_", "").Replace(m))
-		if perr != nil || n < 256 || n >= requested {
-			continue
-		}
-		if n > best {
-			best = n
-		}
-	}
-	return best, best > 0
 }

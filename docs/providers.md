@@ -58,8 +58,8 @@ newer models no tools at all. OnlyBash always sends tools, so the built-in
 
 - `"api": "openai"` goes back to Chat Completions at the provider itself.
 - A server that refuses Chat Completions and names `/v1/responses` in its
-  answer, as OpenAI and Azure do, is asked there instead. OnlyBash remembers
-  this for that provider and model until it restarts. With Azure this works at
+  answer, as OpenAI and Azure do, is asked there instead. OnlyBash goes
+  by this for that provider and model for an hour. With Azure this works at
   the resource's own address with the current API, not with a dated
   `apiVersion` or at a gateway.
 
@@ -80,7 +80,7 @@ goes by the provider's address, and for a gateway to it by the provider's name.
 | `fireworks`, `cerebras` | `reasoning_content` and `reasoning` go back. |
 | `gemini` | A call's signature goes back; see [Google Gemini](configuration.md#providers-are-settings). |
 | `opencode` | Its documentation has a new address, `https://opencode.ai/inference`, with a path for each API and one list of models beside them; the older `/zen/v1` is not named any more. |
-| `commandcode` | Some models, the Claude models among them, answer only on `/messages`: refused on the one, OnlyBash asks on the other and remembers it for the model until it restarts. |
+| `commandcode` | Some models, the Claude models among them, answer only on `/messages`: refused on the one, OnlyBash asks on the other, for this model and for an hour. |
 | `vllm` | Takes tools only when started with `--enable-auto-tool-choice` and `--tool-call-parser NAME`. Without them the turn fails, and OnlyBash says so. |
 
 What only its writer can read (encrypted or signed thinking) goes back to the
@@ -113,3 +113,26 @@ onlybash config set providers.xai.baseUrl https://api.x.ai/v1
 ```
 
 No built-in provider is gone.
+
+## What refusals teach
+
+Providers say some things about a model only when they refuse a request. OnlyBash
+reads them, sends the request again as it is allowed, and goes by it for **one
+hour**; then it tries again, since a reading can be wrong and a server changes. A
+yellow line in the conversation says each thing once a day (the event
+`model.learned`), and so do the daemon's log and, with `-p` and `run`, stderr.
+
+| Read | From words such as | What follows |
+|---|---|---|
+| the model's longest reply | Anthropic `max_tokens: 128000 > 64000, which is the maximum allowed number of output tokens` · OpenAI, Azure and LiteLLM `supports at most 16384 completion tokens` · Bedrock `exceeds the model limit of 8192` · Vertex `from 1 (inclusive) to 65537 (exclusive)` · Groq `must be less than or equal to 32768` · DeepSeek `the valid range of max_tokens is [1, 8192]` | no longer replies are asked for, for an hour |
+| what the context has left | Anthropic `100240 + 128000 > 200000` · OpenAI, OpenRouter, LiteLLM, vLLM `maximum context length is … you requested …` | this request asks for a reply that fits. With less than 1,024 tokens left the conversation is summarised |
+| what the credit pays for | OpenRouter `can only afford 5123` | this request only, and a line says so |
+| a prompt that is too long | `context_length_exceeded`, `prompt is too long`, Ollama `input length exceeds the context length`, llama.cpp `exceeds the available context size`, Bedrock `Input is too long`, Vertex `input token count` | the conversation is summarised and sent once more; nothing is kept |
+| no pictures | `does not support image input`, OpenRouter `No endpoints found that support image input`, vLLM `is not a multimodal model`, Mistral `Image input is not enabled`, llama.cpp `image input is not supported` | a note stands in their place, for an hour. Any other refusal that speaks of an image is about that picture: it is left out of this request |
+| no effort level, no temperature | the name of the field in a refusal, when the same request without it is taken | left out for an hour |
+| another API | a refusal that names `/v1/responses` or `/messages`, when that answers | used for an hour |
+
+A limit of the rate is none of these: `rate limit of 8,000 output tokens per minute`
+says when to ask again, not how long a reply may be. The same holds for numbers in a
+model's name, a status or a date, and for words with more than one number that could
+be meant: then nothing is read, and the refusal is shown.

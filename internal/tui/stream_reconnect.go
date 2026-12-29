@@ -3,7 +3,6 @@ package tui
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -11,6 +10,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // streamReconnectAttempts is how many failed reconnects end the turn.
@@ -83,7 +83,7 @@ func (m *model) reconnectStream() tea.Cmd {
 // showReconnecting keeps one transcript row saying the stream is being
 // resumed, updating it in place across attempts.
 func (m *model) showReconnecting() {
-	m.showReconnectRow(m.styles.dim.Render(fmt.Sprintf("Reconnecting… · attempt %d/%d", m.reconnects, streamReconnectAttempts)) + "\n\n")
+	m.showReconnectRow(m.styles.dim.Render(i18n.F("Reconnecting… · attempt %d/%d", m.reconnects, streamReconnectAttempts)) + "\n\n")
 }
 
 // showReconnectRow puts row in the place of the one before.
