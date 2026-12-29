@@ -28,10 +28,12 @@ the GitHub release notes.
 - German: the agents hub, background work, workflows, `/resume`, MCP, plugins, skills, hooks, memory and the model picker. (card #496)
 - `defaultShell` chooses what runs `!` commands; `showThinkingSummaries` shows a summary of an Anthropic model's thinking with ctrl+o. (card #515)
 - Skills and commands may have names in any alphabet, such as `/prüfen`. (card #509)
+- `MessageDisplay` hooks change how an answer looks, in the terminal, with `-p` and in the browser UI. The model and the transcript keep the original. (card #512)
 - `Notification` hooks hear of a sign-in (`auth_success`, `auth_storage_failure`). (card #509)
 
 ### Changed
 
+- A lost connection to a remote MCP server is made again in the background, up to five times. (card #509)
 - **The first question, "How do you want to sign in?", offers what is there:** a local Ollama or LM Studio that runs, the keys in your environment, and a list of all other providers. A key that the provider refuses is asked for again instead of being stored. (card #510)
 - The installer names an older `onlybash` that would be started instead of the new one, says before the download when the folder cannot be written, and ends with one thing to do. (card #510)
 - On Windows without Git's Bash, `!` uses PowerShell instead of cmd.exe. (card #515)
