@@ -11,7 +11,7 @@ import (
 // settingSamples are values of the settings whose type does not say what is
 // valid.
 var settingSamples = map[string][]string{
-	"provider": {`"openai"`}, "mode": {`"guided"`, `"autonomous"`}, "webSearch": {`"provider"`}, "notifySpawner": {`"off"`, `"turn"`}, "transport": {`"nats"`}, "logLevel": {`"debug"`}, "logFormat": {`"text"`},
+	"provider": {`"openai"`}, "mode": {`"guided"`, `"autonomous"`}, "webSearch": {`"provider"`}, "notifySpawner": {`"off"`, `"turn"`}, "transport": {`"nats"`}, "logLevel": {`"debug"`}, "logFormat": {`"text"`}, "autoUpdatesChannel": {`"stable"`}, "minimumVersion": {`"0.0.1"`},
 	"daemonAutoUpgrade": {`"off"`}, "compactMethod": {`"trim"`}, "effortLevel": {`"high"`}, "maxEffortLevel": {`"low"`}, "theme": {`"light"`},
 	"preferredNotifChannel": {`"kitty"`}, "workflowSizeGuideline": {`"small"`}, "timeFormat": {`"12-hour"`}, "timeZone": {`"UTC"`}, "viewMode": {`"focus"`},
 	"askUserQuestionTimeout": {`"60s"`}, "editorMode": {`"vim"`}, "promptCacheTTL": {`"1h"`}, "executor": {`"docker"`}, "maxProseWidth": {`90`},

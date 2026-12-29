@@ -334,7 +334,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `agent` | same | in a project's files only in a repository you trust ([A whole conversation as an agent](agents.md#a-whole-conversation-as-an-agent), `internal/server/main_agent_test.go`) |
 | `plansDirectory` | not for OnlyBash | a plan is an answer, not a file |
 | `askUserQuestionTimeout` | same | [Questions that nobody answers](tui.md#questions-that-nobody-answers), `internal/tui/small_gaps_test.go` |
-| `defaultShell`, `minimumVersion`, `autoUpdatesChannel` | missing | |
+| `minimumVersion`, `autoUpdatesChannel` | same | for `onlybash update`, since nothing updates by itself; `stable` is the newest release that is a week old; not from a repository; there is no row in `/config` ([Updating](configuration.md#updating), `internal/update/channel_test.go`) |
+| `defaultShell` | missing | `!` commands run in bash |
 | `bashOutputMaxChars` | same | failed commands included (`internal/runtime/tools_memory_test.go`) |
 | `taskOutputMaxChars` | not for OnlyBash | Claude Code took it out in 2.1.277 |
 | `autoMode` | same | a model judges ([Auto mode](configuration.md#what-auto-mode-blocks), `internal/server/auto_judge.go`); the agent is told your own entries and deny rules (`internal/runtime/own_rules.go`), and the judge that a file written as a whole loses nothing, or that one the agent never opened loses half of its words or more (`internal/runtime/auto_judge_edits.go`, `internal/config/auto_mode_test.go`) |

@@ -106,6 +106,7 @@ settings:
   autoMode.soft_deny[]
   autoMode.soft_deny[].
   autoScrollEnabled
+  autoUpdatesChannel
   availableModels[]
   availableModels[].
   awaySummaryEnabled
@@ -230,6 +231,7 @@ settings:
   mcpServers{}..toolLoading
   mcpServers{}..type
   mcpServers{}..url
+  minimumVersion
   mode
   model
   modelPricing{}
