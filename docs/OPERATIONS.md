@@ -164,6 +164,25 @@ A list that a version before this one had emptied comes back the same way:
 `onlybash stop`, copy `daemon/state.json.bad-TIME` over `daemon/state.json`, start
 `onlybash`. What was said since comes from the folders.
 
+## What it does right now
+
+`onlybash status` ends with a list of what OnlyBash does and what it waits for, in all
+projects:
+
+```text
+now:
+  waits for you fix the tests · since 12m · onlybash attach ses_… · allow bash? make release
+  works         docs review · for 4m · 2 agents · check every page
+  goal-max      add the limiter · goes on by itself at 14:32 · provider away · No connection to …
+  command       web app · for 3h12m · npm run dev
+  schedule      nightly report · next 2026-12-30 09:00
+```
+
+The rows are: questions that wait for you, running turns with their agents, goal-max runs,
+`/goal` conditions, background commands and workflow scripts, and schedules. What is paused
+stands there with the command that goes on with it. In the TUI, `←` shows the conversations and
+`/tasks` what belongs to the open one.
+
 ## Scheduled prompts
 
 `onlybash schedule` (PRD-063) runs inside the per-user daemon. An active

@@ -1121,7 +1121,7 @@ talk to **one daemon per user**, as Claude Code's do:
   draining and keeps serving.
 
 ```sh
-onlybash status     # pid, version, URL, uptime, who started it
+onlybash status     # pid, version, URL, uptime, who started it, what runs and waits
 onlybash restart    # pick up a new binary, settings or credentials
 onlybash stop
 onlybash logs

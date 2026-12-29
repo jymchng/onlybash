@@ -65,12 +65,14 @@ func printSchedules(m daemon.Manager, st daemon.Status, stdout io.Writer) {
 	if err != nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	info, err := client.New(st.Lock.URL, client.WithToken(key)).RuntimeInfo(ctx)
+	c := client.New(st.Lock.URL, client.WithToken(key))
+	info, err := c.RuntimeInfo(ctx)
 	if err != nil {
 		return
 	}
+	defer printNow(ctx, c, info.BackgroundShells, time.Now(), stdout)
 	if info.Unsaved != nil {
 		fmt.Fprintf(stdout, "unsaved: conversations are in memory only, because %s. Please %s\n", info.Unsaved.Reason, info.Unsaved.Remedy)
 	}

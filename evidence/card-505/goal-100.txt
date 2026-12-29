@@ -1,0 +1,45 @@
+== provider down
+  ⎿  Goal set: the file is there
+✗ Nothing answers at 127.0.0.1:18512 (EOF). Start the server of standin, or pick another provider
+  with /model or onlybash --provider NAME.
+◎ Goal still active · the provider does not answer · tries again in 30s (2 tries left) · esc to
+  pause
+                                                               ◎ /goal waits · tries again at 04:32
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+== it is back, nobody typed
+◎ Goal not met yet: The file is missing.
+Thought for 0s
+● Answer to prompt 8.
+✻ Brewed for 0s · 120 tokens
+◎ Goal not met yet: The file is missing.
+· Vibing…
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+                                                                               ◎ /goal active (39s)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents
+== terminal killed; status
+now:
+  goal          Work toward this goal and stop · active · the file is there
+== opened again
+● Answer to prompt 9.
+◎ This conversation has a goal: the file is there · send a message to go on with it, /goal clear to
+  drop it
+                                                                                     ◎ /goal paused
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Send a message to resume
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+== a message, goal met
+Thought for 0s
+● Answer to prompt 10.
+✻ Brewed for 0s · 120 tokens
+✔ Goal achieved (7s · 1 turn · 240 tokens)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
