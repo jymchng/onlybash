@@ -1,0 +1,5 @@
+$ onlybash -p 'Hello'; echo exit $?
+onlybash: still waiting for the server to take the prompt
+The turn ran once.
+exit 0
+$

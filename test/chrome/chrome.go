@@ -416,6 +416,26 @@ func (p *Page) Type(selector, text string) {
 	}
 }
 
+// Key presses a key that writes nothing, by its name in a KeyboardEvent.
+func (p *Page) Key(name string) {
+	p.t.Helper()
+	code := map[string]int{"Tab": 9, "Enter": 13, "Escape": 27, "ArrowUp": 38, "ArrowDown": 40}[name]
+	if code == 0 {
+		p.t.Fatalf("the key %s is not known here", name)
+	}
+	press := obj{"type": "keyDown", "key": name, "code": name, "windowsVirtualKeyCode": code}
+	if name == "Enter" { // it follows a link only as a character
+		press["text"] = "\r"
+	}
+	for range 2 {
+		if err := p.b.call(p.session, "Input.dispatchKeyEvent", press, nil); err != nil {
+			p.t.Fatal(err)
+		}
+		delete(press, "text")
+		press["type"] = "keyUp"
+	}
+}
+
 // Shot keeps a picture in the folder ONLYBASH_TEST_SHOTS, if that is set.
 func (p *Page) Shot(name string) { p.t.Helper(); p.shot(name) }
 

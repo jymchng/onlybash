@@ -199,3 +199,13 @@ func (c *catalogue) look(text string) string {
 	}
 	return text
 }
+
+// Has reports whether the interface's language has a text for a literal.
+func Has(text string) bool {
+	c := current.Load()
+	if c == nil {
+		return true
+	}
+	t, ok := c.texts[text]
+	return ok && (t.One != "" || len(t.Forms) > 0)
+}

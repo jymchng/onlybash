@@ -1,0 +1,30 @@
+     [38;5;245mPlugin plugin:toggle=space[39m
+     [38;5;245mAlso command:NAME, and null to unbind. The form is Claude Code's: {"bindings": [{"context":[39m
+     [38;5;245m"Chat", "bindings": {"ctrl+e": "chat:externalEditor"}}]}. A change counts at the next key.[39m
+
+[38;5;205m[48;5;236m❯ [39m/list-agents [49m
+[38;5;245m  ⎿  This session: hello · ses_my8n6sxkd8bbf4b5c1349cef[39m
+     [38;5;245mNo other sessions.[39m
+
+[38;5;205m[48;5;236m❯ [39m/notifications [49m
+[38;5;245m  ⎿  11:48  Focus view on · /focus to turn it off[39m
+
+[38;5;205m[48;5;236m❯ [39m/output-style [49m
+[38;5;245m  ⎿  Output styles (choose one with /output-style <name>):[39m
+     [38;5;245m✔ default · Short, direct answers for software engineering[39m
+     [38;5;245m  Proactive · Starts at once and decides routine questions itself[39m
+     [38;5;245m  Concise · Leads with the result, without preamble or recap[39m
+     [38;5;245m  Explanatory · Adds short insights on why the code is as it is[39m
+     [38;5;245m  Learning · Explains, and leaves small pieces of code for you to write[39m
+
+[38;5;205m[48;5;236m❯ [39m/plan [49m
+[38;5;245m  ⎿  Turned on plan mode[39m
+
+[38;5;205m[48;5;236m❯ [39m/reload-plugins [49m
+[38;5;245m  ⎿  Reloaded: 0 plugins, 0 on. Changes count from the next prompt.[39m
+     [38;5;245mNothing changed.[39m
+[38;5;205m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;205m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;37m⏸ plan mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

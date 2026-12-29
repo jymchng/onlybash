@@ -936,6 +936,9 @@ func TestPostgresTaskLease(t *testing.T) {
 	if err := p.ReleaseTask(ctx, "tsk_l", "a"); err != nil {
 		t.Fatal(err)
 	}
+	if lost, err := p.RenewTasks(ctx, map[string]string{"a": "tsk_l", "b": "tsk_l", "x": "tsk_none"}, time.Minute); err != nil || len(lost) != 2 {
+		t.Errorf("renewed together: lost %v, %v", lost, err)
+	}
 	if err := p.ClaimTask(ctx, "tsk_l", "c", time.Minute); !errors.Is(err, ErrConflict) {
 		t.Fatalf("claim after another's release: %v", err)
 	}

@@ -1,0 +1,30 @@
+     Plugin plugin:toggle=space
+     Also command:NAME, and null to unbind. The form is Claude Code's: {"bindings": [{"context":
+     "Chat", "bindings": {"ctrl+e": "chat:externalEditor"}}]}. A change counts at the next key.
+
+❯ /list-agents
+  ⎿  This session: hello · ses_my8n6sxkd8bbf4b5c1349cef
+     No other sessions.
+
+❯ /notifications
+  ⎿  11:48  Focus view on · /focus to turn it off
+
+❯ /output-style
+  ⎿  Output styles (choose one with /output-style <name>):
+     ✔ default · Short, direct answers for software engineering
+       Proactive · Starts at once and decides routine questions itself
+       Concise · Leads with the result, without preamble or recap
+       Explanatory · Adds short insights on why the code is as it is
+       Learning · Explains, and leaves small pieces of code for you to write
+
+❯ /plan
+  ⎿  Turned on plan mode
+
+❯ /reload-plugins
+  ⎿  Reloaded: 0 plugins, 0 on. Changes count from the next prompt.
+     Nothing changed.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents
+

@@ -57,7 +57,8 @@ type anthropicStreamEvent struct {
 		OutputTokens       int64 `json:"output_tokens"`
 		CacheReadTokens    int64 `json:"cache_read_input_tokens"`
 		CacheCreationToken int64 `json:"cache_creation_input_tokens"`
-		ServerTools        struct {
+		cacheCreation
+		ServerTools struct {
 			WebSearches int64 `json:"web_search_requests"`
 		} `json:"server_tool_use"`
 	} `json:"usage"`
@@ -76,7 +77,7 @@ func readAnthropicStream(ctx context.Context, resp *http.Response, st *streamSta
 	quiet := watchStream(ctx, resp, st)
 	defer quiet.stop()
 
-	out := &anthropicResponse{}
+	out := &anthropicResponse{hour: st != nil && st.hour}
 	defer func() { lostUsage(ctx, err, out.usage()) }()
 	var blocks []anthropicPart
 	var inputs, texts []*strings.Builder // pointers: a Builder must not move once written
@@ -159,6 +160,9 @@ func readAnthropicStream(ctx context.Context, resp *http.Response, st *streamSta
 				}
 				if u.CacheCreationToken > 0 {
 					out.Usage.CacheCreationToken = u.CacheCreationToken
+				}
+				if u.Creation != nil {
+					out.Usage.Creation = u.Creation
 				}
 			}
 		case "message_stop":

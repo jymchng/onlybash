@@ -166,7 +166,7 @@ const unsavedWait = 6 * time.Second
 
 // stopConversation cancels work in a single session and retains its transcript.
 func stopConversation(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("onlybash stop <session_id>", flag.ContinueOnError)
+	fs := flag.NewFlagSet("onlybash kill <session_id>", flag.ContinueOnError)
 	var cf commonFlags
 	addCommon(fs, &cf)
 	code, ok, rest := parseFlags(fs, args, stderr)

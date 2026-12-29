@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -92,6 +93,10 @@ func TestBeginConversation(t *testing.T) {
 		n.Metadata["interactive"] != "true" || n.Metadata[core.MetaBrowser] != "true" {
 		t.Errorf("%+v %v", n.Execution, n.Metadata)
 	}
+	l.until("a name as in the terminal", func() bool {
+		s, err := l.api.GetSession(context.Background(), out.SessionID)
+		return err == nil && s.TitleAuto && s.Title == "a new one"
+	})
 	if st, again := b.begin(got[0].Like, "begin-0001", "a new one"); st != 202 || again != body {
 		t.Errorf("the same again: %d %s", st, again)
 	}

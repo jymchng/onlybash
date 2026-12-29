@@ -40,8 +40,9 @@ type Server struct {
 	mux  http.Handler
 	// Exec runs a submitted task; injected by wiring so the API does not
 	// depend on runtime internals.
-	Exec   TaskExecutor
-	starts sync.WaitGroup // the submitted tasks that Exec starts now
+	Exec    TaskExecutor
+	starts  sync.WaitGroup // the submitted tasks that Exec starts now
+	backlog backlog
 	// shellOutput has the outputs that clients leave behind written one by one.
 	shellOutput sync.Mutex
 	// CancelTask stops an in-flight task. Optional.
