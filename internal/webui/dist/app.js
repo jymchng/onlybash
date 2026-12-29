@@ -1,7 +1,8 @@
 // The page: signed out or in, and which conversation is open. The address is
 // #/ for the list, #/c/ID for a conversation, #/c/ID/changes for what it
-// changed and #/new for a new one.
+// changed, #/c/ID/about for its name, model and cost and #/new for a new one.
 
+import { About } from './about.js';
 import * as api from './api.js';
 import { Changes } from './changes.js';
 import { button, el } from './dom.js';
@@ -178,8 +179,8 @@ function route() {
     return;
   }
   if (!store) return;
-  const m = /^#\/c\/([^/]+)(\/changes)?$/.exec(location.hash), fresh = location.hash === '#/new';
-  const id = fresh ? 'new' : m ? decodeURIComponent(m[1]) : '', View = fresh ? New : m?.[2] ? Changes : Talk;
+  const m = /^#\/c\/([^/]+)(?:\/(changes|about))?$/.exec(location.hash), fresh = location.hash === '#/new';
+  const id = fresh ? 'new' : m ? decodeURIComponent(m[1]) : '', View = fresh ? New : { changes: Changes, about: About }[m?.[2]] || Talk;
   if (talk && talk.id === id && talk instanceof View) return;
   const back = talk;
   talk?.close();

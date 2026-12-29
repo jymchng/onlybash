@@ -28,7 +28,7 @@ func (p *Postgres) CreateWorkflowRun(ctx context.Context, r *core.WorkflowRun) e
 	if err := checkRun(r); err != nil {
 		return err
 	}
-	data, err := json.Marshal(r)
+	data, err := jsonText(r)
 	if err != nil {
 		return errs.Errorf("create workflow run: encode: %w", err)
 	}
@@ -65,7 +65,7 @@ func (p *Postgres) UpdateWorkflowRun(ctx context.Context, r *core.WorkflowRun, e
 	if r.Version <= expected {
 		return errs.Errorf("workflow run %s: version must grow past %d: %w", r.ID, expected, ErrInvalidArgument)
 	}
-	data, err := json.Marshal(r)
+	data, err := jsonText(r)
 	if err != nil {
 		return errs.Errorf("update workflow run: encode: %w", err)
 	}
