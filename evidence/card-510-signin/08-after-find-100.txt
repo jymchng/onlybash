@@ -1,0 +1,30 @@
+
+  How do you want to sign in?
+
+  Find: gem▏
+
+  ❯ Google Gemini  API key
+
+  type to find · ↑/↓ to choose · enter to confirm · esc to go back
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

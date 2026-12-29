@@ -25,13 +25,15 @@ func (w *wakeHarness) remind(sid string, r runtime.Reminder) (map[string]any, er
 // background puts a session on the agents hub's list, or takes it off.
 func (w *wakeHarness) background(sid string, on bool) {
 	w.t.Helper()
-	s, err := w.srv.Store.GetSession(context.Background(), sid)
-	if err == nil {
-		s.Background = on
-		err = w.srv.Store.UpdateSession(context.Background(), s, s.Version)
-	}
-	if err != nil {
-		w.t.Fatal(err)
+	editSession(w.t, w.srv, sid, func(s *core.Session) { s.Background = on })
+}
+
+// editSession changes a stored session. The server may change it at the same
+// time, also just after a turn has ended.
+func editSession(t *testing.T, srv *Server, sid string, change func(*core.Session)) {
+	t.Helper()
+	if !srv.executor.changeSession(context.Background(), sid, change) {
+		t.Fatal("the session was not changed")
 	}
 }
 

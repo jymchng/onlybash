@@ -9,13 +9,25 @@ import (
 // ThinkingOff is alwaysThinkingEnabled for a run in projectDir. sources are as
 // for PermissionRules. A repository can only turn thinking off.
 func ThinkingOff(projectDir string, sources []string, flag ...*Settings) bool {
-	off := false
+	on := lastSwitch(projectDir, sources, flag, func(s *Settings) *bool { return s.AlwaysThinkingEnabled })
+	return on != nil && !*on
+}
+
+// ThinkingSummaries is showThinkingSummaries for a run, read in the same way.
+func ThinkingSummaries(projectDir string, sources []string, flag ...*Settings) bool {
+	on := lastSwitch(projectDir, sources, flag, func(s *Settings) *bool { return s.ShowThinkingSummaries })
+	return on != nil && *on
+}
+
+// lastSwitch is what the last of the settings files that say something about a
+// switch says; nil when none does.
+func lastSwitch(projectDir string, sources []string, flag []*Settings, of func(*Settings) *bool) (last *bool) {
 	add := func(source, path string) {
 		if source != "" && len(sources) > 0 && !slices.Contains(sources, source) {
 			return
 		}
-		if s, err := readLayerOr(path, flag, readKnownLayer); err == nil && s != nil && s.AlwaysThinkingEnabled != nil {
-			off = !*s.AlwaysThinkingEnabled
+		if s, err := readLayerOr(path, flag, readKnownLayer); err == nil && s != nil && of(s) != nil {
+			last = of(s)
 		}
 	}
 	add(SourceUser, SettingsPath())
@@ -28,7 +40,7 @@ func ThinkingOff(projectDir string, sources []string, flag ...*Settings) bool {
 		add("", FlagPath)
 	}
 	add("", ManagedSettingsPath())
-	return off
+	return last
 }
 
 // ThinkingNow is whether a conversation that starts here has the model's

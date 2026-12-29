@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
@@ -162,8 +163,15 @@ func TestFoldersWithoutNewConversations(t *testing.T) {
 		"one that is gone":    in(gone, nil),
 	} {
 		if what == "one that is gone" {
-			if err := os.RemoveAll(gone); err != nil {
-				t.Fatal(err)
+			// On Windows a program that is just ending may still hold it.
+			for end := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+				err := os.RemoveAll(gone)
+				if err == nil {
+					break
+				}
+				if time.Now().After(end) {
+					t.Fatal(err)
+				}
 			}
 		}
 		if st, body := b.begin(id, "begin-0001", "go"); st == 202 || !strings.Contains(body, `"folder"`) {

@@ -1,0 +1,36 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-demo/shop
+
+❯ how do I build it?
+
+● Two steps:
+
+  1. Build with make.
+  2. Run the tests.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+✢ Spelunking… (2s · ↓ 15 tokens)
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · esc to interrupt · ← for agen…
+
