@@ -1,8 +1,11 @@
 package server
 
 import (
+	"context"
+	"net"
 	"net/http"
 	"os"
+	"sync/atomic"
 
 	"github.com/jymchng/onlybash/internal/api"
 )
@@ -26,5 +29,23 @@ func notAPerson(r *http.Request) string {
 	if addr == nil { // no connection: a test's recorder
 		return ""
 	}
-	return peerOrigin(r.RemoteAddr, addr.String(), os.Getpid())
+	seen, _ := r.Context().Value(connOrigin{}).(*atomic.Pointer[string])
+	if seen != nil {
+		if why := seen.Load(); why != nil {
+			return *why
+		}
+	}
+	why := peerOrigin(r.RemoteAddr, addr.String(), os.Getpid())
+	if seen != nil && why != fromUnknown { // that one may be known the next time
+		seen.Store(&why)
+	}
+	return why
+}
+
+// connOrigin is the context key of a connection's answer: looking for it reads
+// the open files of every process, and it stays the same for a connection.
+type connOrigin struct{}
+
+func rememberOrigin(ctx context.Context, _ net.Conn) context.Context {
+	return context.WithValue(ctx, connOrigin{}, new(atomic.Pointer[string]))
 }

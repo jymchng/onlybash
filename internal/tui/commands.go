@@ -66,6 +66,11 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		return tea.Batch(m.fetchControlSocket(), m.loadSpending(0, false))
 	case "/stop":
 		return m.stopCommand()
+	case "/restart":
+		return m.restartCommand()
+	case "/notifications":
+		m.notificationsCommand()
+		return nil
 	case "/cd":
 		return m.cdCommand(args)
 	case "/sandbox":
@@ -148,6 +153,9 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 	case "/changelog":
 		m.openChangelog()
 		return nil
+	case "/terminal-setup":
+		m.terminalSetup()
+		return nil
 	case "/keybindings":
 		m.keybindingsCommand()
 		return nil
@@ -179,6 +187,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 			return nil
 		}
 		m.history = append(m.history, RenderUserTurn(&m.opts, wrapPrompt("/init", flowWidth)))
+		m.offerImport()
 		m.startTurn()
 		return m.submit(initPrompt)
 	case "/permissions":

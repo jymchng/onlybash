@@ -478,6 +478,9 @@ export class Talk {
       case 'context.compacted':
         if (!old) this.news('The conversation so far was summarized.');
         return;
+      case 'settings.switches_off':
+        if (!old && d.message) this.news(String(d.message), 'warn');
+        return;
       case 'question.asked':
       case 'question.answered':
       case 'approval.required':

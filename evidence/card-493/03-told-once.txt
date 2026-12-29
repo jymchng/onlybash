@@ -1,0 +1,2 @@
+ID                            NAME            WHEN            NEXT  LAST RUN  STATUS
+sch_my7y38tjebaecd9096927ced  check the mail  daily at 09:00  -     -         paused: the list of conversations was damaged and rebuilt: look whether this is right, then resume it

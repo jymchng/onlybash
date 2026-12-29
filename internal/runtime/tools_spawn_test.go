@@ -17,6 +17,10 @@ func (s *stubSpawner) Spawn(_ context.Context, req SpawnRequest) (*SpawnResult, 
 	return &SpawnResult{SessionID: "ses_new", TaskID: "tsk_new", Name: req.Name, Host: "local", ProjectDir: "/p", Status: "started"}, nil
 }
 
+func (s *stubSpawner) Settle(_ context.Context, req *SpawnRequest) error {
+	return nil
+}
+
 func (s *stubSpawner) Status(_ context.Context, ref string) (*SpawnedSession, error) {
 	return &SpawnedSession{SessionID: "ses_new", Name: ref, Status: "running", Turns: 3, CostUSD: 0.12}, nil
 }
@@ -54,7 +58,7 @@ func TestSpawnToolsRegisteredOnlyWithSpawner(t *testing.T) {
 func TestSpawnSessionToolArguments(t *testing.T) {
 	sp := &stubSpawner{}
 	cfg := &Config{Spawner: sp}
-	tool := spawnSessionTool(cfg)
+	tool := NewEngine(Options{}).spawnSessionTool(cfg)
 	ctx := context.WithValue(context.Background(), toolCallIDKey{}, "call_9")
 
 	res := tool.exec(ctx, json.RawMessage(`{"prompt":"  write hello  ","name":"demo"}`))

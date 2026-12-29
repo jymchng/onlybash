@@ -20,7 +20,7 @@ func (s Status) StatusText() string {
 	case StatusNotEnabled:
 		return "off: the managed settings do not set enableHooks"
 	case StatusDisabled:
-		return "off: disableAllHooks or allowManagedHooksOnly"
+		return "off: disableAllHooks, allowManagedHooksOnly or strictPluginOnlyCustomization"
 	case StatusUntrusted:
 		return "approved; waits for `onlybash trust`, as the file is a project's"
 	case StatusUnreadable:

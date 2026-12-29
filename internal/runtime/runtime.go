@@ -133,6 +133,8 @@ type Config struct {
 	// CompactWarm makes an automatic compaction reuse the turn's request, and
 	// so its cached prefix (settings compactMethod "warm", PRD-057).
 	CompactWarm bool
+	// NoThinking is alwaysThinkingEnabled: false.
+	NoThinking bool
 	// FallbackModels are tried in order when the model is not available.
 	FallbackModels []string
 	// CompactKeepTokens keeps about this many tokens of the newest messages
@@ -336,8 +338,9 @@ type Config struct {
 	// disableAutoMode: such a mode runs as manual instead.
 	NoBypass, NoAuto bool
 	// BlockReads and BlockWrites are permissions.block…OutsideWorkingDirectories
-	// (outside.go), ManagedRulesOnly allowManagedPermissionRulesOnly.
-	BlockReads, BlockWrites, ManagedRulesOnly bool
+	// (outside.go), ManagedRulesOnly allowManagedPermissionRulesOnly,
+	// HooksLocked strictPluginOnlyCustomization for hooks.
+	BlockReads, BlockWrites, ManagedRulesOnly, HooksLocked bool
 	// EffortCap is the highest effort a model may run at (maxEffortLevel), ""
 	// for no limit; may be nil.
 	EffortCap func(model string) string

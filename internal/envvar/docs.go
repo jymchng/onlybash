@@ -44,10 +44,12 @@ same feature. The naming rule:
 
 The ` + "`CLAUDE_CODE_*`" + ` names themselves are not read: Claude Code exports some
 of them to the commands it runs, and they would leak into an OnlyBash
-started from inside Claude Code. The exceptions are ` + "`CLAUDE_AX_SCREEN_READER`" + `
-and the client certificate
-(` + "`CLAUDE_CODE_CLIENT_CERT`, `_KEY` and `_KEY_PASSPHRASE`" + `), which a company
-sets itself; see [Company network](network.md).
+started from inside Claude Code. The exceptions are ` + "`CLAUDE_AX_SCREEN_READER`" + `,
+the client certificate
+(` + "`CLAUDE_CODE_CLIENT_CERT`, `_KEY` and `_KEY_PASSPHRASE`" + `) and the switches for the
+clouds (` + "`CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_SKIP_BEDROCK_AUTH`" + ` and the same with ` + "`VERTEX` and `FOUNDRY`" + `), which a company
+sets itself; see [Company network](network.md) and
+[Cloud providers](config-guide.md#cloud-providers).
 
 A variable wins over the setting for the same thing (` + "`ONLYBASH_MODEL` over `model`" + `).
 Settings' ` + "`env`" + ` block sets variables too, for OnlyBash and every command its agents

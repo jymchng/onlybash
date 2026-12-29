@@ -1,0 +1,32 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.250 · claude-opus-2-1
+/work/proj
+
+❯ hello
+
+Thought for 0s
+
+● An answer by way of Google Cloud.
+
+✻ Brewed for 0s · 18 tokens
+
+❯ and with the API off?
+
+✗ The Agent Platform API (Vertex AI) is not switched on in the project my-project (HTTP 403
+  SERVICE_DISABLED). Run: gcloud services enable aiplatform.googleapis.com --project my-project ·
+  then wait a few minutes. vertex says: Agent Platform API has not been used in project 1 before or
+  it is disabled.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

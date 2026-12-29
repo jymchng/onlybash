@@ -124,7 +124,7 @@ func TestTerminalHelp(t *testing.T) {
 	t.Parallel()
 	p := newWalk(t).open(60) // a terminal of 60 columns; more arguments go to onlybash
 	p.wait(ready)            // the prompt takes keys
-	p.say("/help ")          // the space closes the slash menu, where Enter only completes
+	p.say("/help ")          // the space closes the slash menu
 	p.wait("a text that must show")
 	p.wholeWords()           // no line breaks inside a word
 }

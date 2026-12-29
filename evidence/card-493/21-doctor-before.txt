@@ -1,0 +1,40 @@
+OnlyBash doctor
+
+Running: dev
+Commit: none
+Platform: linux-amd64
+Path: /var/tmp/ob-round/bin-493
+Home: /data/workspace/wt/tmp-493/run/ob
+
+Account
+- Not signed in, which is optional (onlybash login)
+
+Settings
+- /data/workspace/wt/tmp-493/run/ob/settings.json: OK
+
+Daemon
+- not running (it starts with the next `onlybash`)
+
+Commands
+- Sandbox: off
+- Network: not restricted (local executor)
+
+Proxy and certificates
+- no proxy, the system's certificate authorities
+
+Disk
+- 19.3 MB in /data/workspace/wt/tmp-493/run/ob
+  199.7 kB conversations (1 with those of subagents): they stay until you delete them, or cleanupPeriodDays does
+  2.9 MB list of conversations
+  0.7 kB file snapshots: at most 5 GB; the oldest go first
+  11.5 MB logs: bounded
+  4.8 MB clones for sessions of other hosts: yours to delete: they can hold work
+  0.1 kB other files
+
+Provider
+- standin (openai API) · model standin-1
+- credentials: not required
+- a refused request: at most 10 attempts (ONLYBASH_MAX_RETRIES) and 5m0s of waiting (ONLYBASH_MAX_RETRY_WAIT_MS)
+- http://127.0.0.1:18493/v1: answered HTTP 200 in 183 ms
+
+No installation issues found.

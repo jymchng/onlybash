@@ -22,6 +22,7 @@ func (*guard) startFailed(err error) error                     { return err }
 func (*guard) close()                                          {}
 
 func probePlan(context.Context, []string, *Plan) error { return errUnsupported() }
+func tryLeast(context.Context, []string, *Plan) error  { return errUnsupported() }
 func readNoLinks(string) ([]byte, error)               { return nil, errUnsupported() }
 func writeNoLinks(string, []byte) error                { return errUnsupported() }
 

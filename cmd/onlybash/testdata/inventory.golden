@@ -46,11 +46,13 @@ commands:
 providers:
   anthropic
   azure
+  bedrock
   cerebras
   chatgpt
   commandcode
   deepseek
   fireworks
+  foundry
   gemini
   groq
   llamacpp
@@ -63,6 +65,7 @@ providers:
   opencode
   openrouter
   together
+  vertex
   vllm
   xai
 settings:
@@ -84,6 +87,7 @@ settings:
   allowedMcpServers[]..serverCommand[].
   allowedMcpServers[]..serverName
   allowedMcpServers[]..serverUrl
+  alwaysThinkingEnabled
   apiAddr
   apiKeyHelper
   apiToken
@@ -105,9 +109,12 @@ settings:
   autoMode.soft_deny[]
   autoMode.soft_deny[].
   autoScrollEnabled
+  autoUpdatesChannel
   availableModels[]
   availableModels[].
   awaySummaryEnabled
+  awsAuthRefresh
+  awsCredentialExport
   axScreenReader
   backgroundWake
   backgroundWakeLimit
@@ -158,6 +165,7 @@ settings:
   emojiCompletionEnabled
   enableAllProjectMcpServers
   enableHooks
+  enableWorkflows
   enabledMcpjsonServers[]
   enabledMcpjsonServers[].
   enabledPlugins{}
@@ -182,6 +190,7 @@ settings:
   footerLinksRegexes[]..pattern
   footerLinksRegexes[]..type
   footerLinksRegexes[]..url
+  gcpAuthRefresh
   goalFlow.limits.maxGoalTextChars
   goalFlow.limits.maxGoals
   goalFlow.limits.maxReasonChars
@@ -228,6 +237,7 @@ settings:
   mcpServers{}..toolLoading
   mcpServers{}..type
   mcpServers{}..url
+  minimumVersion
   mode
   model
   modelPricing{}
@@ -291,6 +301,7 @@ settings:
   providers{}..apiKeyEnv[]
   providers{}..apiKeyEnv[].
   providers{}..apiKeyHelper
+  providers{}..apiVersion
   providers{}..auth
   providers{}..authHeader
   providers{}..baseUrl
@@ -352,6 +363,12 @@ settings:
   sandbox.allowUnsandboxed
   sandbox.autoAllow
   sandbox.backend
+  sandbox.credentials.envVars[]
+  sandbox.credentials.envVars[]..mode
+  sandbox.credentials.envVars[]..name
+  sandbox.credentials.files[]
+  sandbox.credentials.files[]..mode
+  sandbox.credentials.files[]..path
   sandbox.credentials.preset
   sandbox.failIfUnavailable
   sandbox.filesystem.allowRead[]
@@ -384,6 +401,10 @@ settings:
   skillOverrides{}
   skillOverrides{}.
   spawnSessions
+  spellcheck.checker
+  spellcheck.color
+  spellcheck.enabled
+  spellcheck.language
   spinnerTipsEnabled
   spinnerTipsOverride.excludeDefault
   spinnerTipsOverride.label
@@ -406,6 +427,7 @@ settings:
   strictKnownMarketplaces[]..repo
   strictKnownMarketplaces[]..source
   strictKnownMarketplaces[]..url
+  strictPluginOnlyCustomization
   subagentWorktrees
   syntaxHighlightingDisabled
   terminalProgressBarEnabled
