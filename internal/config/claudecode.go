@@ -59,7 +59,7 @@ func init() {
 	subagentPromptCacheTtl switchModelsOnFlag
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
 	teammateMode tui
-	voice voiceEnabled wheelScrollAccelerationEnabled
+	voice voiceEnabled
 	wslInheritsWindowsSettings`) {
 		claudeCodeOnlyKeys[k] = true
 	}

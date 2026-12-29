@@ -604,7 +604,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	before := store.ReadRebuilt(state)
 	c := newAPIClient(cf)
 	if !printResult && cf.server == "" {
-		more := networkWarnings()
+		more := append(networkWarnings(), shellWarning()...)
 		if text := rebuiltSince(state, before); text != "" {
 			more = append(more, text)
 		}

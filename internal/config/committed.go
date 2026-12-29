@@ -220,7 +220,7 @@ func (s *Settings) narrowed() *Settings {
 		PrefersReducedMotion: s.PrefersReducedMotion, RespectGitignore: s.RespectGitignore, CopyFullResponse: s.CopyFullResponse, CopyOnSelect: s.CopyOnSelect, BashOutputMaxChars: s.BashOutputMaxChars,
 		SpinnerVerbs: s.SpinnerVerbs, SpinnerTipsEnabled: s.SpinnerTipsEnabled, SpinnerTipsOverride: s.SpinnerTipsOverride.texts(), ShowTurnDuration: s.ShowTurnDuration, TimeFormat: s.TimeFormat, TimeZone: s.TimeZone,
 		TerminalProgressBarEnabled: s.TerminalProgressBarEnabled, TerminalTitleFromRename: s.TerminalTitleFromRename, EmojiCompletionEnabled: s.EmojiCompletionEnabled, ShowClearContextOnPlanAccept: s.ShowClearContextOnPlanAccept, SyntaxHighlightingDisabled: s.SyntaxHighlightingDisabled,
-		ViewMode: s.ViewMode, Verbose: s.Verbose, AutoScrollEnabled: s.AutoScrollEnabled, MaxProseWidth: s.MaxProseWidth,
+		ViewMode: s.ViewMode, Verbose: s.Verbose, AutoScrollEnabled: s.AutoScrollEnabled, WheelScrollAccelerationEnabled: s.WheelScrollAccelerationEnabled, MaxProseWidth: s.MaxProseWidth,
 		EffortLevel: s.EffortLevel, ModelSettings: s.ModelSettings,
 		// Compared with the person's by narrowTo.
 		Mode: s.Mode, SkillOverrides: s.SkillOverrides,

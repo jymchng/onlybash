@@ -36,6 +36,7 @@ import (
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/core"
+	hostshell "github.com/jymchng/onlybash/internal/shell"
 )
 
 // Modes holds each session's permission mode and the "don't ask again"
@@ -714,8 +715,8 @@ var readOnlyPrograms = map[string]bool{
 // known read-only program from outside the project (root), nothing is
 // redirected into a file, and no argument makes it do more (command_options.go).
 func readOnlyCommand(cmd, root string) bool {
-	parts := splitCommand(cmd) // ; and | in quotes are text
-	if len(parts) == 0 || changesVariable(cmd) {
+	parts := splitCommand(cmd)                                                        // ; and | in quotes are text
+	if len(parts) == 0 || changesVariable(cmd) || hostshell.IsCmd(hostshell.Path()) { // sort /O writes, and cmd.exe has such more
 		return false
 	}
 	for _, p := range parts {

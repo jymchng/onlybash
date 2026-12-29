@@ -560,11 +560,12 @@ func (c *Client) PostMessage(ctx context.Context, sessionID, taskID, id, text st
 
 // PostFromAgent is PostMessage for a text that another agent or a script
 // wrote: it authorizes nothing. from is the message_from of the turn it starts
-// when the running one does not read it.
+// when the running one does not read it. With the same id it can be sent again
+// to a server that has the capability messages.once.
 //
 //go:noinline
-func (c *Client) PostFromAgent(ctx context.Context, sessionID, taskID, from, text string) (bool, error) {
-	return c.post(ctx, "/v1/sessions/"+sessionID+"/messages?from_agent=true&from="+url.QueryEscape(from)+"&task_id="+url.QueryEscape(taskID), map[string]any{"id": "", "text": text})
+func (c *Client) PostFromAgent(ctx context.Context, sessionID, taskID, id, from, text string) (bool, error) {
+	return c.post(ctx, "/v1/sessions/"+sessionID+"/messages?from_agent=true&from="+url.QueryEscape(from)+"&task_id="+url.QueryEscape(taskID), map[string]any{"id": id, "text": text})
 }
 
 // PostTyped is PostMessage for a text that a person typed, with the "@file"

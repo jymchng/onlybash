@@ -127,6 +127,9 @@ func (r *Shells) PostUserMessage(sessionID string, m UserMessage) bool {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if m.ID != "" && !m.Shell && slices.Contains(r.heard, heardMessage{sessionID, m.ID}) {
+		return true
+	}
 	i := len(r.inboxes[sessionID]) - 1
 	if m.TaskID != "" {
 		i = r.inboxAt(sessionID, m.TaskID)
@@ -254,6 +257,7 @@ func (r *Shells) closeInbox(sessionID, taskID string, always bool) []UserMessage
 	b.msgs = nil
 	b.took(out)
 	if always || len(out) == 0 {
+		r.remember(sessionID, b, out)
 		r.removeInbox(sessionID, i)
 	}
 	return out
