@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
@@ -72,6 +73,7 @@ func useSkill(t *testing.T, u skillUse) (seen skillSeen) {
 		turns = append([]*model.Response{toolTurn(call("c1", "skill", map[string]string{"name": "probe", "args": u.args}))}, turns...)
 	}
 	tr := newTestRun(t, turns...)
+	tr.cfg.DefaultTimeout = time.Minute // the first start of a program can take a loaded Windows machine seconds; the daemon gives 120 s
 	if err := os.WriteFile(filepath.Join(tr.workdir, "notes"), []byte("one\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -310,6 +312,7 @@ func TestSkillCommandsRunAsTheBashToolDoes(t *testing.T) {
 	t.Parallel()
 	skill := useSkill(t, skillUse{recorded: true, body: "x !`cat notes`"})
 	tr := newTestRun(t, toolTurn(call("c1", "bash", map[string]string{"command": "cat notes"})), textTurn("done", model.Usage{}))
+	tr.cfg.DefaultTimeout = time.Minute // as useSkill
 	if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
 		t.Fatal(err)
 	}

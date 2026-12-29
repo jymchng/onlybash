@@ -132,7 +132,7 @@ func (o *Responses) send(ctx context.Context, payload []byte, modelName string, 
 			return nil, err
 		}
 	} else {
-		resp, gaveUp, err = doWithRetry(ctx, client, func() (*http.Request, error) {
+		resp, gaveUp, err = doWithRetry(ctx, modelName, client, func() (*http.Request, error) {
 			r, err := http.NewRequestWithContext(ctx, http.MethodPost, at, bytes.NewReader(payload))
 			if err != nil {
 				return nil, errs.Errorf("%s: build request: %w", o.cfg.displayName(), err)

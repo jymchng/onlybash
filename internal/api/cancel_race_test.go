@@ -70,3 +70,43 @@ func TestCancelWhileTheTaskMovesOn(t *testing.T) {
 		})
 	}
 }
+
+// Who stops a subagent stops what it started, too: nobody hears of that, and
+// it went on at the person's cost. A conversation's agents and a teammate's go on.
+func TestCancelSubagentStopsItsOwn(t *testing.T) {
+	t.Parallel()
+	srv, mem := newTestAPI(t)
+	h := srv.Handler()
+	agent := createTestAgent(t, h, "cancel")
+	ctx := context.Background()
+	add := func(id, parent string, meta map[string]string) {
+		if err := mem.CreateTask(ctx, &core.Task{ID: id, ParentTaskID: parent, AgentID: agent.ID, State: core.TaskRunning, Input: "x", Metadata: meta, CreatedAt: core.Now(), Version: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("tsk_main", "", nil)
+	add("tsk_a", "tsk_main", nil)
+	add("tsk_a1", "tsk_a", nil)
+	add("tsk_a11", "tsk_a1", nil)
+	add("tsk_b", "tsk_main", nil)
+	add("tsk_mate", "tsk_main", map[string]string{"teammate": "ann"})
+	add("tsk_m1", "tsk_mate", nil)
+	states := func() (out string) {
+		for _, id := range []string{"tsk_main", "tsk_a", "tsk_a1", "tsk_a11", "tsk_b", "tsk_mate", "tsk_m1"} {
+			task, err := mem.GetTask(ctx, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out += string(task.State[0])
+		}
+		return out
+	}
+	for _, c := range []struct{ id, want string }{{"tsk_a", "RCCCRRR"}, {"tsk_mate", "RCCCRCR"}, {"tsk_main", "CCCCRCR"}} {
+		if rec := doReq(t, h, "POST", "/v1/tasks/"+c.id+"/cancel", nil, nil); rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", c.id, rec.Code, rec.Body)
+		}
+		if got := states(); got != c.want {
+			t.Errorf("%s stopped: %s, want %s", c.id, got, c.want)
+		}
+	}
+}

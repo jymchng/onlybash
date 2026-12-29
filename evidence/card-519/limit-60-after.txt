@@ -1,0 +1,140 @@
+== started
+
+● Agent(read part 8)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 7)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 5)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 4)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 3)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 2)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 6)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 11)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 0)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+Thought for 1s, ran 12 agents
+
+● Twelve agents are at work.
+
+✻ Brewed for 1s · done 10:18 · 200 tokens · $0.02
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents · ↓ to manage
+  ● main
+  ◯ a11  Bash(echo 11 > f11.txt; sleep 15)               3s
+  ◯ a4  Bash(echo 4 > f4.txt; sleep 8)                   2s
+  ◯ a0  Bash(echo 0 > f0.txt; sleep 4)                   2s
+  ◯ a8  Bash(echo 8 > f8.txt; sleep 12)                  2s
+  ◯ a1  Bash(echo 1 > f1.txt; sleep 5)                   1s
+  ◯ a7  Bash(echo 7 > f7.txt; sleep 11)                  1s
+
+== later
+● Agent(read part 6)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 11)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 0)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+Thought for 1s, ran 12 agents
+
+● Twelve agents are at work.
+
+✻ Brewed for 1s · done 10:18 · 200 tokens · $0.02
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents · ↓ to manage
+  ● main
+  ◯ a11  Bash(echo 11 > f11.txt; sleep 15)              15s
+  ◯ a4  Rate limited · waiting for its…  15s · ↓ 100 tokens
+  ◯ a0  Agent(check part 0)              14s · ↓ 200 tokens
+  ◯ a8  Bash(echo 8 > f8.txt; sleep 12)                 14s
+  ◯ a1  Rate limited · retrying in 10s…  14s · ↓ 200 tokens
+  ◯ a7  Bash(echo 7 > f7.txt; sleep 11)                 13s
+  … +6 more
+
+== limited
+● Agent(read part 6)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 11)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 0)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+Thought for 1s, ran 12 agents
+
+● Twelve agents are at work.
+
+✻ Brewed for 1s · done 10:18 · 200 tokens · $0.02
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents · ↓ to manage
+  ● main
+  ◯ a11  Rate limited · waiting for it…  28s · ↓ 100 tokens
+  ◯ a4  Rate limited · waiting for it…  27s · ↓ 1.1k tokens
+  ◯ a0  Bash(sleep 6) (+1)               26s · ↓ 200 tokens
+  ◯ a8  Rate limited · retrying in 9s …  26s · ↓ 100 tokens
+  ◯ a1  Bash(sleep 6) (+1)               26s · ↓ 200 tokens
+  ◯ a7  Rate limited · retrying in 9s …  25s · ↓ 100 tokens
+  … +6 more
+
+== /tasks
+
+● Agent(read part 2)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 6)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 11)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 0)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+Thought for 1s, ran 12 agents
+
+● Twelve agents are at work.
+
+✻ Brewed for 1s · done 10:18 · 200 tokens · $0.02
+────────────────────────────────────────────────────────────
+  Background
+  15 background tasks
+
+  ❯ ● a11: read …   agent · running · 30s · standin-1 · $…
+    ● a4: read p…   agent · running · 30s · standin-1 · $…
+    ● a0: read p…   agent · running · 29s · standin-1 · $…
+    ● a0n: check part…   agent · running · 15s · standin-1
+    ● a8: read p…   agent · running · 29s · standin-1 · $…
+    ● a1: read p…   agent · running · 29s · standin-1 · $…
+    ● a1n: check part…   agent · running · 14s · standin-1
+    ● a7: read p…   agent · running · 28s · standin-1 · $…
+    ● a6: read p…   agent · running · 27s · standin-1 · $…
+    ● a2: read p…   agent · running · 27s · standin-1 · $…
+    ● a2n: check part …   agent · running · 4s · standin-1
+    ● a5: read p…   agent · running · 27s · standin-1 · $…
+    ● a9: read p…   agent · running · 26s · standin-1 · $…
+    ● a3: read p…   agent · running · 26s · standin-1 · $…
+    ● a10: read …   agent · running · 25s · standin-1 · $…
+      Earlier in this session (0)
+
+  ↑/↓ to navigate · x to stop · enter to view · esc to close
+

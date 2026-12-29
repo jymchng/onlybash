@@ -1,0 +1,8 @@
+── this computer connects anew
+✓ daemon stopped
+✓ gpu: ready
+  version v0.8.901 · machine 322868fafbc7 · api 1 · sessions, spawn, events.stream, messages, notices, bundles, messages.back, messages.once, settings, agents, main_agent, session_wake, handover.open
+  token: ssh
+  provider: standin, ready
+89 /home/dev/.local/bin/onlybash server --daemon
+294 sh -c pgrep -af "server --daemon" | cut -c1-100

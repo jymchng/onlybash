@@ -473,10 +473,7 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 			r.monitorEnded(sh)
 		}
 		tell := !sh.info.Notified
-		if sh.awaited && r.changed != nil {
-			close(r.changed)
-			r.changed = nil
-		}
+		r.wakeWaiting()
 		r.mu.Unlock()
 		cancel()
 		close(sh.done)
@@ -657,6 +654,15 @@ func (n notices) entry(at time.Time) TranscriptEntry {
 	return TranscriptEntry{Role: model.RoleUser, Content: noticeMessage(n.texts), Timestamp: at, Shown: &core.Shown{Notices: n.rows}}
 }
 
+// showChannels tells the clients which messages of channels the model reads now.
+func (e *EngineImpl) showChannels(cfg *Config, rows []core.Notice) {
+	for i := range rows {
+		if rows[i].Channel {
+			e.emit(cfg, "channel.message", map[string]any{"text": rows[i].Text})
+		}
+	}
+}
+
 // waitingNotices are the rows of what was not taken yet, but for commands.
 func (r *Shells) waitingNotices(sessionID string) (rows []core.Notice) {
 	r.mu.Lock()
@@ -739,6 +745,16 @@ func (r *Shells) noteLocked(sessionID, text string, row core.Notice) {
 		r.notes[sessionID] = &notices{}
 	}
 	r.notes[sessionID].add(text, row)
+	r.wakeWaiting()
+}
+
+// wakeWaiting has every WaitAgents look whether its session has news. r.mu is
+// held.
+func (r *Shells) wakeWaiting() {
+	if r.changed != nil {
+		close(r.changed)
+		r.changed = nil
+	}
 }
 
 // NotifyWake is Notify for news worth a turn when the session is idle: another
@@ -783,10 +799,7 @@ func (r *Shells) AgentGone(sessionID string) {
 	if r.agents[sessionID]--; r.agents[sessionID] <= 0 {
 		delete(r.agents, sessionID)
 	}
-	if r.changed != nil {
-		close(r.changed)
-		r.changed = nil
-	}
+	r.wakeWaiting()
 }
 
 func (r *Shells) agentEnded(sessionID, notice string, row core.Notice) {
@@ -807,10 +820,6 @@ func (r *Shells) agentEnded(sessionID, notice string, row core.Notice) {
 		delete(r.agents, sessionID)
 	}
 	r.noteLocked(sessionID, notice, row)
-	if r.changed != nil {
-		close(r.changed)
-		r.changed = nil
-	}
 }
 
 // RunningAgents counts a session's background agents still working.
@@ -832,52 +841,59 @@ func (r *Shells) Awaited(sessionID string) int {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	n, _ := r.awaitedLocked(sessionID)
+	n, _ := r.awaitedLocked(sessionID, "")
 	return n
 }
 
-// awaitedLocked is Awaited, and whether such a command ended untold.
-func (r *Shells) awaitedLocked(sessionID string) (n int, ended bool) {
+// awaitedLocked is Awaited, and whether there is something to tell the turn
+// taskID already.
+func (r *Shells) awaitedLocked(sessionID, taskID string) (n int, news bool) {
 	n = r.agents[sessionID]
+	news = r.notes[sessionID] != nil || len(r.messages[sessionID]) > 0
+	if i := r.inboxAt(sessionID, taskID); i >= 0 {
+		news = news || len(r.inboxes[sessionID][i].msgs) > 0
+	}
 	for _, sh := range r.shells {
 		switch {
-		case !sh.awaited || sh.info.SessionID != sessionID:
-		case sh.info.EndedAt == nil:
+		case sh.info.SessionID != sessionID:
+		case sh.info.EndedAt != nil:
+			news = news || !sh.info.Notified
+		case sh.awaited:
 			n++
-		case !sh.info.Notified:
-			ended = true
 		}
 	}
-	return n, ended
+	return n, news
 }
 
 // WaitAgents blocks until one of the session's background agents, or of its
-// commands that ran past their time limit, ends (true)
+// commands that ran past their time limit, ends, or a message comes (true),
 // or ctx is done (false). With none running it returns false at once, unless
-// a notice is already waiting (true).
+// there is something to tell already (true).
 func (r *Shells) WaitAgents(ctx context.Context, sessionID string) bool {
+	return r.waitNews(ctx, sessionID, "")
+}
+
+// waitNews is WaitAgents for a turn, which a person's message ends too.
+func (r *Shells) waitNews(ctx context.Context, sessionID, taskID string) bool {
 	if r == nil {
 		return false
 	}
-	r.mu.Lock()
-	if r.notes[sessionID] != nil || len(r.messages[sessionID]) > 0 {
+	for {
+		r.mu.Lock()
+		if n, news := r.awaitedLocked(sessionID, taskID); n == 0 || news {
+			r.mu.Unlock()
+			return news
+		}
+		if r.changed == nil {
+			r.changed = make(chan struct{})
+		}
+		ch := r.changed
 		r.mu.Unlock()
-		return true
-	}
-	if n, ended := r.awaitedLocked(sessionID); n == 0 || ended {
-		r.mu.Unlock()
-		return ended
-	}
-	if r.changed == nil {
-		r.changed = make(chan struct{})
-	}
-	ch := r.changed
-	r.mu.Unlock()
-	select {
-	case <-ch:
-		return true
-	case <-ctx.Done():
-		return false
+		select {
+		case <-ch: // for any session: look whether it was this one's
+		case <-ctx.Done():
+			return false
+		}
 	}
 }
 

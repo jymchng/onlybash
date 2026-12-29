@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
@@ -410,6 +411,11 @@ func (r *Shells) AgentInterrupted(sessionID, desc, agentID, teammate, to, taskID
 // answer, as Claude Code's task notification does.
 func agentNotice(desc, agentID, answer string, err error) string {
 	name := cmp.Or(desc, agentID)
+	if errors.Is(err, context.Canceled) || errors.Is(err, ErrCancelled) {
+		// What follows the cause is where its changes are.
+		_, left, _ := strings.Cut(err.Error(), "\n\n")
+		return strings.TrimSpace(fmt.Sprintf("Background agent %q (%s) was stopped before it was done, so there is no answer.\n\n%s", name, agentID, left))
+	}
 	if err != nil {
 		return AgentFailedHead(desc, agentID) + err.Error()
 	}

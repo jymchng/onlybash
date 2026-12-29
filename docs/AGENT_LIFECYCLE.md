@@ -124,7 +124,10 @@ it, and agents described in files, is in [agents.md](agents.md).
    top-level task, with the same state machine and event log. The tool returns
    `{"status": "dispatched"}` at once; the answer, or the error of a child that
    failed, reaches the parent as a `<task-notification>` before its next model call,
-   or starts a turn when the parent is idle.
+   or starts a turn when the parent is idle. A child that started children of its own
+   ends its turn when it has heard of all of them. A message of the parent to a child that
+   has ended starts a turn of that child, whose answer goes the same way
+   (`internal/server/comeback.go`).
 5. **Depth cap.** Three levels (`ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH` sets another
    number) bound recursive spawning. Depth is
    carried on the per-run `delegator` and is immutable, so the cap survives the
@@ -138,7 +141,8 @@ it, and agents described in files, is in [agents.md](agents.md).
 7. **What a child gets.** A session and a `transcript.json` of its own, the task's
    text, and the parent's restrictions: permission mode, deny rules, `--tools`,
    sandbox. In a git project it works in a worktree of its own, else in the parent's
-   folder. It does not see the parent's conversation; a `/subtask` starts with a copy.
+   folder. The worktrees of nested children are beside each other, not one in the other, and
+   one goes when its last turn ended and nothing changed in it (`internal/server/agent_trees.go`). It does not see the parent's conversation; a `/subtask` starts with a copy.
 
 ### Parallelism
 

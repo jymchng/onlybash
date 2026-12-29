@@ -140,6 +140,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	// In a git project the child gets its own worktree, so agents working
 	// at once do not trample each other (Claude Code's isolation).
 	var wt *worktree
+	shared := "" // why it has none
 	on, _ := taskSwitches(d.parent)
 	if dir := projectWorkdir(d.parent); dir != "" && opts.Isolation != "none" &&
 		(opts.Isolation == "worktree" || on.SubagentWorktrees) {
@@ -157,6 +158,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		switch {
 		case werr == nil:
 			wt = w
+			d.exec.trees.enter(w.Path)
 			meta[SettingsDirKey] = settingsDir(d.parent)
 			meta[ProjectDirKey] = w.Dir
 			meta["worktree"] = w.Path
@@ -165,7 +167,17 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 			return "", errs.Errorf("isolation worktree: %w", werr)
 		default:
 			slog.Info("subagent works without a worktree", "dir", dir, "err", werr)
+			if _, err := git(ctx, dir, "rev-parse", "--verify", "HEAD^{commit}"); err == nil {
+				shared = "it works in " + dir + " like the conversation, because git could not make a worktree for it: " + lastReason(werr)
+			}
 		}
+	}
+	if wt == nil {
+		leave, err := d.exec.enterTree(ctx, meta, false)
+		if err != nil {
+			return "", err
+		}
+		defer leave() // its parent's
 	}
 	if opts.Description != "" {
 		meta["description"] = opts.Description
@@ -249,13 +261,16 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	if ctx.Err() != nil && d.exec.stopping() {
 		untrack()
 		if wt != nil {
-			_ = wt.finish(ctx)
+			_ = d.exec.leaveTree(ctx, wt)
 		}
 		return "", errs.Errorf("the server is stopping")
 	}
 	if err := d.exec.srv.Store.CreateTask(ctx, childTask); err != nil {
 		untrack()
 		teams.quit(mate)
+		if wt != nil {
+			_ = d.exec.leaveTree(ctx, wt)
+		}
 		return "", errs.Errorf("create child task: %w", err)
 	}
 	_ = d.exec.srv.Store.AppendEvent(ctx, &core.Event{
@@ -295,6 +310,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	}
 	if warning != "" {
 		warnings = append(warnings, warning)
+	}
+	if shared != "" {
+		warnings = append(warnings, shared)
 	}
 	if len(warnings) > 0 {
 		startData["warnings"] = warnings
@@ -355,7 +373,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		}
 		d.giveBack(ctx, childTask, child)
 		if wt != nil {
-			return "", wt.keep(ctx, ctx.Err())
+			return "", d.exec.keepTree(ctx, wt, ctx.Err())
 		}
 		return "", ctx.Err()
 	case out := <-done:
@@ -366,7 +384,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		if out.err != nil {
 			d.giveBack(ctx, childTask, child)
 			if wt != nil {
-				return "", wt.keep(ctx, out.err)
+				return "", d.exec.keepTree(ctx, wt, out.err)
 			}
 			return "", out.err
 		}
@@ -380,14 +398,17 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 				err = errs.Errorf("%w: %s", err, stored.Error)
 			}
 			if wt != nil {
-				err = wt.keep(ctx, err)
+				err = d.exec.keepTree(ctx, wt, err)
 			}
 			return "", err
 		}
 		if wt != nil {
-			if note := wt.finish(ctx); note != "" && opts.Schema == "" {
+			if note := d.exec.leaveTree(ctx, wt); note != "" && opts.Schema == "" {
 				return out.output + "\n\n" + note, nil
 			}
+		}
+		if shared != "" && opts.Schema == "" {
+			return out.output + "\n\nThis subagent had no worktree of its own: " + shared, nil
 		}
 		return out.output, nil
 	}

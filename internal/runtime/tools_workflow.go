@@ -469,6 +469,7 @@ func (m *BudgetMeter) addScript(usd float64, tokens int64) error {
 	case m.exec.MaxTokens > 0 && all >= m.exec.MaxTokens:
 		return limitReached([]string{fmt.Sprintf("tokens %d/%d", all, m.exec.MaxTokens)})
 	case limit > 0 && used >= limit:
+		m.endAgents(m.usedUp(used, limit))
 		return limitReached([]string{m.usedUp(used, limit)})
 	case m.exec.MaxRuntimeSec > 0 && m.elapsed(time.Now()) >= time.Duration(m.exec.MaxRuntimeSec)*time.Second:
 		return limitReached([]string{fmt.Sprintf("runtime %ds", m.exec.MaxRuntimeSec)})
