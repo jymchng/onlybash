@@ -81,6 +81,9 @@ func TestRequestsUnchangedWithoutReasoning(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if cfg.Cloud != nil && ps.API == "anthropic" {
+			continue // newer than the file, with tests of its own
+		}
 		tr := &goldenTransport{wire: ps.API}
 		cfg.HTTPClient, cfg.APIKey = &http.Client{Transport: tr}, "k"
 		p, err := model.NewFromConfig(cfg)
@@ -102,6 +105,9 @@ func TestRequestsUnchangedWithoutReasoning(t *testing.T) {
 			}
 		}
 		for i, b := range tr.bodies {
+			if name == "gemini" { // newer than the file: TestGeminiSignatures
+				b = []byte(strings.ReplaceAll(string(b), `,"extra_content":{"google":{"thought_signature":"skip_thought_signature_validator"}}`, ""))
+			}
 			fmt.Fprintf(&got, "%s %d %s\n", name, i, b)
 		}
 	}

@@ -1,0 +1,3 @@
+⚠ The list of conversations was damaged and was rebuilt: 3 conversations are in it. Each asks before it acts until you choose another permission mode. 1 schedule is paused: look at `onlybash schedule list`, then resume. The damaged file is kept as /data/workspace/wt/tmp-493/run/ob/daemon/state.json.bad-20261229T000535.
+ID                            NAME            WHEN            NEXT  LAST RUN  STATUS
+sch_my7y38tjebaecd9096927ced  check the mail  daily at 09:00  -     -         paused: the list of conversations was damaged and rebuilt: look whether this is right, then resume it

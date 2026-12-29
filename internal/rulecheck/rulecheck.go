@@ -39,6 +39,9 @@ var ruleNames = map[string]string{
 // one does nothing.
 var checked = []string{"Bash", "Read", "Edit", "Write", "WebFetch", "WebSearch", "view_image", "auto_memory", "BashUnsandboxed", "Cd"}
 
+// spawnSession asks before each session, so that a rule of the name alone counts.
+const spawnSession = "spawn_session"
+
 // claudeNames are other names Claude Code has or had for tools that OnlyBash
 // calls something else, in lower case.
 var claudeNames = map[string]string{
@@ -92,7 +95,7 @@ func Check(list, rule string) string {
 			return ""
 		}
 		likely, claude := likelyName(name)
-		if likely != "" && !slices.Contains(checked, likely) && (list == "ask" || hasSpec) {
+		if likely != "" && !slices.Contains(checked, likely) && (list == "ask" && likely != spawnSession || hasSpec) {
 			if claude {
 				return ""
 			}
@@ -171,7 +174,7 @@ func Explain(list, rule string) string {
 		return s
 	}
 	byName := tool == "Task" || tool == "Skill"
-	if !byName && !slices.Contains(checked, tool) && (list == "ask" && bare || !bare && !param) {
+	if !byName && !slices.Contains(checked, tool) && (list == "ask" && bare && tool != spawnSession || !bare && !param) {
 		return "is for a tool whose calls OnlyBash does not compare with such rules, so " + effect + "."
 	}
 	return ""

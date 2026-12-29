@@ -43,6 +43,7 @@ type MovedError struct {
 	Resumed      bool   // by /resume or --resume: SessionID is another conversation than the one before
 	Named        bool   // the person named it, and did not pick it from the list
 	Prompt       string // to send there
+	Restart      bool   // by /restart, in the same folder
 
 	from *model
 }
@@ -226,11 +227,7 @@ func (m *model) applyCd(msg *cdAnswerMsg) tea.Cmd {
 		}
 		return nil
 	}
-	m.closeStream()
-	o := &m.opts
-	m.moved = &MovedError{Dir: msg.dir, SessionID: m.sessionID, Attached: o.Attached, NewSession: o.NewSession && !m.used, Title: firstNonEmptyStr(o.SessionTitle, m.pendingTitle),
-		TitleAuto: m.titleAuto, Permission: o.Permission, Effort: o.Effort, AddDirs: o.AddDirs, AllowedTools: o.AllowedTools,
-		Denied: o.DisallowedTools, DebugLog: o.DebugLog, Done: msg.done}
+	m.leaveFor(&MovedError{Dir: msg.dir, Done: msg.done})
 	if msg.resume != "" {
 		e := m.moved
 		e.SessionID, e.Attached, e.NewSession, e.Title, e.TitleAuto, e.Resumed = msg.resume, false, false, "", false, true
@@ -245,11 +242,16 @@ func (m *model) arrive(e *MovedError) {
 	if e.Problem != "" {
 		text = "Not moved: " + e.Problem
 	}
-	command := "/cd "
+	command := "/cd " + termtext.Printable(e.Dir)
 	if e.Resumed {
-		command = "/resume in "
+		command = "/resume in " + termtext.Printable(e.Dir)
+	} else if e.Restart {
+		command, text = "/restart", "Started again. The settings, rules, hooks, MCP servers, instructions and skills are read anew."
+		if e.Problem != "" {
+			text = "The new version did not start: " + e.Problem
+		}
 	}
-	m.sessionReply(command+termtext.Printable(e.Dir), text, e.Problem != "")
+	m.sessionReply(command, text, e.Problem != "")
 	old := e.from
 	if old == nil || e.Resumed {
 		return // another conversation, with a draft of its own
@@ -269,5 +271,5 @@ func (m *model) arrive(e *MovedError) {
 // that runs: it belongs to a new conversation, or to another folder.
 func (m *model) changesPlace(text string) bool {
 	name, _, ok := m.slashLine(text)
-	return m.isClear(text) || ok && name == "/cd" && !hasCommand(m.skillCmds, name)
+	return m.isClear(text) || ok && (name == "/cd" || fullCommandName(name) == "/restart") && !hasCommand(m.skillCmds, name)
 }

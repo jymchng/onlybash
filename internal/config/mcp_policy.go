@@ -78,4 +78,5 @@ func BlockMCP(projectDir string, entries []mcp.Entry, flag ...*Settings) {
 		return
 	}
 	p.Block(entries, os.LookupEnv)
+	blockOwnMCP(entries)
 }

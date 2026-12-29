@@ -1,0 +1,22 @@
+go test -v ./internal/server -run Year, ONLYBASH_TEST_DAYS=365
+
+before (tidy.go without its work):
+bundles          365 files    1825000 bytes
+crashes           20 files       1520 bytes
+daemon           367 files    8836221 bytes
+daemon.log         1 files  153300000 bytes
+debug            365 files    1095000 bytes
+projects         365 files     365000 bytes
+sessions         730 files    1460000 bytes
+sockets          365 files          0 bytes
+tasks           1460 files     146000 bytes
+TMP              365 files     365000 bytes
+
+after:
+crashes           20 files       1520 bytes
+daemon             2 files     311645 bytes
+daemon.log.1       1 files   10485760 bytes
+daemon.log         1 files    6300000 bytes
+debug             20 files      60000 bytes
+sessions         365 files     730000 bytes
+tasks            365 files      36500 bytes
