@@ -8,13 +8,11 @@ import (
 )
 
 var (
-	// aside ends the name of a copy that an editor or a person made.
-	aside = lazyregexp.New(`(~|\.(bak|backup|old|orig|save|swp|[0-9]+))$`)
+	// copyEnd ends the name of a copy that an editor or a person made.
+	copyEnd = lazyregexp.New(`(~|\.(bak|backup|old|orig|save|swp|[0-9]+))$`)
 	// secretName is what /ship's list, made for a warning, lacks. It is about
 	// names in lower case.
-	secretName = lazyregexp.New(`^(\.env.*|.*\.env|\.?envrc|\.git-credentials|\.dockercfg|\.netrc.*|_netrc|\.htpasswd|\.vault-token|\.terraformrc|\.yarnrc\.yml|\.?kubeconfig|auth\.json|` +
-		`service[-_]?account.*\.json|.*\.(tfstate|tfvars|tfvars\.json|jks|keystore|ppk|asc|gpg|ovpn|token)|id_(rsa|dsa|ecdsa|ed25519).*|` +
-		`(.*[-_. ])?(secret|password|passwd|credential)s?([-_. ].*)?)$`)
+	secretName = lazyregexp.New(`^(\.env([-_. ].*)?|.*\.env|\.?envrc|\.git-credentials|\.dockercfg|\.netrc.*|_netrc|\.htpasswd|\.vault-token|\.terraformrc|\.yarnrc\.yml|\.?kubeconfig|auth\.json|service[-_]?account.*\.json|.*\.(tfstate|tfvars|tfvars\.json|jks|keystore|ppk|asc|gpg|ovpn|token)|id_(rsa|dsa|ecdsa|ed25519).*|(.*[-_. ])?(secret|password|passwd|credential)s?([-_. ].*)?)$`)
 	// codeName is of a program: "password_reset.go" is no password.
 	codeName = lazyregexp.New(`\.(go|js|jsx|mjs|cjs|ts|tsx|vue|svelte|py|rb|rs|java|kt|swift|c|h|cc|cpp|hpp|cs|php|sh|sql|html|css|scss|md|rst)$`)
 	// secretFolders hold keys and sign-ins, most of sandbox.Logins among them.
@@ -40,7 +38,7 @@ func MayHoldSecrets(path string) bool {
 		if secretFile.MatchString("/"+strings.ReplaceAll(name, "\x00", "")+"\x00") || secretName.MatchString(strings.ReplaceAll(name, "\n", " ")) && !codeName.MatchString(name) {
 			return true
 		}
-		cut := aside.ReplaceAllString(name, "")
+		cut := copyEnd.ReplaceAllString(name, "")
 		if cut == name {
 			return false
 		}
