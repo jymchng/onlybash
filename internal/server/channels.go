@@ -58,11 +58,13 @@ type channel struct {
 // listenTurn listens to the servers that the conversation's task names, and
 // says once of each how that went.
 func (e *Executor) listenTurn(ctx context.Context, task *core.Task, session *core.Session, servers []mcp.Status) {
-	if session == nil {
-		return
-	}
 	entries := strings.Fields(task.Metadata[ChannelsKey])
-	if task.Metadata[InteractiveKey] != "true" {
+	switch {
+	case task.Metadata["restricted"] == "true":
+		entries = nil
+	case len(entries) == 0 && (daemonTurn(task) || !typedByPerson(task) || task.Metadata[core.MetaBrowser] != ""):
+		return // a turn between those of the terminal with --channels says nothing about them
+	case task.Metadata[InteractiveKey] != "true":
 		entries = nil
 	}
 	// What an earlier turn listened to counts no longer than it is named and allowed.

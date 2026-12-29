@@ -535,6 +535,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	var again func(context.Context) runtime.MCPNow
 	var arrived func() bool
 	var skillsAgain func(context.Context) []skills.Skill
+	var offered []mcp.Status // the MCP servers
+	ownTurn := false         // of the conversation itself, for listenTurn
 	bare, custom := task.Metadata["bare"] == "true", customized(task)
 	if s.ext != nil {
 		md := task.Metadata
@@ -560,9 +562,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			runSkills = reminderSkills(runSkills)
 		}
 		live, connected = liveServers(servers), connections(servers)
-		if depth == 0 {
-			e.listenTurn(ctx, task, session, servers)
-		}
+		offered = servers
 		if custom && task.Metadata[core.MetaReminder] == "" {
 			skillsAgain = func(ctx context.Context) []skills.Skill {
 				found, _, _, _ := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
@@ -571,7 +571,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		}
 		again = func(ctx context.Context) runtime.MCPNow {
 			_, tools, servers, arrived := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
-			if depth == 0 {
+			if ownTurn {
 				e.listenTurn(ctx, task, session, servers)
 			}
 			return runtime.MCPNow{Tools: tools, Live: liveServers(servers), Servers: connections(servers), Arrived: arrived}
@@ -859,6 +859,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.giveTitle(ctx, task, session, agent, provider)
 		e.noteBranch(ctx, task, session)
 		defer e.noteBranch(ctx, task, session) // the turn may have changed it
+		ownTurn = true
+		e.listenTurn(ctx, task, session, offered)
 		cfg.SkillUsed = e.monitorTurn(ctx, task, session, workdir, monitors, cfg.SkillUsed)
 	}
 	cfg.SkillUsed = s.ext.countSkills(cfg.SkillUsed)
