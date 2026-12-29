@@ -22,7 +22,7 @@ OnlyBash v0.1.0-dev · standin-1
 
 
 
-                                 spelling is not checked: aspell, hunspell, ispell is not installed
+                             spelling is not checked: aspell, hunspell and ispell are not installed
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ teh word
 ────────────────────────────────────────────────────────────────────────────────────────────────────
