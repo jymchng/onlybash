@@ -79,7 +79,7 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 	md := map[string]string{}
 	run, runErr := s.workflows.Get(meta[core.MetaWorkflowRunID])
 	// The start is the person's newest word until they type a prompt.
-	started := runErr == nil && len(run.Settings) > 0 && (last == nil || !last.CreatedAt.After(run.CreatedAt))
+	started := runErr == nil && startedSince(run, last)
 	if started {
 		for _, k := range carriedKeys {
 			if v := run.Settings[k]; v != "" {
