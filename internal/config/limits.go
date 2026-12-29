@@ -24,6 +24,7 @@ var limitAdvice = map[string]string{
 const (
 	strictHostsKey    = "sandbox.network.strictAllowlist"
 	managedDomainsKey = "sandbox.network.allowManagedDomainsOnly"
+	managedExcludeKey = "sandbox.allowManagedExcludedCommandsOnly"
 )
 
 // misread are the restrictions that do nothing because of how they are
@@ -67,7 +68,9 @@ func (s *Settings) managedOnly() (keys []string) {
 		{"strictPluginOnlyCustomization", len(s.StrictPluginOnlyCustomization) > 0 && restricts(s.StrictPluginOnlyCustomization)},
 		{"allowManagedMcpServersOnly", s.AllowManagedMcpServersOnly}, {"allowManagedPermissionRulesOnly", s.AllowManagedPermissionRulesOnly},
 		{"strictKnownMarketplaces", s.StrictKnownMarketplaces != nil}, {"blockedMarketplaces", len(s.BlockedMarketplaces) > 0},
+		{"channelsEnabled", s.ChannelsEnabled != nil && !*s.ChannelsEnabled}, {"allowedChannelPlugins", s.AllowedChannelPlugins != nil},
 		{managedDomainsKey, s.Sandbox != nil && s.Sandbox.Network.AllowManagedDomainsOnly},
+		{managedExcludeKey, s.Sandbox != nil && s.Sandbox.AllowManagedExcludedCommandsOnly},
 	} {
 		if k.set {
 			keys = append(keys, k.key)
@@ -85,7 +88,7 @@ func restricts(v json.RawMessage) bool {
 // OnlyBash's; nil when it is not. As there, commands run without a sandbox
 // where there is none, unless failIfUnavailable is set; implied says that nobody
 // wrote so (see MayBeMissing), or that nobody wrote "off". Of one that is not enabled the keys of the network
-// stay when they close it: they count when the sandbox is turned on elsewhere.
+// stay when they close it, and the commands that leave it: they count when the sandbox is turned on elsewhere.
 func ownSandbox(v json.RawMessage) (own json.RawMessage, implied bool) {
 	var obj map[string]json.RawMessage
 	if json.Unmarshal(v, &obj) != nil {
@@ -94,10 +97,19 @@ func ownSandbox(v json.RawMessage) (own json.RawMessage, implied bool) {
 	var network struct{ StrictAllowlist, AllowManagedDomainsOnly bool }
 	_ = json.Unmarshal(obj["network"], &network)
 	if string(obj["enabled"]) != "true" {
-		if !network.StrictAllowlist && !network.AllowManagedDomainsOnly {
+		keep := map[string]any{"mode": sandboxOff}
+		if network.StrictAllowlist || network.AllowManagedDomainsOnly {
+			keep["network"] = obj["network"]
+		}
+		for _, k := range []string{"excludedCommands", "allowManagedExcludedCommandsOnly"} {
+			if obj[k] != nil {
+				keep[k] = obj[k]
+			}
+		}
+		if len(keep) == 1 {
 			return nil, false
 		}
-		out, _ := json.Marshal(map[string]any{"mode": sandboxOff, "network": obj["network"]})
+		out, _ := json.Marshal(keep)
 		return out, obj["enabled"] == nil
 	}
 	delete(obj, "enabled")
@@ -200,7 +212,7 @@ func Limits(files bool, sources []string) (out []string) {
 			switch {
 			case k == strictHostsKey:
 				advice = "It counts in your own and the managed settings only: " + SettingsPath()
-			case k == managedDomainsKey:
+			case k == managedDomainsKey, k == managedExcludeKey:
 				advice = "It counts in the managed settings only: " + ManagedSettingsPath()
 			case strings.HasPrefix(k, "sandbox.credentials."):
 				if strings.HasSuffix(k, ": mask") {

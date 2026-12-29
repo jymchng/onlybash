@@ -303,7 +303,7 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 		}
 		return o.read(ctx, body, url, resp, nil, st, stop)
 	}
-	resp, gaveUp, err := doWithRetry(ctx, client, func() (*http.Request, error) {
+	resp, gaveUp, err := doWithRetry(ctx, body.Model, client, func() (*http.Request, error) {
 		httpReq, err := http.NewRequestWithContext(reqCtx, http.MethodPost, url, bytes.NewReader(payload))
 		if err != nil {
 			return nil, errs.Errorf("openai: build request: %w", err)

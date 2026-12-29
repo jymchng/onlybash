@@ -8,7 +8,9 @@ package server
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -304,7 +306,10 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 	if err != nil {
 		return nil, err
 	}
-	r := matchRecipient(all, to)
+	r, alike := matchRecipient(all, to)
+	if len(alike) > 0 {
+		return nil, errs.Errorf("%d agents are called %q. Write to one by its session id: %s", len(alike), to, strings.Join(alike, ", "))
+	}
 	if r == nil {
 		names := make([]string, 0, len(all))
 		for _, c := range all {
@@ -331,7 +336,11 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 	if err := m.exec.noMessages(ctx, r.SessionID); err != nil {
 		return nil, err
 	}
-	text := runtime.MessageText(m.senderName(ctx), m.session.ID, message)
+	frame := runtime.MessageText
+	if r.Kind == "subagent" {
+		frame = runtime.SubagentText
+	}
+	text := frame(m.senderName(ctx), m.session.ID, message)
 	d := &runtime.Delivery{To: r.Name, SessionID: r.SessionID}
 	var extra map[string]string
 	if r.Kind == "session" && !m.answers(r) {
@@ -342,7 +351,15 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 			extra = map[string]string{metaModeCeiling: string(d.Mode)}
 		}
 	}
-	if r.State == "busy" {
+	id, err := "", errSessionBusy
+	if r.State != "busy" {
+		// Asked again under the gate: two messages at once start one turn.
+		id, err = m.exec.startTurnWith(ctx, r, text, m.session.ID, turnStart{extra: extra, admit: func() error { return m.exec.srv.turns.free(ctx, r.SessionID) }})
+	}
+	if errors.Is(err, errSessionBusy) {
+		if r.State != "busy" && extra != nil { // the turn that has just begun may do more than the sender
+			return nil, errs.Errorf("%s has just begun another turn: send the message again", r.Name)
+		}
 		if m.exec.srv.shells == nil {
 			return nil, errs.Errorf("%s is busy and messages cannot be queued", r.Name)
 		}
@@ -351,7 +368,6 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 		d.Status = "queued"
 		return d, nil
 	}
-	id, err := m.exec.startMessageTurnMeta(ctx, r, text, m.session.ID, extra)
 	if err != nil {
 		return nil, err
 	}
@@ -380,36 +396,43 @@ func (m *messenger) sendSocket(ctx context.Context, to, path, message string) (*
 }
 
 // matchRecipient finds `to` by session id, name or alias (case ignored),
-// or as a unique name prefix.
-func matchRecipient(all []*recipient, to string) *recipient {
+// or as a unique name prefix. alike are the agents of one kind that share the
+// name, if there are several: a guess would leave the message with the wrong one.
+func matchRecipient(all []*recipient, to string) (r *recipient, alike []string) {
 	want := strings.ToLower(strings.TrimSpace(to))
 	// A session id names exactly one recipient: it wins over names and
 	// aliases, which other agents may share.
 	for _, r := range all {
 		if strings.ToLower(r.SessionID) == want {
-			return r
-		}
-	}
-	for _, r := range all {
-		if strings.ToLower(r.Name) == want {
-			return r
-		}
-		for _, a := range r.aliases {
-			if strings.ToLower(a) == want {
-				return r
-			}
+			return r, nil
 		}
 	}
 	var hit *recipient
 	for _, r := range all {
+		same := func(name string) bool { return strings.ToLower(name) == want }
+		if !same(r.Name) && !slices.ContainsFunc(r.aliases, same) || hit != nil && r.Kind != hit.Kind {
+			continue
+		}
+		if hit == nil {
+			hit = r
+		}
+		alike = append(alike, fmt.Sprintf("%s (%s)", r.SessionID, cmp.Or(r.State, "state not known")))
+	}
+	if len(alike) > 1 {
+		return nil, alike
+	}
+	if hit != nil {
+		return hit, nil
+	}
+	for _, r := range all {
 		if want != "" && strings.HasPrefix(strings.ToLower(r.Name), want) {
 			if hit != nil {
-				return nil // ambiguous
+				return nil, nil // ambiguous
 			}
 			hit = r
 		}
 	}
-	return hit
+	return hit, nil
 }
 
 // senderName is how the recipient sees this agent.
@@ -522,7 +545,9 @@ func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from s
 	if how.run != nil {
 		return t.ID, how.run(t)
 	}
+	e.comesBack(ctx, r, from, t)
 	if err := e.start(context.WithoutCancel(ctx), t); err != nil {
+		e.cameBack(t.ID, "", err)
 		return "", err
 	}
 	return t.ID, nil

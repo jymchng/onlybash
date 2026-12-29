@@ -73,6 +73,9 @@ func TestExpand(t *testing.T) {
 		{"Use $2", "a", "Use $2\n\nARGUMENTS: a"}, // Claude Code: no such argument, no change
 		{"Use $0 and $ARGUMENTS[1]; it costs \\$1.00", "a b", "Use a and b; it costs $1.00"},
 		{"Say $0", "$ARGUMENTS $0", "Say $ARGUMENTS"},
+		// Money or a name, no argument (card #518).
+		{"US$1, ID$0, A$1 of $ARGUMENTS; ID$ARGUMENTS[1]", "a b", "US$1, ID$0, A$1 of a b; IDb"},
+		{"USD$1 x$1 rID$1 _$1", "a b", "USDb xb rIDb _b"},
 	}
 	for _, c := range cases {
 		if got := Expand(c.body, c.args); got != c.want {

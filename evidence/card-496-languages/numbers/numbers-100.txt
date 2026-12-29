@@ -1,0 +1,309 @@
+=== en · /stats
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+❯ run: touch one.txt
+
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false}
+
+✻ Brewed for 0s · done 10:12 · 0 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  All conversations, the last 7 days
+  No activity yet: the first answer of a model begins it.
+
+  Tool calls this session
+  Bash:  1
+
+  d today · w 7 days · m 30 days · a all · p this project/all projects · r reload · ←/→ to switch ·
+  esc to close
+
+=== en · /usage
+● Bash(touch one.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false}
+
+✻ Brewed for 0s · done 10:12 · 0 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Context window
+  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  0% used
+  /compact frees it · /autocompact sets when it happens by itself
+
+  Session
+  Estimated cost:         nothing yet
+  Total duration (API):   1s
+  Total duration (wall):  10s
+  Turns:                  1
+  Usage:                  0 tokens
+  Prompt cache:           no requests yet
+
+  All conversations, the last 7 days
+  Nothing was spent.
+
+  d today · w 7 days · m 30 days · a all · p this project/all projects · r reload · ←/→ to switch ·
+  esc to close
+
+=== en · /context
+● Bash(touch one.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false}
+
+✻ Brewed for 0s · done 10:12 · 0 tokens
+
+❯ /context
+  ⎿  Context usage
+     ⛁ ⛁ ⛁ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   standin-1
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   2.8k/367k tokens (0%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Estimated tokens by category
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System prompt: 771 (0.2%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System tools: 2.0k (0.5%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ Messages: 15 (<0.1%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛶ Free space: 364.2k (99.2%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Auto-compact at 367k tokens · /autocompact to change
+
+     /context all lists every part
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== en · /schedule add
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   2.8k/367k tokens (0%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Estimated tokens by category
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System prompt: 771 (0.2%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System tools: 2.0k (0.5%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ Messages: 15 (<0.1%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛶ Free space: 364.2k (99.2%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Auto-compact at 367k tokens · /autocompact to change
+
+     /context all lists every part
+
+❯ /schedule add --weekly "mon,fri 09:00" look at the news
+  ⎿  name:     look at the news
+     when:     weekly on mon,fri 09:00
+     folder:   /var/tmp/ob-round/w496/home/shapes (a new session each run)
+     mode:     your settings' default; what needs your approval is refused
+     limits:   none per run
+     expires:  Thu 2027-01-28 10:12
+     next:     Fri 2027-01-01 09:00, Mon 2027-01-04 09:00, Fri 2027-01-08 09:00
+     prompt:   look at the news
+     It runs while OnlyBash's daemon runs. After a reboot or `onlybash stop`, nothing runs until
+     OnlyBash is next used.
+     Save this schedule? (y/n)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== en · /schedule
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Auto-compact at 367k tokens · /autocompact to change
+
+     /context all lists every part
+
+❯ /schedule add --weekly "mon,fri 09:00" look at the news
+  ⎿  name:     look at the news
+     when:     weekly on mon,fri 09:00
+     folder:   /var/tmp/ob-round/w496/home/shapes (a new session each run)
+     mode:     your settings' default; what needs your approval is refused
+     limits:   none per run
+     expires:  Thu 2027-01-28 10:12
+     next:     Fri 2027-01-01 09:00, Mon 2027-01-04 09:00, Fri 2027-01-08 09:00
+     prompt:   look at the news
+     It runs while OnlyBash's daemon runs. After a reboot or `onlybash stop`, nothing runs until
+     OnlyBash is next used.
+     Save this schedule? (y/n)
+
+❯ y
+
+  Saved sch_my8js6sdb8acc045e5b57969 · first run Fri 2027-01-01 09:00
+
+❯ /schedule
+  ⎿  sch_my8js6sdb8acc045e5b57969  look at the news · weekly on mon,fri 09:00 · next Fri 2027-01-01
+     09:00 · active
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== de · /stats
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+❯ run: touch one.txt
+
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":203,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed
+  _out":false}
+
+✻ Gebraut · 0s · fertig um 10:12 · 0 Token
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Übersicht   Status   Optionen   Verbrauch   Statistik
+
+  Alle Unterhaltungen, die letzten 7 Tage
+  Noch keine Aktivität: Sie beginnt mit der ersten Antwort eines Modells.
+
+  Werkzeugaufrufe dieser Sitzung
+  Bash:  1
+
+  d heute · w 7 Tage · m 30 Tage · a alles · p dieses Projekt/alle Projekte · r neu laden · ←/→
+  wechselt · esc schließt
+
+=== de · /usage
+● Bash(touch one.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":203,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed
+  _out":false}
+
+✻ Gebraut · 0s · fertig um 10:12 · 0 Token
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Übersicht   Status   Optionen   Verbrauch   Statistik
+
+  Kontextfenster
+  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  0% belegt
+  /compact macht Platz · /autocompact legt fest, wann das von selbst geschieht
+
+  Sitzung
+  Geschätzte Kosten:  noch nichts
+  Dauer (API):        1s
+  Dauer (Uhr):        10s
+  Runden:             1
+  Verbrauch:          0 Token
+  Prompt-Cache:       noch keine Anfragen
+
+  Alle Unterhaltungen, die letzten 7 Tage
+  Es wurde nichts ausgegeben.
+
+  d heute · w 7 Tage · m 30 Tage · a alles · p dieses Projekt/alle Projekte · r neu laden · ←/→
+  wechselt · esc schließt
+
+=== de · /context
+● Bash(touch one.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":203,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed
+  _out":false}
+
+✻ Gebraut · 0s · fertig um 10:12 · 0 Token
+
+❯ /context
+  ⎿  Belegter Kontext
+     ⛁ ⛁ ⛁ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   standin-1
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   2,8k/367k Token (0%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Geschätzte Token nach Art
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System-Prompt: 771 (0,2%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ Systemwerkzeuge: 2,0k (0,5%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ Nachrichten: 15 (<0,1%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛶ Frei: 364,2k (99,2%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Zusammenfassen ab 367k Token · /autocompact ändert es
+
+     /context all zeigt jeden Teil
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten
+
+=== de · /schedule add
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   2,8k/367k Token (0%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Geschätzte Token nach Art
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System-Prompt: 771 (0,2%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ Systemwerkzeuge: 2,0k (0,5%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ Nachrichten: 15 (<0,1%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛶ Frei: 364,2k (99,2%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Zusammenfassen ab 367k Token · /autocompact ändert es
+
+     /context all zeigt jeden Teil
+
+❯ /schedule add --weekly "mon,fri 09:00" look at the news
+  ⎿  Name:     look at the news
+     Wann:     wöchentlich Mo, Fr 09:00
+     Ordner:   /var/tmp/ob-round/w496/home/shapes (jedes Mal eine neue Sitzung)
+     Modus:    wie in deinen Einstellungen; was deine Erlaubnis braucht, wird abgelehnt
+     Grenzen:  keine je Lauf
+     Endet:    Do 28.01.2027 10:13
+     Nächste:  Fr 01.01.2027 09:00, Mo 04.01.2027 09:00, Fr 08.01.2027 09:00
+     Eingabe:  look at the news
+     Er läuft, solange der Daemon von OnlyBash läuft. Nach einem Neustart des Rechners oder
+     `onlybash stop` läuft nichts, bis OnlyBash wieder benutzt wird.
+     Diesen Zeitplan speichern? (j/n)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten
+
+=== de · /schedule
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Zusammenfassen ab 367k Token · /autocompact ändert es
+
+     /context all zeigt jeden Teil
+
+❯ /schedule add --weekly "mon,fri 09:00" look at the news
+  ⎿  Name:     look at the news
+     Wann:     wöchentlich Mo, Fr 09:00
+     Ordner:   /var/tmp/ob-round/w496/home/shapes (jedes Mal eine neue Sitzung)
+     Modus:    wie in deinen Einstellungen; was deine Erlaubnis braucht, wird abgelehnt
+     Grenzen:  keine je Lauf
+     Endet:    Do 28.01.2027 10:13
+     Nächste:  Fr 01.01.2027 09:00, Mo 04.01.2027 09:00, Fr 08.01.2027 09:00
+     Eingabe:  look at the news
+     Er läuft, solange der Daemon von OnlyBash läuft. Nach einem Neustart des Rechners oder
+     `onlybash stop` läuft nichts, bis OnlyBash wieder benutzt wird.
+     Diesen Zeitplan speichern? (j/n)
+
+❯ j
+
+  sch_my8jss5tc179a8dc87fccc50 gespeichert · erster Lauf Fr 01.01.2027 09:00
+
+❯ /schedule
+  ⎿  sch_my8jss5tc179a8dc87fccc50  look at the news · wöchentlich Mo, Fr 09:00 · nächster Lauf Fr
+     01.01.2027 09:00 · aktiv
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten

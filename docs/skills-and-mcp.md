@@ -52,6 +52,7 @@ the turn starts is not bound by it; use a deny rule in the settings for that.
 - `arguments` is a list or names between blanks. `$issue` is then the argument at
   that place, and nothing when there is none; `\$issue` stays as it is.
 - Quotes keep words together: `/release-notes "2.0 beta" main` makes `$0` `2.0 beta`.
+- A number behind one or two capitals, such as `US$1` or `ID$1`, stays as it is; `ID$ARGUMENTS[1]` puts the argument there.
   `$ARGUMENTS` is always the whole text as typed.
 - `model` counts for the turn in which you type `/name`; the conversation keeps its
   own, and a line says which one the turn uses. It takes a model id from `/model`, a
@@ -1020,6 +1021,30 @@ is told when they change. A project's server is connected only once you approved
 When a server does not connect, the model is told once which one and why (not found, no
 answer in time, a sign-in needed, the number of an error), and again when it is back. That is in
 OnlyBash's words: what the server or its program wrote is in `/mcp` only.
+
+### Channels
+
+A channel is an MCP server that sends messages from outside into your conversation: from a chat, a webhook, a
+build. It has the capability `claude/channel`, as in
+[Claude Code](https://code.claude.com/docs/en/channels), where this is a research preview. You name it at the start:
+
+```sh
+onlybash --channels "plugin:chat@team server:webhook"
+```
+
+- `plugin:NAME@MARKETPLACE` is an installed plugin, `server:NAME` one of your own servers. Only what you name here
+  is listened to, from your first prompt on; that a server is configured is not enough. A line says so, or why not.
+- The agent gets `<channel source="…" …>` with the text and what the server says about it, and starts a turn when it is
+  idle. You see `← webhook · name: …`.
+- **Who can write to the channel can ask your agent for something while you are away.** The agent is told that the text
+  is not yours and gives no permission, and your permission mode counts as always, but take only a server that checks who
+  writes, and no mode that allows everything. A channel cannot answer a permission question: OnlyBash does not send those there.
+- Messages end with the conversation, like a plugin's [monitors](plugins.md#monitors). 30 of one server in a minute and
+  16 KiB of each are taken. How many turns may start without you is `backgroundWakeLimit` in the
+  [settings](configuration.md), 10 in a row.
+- Not with `-p`, `--bg`, `--safe-mode` or `--restricted`. An administrator can turn it off or name the plugins
+  ([`channelsEnabled`, `allowedChannelPlugins`](configuration.md#claude-code-parity)).
+- A server that speaks the MCP version 2026-07-28 cannot send them; `MCP_PROTOCOL_NEGOTIATION=legacy` asks for an earlier one.
 
 ### Versions of MCP
 

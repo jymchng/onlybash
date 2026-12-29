@@ -131,6 +131,8 @@ type toolResult struct {
 	instructions []string
 	// hosts are those the sandbox did not let the command connect to.
 	hosts []string
+	// asked: a question reached the person, whatever the answer.
+	asked bool
 }
 
 //go:noinline

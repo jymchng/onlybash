@@ -382,12 +382,22 @@ func waitWords(d time.Duration) string {
 // response (body unread) or the last connection error. A refusal that is
 // not retried — attempts or wait exhausted, or the provider asked for more
 // than the remaining wait — is returned as the response, with gaveUp set
-// when the provider's own wait was the reason.
-func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.Request, error)) (resp *http.Response, gaveUp error, err error) {
+// when the provider's own wait was the reason. While the provider limits the
+// rate, requests to modelName wait for each other (rateQueue).
+func doWithRetry(ctx context.Context, modelName string, client *http.Client, build func() (*http.Request, error)) (resp *http.Response, gaveUp error, err error) {
 	p := currentRetry()
 	notify := retryNotifier(ctx)
 	hush := silencesOf(ctx)
 	var waited time.Duration
+	var queue *rateTicket
+	outcome, limitedFor := rateOther, time.Duration(0)
+	over := func() {
+		if queue != nil {
+			queue.done(outcome, limitedFor)
+		}
+		outcome, limitedFor = rateOther, 0
+	}
+	defer func() { over() }()
 	for attempt := 1; ; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
@@ -395,6 +405,19 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 		req, err := build()
 		if err != nil {
 			return nil, nil, err
+		}
+		if queue == nil {
+			queue = newRateTicket(req, modelName)
+		}
+		var told func(time.Duration)
+		if attempt == 1 && notify != nil { // after a refusal it has been said
+			told = func(left time.Duration) {
+				notify(RetryInfo{MaxAttempts: p.attempts, Delay: left, Status: http.StatusTooManyRequests, Reason: "rate limited", Host: req.URL.Host})
+			}
+		}
+		queue.wait(ctx, p.maxWait, told)
+		if ctx.Err() != nil {
+			return nil, nil, ctx.Err()
 		}
 		req, quiet := watchAnswer(ctx, req, attempt < p.attempts && hush.again())
 		resp, err = client.Do(req)
@@ -424,6 +447,9 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 				info.RetryAfter = max(info.RetryAfter, bodyReset(head, time.Now()))
 			}
 			info.Reason = refusalReason(resp.StatusCode, head)
+			if resp.StatusCode == http.StatusTooManyRequests {
+				outcome = rateHopeless
+			}
 			resp.Body = struct {
 				io.Reader
 				io.Closer
@@ -440,7 +466,12 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 				return resp, errRetryWait{info.RetryAfter, true}, nil
 			}
 		} else {
+			outcome = rateAnswered
 			return resp, nil, nil
+		}
+		delay := p.delay(attempt, info.RetryAfter, p.maxWait-waited)
+		if info.Status == http.StatusTooManyRequests && info.RetryAfter <= p.maxWait {
+			outcome, limitedFor = rateRefused, delay // for the others, too, if this one gives up
 		}
 		if attempt >= p.attempts || ctx.Err() != nil {
 			if err != nil {
@@ -448,7 +479,6 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 			}
 			return resp, nil, nil
 		}
-		delay := p.delay(attempt, info.RetryAfter, p.maxWait-waited)
 		if waited+delay > p.maxWait {
 			if err != nil {
 				return nil, nil, err
@@ -469,7 +499,10 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 			notify(info)
 		}
 		waited += delay
-		sleepFor(ctx, delay)
+		over()
+		if info.Status != http.StatusTooManyRequests { // else its turn comes after the wait
+			sleepFor(ctx, delay)
+		}
 	}
 }
 

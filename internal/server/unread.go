@@ -126,6 +126,15 @@ func (t *turnGates) startUnread(ctx context.Context, sessionID string) {
 	}
 }
 
+// free is errSessionBusy while something runs in the session.
+func (t *turnGates) free(ctx context.Context, sessionID string) error {
+	_, idle, err := t.newest(ctx, sessionID)
+	if err == nil && !idle {
+		err = errSessionBusy
+	}
+	return err
+}
+
 // newest is the session's newest task, a subagent's included, and whether
 // nothing runs in the session.
 func (t *turnGates) newest(ctx context.Context, sessionID string) (last *core.Task, idle bool, err error) {

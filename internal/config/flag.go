@@ -70,7 +70,7 @@ var flagUses = map[string]flagUse{
 
 	"$comment": flagNote, "$schema": flagNote, "autoUpdatesChannel": flagNote, "minimumVersion": flagNote, // of `onlybash update`
 	"deniedModels": flagNote, "requiredMinimumVersion": flagNote, "claudeMd": flagNote, "allowManagedMcpServersOnly": flagNote,
-	"allowManagedPermissionRulesOnly": flagNote, "strictPluginOnlyCustomization": flagNote, "strictKnownMarketplaces": flagNote, "blockedMarketplaces": flagNote, // managed settings only
+	"allowManagedPermissionRulesOnly": flagNote, "strictPluginOnlyCustomization": flagNote, "strictKnownMarketplaces": flagNote, "blockedMarketplaces": flagNote, "channelsEnabled": flagNote, "allowedChannelPlugins": flagNote, // managed settings only
 }
 
 var ownFlag atomic.Pointer[Settings]
@@ -287,6 +287,7 @@ func (s *SandboxSettings) looserThan(want *SandboxSettings) bool {
 		!s.AutoAllowed() && want.AutoAllow != nil && *want.AutoAllow ||
 		s.HidesLogins() && !want.HidesLogins() ||
 		slices.ContainsFunc(want.Network.AllowedDomains, func(h string) bool { return !slices.Contains(s.Network.AllowedDomains, h) }) ||
+		slices.ContainsFunc(want.ExcludedCommands, func(p string) bool { return !slices.Contains(s.ExcludedCommands, p) }) ||
 		slices.ContainsFunc(want.Filesystem.AllowRead, func(p string) bool { return !slices.Contains(s.Filesystem.AllowRead, p) }) ||
 		slices.ContainsFunc(want.Filesystem.AllowWrite, func(p string) bool { return !slices.Contains(s.Filesystem.AllowWrite, p) })
 }
@@ -311,6 +312,9 @@ func (s *SandboxSettings) tightened(f *SandboxSettings) *SandboxSettings {
 		}
 		if s.FailIfUnavailable != nil && *s.FailIfUnavailable {
 			out.FailIfUnavailable = s.FailIfUnavailable
+		}
+		if len(f.ExcludedCommands) == 0 {
+			out.ExcludedCommands = s.ExcludedCommands
 		}
 		if len(f.Filesystem.AllowWrite) == 0 {
 			out.Filesystem.AllowWrite = s.Filesystem.AllowWrite

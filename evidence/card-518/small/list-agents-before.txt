@@ -1,0 +1,21 @@
+──── /list-agents
+/tmp/ob-518t/proj
+❯ /rename shop talk
+  ⎿  Session renamed to: shop talk
+❯ hello there
+Thought for 0s
+● Hello from the stand-in. You said: hello there
+✻ Brewed for 0s · done 09:16 · 120 tokens
+❯ /skills
+  ⎿  No changes
+❯ /recap
+  ⎿  Hello from the stand-in. You said: task is and where it stands now. Reply with the recap only.
+❯ /list-agents
+  ⎿  This session: shop talk · ses_my8hryix3147ada856548f58
+     Other sessions
+       “In one or two sentences, recap this con…” · idle · ses_my8hsmzp5f55f794a56b7fb2 ·
+       /tmp/ob-518t/proj
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

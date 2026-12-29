@@ -67,6 +67,13 @@ func (m *model) answerAside(ctx context.Context, question string) func() (string
 	ws, _ := os.Getwd()
 	return func() (string, error) {
 		side, err := copySession(ctx, c, agentID, ws, sessionID)
+		if side != "" {
+			defer func() { // also when it failed or was given up; what it cost stays counted
+				end, stop := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+				defer stop()
+				_ = c.DeleteSession(end, side)
+			}()
+		}
 		if err != nil {
 			return "", err
 		}
@@ -99,7 +106,8 @@ func (m *model) answerAside(ctx context.Context, question string) func() (string
 }
 
 // copySession makes a new project session holding the transcript of
-// sessionID (none when it is empty) and returns its id.
+// sessionID (none when it is empty) and returns its id, with an error too when
+// it was made but not filled.
 func copySession(ctx context.Context, c *client.Client, agentID, ws, sessionID string) (string, error) {
 	created, err := c.CreateProjectSession(ctx, agentID, ws)
 	if err != nil {
@@ -112,7 +120,7 @@ func copySession(ctx context.Context, c *client.Client, agentID, ws, sessionID s
 	carryModel(ctx, c, sessionID, created.ID)
 	tr, err := c.Transcript(ctx, sessionID)
 	if err != nil {
-		return "", err
+		return created.ID, err
 	}
 	raw, _ := tr["entries"].([]any)
 	var entries []map[string]any
@@ -123,7 +131,7 @@ func copySession(ctx context.Context, c *client.Client, agentID, ws, sessionID s
 	}
 	if entries = finishedSteps(entries); len(entries) > 0 {
 		if err := c.CopyTranscript(ctx, sessionID, created.ID, entries); err != nil {
-			return "", err
+			return created.ID, err
 		}
 	}
 	return created.ID, nil
