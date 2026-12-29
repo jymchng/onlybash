@@ -7,7 +7,6 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"strings"
 
@@ -275,7 +274,8 @@ func (m *model) handlePluginKey(msg tea.KeyMsg) tea.Cmd {
 		return m.pluginFormKey(msg)
 	}
 	if s.staged != nil {
-		lines, rows := s.review(m.contentWidth()), m.reviewRows()
+		lines, _ := s.review(m.contentWidth())
+		rows := m.reviewRows()
 		last := max(0, len(lines)-rows)
 		_, scopes := m.pluginInstallChoices(s)
 		read := s.seenEnd || s.offset >= last // what it runs has all been on screen
@@ -349,16 +349,17 @@ func (m *model) reviewRows() int { return max(5, m.pluginRows()-6) }
 
 func (m *model) pluginRows() int { return max(5, m.height-10) }
 
-func (s *pluginSheet) review(width int) []string {
+func (s *pluginSheet) review(width int) ([]string, tongue) {
 	var out []string
-	for _, l := range s.staged.Text() {
+	text, in := inFull(pluginPageChrome, s.staged.TextIn)
+	for _, l := range text {
 		if l == "" {
 			out = append(out, "")
 			continue
 		}
 		out = append(out, hardWrap(l, max(20, width-4))...)
 	}
-	return out
+	return out, in
 }
 
 // hardWrap breaks a line at width cells wherever that falls, so every
@@ -392,25 +393,28 @@ func (m *model) renderPluginSheet(width int) string {
 		s.form.render(&b, st, width)
 		hint = i18n.T("enter to save and go on · esc to stop")
 	case s.staged != nil:
-		// The plugins package lists the contents in English; see renderHooksSheet.
+		lines, in := s.review(m.contentWidth())
 		title := "Install this plugin?"
 		if s.scope == "" {
 			title = "Update this plugin?"
 		}
-		b.WriteString("  " + st.bold.Render(title) + "\n\n")
-		lines, rows := s.review(m.contentWidth()), m.reviewRows()
+		b.WriteString("  " + st.bold.Render(in.say(title)) + "\n\n")
+		rows := m.reviewRows()
 		end := min(len(lines), s.offset+rows)
 		for _, l := range lines[min(s.offset, end):end] {
 			b.WriteString("  " + l + "\n")
 		}
 		if end < len(lines) && !s.seenEnd {
-			hint = fmt.Sprintf("↓ or space for %d more lines, then you can approve · esc to go back", len(lines)-end)
+			hint = in.sayf("↓ or space for %d more lines, then you can approve · esc to go back", len(lines)-end)
 			break
 		}
-		b.WriteString("\n  " + st.yellow.Render(truncate("⚠ Make sure you trust a plugin before you install it: it runs with your rights.", max(20, width-4))) + "\n\n")
+		b.WriteString("\n  " + st.yellow.Render(truncate(in.say("⚠ Make sure you trust a plugin before you install it: it runs with your rights."), max(20, width-4))) + "\n\n")
 		labels, _ := m.pluginInstallChoices(s)
+		for i := range labels {
+			labels[i] = in.say(labels[i])
+		}
 		writeChoices(&b, st, width, s.menu, labels)
-		hint = "↑/↓ to navigate · enter to select · esc to go back"
+		hint = in.say("↑/↓ to navigate · enter to select · esc to go back")
 	default:
 		m.renderPluginTabBar(&b, s, width)
 		hint = m.renderPluginTab(&b, s, width)

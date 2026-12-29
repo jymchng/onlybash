@@ -11,6 +11,28 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.216] - 2026-12-29
+
+### Security
+
+- **Goal-max keeps to the flags of its own start** when a conversation is resumed with it: `--disallowedTools`, `--tools`, `--bare`, `--restricted` and deny rules in `--settings` were ignored, and those of the earlier turn counted. (card #527)
+- **A subagent that was made earlier obeys the flags that its conversation has now** when it is written to again. (card #527)
+- `--setting-sources ""` reads no settings files. It was taken as "all of them", so hooks and MCP servers of yours and of the project started. (card #527)
+
+### Added
+
+- Browser UI: go back to an earlier message with the conversation, the files or both. The page first shows what would happen, and the files can be brought back. Conversations that begin in the browser get a title, as in the terminal. (card #524)
+- German: the pages that approve hooks and plugins, `/model`, `/login`, `/memory`, the question on leaving, rate limits and the notes in a conversation. (card #496)
+
+### Changed
+
+- **What a provider's refusal says of a model is read by its meaning, shown to you, and ends after an hour.** A rate limit "of 8,000 output tokens per minute" cut every later reply at 8,000, low credit kept replies short after you had paid, and one picture of a wrong format made OnlyBash send no more pictures. (card #529)
+
+### Fixed
+
+- **A message that arrives when a turn has just begun joins it.** Since v0.8.214 it was refused with "send the message again", from `onlybash msg` and from the agent. (card #532)
+- When a message reached a subagent while it gave its answer, the conversation got only the reply to the message. It gets both. (card #519)
+
 ## [0.8.215] - 2026-12-29
 
 ### Security

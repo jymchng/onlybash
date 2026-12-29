@@ -34,28 +34,36 @@ func (s Status) StatusText() string {
 // has its control characters escaped (Printable), so it cannot hide any of
 // itself on a terminal.
 func Describe(src Source) []string {
+	return DescribeIn(src, func(text string) string { return text })
+}
+
+// DescribeIn is Describe in another language: say translates each sentence
+// that is the program's, with its places for what is from the file. It also
+// gets the reasons written elsewhere, whole, and may not know them.
+func DescribeIn(src Source, say func(string) string) []string {
 	var out []string
-	add := func(format string, args ...any) { out = append(out, fmt.Sprintf(format, args...)) }
-	add("%s", termtext.Printable(src.Path))
+	add := func(format string, args ...any) { out = append(out, fmt.Sprintf(say(format), args...)) }
+	raw := func(format string, args ...any) { out = append(out, fmt.Sprintf(format, args...)) }
+	raw("%s", termtext.Printable(src.Path))
 	switch src.Kind {
 	case KindSkill:
 		add("In the skill %s: from its first use to the end of the conversation", termtext.Printable(src.Name))
 	case KindAgent:
 		add("In the agent %s: while it runs", termtext.Printable(src.Name))
 	}
-	add("Status: %s", src.Status.StatusText())
+	add("Status: %s", say(src.Status.StatusText()))
 	if src.Error != "" {
-		add("Problem: %s", termtext.Printable(src.Error))
+		add("Problem: %s", termtext.Printable(say(src.Error)))
 	}
 	for i, h := range src.Handlers {
-		on := ""
+		raw("")
 		if h.Matcher != "" {
-			on = " on " + termtext.Printable(h.Matcher)
+			add("%d. %s on %s", i+1, termtext.Printable(h.Event), termtext.Printable(h.Matcher))
+		} else {
+			raw("%d. %s", i+1, termtext.Printable(h.Event))
 		}
-		add("")
-		add("%d. %s%s", i+1, termtext.Printable(h.Event), on)
 		if h.State != "" {
-			add("   %s, does not run: %s", h.State, termtext.Printable(h.Problem))
+			add("   %s, does not run: %s", say(h.State), termtext.Printable(say(h.Problem)))
 		}
 		switch {
 		case h.URL != "":
@@ -72,7 +80,7 @@ func Describe(src Source) []string {
 				add("   with: %s", termtext.Printable(string(h.Input)))
 			}
 		case h.Type == typePrompt:
-			with := "the conversation's model"
+			with := say("the conversation's model")
 			if h.Model != "" {
 				with = termtext.Printable(h.Model)
 			}
@@ -81,7 +89,7 @@ func Describe(src Source) []string {
 				add("   after a no the agent goes on, with the reason")
 			}
 		case h.Type == typeAgent:
-			with := "the conversation's model"
+			with := say("the conversation's model")
 			if h.Model != "" {
 				with = termtext.Printable(h.Model)
 			}
@@ -112,29 +120,29 @@ func Describe(src Source) []string {
 		}
 	}
 	if len(src.Files) > 0 {
-		add("")
+		raw("")
 		add("Scripts this approval pins:")
 		for _, f := range slices.Sorted(maps.Keys(src.Files)) {
-			add("   %s  %s", termtext.Printable(f), src.Files[f])
+			raw("   %s  %s", termtext.Printable(f), src.Files[f])
 		}
 	}
 	if len(src.Changes) > 0 {
-		add("")
+		raw("")
 		add("Changed since the last decision:")
 		for _, c := range src.Changes {
-			add("   %s", termtext.Printable(c))
+			raw("   %s", termtext.Printable(say(c)))
 		}
 	}
 	if src.Scope == ScopePlugin && src.Status == StatusApproved {
-		add("")
+		raw("")
 		add("Part of the plugin %s and approved with it; a change to any of its files", src.Plugin)
 		add("stops them. Hooks run outside the sandbox with your rights.")
 		add("Plugin hash: %s", src.Hash)
 	}
 	if src.ApprovalHash != "" {
-		add("")
+		raw("")
 		for _, n := range src.Notes {
-			add("Note: %s", termtext.Printable(n))
+			add("Note: %s", termtext.Printable(say(n)))
 		}
 		add("Hooks run outside the sandbox with your rights. Files these scripts load")
 		add("in turn are not checked.")

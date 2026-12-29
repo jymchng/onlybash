@@ -1,20 +1,20 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"strings"
-	"sync"
 )
 
-// noTemperature remembers the endpoints and models that refused a request
-// for its temperature, so that only the first request is sent twice. Which
-// models do is not known in advance, and it changes.
-var noTemperature sync.Map
+// noTemperature are the endpoints and models that refused a request for its
+// temperature, so that only the first request is sent twice. Which models do
+// is not known in advance, and it changes.
+var noTemperature Lessons[bool]
 
 // withoutRefusedTemperature runs call with req, and once more without a
 // temperature when the server refuses the request because of it. A refusal
 // comes before any text, so nothing is streamed twice.
-func withoutRefusedTemperature(cfg ProviderConfig, req Request, call func(Request) (*Response, error)) (*Response, error) {
+func withoutRefusedTemperature(ctx context.Context, cfg ProviderConfig, req Request, call func(Request) (*Response, error)) (*Response, error) {
 	if req.Temperature == 0 {
 		return call(req)
 	}
@@ -23,7 +23,7 @@ func withoutRefusedTemperature(cfg ProviderConfig, req Request, call func(Reques
 		name = cfg.Model
 	}
 	key := cfg.Name + "\x00" + cfg.BaseURL + "\x00" + name
-	if _, refused := noTemperature.Load(key); refused {
+	if _, refused := noTemperature.Of(ctx, key); refused {
 		req.Temperature = 0
 		return call(req)
 	}
@@ -34,7 +34,7 @@ func withoutRefusedTemperature(cfg ProviderConfig, req Request, call func(Reques
 	req.Temperature = 0
 	resp, err = call(req)
 	if err == nil {
-		noTemperature.Store(key, true)
+		noTemperature.Learn(ctx, key, true, &Lesson{Kind: LessonTemperature, Provider: cfg.displayName(), Model: name})
 	}
 	return resp, err
 }

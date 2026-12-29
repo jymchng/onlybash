@@ -77,7 +77,9 @@ type Server struct {
 	// Declared is the entry as written, for review; Config is ready to start.
 	Declared mcp.ServerConfig
 	Config   mcp.ServerConfig
-	note     string // for review: more about it
+	// For review: the bundle it is from, and the secrets in its command line.
+	bundle  string
+	exposed []string
 }
 
 // FullName is the server's name in OnlyBash, as in Claude Code: its tools are

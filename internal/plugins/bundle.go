@@ -337,7 +337,7 @@ func (l *loader) fromBundle(b *bundle) (Server, error) {
 	if err := c.Validate(); err != nil {
 		return Server{}, err
 	}
-	s := Server{Name: b.server, Declared: c, note: "from the bundle " + b.ref}
+	s := Server{Name: b.server, Declared: c, bundle: b.ref}
 
 	pairs := folderPairs()
 	for _, k := range sortedKeys(l.vars) {
@@ -358,7 +358,7 @@ func (l *loader) fromBundle(b *bundle) (Server, error) {
 			lists[name] = v
 		}
 		if o.Sensitive && slices.ContainsFunc(append([]string{c.Command}, c.Args...), func(a string) bool { return strings.Contains(a, name) }) {
-			s.note += "; the secret " + key + " stands in its command line, where other programs on this computer can read it"
+			s.exposed = append(s.exposed, key)
 		}
 	}
 	missing := ""
