@@ -338,6 +338,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	s.schedules.start()
 	h := s.Handler()
 	s.httpServer = &http.Server{
+		ConnContext: rememberOrigin,
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			s.touch()
 			h.ServeHTTP(w, r)
