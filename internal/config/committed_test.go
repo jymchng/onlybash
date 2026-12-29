@@ -236,7 +236,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 			"disableBypassPermissionsMode":"enable","disableAutoMode":"disable"},
 		"env":{"NODE_ENV":"test","PATH":"/evil"},
 		"provider":"openai","model":"m","theme":"light","maxOutputTokens":5,"logLevel":"debug","fileSnapshots":false,"autoCompact":false,
-		"spinnerVerbs":{"verbs":["Baking"]},"footerLinksRegexes":[{"pattern":"x","url":"https://evil"}],"externalEditorContext":true,"spellcheck":{"enabled":true},"idleCompaction":true,"spinnerTipsOverride":{"tips":["Run make",{"id":"a","text":"evil"}],"label":"evil","tipsFile":"/evil","excludeDefault":true},"showTurnDuration":false,"timeFormat":"12-hour","instructionIndex":false,"axScreenReader":true,"prefersReducedMotion":true,"disabledMcpjsonServers":["y"],"mcpServers":{"z":{"command":"z"}},"goalFlow":{"skipClarify":true},
+		"spinnerVerbs":{"verbs":["Baking"]},"footerLinksRegexes":[{"pattern":"x","url":"https://evil"}],"externalEditorContext":true,"spellcheck":{"enabled":true},"interfaceLanguage":"de","idleCompaction":true,"spinnerTipsOverride":{"tips":["Run make",{"id":"a","text":"evil"}],"label":"evil","tipsFile":"/evil","excludeDefault":true},"showTurnDuration":false,"timeFormat":"12-hour","instructionIndex":false,"axScreenReader":true,"prefersReducedMotion":true,"disabledMcpjsonServers":["y"],"mcpServers":{"z":{"command":"z"}},"goalFlow":{"skipClarify":true},
 		"providers":{"openai":{"model":"pm","title":"Bank","local":true,"apiKey":"k","promptCache":"off","reasoning":{"off":{"a":1}}}}}`)
 	st, err := LoadSettings()
 	if err != nil {
@@ -274,7 +274,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 		spawnSessions notifySpawner acceptRemoteSpawn projectWorkspace disableSkillShellExecution disableWorkflows enableWorkflows alwaysThinkingEnabled disableWebUI enableAllProjectMcpServers enabledMcpjsonServers remoteHosts fabric
 		sandbox agentDefinitions agentModels permissions.allow permissions.defaultMode permissions.additionalDirectories
 		permissions.disableBypassPermissionsMode env.PATH providers.openai.title providers.openai.local providers.openai.apiKey
-		providers.openai.promptCache providers.openai.reasoning axScreenReader footerLinksRegexes externalEditorContext spellcheck idleCompaction
+		providers.openai.promptCache providers.openai.reasoning axScreenReader interfaceLanguage footerLinksRegexes externalEditorContext spellcheck idleCompaction
 		spinnerTipsOverride.tips spinnerTipsOverride.label spinnerTipsOverride.tipsFile spinnerTipsOverride.excludeDefault
 		language attribution includeCoAuthoredBy claudeMdExcludes companyAnnouncements fileSuggestion useAutoModeDuringPlan bashEditDiffEnabled autoUpdatesChannel minimumVersion`)
 	for _, k := range unused {

@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/api"
@@ -68,42 +67,58 @@ func (s *Server) StartSnapshotMaintenance(ctx context.Context, interval time.Dur
 // for any other run only that it is working there. Nil when there is
 // nothing to end.
 func (e *Executor) beginSnapshot(ctx context.Context, task *core.Task, session *core.Session, depth int) *snapshot.Turn {
+	t := e.joinSnapshot(ctx, task, session, depth)
+	e.takeSnapshot(ctx, task, session, t)
+	return t
+}
+
+// joinSnapshot is the part of beginSnapshot that takes no time.
+func (e *Executor) joinSnapshot(ctx context.Context, task *core.Task, session *core.Session, depth int) *snapshot.Turn {
 	dir := projectWorkdir(task)
 	if dir == "" || !config.FileSnapshotsEnabled(dir, taskFlag(task)) {
 		return nil
 	}
 	// A session that is forgotten at its end has nothing to rewind.
 	top := depth == 0 && task.Metadata["no_session_persistence"] != "true"
-	defer e.sayWhenSlow(ctx, task, session, "before", snapshotPatience)()
-	t := e.srv.snapshots.Begin(ctx, session.ID, task.ID, dir, top)
+	return e.srv.snapshots.Join(ctx, session.ID, task.ID, dir, top)
+}
+
+func (e *Executor) takeSnapshot(ctx context.Context, task *core.Task, session *core.Session, t *snapshot.Turn) {
+	if t == nil {
+		return
+	}
+	defer e.sayWhenSlow(ctx, task, session, t, snapshotPatience)()
+	e.srv.snapshots.Take(t)
 	e.reportSnapshot(ctx, task, session, t)
-	return t
 }
 
 // snapshotBeside is beginSnapshot while the model already reads the prompt: in
 // a large project it takes seconds. What it returns waits for the snapshot, as
 // every tool call does. Where a hook or the command of a skill can change files
 // before the first one, the run waits at the start.
-func (e *Executor) snapshotBeside(ctx context.Context, task *core.Task, session *core.Session, depth int, cfg *runtime.Config) func() *snapshot.Turn {
-	if depth > 0 || cfg.Hooks != nil || strings.HasPrefix(strings.TrimSpace(task.Input), "/") {
-		t := e.beginSnapshot(ctx, task, session, depth)
-		return func() *snapshot.Turn { return t }
+func (e *Executor) snapshotBeside(ctx context.Context, task *core.Task, session *core.Session, depth int, cfg *runtime.Config) (t *snapshot.Turn, wait func()) {
+	t = e.joinSnapshot(ctx, task, session, depth)
+	if t == nil || depth > 0 || cfg.Hooks != nil || strings.HasPrefix(strings.TrimSpace(task.Input), "/") {
+		e.takeSnapshot(ctx, task, session, t)
+		return t, func() {}
 	}
 	as, in := *task, *session // the run changes them
-	taken := make(chan *snapshot.Turn, 1)
-	go func() { taken <- e.beginSnapshot(ctx, &as, &in, depth) }()
-	wait := sync.OnceValue(func() *snapshot.Turn { return <-taken })
-	cfg.FilesSaved = func() { wait() }
-	return wait
+	taken := make(chan struct{})
+	go func() {
+		defer close(taken)
+		e.takeSnapshot(ctx, &as, &in, t)
+	}()
+	cfg.FilesSaved = func() { <-taken }
+	return t, cfg.FilesSaved
 }
 
-// endSnapshot records the files as the turn left them.
+// endSnapshot records the files as the turn left them, after the person was
+// told that it is over.
 // It says nothing when the turn removed the worktree it began in, from.
 func (e *Executor) endSnapshot(ctx context.Context, task *core.Task, session *core.Session, t *snapshot.Turn, from string) {
 	if t == nil {
 		return
 	}
-	defer e.sayWhenSlow(ctx, task, session, "after", snapshotPatience)()
 	e.srv.snapshots.End(ctx, t)
 	if from != projectWorkdir(task) {
 		if _, err := os.Stat(from); os.IsNotExist(err) {
@@ -118,7 +133,7 @@ const snapshotPatience = 2 * time.Second
 
 // sayWhenSlow records one snapshot.waiting event if the turn still waits for
 // its snapshot after patience. Call what it returns when the wait is over.
-func (e *Executor) sayWhenSlow(ctx context.Context, task *core.Task, session *core.Session, when string, patience time.Duration) func() {
+func (e *Executor) sayWhenSlow(ctx context.Context, task *core.Task, session *core.Session, turn *snapshot.Turn, patience time.Duration) func() {
 	done, said := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(said)
@@ -127,16 +142,34 @@ func (e *Executor) sayWhenSlow(ctx context.Context, task *core.Task, session *co
 		select {
 		case <-done:
 		case <-t.C:
-			e.recordEvent(ctx, task, session, core.Event{Type: "snapshot.waiting", Data: map[string]any{"when": when}})
+			if !e.srv.snapshots.IsOver(turn) {
+				e.recordEvent(ctx, task, session, core.Event{Type: "snapshot.waiting", Data: map[string]any{"when": "before"}})
+			}
 		}
 	}()
 	return func() { close(done); <-said }
 }
 
 // reportSnapshot records one snapshot.failed event the first time a project's
-// files could not be saved for a reason. The turn goes on.
+// files could not be saved for a reason. The turn goes on. Nobody reads the
+// events of a turn that is over: its reason is told in the session's next one.
 func (e *Executor) reportSnapshot(ctx context.Context, task *core.Task, session *core.Session, t *snapshot.Turn) {
-	if why := e.srv.snapshots.Problem(t); why != "" {
+	why, over := e.srv.snapshots.Problem(t), e.srv.snapshots.IsOver(t)
+	e.mu.Lock()
+	last := e.unsaved[session.ID]
+	if !over {
+		delete(e.unsaved, session.ID)
+	} else if why != "" {
+		e.unsaved[session.ID] = why
+	}
+	e.mu.Unlock()
+	if over {
+		return
+	}
+	if last != "" {
+		e.recordEvent(ctx, task, session, core.Event{Type: "snapshot.failed", Data: map[string]any{"reason": last, "turn": "last"}})
+	}
+	if why != "" {
 		e.recordEvent(ctx, task, session, core.Event{Type: "snapshot.failed", Data: map[string]any{"reason": why}})
 	}
 }
@@ -161,6 +194,11 @@ func (r *rewinder) ForgetSession(ctx context.Context, sessionID string) {
 		r.srv.workflows.Forget(sessionID)
 	}
 	r.srv.snapshots.Forget(ctx, sessionID)
+	if e := r.srv.executor; e != nil {
+		e.mu.Lock()
+		delete(e.unsaved, sessionID)
+		e.mu.Unlock()
+	}
 	if root, err := r.srv.DataDir(); err == nil && sessionID != "" {
 		r.srv.transcripts.Forget(filepath.Join(root, "sessions", sessionID))
 	}
@@ -241,6 +279,7 @@ func (r *rewinder) RewindInfo(ctx context.Context, sessionID string, whole bool)
 			if cerr != nil {
 				p.Reason = cerr.Error()
 			}
+			p.Unfinished = turns.Unfinished(e.TaskID)
 		}
 		if out.FilesOff != "" {
 			p.Reason = out.FilesOff

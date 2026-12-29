@@ -6,7 +6,6 @@ package tui
 // subagents and workflows count and deleted conversations too.
 
 import (
-	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 const (
@@ -108,7 +108,7 @@ func activityMap(days []core.DayTokens, today string, width int) []string {
 		}
 		out = append(out, string(row))
 	}
-	return append(out, "    Less "+string(signs[0])+" ░ ▒ ▓ "+string(signs[4])+" More")
+	return append(out, "    "+i18n.T("Less")+" "+string(signs[0])+" ░ ▒ ▓ "+string(signs[4])+" "+i18n.T("More"))
 }
 
 // activityWords is the map for a screen reader and a terminal without colours:
@@ -130,7 +130,7 @@ func activityWords(days []core.DayTokens, today string) []string {
 	for i, at := 0, monday(dayAt(today)); i < mapWeeks && len(out) < wordWeeks; i++ {
 		k := dayName(at.AddDate(0, 0, -7*i))
 		if w := weeks[k]; w.days > 0 {
-			out = append(out, fmt.Sprintf("Week of %s: %s, %s tokens", k, plural(w.days, "active day", "active days"), humanTokens(w.tokens)))
+			out = append(out, i18n.F("Week of %s: %s, %s tokens", k, i18n.N(w.days, "%d active day", "%d active days"), humanTokens(w.tokens)))
 		}
 	}
 	return out
@@ -150,9 +150,9 @@ func (m *model) activityLines(width int) []string {
 	out[0] = st.bold.Render(out[0])
 	switch {
 	case r.Activity == nil:
-		return append(out, wrap("The running daemon is too old to say on which days you were active; run: onlybash restart", width), "")
+		return append(out, wrap(i18n.T("The running daemon is too old to say on which days you were active; run: onlybash restart"), width), "")
 	case len(r.Activity) == 0:
-		return append(out, "No activity yet: the first answer of a model begins it.", "")
+		return append(out, i18n.T("No activity yet: the first answer of a model begins it."), "")
 	}
 	out = append(out, "")
 	if m.opts.Plain || m.opts.ScreenReader != "" || lipgloss.ColorProfile() == termenv.Ascii {
@@ -171,12 +171,12 @@ func (m *model) activityLines(width int) []string {
 			}
 		}
 	}
-	of := plural(active, "day", "days")
+	of := i18n.N(active, "%d day", "%d days")
 	if r.Days > 0 {
-		of = fmt.Sprintf("%d of %d", active, r.Days)
+		of = i18n.F("%d of %d", active, r.Days)
 	}
 	longest, current := streaks(r.Activity, r.To)
-	rows := [][2]string{{"Active days", of}, {"Longest streak", plural(longest, "day", "days")}, {"Current streak", plural(current, "day", "days")}}
+	rows := [][2]string{{i18n.T("Active days"), of}, {i18n.T("Longest streak"), i18n.N(longest, "%d day", "%d days")}, {i18n.T("Current streak"), i18n.N(current, "%d day", "%d days")}}
 	var models []core.SpendingGroup // one for each model, whichever provider it came from
 	for _, g := range r.ByModel {
 		if i := slices.IndexFunc(models, func(m core.SpendingGroup) bool { return m.Name == g.Name }); i >= 0 {
@@ -188,28 +188,28 @@ func (m *model) activityLines(width int) []string {
 	sort.SliceStable(models, func(i, j int) bool { return models[i].Tokens > models[j].Tokens })
 	name := func(g core.SpendingGroup) string {
 		if g.Name == "" {
-			return "(unknown)"
+			return i18n.T("(unknown)")
 		}
 		return spendingName(g.Name)
 	}
 	if active > 0 {
-		rows = append(rows, [2]string{"Most active day", most.Day + " · " + humanTokens(most.Tokens) + " tokens"})
+		rows = append(rows, [2]string{i18n.T("Most active day"), most.Day + " · " + i18n.F("%s tokens", humanTokens(most.Tokens))})
 	}
 	if len(models) > 0 && models[0].Tokens > 0 {
-		rows = append(rows, [2]string{"Favourite model", name(models[0])})
+		rows = append(rows, [2]string{i18n.T("Favourite model"), name(models[0])})
 	}
 	out = append(append(out, ""), m.kvRows(rows)...)
 	if len(models) == 0 || r.Total.Tokens <= 0 {
 		return append(out, "")
 	}
-	out = append(out, "", st.bold.Render("Tokens by model"))
+	out = append(out, "", st.bold.Render(i18n.T("Tokens by model")))
 	rows = nil
 	for _, g := range models[:min(modelsMost, len(models))] {
-		rows = append(rows, [2]string{name(g), fmt.Sprintf("%s tokens · %d%%", humanTokens(g.Tokens), (g.Tokens*200+r.Total.Tokens)/(2*r.Total.Tokens))})
+		rows = append(rows, [2]string{name(g), i18n.F("%s tokens · %d%%", humanTokens(g.Tokens), (g.Tokens*200+r.Total.Tokens)/(2*r.Total.Tokens))})
 	}
 	out = append(out, m.kvRows(rows)...)
 	if more := len(models) - modelsMost; more > 0 {
-		out = append(out, st.dim.Render(fmt.Sprintf("and %d more: /usage has all", more)))
+		out = append(out, st.dim.Render(i18n.F("and %d more: /usage has all", more)))
 	}
 	return append(out, "")
 }

@@ -1,0 +1,34 @@
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.250 · chunks
+/work
+
+❯ run two commands
+
+● Two at once.
+
+● Ran 2 shell commands (ctrl+o to expand)
+  ⎿  Bash(echo one)
+Thought for 0s
+
+● Both commands ran. The reasoning came back with the calls.
+
+✻ Brewed for 0s · 240 tokens
+
+❯ and a third
+
+● Looking.
+
+● Bash(echo three)
+  ⎿  three
+Thought for 0s, ran 1 shell command
+
+● Done, and my thinking came back in parts.
+
+✻ Pondered for 0s · 218 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

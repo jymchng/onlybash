@@ -1,0 +1,40 @@
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.901 · standin-1
+/data/workspace/wt/tmp-501/w/after/repo
+
+❯ tool: bash {"command":"sleep 70; echo shell >> shell.txt","run_in_background":true}
+
+● I do it.
+
+● Bash(sleep 70; echo shell >> shell.txt)
+  ⎿  Running in the background (↓ to manage)
+Thought for 0s, ran 1 shell command
+
+● The tool said: {"background":true,"message":"Command running in background with ID: sh_5914_2. You
+  will be told when it ends, so do not poll it; carry on, or end your turn. Read its output with
+  shell_output.","ok":true,"shell_id":"sh_5914_2"}
+
+✻ Brewed for 0s · 240 tokens · 1 shell still running
+
+● Background command "sleep 70; echo shell >> shell.txt" completed (exit code 0)
+Thought for 0s
+
+● Answer to prompt 2.
+
+✻ Pondered for 0s · 120 tokens
+
+  ↻ the daemon is switching to the installed version…
+
+  ↻ daemon switched to the installed version · http://127.0.0.1:40017
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

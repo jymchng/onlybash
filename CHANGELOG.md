@@ -11,6 +11,40 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.208] - 2026-12-29
+
+### Security
+
+- **A program of the agent that hides from the daemon does not pass for you any more.** Since v0.8.206 it could not approve or loosen anything openly, but one built to hide still could, on Linux. A sender on this computer that cannot be made out is now refused while anything the agent started runs. Over a hand-made SSH tunnel, forward the socket `~/.onlybash/daemon/api.sock` in place of the port; hosts added with `onlybash remote add` do it by themselves once both sides have this version. (card #497)
+- What a host, a schedule or a message brings in is shown first and approved once, never "for later". (card #497)
+- A message from the agent cannot reach a session with a looser permission mode without your approval, and subagents already at work follow a switch to plan mode. (card #497)
+- A conversation in `dontAsk` mode keeps it when it is continued with `-p --resume`; it went on in auto mode before. (card #501)
+- A stricter permission mode, a stop and new deny rules hold when the database cannot save them. (card #500)
+- In a conversation on another computer, `!` no longer runs a command on this one, and `/memory` no longer opens this computer's files. A redirect from a host is not followed. (card #498)
+- Browser UI: "Sign out" said that it had worked when it had not. It now says so and offers to try again. (card #494)
+- Subagents of a conversation in plan mode follow its rules: they may run tests and builds that the judge allows, and change nothing. (card #491)
+
+### Added
+
+- **The interface in German** (`"interfaceLanguage": "de"`, or `auto`): the prompt, notices, commands, shortcuts, settings, status and permissions. The rest follows; English stays the default. (card #496)
+- **OpenAI and xAI use the Responses API.** Newer OpenAI models take no tools by way of Chat Completions, so turns with them failed. Gateways stay on Chat Completions; `"api": "responses"` and `"api": "openai"` choose. (card #502)
+- Models that take no tools are marked in `/model` and reported by `onlybash doctor`, where the provider's list says so. (card #502)
+- `onlybash doctor`, `/sandbox` and the start say what to set where there is no sandbox. The guide says where it works, with an AppArmor profile for Ubuntu 24.04, which needs one. `--settings` may close the hosts of a sandbox that is on. (card #503)
+
+### Changed
+
+- **An update holds up nothing any more.** A question that nobody answered blocked every other conversation and schedule for up to 30 minutes after an update. Background shells may finish under the old daemon; `ONLYBASH_HANDOVER_MAX_WAIT` sets for how long. (card #501)
+- The prompt is free as soon as the answer is whole, and the project's files are not listed again after every Enter. (card #499)
+- Auto mode knows whether `npx`, `uvx` and the like run the project's own program or fetch one, and allows the first. (card #504)
+
+### Fixed
+
+- First start: after signing in to a provider other than Anthropic, the conversation opens. Since v0.8.205 it ended with "anthropic has no API key", and only the second start worked. (card #510)
+- **Every built-in provider was checked against its documentation.** Repaired: Mistral's thinking and call ids, reasoning sent back to OpenRouter, Moonshot, Together, Fireworks and Cerebras, the output limit for Mistral, DeepSeek, Together and LM Studio, errors inside an answer, reset times, and Command Code's Claude models. xAI, Together, OpenCode and DeepSeek have their new addresses. See docs/providers.md. (card #502)
+- `onlybash update` can run again while older programs still run on Windows, a slow download only ends after 60 seconds of silence, and install.sh keeps links. (card #501)
+- A conversation on another computer survives an update there, and going back to an older version keeps settings and fields it does not know. (card #501)
+- Browser UI: the page could stay blank when a file was slow; a message could be carried out twice when `onlybash web` was stopped; on Windows a browser could be signed out by itself. (card #494)
+
 ## [0.8.207] - 2026-12-29
 
 ### Security

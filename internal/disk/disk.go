@@ -58,17 +58,19 @@ func Replace(path string, data []byte, perm fs.FileMode) error {
 
 // Rename is os.Rename onto a file that another program may be reading.
 func Rename(from, to string) error {
-	return patiently(inUse, func() error { return os.Rename(from, to) })
+	return Patiently(func() error { return os.Rename(from, to) })
 }
 
 // Remove is os.Remove for a file that another program may be reading.
 func Remove(path string) error {
-	return patiently(inUse, func() error { return os.Remove(path) })
+	return Patiently(func() error { return os.Remove(path) })
 }
 
-// patiently does it again for a moment while it fails with passing: Windows
-// neither replaces nor removes a file that any program has open, and opens
-// none that is being replaced.
+// Patiently does it again for a moment while it fails with inUse: Windows
+// neither replaces nor removes a file that any program has open, and does not
+// open one that is being replaced.
+func Patiently(do func() error) error { return patiently(inUse, do) }
+
 func patiently(passing func(error) bool, do func() error) error {
 	err := do()
 	for wait, until := time.Millisecond, time.Now().Add(time.Second); passing(err) && time.Now().Before(until); wait = min(2*wait, 50*time.Millisecond) {

@@ -6,7 +6,11 @@ package tui
 // child's user.message event marks it read. This keeps the subagent view
 // identical to the foreground one.
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/jymchng/onlybash/internal/i18n"
+)
 
 // hasAgentPending reports whether the viewed agent has prompts its turn has
 // not read yet.
@@ -51,6 +55,6 @@ func (m *model) renderAgentPending() string {
 	for _, p := range m.view.pending {
 		b.WriteString(strings.TrimRight(m.userTurn(p.text), "\n") + "\n")
 	}
-	b.WriteString(layoutText(st.dim.Render("  ⎿  Queued · ctrl+x ctrl+s to send now")+"\n", m.contentWidth()))
+	b.WriteString(layoutText(st.dim.Render("  ⎿  "+i18n.T("Queued · ctrl+x ctrl+s to send now"))+"\n", m.contentWidth()))
 	return b.String()
 }

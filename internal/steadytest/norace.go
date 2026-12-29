@@ -2,5 +2,4 @@
 
 package steadytest
 
-// Race: see race.go.
-const Race = false
+const race = false

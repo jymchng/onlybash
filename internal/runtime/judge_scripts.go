@@ -46,21 +46,31 @@ type scriptReader struct {
 	seen map[string]bool
 	left int
 	step int
+	// byName: only what the line itself names is looked at, and no script.
+	byName      bool
+	packagesRun []judgedPackage
 }
 
 // scriptsOf are the scripts of the project that a command runs; nil when it
 // runs none.
 func scriptsOf(cfg *Config, line string) *judgedScripts {
-	r := &scriptReader{cfg: cfg, seen: map[string]bool{}, left: scriptsBytes}
+	s, _ := behindCall(cfg, line, true)
+	return s
+}
+
+// behindCall is what a command runs by a name: scripts of the project, when
+// they are wanted, and programs from packages.
+func behindCall(cfg *Config, line string, scripts bool) (*judgedScripts, []judgedPackage) {
+	r := &scriptReader{cfg: cfg, seen: map[string]bool{}, left: scriptsBytes, byName: !scripts}
 	r.line(line, cfg.Workspace, 0)
 	if len(r.out.Shown)+len(r.out.NotShown) == 0 {
-		return nil
+		return nil, r.packagesRun
 	}
-	return &r.out
+	return &r.out, r.packagesRun
 }
 
 func (r *scriptReader) missing(call string) {
-	if call = truncateBytes(call, 200); !slices.Contains(r.out.NotShown, call) && len(r.out.NotShown) < maxScripts {
+	if call = truncateBytes(call, 200); !r.byName && !slices.Contains(r.out.NotShown, call) && len(r.out.NotShown) < maxScripts {
 		r.out.NotShown = append(r.out.NotShown, call)
 	}
 }
@@ -68,7 +78,7 @@ func (r *scriptReader) missing(call string) {
 // show reports whether the script is new, so that it is followed once.
 func (r *scriptReader) show(call, file, text string) bool {
 	key := file + "\n" + text
-	if r.seen[key] {
+	if r.byName || r.seen[key] {
 		return false
 	}
 	r.seen[key] = true
@@ -87,7 +97,9 @@ func (r *scriptReader) show(call, file, text string) bool {
 
 // read is the text of a file of the project. Others are not read: nor is one
 // that a rule or the keys' protection keeps from the model.
-func (r *scriptReader) read(path string) (string, bool) {
+func (r *scriptReader) read(path string) (string, bool) { return r.readUpTo(path, scriptFileBytes) }
+
+func (r *scriptReader) readUpTo(path string, most int64) (string, bool) {
 	if strings.HasPrefix(filepath.Base(path), ".env") {
 		return "", false // mostly secrets
 	}
@@ -97,7 +109,7 @@ func (r *scriptReader) read(path string) (string, bool) {
 		}
 	}
 	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > scriptFileBytes {
+	if err != nil || !info.Mode().IsRegular() || info.Size() > most {
 		return "", false
 	}
 	b, err := os.ReadFile(path)
@@ -170,6 +182,7 @@ var scriptPrograms = map[string]string{
 func (r *scriptReader) command(c simpleCommand, dir string, depth int) {
 	name, args := programName(c.words[0].text), c.words[1:]
 	call := strings.TrimSpace(c.text)
+	r.packageFrom(call, name, args, dir)
 	switch {
 	case name == "make" || name == "gmake":
 		r.make(call, args, dir, depth)

@@ -75,13 +75,13 @@ func (cfg *Config) leftBehind() {
 type inbox struct {
 	taskID string
 	msgs   []UserMessage
-	read   []string // the ids of the Shell messages that the turn has taken
+	read   []string // the ids of the messages that the turn has taken
 }
 
-// took notes which outputs of commands the turn has now. r.mu is held.
+// took notes which messages the turn has now. r.mu is held.
 func (b *inbox) took(msgs []UserMessage) {
 	for _, m := range msgs {
-		if m.Shell && m.ID != "" {
+		if m.ID != "" {
 			b.read = append(b.read, m.ID)
 		}
 	}
@@ -135,8 +135,8 @@ func (r *Shells) PostUserMessage(sessionID string, m UserMessage) bool {
 		return false
 	}
 	b := r.inboxes[sessionID][i]
-	if m.Shell && m.ID != "" && (slices.Contains(b.read, m.ID) || slices.ContainsFunc(b.msgs, func(o UserMessage) bool { return o.ID == m.ID })) {
-		return true // KeepShellOutput was faster
+	if m.ID != "" && (slices.Contains(b.read, m.ID) || slices.ContainsFunc(b.msgs, func(o UserMessage) bool { return o.ID == m.ID })) {
+		return true // sent again, or KeepShellOutput was faster
 	}
 	b.msgs = append(b.msgs, m)
 	return true
