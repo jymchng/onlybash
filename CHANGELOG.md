@@ -11,6 +11,67 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.215] - 2026-12-29
+
+### Security
+
+- **Approving, trusting, installing plugins, signing in and deleting for good ask who is speaking**, and refuse a program that the agent started. This also holds for the screens `/hooks`, `/mcp` and `/plugin`. On macOS, and on Windows without a running daemon, only the environment counts. (card #521)
+
+### Added
+
+- Browser UI: a search over all conversations; a conversation's name, model and effort, to see and to change, and what it cost; the plan and the task list beside the answer. (card #524)
+- The deployment guide says how much one server carries and what to set. (card #514)
+- German: the model's questions, the plan beside the conversation. (cards #496, #520)
+
+### Changed
+
+- **Servers on PostgreSQL ask the database about a third as often for each turn**, so hundreds of conversations at once start sooner, most of all when the database is far away. Stops and the renewal of leases have connections of their own. (card #514)
+
+### Fixed
+
+- **Tokens that are cached for an hour are counted at what they cost**, twice the price of input and not 1.25 times, so `--max-budget-usd` holds. The cache of five minutes was right. (card #526)
+- `onlybash run --json "…"` prints JSON again; the flag was sent to the model as part of the prompt. (card #522)
+- `/terminal-setup` shows its lines for tmux so that they can be copied, `--help` works after `web link` and `completion bash`, and completion knows `auto-mode` and `import claude`. (card #522)
+- **Replies cut after 400 tokens**: when a provider refused a request as too large and named no limit, the number in "HTTP 400" was taken for the model's limit until the daemon ended. (card #520)
+- **Turns no longer stay "running" for ever when PostgreSQL is away for a moment.** They wait for up to five minutes and go on, and what they spent is not lost. (card #514)
+- `onlybash import codex` no longer hangs on a prompt with a very long word in it, such as a picture. (card #521)
+- `/fork` says that git is slow in this folder, instead of blaming the daemon. (card #525)
+
+### What scripts will notice
+
+- A server that is behind with starting turns refuses new prompts at once with 503 and `Retry-After`. Commands such as `onlybash -p` try again for up to five minutes and say so. (card #514)
+
+## [0.8.214] - 2026-12-29
+
+### Added
+
+- **`--channels`** lets MCP servers that you name send messages into the conversation, from a chat or a webhook. You see each one; it gives no permission. `channelsEnabled` and `allowedChannelPlugins` in the managed settings limit them. (card #515)
+- `sandbox.excludedCommands`: commands that do not work in a sandbox, such as Docker, may stay out of it. Only your own and the managed settings count, never a repository's, and the permission rules go on. (card #518)
+- `/tasks` has the cost of each agent. (card #519)
+- German: numbers, dates, money and `/schedule`. (card #496)
+
+### Changed
+
+- **Agents wait together for a rate limit and come back in turn**, instead of all at the same moment. The row of an agent says that it waits. (card #519)
+- **`/usage` and the status line count what subagents cost.** They showed the cost of the turns alone. The line "Session" still leaves out each agent's last reply; "All conversations" and `onlybash usage` are right. (card #519)
+- `x` on an agent also stops what that agent started. (card #519)
+- What the agent planned after a question in the same reply no longer runs; it decides again with your answer. (card #518)
+
+### Fixed
+
+- **The work of a nested subagent could be deleted** when it had a git worktree of its own inside that of another agent that had changed nothing. Worktrees are now beside each other, and one that holds others is never removed. (card #519)
+- **`onlybash -p` could end while its subagents were still at work**, and a nested agent could answer before its own agents were done. (card #519)
+- A finished subagent that is written to again has its worktree back, and its answer comes to the one who wrote. (card #519)
+- All agents that a short turn starts are shown, also those that begin after the turn. (card #519)
+- When git can make no worktree, the agent's answer says that it worked in your folder. (card #519)
+- A background agent is no longer cut off after an hour. A message to a name that several agents have is refused, with a list of them. (card #519)
+- A budget that is used up ends its subagents at once, also in the middle of a command. (card #520)
+- Hooks with `args` work on Windows, with the Bash of Git for Windows. A long temporary folder no longer keeps other agents from a session. (card #519)
+- A computer that is reached over SSH switches to its updated OnlyBash when it is idle. It stayed with the old one while another computer was connected. (card #508)
+- `/permissions` shows a long folder whole, on lines that fit. (card #520)
+- The copies of a conversation that answer `/btw` and `/recap` are deleted afterwards. (card #518)
+- Letters typed fast over the list of `/rewind` arrive in order; `US$1` in a skill stays as written. (card #518)
+
 ## [0.8.213] - 2026-12-29
 
 ### Added

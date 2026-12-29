@@ -19,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/plugins"
+	"github.com/jymchng/onlybash/internal/startedby"
 )
 
 func init() {
@@ -214,8 +215,12 @@ func (c pluginCLI) confirm(text []string, names, verb string) bool {
 		fmt.Fprintln(c.out, l)
 	}
 	fmt.Fprintln(c.out)
-	if !c.interactive || inAgentsCommand() {
+	agents := startedby.Agent()
+	if !c.interactive || agents {
 		fmt.Fprintf(c.err, "onlybash plugin: nothing was changed: a person has to read this and answer. Run it in a terminal.\n")
+		if agents {
+			hintRestart(c.err)
+		}
 		return false
 	}
 	line, _ := c.line(fmt.Sprintf("%s %s? It runs with your rights. [y/N] ", verb, names))

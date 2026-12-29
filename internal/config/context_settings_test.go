@@ -35,4 +35,7 @@ func TestMaxOutputTokensAndCachePolicy(t *testing.T) {
 	if off, _ := PromptCachePolicy(); !off {
 		t.Fatal("DISABLE_PROMPT_CACHING ignored")
 	}
+	if by := CacheOffBy(); by != "DISABLE_PROMPT_CACHING" { // the start names it
+		t.Fatalf("turned off by %q", by)
+	}
 }

@@ -295,9 +295,9 @@ func (m *model) holdQuestion() tea.Cmd {
 	}
 }
 
-func (s *questionSheet) countdown(now time.Time) string {
+func (s *questionSheet) countdown(now time.Time, say tongue) string {
 	left := max(0, s.deadline.Sub(now)).Round(time.Second)
-	return fmt.Sprintf("OnlyBash will automatically block this request in %d:%02d · ↑/↓ to keep it waiting", int(left.Minutes()), int(left.Seconds())%60)
+	return say.sayf(i18n.Mark("OnlyBash will automatically block this request in %d:%02d · ↑/↓ to keep it waiting"), int(left.Minutes()), int(left.Seconds())%60)
 }
 
 // closeAnswered closes a dialog whose question was settled elsewhere: in

@@ -43,7 +43,7 @@ func TestGermanWorkingLine(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width, m.height, m.started, m.verb = 60, 30, time.Now().Add(-72*time.Second), "Grüble"
 	m.outChars = 4800
-	if v := m.liveView(); !strings.Contains(v, "Grüble… (1m 12s · ↓ 1.2k Token)") || !strings.Contains(v, "Tipp: ") {
+	if v := m.liveView(); !strings.Contains(v, "Grüble… (1m 12s · ↓ 1,2k Token)") || !strings.Contains(v, "Tipp: ") {
 		t.Errorf("%s", v)
 	}
 	now := time.Now()
@@ -117,7 +117,7 @@ func TestGermanTurn(t *testing.T) {
 			t.Errorf("English before %v:\n%s", old, v)
 		}
 	}
-	if got := strings.TrimSpace(stripANSI(RenderCost(&o, "Brewed", 4*time.Second, 1200, 0, 1, 0, 0))); got != "✻ Gebraut · 4s · 1.2k Token · 1 Shell noch aktiv" {
+	if got := strings.TrimSpace(stripANSI(RenderCost(&o, "Brewed", 4*time.Second, 1200, 0, 1, 0, 0))); got != "✻ Gebraut · 4s · 1,2k Token · 1 Shell noch aktiv" {
 		t.Errorf("%q", got)
 	}
 }

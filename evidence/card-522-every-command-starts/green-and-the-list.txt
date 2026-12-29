@@ -1,0 +1,33 @@
+=== RUN   TestEveryCommandStarts
+=== PAUSE TestEveryCommandStarts
+=== RUN   TestEveryScreenOpens
+=== PAUSE TestEveryScreenOpens
+=== RUN   TestEverySlashCommandOpens
+=== PAUSE TestEverySlashCommandOpens
+=== CONT  TestEveryCommandStarts
+=== CONT  TestEverySlashCommandOpens
+=== RUN   TestEverySlashCommandOpens/100
+=== PAUSE TestEverySlashCommandOpens/100
+=== RUN   TestEverySlashCommandOpens/60
+=== PAUSE TestEverySlashCommandOpens/60
+=== CONT  TestEverySlashCommandOpens/100
+    every_screen_test.go:122: 64 slash commands: /add-dir /autocompact /background /branch /btw /cd /changelog /clear /color /compact /config /context /copy /debug /diff /doctor /effort /exit /export /focus /fork /goal /goal-max /help /hooks /import /init /keybindings /list-agents /login /logout /mcp /memory /model /notifications /output-style /permissions /plan /plugin /quit /recap /reload-plugins /reload-skills /rename /restart /restart-daemon /resume /rewind /sandbox /schedule /scroll-speed /search /skill-doctor /skills /stats /status /statusline /stop /subtask /tasks /terminal-setup /theme /usage /workflows
+=== NAME  TestEveryCommandStarts
+    every_command_test.go:296: 157 commands: agent, agent create, agent delete, agent get, agent list, agents, attach, auth, auth login, auth logout, auth status, auto-mode, auto-mode config, auto-mode critique, auto-mode defaults, auto-mode reset, changelog, chat, cleanup, completion, completion bash, completion fish, completion powershell, completion zsh, config, config add-provider, config check, config env, config get, config init, config path, config providers, config set, config unset, daemon, daemon ensure, daemon key, daemon logs, daemon new-state, daemon status, daemon stop, doctor, goal-flow, goal-flow add, goal-flow cancel, goal-flow check, goal-flow delete, goal-flow first, goal-flow goals, goal-flow list, goal-flow logs, goal-flow pause, goal-flow postpone, goal-flow resume, goal-flow show, goal-flow skip, goal-max, goal-max add, goal-max cancel, goal-max check, goal-max delete, goal-max first, goal-max goals, goal-max list, goal-max logs, goal-max pause, goal-max postpone, goal-max resume, goal-max show, goal-max skip, help, hooks, hooks approve, hooks deny, hooks list, hooks revoke, import, import claude, import codex, import cursor, import gemini, kill, login, logout, logs, mcp, mcp add, mcp add-from-claude-desktop, mcp add-json, mcp approve, mcp deny, mcp get, mcp list, mcp login, mcp logout, mcp remove, mcp serve, msg, plugin, plugin configure, plugin disable, plugin enable, plugin install, plugin list, plugin marketplace, plugin uninstall, plugin update, pl
+    every_command_test.go:325: with --help: 3.8s
+    every_command_test.go:334: without arguments: 11.202s
+    every_command_test.go:350: sensible uses: 36.388s
+--- PASS: TestEveryCommandStarts (58.20s)
+=== CONT  TestEveryScreenOpens
+=== NAME  TestEverySlashCommandOpens/100
+    every_screen_test.go:139: 1m10.392s
+=== CONT  TestEverySlashCommandOpens/60
+    every_screen_test.go:122: 64 slash commands: /add-dir /autocompact /background /branch /btw /cd /changelog /clear /color /compact /config /context /copy /debug /diff /doctor /effort /exit /export /focus /fork /goal /goal-max /help /hooks /import /init /keybindings /list-agents /login /logout /mcp /memory /model /notifications /output-style /permissions /plan /plugin /quit /recap /reload-plugins /reload-skills /rename /restart /restart-daemon /resume /rewind /sandbox /schedule /scroll-speed /search /skill-doctor /skills /stats /status /statusline /stop /subtask /tasks /terminal-setup /theme /usage /workflows
+--- PASS: TestEveryScreenOpens (23.80s)
+=== NAME  TestEverySlashCommandOpens/60
+    every_screen_test.go:139: 1m8.304s
+--- PASS: TestEverySlashCommandOpens (0.00s)
+    --- PASS: TestEverySlashCommandOpens/100 (74.51s)
+    --- PASS: TestEverySlashCommandOpens/60 (71.79s)
+PASS
+ok  	github.com/jymchng/onlybash/test/e2e	146.316s

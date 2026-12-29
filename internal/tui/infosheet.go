@@ -480,7 +480,7 @@ func (m *model) usageTab(width int) []string {
 		wall = time.Since(m.launched).Round(time.Second)
 	}
 	out = append(out, m.kvRows([][2]string{
-		{i18n.T("Estimated cost"), costText(m.sessCost, m.sessTokens)},
+		{i18n.T("Estimated cost"), sessionCostText(m)},
 		{i18n.T("Total duration (API)"), shortDuration(m.sessAPI.Round(time.Second))},
 		{i18n.T("Total duration (wall)"), shortDuration(wall)},
 		{i18n.T("Turns"), fmt.Sprint(m.sessTurns)},
@@ -519,7 +519,7 @@ func (m *model) statsTab() []string {
 func costText(c float64, tokens int64) string {
 	switch {
 	case c > 0:
-		return fmt.Sprintf("$%.4f", c)
+		return i18n.Dollars(c, 4)
 	case tokens == 0:
 		return i18n.T("nothing yet")
 	}

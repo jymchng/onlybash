@@ -12,10 +12,20 @@ import (
 // overloadRetryLimit bounds how long a request waits for a busy server.
 var overloadRetryLimit = 30 * time.Second
 
+// promptRetryLimit is the same for a prompt: its turn takes minutes anyway,
+// and somebody who asked it wants it carried out.
+var promptRetryLimit = 5 * time.Minute
+
+type promptKey struct{}
+
 // roundTrip sends req, again when the server had too much to do to take it
 // (503 overloaded, which it answers before any effect).
 func roundTrip(hc *http.Client, req *http.Request) (*http.Response, error) {
-	deadline := time.Now().Add(overloadRetryLimit)
+	limit := overloadRetryLimit
+	if req.Context().Value(promptKey{}) != nil {
+		limit = promptRetryLimit
+	}
+	deadline := time.Now().Add(limit)
 	for {
 		resp, err := sendOnce(hc, req)
 		if err != nil || resp.StatusCode != http.StatusServiceUnavailable {

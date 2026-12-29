@@ -170,13 +170,16 @@ type anthropicResponse struct {
 		OutputTokens       int64 `json:"output_tokens"`
 		CacheReadTokens    int64 `json:"cache_read_input_tokens"`
 		CacheCreationToken int64 `json:"cache_creation_input_tokens"`
-		ServerTools        struct {
+		cacheCreation
+		ServerTools struct {
 			WebSearches int64 `json:"web_search_requests"`
 		} `json:"server_tool_use"`
 	} `json:"usage"`
 	StopReason string `json:"stop_reason"`
 	// blocks is Content as received, kept only when reasoning is.
 	blocks []json.RawMessage
+	// hour says that the request asked for a cache of an hour.
+	hour bool
 }
 
 // Complete performs one Messages API turn.
@@ -209,7 +212,7 @@ func (a *Anthropic) completeStream(ctx context.Context, req Request, h StreamHan
 		return nil, errs.Errorf("anthropic: encode request: %w", err)
 	}
 	url := a.cfg.anthropicURL("messages")
-	st := &streamState{h: h, keepReasoning: a.cfg.Reasoning.Replay == ReplayThinking || req.ThinkingSummary}
+	st := &streamState{h: h, keepReasoning: a.cfg.Reasoning.Replay == ReplayThinking || req.ThinkingSummary, hour: req.Cache.ttlValue() != ""}
 	return retryTransient(ctx, st, func() (*Response, error) { return a.send(ctx, body.Model, url, payload, st) })
 }
 
@@ -220,7 +223,7 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 		return a.sendCloud(ctx, modelName, payload, st)
 	}
 	client := streamClientOr(a.cfg.HTTPClient)
-	resp, gaveUp, err := doWithRetry(ctx, client, func() (*http.Request, error) {
+	resp, gaveUp, err := doWithRetry(ctx, modelName, client, func() (*http.Request, error) {
 		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
 		if err != nil {
 			return nil, errs.Errorf("anthropic: build request: %w", err)
@@ -254,7 +257,7 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 		return nil, withGaveUp(statusProblem(a.cfg, modelName, url, resp.StatusCode, raw), gaveUp)
 	}
 
-	var out anthropicResponse
+	out := anthropicResponse{hour: st.hour}
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, notAPIProblem(a.cfg, url, raw, err)
 	}
@@ -510,5 +513,7 @@ func (in *anthropicResponse) usage() Usage {
 		CacheRead:    in.Usage.CacheReadTokens,
 		CacheWrite:   in.Usage.CacheCreationToken,
 		WebSearches:  in.Usage.ServerTools.WebSearches,
+
+		CacheWriteHour: in.Usage.hourOf(in.Usage.CacheCreationToken, in.hour),
 	}
 }

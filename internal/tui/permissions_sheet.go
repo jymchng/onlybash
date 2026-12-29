@@ -24,6 +24,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/config"
@@ -568,8 +569,12 @@ func (m *model) renderPermissionsSheet(width int) string {
 	case s.confirm != nil && s.confirm.dir != "":
 		c := s.confirm
 		line(st.bold.Render(i18n.T("Remove directory from workspace?")))
-		line("  " + c.dir)
-		line(st.dim.Render(i18n.T("OnlyBash stops reading and editing files there in this session.")))
+		for _, l := range folderRows(c.dir, width-6) {
+			line("  " + l)
+		}
+		for _, l := range wrapText(i18n.T("OnlyBash stops reading and editing files there in this session."), max(10, width-4)) {
+			line(st.dim.Render(l))
+		}
 		line(pointer(c.yes, i18n.T("Yes, remove")))
 		line(pointer(!c.yes, i18n.T("No, cancel")))
 		line(st.dim.Render(i18n.T("enter to confirm · esc to cancel")))
@@ -661,11 +666,24 @@ func (m *model) renderPermissionsSheet(width int) string {
 		return b.String()
 	case permTabWorkspace:
 		dir, _ := os.Getwd()
-		line(st.dim.Render(i18n.T("OnlyBash can read files in the workspace, and make edits when auto-accept edits is on.")))
-		line(i18n.F("Started in:  %s", dir))
+		for _, l := range wrapText(i18n.T("OnlyBash can read files in the workspace, and make edits when auto-accept edits is on."), max(10, width-4)) {
+			line(st.dim.Render(l))
+		}
+		if started := i18n.F("Started in:  %s", dir); lipgloss.Width(started) <= width-4 {
+			line(started)
+		} else {
+			line(strings.TrimRight(i18n.F("Started in:  %s", ""), " "))
+			for _, l := range folderRows(dir, width-6) {
+				line("  " + l)
+			}
+		}
 		line(pointer(s.sel == 0, i18n.T("Add directory…")))
 		for i, d := range m.opts.AddDirs {
-			line(pointer(s.focus && s.sel == i+1, d))
+			rows := folderRows(d, width-6)
+			line(pointer(s.focus && s.sel == i+1, rows[0]))
+			for _, l := range rows[1:] {
+				line("  " + l)
+			}
 		}
 		hint := i18n.T("↓ to navigate · ←/→ to switch · esc to close")
 		if s.focus {

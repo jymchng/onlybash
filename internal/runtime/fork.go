@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
@@ -82,10 +81,21 @@ func (r *Shells) InBackground(ctx context.Context, sessionID, desc, name string,
 	})
 }
 
+// AgentResumes records that a finished subagent of the session works on.
+// ended delivers its answer as InBackground does.
+func (r *Shells) AgentResumes(sessionID, desc, name string) (ended func(answer string, err error)) {
+	free := r.named(sessionID, desc, name)
+	r.AgentStarted(sessionID)
+	return func(answer string, err error) {
+		free()
+		r.agentEnded(sessionID, agentNotice(desc, name, answer, err), agentRow(desc, name, err))
+	}
+}
+
 func (r *Shells) inBackground(ctx context.Context, sessionID string, run func(context.Context) (string, error), ended func(answer string, err error)) {
 	r.AgentStarted(sessionID)
 	go func() {
-		bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Hour)
+		bg, cancel := context.WithCancel(context.WithoutCancel(ctx))
 		defer cancel()
 		if s := scriptOf(ctx); s.run != nil { // it ends with the workflow it works for
 			defer context.AfterFunc(s.run, cancel)()

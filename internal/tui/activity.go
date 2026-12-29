@@ -6,6 +6,7 @@ package tui
 // subagents and workflows count and deleted conversations too.
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -92,13 +93,13 @@ func activityMap(days []core.DayTokens, today string, width int) []string {
 		}
 		was = at.Month()
 		if from := 4 + 2*i; from >= free && from+3 <= len(months) && at.AddDate(0, 0, 7).Month() == was {
-			copy(months[from:], []rune(at.Format("Jan")))
+			copy(months[from:], []rune(i18n.Month(at.Month())))
 			free = from + 4
 		}
 	}
 	out := []string{strings.TrimRight(string(months), " ")}
 	for day := range 7 {
-		row := []rune(first.AddDate(0, 0, day).Format("Mon"))
+		row := []rune(fmt.Sprintf("%-3s", i18n.Weekday(first.AddDate(0, 0, day).Weekday())))
 		for i := range weeks {
 			at := first.AddDate(0, 0, 7*i+day)
 			if at.After(now) {

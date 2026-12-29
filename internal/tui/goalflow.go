@@ -653,7 +653,7 @@ func (m *model) flowStatusText() string {
 		s += " · " + pauseWords(f.run.PauseReason)
 	}
 	if at := f.run.ResumeAt; at != nil {
-		s += i18n.F(" · goes on by itself at %s", core.ClockTime(*at, time.Now()))
+		s += i18n.F(" · goes on by itself at %s", nearTime(*at, time.Now()))
 	}
 	if f.run.PauseDetail != "" {
 		s += " · " + truncate(f.run.PauseDetail, 200)
@@ -670,7 +670,7 @@ func (m *model) flowIndicator() string {
 	parts := []string{"◆ goal-max"}
 	switch {
 	case f.run.State == core.WorkflowPaused && f.run.ResumeAt != nil:
-		parts = append(parts, i18n.F("waits until %s", core.ClockTime(*f.run.ResumeAt, time.Now())))
+		parts = append(parts, i18n.F("waits until %s", nearTime(*f.run.ResumeAt, time.Now())))
 	case f.run.State == core.WorkflowPaused:
 		parts = append(parts, i18n.T("paused"))
 	case f.run.State == core.WorkflowFailed:
@@ -1234,7 +1234,7 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 		}
 		head, then := i18n.T("Goal-max paused"), "/goal-max resume"
 		if at, err := time.Parse(time.RFC3339, str("resume_at")); err == nil {
-			head, then = i18n.T("Goal-max waits"), i18n.F("goes on by itself at %s, or now with /goal-max resume", core.ClockTime(at, time.Now()))
+			head, then = i18n.T("Goal-max waits"), i18n.F("goes on by itself at %s, or now with /goal-max resume", nearTime(at, time.Now()))
 		}
 		row := st.yellow.Render("∷ ") + wrap(head+" · "+pauseWords(reason)+" · "+then, func(s ...string) string { return strings.Join(s, " ") }) + "\n"
 		if d := flowFirstLine(str("detail")); d != "" {

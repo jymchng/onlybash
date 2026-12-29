@@ -178,7 +178,7 @@ func (c *Codex) completeStream(ctx context.Context, req Request, h StreamHandler
 
 // send posts one Responses API request and reads its stream.
 func (c *Codex) send(ctx context.Context, payload []byte, modelName string, st *streamState) (*Response, error) {
-	resp, gaveUp, err := doWithRetry(ctx, streamClientOr(c.cfg.HTTPClient), func() (*http.Request, error) {
+	resp, gaveUp, err := doWithRetry(ctx, modelName, streamClientOr(c.cfg.HTTPClient), func() (*http.Request, error) {
 		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base()+"/responses", bytes.NewReader(payload))
 		if err != nil {
 			return nil, err

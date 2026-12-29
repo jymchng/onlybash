@@ -6,7 +6,6 @@ package tui
 // too, so the next request reads everything again at the full price.
 
 import (
-	"fmt"
 	"path"
 	"strings"
 	"time"
@@ -155,6 +154,9 @@ func (m *model) rereads(st *config.Settings, provider, id, why string) string {
 		rate := p.InputPerMTok
 		if _, ps, _ := st.LookupProvider(provider); ps.API == string(llm.WireAnthropic) || l.written && sameProvider(st, l.provider, provider) {
 			rate = p.CacheWriteRate() // these charge for keeping them, too
+			if cacheLife(st, provider) >= time.Hour {
+				rate = p.CacheWriteHourRate()
+			}
 		}
 		text += i18n.T(": about ") + aboutUSD(l.cached, rate)
 		if p, ok := st.PricingFor(l.provider, l.model); ok && p.CacheReadPerMTok > 0 {
@@ -169,7 +171,7 @@ func aboutUSD(tokens int64, perMTok float64) string {
 	if usd < 0.01 {
 		return i18n.T("less than $0.01")
 	}
-	return fmt.Sprintf("$%.2f", usd)
+	return i18n.Dollars(usd, 2)
 }
 
 func switchSettings() *config.Settings {

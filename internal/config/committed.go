@@ -250,6 +250,7 @@ func (s *Settings) narrowed() *Settings {
 		Comment: s.Comment, Schema: s.Schema, Ignored: s.Ignored, limits: s.limits,
 		// Not used from a project; Limits says so.
 		DeniedModels: s.DeniedModels, RequiredMinimumVersion: s.RequiredMinimumVersion, ClaudeMd: s.ClaudeMd, StrictPluginOnlyCustomization: s.StrictPluginOnlyCustomization,
+		ChannelsEnabled: s.ChannelsEnabled, AllowedChannelPlugins: s.AllowedChannelPlugins,
 		AllowManagedMcpServersOnly: s.AllowManagedMcpServersOnly, AllowManagedPermissionRulesOnly: s.AllowManagedPermissionRulesOnly,
 		StrictKnownMarketplaces: s.StrictKnownMarketplaces, BlockedMarketplaces: s.BlockedMarketplaces,
 		// These only take away (MCPPolicy, EffortSettings.Cap).

@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -97,6 +98,12 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 	if s.refuseWhileDraining(w, r) || s.refuseTurn(w, r) {
 		return
 	}
+	taken, ok := s.backlog.enter(time.Now())
+	if !ok {
+		refuseStart(w)
+		return
+	}
+	defer taken()
 	agentID := pathID(r, "agent_id")
 	agent, err := s.deps.Store.GetAgent(r.Context(), agentID)
 	if err != nil {
@@ -182,6 +189,7 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	archived := false
 	// Continuing a session preserves the conversation transcript; validate it
 	// exists and belongs to this agent so a bad id fails fast.
 	if in.SessionID != "" && in.Metadata["new_session_id"] == "true" {
@@ -205,7 +213,7 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 			respondError(w, r, errUnprocessable("session belongs to a different agent"))
 			return
 		}
-		task.SessionID = sess.ID
+		task.SessionID, archived = sess.ID, sess.Archived
 	}
 
 	// Transition through the state machine rather than assigning directly.
@@ -240,12 +248,12 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		s.answerSubmitted(w, r, existing, agent.ID, &in)
 		return
 	}
-	if in.SessionID != "" {
+	if archived {
 		s.unarchive(r.Context(), task.SessionID)
 	}
 	s.PublishNotification(Notification{Type: "task.changed", TaskID: task.ID, SessionID: task.SessionID, AgentID: task.AgentID, State: string(task.State)})
 
-	s.launch(task)
+	s.launch(task, agent)
 	writeJSON(w, http.StatusAccepted, submittedRef(task))
 }
 
@@ -467,13 +475,43 @@ func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 		s.notCancelled(w, r, id, err)
 		return
 	}
+	if task.ParentTaskID != "" && task.Metadata["teammate"] == "" {
+		s.cancelBelow(context.WithoutCancel(r.Context()), task)
+	}
 	writeJSON(w, http.StatusOK, task)
+}
+
+// cancelBelow stops what a stopped subagent had at work: the subagents that it
+// started and their commands. Nobody would hear of them, and they would cost
+// on. A conversation's own subagents go on when its turn is stopped.
+func (s *Server) cancelBelow(ctx context.Context, task *core.Task) {
+	for queue := []*core.Task{task}; len(queue) > 0; queue = queue[1:] {
+		at := queue[0]
+		kids, err := s.deps.Store.ListTasks(ctx, store.TaskFilter{ParentTaskID: at.ID})
+		if err != nil {
+			slog.Warn("stop the subagents of a subagent", "task_id", at.ID, "err", err)
+		}
+		for _, k := range kids {
+			if !k.State.Terminal() {
+				_, _ = s.cancel(ctx, k.ID, func() {})
+			}
+		}
+		queue = append(queue, kids...)
+		if s.shells == nil || at.SessionID == "" {
+			continue
+		}
+		for _, sh := range s.shells.List(at.SessionID) {
+			if sh.State == runtime.ShellRunning && sh.TaskID == at.ID {
+				_, _ = s.shells.Kill(sh.ID)
+			}
+		}
+	}
 }
 
 // cancel ends a task that runs or waits to; noted is called before its run is
 // stopped.
 func (s *Server) cancel(ctx context.Context, id string, noted func()) (*core.Task, error) {
-	stored, done := context.WithTimeout(ctx, cancelWait)
+	stored, done := context.WithTimeout(store.Urgent(ctx), cancelWait)
 	defer done()
 	var task *core.Task
 	var now time.Time

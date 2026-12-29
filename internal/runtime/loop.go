@@ -282,6 +282,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		defer deadlineCancel()
 	}
+	runCtx, broke := context.WithCancelCause(runCtx)
+	defer broke(nil)
+	defer cfg.Within.join(broke)()
 	e.setRunCancel(cancel)
 	defer func() {
 		e.setRunCancel(nil)
@@ -500,6 +503,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if n := cfg.Shells.nextNotices(cfg.Session.ID, taskID, tr.Entries); len(n.texts) > 0 {
 			prompt = noticeMessage(n.texts) + "\n\n" + prompt
 			shown.Notices = n.rows
+			e.showChannels(&cfg, n.rows)
 		}
 	}
 	files, block, pictures := e.mentionFiles(runCtx, &cfg, st, cfg.FileMentions, cfg.NamedFiles)
@@ -819,20 +823,18 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// on rather than finish without it.
 			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, false); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
+				e.showChannels(&cfg, n.rows)
 				st.answered(text)
 				continue
 			}
 		}
-		if len(resp.Message.ToolCalls) == 0 && awaitsAgents(&cfg) && e.waitAgents(runCtx, &cfg, st) {
+		if len(resp.Message.ToolCalls) == 0 && awaitsAgents(&cfg) && e.heardOfAgents(runCtx, &cfg, st) {
 			// A run nobody wakes later (print mode, a subagent answering
 			// its parent) does not end while its background agents work:
 			// it waits for the next one to finish and goes on with its
 			// answer.
-			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, false); len(n.texts) > 0 {
-				tr.Append(n.entry(now()))
-				st.answered(text)
-				continue
-			}
+			st.answered(text)
+			continue
 		}
 		if len(resp.Message.ToolCalls) == 0 && cfg.next != nil {
 			more, err := e.goOn(runCtx, &cfg, st)
@@ -903,16 +905,21 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// Several subagent calls in one turn run at once, as Claude Code
 		// runs parallel Agent calls; everything else runs in order. Results
 		// are recorded in call order either way.
-		parallel := e.startParallel(runCtx, &cfg, st, resp.Message.ToolCalls)
+		parallel := e.startParallel(runCtx, &cfg, st, untilQuestion(resp.Message.ToolCalls))
 		if parallel == nil {
 			parallel = map[string]*pendingCall{}
 		}
 		var batch []map[string]any // for the PostToolBatch hooks
 		batched := cfg.Hooks != nil && len(resp.Message.ToolCalls) > 0 && cfg.Hooks.Matches(hooks.PostToolBatch, "", nil)
 		endedAt, doneAt := -1, -1 // the call that ended the turn, or gave the result
+		asked := false            // a person heard a question of this reply
 		for i, call := range resp.Message.ToolCalls {
 			var out toolResult
 			var payload string
+			if asked && call.Name != askTool {
+				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: afterQuestionResult(), ToolCallID: call.ID, Name: call.Name, Timestamp: now()})
+				continue
+			}
 			if parallel[call.ID] == nil {
 				// Read-only calls next to each other run together (PRD-047).
 				if berr := e.interruption(runCtx, st); berr != nil {
@@ -932,6 +939,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				}
 				out, payload = e.runToolCall(runCtx, &cfg, st, call)
 			}
+			asked = asked || out.asked
 			if out.IsError {
 				toolErrored = true
 			}
@@ -1012,6 +1020,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if stopErr == nil && !finished && hookStop != planMoved && cfg.Shells != nil && cfg.Session != nil {
 			if n := cfg.Shells.nextNotices(cfg.Session.ID, taskID, tr.Entries); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
+				e.showChannels(&cfg, n.rows)
 			}
 			// Messages the user typed meanwhile: at the tool boundary, as
 			// Claude Code. A turn that a "no" ends leaves them for the next
@@ -1406,8 +1415,12 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 		e.emit(st.cfg, "task.cancelled", endPayload(st, "reason", "cancelled"))
 		return errs.Errorf("%w: stopped after turn %d", ErrCancelled, st.turn)
 	}
-	// Context ended without an operator cancel: the wall clock ran out.
-	err := errs.Errorf("%w: run deadline reached after turn %d", ErrBudgetExceeded, st.turn)
+	// Context ended without an operator cancel: the wall clock ran out, or the
+	// budget that the agent works within.
+	err := context.Cause(ctx)
+	if !errors.Is(err, ErrBudgetExceeded) {
+		err = errs.Errorf("%w: run deadline reached after turn %d", ErrBudgetExceeded, st.turn)
+	}
 	e.failRun(st, err, "budget_exceeded")
 	return err
 }
@@ -2308,6 +2321,31 @@ func (e *EngineImpl) waitAgents(ctx context.Context, cfg *Config, st *runState) 
 		defer told.Stop()
 	}
 	return e.waitWithin(ctx, cfg, st)
+}
+
+// heardOfAgents waits until a background agent ends, or a message comes, and
+// adds that to the transcript. false: there is nothing to wait for.
+func (e *EngineImpl) heardOfAgents(ctx context.Context, cfg *Config, st *runState) bool {
+	id, taskID := cfg.Session.ID, cfg.Task.ID
+	if cfg.Shells.Awaited(id) > 0 {
+		st.tr.SaveAsync() // it may take hours
+	}
+	for e.waitAgents(ctx, cfg, st) {
+		heard := false
+		if n := cfg.Shells.takeNotices(id, taskID, false); len(n.texts) > 0 {
+			st.tr.Append(n.entry(e.now(cfg)))
+			e.showChannels(cfg, n.rows)
+			heard = true
+		}
+		if msgs := cfg.Shells.TakeUserMessages(id, taskID); len(msgs) > 0 && e.deliverUserMessages(ctx, cfg, st, msgs) {
+			st.repeat.reset()
+			heard = true
+		}
+		if heard {
+			return true
+		}
+	}
+	return false
 }
 
 // answered keeps an answer that is not the run's last.

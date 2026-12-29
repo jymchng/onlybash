@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"time"
@@ -30,6 +31,7 @@ type BudgetMeter struct {
 	session      *SessionBudget
 	within       *BudgetMeter    // of the run that started this one, when that has a budget
 	warned       map[string]bool // the limits that news was asked about
+	agents       map[*context.CancelCauseFunc]struct{}
 	// Both nil outside a run: tell sends an event of it, and unpriced says that
 	// a model's replies are not measured.
 	tell     func(kind string, data map[string]any)
@@ -116,6 +118,7 @@ func (m *BudgetMeter) Add(u model.Usage, pricing model.Pricing, now time.Time) e
 	m.used.OutputTokens += u.OutputTokens
 	m.used.CacheRead += u.CacheRead
 	m.used.CacheWrite += u.CacheWrite
+	m.used.CacheWriteHour += u.CacheWriteHour
 	m.used.WebSearches += u.WebSearches
 	m.cost += model.UsageCost(u, pricing)
 	tokens := m.used.Total()

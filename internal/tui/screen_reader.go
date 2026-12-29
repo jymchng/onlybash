@@ -368,23 +368,25 @@ func (o *reader) newExtras(m *model, byKey bool) []string {
 		text = strings.Join(m.displayLines(), "\n") + "\n" + text
 	}
 	lines := flatLines(text)
+	say := m.question.tongue()
+	keys := say.say(i18n.Mark("↑/↓ to navigate · "))
 	asked := exact && m.question.questions[0].Kind == core.QuestionPermission
 	if asked {
-		lines = askedLines(text)
+		lines = askedLines(text, keys)
 	}
 	for i, l := range lines {
 		if asked {
 			break
 		} else if exact {
 			l = strings.Replace(l, i18n.T("selected:")+" ", "  ", 1) // its number is typed
-			l = strings.ReplaceAll(l, "↑/↓ to navigate · ", "")
+			l = strings.ReplaceAll(l, keys, "")
 			lines[i] = strings.TrimPrefix(l, "  ")
 		} else {
 			lines[i] = tightLine(l)
 		}
 	}
 	if asked && len(lines) > 0 {
-		lines[0] = "Permission Required: " + strings.TrimSpace(lines[0])
+		lines[0] = say.say(i18n.Mark("Permission Required: ")) + strings.TrimSpace(lines[0])
 	}
 	news := newLines(o.extras, lines, byKey)
 	if o.moved && (m.menuOpen || m.mentionOpen || m.shellAid.open()) {
@@ -480,7 +482,7 @@ func flatLines(text string) []string {
 
 // askedLines are the lines of a permission question, with what is asked about
 // as it is: no sign, space or word of it is taken for the dialog's own.
-func askedLines(text string) []string {
+func askedLines(text, keys string) []string {
 	var out []string
 	for _, l := range strings.Split(stripANSI(text), "\n") {
 		l = strings.TrimRight(l, " ")
@@ -490,7 +492,7 @@ func askedLines(text string) []string {
 		if rest, ok := strings.CutPrefix(l, "  ❯ "); ok && rest[0] >= '1' && rest[0] <= '9' {
 			l = "    " + rest // its number is typed
 		}
-		out = append(out, strings.TrimPrefix(strings.Replace(l, "  ↑/↓ to navigate · ", "  ", 1), "  "))
+		out = append(out, strings.TrimPrefix(strings.Replace(l, "  "+keys, "  ", 1), "  "))
 	}
 	return out
 }
@@ -514,21 +516,21 @@ func (o *reader) promptLine(m *model) (prefix, text string, before int) {
 		return prefix, text, lipgloss.Width(text)
 	}
 	if m.questionReady() {
-		s := m.question
+		s, say := m.question, m.question.tongue()
 		switch {
 		case s.comment:
-			return end("Your comment, then Enter: ", s.comments[s.cursor[0]])
+			return end(say.say(i18n.Mark("Your comment, then Enter: ")), s.comments[s.cursor[0]])
 		case s.onText():
-			return end("Your answer, then Enter: ", s.other[s.tab])
+			return end(say.say(i18n.Mark("Your answer, then Enter: ")), s.other[s.tab])
 		}
 		yes := ""
 		if y, _ := s.yesNo(); y >= 0 {
-			yes = ", or y or n"
+			yes = say.say(i18n.Mark(", or y or n"))
 		}
-		return end(fmt.Sprintf("Select with numbers 1 to %d%s, then Enter, or Escape to cancel: ", s.numbers(), yes), o.typed)
+		return end(say.sayf(i18n.Mark("Select with numbers 1 to %d%s, then Enter, or Escape to cancel: "), s.numbers(), yes), o.typed)
 	}
 	if m.planFull() && m.side.plan.typing {
-		return end("Your comment, then Enter: ", m.side.plan.draft)
+		return end(i18n.T("Your comment, then Enter: "), m.side.plan.draft)
 	}
 	if _, panel := m.openPanel(); panel || m.overlay != nil || m.histSearch != nil || m.find != nil && m.find.active {
 		return end(i18n.T("Arrow keys move, Enter chooses, Escape closes: "), "")
@@ -640,8 +642,10 @@ func (o *reader) questionKey(m *model, msg tea.KeyMsg) (tea.Cmd, bool) {
 	row := -1
 	yes, no := s.yesNo()
 	switch strings.ToLower(o.typed) {
-	case "y", "yes":
-		row = yes
+	case "y", "yes", "j", "ja":
+		if saidYes(o.typed) {
+			row = yes
+		}
 	case "n", "no":
 		row = no
 	default:
@@ -677,7 +681,7 @@ func (o *reader) questionKey(m *model, msg tea.KeyMsg) (tea.Cmd, bool) {
 		return nil, false
 	case tea.KeyEnter:
 		if row < 0 {
-			o.say = append(o.say, fmt.Sprintf("%q is not on the list. Type a number from 1 to %d.", o.typed, s.numbers()))
+			o.say = append(o.say, s.tongue().sayf(i18n.Mark("%q is not on the list. Type a number from 1 to %d."), o.typed, s.numbers()))
 			o.typed = ""
 			return nil, true
 		}
@@ -744,7 +748,7 @@ func runScreenReader(ctx context.Context, m *model, file *os.File, opts []tea.Pr
 	if fm == nil {
 		return nil, err
 	}
-	if cost := fm.m.sessCost; cost > 0 {
+	if cost := fm.m.sessCost + agentsCost(fm.m); cost > 0 {
 		fmt.Fprintln(file, i18n.F("Cost: %s", costText(cost, 0)))
 	}
 	return fm.m, err

@@ -482,7 +482,7 @@ func sizeLabel(n int64) string {
 	case n < 1_000_000:
 		return fmt.Sprintf("%d KB", (n+500)/1000)
 	}
-	return fmt.Sprintf("%.1f MB", float64(n)/1e6)
+	return i18n.Number(float64(n)/1e6, 1) + " MB"
 }
 
 // keys are the hints, the most useful first.

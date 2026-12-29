@@ -12,6 +12,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/plugins"
+	"github.com/jymchng/onlybash/internal/startedby"
 )
 
 // urlList is --plugin-url: several addresses may stand in one value.
@@ -68,15 +69,17 @@ func addPluginURLs(ctx context.Context, store plugins.Store, urls []string, p *p
 // from the person. A digest that a command of the agent gives is no yes: the
 // agent can work it out for any archive.
 func approveURL(ctx context.Context, g *plugins.FromURL, p *person, w io.Writer) (bool, error) {
-	if g.Pinned && !inAgentsCommand() {
+	agents := startedby.Agent()
+	if g.Pinned && !agents {
 		return true, g.Approve(ctx, true)
 	}
 	text, err := g.Text()
 	if err != nil {
 		return false, err
 	}
-	if p == nil {
-		if inAgentsCommand() {
+	if p == nil || agents {
+		if agents {
+			hintRestart(w)
 			return false, errs.Errorf("--plugin-url: nothing was started: only you can approve the plugin from %s, and not a command that OnlyBash runs. Start onlybash with it once, in a terminal of your own", g.Shown)
 		}
 		return false, errs.Errorf("--plugin-url: nothing was started: nobody has approved the plugin from %s with this content, and there is no terminal to ask on. Start onlybash with it once in a terminal, or put the archive's digest from its publisher after the address: #sha256=DIGEST", g.Shown)

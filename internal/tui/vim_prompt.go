@@ -13,6 +13,8 @@ import (
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // vimPrompt is vim mode switched on.
@@ -408,11 +410,11 @@ func vimOneLine(s string) string {
 }
 
 // vimOtherText draws the row with its cursor, and what esc does.
-func (s *questionSheet) vimOtherText() (text, esc string) {
+func (s *questionSheet) vimOtherText(say tongue) (text, esc string) {
 	v := s.vim
-	esc = "esc for NORMAL mode"
+	esc = say.say(i18n.Mark("esc for NORMAL mode"))
 	if v.mode != vimInsert {
-		esc = "esc to cancel"
+		esc = say.say(i18n.Mark("esc to cancel"))
 	}
 	return fmt.Sprintf("%s█%s", strings.Join(v.cells[:v.cur], ""), strings.Join(v.cells[v.cur:], "")), esc
 }

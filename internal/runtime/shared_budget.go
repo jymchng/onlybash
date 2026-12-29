@@ -10,8 +10,8 @@ import (
 
 // A dollar budget holds for the whole work of a turn (card #470): what its
 // subagents spend, at any depth and also after the turn, counts for it, and
-// each of them stops at its next reply once it is used up. As Claude Code's
-// --max-budget-usd.
+// all of them stop once it is used up, whatever they are doing. As Claude
+// Code's --max-budget-usd.
 
 type budgetKey struct{}
 
@@ -21,6 +21,11 @@ func BudgetOf(ctx context.Context) *BudgetMeter {
 	return m
 }
 
+// PaidFrom has the work of ctx paid from m, nil for none.
+func PaidFrom(ctx context.Context, m *BudgetMeter) context.Context {
+	return context.WithValue(ctx, budgetKey{}, m)
+}
+
 // withBudget makes the run's budget the one of the agents it starts: its own,
 // or else the one it works within. Without either, they have none, whatever
 // ctx was made from.
@@ -28,7 +33,7 @@ func withBudget(ctx context.Context, m *BudgetMeter) context.Context {
 	if _, limit := m.budget(); limit <= 0 {
 		m = m.within
 	}
-	return context.WithValue(ctx, budgetKey{}, m)
+	return PaidFrom(ctx, m)
 }
 
 // spent is budget, and right also when the run is over and later turns of the
@@ -41,6 +46,35 @@ func (m *BudgetMeter) spent() (used, limit float64) {
 	return used, limit
 }
 
+// join lets a run of an agent end with the budgets that it works within; the
+// function that it returns takes it out again.
+func (m *BudgetMeter) join(end context.CancelCauseFunc) (leave func()) {
+	for up := m; up != nil; up = up.within {
+		up.mu.Lock()
+		if up.agents == nil {
+			up.agents = map[*context.CancelCauseFunc]struct{}{}
+		}
+		up.agents[&end] = struct{}{}
+		up.mu.Unlock()
+	}
+	return func() {
+		for up := m; up != nil; up = up.within {
+			up.mu.Lock()
+			delete(up.agents, &end)
+			up.mu.Unlock()
+		}
+	}
+}
+
+// endAgents ends the agents that work within a budget that is used up.
+func (m *BudgetMeter) endAgents(why string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for end := range m.agents {
+		(*end)(errs.Errorf("%w: %s", ErrBudgetExceeded, why))
+	}
+}
+
 // addAgent counts a reply of a subagent for each budget it works within, and
 // returns the first that it breaks.
 func (m *BudgetMeter) addAgent(usd float64) (err error) {
@@ -50,6 +84,7 @@ func (m *BudgetMeter) addAgent(usd float64) (err error) {
 		m.mu.Unlock()
 		used, limit := m.spent()
 		if used > limit {
+			m.endAgents(m.usedUp(used, limit))
 			if err == nil {
 				err = errs.Errorf("%w: %s", ErrBudgetExceeded, m.usedUp(used, limit))
 			}
