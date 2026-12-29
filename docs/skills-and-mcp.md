@@ -932,7 +932,9 @@ The server finds the project's folder in `CLAUDE_PROJECT_DIR` and `ONLYBASH_PROJ
 `/mcp reconnect NAME` closes the connection and makes a new one; `/mcp reconnect all`
 tries those that are not connected. The first connection to a server by URL is tried up to
 three more times, with short waits, when it cannot be reached or answers with a 5xx, 408 or
-429. `/mcp disable NAME` switches a server off in this
+429. A connection to one that is lost later is made again in the background: up to five tries, the
+first after a second, each wait twice as long as the one before. Until then `/mcp` shows the server as
+starting, and the model is told so. `/mcp disable NAME` switches a server off in this
 project and `/mcp enable NAME` on again; both take `all`. They write
 `disabledMcpServers` in the project's `settings.local.json`, or for a project's own
 server take back the approval. `enable` does not approve one: use `/mcp approve NAME`,
@@ -1292,7 +1294,7 @@ run, and delegated subagents inherit the directory. A server started with
 `onlybash server` is shared, so it ignores `project_dir` and uses only the
 user-level skills and servers of the account it runs as. MCP connections stay
 open between runs and are restarted if their configuration changes; a server
-that failed is retried after 30 seconds.
+that failed is retried by the next run after 30 seconds.
 
 `GET /v1/skills` and `GET /v1/mcp` report what a run would get (see
 `docs/api.md`).
