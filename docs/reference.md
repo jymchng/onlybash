@@ -213,6 +213,8 @@ Accepted by `onlybash` and `onlybash chat`:
 
 ### What a script reads from `-p`
 
+What may change in which version, exit codes and two example programs: [programs.md](programs.md).
+
 `--output-format stream-json` prints one JSON object per line, `json` only the
 last of them. The names are those of Claude Code's Agent SDK. Each line has a
 `uuid` and the `session_id`.

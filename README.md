@@ -106,6 +106,7 @@ client.
 | --- | --- |
 | Print an answer in a script | `git diff --cached \| onlybash -p "Summarise this"` |
 | Review pull requests and explain failed CI runs | [GitHub Action](docs/github-action.md) |
+| Run OnlyBash from your own program, with its permission questions | [Programs that run OnlyBash](docs/programs.md) |
 | Continue the last conversation here | `onlybash --continue` |
 | Run in the background | `onlybash --bg -n review "Review the staged diff"` |
 | Reattach by name | `onlybash attach review` |

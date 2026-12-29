@@ -50,6 +50,10 @@ major (`v0.8.4` → `v1.0.0`) so a genuine break is never shipped silently as a
 patch. A `!` after the type (e.g. `feat!:`) is not treated as breaking; write
 the `BREAKING CHANGE:` footer explicitly when you mean it.
 
+What other programs read is a contract with rules of its own, whatever the number says:
+[What may change](programs.md#what-may-change). A change to one of the files named there
+goes into the changelog under `### What scripts will notice`, unless it only adds.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests.

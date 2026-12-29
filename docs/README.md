@@ -10,6 +10,7 @@
 | [account.md](account.md) | You want to sign in with Google or GitHub, or use OnlyBash in CI. |
 | [network.md](network.md) | You are behind a company proxy, or your company has its own certificates. |
 | [monitoring.md](monitoring.md) | You want usage and cost of a team in your own OpenTelemetry collector. |
+| [programs.md](programs.md) | You are writing a program, an editor plugin or a CI job that runs OnlyBash. |
 | [reference.md](reference.md) | You want the list of every command, slash command and tool. |
 | [workflows.md](workflows.md) | You want a script to start many agents and combine their answers. |
 | [tui.md](tui.md) | You want to resume a session, follow a goal or navigate the agents hub. |

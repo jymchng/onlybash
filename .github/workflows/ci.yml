@@ -72,6 +72,13 @@ jobs:
       - name: the examples of the documentation
         run: go build -o "$RUNNER_TEMP/onlybash" ./cmd/onlybash && python3 scripts/docs-run.py "$RUNNER_TEMP/onlybash"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # runs TypeScript as it is
+
+      - name: the example programs that run OnlyBash (docs/programs.md)
+        run: test/programs/test.sh "$RUNNER_TEMP/onlybash"
+
       - name: tmux, for the walk through the real program
         run: command -v tmux || { sudo apt-get update -q && sudo apt-get install -yq tmux; }
 
