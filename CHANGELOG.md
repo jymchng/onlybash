@@ -11,6 +11,37 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.218] - 2026-12-29
+
+### Security
+
+- **`/btw` and `/recap` have no tools at all, also none of MCP servers**, and run in the permission mode that the conversation is in now. An MCP tool that a rule allows could run there. (card #533)
+- **`--bare`, `--restricted`, `--setting-sources` and `disableAllHooks` count for hooks from the moment a conversation is opened again**, also for those of `/compact`, a change of the model, notifications and its end. (card #536)
+- **A restriction in the managed settings that cannot be read counts as set**, and the start, `onlybash config check` and `onlybash doctor` name it. A mistyped `disableBypassPermissionsMode` or `disableAutoMode` did nothing, without a word; one in a later file could take back a right one. (card #531)
+- On Windows, the download of a plugin or marketplace repository ends at 512 MB. It had no limit there. (card #525)
+
+### Added
+
+- **Browser UI: `/` offers the commands**, with your skills: `/compact`, `/clear`, `/btw`, `/recap` and others work in the page, the rest say how to go on in the terminal. (card #533)
+- **The first minute in German**: whether the folder is trusted, imports, signing in and the warnings of the first screen, by your own `interfaceLanguage` or locale and never by the folder's settings. (card #534)
+- `GET /v1/spending?conversation=ID`: what one conversation has cost. (card #526)
+
+### Changed
+
+- A `permissions.defaultMode` that does not exist starts conversations in manual mode, not in auto, and is named at the start. (card #531)
+- A managed `disableAllHooks` of the wrong type no longer counts, as in Claude Code: write `true` without quotes. (card #531)
+- `/usage` shows tokens with and without the prompt cache, and names tokens that have no price. (card #526)
+
+### Fixed
+
+- **The cost in `/usage` and the status line is that of the whole conversation**: with the last replies of agents, `/btw`, `/recap` and the title, and with what was spent before it was opened again. `/btw` and `/recap` count for `defaultSessionBudgetUsd` too. (card #526)
+- **Hundreds of commands at once no longer end the daemon** where few processes are allowed: commands wait, and the model is told when one was not run. (card #530)
+- A command that ended well while something it left behind held its output is no longer reported as not run. (card #530)
+- Kept output of commands stops before the disk is full. (card #530)
+- Near the end of a budget, a request at a provider that does not answer no longer holds up all other agents: after two minutes one more goes. (card #526)
+- `onlybash session get` says what the conversation used and cost; it always said 0. `modelUsage.webSearchRequests` has the number of searches. (card #526)
+- `usage` of a `--goal-max` run has the cost of its subagents and its cached tokens; `cost_usd` is `null` when a phase has no price. (card #526)
+
 ## [0.8.217] - 2026-12-29
 
 ### Security
