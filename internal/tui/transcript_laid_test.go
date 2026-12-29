@@ -3,12 +3,17 @@ package tui
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/client"
 )
 
 // A long conversation is not drawn while a key or a new size waits.
@@ -66,6 +71,43 @@ func TestClosedTranscriptIsNotDrawn(t *testing.T) {
 	m.closeTranscript()
 	if n := len(lay(entries)); n != 0 {
 		t.Errorf("closed: %d were drawn", n)
+	}
+}
+
+// Nor is it read to its end.
+func TestClosedTranscriptIsNotRead(t *testing.T) {
+	asked, ended := make(chan struct{}), make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"entries":[{"role":"user","content":"one"}`)
+		w.(http.Flusher).Flush()
+		close(asked)
+		<-r.Context().Done()
+		close(ended)
+	}))
+	defer srv.Close()
+	o := plainOpts()
+	o.Client = client.New(srv.URL)
+	m := newModel(o)
+	m.width, m.height, m.sessionID = 100, 30, "s"
+	read := m.openTranscript()
+	came := make(chan tea.Msg, 1)
+	go func() { came <- read() }()
+	<-asked
+	m.closeTranscript()
+	for _, what := range []func() bool{
+		func() bool { <-ended; return true },
+		func() bool { return (<-came).(transcriptMsg).err != nil },
+	} {
+		done := make(chan bool, 1)
+		go func() { done <- what() }()
+		select {
+		case ok := <-done:
+			if !ok {
+				t.Error("it was read as if it were whole")
+			}
+		case <-time.After(20 * time.Second):
+			t.Fatal("it is still being read")
+		}
 	}
 }
 
