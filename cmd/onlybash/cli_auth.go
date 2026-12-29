@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
-	"text/tabwriter"
 	"time"
 
 	"github.com/charmbracelet/x/term"
@@ -25,6 +24,8 @@ func init() { subcommands["auth"] = runAuth }
 
 const authUsage = `Usage:
   onlybash auth                          Show credentials for every provider
+  onlybash auth status [--text]          The same as JSON; the exit code is 1 when the
+                                         provider in use has no credential
   onlybash auth login codex              Sign in with your ChatGPT account (OAuth): opens a
                                          browser, or prints a device code on a headless machine
       --device-auth                      always use the device code
@@ -42,16 +43,15 @@ environment (e.g. OPENAI_API_KEY) or in settings.json takes precedence.`
 // runAuth is the controller for `onlybash auth`; the logic lives in
 // internal/auth (credential store and ChatGPT OAuth).
 func runAuth(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 || args[0] == "status" || args[0] == "list" {
-		if len(args) > 1 && !wantsHelp(args) {
-			return usageError(stderr, "auth %s takes no name or option\n\n%s", args[0], authUsage)
-		}
-		return authStatus(stdout, stderr)
+	if len(args) == 0 {
+		return authTable(stdout, stderr)
 	}
 	switch args[0] {
 	case "help", "-h", "--help":
 		fmt.Fprintln(stdout, authUsage)
 		return exitOK
+	case "status", "list":
+		return authStatus(args[0], args[1:], stdout, stderr)
 	case "login":
 		return authLogin(args[1:], stdout, stderr)
 	case "logout":
@@ -294,73 +294,4 @@ func readHidden(r io.Reader) (string, error) {
 			line = append(line, c)
 		}
 	}
-}
-
-func authStatus(stdout, stderr io.Writer) int {
-	store := auth.NewStore(config.Home())
-	creds, names, err := store.List()
-	if err != nil {
-		return fail(stderr, err)
-	}
-	active := ""
-	if cfg := loadedConfig(); cfg != nil {
-		active = cfg.Provider
-	}
-	tw := tabwriter.NewWriter(stdout, 0, 2, 2, ' ', 0)
-	fmt.Fprintln(tw, "\tPROVIDER\tCREDENTIAL\tSOURCE")
-	seen := map[string]bool{}
-	mark := func(n string) string {
-		if n == active {
-			return "*"
-		}
-		return " "
-	}
-	for _, n := range names {
-		c := creds[n]
-		seen[n] = true
-		switch c.Type {
-		case "oauth":
-			desc := "ChatGPT session"
-			if c.Email != "" {
-				desc += " · " + c.Email
-			}
-			if c.Plan != "" {
-				desc += " · " + c.Plan
-			}
-			if time.Now().After(c.ExpiresAt) {
-				desc += " · token expired (refreshes on use)"
-			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", mark(n), n, desc, store.Path())
-		default:
-			fmt.Fprintf(tw, "%s\t%s\tkey %s\t%s\n", mark(n), n, auth.Mask(c.Key), store.Path())
-		}
-	}
-	if cfg := loadedConfig(); cfg != nil {
-		for _, name := range cfg.ProviderNames() {
-			if seen[name] {
-				continue
-			}
-			_, ps, _ := cfg.LookupProvider(name)
-			for _, k := range ps.APIKeyEnv {
-				if v := os.Getenv(k); v != "" {
-					fmt.Fprintf(tw, "%s\t%s\tkey %s\t$%s\n", mark(name), name, auth.Mask(v), k)
-					seen[name] = true
-					break
-				}
-			}
-			if !seen[name] && ps.APIKey != "" {
-				fmt.Fprintf(tw, "%s\t%s\tkey %s\tsettings.json\n", mark(name), name, auth.Mask(ps.APIKey))
-				seen[name] = true
-			}
-			if !seen[name] && ps.APIKeyHelper != "" {
-				fmt.Fprintf(tw, "%s\t%s\tapiKeyHelper\tsettings.json\n", mark(name), name)
-				seen[name] = true
-			}
-		}
-	}
-	_ = tw.Flush()
-	if len(seen) == 0 {
-		fmt.Fprintln(stdout, "\nNo credentials yet. Try: onlybash auth login codex   or   onlybash auth login anthropic")
-	}
-	return exitOK
 }

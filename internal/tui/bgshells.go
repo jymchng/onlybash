@@ -31,6 +31,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -91,18 +92,18 @@ func (m *model) backgroundShells() []client.Shell {
 // shells counts all of them.
 func shellsLabel(shells, agents, workflows, calls, monitors int) string {
 	if monitors > 0 && monitors == shells && agents == 0 {
-		return plural(shells, "monitor", "monitors")
+		return i18n.N(shells, "%d monitor", "%d monitors")
 	}
 	if calls > 0 && calls == shells && agents == 0 {
-		return plural(shells, "MCP call", "MCP calls")
+		return i18n.N(shells, "%d MCP call", "%d MCP calls")
 	}
 	if workflows > 0 && workflows == shells && agents == 0 {
-		return plural(shells, "workflow", "workflows")
+		return i18n.N(shells, "%d workflow", "%d workflows")
 	}
 	if agents+workflows+calls+monitors > 0 {
-		return plural(shells+agents, "background task", "background tasks")
+		return i18n.N(shells+agents, "%d background task", "%d background tasks")
 	}
-	return plural(shells, "shell", "shells")
+	return i18n.N(shells, "%d shell", "%d shells")
 }
 
 // serverWakesMsg says whether the server starts the turn itself when an idle
@@ -241,7 +242,7 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 func (m *model) backgroundNow() tea.Cmd {
 	c, taskID := m.opts.Client, m.taskID
 	m.fgShell = ""
-	m.toast, m.toastUntil = "command moved to the background", time.Now().Add(3*time.Second)
+	m.toast, m.toastUntil = i18n.T("command moved to the background"), time.Now().Add(3*time.Second)
 	if c == nil || taskID == "" {
 		return nil
 	}
@@ -263,9 +264,9 @@ func (m *model) commandRuns() bool {
 // whose prefix is ctrl+b, the key must be pressed twice.
 func ctrlBHint() string {
 	if os.Getenv("TMUX") != "" {
-		return "(ctrl+b twice to run in background)"
+		return i18n.T("(ctrl+b twice to run in background)")
 	}
-	return "(ctrl+b to run in background)"
+	return i18n.T("(ctrl+b to run in background)")
 }
 
 // openBackground opens the dialog: the page of the only shell, else the list.
@@ -436,7 +437,7 @@ func bgRowText(r bgRow, now time.Time) (name, about string) {
 	s := r.shell
 	about = s.State
 	if s.State == "running" && !s.StartedAt.IsZero() {
-		about += " · " + shortDuration(now.Sub(s.StartedAt))
+		about += " · " + shortDuration(s.Ran(now))
 	} else if s.ExitCode != nil && *s.ExitCode != 0 && !s.MCP {
 		about += fmt.Sprintf(" (exit code %d)", *s.ExitCode)
 	}
@@ -560,16 +561,12 @@ func (m *model) renderBackgroundSheet(width int) string {
 			kind = "monitor of " + termtext.Printable(s.Monitor)
 		}
 		out.WriteString("  " + st.dim.Render(kind+outsideNote(s.Unsandboxed, " · ")) + "\n\n")
-		end := time.Now()
-		if s.EndedAt != nil {
-			end = *s.EndedAt
-		}
 		status := s.State
 		if s.ExitCode != nil && s.State != "running" && !s.MCP {
 			status += fmt.Sprintf(" (exit code %d)", *s.ExitCode)
 		}
 		out.WriteString("  " + st.bold.Render("Status:") + "   " + status + "\n")
-		out.WriteString("  " + st.bold.Render("Runtime:") + "  " + shortDuration(end.Sub(s.StartedAt).Round(time.Second)) + "\n")
+		out.WriteString("  " + st.bold.Render("Runtime:") + "  " + shortDuration(s.Ran(time.Now()).Round(time.Second)) + "\n")
 		out.WriteString("  " + st.bold.Render("Command:") + "  " + truncate(s.Command, max(10, width-14)) + "\n\n")
 		out.WriteString("  " + st.bold.Render("Output") + "\n")
 		lines := strings.Split(strings.TrimRight(s.Output, "\n"), "\n")

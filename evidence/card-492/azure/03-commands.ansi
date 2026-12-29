@@ -1,0 +1,40 @@
+$ onlybash -p 'hello'
+An answer by way of /openai/v1/chat/completions.
+$ onlybash --provider foundry -p 'hello'
+An answer by way of Microsoft Foundry.
+$ onlybash doctor 2>&1 | grep -A2 Provider
+Provider
+- azure (openai API) · model (the first one it lists)
+- credentials: http://127.0.0.1:25507 · az login or the machine's identity
+# with a key and OPENAI_API_VERSION=2024-10-21
+$ onlybash -p 'hello'
+An answer by way of /openai/deployments/team-chat/chat/completions (api-version=2024-10-21).
+$ onlybash --model my-deployment -p 'hello'
+An answer by way of /openai/deployments/my-deployment/chat/completions (api-version=2024-10-21).
+$ onlybash --model my-deployment -p 'hello'
+onlybash: azure refused the API key (HTTP 401). Correct the variable AZURE_OPENAI_API_KEY, then run:
+onlybash restart. A key belongs to one resource: check that AZURE_OPENAI_ENDPOINT
+(http://127.0.0.1:25507) is that one. azure says: Access denied due to invalid subscription key or
+wrong API endpoint.
+$ onlybash --model my-deployment -p 'hello'
+onlybash: There is no deployment "my-deployment" at http://127.0.0.1:25507 (HTTP 404). Use the name
+of the deployment, not of the model. One made just now works after some minutes. Pick another with
+/model, or start with onlybash --model ID. azure says: The API deployment for this resource does not
+exist.
+
+tokens and keys on disk: 0
+DONE
+
+
+
+
+
+
+
+
+
+
+
+
+
+

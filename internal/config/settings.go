@@ -112,6 +112,12 @@ type Settings struct {
 	DisableWebUI *bool `json:"disableWebUI,omitempty"`
 	// DisableWorkflows switches workflow scripts off (PRD-081).
 	DisableWorkflows *bool `json:"disableWorkflows,omitempty"`
+	// EnableWorkflows false switches them off too (Claude Code's key for
+	// oneself). True undoes no DisableWorkflows.
+	EnableWorkflows *bool `json:"enableWorkflows,omitempty"`
+	// AlwaysThinkingEnabled false has the model answer without thinking, where
+	// it can (ThinkingOff).
+	AlwaysThinkingEnabled *bool `json:"alwaysThinkingEnabled,omitempty"`
 	// NotifySpawner is how a spawned session's finished turn reaches the
 	// session that spawned it, when that one is idle: "wake" (default: the
 	// daemon starts a turn, as BackgroundWake says), "queue" (it waits for
@@ -201,10 +207,17 @@ type Settings struct {
 	// reader (docs/tui.md, Accessibility). Only the user's and the managed
 	// file count, as in Claude Code.
 	AxScreenReader *bool `json:"axScreenReader,omitempty"`
+	// InterfaceLanguage is the language of the TUI's own texts, unlike Claude
+	// Code's language, which is that of the answers: one of
+	// InterfaceLanguages (docs/i18n.md). A repository cannot set it.
+	InterfaceLanguage string `json:"interfaceLanguage,omitempty"`
 	// PrefersReducedMotion keeps the working line still.
 	PrefersReducedMotion *bool `json:"prefersReducedMotion,omitempty"`
 	// What the TUI shows, with Claude Code's names (docs/tui.md, "Screen").
 	SpinnerVerbs *SpinnerVerbs `json:"spinnerVerbs,omitempty"`
+	// Spellcheck underlines unknown words of the prompt. The highest file that
+	// has it counts as a whole; none of a project does.
+	Spellcheck *Spellcheck `json:"spellcheck,omitempty"`
 	// Ultracode has the model plan workflows without being asked, and
 	// WorkflowKeywordTriggerEnabled lets the word in a prompt ask for one
 	// (PRD-081). WorkflowSizeGuideline is how many agents it should aim for:
@@ -376,6 +389,13 @@ type Settings struct {
 	// provider's key (Claude Code's top-level "apiKeyHelper"); a
 	// provider's own apiKeyHelper wins.
 	APIKeyHelper string `json:"apiKeyHelper,omitempty"`
+	// AWSAuthRefresh is a command that signs in to AWS again when Bedrock
+	// refuses the credentials, AWSCredentialExport one that prints
+	// credentials, both as in Claude Code.
+	AWSAuthRefresh      string `json:"awsAuthRefresh,omitempty"`
+	AWSCredentialExport string `json:"awsCredentialExport,omitempty"`
+	// GCPAuthRefresh is the same for Google Cloud.
+	GCPAuthRefresh string `json:"gcpAuthRefresh,omitempty"`
 	// Permissions is Claude Code's "permissions" block: allow/ask/deny
 	// rules and the default permission mode.
 	Permissions *PermissionSettings `json:"permissions,omitempty"`
@@ -388,9 +408,16 @@ type Settings struct {
 	// RequiredMinimumVersion is the oldest OnlyBash that may start a
 	// conversation. Managed settings only.
 	RequiredMinimumVersion string `json:"requiredMinimumVersion,omitempty"`
+	// AutoUpdatesChannel is latest (default) or stable, for `onlybash update`;
+	// MinimumVersion is the oldest version it installs. Not from a repository.
+	AutoUpdatesChannel string `json:"autoUpdatesChannel,omitempty"`
+	MinimumVersion     string `json:"minimumVersion,omitempty"`
 	// AllowManagedPermissionRulesOnly leaves out the permission rules of
 	// every other file, and what lets a tool run. Managed settings only.
 	AllowManagedPermissionRulesOnly bool `json:"allowManagedPermissionRulesOnly,omitempty"`
+	// StrictPluginOnlyCustomization is true or a list of skills, agents, hooks
+	// and mcp: see PluginOnly. Managed settings only.
+	StrictPluginOnlyCustomization json.RawMessage `json:"strictPluginOnlyCustomization,omitempty"`
 	// DisableBundledSkills turns the skills that come with OnlyBash off.
 	DisableBundledSkills bool `json:"disableBundledSkills,omitempty"`
 	// FallbackModel lists models of the same provider to go on with, in
@@ -473,13 +500,17 @@ type PermissionSettings struct {
 type ProviderSettings struct {
 	Title string `json:"title,omitempty"`
 	// API is the wire protocol: "openai" (Chat Completions, also every
-	// OpenAI-compatible server), "anthropic" (Messages) or "codex"
-	// (ChatGPT subscription).
+	// OpenAI-compatible server), "responses" (OpenAI's Responses API),
+	// "anthropic" (Messages) or "codex" (ChatGPT subscription).
 	API string `json:"api,omitempty"`
 	// BaseURL is the API root. OpenAI-style roots include the version
 	// ("https://host/v1"); Anthropic-style roots do not.
 	BaseURL string `json:"baseUrl,omitempty"`
-	// Auth is "apiKey" (default), "optional", "none" or "chatgpt-oauth".
+	// APIVersion is Azure's dated api-version, for the older API.
+	APIVersion string `json:"apiVersion,omitempty"`
+	// Auth is "apiKey" (default), "optional", "none", "chatgpt-oauth",
+	// "aws-sigv4" (Amazon Bedrock) "google-oauth" (Google Cloud) or
+	// "azure".
 	Auth string `json:"auth,omitempty"`
 	// APIKey is the key itself (prefer apiKeyEnv, apiKeyHelper or
 	// `onlybash auth login`).
@@ -537,6 +568,16 @@ type ReasoningSettings struct {
 	Off map[string]any `json:"off,omitempty"`
 }
 
+// apiAt is the provider's API at another address. A gateway in front of a
+// provider with the Responses API is asked for Chat Completions, which every
+// one has, unless "api" says otherwise.
+func (p ProviderSettings) apiAt(address string) string {
+	if p.API == string(model.WireResponses) && !model.SameService(p.BaseURL, address) {
+		return string(model.WireOpenAI)
+	}
+	return p.API
+}
+
 // LooksFor reports whether /model finds this server by looking, without a key:
 // one on this computer that the person has not set up with a key or headers.
 func (p ProviderSettings) LooksFor() bool {
@@ -552,7 +593,7 @@ func (p ProviderSettings) Discover() bool { return p.DiscoverModels != nil && *p
 //go:noinline
 func (p ProviderSettings) KeyRequired() bool {
 	switch strings.ToLower(p.Auth) {
-	case "none", "optional", "chatgpt-oauth":
+	case "none", "optional", "chatgpt-oauth", AuthAWS, AuthGoogle, AuthAzure:
 		return false
 	}
 	return p.API != "fake"
@@ -1031,6 +1072,7 @@ func (s *Settings) merge(o *Settings) {
 		s.StatusLine = o.StatusLine
 	}
 	str(&s.PreferredNotifChannel, o.PreferredNotifChannel)
+	str(&s.InterfaceLanguage, o.InterfaceLanguage)
 	if o.AxScreenReader != nil {
 		s.AxScreenReader = o.AxScreenReader
 	}
@@ -1039,6 +1081,9 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.SpinnerVerbs != nil {
 		s.SpinnerVerbs = o.SpinnerVerbs
+	}
+	if o.Spellcheck != nil {
+		s.Spellcheck = o.Spellcheck
 	}
 	s.SpinnerTipsOverride = s.SpinnerTipsOverride.with(o.SpinnerTipsOverride)
 	s.FooterLinksRegexes = append(slices.Clip(s.FooterLinksRegexes), o.FooterLinksRegexes...)
@@ -1050,7 +1095,7 @@ func (s *Settings) merge(o *Settings) {
 		{&s.Verbose, &o.Verbose}, {&s.AutoScrollEnabled, &o.AutoScrollEnabled},
 		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.TerminalTitleFromRename, &o.TerminalTitleFromRename}, {&s.ShowNotificationPreviews, &o.ShowNotificationPreviews}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
 		{&s.PromptSuggestionEnabled, &o.PromptSuggestionEnabled}, {&s.AwaySummaryEnabled, &o.AwaySummaryEnabled},
-		{&s.AutoContinueAtUsageLimit, &o.AutoContinueAtUsageLimit},
+		{&s.AutoContinueAtUsageLimit, &o.AutoContinueAtUsageLimit}, {&s.EnableWorkflows, &o.EnableWorkflows}, {&s.AlwaysThinkingEnabled, &o.AlwaysThinkingEnabled},
 		{&s.Ultracode, &o.Ultracode}, {&s.WorkflowKeywordTriggerEnabled, &o.WorkflowKeywordTriggerEnabled},
 	} {
 		if *b[1] != nil {
@@ -1083,6 +1128,9 @@ func (s *Settings) merge(o *Settings) {
 		s.PromptCacheTTL = o.PromptCacheTTL
 	}
 	str(&s.APIKeyHelper, o.APIKeyHelper)
+	str(&s.AWSAuthRefresh, o.AWSAuthRefresh)
+	str(&s.AWSCredentialExport, o.AWSCredentialExport)
+	str(&s.GCPAuthRefresh, o.GCPAuthRefresh)
 	if len(o.AvailableModels) > 0 {
 		s.AvailableModels = o.AvailableModels
 	}
@@ -1165,8 +1213,12 @@ func (s *Settings) merge(o *Settings) {
 		}
 		cur := s.Providers[name]
 		str(&cur.Title, p.Title)
+		if p.API == "" && p.BaseURL != "" {
+			p.API = cur.apiAt(p.BaseURL)
+		}
 		str(&cur.API, p.API)
 		str(&cur.BaseURL, p.BaseURL)
+		str(&cur.APIVersion, p.APIVersion)
 		str(&cur.Start, p.Start)
 		str(&cur.Auth, p.Auth)
 		str(&cur.APIKey, p.APIKey)
@@ -1797,6 +1849,15 @@ func (s *StatusLine) Run() string {
 type SpinnerVerbs struct {
 	Mode  string   `json:"mode,omitempty"`
 	Verbs []string `json:"verbs,omitempty"`
+}
+
+// Spellcheck is the setting "spellcheck". Checker is aspell, hunspell, ispell or
+// auto, Language a dictionary's name, Color one of a theme file or its name.
+type Spellcheck struct {
+	Enabled  bool   `json:"enabled"`
+	Checker  string `json:"checker,omitempty"`
+	Language string `json:"language,omitempty"`
+	Color    string `json:"color,omitempty"`
 }
 
 // StatusLine is the statusLine setting: {"type": "command", "command": …}.

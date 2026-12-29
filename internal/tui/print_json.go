@@ -59,8 +59,8 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 	}
 
 	var forward *forwarder
-	if opts.ForwardSubagents {
-		forward = newForwarder(ctx, opts.Client, emit)
+	if streaming && opts.Client != nil {
+		forward = newForwarder(ctx, opts.Client, opts.ForwardSubagents, emit)
 		defer forward.close()
 	}
 
@@ -260,7 +260,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		case "model.restart":
 			// A broken stream was sent again: its text is streamed afresh.
 			text.Reset()
-		case "budget.unpriced", "budget.warning", "storage.failed", "model.fallback":
+		case "budget.unpriced", "budget.warning", "storage.failed", "permission.unsaved", "model.fallback":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "review.scope":
 			if reused := ReviewReused(ev.Data); reused != "" {
@@ -317,6 +317,8 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			subtype := "error_during_execution"
 			if strings.Contains(msg, "max turns reached") {
 				subtype = "error_max_turns" // Claude Code's subtype for --max-turns
+			} else if ev.Data["reason"] == "structured_output_retry_exhausted" {
+				subtype = "error_max_structured_output_retries"
 			} else if ev.Data["reason"] == "budget_exhausted" && strings.Contains(msg, "cost ") {
 				subtype = "error_max_budget_usd"
 			}

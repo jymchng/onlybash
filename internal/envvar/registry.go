@@ -90,6 +90,12 @@ const AutoModeModel = "ONLYBASH_AUTO_MODE_MODEL"
 // EffortLevel is the reasoning effort that wins over every other choice.
 const EffortLevel = "ONLYBASH_EFFORT_LEVEL"
 
+// Claude Code's variables for thinking and for --json-schema.
+const (
+	MaxThinkingTokens = "MAX_THINKING_TOKENS"
+	StructuredRetries = "MAX_STRUCTURED_OUTPUT_RETRIES"
+)
+
 // SubagentEffort is the reasoning effort of subagents for which nothing else
 // names one.
 const SubagentEffort = "ONLYBASH_SUBAGENT_EFFORT"
@@ -141,6 +147,32 @@ var Vars = []Var{
 	{"ANTHROPIC_CUSTOM_HEADERS", "ANTHROPIC_CUSTOM_HEADERS", "extra headers for the anthropic provider, one \"Name: value\" per line"},
 	{"ANTHROPIC_BETAS", "ANTHROPIC_BETAS", "anthropic-beta header value for the anthropic provider"},
 	{"ANTHROPIC_MODEL", "ANTHROPIC_MODEL", "model for the anthropic provider (the default model when it is active)"},
+	{"ONLYBASH_USE_BEDROCK", "CLAUDE_CODE_USE_BEDROCK", "use Amazon Bedrock when no provider is named; Claude Code's own name is read too"},
+	{"AWS_BEARER_TOKEN_BEDROCK", "AWS_BEARER_TOKEN_BEDROCK", "a Bedrock API key, used instead of AWS credentials"},
+	{"AWS_REGION", "", "the AWS region of Bedrock, then `AWS_DEFAULT_REGION`, the profile's region and us-east-1; AWS's other variables (`AWS_PROFILE`, `AWS_ACCESS_KEY_ID` …) are read as AWS's own tools read them"},
+	{"ANTHROPIC_BEDROCK_BASE_URL", "ANTHROPIC_BEDROCK_BASE_URL", "another address for Bedrock: a private endpoint or a gateway"},
+	{"ANTHROPIC_BEDROCK_REGION_PREFIX", "ANTHROPIC_BEDROCK_REGION_PREFIX", "the inference profiles that go first in Bedrock's list: us, eu, apac, jp, au or global (default: the region's)"},
+	{"ANTHROPIC_BEDROCK_SERVICE_TIER", "ANTHROPIC_BEDROCK_SERVICE_TIER", "Bedrock's service tier: default, flex or priority"},
+	{"ONLYBASH_SKIP_BEDROCK_AUTH", "CLAUDE_CODE_SKIP_BEDROCK_AUTH", "send requests to Bedrock unsigned, for a gateway that signs them; Claude Code's own name is read too"},
+	{"ONLYBASH_AWS_CHAIN_RESOLVE_TIMEOUT_MS", "CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS", "how long finding AWS credentials may take, in ms (default 60000)"},
+	{"ONLYBASH_USE_VERTEX", "CLAUDE_CODE_USE_VERTEX", "use Google Cloud's Agent Platform (Vertex AI) when no provider is named; Claude Code's own name is read too"},
+	{"ANTHROPIC_VERTEX_PROJECT_ID", "ANTHROPIC_VERTEX_PROJECT_ID", "the Google Cloud project that requests are addressed to, then `GOOGLE_CLOUD_PROJECT`, `GCLOUD_PROJECT` and the credentials file"},
+	{"CLOUD_ML_REGION", "", "the location at Google Cloud: `global`, `us`, `eu` or a region (default us-east5)"},
+	{"VERTEX_REGION_*", "VERTEX_REGION_*", "another location for one model, such as `VERTEX_REGION_CLAUDE_HAIKU_4_5`"},
+	{"ANTHROPIC_VERTEX_BASE_URL", "ANTHROPIC_VERTEX_BASE_URL", "another address for Google Cloud, `/v1` included: a private endpoint or a gateway"},
+	{"ONLYBASH_SKIP_VERTEX_AUTH", "CLAUDE_CODE_SKIP_VERTEX_AUTH", "send requests to Google Cloud without a token, for a gateway that adds it; Claude Code's own name is read too"},
+	{"ONLYBASH_GOOGLE_CREDENTIAL_HOSTS", "CLAUDE_CODE_GOOGLE_CREDENTIAL_HOSTS", "hosts besides Google's that a Google credentials file may name, comma-separated (only from the environment onlybash is started in)"},
+	{"AZURE_OPENAI_ENDPOINT", "", "azure provider: your resource's address, `https://NAME.openai.azure.com`"},
+	{"AZURE_OPENAI_API_KEY", "", "azure provider: the resource's key"},
+	{"AZURE_OPENAI_AD_TOKEN", "", "azure provider: a Microsoft Entra token that another program got, used instead of the key"},
+	{"OPENAI_API_VERSION", "", "azure provider: a dated api-version such as 2024-10-21, for the older API (default: the v1 API, without one)"},
+	{"ONLYBASH_USE_FOUNDRY", "CLAUDE_CODE_USE_FOUNDRY", "use Microsoft Foundry when no provider is named; Claude Code's own name is read too"},
+	{"ANTHROPIC_FOUNDRY_RESOURCE", "ANTHROPIC_FOUNDRY_RESOURCE", "foundry provider: the resource's name, not its address"},
+	{"ANTHROPIC_FOUNDRY_BASE_URL", "ANTHROPIC_FOUNDRY_BASE_URL", "foundry provider: the whole address instead, `https://NAME.services.ai.azure.com/anthropic` or a gateway's"},
+	{"ANTHROPIC_FOUNDRY_API_KEY", "ANTHROPIC_FOUNDRY_API_KEY", "foundry provider: the resource's key"},
+	{"ANTHROPIC_FOUNDRY_AUTH_TOKEN", "ANTHROPIC_FOUNDRY_AUTH_TOKEN", "foundry provider: a Microsoft Entra token that another program got, used instead of the key"},
+	{"ONLYBASH_SKIP_FOUNDRY_AUTH", "CLAUDE_CODE_SKIP_FOUNDRY_AUTH", "send requests to Foundry without credentials, for a gateway that adds them; Claude Code's own name is read too"},
+	{"ONLYBASH_SKIP_AWS_CRED_CACHE", "CLAUDE_CODE_SKIP_AWS_CRED_CACHE", "look AWS credentials up for each request"},
 	{"ANTHROPIC_DEFAULT_MODEL", "ANTHROPIC_DEFAULT_MODEL", "the model when no setting, no `/model` you saved and no `ANTHROPIC_MODEL` chooses one"},
 	{"ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL", "anthropic provider: the model that \"haiku\" means in an agent or skill file"},
 	{"ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "anthropic provider: the model that \"sonnet\" means in an agent or skill file"},
@@ -149,6 +181,8 @@ var Vars = []Var{
 	{ForwardSubagents, "CLAUDE_CODE_FORWARD_SUBAGENT_TEXT", "`1` prints the messages of subagents with `-p --output-format stream-json`, as `--forward-subagent-text`"},
 	{SafeMode, "CLAUDE_CODE_SAFE_MODE", "`1` starts in safe mode, as `--safe-mode` (not with `--bg`)"},
 	{EffortLevel, "CLAUDE_CODE_EFFORT_LEVEL", "reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings"},
+	{MaxThinkingTokens, "MAX_THINKING_TOKENS", "`0`: the model answers without thinking, where it can ([Reasoning effort](configuration.md#reasoning-effort)); a positive number turns thinking on, whatever `alwaysThinkingEnabled` says. The number itself does nothing: the effort level says how much"},
+	{StructuredRetries, "MAX_STRUCTURED_OUTPUT_RETRIES", "after how many answers without the form of `--json-schema` a run fails (default 5); also for an agent of a workflow with a `schema`"},
 	{AutoModeModel, "CLAUDE_CODE_AUTO_MODE_MODEL", "full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings)"},
 	{PromptSuggestion, "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION", "`1` suggests a next prompt after an answer, `0` does not ([Suggested next prompt](tui.md#suggested-next-prompt)); wins over the setting `promptSuggestionEnabled`"},
 	{AwaySummary, "CLAUDE_CODE_ENABLE_AWAY_SUMMARY", "`1` recaps the conversation while you are away, `0` does not ([Recap](tui.md#recap)); wins over the setting `awaySummaryEnabled`"},
@@ -165,7 +199,7 @@ var Vars = []Var{
 	{"ONLYBASH_DISABLE_GOAL_FLOW", "", "set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable)"},
 	{"ONLYBASH_GOAL_FLOW_MAX_PHASE_ATTEMPTS", "", "goal-max idle attempts per phase visit (default 5, at most 20); overrides settings goalFlow.maxPhaseAttempts"},
 	{"ONLYBASH_GOAL_FLOW_MAX_GOALS", "", "most goals in a goal-max list (default 1000, at most 10000); overrides settings goalFlow.limits.maxGoals"},
-	{"ONLYBASH_HANDOVER_MAX_WAIT", "", "how long a daemon handover waits for running tasks and background shells (a Go duration, default 30m; 0 for no limit); past it, idle-but-for-shells exits and busy gives the handover up"},
+	{"ONLYBASH_HANDOVER_MAX_WAIT", "", "after how long a daemon that makes way for another version ends background shells that still run (a Go duration; 0, the default: it waits for them)"},
 	{FileMentions, "CLAUDE_CODE_DISABLE_FILE_MENTIONS", "`@file` in a prompt only names the file: its content is not sent along (from the environment or your own or managed settings, not a project's)"},
 	{ScreenReader, ScreenReaderCC, "`1` starts the TUI for a screen reader ([Accessibility](tui.md#accessibility)), `0` never; wins over the setting `axScreenReader`; Claude Code's own name is read too (not from a project's settings)"},
 	{ScreenReaderQuiet, "CLAUDE_AX_STARTUP_QUIET_MS", "with a screen reader: how long the first prompt waits, in ms (default 3000, at most 600000; 0 for no wait)"},
@@ -338,13 +372,9 @@ func ByClaudeCode() map[string]Var {
 // notApplicable explains, by name prefix, why a Claude Code variable has no
 // OnlyBash counterpart. The longest matching prefix wins.
 var notApplicable = map[string]string{
-	"ANTHROPIC_BEDROCK":                          "Amazon Bedrock hosting is not offered (add a gateway as a provider)",
-	"AWS_":                                       "Amazon Bedrock hosting is not offered",
+	"ANTHROPIC_BEDROCK":                          "Bedrock's Mantle endpoint is not offered; the InvokeModel API is",
 	"ANTHROPIC_AWS":                              "Claude Platform on AWS is not offered",
-	"ANTHROPIC_VERTEX":                           "Google Cloud hosting is not offered",
 	"ANTHROPIC_GOOGLE_CLOUD":                     "Google Cloud hosting is not offered",
-	"VERTEX_REGION_":                             "Google Cloud hosting is not offered",
-	"ANTHROPIC_FOUNDRY":                          "Microsoft Foundry hosting is not offered",
 	"ANTHROPIC_DEFAULT_":                         "a label for Claude Code's own model menu; OnlyBash lists the provider's models",
 	"ANTHROPIC_SMALL_FAST":                       "no separate small model",
 	"ANTHROPIC_CUSTOM_MODEL_OPTION":              "the /model list comes from <baseUrl>/models (discoverModels) or settings",
@@ -390,8 +420,6 @@ var notApplicable = map[string]string{
 	"DISABLE_PROMPT_CACHING_":                    "per Claude model family; use DISABLE_PROMPT_CACHING",
 	"DISABLE_":                                   "switches off something OnlyBash does not have",
 	"ENABLE_PROMPT_CACHING_1H_BEDROCK":           "deprecated in Claude Code",
-	"MAX_THINKING_TOKENS":                        "use the effort level (ONLYBASH_EFFORT_LEVEL)",
-	"MAX_STRUCTURED_OUTPUT_RETRIES":              "the number of reminders for --json-schema output is fixed",
 	"SLASH_COMMAND_TOOL_CHAR_BUDGET":             "the list of skills has a fixed limit of 16,000 characters",
 	"TASK_MAX_OUTPUT_LENGTH":                     "removed in Claude Code",
 	"IS_DEMO":                                    "no demo mode",
@@ -487,7 +515,6 @@ var notApplicable = map[string]string{
 	"CLAUDE_CODE_EMIT_STARTUP_TIMING":            "Agent SDK behaviour",
 	"CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR":      "no advisor tool",
 	"CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS":        "no MCP events",
-	"CLAUDE_CODE_GOOGLE_CREDENTIAL_HOSTS":        "Google Cloud hosting is not offered",
 	"CLAUDE_CODE_IMAGE_THUMBNAILS":               "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_MCP_TOOL_DISCOVERY":             "MCP servers are not told that tools are loaded by name",
 	"CLAUDE_CODE_NEW_PAINTER":                    "terminal behaviour of Claude Code's own UI",
@@ -497,7 +524,6 @@ var notApplicable = map[string]string{
 	"CLAUDE_CODE_SHOW_HIDDEN_CHARACTERS":         "hidden characters are shown as codes where you approve something; this cannot be switched",
 	"CLAUDE_CODE_WEB_SEARCH_MODEL":               "no model runs searches: web_search asks a search engine (docs/web-tools.md)",
 	"CLAUDE_GATEWAY_KEY_EXCHANGES":               "no Claude apps gateway",
-	"CLAUDE_CODE_AWS":                            "Amazon Bedrock hosting is not offered",
 }
 
 // WhyNot explains why a Claude Code variable has no OnlyBash counterpart.

@@ -33,6 +33,7 @@ type FromFile struct {
 	Err              string
 	Managed          bool   // the administrator's: no approval
 	Added            string // the folder of --add-dir that has it
+	Plugin           bool   // a plugin's
 }
 
 // SkillHooks are those of the skills that can be used.
@@ -43,7 +44,7 @@ func SkillHooks(list []skills.Skill) (out []FromFile) {
 			if path == "" {
 				path = filepath.Join(s.Dir, skills.FileName)
 			}
-			out = append(out, FromFile{KindSkill, s.Name, path, s.Scope == skills.ScopeProject, s.Hooks, s.HooksError, s.Scope == skills.ScopeManaged, s.Added})
+			out = append(out, FromFile{KindSkill, s.Name, path, s.Scope == skills.ScopeProject, s.Hooks, s.HooksError, s.Scope == skills.ScopeManaged, s.Added, s.Scope == skills.ScopePlugin})
 		}
 	}
 	return out
@@ -53,7 +54,7 @@ func SkillHooks(list []skills.Skill) (out []FromFile) {
 func AgentHooks(list []agentdefs.Definition) (out []FromFile) {
 	for _, d := range list {
 		if d.Hooks != nil || d.HooksError != "" {
-			out = append(out, FromFile{KindAgent, d.Name, d.Path, d.Scope == agentdefs.ScopeProject, d.Hooks, d.HooksError, d.Scope == agentdefs.ScopeManaged, d.Added})
+			out = append(out, FromFile{KindAgent, d.Name, d.Path, d.Scope == agentdefs.ScopeProject, d.Hooks, d.HooksError, d.Scope == agentdefs.ScopeManaged, d.Added, d.Scope == agentdefs.ScopePlugin})
 		}
 	}
 	return out
@@ -88,7 +89,7 @@ func (set *Set) AddFiles(list []FromFile) {
 		// there, and it is trusted there.
 		dir := cmp.Or(f.Added, set.dir)
 		src := Source{Scope: config.ScopeUser, Kind: f.Kind, Name: f.Name, Path: f.Path, Project: userProject, File: homePath(f.Path)}
-		off, pl, limit, hooks := set.offUser, userPlaces(), set.limit, config.HookSettings{Hooks: f.Hooks}
+		off, pl, limit, hooks := set.offUser || set.locked && !f.Plugin, userPlaces(), set.limit, config.HookSettings{Hooks: f.Hooks}
 		if f.Managed {
 			src.Scope, src.Project, src.File = config.ScopeManaged, "", filepath.ToSlash(f.Path)
 			off, limit, hooks.EnableHooks = set.offAdmin, set.limitAdmin, json.RawMessage("true")

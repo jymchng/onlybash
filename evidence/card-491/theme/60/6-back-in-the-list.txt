@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-2568-g3554e3e2
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo/…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Theme
+
+    auto              Follows your terminal's background
+    dark              Dark mode
+    light             Light mode
+    dark-daltonized   Dark mode (colorblind-friendly)
+    light-daltonized  Light mode (colorblind-friendly)
+    dark-contrast     Dark mode (high contrast)
+    light-contrast    Light mode (high contrast)
+    dark-ansi         Dark mode (ANSI colors only)
+    light-ansi        Light mode (ANSI colors only)
+  ❯ custom:night      Night
+    New custom theme…
+
+  Syntax highlighting on · ctrl+t to switch it
+  ↑/↓ to look · enter to keep · ctrl+e to edit · esc to c…
+

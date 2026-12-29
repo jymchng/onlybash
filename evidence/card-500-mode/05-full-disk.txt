@@ -1,0 +1,13 @@
+$ onlybash -p --permission-mode auto hello      (a home of 24 MB on a tmpfs, state file)
+Hello from the stand-in. You said: hello
+$ cat /dev/zero > fill; df
+tmpfs                    24576     24576         0 100% /h
+$ PATCH /v1/sessions/SESSION {"permission_mode":"manual"}
+"permission_mode":"manual"
+"permission_mode_unsaved":"The permission mode manual applies now, but it could not be stored: the disk is full (please free some space). OnlyBash goes on trying, and a restart does not allow more."
+$ ls ~/.onlybash/modes
+SESSION@manual
+$ kill -9 DAEMON; rm fill; onlybash daemon ensure; GET /v1/sessions/SESSION
+"permission_mode":"manual"
+$ sleep 3; ls ~/.onlybash/modes | wc -l
+0

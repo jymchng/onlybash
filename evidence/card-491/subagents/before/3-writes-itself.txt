@@ -1,0 +1,40 @@
+❯ call: task {"agent_id":"look2","input":"run: make test"}
+
+● Agent(look2)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 1 agent
+
+● Done.
+
+✻ Noodled for 0s · 240 tokens
+
+● Agent "run: make test" finished · 0s
+
+Thought for 0s
+
+● Done.
+
+✻ Brewed for 0s · 120 tokens
+
+❯ call: task {"agent_id":"look3","input":"run: python3 -c 1; echo three >> notes.txt"}
+
+● Agent(look3)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 1 agent
+
+● Done.
+
+✻ Marinating for 0s · 240 tokens
+
+● Agent "run: python3 -c 1; echo three >> notes.txt" finished · 0s
+
+Thought for 0s
+
+● Done.
+
+✻ Simmering for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents
+

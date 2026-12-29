@@ -129,3 +129,20 @@ func TestDeclinedKeepsWhatNobodySendsAgain(t *testing.T) {
 		}
 	})
 }
+
+// /ship and /steward start from a line that a person sends now, not from one
+// that is left over after a "no".
+func TestDeclinedStartsNoShip(t *testing.T) {
+	for _, line := range []string{"/ship", "/steward 12"} {
+		for how, query := range map[string]string{"/background": "?stays=true", "the terminal left": "", "an agent": "?from_agent=true&from=other:ses_x"} {
+			w, sid, meta := declinedHarness(t)
+			later := w.sayNo(sid, meta, func(string) {
+				w.postMessage(sid, query, `{"id":"m1","text":"`+line+`"}`)
+				w.h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/v1/sessions/"+sid+"/messages/leave?id=m1", nil))
+			})
+			if len(later) != 1 || !strings.Contains(later[0].Result, "Nothing started") {
+				t.Errorf("%s, %s: %+v", line, how, later)
+			}
+		}
+	}
+}

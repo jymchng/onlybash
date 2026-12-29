@@ -257,7 +257,7 @@ func TestReasoningMissingTurnsThinkingOff(t *testing.T) {
 		{"old entry", deepseek, nil, bashTool, 1, true, nil, 0, false},
 		{"other provider", deepseek, &Reasoning{Text: "SECRET", Provider: "x"}, bashTool, 1, true, nil, 0, false},
 		{"same provider, other model", deepseek, kept, bashTool, 0, false, "max", 2, true},
-		{"no off setting", noOff, nil, bashTool, 0, false, "max", 0, true},
+		{"no off setting", noOff, nil, bashTool, 0, false, "max", 1, true},
 		{"no tools", deepseek, nil, nil, 0, false, "max", 1, true},
 		{"not asked for", ReasoningConfig{}, kept, bashTool, 0, false, "high", 0, false},
 	}

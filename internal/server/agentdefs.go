@@ -99,9 +99,10 @@ func (x *extensions) agentDefs(dir, sources string, flag *config.Settings, extra
 	if st.AgentDefinitions != nil && !*st.AgentDefinitions {
 		return agentdefs.Set{}
 	}
+	locked := config.PluginOnly(config.LockAgents)
 	var roots []agentdefs.Root
 	for _, r := range append(config.AgentRoots(x.projectDir(dir)), extra...) {
-		if r.Scope == agentdefs.ScopePlugin || r.Scope == agentdefs.ScopeManaged || sourceCounts(sources, string(r.Scope)) {
+		if r.Scope == agentdefs.ScopePlugin || r.Scope == agentdefs.ScopeManaged || !locked && sourceCounts(sources, string(r.Scope)) {
 			roots = append(roots, r)
 		}
 	}
@@ -223,9 +224,7 @@ func narrowMode(parent, want core.PermissionMode, policy string) core.Permission
 	case parent == core.PermPlan || want == core.PermPlan:
 		return core.PermPlan
 	case parent == core.PermDontAsk || want == core.PermDontAsk:
-		// dontAsk refuses what every mode but plan would ask about or run;
-		// core's order, made for phases, places it above auto.
-		return core.PermDontAsk
+		return core.PermDontAsk // refuses what every mode but plan would ask about or run
 	case policy == core.ApprovalAlways && want == core.PermAcceptEdits:
 		want = core.PermManual // acceptEdits would skip the approval of edits
 	}

@@ -77,7 +77,11 @@ func forward(spec string) int {
 		}
 		go func() {
 			defer c.Close()
-			up, err := net.Dial("tcp", target)
+			network := "tcp"
+			if strings.HasPrefix(target, "/") {
+				network = "unix"
+			}
+			up, err := net.Dial(network, target)
 			if err != nil {
 				return
 			}

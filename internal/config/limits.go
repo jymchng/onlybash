@@ -18,8 +18,7 @@ import (
 // limitAdvice are Claude Code's restrictions that do nothing here, and what
 // does.
 var limitAdvice = map[string]string{
-	"strictPluginOnlyCustomization": "Use allowManagedHooksOnly for hooks and agentDefinitions: false for agent files",
-	"requiredMaximumVersion":        "Install the version that you allow",
+	"requiredMaximumVersion": "Install the version that you allow",
 }
 
 const (
@@ -47,6 +46,10 @@ func (s *Settings) misread() (keys []string) {
 		}
 	}
 	level("maxEffortLevel", s.MaxEffortLevel)
+	_, unknown := locked(s.StrictPluginOnlyCustomization)
+	for _, name := range unknown {
+		keys = append(keys, "strictPluginOnlyCustomization "+name)
+	}
 	for name, m := range s.ModelSettings {
 		level("modelSettings."+name+".maxEffortLevel", m.MaxEffortLevel)
 	}
@@ -61,6 +64,7 @@ func (s *Settings) managedOnly() (keys []string) {
 		set bool
 	}{
 		{"deniedModels", len(s.DeniedModels) > 0}, {"requiredMinimumVersion", s.RequiredMinimumVersion != ""}, {"claudeMd", s.ClaudeMd != ""},
+		{"strictPluginOnlyCustomization", len(s.StrictPluginOnlyCustomization) > 0 && restricts(s.StrictPluginOnlyCustomization)},
 		{"allowManagedMcpServersOnly", s.AllowManagedMcpServersOnly}, {"allowManagedPermissionRulesOnly", s.AllowManagedPermissionRulesOnly},
 		{"strictKnownMarketplaces", s.StrictKnownMarketplaces != nil}, {"blockedMarketplaces", len(s.BlockedMarketplaces) > 0},
 		{managedDomainsKey, s.Sandbox != nil && s.Sandbox.Network.AllowManagedDomainsOnly},
@@ -80,7 +84,7 @@ func restricts(v json.RawMessage) bool {
 // ownSandbox turns Claude Code's sandbox object, when it is enabled, into
 // OnlyBash's; nil when it is not. As there, commands run without a sandbox
 // where there is none, unless failIfUnavailable is set; implied says that nobody
-// wrote so (see MayBeMissing). Of one that is not enabled the keys of the network
+// wrote so (see MayBeMissing), or that nobody wrote "off". Of one that is not enabled the keys of the network
 // stay when they close it: they count when the sandbox is turned on elsewhere.
 func ownSandbox(v json.RawMessage) (own json.RawMessage, implied bool) {
 	var obj map[string]json.RawMessage
@@ -94,7 +98,7 @@ func ownSandbox(v json.RawMessage) (own json.RawMessage, implied bool) {
 			return nil, false
 		}
 		out, _ := json.Marshal(map[string]any{"mode": sandboxOff, "network": obj["network"]})
-		return out, false
+		return out, obj["enabled"] == nil
 	}
 	delete(obj, "enabled")
 	obj["mode"] = json.RawMessage(`"` + sandboxWorkspaceWrite + `"`)
@@ -136,10 +140,7 @@ func (s *SandboxSettings) fit() (not []string) {
 	for i, list := range []*[]string{&f.AllowWrite, &f.DenyWrite, &f.DenyRead, &f.AllowRead} {
 		var keep []string
 		for _, p := range *list {
-			p = strings.TrimSuffix(p, "/**")
-			if strings.HasPrefix(p, "//") {
-				p = p[1:]
-			}
+			p = fitPath(p)
 			if p != "~" && !strings.HasPrefix(p, "~/") && !filepath.IsAbs(p) || strings.ContainsAny(p, "*?[") || i == 0 && filepath.Clean(p) == "/" {
 				not = append(not, "sandbox.filesystem "+p)
 			} else {
@@ -157,7 +158,7 @@ func (s *SandboxSettings) fit() (not []string) {
 			return !ok
 		})
 	}
-	return not
+	return append(not, s.Credentials.fit()...)
 }
 
 // Limits says, for each settings file that counts, which restrictions in it
@@ -202,11 +203,17 @@ func Limits(files bool, sources []string) (out []string) {
 			case k == managedDomainsKey:
 				advice = "It counts in the managed settings only: " + ManagedSettingsPath()
 			case strings.HasPrefix(k, "sandbox.credentials."):
-				advice = "Name files in sandbox.filesystem.denyRead; variables that hold a secret are taken out by themselves"
+				if strings.HasSuffix(k, ": mask") {
+					out = append(out, strings.TrimSuffix(k, ": mask")+" in "+path+" is hidden, not masked: OnlyBash has no proxy that puts the real value into requests")
+					continue
+				}
+				advice = "An entry has a path that is absolute or starts with ~/, or the name of a variable, and the mode deny"
 			case strings.HasPrefix(k, "sandbox."):
 				advice = "Hosts go in sandbox.network.allowedDomains, as example.com or *.example.com; paths are absolute or start with ~/"
 			case strings.HasSuffix(k, "axEffortLevel"):
 				advice = "It is one of " + strings.Join(EffortLevels, ", ")
+			case strings.HasPrefix(k, "strictPluginOnlyCustomization "):
+				advice = "It locks " + strings.Join(locks, ", ")
 			case strings.HasSuffix(k, "]"):
 				advice = "An entry has one of serverName, serverCommand (a list) and serverUrl, and nothing else"
 			case advice == "":

@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -24,7 +25,7 @@ func (m *model) enqueue(text string) {
 func (m *model) queuePlaceholder() {
 	m.input.Placeholder = defaultPlaceholder
 	if len(m.queued)+len(m.posted) > 0 {
-		m.input.Placeholder = "Press up to edit queued messages"
+		m.input.Placeholder = i18n.Mark("Press up to edit queued messages")
 	}
 }
 
@@ -38,13 +39,13 @@ var immediateCommands = map[string]bool{
 	"/usage": true, "/context": true, "/effort": true,
 	"/hooks": true, "/mcp": true, "/memory": true, "/skills": true, "/skill-doctor": true, "/plugin": true, "/tasks": true, "/workflows": true,
 	"/reload-plugins": true,
-	"/doctor":         true, "/import": true, "/keybindings": true, "/statusline": true,
+	"/doctor":         true, "/import": true, "/keybindings": true, "/terminal-setup": true, "/statusline": true,
 	"/changelog": true, "/login": true, "/logout": true,
 	"/focus": true, "/theme": true, "/color": true, "/permissions": true,
 	"/output-style": true,
 	"/diff":         true, "/copy": true, "/btw": true,
 	"/autocompact": true, "/rename": true, "/export": true,
-	"/quit": true, "/exit": true,
+	"/quit": true, "/exit": true, "/notifications": true,
 	// /search only moves the viewport's search, never the conversation.
 	"/search": true,
 	"/stats":  true, "/list-agents": true, "/stop": true,
@@ -85,7 +86,7 @@ func (m *model) sendQueuedNow() tea.Cmd {
 	bg := m.fgShell != ""
 	if bg {
 		m.fgShell = ""
-		m.toast, m.toastUntil = "command moved to the background", time.Now().Add(3*time.Second)
+		m.toast, m.toastUntil = i18n.T("command moved to the background"), time.Now().Add(3*time.Second)
 	}
 	cmd := func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)

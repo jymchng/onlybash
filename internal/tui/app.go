@@ -24,6 +24,7 @@ import (
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -38,7 +39,7 @@ var modeOrder = []core.AutonomyMode{core.ModeGuided, core.ModeAdaptive, core.Mod
 
 type (
 	// turnStartedMsg carries the task id returned by submission.
-	turnStartedMsg struct{ taskID string }
+	turnStartedMsg struct{ taskID, program string } // see client.TaskRef.TakenForProgram
 	// streamOpenedMsg carries an open SSE stream.
 	streamOpenedMsg struct {
 		stream *client.EventStream
@@ -168,7 +169,7 @@ type model struct {
 	err       error
 
 	// Slash command menu state.
-	menuSel        int
+	*slashMark
 	mentionSel     int
 	knownAgents    []agentSummary
 	agentDefs      []agentdefs.Definition // agents defined in files
@@ -352,7 +353,6 @@ type model struct {
 	reminders       *reminderState // as last read, never changed
 	// histSearch is the open ctrl+r search (PRD-051).
 	histSearch *historySearch
-	typed      *typedHistory // typed_history.go
 	// vim is vim mode, nil while it is off (vim_prompt.go).
 	vim *vimPrompt
 	// mentionCache holds the last @ filter's file rows (PRD-050).
@@ -441,6 +441,7 @@ func newModel(o Options) model {
 
 // setUp fills an empty model. o is newModel's own copy.
 func (m *model) setUp(o *Options) {
+	m.slashMark = new(slashMark)
 	ti := &m.input
 	ti.Model = textinput.New()
 	ti.Placeholder = defaultPlaceholder
@@ -544,9 +545,11 @@ func (m *model) setUp(o *Options) {
 			m.startTurn()
 		}
 	}
+	m.noted = &noticeLog{}
 	if o.AgentHub {
 		m.overlay = &overlayState{hubPreferences: m.hubPreferences}
 	}
+	m.spelling = newSpelling(&m.opts)
 	if o.CameFrom != nil {
 		m.arrive(o.CameFrom)
 	}
@@ -578,7 +581,7 @@ func (m *model) begin() tea.Cmd {
 		frame = m.animTick()
 	}
 	return tea.Batch(m.showTitle(), resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
-		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.askStatus(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
+		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.watchTheme(), m.nextBackground(), m.askStatus(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.pollShells(),        // what it left running
 		m.findFlow(nil, true)) // and its goal-max
@@ -768,9 +771,13 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	if ask := m.suggestFiles(); ask != nil {
 		cmd = tea.Batch(cmd, ask)
 	}
+	if ask := m.checkSpelling(); ask != nil {
+		cmd = tea.Batch(cmd, ask)
+	}
 	if list := m.syncShellPaths(); list != nil {
 		cmd = tea.Batch(cmd, list)
 	}
+	m.keepNotice(was)
 	m.noteAway()
 	m.typedDue()
 	m.keepSelection()
@@ -906,6 +913,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if msg, bound, cmd, done = m.boundKey(msg); done {
 				return m, cmd
 			}
+		}
+		if msg.Type == tea.KeyEnter && msg.Alt { // also Shift+Enter
+			msg = tea.KeyMsg{Type: tea.KeyCtrlJ}
 		}
 		if cmd, ok := m.selectionKey(msg); ok {
 			return m, cmd
@@ -1078,7 +1088,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			// Tab completes the highlighted slash command, replacing only the
 			// /token the caret is in (mid-prompt completion, as Claude Code).
 			if m.menuOpen {
-				if cmd, ok := selectedSlash(m.menuFilter(), m.menuSel, m.skillCmds...); ok {
+				if cmd, ok := selectedSlash(m.menuFilter(), max(0, m.menuSel), m.skillCmds...); ok {
 					if _, start, end, tok := slashToken(m.input.Value(), m.input.Position()); tok {
 						val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
 						m.input.SetValue(val)
@@ -1275,18 +1285,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 			if m.menuOpen {
 				if cmd, ok := selectedSlash(m.menuFilter(), m.menuSel, m.skillCmds...); ok && !m.typedInFull(&cmd) {
-					// Enter on a part of a name completes "/<command> " (with
-					// a space) so arguments can follow; a second enter runs
-					// it. Mid-prompt only the /token under the caret is
-					// replaced.
-					_, start, end, _ := slashToken(m.input.Value(), m.input.Position())
-					val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
-					m.input.SetValue(val)
-					m.input.SetCursor(caret)
-					m.menuOpen = false
-					return m, nil
+					if !m.enterMarked(cmd.Name) {
+						return m, nil
+					}
 				}
-				m.menuOpen = false // typed in full, or nothing matches: Enter submits the text
+				m.menuOpen = false // typed in full, or no row is marked: Enter submits the text
 			}
 			// Nothing is sent that the person could not see.
 			if m.cleanDraft() {
@@ -1370,7 +1373,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			// While an agent is viewed, typed text goes to that agent.
 			if e := m.viewedEntry(); e != nil && text != "" {
 				if len(m.picturesIn(text)) > 0 {
-					m.pictureNotice("A pasted picture goes to the main conversation only; esc returns to it")
+					m.pictureNotice(i18n.T("A pasted picture goes to the main conversation only; esc returns to it"))
 					return m, nil
 				}
 				m.input.Reset()
@@ -1536,6 +1539,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case turnStartedMsg:
 		m.shellAid.sent()
+		m.takenForProgram(msg.program)
 		m.taskID, m.aside.limits.task = msg.taskID, msg.taskID
 		if m.startedAs = m.startSource; m.startedAs == "" {
 			m.startedAs = "startup"
@@ -1830,11 +1834,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.picker = nil
 		// A short notification, not a transcript line: the switch shows above
 		// the prompt for a few seconds and the conversation stays clean.
-		notice := fmt.Sprintf("Set model to %s (%s)", msg.model, msg.provider)
+		notice := i18n.F("Set model to %s (%s)", msg.model, msg.provider)
 		if msg.scope == modelScopeSession {
-			notice += " · this session only"
+			notice += i18n.T(" · this session only")
 		} else {
-			notice += " · default for new sessions"
+			notice += i18n.T(" · default for new sessions")
 		}
 		m.toast, m.toastUntil = notice, time.Now().Add(4*time.Second)
 		// The conversation the picker targeted: the main one updates its
@@ -1906,6 +1910,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case hubRefreshMsg:
 		return m, m.loadHub(true)
 
+	case spelledMsg:
+		m.spelled(msg)
 	case suggestedFilesMsg:
 		m.suggest.running = false
 		m.suggest.query, m.suggest.files = msg.query, msg.files
@@ -1982,6 +1988,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	case permissionPushedMsg:
 		return m, m.permissionPushed(msg)
+	case permissionAgainMsg:
+		return m, m.pushPermissionAgain(msg)
 	case interruptFailMsg:
 		// The local view already says interrupted; telling the operator the
 		// server could not stop it keeps the two from diverging silently.
@@ -2001,7 +2009,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if m.compactedIdle(&msg) {
 			return m, nil
 		}
-		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf(
+		m.history = append(m.history, m.styles.dim.Render(i18n.F(
 			"✻ Conversation compacted · %s → %s tokens · the next turn starts from the summary",
 			humanTokens(int64(msg.res.TokensBefore)), humanTokens(int64(msg.res.TokensAfter))))+"\n\n")
 		for _, s := range msg.res.HookMessages {
@@ -2053,16 +2061,16 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.mcpPanel.err = mcpAuthErrText(msg, " Choose Sign in to try again.")
 				return m, nil
 			} else {
-				verb := "Signed out of"
+				said := i18n.F("Signed out of %s", msg.name)
 				if msg.signIn {
-					verb = "Signed in to"
+					said = i18n.F("Signed in to %s", msg.name)
 				}
 				m.mcpPanel.err = ""
 				m.mcpPanel.page = ""
 				if msg.secret { // the toast is behind the panel
 					m.history = append(m.history, "  "+m.styles.dim.Render("Signed out of "+shownText(msg.name)+". Its client secret is deleted too: to sign in again, remove the server and add it with --client-secret.")+"\n\n")
 				}
-				m.toast, m.toastUntil = verb+" "+msg.name, time.Now().Add(4*time.Second)
+				m.toast, m.toastUntil = said, time.Now().Add(4*time.Second)
 			}
 		}
 		return m, m.loadMCP(true, false)
@@ -2094,6 +2102,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.history = append(append(m.history[:msg.at:msg.at], m.history[n:]...), m.history[msg.at+2:n]...)
 		}
 		return m, nil
+	case themeTickMsg:
+		return m, m.themeTick(msg)
 	case backgroundMsg:
 		if lightTerminal.Swap(msg.light) != msg.light {
 			m.reloadTheme()
@@ -2341,21 +2351,14 @@ func (m *model) syncMenus() {
 	// Claude Code completes commands mid-prompt. A slash inside a path or URL
 	// does not open it.
 	if _, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok && !m.mentionOpen && !m.opts.DisableSlashCommands && !m.shellMode {
-		if !m.menuOpen {
-			m.menuSel = 0
-		}
+		opened := !m.menuOpen
 		m.menuOpen = true
+		m.markTop(opened)
 	} else {
 		m.menuOpen = false
 	}
-	if m.menuOpen {
-		// Keep the selection in range as the list filters, and on a command
-		// once its name is there in full.
-		if list := filterSlash(m.menuFilter(), m.skillCmds...); len(list) > 0 {
-			if m.menuSel = min(m.menuSel, len(list)-1); list[0].is(m.menuFilter()) {
-				m.menuSel = 0
-			}
-		}
+	if m.menuOpen { // the list may be shorter than it was
+		m.menuSel = min(m.menuSel, max(0, len(filterSlash(m.menuFilter(), m.skillCmds...))-1))
 	}
 }
 
@@ -2566,7 +2569,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 			unmake()
 			return turnErrMsg{err: err}
 		}
-		return turnStartedMsg{taskID: ref.TaskID}
+		return turnStartedMsg{taskID: ref.TaskID, program: ref.TakenForProgram()}
 	}
 }
 
@@ -2750,7 +2753,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 			m.toolActs[i].Declined, m.toolActs[i].Failed = no, !no
 			if strings.Contains(summary, "Auto mode blocked this action") {
 				m.turnBlocked = true
-				m.toast, m.toastUntil = m.toolActs[i].Name+" blocked by auto mode · /permissions"+blockRule(summary), time.Now().Add(8*time.Second)
+				m.toast, m.toastUntil = i18n.F("%s blocked by auto mode · /permissions", m.toolActs[i].Name)+blockRule(summary), time.Now().Add(8*time.Second)
 			}
 			if isPermBlock(summary) {
 				a := m.toolActs[i]
@@ -2804,11 +2807,11 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case core.EventHostRefused:
 		host, _ := ev.Data["host"].(string)
 		m.turnBlocked = true
-		m.toast, m.toastUntil = "The sandbox refused a connection to "+shownText(host)+" · /permissions", time.Now().Add(8*time.Second)
+		m.toast, m.toastUntil = i18n.F("The sandbox refused a connection to %s · /permissions", shownText(host)), time.Now().Add(8*time.Second)
 	case core.EventPathClosed:
 		path, _ := ev.Data["path"].(string)
 		m.turnBlocked = true
-		m.toast, m.toastUntil = "The sandbox closes "+shownText(path)+" to commands · /permissions", time.Now().Add(8*time.Second)
+		m.toast, m.toastUntil = i18n.F("The sandbox closes %s to commands · /permissions", shownText(path)), time.Now().Add(8*time.Second)
 	case "session.notice_delivered":
 		// A session this one spawned finished its turn (spawn_session).
 		m.showSessionNotice(ev)
@@ -2902,7 +2905,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		}
 	case "model.reasoning_off", "snapshot.waiting", "snapshot.failed": // its reason can be many lines of git's
 		m.history = append(m.history, RenderEvent(&m.opts, ev))
-	case "budget.unpriced", "budget.warning", "storage.failed":
+	case "budget.unpriced", "budget.warning", "storage.failed", "permission.unsaved":
 		// All of it: what to do about it stands at the end.
 		text := strings.TrimSpace(stripANSI(RenderEvent(&m.opts, ev)))
 		m.history = append(m.history, m.styles.yellow.Render(strings.ReplaceAll(text, "\n", "\n  "))+"\n")
@@ -3056,7 +3059,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 		if summary != "" {
 			summary += " · "
 		}
-		summary += fmt.Sprintf("%d/%d todos", done, total)
+		summary += i18n.F("%d/%d todos", done, total)
 	}
 	said := ""
 	if !declined {
@@ -3106,8 +3109,9 @@ func (m *model) flowCells() int {
 	return width
 }
 
-// defaultPlaceholder is the prompt placeholder on the main conversation.
-const defaultPlaceholder = `Try "how does <filepath> work?"`
+// defaultPlaceholder is the prompt placeholder on the main conversation. The
+// model keeps a placeholder in English and layout shows it in the language.
+var defaultPlaceholder = i18n.Mark(`Try "how does <filepath> work?"`)
 
 // View implements tea.Model. The bottom block (menus, prompt box, footer and
 // agent panel) is laid out first so the transcript gets exactly the rows
@@ -3151,6 +3155,8 @@ func (m *model) layout() (string, []footerSpan) {
 	if m.menuOpen {
 		if menu := slashMenu(m.menuFilter(), m.menuSel, width, m.styles, m.currentModelName(), m.skillCmds...); menu != "" {
 			bottom.WriteString(menu)
+		} else {
+			bottom.WriteString(m.noCommandMatches(width))
 		}
 	}
 	var spans []footerSpan
@@ -3158,10 +3164,10 @@ func (m *model) layout() (string, []footerSpan) {
 		// It takes the prompt box's place.
 		bottom.WriteString(p.view(m, width))
 		if m.stray {
-			bottom.WriteString("  " + m.styles.yellow.Render("Enter once more to choose · what you typed is no answer") + "\n")
+			bottom.WriteString("  " + m.styles.yellow.Render(i18n.T("Enter once more to choose · what you typed is no answer")) + "\n")
 		}
 		if m.clickWaits(nil) {
-			bottom.WriteString("  " + m.styles.yellow.Render("Click it once more, or press Enter, to choose") + "\n")
+			bottom.WriteString("  " + m.styles.yellow.Render(i18n.T("Click it once more, or press Enter, to choose")) + "\n")
 		}
 		if note := m.questionBehind(); note != "" {
 			bottom.WriteString(note + "\n")
@@ -3182,17 +3188,18 @@ func (m *model) layout() (string, []footerSpan) {
 		} else {
 			if m.viewKey == "" && len(m.queued) == 0 && m.goal != nil {
 				if m.goal.paused && m.input.Placeholder == defaultPlaceholder {
-					m.input.Placeholder = "Send a message to resume"
+					m.input.Placeholder = i18n.Mark("Send a message to resume")
 					if m.goal.quotaExhausted {
-						m.input.Placeholder = "Check provider limits or use /model"
+						m.input.Placeholder = i18n.Mark("Check provider limits or use /model")
 					} else if m.goal.rateLimited {
-						m.input.Placeholder = "Resend your message to try again"
+						m.input.Placeholder = i18n.Mark("Resend your message to try again")
 					}
 				} else if m.running && m.input.Placeholder == defaultPlaceholder {
 					m.input.Placeholder = ""
 				}
 			}
-			input := &m.input                                // the model is View's own copy
+			input := &m.input // the model is View's own copy
+			input.Placeholder = i18n.Look(input.Placeholder)
 			input.PlaceholderStyle = m.styles.dim.lipgloss() // textinput's own is too dark
 			if text := m.shownSuggestion(); text != "" {
 				if input.Placeholder = text; input.Width > 0 {
@@ -3283,6 +3290,7 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		viewed := m.viewedEntry()
 		fs := footerState{
+			ShellMode:  m.shellMode,
 			Mode:       m.opts.Mode,
 			Perm:       m.opts.Permission,
 			Cost:       m.cost,
@@ -3312,17 +3320,17 @@ func (m *model) layout() (string, []footerSpan) {
 			fs.Hint = m.panelHint()
 		}
 		if fs.Hint == "" && m.hasPasteToken() {
-			fs.Hint = m.styles.dim.Render("paste again to expand")
+			fs.Hint = m.styles.dim.Render(i18n.T("paste again to expand"))
 		}
 		if fs.Hint == "" && m.keywordOn() {
-			fs.Hint = m.styles.accent.Render(ultracode) + m.styles.dim.Render(" asks for a workflow · alt+w to skip")
+			fs.Hint = m.styles.accent.Render(ultracode) + m.styles.dim.Render(i18n.T(" asks for a workflow · alt+w to skip"))
 		}
 		if m.shellMode {
-			fs.Hint = m.styles.accent.Render("! for shell mode")
+			fs.Hint = m.styles.accent.Render(i18n.T("! for shell mode"))
 		}
 		if !m.exitArmed.IsZero() {
 			if m.detachArmed {
-				fs.Hint = m.styles.yellow.Render("ctrl+c again to detach (the session keeps running) · esc to interrupt")
+				fs.Hint = m.styles.yellow.Render(i18n.T("ctrl+c again to detach (the session keeps running) · esc to interrupt"))
 			} else {
 				fs.Hint = m.styles.yellow.Render(m.exitHint())
 			}
@@ -3392,7 +3400,7 @@ func (m *model) addPrompt(text string) {
 func (m *model) notesLine(width int) string {
 	var notes []string
 	if m.stashedDraft != nil {
-		notes = append(notes, m.styles.dim.Render("draft stashed"))
+		notes = append(notes, m.styles.dim.Render(i18n.T("draft stashed")))
 	}
 	if n := m.notice(); n != "" {
 		notes = append(notes, m.styles.dim.Render(flatRow(n)))
@@ -3469,17 +3477,18 @@ func (m *model) liveView() string {
 	// The reference draws the spinner at column 0 with the tip hung under a
 	// ⎿ connector: "✽ Pondering…" / "  ⎿  Tip: …".
 	status := m.verb + "…" + m.workingStatus(time.Since(m.started))
-	if m.compacting && !m.running && m.verb != "Compacting conversation" { // a turn that ran meanwhile had words of its own
-		m.started, m.verb, m.outChars = m.commandStart, "Compacting conversation", 0
+	if verb := i18n.T("Compacting conversation"); m.compacting && !m.running && m.verb != verb { // a turn that ran meanwhile had words of its own
+		m.started, m.verb, m.outChars = m.commandStart, verb, 0
 		status = m.verb + "…" + m.workingStatus(time.Since(m.started))
 	}
-	tip := m.tip
+	tip := i18n.Look(m.tip)
+	own := tip
 	if line := m.retryLine(time.Now()); line != "" {
 		tip = line
 	} else if m.hooksOf != "" {
-		tip = "Running the " + m.hooksOf + " hooks…"
+		tip = i18n.F("Running the %s hooks…", m.hooksOf)
 	}
-	if tip == m.tip && (m.compacting || turnedOff(m.opts.screen().SpinnerTipsEnabled)) {
+	if tip == own && (m.compacting || turnedOff(m.opts.screen().SpinnerTipsEnabled)) {
 		tip = ""
 	}
 	if m.plain {
@@ -3491,7 +3500,7 @@ func (m *model) liveView() string {
 		b.WriteString("\n" + st.accent.Render(glyph) + st.dim.Render(" "+status) + "\n")
 		if tip == "" {
 			return b.String()
-		} else if tip != m.tip {
+		} else if tip != own {
 			b.WriteString(st.yellow.Render("  ⎿  "+tip) + "\n" + m.waitHint(st.dim))
 		} else {
 			b.WriteString(st.dim.Render("  ⎿  "+tip) + "\n")
@@ -3539,7 +3548,12 @@ func Run(ctx context.Context, opts Options) error {
 		}
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
+		if file, tty := termtext.File(opts.Out); tty && opts.ScreenReader == "" {
+			on, off := moreKeys(os.Getenv)
+			programOpts = append(programOpts, tea.WithOutput(&keyboardFile{File: file, on: on, off: off}))
+		}
 	}
+	useLanguage(&opts)
 	m := new(model)
 	m.setUp(&opts)
 	m.background = background
@@ -3736,7 +3750,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 			}
 		case "model.retry":
 			printLimit(os.Stderr, ev)
-		case "budget.unpriced", "budget.warning", "storage.failed", "model.effort_off", "model.fallback":
+		case "budget.unpriced", "budget.warning", "storage.failed", "permission.unsaved", "model.effort_off", "model.fallback":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "skill.model":
 			if said, problem := SkillModel(ev.Data); problem {
@@ -3986,7 +4000,7 @@ func (m *model) workingStatus(elapsed time.Duration) string {
 		}
 		return " (" + shortDuration(elapsed) + ")"
 	}
-	return " (" + shortDuration(elapsed) + " · ↓ " + humanTokens(out) + " tokens)"
+	return i18n.F(" (%s · ↓ %s tokens)", shortDuration(elapsed), humanTokens(out))
 }
 
 // workingQuiet is how long the working line goes without a timer while no

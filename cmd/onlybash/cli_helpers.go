@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,6 +24,7 @@ import (
 	"github.com/jymchng/onlybash/internal/daemon"
 	"github.com/jymchng/onlybash/internal/editdist"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -286,6 +288,7 @@ func daemonClient(ctx context.Context) (*client.Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	tellRebuilt(filepath.Join(mgr.Home, "daemon"), first.Notice)
 	c = upgradeDaemon(ctx, mgr, c, lock, os.Stderr)
 	warnNetwork(ctx, os.Stderr)
 	key, err := mgr.ControlKey()
@@ -311,6 +314,28 @@ func daemonClient(ctx context.Context) (*client.Client, error) {
 		options = append(options, client.InsideTurn())
 	}
 	return client.New(c.BaseURL(), options...), nil
+}
+
+// tellRebuilt tells once that a daemon had to rebuild the list of conversations.
+func tellRebuilt(dir string, tell func(string)) {
+	r := store.ReadRebuilt(dir)
+	if r == nil || r.Told || tell == nil {
+		return
+	}
+	tell(r.String())
+	r.Told = true
+	r.Write(dir)
+}
+
+// rebuiltSince is what tellRebuilt told since before, for the terminal's screen,
+// which hides what went to stderr.
+func rebuiltSince(dir string, before *store.Rebuilt) string {
+	r := store.ReadRebuilt(dir)
+	if r == nil || before != nil && before.Told && before.At.Equal(r.At) {
+		return ""
+	}
+	tellRebuilt(dir, func(string) {}) // it is told now, also with ONLYBASH_QUIET
+	return r.String()
 }
 
 // ownBuildID is this binary's build id, computed once.
@@ -363,11 +388,9 @@ func upgradeDaemon(ctx context.Context, mgr daemon.Manager, c *client.Client, lo
 		}
 		return c
 	}
-	if mode == "idle" && err == nil && info.BackgroundShells == 0 {
-		// Switches once idle; older daemons 404. Not while a background
-		// shell runs: up to v0.8.156 a daemon then takes no prompt until
-		// it ends (card #209). A later start finds the daemon idle.
-		_ = c.Handover(ctx)
+	asked := false
+	if mode == "idle" && err == nil && info.StaysOpen() {
+		asked = c.Handover(ctx) == nil // it switches once idle; else a later start finds it idle
 	}
 	if quiet || mode == "off" {
 		return c
@@ -378,7 +401,11 @@ func upgradeDaemon(ctx context.Context, mgr daemon.Manager, c *client.Client, lo
 	}
 	switch mode {
 	case "idle":
-		say(w, "⚠ the daemon runs %s (this is %s)%s; it will switch when idle · `onlybash restart` switches now\n", from, version, busy)
+		when := "it will switch when idle"
+		if !asked {
+			when = "the next start of onlybash after that switches it"
+		}
+		say(w, "⚠ the daemon runs %s (this is %s)%s; %s · `onlybash restart` switches now\n", from, version, busy, when)
 	default:
 		say(w, "⚠ the daemon runs %s (this is %s)%s; `onlybash restart` switches\n", from, version, busy)
 	}

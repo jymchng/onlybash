@@ -1,0 +1,248 @@
+//go:build e2e
+
+// Package handover walks from the newest released version to the one that is
+// being built, and back, while both are used (card #501).
+package handover
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/daemon"
+)
+
+var call = regexp.MustCompile(`run: (\{.*\})`)
+
+// standIn answers a prompt with the number of prompts it was sent; one with
+// "run: {…}" calls the bash tool with that.
+func standIn(t *testing.T) string {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/chat/completions") {
+			fmt.Fprint(w, `{"object":"list","data":[{"id":"standin-1","object":"model"}]}`)
+			return
+		}
+		var in struct {
+			Messages []struct {
+				Role    string `json:"role"`
+				Content any    `json:"content"`
+			} `json:"messages"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || len(in.Messages) == 0 {
+			http.Error(w, "no messages", http.StatusBadRequest)
+			return
+		}
+		prompts := 0
+		for _, m := range in.Messages {
+			if m.Role == "user" {
+				prompts++
+			}
+		}
+		last := in.Messages[len(in.Messages)-1]
+		w.Header().Set("Content-Type", "text/event-stream")
+		send := func(delta map[string]any, finish any) {
+			b, _ := json.Marshal(map[string]any{"id": "x", "object": "chat.completion.chunk", "model": "standin-1",
+				"choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": finish}}})
+			fmt.Fprintf(w, "data: %s\n\n", b)
+		}
+		if m := call.FindStringSubmatch(fmt.Sprint(last.Content)); last.Role == "user" && m != nil {
+			send(map[string]any{"tool_calls": []any{map[string]any{"index": 0, "id": "c1", "type": "function",
+				"function": map[string]any{"name": "bash", "arguments": m[1]}}}}, nil)
+			send(map[string]any{}, "tool_calls")
+		} else {
+			send(map[string]any{"content": fmt.Sprintf("%d prompts so far.", prompts)}, nil)
+			send(map[string]any{}, "stop")
+		}
+		fmt.Fprint(w, "data: [DONE]\n\n")
+	}))
+	t.Cleanup(ts.Close)
+	return ts.URL + "/v1"
+}
+
+type walk struct {
+	t             *testing.T
+	exe, ob, repo string
+	m             daemon.Manager
+	installed     int
+}
+
+// install puts a program in the place of the one before, as `onlybash update`
+// does: on Windows a program that runs is moved aside.
+func (w *walk) install(from string) {
+	w.t.Helper()
+	w.installed++
+	if w.installed > 1 {
+		if err := os.Rename(w.exe, fmt.Sprintf("%s.old%d", w.exe, w.installed)); err != nil {
+			w.t.Fatal(err)
+		}
+	}
+	in, err := os.ReadFile(from)
+	if err == nil {
+		err = os.WriteFile(w.exe, in, 0o755)
+	}
+	if err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func (w *walk) run(args ...string) string {
+	w.t.Helper()
+	ctx, cancel := context.WithTimeout(w.t.Context(), 90*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, w.exe, args...)
+	cmd.Dir = w.repo
+	cmd.WaitDelay = 5 * time.Second
+	home := filepath.Dir(w.exe)
+	cmd.Env = append(os.Environ(), "ONLYBASH_HOME="+w.ob, "HOME="+home, "USERPROFILE="+home, "GIT_CONFIG_GLOBAL="+os.DevNull)
+	out, err := cmd.CombinedOutput()
+	w.t.Logf("$ onlybash %s\n%s", strings.Join(args, " "), out)
+	if err != nil {
+		w.t.Fatalf("onlybash %s: %v", strings.Join(args, " "), err)
+	}
+	return string(out)
+}
+
+// api is the daemon that runs now.
+func (w *walk) api() (*client.Client, *daemon.Lock) {
+	w.t.Helper()
+	key, err := w.m.ControlKey()
+	l, lerr := w.m.ReadLock()
+	if err != nil || lerr != nil {
+		w.t.Fatal(err, lerr)
+	}
+	return client.New(l.URL, client.WithToken(key)), l
+}
+
+func (w *walk) wait(what string, ok func() bool) {
+	w.t.Helper()
+	for end := time.Now().Add(time.Minute); !ok(); time.Sleep(200 * time.Millisecond) {
+		if time.Now().After(end) {
+			log, _ := os.ReadFile(w.m.LogPath())
+			w.t.Fatalf("after a minute still not: %s\ndaemon log:\n%s", what, log)
+		}
+	}
+}
+
+func (w *walk) file(name string) string {
+	b, _ := os.ReadFile(filepath.Join(w.repo, name))
+	return strings.TrimSpace(string(b))
+}
+
+// TestReleasedHandsOver needs ONLYBASH_RELEASED, a released program. A command
+// must run once, a question must still be answerable, and no conversation may
+// wait for another one's question.
+func TestReleasedHandsOver(t *testing.T) {
+	released := os.Getenv("ONLYBASH_RELEASED")
+	if released == "" {
+		if os.Getenv("ONLYBASH_TEST_REQUIRE_RELEASED") != "" {
+			t.Fatal("ONLYBASH_RELEASED names no program")
+		}
+		t.Skip("ONLYBASH_RELEASED names a released program to update from")
+	}
+	dir := t.TempDir()
+	built := os.Getenv("ONLYBASH_E2E_BINARY") // as for test/e2e: built already, with a version of its own
+	if built == "" {
+		built = filepath.Join(dir, "built.exe")
+		if out, err := exec.Command("go", "build", "-ldflags", "-X main.version=99.0.0", "-o", built, "../../cmd/onlybash").CombinedOutput(); err != nil {
+			t.Fatalf("go build: %v\n%s", err, out)
+		}
+	}
+	w := &walk{t: t, exe: filepath.Join(dir, "bin", "onlybash"), ob: filepath.Join(dir, "ob"), repo: filepath.Join(dir, "repo")}
+	if runtime.GOOS == "windows" {
+		w.exe += ".exe"
+	}
+	w.m = daemon.Manager{Home: w.ob}
+	for _, d := range []string{filepath.Dir(w.exe), w.ob, w.repo} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	settings := fmt.Sprintf(`{"provider":"standin","providers":{"standin":{"api":"openai","auth":"none","baseUrl":%q,"model":"standin-1"}}}`, standIn(t))
+	if err := os.WriteFile(filepath.Join(w.ob, "settings.json"), []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	w.install(released)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if _, err := w.m.Stop(ctx); err != nil {
+			t.Error(err)
+		}
+	})
+	w.run("-p", "one", "--permission-mode", "manual")
+	c, first := w.api()
+	sessions, err := c.ListSessions(t.Context(), nil)
+	if err != nil || len(sessions) != 1 {
+		t.Fatalf("%d conversations, %v", len(sessions), err)
+	}
+	talk := sessions[0].ID
+
+	// A question that waits for its person, and a shell in the background.
+	w.run("--bg", "-n", "asks", "--permission-mode", "manual", "run: "+`{"command":"echo asked >> asked.txt"}`)
+	w.run("--bg", "-n", "shell", "--permission-mode", "bypassPermissions", "run: "+`{"command":"sleep 15; echo shell >> shell.txt","run_in_background":true}`)
+	var question *core.Approval
+	w.wait("a question and a shell", func() bool {
+		list, err := c.ListApprovals(t.Context(), "", "pending")
+		if err != nil || len(list) == 0 || len(list[0].Questions) == 0 {
+			return false
+		}
+		question = list[0]
+		info, err := c.RuntimeInfo(t.Context())
+		return err == nil && info.BackgroundShells == 1
+	})
+
+	w.install(built)
+	// The new program works with the daemon that is still busy: at once, and
+	// without a loss for either.
+	if out := w.run("--resume", talk, "-p", "two"); !strings.Contains(out, "2 prompts so far") {
+		t.Fatalf("the conversation does not go on beside the question: %q", out)
+	}
+	if _, l := w.api(); l.PID != first.PID {
+		t.Fatalf("the daemon was replaced while a question waited: %+v", l)
+	}
+	if err := c.AnswerQuestions(t.Context(), question.ID, map[string]string{question.Questions[0].Question: "Yes"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	w.wait("both commands have run", func() bool { return w.file("asked.txt") != "" && w.file("shell.txt") != "" })
+	w.wait("the new version has taken over", func() bool {
+		w.run("agents", "--json")
+		_, l := w.api()
+		return l.Version != first.Version
+	})
+	if out := w.run("--resume", talk, "-p", "three"); !strings.Contains(out, "3 prompts so far") {
+		t.Fatalf("after the switch: %q", out)
+	}
+
+	// And back: the released version reads what the new one wrote.
+	// It takes over once the last turn's snapshot is written.
+	w.install(released)
+	w.wait("the released version is back", func() bool {
+		w.run("agents", "--json")
+		_, l := w.api()
+		return l.Version == first.Version
+	})
+	if out := w.run("--resume", talk, "-p", "four"); !strings.Contains(out, "4 prompts so far") {
+		t.Fatalf("back on the released version: %q", out)
+	}
+	c, _ = w.api()
+	sessions, err = c.ListSessions(t.Context(), nil)
+	if err != nil || len(sessions) != 3 {
+		t.Errorf("%d conversations, %v", len(sessions), err)
+	}
+	if a, s := w.file("asked.txt"), w.file("shell.txt"); a != "asked" || s != "shell" {
+		t.Errorf("each command runs once: %q, %q", a, s)
+	}
+}

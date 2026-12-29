@@ -43,6 +43,9 @@ type ToolCall struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Arguments string `json:"arguments"` // raw JSON
+	// Extra is JSON that the provider wants back with the call, unchanged:
+	// the signature of Gemini's thoughts (extra_content).
+	Extra string `json:"extra,omitempty"`
 }
 
 // ToolSchema describes a tool available to the model.
@@ -194,6 +197,9 @@ type streamState struct {
 	last bool
 	// keepReasoning asks the stream readers to rebuild the reasoning.
 	keepReasoning bool
+	// cfg and model are what the request went to, for errors in the stream.
+	cfg   *ProviderConfig
+	model string
 }
 
 // text passes a delta on and remembers that something was shown.

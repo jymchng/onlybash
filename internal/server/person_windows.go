@@ -2,6 +2,8 @@ package server
 
 import (
 	"encoding/binary"
+	"errors"
+	"net"
 	"net/netip"
 	"sync/atomic"
 	"unsafe"
@@ -40,10 +42,19 @@ func peerOrigin(client, server string, self int) string {
 		return ""
 	}
 	pid := socketOwner(client, server)
-	if pid == 0 || int(pid) == self {
+	if pid == 0 {
+		if a, err := netip.ParseAddrPort(client); err == nil && a.Addr().Unmap().IsLoopback() {
+			return fromHidden // closed already, or its process let go of it
+		}
+		return ""
+	}
+	if int(pid) == self {
 		return ""
 	}
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
+		return fromHidden // it ended: another one may have the connection
+	}
 	if err != nil {
 		return ""
 	}
@@ -92,3 +103,6 @@ func socketOwner(client, server string) uint32 {
 func tcpEnd(b []byte) netip.AddrPort {
 	return netip.AddrPortFrom(netip.AddrFrom4([4]byte(b[:4])), binary.BigEndian.Uint16(b[4:]))
 }
+
+// socketOrigin is for the daemon's own socket, which only Linux has.
+func socketOrigin(*net.UnixConn, int) string { return fromUnknown }

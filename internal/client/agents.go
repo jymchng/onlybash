@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -152,6 +153,10 @@ type Retries struct {
 	MaxWaitMS int64 `json:"max_wait_ms"` // in all, between the tries of one request
 }
 
+// StaysOpen reports whether a daemon that is asked to make way goes on taking
+// prompts until it goes (api.CapabilityHandover).
+func (i *RuntimeInfo) StaysOpen() bool { return slices.Contains(i.Capabilities, "handover.open") }
+
 // Handover asks the per-user daemon to exit once nothing runs, so the next
 // connect starts the newer binary (POST /v1/runtime/handover, PRD-052).
 func (c *Client) Handover(ctx context.Context) error {
@@ -191,6 +196,9 @@ type TaskSubmit struct {
 type TaskRef struct {
 	TaskID string         `json:"task_id"`
 	State  core.TaskState `json:"state"`
+	// FromProgram says that the daemon took the caller for a program that it
+	// started itself, so the prompt does not count as the person's.
+	FromProgram bool `json:"from_program"`
 }
 
 // SubmitTask submits a task. An empty idempotency key disables replay
@@ -840,6 +848,8 @@ type ProviderModels struct {
 	// NoVision are the models known to take no images: the provider's list
 	// says so, or one refused an image since the daemon started.
 	NoVision []string `json:"no_vision,omitempty"`
+	// NoTools are the models that take no tools, as the provider's list says.
+	NoTools []string `json:"no_tools,omitempty"`
 }
 
 // ListModels returns the server's model catalog.
@@ -1099,7 +1109,18 @@ func (c *Client) MarkBranch(ctx context.Context, id, from string, mode core.Perm
 // SetPermissionMode changes a session's permission mode (auto, manual,
 // acceptEdits, plan, bypassPermissions), effective at its next tool call.
 func (c *Client) SetPermissionMode(ctx context.Context, id, mode string) error {
-	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]string{"permission_mode": mode}, nil)
+	_, err := c.ChangePermissionMode(ctx, id, mode)
+	return err
+}
+
+// ChangePermissionMode is SetPermissionMode that also says what the person
+// should know: the mode applies, but could not be stored yet.
+func (c *Client) ChangePermissionMode(ctx context.Context, id, mode string) (unsaved string, err error) {
+	var sess struct {
+		Unsaved string `json:"permission_mode_unsaved"`
+	}
+	err = c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]string{"permission_mode": mode}, &sess)
+	return sess.Unsaved, err
 }
 
 // SetSessionModel stores the model and provider a session runs on for its

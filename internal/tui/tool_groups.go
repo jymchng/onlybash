@@ -17,6 +17,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -135,9 +136,9 @@ func (m *model) renderToolGroup(g *toolGroup) string {
 		acts = append(acts, toolAct{Name: a.name, Command: a.command, Failed: a.failed})
 	}
 	summary := capitalize(TurnSummary(acts))
-	hint := " (ctrl+o to expand)"
+	hint := i18n.T(" (ctrl+o to expand)")
 	if g.open {
-		hint = " (click to close)"
+		hint = i18n.T(" (click to close)")
 	}
 	head := st.accent.Render("● ") + summary + st.dim.Render(hint) + "\n"
 	if st.plain {

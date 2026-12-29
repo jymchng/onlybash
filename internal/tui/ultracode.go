@@ -25,7 +25,7 @@ func hasKeyword(text string) bool {
 
 func (o *Options) workflowsOff() bool {
 	off := o.screen().DisableWorkflows
-	return off != nil && *off || o.DisableSlashCommands || o.Bare || envvar.Truthy("ONLYBASH_DISABLE_WORKFLOWS")
+	return off != nil && *off || turnedOff(o.screen().EnableWorkflows) || o.DisableSlashCommands || o.Bare || envvar.Truthy("ONLYBASH_DISABLE_WORKFLOWS")
 }
 
 // ultracodeOn reports whether the model plans workflows without being asked:
@@ -96,7 +96,7 @@ func (m *model) setUltracode(word string) {
 	case word != "" && word != "on" && word != "off":
 		m.sessionReply(command, "Usage: /effort ultracode [on|off]", true)
 	case on && m.opts.workflowsOff():
-		m.sessionReply(command, "Not turned on: workflows are switched off here (disableWorkflows in the settings, or ONLYBASH_DISABLE_WORKFLOWS).", true)
+		m.sessionReply(command, "Not turned on: workflows are switched off here (disableWorkflows or enableWorkflows in the settings, or ONLYBASH_DISABLE_WORKFLOWS).", true)
 	case on:
 		m.opts.Ultracode = &on
 		m.sessionReply(command, "Ultracode is on for this session: the model plans a workflow of many agents for each larger task, without being asked. That uses far more tokens. /effort ultracode off ends it.", false)

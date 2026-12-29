@@ -25,11 +25,14 @@ func alive(pid int) bool {
 
 // ended reports a process that is over but still has its id, because the
 // program that started it has not asked for its exit: a terminal of v0.8.161
-// or older never does. Only Linux tells.
+// or older never does. Only Linux tells it of any program; elsewhere it is
+// known of one that this program started, or was before /restart.
 func ended(pid int) bool {
 	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
 	if err != nil {
-		return false
+		var how syscall.WaitStatus
+		got, _ := syscall.Wait4(pid, &how, syscall.WNOHANG, nil)
+		return got == pid
 	}
 	return overIn(b)
 }

@@ -92,9 +92,15 @@ type Memory struct {
 	// encode. Guarded by save: a write to a record never touches them.
 	encodeCache map[encKey]encoded
 	encodeSpare map[encKey]encoded
+	unknown     *unknownRecords // of a newer version; set when the store is opened
 	encBuf      []byte
 	encodes     int
 	journal     stateJournal // state_journal.go
+
+	// The last good copy (rebuild.go): deletes counts what a person deleted,
+	// guarded by mu; the others are guarded by save.
+	deletes, goodDeletes int
+	goodAt               time.Time
 }
 
 // Compile-time assertion that Memory satisfies the full Store interface.
@@ -279,6 +285,9 @@ func (m *Memory) Ping(ctx context.Context) error {
 func (m *Memory) Close() error {
 	var err error
 	if m.path != "" {
+		m.save.Lock()
+		m.goodAt = time.Time{} // the copy is made again
+		m.save.Unlock()
 		m.mu.Lock()
 		m.saved = "" // save even what the fingerprint cannot see
 		m.mu.Unlock()
@@ -286,6 +295,9 @@ func (m *Memory) Close() error {
 		m.save.Lock()
 		again := m.journal.base != ""
 		m.journal.base, m.journal.closing = "", true
+		if again {
+			m.goodAt = time.Time{}
+		}
 		m.save.Unlock()
 		if err == nil && again { // one file, which older versions read too
 			m.mu.Lock()
@@ -549,6 +561,7 @@ func (m *Memory) DeleteSession(ctx context.Context, id string) error {
 		delete(m.sessionsByAgent[s.AgentID], id)
 	}
 	delete(m.sessions, id)
+	m.deletes++
 	return nil
 }
 
@@ -586,6 +599,7 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 		return nil, errs.Errorf("session %s: %w", id, ErrNotFound)
 	}
 	defer m.saveSoon() // what was deleted does not stay in the file
+	m.deletes++
 	removed := make([]string, 0, len(sessions))
 	for sid := range sessions {
 		s, ok := m.sessions[sid]

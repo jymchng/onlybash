@@ -1,0 +1,13 @@
+Answer to prompt 1.
+== daemon 0.8.206
+ID                            NAME  WHEN      NEXT                  LAST RUN  STATUS
+sch_my83mf9nfe7df5626e90f55a  look  every 2h  Tue 2026-12-29 04:40  -         active
+== daemon 0.8.902
+ID                            NAME  WHEN      NEXT                  LAST RUN  STATUS
+sch_my83mf9nfe7df5626e90f55a  look  every 2h  Tue 2026-12-29 04:40  -         active
+== daemon 0.8.206
+ID                            NAME  WHEN      NEXT                  LAST RUN  STATUS
+sch_my83mf9nfe7df5626e90f55a  look  every 2h  Tue 2026-12-29 04:40  -         active
+== daemon 0.8.902
+ID                            NAME  WHEN      NEXT                  LAST RUN  STATUS
+sch_my83mf9nfe7df5626e90f55a  look  every 2h  Tue 2026-12-29 04:40  -         active

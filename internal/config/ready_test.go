@@ -27,7 +27,7 @@ func TestProviderChosenByItsCredential(t *testing.T) {
 		{name: "anthropic first", stored: []string{"openai"}, env: map[string]string{"ANTHROPIC_API_KEY": "k"}, provider: "anthropic"},
 		{name: "several", env: map[string]string{"GROQ_API_KEY": "k", "OPENAI_API_KEY": "k"}, provider: "anthropic", problem: "Several providers have a key (groq, openai). Choose one: onlybash config set provider groq"},
 		{name: "chosen stays", settings: `{"provider":"anthropic"}`, stored: []string{"openai"}, provider: "anthropic", problem: "anthropic has no API key. Store one: onlybash auth login anthropic"},
-		{name: "no address", settings: `{"provider":"azure"}`, env: map[string]string{"AZURE_OPENAI_API_KEY": "k"}, provider: "azure", problem: "azure has no address. Set it: onlybash config set providers.azure.baseUrl URL"},
+		{name: "no address", settings: `{"provider":"azure"}`, env: map[string]string{"AZURE_OPENAI_API_KEY": "k"}, provider: "azure", problem: "Azure needs the address of your resource"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			home := t.TempDir()

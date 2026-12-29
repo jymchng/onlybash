@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/daemon"
 	"github.com/jymchng/onlybash/internal/envvar"
@@ -286,14 +287,18 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := signalContext()
 	defer cancel()
-	_ = loadedConfig() // the settings' "env" may name the proxy
-	rel, err := update.Latest(ctx)
+	cfg := loadedConfig() // the settings' "env" may name the proxy
+	st := config.Settings{}
+	if cfg != nil {
+		st = *cfg.Settings()
+	}
+	rel, err := update.Wanted(ctx, st.AutoUpdatesChannel, st.MinimumVersion, config.MinimumVersion())
 	if err != nil {
 		return fail(stderr, err)
 	}
 	newer := update.Newer(rel.Tag, version)
 	if !newer && !*force {
-		fmt.Fprintf(stdout, "onlybash %s is up to date (latest %s)\n", version, rel.Tag)
+		fmt.Fprintf(stdout, "onlybash %s is up to date (%s %s)\n", version, firstNonEmptyStr(st.AutoUpdatesChannel, update.Latest), rel.Tag)
 		return exitOK
 	}
 	if *check {
@@ -303,6 +308,9 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 	exe, err := os.Executable()
 	if err != nil {
 		return fail(stderr, err)
+	}
+	if update.Newer(version, rel.Tag) {
+		fmt.Fprintf(stdout, "%s is older than this version, %s: you go back to it.\n", rel.Tag, version)
 	}
 	fmt.Fprintf(stdout, "Downloading %s…\n", update.ArchiveName(rel.Tag))
 	if err := foldState(ctx, daemonManager(), stdout); err != nil {
@@ -351,11 +359,12 @@ func switchDaemon(m daemon.Manager, st daemon.Status, to string, stdout, stderr 
 		c := client.New(st.Lock.URL, client.WithToken(key))
 		info, err := c.RuntimeInfo(ctx)
 		if err == nil && info.RunningTasks+info.BackgroundShells > 0 {
-			if info.BackgroundShells == 0 && !inAgentsCommand() { // else a later start switches; see upgradeDaemon
-				_ = c.Handover(ctx)
+			then := "and switches to " + to + " afterwards"
+			if !info.StaysOpen() || inAgentsCommand() || c.Handover(ctx) != nil { // see upgradeDaemon
+				then = "and the next start of onlybash after that switches it to " + to
 			}
-			fmt.Fprintf(stdout, "The daemon stays on %s while %d %s and %d %s run, and switches to %s afterwards. `onlybash restart` switches now and stops them.\n",
-				st.Lock.Version, info.RunningTasks, plural(info.RunningTasks, "task", "tasks"), info.BackgroundShells, plural(info.BackgroundShells, "background shell", "background shells"), to)
+			fmt.Fprintf(stdout, "The daemon stays on %s while %d %s and %d %s run, %s. `onlybash restart` switches now and stops them.\n",
+				st.Lock.Version, info.RunningTasks, plural(info.RunningTasks, "task", "tasks"), info.BackgroundShells, plural(info.BackgroundShells, "background shell", "background shells"), then)
 			return
 		}
 	}

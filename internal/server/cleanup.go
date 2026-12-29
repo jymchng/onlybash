@@ -114,6 +114,7 @@ func (s *Server) StartCleanup(ctx context.Context) {
 	s.closers = append(s.closers, func() error { cancel(); <-done; return nil })
 	go func() {
 		defer close(done)
+		s.executor.dropCutTrees(ctx, s.cut)
 		wait := time.NewTimer(cleanupDelay)
 		defer wait.Stop()
 		var last time.Time // with the monotonic clock: no jump of the wall's counts
@@ -126,9 +127,13 @@ func (s *Server) StartCleanup(ctx context.Context) {
 			for _, id := range s.API.Viewed() {
 				s.noteUse(id)
 			}
+			if err := boundLog(filepath.Join(config.Home(), "daemon.log"), logMost); err != nil {
+				s.Logger.Warn("daemon.log grows", "err", err)
+			}
 			if last.IsZero() || time.Since(last) >= cleanupEvery {
 				last = time.Now()
 				s.cleanUp(ctx, time.Now())
+				s.tidy(ctx, time.Now())
 			} else {
 				s.cleanupTime(time.Now(), true)
 			}

@@ -3,6 +3,7 @@ package model
 import (
 	"bytes"
 	"encoding/json"
+	"strings"
 
 	"github.com/jymchng/onlybash/internal/errs"
 )
@@ -15,7 +16,9 @@ import (
 type Reasoning struct {
 	// Text is the reply's reasoning_content (ReplayContent).
 	Text string `json:"text,omitempty"`
-	// Native is the reply's whole Anthropic content array (ReplayThinking).
+	// Native is the reply's whole Anthropic content array (ReplayThinking),
+	// its output items of the Responses API, its reasoning_details
+	// (ReplayDetails) or its content's parts (ReplayParts).
 	Native json.RawMessage `json:"native,omitempty"`
 	// Provider and Model name who wrote it, as configured and as requested.
 	Provider string `json:"provider"`
@@ -34,8 +37,10 @@ func (r *Reasoning) Size() int {
 		return n
 	}
 	for _, b := range blocks {
-		var p anthropicPart
-		if json.Unmarshal(b, &p) == nil && p.isThinking() {
+		var p struct {
+			Type string `json:"type"`
+		}
+		if json.Unmarshal(b, &p) == nil && (p.Type == "thinking" || p.Type == "redacted_thinking" || strings.HasPrefix(p.Type, "reasoning")) {
 			n += len(compactJSON(b))
 		}
 	}
@@ -51,6 +56,13 @@ const (
 	// ReplayContent sends reasoning_content on every assistant message
 	// (OpenAI format).
 	ReplayContent ReplayStyle = "reasoning_content"
+	// ReplayReasoning does so by the name "reasoning" (Cerebras).
+	ReplayReasoning ReplayStyle = "reasoning"
+	// ReplayDetails sends the reply's reasoning_details (OpenRouter).
+	ReplayDetails ReplayStyle = "reasoning_details"
+	// ReplayParts sends the reply's content as the list of parts it came as,
+	// its thinking among them (Mistral).
+	ReplayParts ReplayStyle = "parts"
 	// ReplayThinking sends the reply's thinking blocks (Anthropic format).
 	ReplayThinking ReplayStyle = "thinking"
 )
@@ -60,16 +72,16 @@ func ParseReplayStyle(s string) (ReplayStyle, error) {
 	switch v := ReplayStyle(s); v {
 	case "":
 		return ReplayNone, nil
-	case ReplayNone, ReplayContent, ReplayThinking:
+	case ReplayNone, ReplayContent, ReplayReasoning, ReplayDetails, ReplayParts, ReplayThinking:
 		return v, nil
 	}
-	return ReplayNone, errs.Errorf("reasoning.replay must be %q, %q or %q", ReplayNone, ReplayContent, ReplayThinking)
+	return ReplayNone, errs.Errorf("reasoning.replay must be one of %q", []ReplayStyle{ReplayNone, ReplayContent, ReplayReasoning, ReplayDetails, ReplayParts, ReplayThinking})
 }
 
 // Wire is the API a style belongs to, or "" when it fits any.
 func (s ReplayStyle) Wire() Wire {
 	switch s {
-	case ReplayContent:
+	case ReplayContent, ReplayReasoning, ReplayDetails, ReplayParts:
 		return WireOpenAI
 	case ReplayThinking:
 		return WireAnthropic

@@ -1,0 +1,241 @@
+=== en · the prompt
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== en · ctrl+c once
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ctrl+c again to exit
+
+=== en · a turn works
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+❯ run: sleep 9; false
+
+● I run it.
+
+● Bash(sleep 9; false)
+     (ctrl+b to run in background)
+
+* Brewing… (6s · ↓ 3 tokens)
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · esc to interrupt · ← for agents
+
+=== en · a message waits
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+❯ run: sleep 9; false
+
+● I run it.
+
+● Bash(sleep 9; false)
+     (ctrl+b to run in background)
+
+❯ a second message
+  ⎿  Queued · ctrl+x ctrl+s to send now
+
+* Brewing… (8s · ↓ 3 tokens)
+  ⎿  Tip: Press shift+tab to cycle permission modes
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Press up to edit queued messages
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · esc to interrupt · ← for agents
+
+=== en · after the turns
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+❯ run: sleep 9; false
+
+● I run it.
+
+● Bash(sleep 9; false)
+  ⎿  Error: Exit code 1
+
+❯ a second message
+
+Thought for 9s, ran 1 shell command · 1 failed
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Brewed for 9s · 0 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== en · ctrl+r
+  ⎿  Error: Exit code 1
+
+❯ a second message
+
+Thought for 9s, ran 1 shell command · 1 failed
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Brewed for 9s · 0 tokens
+Search prompts · this project
+Search: ▏
+❯ a second message · just now
+  run: sleep 9; false · just now
+  1 of 2
+  a second message
+
+↑/↓ select · enter put in the prompt · ctrl+s all projects · esc cancel
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== de · the prompt
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten
+
+=== de · ctrl+c once
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  noch einmal ctrl+c beendet
+
+=== de · a turn works
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+❯ run: sleep 9; false
+
+● I run it.
+
+● Bash(sleep 9; false)
+     (ctrl+b: im Hintergrund weiter)
+
+✶ Braue… (6s · ↓ 3 Token)
+  ⎿  Tipp: „Nutze Subagenten“ lässt parallel arbeiten
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · esc unterbricht · ← für Agenten
+
+=== de · a message waits
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+❯ run: sleep 9; false
+
+● I run it.
+
+● Bash(sleep 9; false)
+     (ctrl+b: im Hintergrund weiter)
+
+❯ a second message
+  ⎿  Wartet · ctrl+x ctrl+s sendet jetzt
+
+✻ Braue… (8s · ↓ 3 Token)
+  ⎿  Tipp: shift+tab wechselt den Modus
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ ↑ bearbeitet wartende Nachrichten
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · esc unterbricht · ← für Agenten
+
+=== de · after the turns
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+❯ run: sleep 9; false
+
+● I run it.
+
+● Bash(sleep 9; false)
+  ⎿  Error: Exit code 1
+
+❯ a second message
+
+Nachgedacht: 9s, 1 Befehl ausgeführt · 1 fehlgeschlagen
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Gebraut · 9s · 0 Token
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten
+
+=== de · ctrl+r
+  ⎿  Error: Exit code 1
+
+❯ a second message
+
+Nachgedacht: 9s, 1 Befehl ausgeführt · 1 fehlgeschlagen
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Gebraut · 9s · 0 Token
+Eingaben durchsuchen · dieses Projekt
+Suche: ▏
+❯ a second message · gerade eben
+  run: sleep 9; false · gerade eben
+  1 von 2
+  a second message
+
+↑/↓ wählt · enter übernimmt · ctrl+s alle Projekte · esc bricht ab
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten

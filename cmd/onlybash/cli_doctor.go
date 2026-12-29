@@ -151,6 +151,10 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		issues = append(issues, "a journal that belonged to another list of conversations is kept as "+kept+": the last changes before that may be missing. When you miss nothing, delete it")
 	}
 
+	for _, kept := range store.KeptDamaged(filepath.Join(mgr.Home, "daemon", "state.json")) {
+		issues = append(issues, "a damaged list of conversations is kept as "+kept+". It can hold what you deleted since: when you miss nothing in --resume, delete it")
+	}
+
 	executor := firstNonEmptyStr(os.Getenv("ONLYBASH_EXECUTOR"), st.Executor)
 	confined, network := sandbox.Describe(strings.ToLower(executor), st.Sandbox.ModeName(), st.SandboxNetworkOn())
 	fmt.Fprintf(stdout, "\nCommands\n- Sandbox: %s\n- Network: %s\n", confined, network)
@@ -158,11 +162,10 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		backend := firstNonEmptyStr(st.Sandbox.Backend, sandbox.BackendAuto)
 		abi := sandbox.LandlockABI()
 		fmt.Fprintf(stdout, "- Backend: %s · Landlock ABI %d\n", backend, abi)
-		if err := trySandbox(context.Background(), st); err != nil {
-			fmt.Fprintln(stdout, "- Test: failed, so no command can run")
-			issues = append(issues, err.Error())
-		} else {
-			fmt.Fprintln(stdout, "- Test: commands are confined")
+		result, issue := sandboxTest(st, trySandbox(context.Background(), st))
+		fmt.Fprintln(stdout, "- Test: "+result)
+		if issue != "" {
+			issues = append(issues, issue)
 		}
 		if st.Sandbox.AutoAllowed() && backend == sandbox.BackendLandlock {
 			fmt.Fprintln(stdout, "- Limit: sandbox.autoAllow is ignored with the landlock backend, which does not protect .onlybash and .git/hooks")
@@ -182,6 +185,15 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	issues = append(issues, printNetwork(stdout, ds.Lock)...)
 	issues = append(issues, printTelemetry(stdout, ds.Lock)...)
 	printUnsetMCP(stdout, wd)
+
+	home := config.Home()
+	data := home
+	if err == nil {
+		if abs, aerr := filepath.Abs(cfg.DataDir); aerr == nil {
+			data = abs
+		}
+	}
+	issues = append(issues, printDisk(stdout, home, data, diskMuch)...)
 
 	fmt.Fprintln(stdout, "\nProvider")
 	if err != nil {
@@ -217,6 +229,8 @@ func checkProvider(cfg *config.Config, daemonRuns bool, stdout io.Writer) []stri
 	source := firstNonEmptyStr(strings.TrimPrefix(cfg.KeySource, "$"), "not required")
 	if strings.EqualFold(ps.Auth, "chatgpt-oauth") {
 		source = "onlybash auth login"
+	} else if place := cfg.CloudPlace(cfg.Provider); place != "" {
+		source = place
 	}
 	fmt.Fprintf(stdout, "- credentials: %s\n", source)
 	fmt.Fprintf(stdout, "- a refused request: %s\n", model.RetryLimits())
@@ -245,7 +259,13 @@ func checkProvider(cfg *config.Config, daemonRuns bool, stdout io.Writer) []stri
 		return issues
 	}
 	start := time.Now()
-	ids, err := model.ListModels(ctx, cfg.ProviderConfig())
+	list, err := model.ListModelInfo(ctx, cfg.ProviderConfig())
+	ids := make([]string, len(list))
+	for i, m := range list {
+		if ids[i] = m.ID; m.NoTools && m.ID == cfg.Model {
+			issues = append(issues, cfg.Provider+" says that the model "+m.ID+" takes no tools, and OnlyBash needs them. Pick another with /model, or start with onlybash --model ID.")
+		}
+	}
 	var p *model.Problem
 	switch {
 	case errors.As(err, &p) && p.NoAPI():
