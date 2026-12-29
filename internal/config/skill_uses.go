@@ -42,13 +42,7 @@ func CountSkill(name string) error {
 	if u == nil {
 		return fs.ErrPermission
 	}
-	if u.Since.IsZero() {
-		u.Since = time.Now().UTC().Truncate(time.Second)
-	}
-	if u.Count == nil {
-		u.Count = map[string]int{}
-	}
-	u.Count[name]++
+	u.Add(name, time.Now())
 	raw, err := json.Marshal(u)
 	if err != nil {
 		return err
