@@ -1790,6 +1790,11 @@ Measured in tmux with Claude Code 2.1.346:
   line per conversation says what is not saved and what to do: `⚠ this
   conversation cannot be saved: the disk is full. It goes on in memory. …`.
   `onlybash run` and `-p` print it on stderr.
+* A permission mode that could not be stored (`permission_mode_unsaved`, or
+  `permission.unsaved` in a turn) applies all the same: `⚠ The permission mode
+  manual applies now, but it could not be stored: …`. A stricter mode that did
+  not reach the server at all stays in the footer and is sent again every 3 s
+  until it has.
 * A turn that waits more than 2 s for a file snapshot (`snapshot.waiting`)
   shows `✻ Saving the project's files for /rewind…`. The model reads the prompt
   meanwhile; what it then runs waits for the snapshot. One that could not be

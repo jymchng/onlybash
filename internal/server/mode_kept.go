@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"path/filepath"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -20,6 +22,15 @@ const modeStoreTimeout = 5 * time.Second
 func (s *Server) newModes() *runtime.Modes {
 	m := runtime.NewModes()
 	m.Load, m.Save = s.loadMode, s.saveMode
+	if s.Config.DataDir != "" {
+		s.modeNotes.files.dir = filepath.Join(s.Config.DataDir, "modes")
+	}
+	m.Keep, m.Drop = s.modeNotes.keep, s.modeNotes.drop
+	noted, err := s.modeNotes.sessions()
+	if err != nil {
+		s.Logger.Warn("read the noted permission modes", "err", err)
+	}
+	m.Recover(noted)
 	return m
 }
 
@@ -27,13 +38,30 @@ func (s *Server) newModes() *runtime.Modes {
 // mode in memory only, had the session last, it is the narrower of what is
 // stored and that version's last turn; bypassPermissions is not believed
 // then, since the person may have left it without a trace.
+//
+// A mode that was noted because the store did not take it (mode_note.go) can
+// only make it narrower.
 func (s *Server) loadMode(id string) (core.PermissionMode, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), modeStoreTimeout)
-	defer cancel()
-	sess, err := s.Store.GetSession(ctx, id)
+	noted, err := s.modeNotes.read()
+	if err != nil {
+		return "", errs.Errorf("read the noted modes: %w", err)
+	}
+	m, err := s.storedMode(id)
 	if errors.Is(err, store.ErrNotFound) {
 		return "", nil
 	}
+	if note := noted[id]; note != "" && err == nil {
+		m = core.NarrowPermissionMode(m, note)
+	} else if err != nil {
+		m = note
+	}
+	return m, err
+}
+
+func (s *Server) storedMode(id string) (core.PermissionMode, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), modeStoreTimeout)
+	defer cancel()
+	sess, err := s.Store.GetSession(ctx, id)
 	if err != nil {
 		return "", err
 	}
@@ -56,9 +84,8 @@ func (s *Server) loadMode(id string) (core.PermissionMode, error) {
 
 // saveMode stores a session's mode. A narrower one is on disk when it
 // returns: a daemon killed a moment later must not come back with the wider.
-func (s *Server) saveMode(id string, m core.PermissionMode) error {
-	ctx, cancel := context.WithTimeout(context.Background(), modeStoreTimeout)
-	defer cancel()
+// One that a turn brought is with that turn when nothing was stored before.
+func (s *Server) saveMode(ctx context.Context, id string, m core.PermissionMode, chosen bool) error {
 	for attempt := 0; ; attempt++ {
 		sess, err := s.Store.GetSession(ctx, id)
 		if errors.Is(err, store.ErrNotFound) {
@@ -73,7 +100,7 @@ func (s *Server) saveMode(id string, m core.PermissionMode) error {
 		if errors.Is(err, store.ErrConflict) && attempt < 10 {
 			continue // a heartbeat came between
 		}
-		if err == nil && was != "" {
+		if err == nil && was != "" && was != m {
 			s.outside(id, nil).ModeChanged(string(was), string(m))
 		}
 		if err != nil {
@@ -82,7 +109,7 @@ func (s *Server) saveMode(id string, m core.PermissionMode) error {
 		if s.executor != nil && s.executor.onChange != nil {
 			s.executor.onChange(api.Notification{Type: "session.changed", SessionID: id, AgentID: sess.AgentID})
 		}
-		if mem, ok := s.Store.(*store.Memory); ok && was != "" && core.NarrowPermissionMode(was, m) == m {
+		if mem, ok := s.Store.(*store.Memory); ok && (chosen || was != "") && core.NarrowPermissionMode(was, m) == m {
 			return mem.Save()
 		}
 		return nil
@@ -96,13 +123,14 @@ func (e *Executor) hasMode(sessionID string) bool {
 
 // adoptTurnMode makes the mode a client sent with a turn the session's. A
 // workflow phase names a fallback, not a choice.
-func (e *Executor) adoptTurnMode(task *core.Task, session *core.Session) {
+func (e *Executor) adoptTurnMode(ctx context.Context, task *core.Task, session *core.Session) {
 	m := task.Execution.PermissionMode
 	if m == "" || task.Metadata[core.MetaWorkflowRunID] != "" {
 		return
 	}
-	if err := e.srv.modes.Set(session.ID, m); err != nil {
+	if err := e.srv.modes.Adopt(session.ID, m); err != nil {
 		slog.Warn("store the permission mode", "session_id", session.ID, "err", err)
+		e.recordEvent(ctx, task, session, core.Event{Type: "permission.unsaved", Data: map[string]any{"mode": string(m), "message": runtime.ModeUnsaved(err)}})
 	}
 	if task.Metadata[runtime.DontAskPlanKey] == "true" {
 		e.srv.modes.PlanWithoutQuestions(session.ID)

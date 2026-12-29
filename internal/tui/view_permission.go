@@ -71,14 +71,6 @@ func (m *model) applyViewPermission(msg viewPermissionMsg) {
 	m.opts.Permission = msg.mode
 }
 
-// permissionPush is a mode chosen here for a session.
-type permissionPush struct {
-	sessionID string
-	mode      core.PermissionMode
-}
-
-type permissionPushedMsg struct{ err error }
-
 // choosePermission changes the mode of the session on screen.
 func (m *model) choosePermission(mode core.PermissionMode) tea.Cmd {
 	if len(m.permOut) == 0 {
@@ -107,41 +99,6 @@ func (m *model) pushPermission() tea.Cmd {
 		return nil
 	}
 	return m.sendPermission()
-}
-
-func (m *model) sendPermission() tea.Cmd {
-	c, p := m.opts.Client, m.permOut[0]
-	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		return permissionPushedMsg{err: c.SetPermissionMode(ctx, p.sessionID, string(p.mode))}
-	}
-}
-
-// permissionPushed sends the next change, or, when one failed, shows the mode
-// that applies.
-func (m *model) permissionPushed(msg permissionPushedMsg) tea.Cmd {
-	var sent permissionPush
-	if len(m.permOut) > 0 {
-		sent = m.permOut[0]
-		m.permOut = append([]permissionPush(nil), m.permOut[1:]...)
-	}
-	if msg.err != nil {
-		m.history = append(m.history, m.errorLine("Could not change the permission mode. "+m.errText(msg.err, "")))
-	}
-	if msg.err == nil {
-		m.permWas = sent.mode
-	}
-	if len(m.permOut) > 0 {
-		return m.sendPermission()
-	}
-	if msg.err != nil {
-		if sent.sessionID == m.permissionSession() && m.permWas != "" {
-			m.opts.Permission = m.permWas // it still applies
-		}
-		return m.refreshPermission()
-	}
-	return nil
 }
 
 // restoreMainPermission puts back the main conversation's mode on leaving a

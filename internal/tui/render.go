@@ -1138,6 +1138,9 @@ func RenderEvent(o *Options, ev *core.Event) string {
 		return st.yellow.Render("⚠ "+BudgetWarning(ev.Data)) + "\n"
 	case "storage.failed":
 		return st.yellow.Render("⚠ "+StorageFailed(ev)) + "\n"
+	case "permission.unsaved":
+		said, _ := ev.Data["message"].(string)
+		return st.yellow.Render("⚠ "+stripANSI(said)) + "\n"
 	case "snapshot.waiting":
 		return st.dim.Render("✻ Saving the project's files for /rewind…") + "\n"
 	case "snapshot.failed":

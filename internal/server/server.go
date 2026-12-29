@@ -59,6 +59,7 @@ type Server struct {
 	teams          *teams
 	ctl            *controlSockets // per-session control sockets (Options.ControlSockets)
 	modes          *runtime.Modes
+	modeNotes      modeNotes
 	remote         *remoteHub        // remote hosts and mirrors (PRDs 011, 012)
 	inbox          *inbox            // fabric inbox consumers (PRD-014)
 	workflows      *workflow.Driver  // workflow runs (PRD-018); nil when off
@@ -250,6 +251,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	s.teamTasks, s.teams = newTeamTasks(), newTeams()
 	apiSrv.SetTeamTasks(s)
 	s.modes = s.newModes()
+	s.closers = append(s.closers, s.modes.Close)
 	apiSrv.SetModes(s.modes)
 	s.turns = newTurnGates(s, opts.clock)
 	apiSrv.SetTurnGate(s.turns)
