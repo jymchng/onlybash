@@ -49,7 +49,9 @@ func (e *Executor) senderCeiling(ctx context.Context, sender core.PermissionMode
 		return "", nil
 	case r.State == "busy":
 		return "", errs.Errorf("%s is at work in %s mode, and yours is %s: a message from you cannot join a turn in a looser mode. Send it when that session is idle, or tell the user", r.Name, theirs, sender)
-	case core.NarrowPermissionMode(theirs, most) != most:
+	case core.NarrowPermissionMode(theirs, most) != most, sessionOverridesCeiling(e, sess):
+		// Or the person chose a mode there during a workflow: until that is
+		// over, their choice is above any limit of a turn.
 		return "", errs.Errorf("%s is in %s mode, and yours is %s: you cannot start a turn there. Tell the user", r.Name, theirs, sender)
 	}
 	return most, nil
