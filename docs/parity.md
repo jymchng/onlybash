@@ -144,7 +144,7 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--append-system-prompt-file`, `--system-prompt-file` | same | `cmd/onlybash/prompt_files_test.go` |
 | `--append-subagent-system-prompt`, `…-file` | same | `internal/server/run_flags_test.go` |
 | `--exclude-dynamic-system-prompt-sections` | same | the instruction files move too (`internal/runtime/moved_sections.go`) |
-| `--system-prompt-snapshot` | missing | |
+| `--system-prompt-snapshot` | missing | OnlyBash builds the system prompt anew for every turn, as Claude Code with `off` |
 | `--allowedTools`, `--disallowedTools` | same | a rule that can match nothing is named (`TestCLIDeadRules`) (run) |
 | `--allow-dangerously-skip-permissions`, `--dangerously-skip-permissions`, `--permission-mode` | same | an unknown mode is refused (run) |
 | `--autocompact` | partly | the managed settings go before it; `auto` is 400,000 tokens, or the model's window if that is smaller; less than 100,000 is accepted |
@@ -192,7 +192,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `agents`, `agents --json` | same | run |
 | `attach`, `logs`, `rm` | same | `logs` without a name shows the daemon's log (run) |
 | `auth login`, `logout`, `status` | partly | for any provider; `status` has the fields `loggedIn`, `authMethod` and `configDirectory` and the exit code as there, without those of a claude.ai account (`cmd/onlybash/auth_status_test.go`) |
-| `auto-mode` | missing | the settings are in `onlybash config` |
+| `auto-mode` | same | `defaults`, `config`, `critique` and `reset`; the built-in rules are in our own words, and a command of the agent cannot reset (`cmd/onlybash/cli_auto_mode_test.go`, [Auto mode](configuration.md#auto-mode)) |
 | `daemon` | partly | `status`, `stop` and `logs` (`cmd/onlybash/cli_complete_test.go`); no `run` in the foreground, nor `stop --keep-workers`: a stopped daemon ends its sessions' turns, and `onlybash respawn` goes on with one; also `onlybash restart` |
 | `doctor` | partly | see `/doctor` |
 | `gateway`, `remote-control`, `self-hosted-…`, `ultrareview` | not for OnlyBash | Anthropic's services. To read and answer from a phone without one: [`onlybash web`](web.md) |

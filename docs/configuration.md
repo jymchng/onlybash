@@ -2089,7 +2089,9 @@ agent work: that is the safe way back. Most of what is not committed can also be
 | `environment` | what is yours and trusted, and what is sensitive |
 
 `"$defaults"` stands for the built-in entries. A list without it replaces them, a list you do not set (or leave empty) is the built-in
-one. Lists from several files are added together. `/permissions`, Auto mode, shows and edits the entries of your own settings; it adds `"$defaults"` for you. **A project's files do not count**, neither `settings.json` nor
+one. Lists from several files are added together. `/permissions`, Auto mode, shows and edits the entries of your own settings; it adds `"$defaults"` for you.
+`onlybash auto-mode defaults` prints the built-in entries, `config` those that count, `critique` has the model
+look for unclear ones among yours, and `reset` removes yours. **A project's files do not count**, neither `settings.json` nor
 `settings.local.json`: a repository could loosen the check with them. OnlyBash says so when it finds one.
 
 **Broad allow rules** do not keep a command from the judge: `Bash`, `Bash(*)`, `Bash(python *)`, `Bash(npm run *)`,
