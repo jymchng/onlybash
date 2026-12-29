@@ -27,7 +27,7 @@ var daemonCommands = []string{"/compact", "/output-style", "/skill-doctor", "/im
 // goes or what starts by itself, or are asked about in the terminal.
 var configInPrint = []string{
 	"alwaysThinkingEnabled", "autoCompact", "autoCompactTokens", "autoScrollEnabled", "awaySummaryEnabled", "axScreenReader", "compactKeepTokens", "compactMethod",
-	"copyFullResponse", "copyOnSelect", "editorMode", "effortLevel", "emojiCompletionEnabled", "language", "maxProseWidth", "model", "outputStyle",
+	"copyFullResponse", "copyOnSelect", "editorMode", "effortLevel", "emojiCompletionEnabled", "interfaceLanguage", "language", "maxProseWidth", "model", "outputStyle",
 	"preferredNotifChannel", "prefersReducedMotion", "promptSuggestionEnabled", "respectGitignore", "showTurnDuration", "spinnerTipsEnabled",
 	"syntaxHighlightingDisabled", "terminalProgressBarEnabled", "terminalTitleFromRename", "theme", "timeFormat", "timeZone", "verbose", "viewMode",
 	"vimInsertModeRemaps",

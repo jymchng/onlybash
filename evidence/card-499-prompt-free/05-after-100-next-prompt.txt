@@ -1,0 +1,26 @@
+✻ Brewed for 0s · 120 tokens
+
+❯ run: echo two > a.txt; touch ~/slow
+
+● Bash(echo two > a.txt; touch ~/slow)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":99,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Pondered for 0s · 240 tokens
+
+❯ next prompt
+
+Thought for 0s
+
+● Hello from the stand-in. You said: next prompt
+
+✻ Noodled for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

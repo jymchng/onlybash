@@ -33,6 +33,7 @@ type Manager struct {
 	stores    map[string]*store
 	active    map[*Turn]struct{}
 	restoring map[string]bool        // store keys being restored
+	joined    int                    // turns so far
 	changed   chan struct{}          // closed when active or restoring shrinks
 	sessions  map[string]*sync.Mutex // guards one session's records
 	told      map[string]bool        // problems a person was told about
@@ -92,6 +93,9 @@ type Record struct {
 	Skipped    []Skipped `json:"skipped,omitempty"`
 	Nested     []string  `json:"nested,omitempty"`
 	SharedWith []string  `json:"shared_with,omitempty"`
+	// Late are paths that After holds as they were changed once the turn was
+	// over, so not by it.
+	Late []string `json:"late,omitempty"`
 	// Error is why Before or After is missing.
 	Error string `json:"error,omitempty"`
 	// Gone: there was a snapshot, and Error says why it was removed.
@@ -206,8 +210,11 @@ type Turn struct {
 	shared            map[string]bool
 	recorded          bool
 	ended             bool
-	inserted, deleted int   // lines, once it ended
-	problem           error // why a snapshot of this turn failed
+	nth               int       // in the order of Join
+	over              bool      // it changes no more files; guarded by the manager's mu
+	overAt            time.Time // since when, by fileClock
+	inserted, deleted int       // lines, once it ended
+	problem           error     // why a snapshot of this turn failed
 }
 
 func (m *Manager) broadcastLocked() {
@@ -273,19 +280,38 @@ const dyingWait = 5 * time.Second
 // record. It waits while the project's files are being restored. ctx is the
 // run's: once it is cancelled the run is on its way out. End must follow.
 func (m *Manager) Begin(ctx context.Context, session, id, dir string, top bool) *Turn {
-	t := &Turn{session: session, id: id, dir: dir, top: top, ctx: ctx, shared: map[string]bool{}}
+	t := m.Join(ctx, session, id, dir, top)
+	m.Take(t)
+	return t
+}
+
+// Join is the first half of Begin: the run counts as one that works in dir.
+// It is nil where no snapshots can be taken.
+func (m *Manager) Join(ctx context.Context, session, id, dir string, top bool) *Turn {
 	if m.Unsupported(dir) != "" {
 		return nil
 	}
+	t := &Turn{session: session, id: id, dir: dir, top: top, ctx: ctx, shared: map[string]bool{}}
 	m.mu.Lock()
+	m.joined++
+	t.nth = m.joined
 	m.active[t] = struct{}{} // unresolved: every restore sees it as busy
 	m.mu.Unlock()
+	return t
+}
+
+// Take is the second half of Begin, and the one that takes time.
+func (m *Manager) Take(t *Turn) {
+	if t == nil {
+		return
+	}
+	ctx, session, dir := t.ctx, t.session, t.dir
 	p, err := m.resolve(ctx, dir)
 	m.enter(ctx, t, p)
-	if !top {
-		return t
+	if !t.top {
+		return
 	}
-	id = m.recordID(session, id)
+	id := m.recordID(session, t.id)
 	t.id = id
 	rec := &Record{ID: id, At: time.Now().UTC(), Project: dir}
 	if err == nil {
@@ -308,10 +334,65 @@ func (m *Manager) Begin(ctx context.Context, session, id, dir string, top bool) 
 		if rec.Before != "" {
 			m.dropRefs(context.WithoutCancel(ctx), rec.Store, session+"/"+id)
 		}
-		return t
+		return
 	}
 	t.recorded = true
-	return t
+}
+
+// Over says that the run changes no more files. The person may be told that
+// it is over before End, which must still follow: whoever asks for the
+// session's records, a restore and the next turn of the session wait for that.
+// What changes from now on is not the turn's.
+func (m *Manager) Over(t *Turn) {
+	if t == nil {
+		return
+	}
+	if m.IsOver(t) {
+		return
+	}
+	at := time.Time{}
+	if t.top {
+		at = m.fileClock()
+	}
+	m.mu.Lock()
+	t.over, t.overAt = true, at
+	m.mu.Unlock()
+}
+
+// IsOver reports whether Over was called.
+func (m *Manager) IsOver(t *Turn) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return t.over
+}
+
+// settle waits until every turn of a session that is over has its snapshot.
+func (m *Manager) settle(session string) {
+	for upTo := 0; ; {
+		m.mu.Lock()
+		if upTo == 0 {
+			upTo = m.joined + 1
+		}
+		if !m.settlingLocked(session, upTo) {
+			m.mu.Unlock()
+			return
+		}
+		ch := m.changed
+		m.mu.Unlock()
+		<-ch
+	}
+}
+
+// settlingLocked reports whether a turn of session that joined before the nth
+// is over and has no snapshot yet. Of two that are both over only the later
+// waits.
+func (m *Manager) settlingLocked(session string, nth int) bool {
+	for o := range m.active {
+		if o.nth < nth && o.session == session && o.top && o.over {
+			return true
+		}
+	}
+	return false
 }
 
 // recordID is the task's id, or for a task that ran before and is resumed
@@ -345,7 +426,7 @@ func (m *Manager) enter(ctx context.Context, t *Turn, p *project) {
 	late := false
 	for {
 		m.mu.Lock()
-		wait := p != nil && m.restoring[p.Key]
+		wait := p != nil && m.restoring[p.Key] || t.top && m.settlingLocked(t.session, t.nth)
 		if !wait && !late {
 			for o := range m.active {
 				if o != t && o.session == t.session && o.top && t.top && o.ctx.Err() != nil {
@@ -385,12 +466,15 @@ func (m *Manager) enter(ctx context.Context, t *Turn, p *project) {
 }
 
 // End records the files as the turn left them. It must be called before
-// the turn is reported as finished.
+// the turn is reported as finished, or Over must.
 func (m *Manager) End(ctx context.Context, t *Turn) {
 	if t == nil || t.ended {
 		return
 	}
 	t.ended = true
+	m.mu.Lock()
+	t.over = true
+	m.mu.Unlock()
 	ctx = context.WithoutCancel(ctx) // a stopped turn has an "after" too
 	defer func() {
 		m.mu.Lock()
@@ -415,7 +499,7 @@ func (m *Manager) End(ctx context.Context, t *Turn) {
 	}
 	rec := f.Records[i]
 	if rec.Before != "" {
-		shot := &turnShot{session: t.session, id: t.id, what: "after", before: rec.Before}
+		shot := &turnShot{session: t.session, id: t.id, what: "after", before: rec.Before, over: t.overAt}
 		err := m.shoot(ctx, t.project, shot)
 		if err != nil {
 			rec.Error, t.problem = err.Error(), err
@@ -424,6 +508,7 @@ func (m *Manager) End(ctx context.Context, t *Turn) {
 			st := shot.st
 			rec.After = st.Tree
 			rec.Files, rec.Insertions, rec.Deletions = shot.stats.files, shot.stats.insertions, shot.stats.deletions
+			rec.Late = shot.late
 			t.inserted, t.deleted = rec.Insertions, rec.Deletions
 			rec.Skipped, rec.Nested = mergeSkipped(rec.Skipped, st.Skipped), mergeNames(rec.Nested, st.Nested)
 		}
@@ -654,6 +739,7 @@ func (m *Manager) Stores() map[string]string {
 // Records returns a session's records, oldest first, and the id of the
 // restore that can be undone.
 func (m *Manager) Records(session string) ([]*Record, string, error) {
+	m.settle(session)
 	l := m.sessionLock(session)
 	l.Lock()
 	defer l.Unlock()
@@ -726,6 +812,12 @@ func (t *Turns) Changes(task string) (files, insertions, deletions int, err erro
 		return 0, 0, 0, noRecord(t.full, len(t.recs))
 	}
 	return files, insertions, deletions, usable(t.recs[first:])
+}
+
+// Unfinished reports whether what a task changed is not known, although its files
+// can be put back: a run of it was cut short.
+func (t *Turns) Unfinished(task string) bool {
+	return slices.ContainsFunc(t.recs, func(r *Record) bool { return r.ofTask(task) && r.Before != "" && r.After == "" })
 }
 
 // noRecord says that a prompt has no snapshot, and when older ones were

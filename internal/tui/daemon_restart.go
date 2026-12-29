@@ -97,6 +97,9 @@ func rebindAfterHandover(c *client.Client) tea.Cmd {
 	if c == nil {
 		return nil
 	}
+	if c.RemoteHost() != "" {
+		return awaitHost(c)
+	}
 	old := c.BaseURL()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -118,14 +121,40 @@ func rebindAfterHandover(c *client.Client) tea.Cmd {
 	}
 }
 
+// awaitHost waits until the next daemon of another computer answers. The daemon
+// here finds it, so the address stays the same (card #501).
+func awaitHost(c *client.Client) tea.Cmd {
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		was, err := c.RuntimeInfo(ctx)
+		for same := 0; ctx.Err() == nil; {
+			select {
+			case <-ctx.Done():
+			case <-time.After(500 * time.Millisecond):
+			}
+			info, now := c.RuntimeInfo(ctx)
+			switch {
+			case now != nil:
+				err = now
+			case err != nil || info.Version != was.Version || same == 6: // or it was the next one from the start
+				return daemonReboundMsg{url: c.RemoteHost()}
+			default:
+				same++
+			}
+		}
+		return daemonReboundMsg{err: err}
+	}
+}
+
 // handleHandoverNote reacts to a daemon.handover notice.
 func (m *model) handleHandoverNote(n client.Notification) tea.Cmd {
 	switch n.State {
-	case "abandoned":
+	case "abandoned": // up to v0.8.207
 		m.history = append(m.history, m.styles.yellow.Render("⚠ the daemon kept running: tasks were still busy when the handover limit passed · /restart-daemon switches now")+"\n\n")
 		return nil
 	default:
-		m.history = append(m.history, m.styles.dim.Render("  ↻ the daemon is switching to the newer build…")+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render("  ↻ the daemon is switching to the installed version…")+"\n\n")
 		return rebindAfterHandover(m.opts.Client)
 	}
 }
@@ -145,7 +174,7 @@ func (m *model) applyRebound(msg daemonReboundMsg) tea.Cmd {
 		m.history = append(m.history, m.errorLine("The daemon is not back. "+text))
 		return nil
 	}
-	verb := "switched to the newer build"
+	verb := "switched to the installed version"
 	if msg.restarted {
 		verb = "restarted"
 	}

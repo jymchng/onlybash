@@ -25,12 +25,14 @@ type batch struct {
 type turnShot struct {
 	_           [0]func()
 	session, id string
-	what        string // the ref: "before" or "after"
-	before      string // the tree to compare with, for "after"
+	what        string    // the ref: "before" or "after"
+	before      string    // the tree to compare with, for "after"
+	over        time.Time // when the turn stopped changing files, by fileClock, for "after"
 
 	st    *state
 	err   error
 	stats changeStats
+	late  []string // changed after over
 }
 
 type changeStats struct{ files, insertions, deletions int }
@@ -115,8 +117,10 @@ func (b *batch) keep(ctx context.Context, s *store, st *state) {
 	}
 	type result struct {
 		changeStats
-		err error
+		files map[string]change
+		err   error
 	}
+	var now time.Time
 	since := map[string]result{} // turns that began together changed the same
 	for _, t := range b.turns {
 		if t.err != nil {
@@ -129,16 +133,21 @@ func (b *batch) keep(ctx context.Context, s *store, st *state) {
 		}
 		r, ok := since[t.before]
 		if !ok {
-			var files map[string]change
-			if files, r.err = s.diff(ctx, b.p, t.before, st.Tree); len(files) > 0 {
+			if r.files, r.err = s.diff(ctx, b.p, t.before, st.Tree); len(r.files) > 0 {
 				cctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-				r.files = len(files)
+				r.changeStats.files = len(r.files)
 				r.insertions, r.deletions = s.lineCounts(cctx, b.p, t.before, st.Tree)
 				cancel()
 			}
 			since[t.before] = r
 		}
 		t.stats, t.err = r.changeStats, r.err
+		if len(r.files) > 0 && !t.over.IsZero() {
+			if now.IsZero() {
+				now = s.m.fileClock()
+			}
+			t.late = changedAfter(b.p.Root, r.files, t.over, now)
+		}
 	}
 }
 

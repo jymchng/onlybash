@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"runtime"
+	"slices"
 	"testing"
 	"time"
 )
@@ -13,22 +14,44 @@ import (
 // Allocated is what one call of f allocates: how often, and how many bytes.
 // Unlike its time, this does not depend on the machine. It takes the lowest of
 // three tries, as other goroutines allocate too. The test must not be parallel.
+//
+// With -race a sync.Pool, such as the one of fmt, loses by chance one in four
+// of what is put back, and the next call makes it anew. There it is what the
+// call in the middle allocates, not the mean; without -race work that only some
+// calls do counts, too.
 func Allocated(f func()) (count, bytes uint64) {
 	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
-	const runs = 20
 	f() // what only the first call allocates does not count
+	if race {
+		return middle(f)
+	}
+	const runs = 20
 	count, bytes = math.MaxUint64, math.MaxUint64
 	for range 3 {
-		var before, after runtime.MemStats
-		runtime.ReadMemStats(&before)
-		for range runs {
-			f()
-		}
-		runtime.ReadMemStats(&after)
-		count = min(count, (after.Mallocs-before.Mallocs)/runs)
-		bytes = min(bytes, (after.TotalAlloc-before.TotalAlloc)/runs)
+		n, b := allocated(f, runs)
+		count, bytes = min(count, n/runs), min(bytes, b/runs)
 	}
 	return count, bytes
+}
+
+func middle(f func()) (count, bytes uint64) {
+	counts, sizes := make([]uint64, 101), make([]uint64, 101)
+	for i := range counts {
+		counts[i], sizes[i] = allocated(f, 1)
+	}
+	slices.Sort(counts)
+	slices.Sort(sizes)
+	return counts[50], sizes[50]
+}
+
+func allocated(f func(), runs int) (count, bytes uint64) {
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	for range runs {
+		f()
+	}
+	runtime.ReadMemStats(&after)
+	return after.Mallocs - before.Mallocs, after.TotalAlloc - before.TotalAlloc
 }
 
 // Within fails the test when f takes longer than limit in each of three tries.

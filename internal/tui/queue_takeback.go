@@ -20,6 +20,8 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // queueState is what the queue needs besides its texts.
@@ -197,12 +199,12 @@ func (m *model) takenBack(msg withdrawnMsg) {
 	m.queuePlaceholder()
 	switch {
 	case msg.err != nil && read:
-		m.toast = "Not taken back: " + m.errText(msg.err, "")
+		m.toast = i18n.T("Not taken back: ") + m.errText(msg.err, "")
 		m.toastUntil = time.Now().Add(4 * time.Second)
 	case from == len(items) && len(items) > 0:
-		m.toast, m.toastUntil = "A command comes back into an empty prompt", time.Now().Add(4*time.Second)
+		m.toast, m.toastUntil = i18n.T("A command comes back into an empty prompt"), time.Now().Add(4*time.Second)
 	case read:
-		m.toast, m.toastUntil = "The turn has read it already", time.Now().Add(4*time.Second)
+		m.toast, m.toastUntil = i18n.T("The turn has read it already"), time.Now().Add(4*time.Second)
 	}
 	if len(lines) == 0 {
 		return

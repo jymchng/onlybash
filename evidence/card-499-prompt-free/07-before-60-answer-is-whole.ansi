@@ -1,0 +1,26 @@
+
+[38;5;205m[48;5;236m❯ [39mhello [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: echo two > a.txt; touch        [49m
+[48;5;236m  ~/slow [49m
+
+[38;5;205m● [39mBash[38;5;245m(echo two > a.txt; touch ~/…)
+[39m  [38;5;245m⎿ [39m [38;5;245m(No output)[39m
+
+[38;5;245m✻ Saving the project's files for /rewind…[39m
+[38;5;205m● [39mThe command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"","timed_out":false}
+
+[38;5;205m·[38;5;245m Clauding… (2s · ↓ 32 tokens)[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;245m⏸ manual mode on · ? for shortcuts · esc to interrupt · …[39m
+

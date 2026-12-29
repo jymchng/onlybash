@@ -53,6 +53,8 @@ type ProviderModels struct {
 	// NoVision are the models known to take no images: the provider's list
 	// says so, or one refused an image since the daemon started.
 	NoVision []string `json:"no_vision,omitempty"`
+	// NoTools are the models that take no tools, as the provider's list says.
+	NoTools []string `json:"no_tools,omitempty"`
 }
 
 // SetDefaultModel installs the resolver for agents created without a model.

@@ -19,6 +19,7 @@ import (
 
 const (
 	fromCommand = api.FromCommand
+	fromHidden  = api.FromHidden
 	fromUnknown = "the program that sent this cannot be identified; is it on another computer?"
 )
 
@@ -36,7 +37,7 @@ func notAPerson(r *http.Request) string {
 		}
 	}
 	why := peerOrigin(r.RemoteAddr, addr.String(), os.Getpid())
-	if seen != nil && why != fromUnknown { // that one may be known the next time
+	if seen != nil && why != fromUnknown && why != fromHidden { // that one may be known the next time
 		seen.Store(&why)
 	}
 	return why
@@ -46,6 +47,13 @@ func notAPerson(r *http.Request) string {
 // the open files of every process, and it stays the same for a connection.
 type connOrigin struct{}
 
-func rememberOrigin(ctx context.Context, _ net.Conn) context.Context {
-	return context.WithValue(ctx, connOrigin{}, new(atomic.Pointer[string]))
+func rememberOrigin(ctx context.Context, conn net.Conn) context.Context {
+	at := new(atomic.Pointer[string])
+	if c, ok := conn.(*net.UnixConn); ok {
+		// At once: the process that connected is still there now, and its
+		// number is not another one's.
+		why := socketOrigin(c, os.Getpid())
+		at.Store(&why)
+	}
+	return context.WithValue(ctx, connOrigin{}, at)
 }

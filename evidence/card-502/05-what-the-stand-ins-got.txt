@@ -1,0 +1,12 @@
+/responses 200 items: message
+/responses 200 items: message reasoning message function_call:call_own00 function_call:call_own01 function_call_output:call_own00 function_call_output:call_own01
+/chat/completions 200 messages: system user assistant+8fc35d731+ce96a7297 tool tool assistant user
+/chat/completions 200 messages: system user assistant+8fc35d731+ce96a7297 tool tool assistant user assistant(parts)+D681PevKs tool
+/responses 200 items: message reasoning message function_call:call_own00 function_call:call_own01 function_call_output:call_own00 function_call_output:call_own01 reasoning message message message function_call:D681PevKs function_call_output:D681PevKs message message
+/responses 200 items: message reasoning message function_call:call_own00 function_call:call_own01 function_call_output:call_own00 function_call_output:call_own01 reasoning message message message function_call:D681PevKs function_call_output:D681PevKs message message reasoning message function_call:call_own30 function_call:call_own31 function_call_output:call_own30 function_call_output:call_own31
+/responses 200 items: message
+/responses 200 items: message reasoning message function_call:call_own00 function_call:call_own01 function_call_output:call_own00 function_call_output:call_own01
+/chat/completions 200 messages: system user assistant+8fc35d731+ce96a7297 tool tool assistant user
+/chat/completions 200 messages: system user assistant+8fc35d731+ce96a7297 tool tool assistant user assistant(parts)+D681PevKs tool
+/responses 200 items: message reasoning message function_call:call_own00 function_call:call_own01 function_call_output:call_own00 function_call_output:call_own01 reasoning message message message function_call:D681PevKs function_call_output:D681PevKs message message
+/responses 200 items: message reasoning message function_call:call_own00 function_call:call_own01 function_call_output:call_own00 function_call_output:call_own01 reasoning message message message function_call:D681PevKs function_call_output:D681PevKs message message reasoning message function_call:call_own30 function_call:call_own31 function_call_output:call_own30 function_call_output:call_own31
