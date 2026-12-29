@@ -24,7 +24,7 @@ type Screen struct {
 	part          []byte // the begin of a sequence that is not whole yet
 }
 
-// New returns an empty screen; t fails for what it does not know.
+// New returns an empty screen; t fails for what it does not know, but goes on.
 func New(t testing.TB, width, height int) *Screen {
 	s := &Screen{t: t, width: width, height: height, bottom: height}
 	for range height {
@@ -45,7 +45,8 @@ func (s *Screen) Write(p []byte) (int, error) {
 		state, rest = next, rest[n:]
 		if width > 0 {
 			if s.col+width > s.width {
-				s.t.Fatalf("%q is written behind the end of row %d", seq, s.row)
+				s.t.Errorf("%q is written behind the end of row %d", seq, s.row)
+				continue
 			}
 			s.cells[s.row][s.col] = s.style + seq
 			for i := 1; i < width; i++ {
@@ -168,7 +169,7 @@ func (s *Screen) control(seq string) {
 			s.cells[i] = s.blank()
 		}
 	default:
-		s.t.Fatalf("%q is not known here", seq)
+		s.t.Errorf("%q is not known here", seq) // not Fatalf: it may be another goroutine
 	}
 }
 
