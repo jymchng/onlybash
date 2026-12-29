@@ -129,7 +129,7 @@ func TestMCPApproveShowsTheServer(t *testing.T) {
 		t.Errorf("approved by an Enter: %s", b)
 	}
 	m.mcpCommand("approve none")
-	if out := strings.Join(m.history, ""); !strings.Contains(out, "No MCP server is called none") {
+	if out, _ := m.expandErrors(strings.Join(m.history, "")); !strings.Contains(out, "No MCP server is called none") {
 		t.Errorf("unknown: %s", out)
 	}
 }
