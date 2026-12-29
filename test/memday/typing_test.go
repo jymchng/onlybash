@@ -102,7 +102,6 @@ func TestTypingUnderLoad(t *testing.T) {
 	git("init", "-q")
 	git("add", "-A")
 	git("commit", "-qm", "one")
-	change("after\n")
 	c := d.start(0)
 	time.Sleep(4 * time.Second)
 	c.typing("at rest")
@@ -116,8 +115,9 @@ func TestTypingUnderLoad(t *testing.T) {
 	c.typing("while twenty agents work")
 	time.Sleep(20 * time.Second)
 
-	// In /diff a key moves the mark. From the first of them on, 120 down and 80
-	// up end at the 41st row, whatever was not read yet.
+	// In 120 columns the changes stand beside the conversation, and the letters
+	// belong to the prompt from the first on.
+	change("after\n")
 	c.after("/diff", 200*time.Millisecond)
 	_, _ = c.tty.WriteString("\r")
 	c.typing("while /diff of 300 files opens")

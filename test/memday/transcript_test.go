@@ -47,7 +47,7 @@ func (d *day) lengthen(n int) int {
 
 // TestAfterTheTranscript measures the detailed transcript of a conversation of
 // 5,000 messages, and what comes right after it (card #528). The conversation
-// is ten turns, stored a hundred times over. SCREEN_TIMES (10) is how often.
+// is ten turns, stored 125 times over. SCREEN_TIMES (10) is how often.
 func TestAfterTheTranscript(t *testing.T) {
 	d := newScreenDay(t)
 	defer d.stopAll()
@@ -55,7 +55,7 @@ func TestAfterTheTranscript(t *testing.T) {
 	c.turns(0, 10)
 	time.Sleep(3 * time.Second)
 	d.stopAll()
-	entries := d.lengthen(number("SCREEN_LONGER", 50))
+	entries := d.lengthen(number("SCREEN_LONGER", 125))
 	d.args = []string{"-c"}
 	c = d.start(0)
 	c.wait("end-of-turn-0-9", 60*time.Second)
