@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -146,8 +148,14 @@ func TestBrowserUI(t *testing.T) {
 	// The program of the page is killed and started again. What is sent
 	// meanwhile is said once.
 	port := strings.TrimSuffix(base[strings.LastIndex(base, ":")+1:], "/")
-	web.keys("C-c")
-	web.wait("[exit 0]")
+	for _, p := range w.processes() {
+		if pid, line, _ := strings.Cut(p, " "); strings.HasPrefix(line, w.exe+" web ") {
+			if n, err := strconv.Atoi(pid); err != nil || syscall.Kill(n, syscall.SIGKILL) != nil {
+				t.Fatal(p)
+			}
+		}
+	}
+	web.wait("[exit 137]")
 	page.Sees("It goes on by itself")
 	w.open(160, "web", "--addr", "127.0.0.1:"+port).link()
 	page.Gone("It goes on by itself")
