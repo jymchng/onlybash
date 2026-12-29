@@ -38,7 +38,8 @@ func TestSettingSourcesSkills(t *testing.T) {
 	mine := []string{"my-flow", "my-skill"}
 	session := h.turn("", "hello", nil).SessionID
 	real, _ := filepath.EvalSymlinks(h.project)
-	editSession(t, h.srv, session, func(s *core.Session) { s.SkillFolders = []string{filepath.Join(real, "part")} })
+	parts := []string{filepath.Join(real, "part")}
+	editSession(t, h.srv, session, func(s *core.Session) { s.SkillFolders = parts })
 	for sources, want := range map[string][]string{
 		"": append(slices.Clone(mine), project...), "user,project,local": append(slices.Clone(mine), project...),
 		"user": mine, "user, local": mine, "project": project, "local": nil, ",": nil,
@@ -73,7 +74,7 @@ func TestSettingSourcesSkills(t *testing.T) {
 		for _, sk := range found {
 			names = append(names, sk.Name)
 		}
-		if b := h.srv.ext.skillsBelow(h.project, sources, found, nil, s.SkillFolders); b != nil {
+		if b := h.srv.ext.skillsBelow(h.project, sources, found, nil, parts); b != nil {
 			names = append(names, b.all[0].Name)
 		}
 		if slices.Contains(want, "repo-agent") {
