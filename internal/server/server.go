@@ -452,9 +452,6 @@ func (s *Server) DataDir() (string, error) {
 // stopWork stops the schedules and every running task, once.
 func (s *Server) stopWork() {
 	s.stopOnce.Do(func() {
-		if db, ok := s.Store.(interface{ StopWaiting() }); ok {
-			db.StopWaiting() // turns would wait for a database that is away
-		}
 		s.schedules.close() // no new turns from here on
 		s.turns.close()
 		// Workflow runs are paused (daemon_stopped) before their phase tasks

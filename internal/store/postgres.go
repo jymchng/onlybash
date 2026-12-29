@@ -234,10 +234,6 @@ func (p *Postgres) Ping(ctx context.Context) error {
 
 // Close releases the connection pool.
 func (p *Postgres) Close() error {
-	if p.recent != nil {
-		p.recent.leave()
-		p.recent.close()
-	}
 	for _, db := range p.pools() {
 		db.Close()
 	}
@@ -794,7 +790,7 @@ func (p *Postgres) ClaimedTask(ctx context.Context, id, owner string, ttl time.D
 	if err != nil {
 		return nil, errs.Errorf("lease task: %w", err)
 	}
-	p.recent.add(statement{q: leaseSQL + `(lease_expiry IS NULL OR lease_expiry <= now() OR lease_owner = $2)`, once: true, args: []driver.NamedValue{
+	p.recent.add(statement{leaseSQL + `(lease_expiry IS NULL OR lease_expiry <= now() OR lease_owner = $2)`, []driver.NamedValue{
 		{Ordinal: 1, Value: id}, {Ordinal: 2, Value: owner}, {Ordinal: 3, Value: ttl.Microseconds()}}})
 	var t core.Task
 	if err := json.Unmarshal(data, &t); err != nil {

@@ -49,7 +49,6 @@ func openPools(dsn string) (*Postgres, error) {
 		if err != nil {
 			return nil, err
 		}
-		c.Dialer(silentDialer{})
 		db := sql.OpenDB(connector{c, recent})
 		db.SetMaxOpenConns(n)
 		db.SetMaxIdleConns(n)
