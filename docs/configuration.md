@@ -1125,8 +1125,11 @@ fill the memory here. Over the limit OnlyBash stops reading and says so.
 | Sign-in (ChatGPT, MCP, account) | one answer | 1 MB, 64 KB for the account |
 | A hook over HTTP | its answer | 1 MB |
 
-A repository of a marketplace is fetched to a temporary folder first. That
-download has no limit in size, only one of two minutes.
+A repository of a marketplace or a plugin is fetched to a temporary folder
+first. That download ends at 512 MB on disk or two minutes, whichever comes
+first, and what came of it is deleted.
+A clone that another computer asks this one for (`spawn_session` with a git
+address) has ten minutes and no limit in size; one that fails is deleted too.
 
 `onlybash doctor` asks all hosts at once, for 10 seconds at most, and says of
 each whether it answers, its version and what to do. A host that is switched

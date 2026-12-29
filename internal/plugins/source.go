@@ -18,6 +18,7 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/netenv"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 // Source says where a plugin or marketplace comes from.
@@ -232,7 +233,7 @@ func (g git) command(ctx context.Context, args ...string) *exec.Cmd {
 	}
 	cmd := exec.CommandContext(ctx, "git", append(base, args...)...)
 	cmd.Dir = g.dir
-	cmd.WaitDelay = 2 * time.Second
+	sandbox.KillAll(cmd) // what git started would go on writing
 	// The caller's GIT_* could point git at another repository or widen the
 	// allowed transports; only its TLS and SSH choices are kept.
 	ssh := "ssh"
@@ -281,7 +282,8 @@ func (g git) run(ctx context.Context, args ...string) (string, error) {
 	return strings.TrimSpace(out.String()), nil
 }
 
-const gitTimeout = 2 * time.Minute
+// scratchPrefix begins the name of a download's folder.
+const scratchPrefix = "git-"
 
 // fetchGit downloads one commit into a scratch repository and writes its
 // files from the object store. Nothing is checked out.
@@ -297,7 +299,7 @@ func fetchGit(ctx context.Context, s Source, dst string, only []string) (string,
 	if s.SHA != "" && !shaRE.MatchString(s.SHA) {
 		return "", nil, errs.Errorf("invalid commit %q (want the full id)", Clean(s.SHA))
 	}
-	scratch, err := os.MkdirTemp(filepath.Dir(dst), "git-")
+	scratch, err := os.MkdirTemp(filepath.Dir(dst), scratchPrefix)
 	if err != nil {
 		return "", nil, err
 	}
@@ -357,7 +359,7 @@ func fetchGit(ctx context.Context, s Source, dst string, only []string) (string,
 
 // limitDir cancels a download that fills the disk.
 func limitDir(ctx context.Context, dir string, stop context.CancelCauseFunc) {
-	t := time.NewTicker(300 * time.Millisecond)
+	t := time.NewTicker(50 * time.Millisecond) // a quick line brings many MB in a moment
 	defer t.Stop()
 	for {
 		select {

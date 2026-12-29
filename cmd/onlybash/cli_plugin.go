@@ -14,6 +14,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"syscall"
 	"text/tabwriter"
 
 	"github.com/jymchng/onlybash/internal/config"
@@ -64,7 +65,7 @@ type pluginCLI struct {
 
 func runPlugin(args []string, stdout, stderr io.Writer) int {
 	wd, _ := os.Getwd()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 	c := pluginCLI{wd: wd, in: os.Stdin, interactive: isTerminal(os.Stdin) && isTerminal(os.Stdout), out: stdout, err: stderr}
 	c.secret = func(prompt string) (string, error) { return readSecret(prompt, stdout) }
