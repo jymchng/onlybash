@@ -50,6 +50,25 @@ func TestLongTranscriptIsDrawnAside(t *testing.T) {
 	}
 }
 
+// What is drawn for a view stops when the view closes.
+func TestClosedTranscriptIsNotDrawn(t *testing.T) {
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 30
+	entries := make([]map[string]any, 1000)
+	for i := range entries {
+		entries[i] = map[string]any{"role": "assistant", "content": fmt.Sprintf("answer %d", i)}
+	}
+	m.openTranscript()
+	lay := m.layEntries()
+	if n := len(lay(entries)); n != len(entries) {
+		t.Fatalf("open: %d were drawn", n)
+	}
+	m.closeTranscript()
+	if n := len(lay(entries)); n != 0 {
+		t.Errorf("closed: %d were drawn", n)
+	}
+}
+
 // laidIn runs the commands of cmd until one has drawn the entries.
 func laidIn(t *testing.T, cmd tea.Cmd) tea.Msg {
 	t.Helper()

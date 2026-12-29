@@ -34,6 +34,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/jymchng/onlybash/internal/termtest"
 )
 
 const memoryLimit = 1 << 30
@@ -198,6 +200,9 @@ type client struct {
 	tail []byte
 	sent int64     // bytes that came from it
 	last time.Time // when the last of them did
+
+	screen *termtest.Screen // what it shows, for see
+	see    func(at time.Time)
 }
 
 func (d *day) start(n int) *client {
@@ -238,7 +243,7 @@ func (d *day) start(n int) *client {
 	}
 	go func() { _ = cmd.Wait() }()
 	d.t.Cleanup(func() { person.Close() })
-	c := &client{d: d, n: n, pid: cmd.Process.Pid, tty: person}
+	c := &client{d: d, n: n, pid: cmd.Process.Pid, tty: person, screen: termtest.New(d.t, 120, 40)}
 	go func() {
 		buf := make([]byte, 64<<10)
 		for {
@@ -249,6 +254,12 @@ func (d *day) start(n int) *client {
 			c.mu.Lock()
 			c.tail = append(c.tail, buf[:k]...)
 			c.sent, c.last = c.sent+int64(k), time.Now()
+			if c.screen != nil {
+				_, _ = c.screen.Write(buf[:k])
+			}
+			if c.see != nil {
+				c.see(c.last)
+			}
 			if len(c.tail) > 256<<10 {
 				c.tail = append([]byte(nil), c.tail[len(c.tail)-128<<10:]...)
 			}

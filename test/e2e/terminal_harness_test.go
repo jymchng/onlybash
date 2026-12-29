@@ -91,6 +91,7 @@ type walk struct {
 	project string
 	env     []string
 	panes   int
+	gone    []string        // terminals that may be closed by now
 	known   map[string]bool // words no line may break in two
 }
 
