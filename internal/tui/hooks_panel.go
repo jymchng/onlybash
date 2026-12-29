@@ -123,13 +123,14 @@ func (m *model) hookActions(s *hooks.Source) []string {
 }
 
 // hookPageLines is the open page's text, wrapped so nothing is cut off, and
-// how many rows of it fit.
-func (m *model) hookPageLines() ([]string, int) {
+// how many rows of it fit, and its language.
+func (m *model) hookPageLines() ([]string, int, tongue) {
 	var out []string
-	for _, l := range hooks.Describe(*m.hooksPanel.page) {
+	text, in := inFull(hookPageChrome, func(say func(string) string) []string { return hooks.DescribeIn(*m.hooksPanel.page, say) })
+	for _, l := range text {
 		out = append(out, strings.Split(ansi.Hardwrap(l, max(20, m.width-6), true), "\n")...)
 	}
-	return out, max(3, m.height-14)
+	return out, max(3, m.height-14), in
 }
 
 func (m *model) handleHooksKey(msg tea.KeyMsg) tea.Cmd {
@@ -156,7 +157,7 @@ func (m *model) handleHooksKey(msg tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	acts := m.hookActions(p.page)
-	lines, rows := m.hookPageLines()
+	lines, rows, in := m.hookPageLines()
 	end := max(0, len(lines)-rows)
 	p.scroll = min(p.scroll, end)
 	switch key {
@@ -179,13 +180,13 @@ func (m *model) handleHooksKey(msg tea.KeyMsg) tea.Cmd {
 		if acts[p.action] == "Approve" {
 			if p.scroll < end { // nobody approves what they were not shown
 				p.scroll = min(end, p.scroll+rows)
-				p.err = "Read to the end first (pgdn), then approve."
+				p.err = in.say("Read to the end first (pgdn), then approve.")
 				return nil
 			}
 			decision = hooks.Approved
 		}
 		if err := hooks.Decide(*p.page, decision); err != nil {
-			p.err = "Not saved. " + m.errText(err, "")
+			p.err = i18n.T("Not saved. ") + m.errText(err, "")
 			return nil
 		}
 		p.page, p.loading = nil, true
@@ -205,28 +206,27 @@ func (m *model) renderHooksSheet(width int) string {
 	line := indentedLines(&b)
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
 	if p.page != nil {
-		// The hooks package describes the file in English. A question is never
-		// half in one language and half in another, so all of it is English.
-		line(st.bold.Render("Hooks in " + p.page.Label()))
+		lines, rows, in := m.hookPageLines()
+		line(st.bold.Render(in.sayf("Hooks in %s", p.page.Label())))
 		b.WriteString("\n")
-		lines, rows := m.hookPageLines()
 		from := min(p.scroll, max(0, len(lines)-rows))
 		to := min(len(lines), from+rows)
 		for _, l := range lines[from:to] {
 			line(l)
 		}
 		if len(lines) > rows {
-			line(st.dim.Render(fmt.Sprintf("lines %d-%d of %d · pgup/pgdn", from+1, to, len(lines))))
+			line(st.dim.Render(in.sayf("lines %d-%d of %d · pgup/pgdn", from+1, to, len(lines))))
 		}
 		b.WriteString("\n")
 		if m.opts.RemoteServer && p.page.ApprovalHash != "" {
-			line(st.yellow.Render("This is another machine's file: decide there, with onlybash hooks approve."))
+			line(st.yellow.Render(in.say("This is another machine's file: decide there, with onlybash hooks approve.")))
 		}
 		if p.err != "" {
 			b.WriteString(errorRows(st, p.err, width))
 		}
 		for i, a := range m.hookActions(p.page) {
 			mark := st.hit(hitEnter, i, i == p.action)
+			a = in.say(a)
 			if i == p.action {
 				line(mark + st.cyan.Render("❯ "+a))
 			} else {
@@ -234,7 +234,7 @@ func (m *model) renderHooksSheet(width int) string {
 			}
 		}
 		b.WriteString("\n")
-		line(st.dim.Render("↑/↓ to navigate · enter to select · esc to go back"))
+		line(st.dim.Render(in.say("↑/↓ to navigate · enter to select · esc to go back")))
 		return b.String()
 	}
 	line(st.bold.Render(i18n.T("Hooks")))

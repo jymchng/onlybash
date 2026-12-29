@@ -14,16 +14,26 @@ import (
 // Runs lists every command and address the plugin would use, one line each
 // and never shortened. Values are as written, so a ${VARIABLE} it would send
 // somewhere is visible.
-func (p *Plugin) Runs() []string {
+func (p *Plugin) Runs() []string { return p.runs(asIs) }
+
+// asIs says a sentence in English. The review in another language gets a
+// function that translates each sentence of the program, with its places for
+// what is from the plugin; it also gets texts written elsewhere, whole, and
+// may not know them.
+func asIs(text string) string { return text }
+
+func (p *Plugin) runs(say func(string) string) []string {
 	var out []string
 	for _, s := range p.Servers {
-		out = append(out, "MCP server "+Clean(s.Name)+": "+serverLine(s.Declared))
+		out = append(out, fmt.Sprintf(say("MCP server %s: %s"), Clean(s.Name), serverLine(s.Declared, say)))
 	}
-	out = append(out, p.languages...)
+	for _, l := range p.languages {
+		out = append(out, say(l))
+	}
 	for _, h := range p.Hooks {
-		out = append(out, hookLines(h.Hooks)...)
+		out = append(out, hookLines(h.Hooks, say)...)
 	}
-	return append(out, p.programLines()...)
+	return append(out, p.programLines(say)...)
 }
 
 func quoted(words ...string) string {
@@ -38,13 +48,13 @@ func quoted(words ...string) string {
 	return strings.Join(out, " ")
 }
 
-func serverLine(c mcp.ServerConfig) string {
+func serverLine(c mcp.ServerConfig, say func(string) string) string {
 	var b calls.Builder
 	extra, label := c.Env, "env"
 	if c.Transport() == mcp.TypeStdio {
-		b.WriteString("runs " + quoted(append([]string{c.Command}, c.Args...)...))
+		b.WriteString(fmt.Sprintf(say("runs %s"), quoted(append([]string{c.Command}, c.Args...)...)))
 	} else {
-		b.WriteString("connects to " + Clean(c.URL))
+		b.WriteString(fmt.Sprintf(say("connects to %s"), Clean(c.URL)))
 		extra, label = c.Headers, "headers"
 	}
 	if len(extra) > 0 {
@@ -55,10 +65,10 @@ func serverLine(c mcp.ServerConfig) string {
 		b.WriteString(")")
 	}
 	if c.Cwd != "" {
-		b.WriteString(" in " + quoted(c.Cwd))
+		b.WriteString(fmt.Sprintf(say(" in %s"), quoted(c.Cwd)))
 	}
 	if c.HeadersHelper != "" {
-		b.WriteString("; runs for its headers: " + Clean(c.HeadersHelper))
+		b.WriteString(fmt.Sprintf(say("; runs for its headers: %s"), Clean(c.HeadersHelper)))
 	}
 	return b.String()
 }
@@ -66,20 +76,20 @@ func serverLine(c mcp.ServerConfig) string {
 // hookLines shows each hook as the runner will read it: by exact key (a
 // "Command" beside "command" has no effect there), with everything that
 // decides when it runs and what a failure does.
-func hookLines(raw json.RawMessage) []string {
+func hookLines(raw json.RawMessage, say func(string) string) []string {
 	var events map[string]json.RawMessage
 	if json.Unmarshal(raw, &events) != nil {
-		return []string{"hooks (unreadable): " + Clean(string(raw))}
+		return []string{fmt.Sprintf(say("hooks (unreadable): %s"), Clean(string(raw)))}
 	}
 	var out []string
 	for _, ev := range sortedKeys(events) {
 		var groups []map[string]json.RawMessage
 		if json.Unmarshal(events[ev], &groups) != nil {
-			out = append(out, "hook on "+Clean(ev)+" (unreadable): "+Clean(string(events[ev])))
+			out = append(out, fmt.Sprintf(say("hook on %s (unreadable): %s"), Clean(ev), Clean(string(events[ev]))))
 			continue
 		}
 		for _, g := range groups {
-			on := "hook on " + Clean(ev)
+			on := Clean(ev)
 			var matcher string
 			if m := g["matcher"]; json.Unmarshal(m, &matcher) != nil && set(m) {
 				matcher = string(m)
@@ -89,18 +99,18 @@ func hookLines(raw json.RawMessage) []string {
 			}
 			var list []json.RawMessage
 			if json.Unmarshal(g["hooks"], &list) != nil {
-				out = append(out, on+" (unreadable): "+Clean(string(g["hooks"])))
+				out = append(out, fmt.Sprintf(say("hook on %s (unreadable): %s"), on, Clean(string(g["hooks"]))))
 				continue
 			}
 			for _, h := range list {
-				out = append(out, on+": "+hookLine(h))
+				out = append(out, fmt.Sprintf(say("hook on %s: %s"), on, hookLine(h, say)))
 			}
 		}
 	}
 	return out
 }
 
-func hookLine(raw json.RawMessage) string {
+func hookLine(raw json.RawMessage, say func(string) string) string {
 	whole := Clean(string(raw))
 	var f map[string]json.RawMessage
 	var kind, command string
@@ -109,7 +119,7 @@ func hookLine(raw json.RawMessage) string {
 		json.Unmarshal(f["command"], &command) != nil || command == "" || set(f["args"]) && json.Unmarshal(f["args"], &args) != nil {
 		return whole
 	}
-	line := "runs " + Clean(command)
+	line := fmt.Sprintf(say("runs %s"), Clean(command))
 	if len(args) > 0 {
 		line += " " + quoted(args...)
 	}
@@ -168,37 +178,39 @@ func fileNames(plugin string, files []string) string {
 
 const maxListed = 40
 
-func listed(items []string) string {
+func listed(items []string, say func(string) string) string {
 	if len(items) > maxListed {
-		return strings.Join(items[:maxListed], ", ") + fmt.Sprintf(" and %d more", len(items)-maxListed)
+		return strings.Join(items[:maxListed], ", ") + fmt.Sprintf(say(" and %d more"), len(items)-maxListed)
 	}
 	return strings.Join(items, ", ")
 }
 
 // Review is what a person reads before approving: what runs first, then
 // everything else the plugin adds.
-func Review(p *Plugin, t *Tree) []string {
+func Review(p *Plugin, t *Tree) []string { return review(p, t, asIs) }
+
+func review(p *Plugin, t *Tree, say func(string) string) []string {
 	var out []string
 	if p.Description != "" {
 		out = append(out, Clean(p.Description), "")
 	}
-	if runs := p.Runs(); len(runs) > 0 {
-		out = append(out, "It would run or connect to, with your rights:")
+	if runs := p.runs(say); len(runs) > 0 {
+		out = append(out, say("It would run or connect to, with your rights:"))
 		for _, r := range runs {
 			out = append(out, "  "+r)
 		}
 	} else {
-		out = append(out, "It starts nothing by itself: no MCP servers, hooks or monitors.")
+		out = append(out, say("It starts nothing by itself: no MCP servers, hooks or monitors."))
 	}
 	if len(p.Hooks) > 0 {
-		out = append(out, "  (hooks run by themselves at these points, outside any sandbox; approving the plugin approves them)")
+		out = append(out, say("  (hooks run by themselves at these points, outside any sandbox; approving the plugin approves them)"))
 	}
 	if len(p.Monitors) > 0 {
-		out = append(out, "  (monitors run by themselves until the conversation ends, outside any sandbox; the agent is told what they print)")
+		out = append(out, say("  (monitors run by themselves until the conversation ends, outside any sandbox; the agent is told what they print)"))
 	}
 	add := func(label, v string) {
 		if v != "" {
-			out = append(out, label+": "+v)
+			out = append(out, say(label)+": "+v)
 		}
 	}
 	out = append(out, "")
@@ -213,12 +225,12 @@ func Review(p *Plugin, t *Tree) []string {
 	}
 	add("Output styles", fileNames(p.Name, p.Styles))
 	add("Themes", fileNames(p.Name, p.Themes))
-	add("Workflows, which start agents", listed(p.Workflows))
+	add("Workflows, which start agents", listed(p.Workflows, say))
 	var asks []string
 	for _, o := range p.Options {
 		ask := o.Title
 		if o.Sensitive {
-			ask += " (kept secret)"
+			ask += say(" (kept secret)")
 		}
 		asks = append(asks, ask)
 	}
@@ -228,33 +240,41 @@ func Review(p *Plugin, t *Tree) []string {
 		needs = append(needs, strings.TrimSpace(Clean(strings.TrimSuffix(d.ID(""), "@")+" "+d.Version)))
 	}
 	add("Needs the plugins", strings.Join(needs, ", "))
-	add("Programs in the package", listed(programs(t)))
-	add("Not supported by OnlyBash", strings.Join(p.Unsupported, "; "))
+	add("Programs in the package", listed(programs(t), say))
+	unsupported := make([]string, len(p.Unsupported))
+	for i, s := range p.Unsupported {
+		unsupported[i] = say(s)
+	}
+	add("Not supported by OnlyBash", strings.Join(unsupported, "; "))
 	var skipped []string
 	for _, s := range t.Skipped {
-		skipped = append(skipped, Clean(s))
+		skipped = append(skipped, Clean(say(s)))
 	}
-	add("Left out", listed(skipped))
+	add("Left out", listed(skipped, say))
 	for _, s := range p.Problems {
-		out = append(out, "Problem: "+s)
+		out = append(out, fmt.Sprintf(say("Problem: %s"), say(s)))
 	}
 	var size int64
 	for _, f := range t.Files {
 		size += f.Size
 	}
-	out = append(out, fmt.Sprintf("%d files, %d KiB", len(t.Files), (size+1023)>>10))
+	out = append(out, fmt.Sprintf(say("%d files, %d KiB"), len(t.Files), (size+1023)>>10))
 	return out
 }
 
 // Changes compares an approved version with a new one: what runs first,
 // then the files.
 func Changes(oldP, newP *Plugin, oldT, newT *Tree) []string {
+	return changes(oldP, newP, oldT, newT, asIs)
+}
+
+func changes(oldP, newP *Plugin, oldT, newT *Tree, say func(string) string) []string {
 	var out []string
 	before, after := map[string]bool{}, map[string]bool{}
-	for _, r := range oldP.Runs() {
+	for _, r := range oldP.runs(say) {
 		before[r] = true
 	}
-	for _, r := range newP.Runs() {
+	for _, r := range newP.runs(say) {
 		after[r] = true
 	}
 	for _, r := range sortedKeys(before) {
@@ -268,9 +288,9 @@ func Changes(oldP, newP *Plugin, oldT, newT *Tree) []string {
 		}
 	}
 	if len(out) > 0 {
-		out = append([]string{"What it runs or connects to changed:"}, out...)
+		out = append([]string{say("What it runs or connects to changed:")}, out...)
 	} else {
-		out = append(out, "The commands it runs are the same.")
+		out = append(out, say("The commands it runs are the same."))
 	}
 	var code, prose []string
 	all := map[string]bool{}
@@ -303,9 +323,9 @@ func Changes(oldP, newP *Plugin, oldT, newT *Tree) []string {
 		if len(lines) == 0 {
 			return
 		}
-		out = append(out, title)
+		out = append(out, say(title))
 		if len(lines) > 200 {
-			lines = append(lines[:200:200], fmt.Sprintf("  … %d more", len(lines)-200))
+			lines = append(lines[:200:200], fmt.Sprintf(say("  … %d more"), len(lines)-200))
 		}
 		out = append(out, lines...)
 	}
