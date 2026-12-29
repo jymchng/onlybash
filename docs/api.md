@@ -1039,7 +1039,7 @@ the command `awsAuthRefresh` or `gcpAuthRefresh` prints, the request waits for a
 cloud. `attempt` 0 with `status` 429: the request has not been sent, because the provider limits the rate and
 others wait before it. When no answer began within the request timeout,
 `waited_ms` is that time. `retry_after_ms` is the wait the provider
-asked for (`Retry-After`, or for a 429 its rate-limit reset headers), 0 when it named
+asked for (`Retry-After`, or for a 429 its rate-limit reset headers or the words of the refusal), 0 when it named
 none, and `host` is the server that was asked, empty for a broken stream. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
 `ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that

@@ -930,7 +930,10 @@ to go on with (Claude Code's key). `--fallback-model model-b,model-c` does it
 for one session and goes before the setting.
 
 A request that fails is first sent again, after the wait the provider asks
-for (`Retry-After`) or a growing one. When the retries run out, this happens:
+for or a growing one. The wait comes from `Retry-After`, the reset of the limit that is
+used up, or the words of the refusal (`Please try again in 6m0s`, `retry after 26 seconds`).
+One request with more tokens than the rate allows in a minute (`Request too large for …
+Limit 30000, Requested 41000`) is not sent again: the conversation is summarised. When the retries run out, this happens:
 
 | The provider | OnlyBash |
 |---|---|
