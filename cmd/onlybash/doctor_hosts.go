@@ -28,13 +28,13 @@ func printHosts(ctx context.Context, stdout io.Writer) []string {
 	ctx, cancel := context.WithTimeout(ctx, hostsWait)
 	defer cancel()
 	found := make([]remote.Check, len(names))
-	took := make([]time.Duration, len(names))
+	took, late := make([]time.Duration, len(names)), make([]bool, len(names))
 	var all sync.WaitGroup
 	for i, name := range names {
 		all.Go(func() {
 			start := time.Now()
 			found[i] = reg.Check(ctx, name, true)
-			took[i] = time.Since(start)
+			took[i], late[i] = time.Since(start), ctx.Err() != nil
 		})
 	}
 	all.Wait()
@@ -47,7 +47,7 @@ func printHosts(ctx context.Context, stdout io.Writer) []string {
 			continue
 		}
 		why := termtext.Printable(chk.Reason)
-		if ctx.Err() != nil && took[i] >= hostsWait {
+		if late[i] {
 			why = fmt.Sprintf("no answer within %s", hostsWait)
 		}
 		fmt.Fprintf(stdout, "- %s: %s (%s)\n", name, chk.Status, why)
