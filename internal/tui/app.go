@@ -352,7 +352,6 @@ type model struct {
 	reminders       *reminderState // as last read, never changed
 	// histSearch is the open ctrl+r search (PRD-051).
 	histSearch *historySearch
-	typed      *typedHistory // typed_history.go
 	// vim is vim mode, nil while it is off (vim_prompt.go).
 	vim *vimPrompt
 	// mentionCache holds the last @ filter's file rows (PRD-050).

@@ -36,6 +36,7 @@ type provenance struct {
 	planMove *planMove
 
 	noted *noticeLog // what the line above the prompt said (restart_cmd.go)
+	typed *typedHistory
 }
 
 // Windows and some terminals send a paste as single keys. Keys closer together
