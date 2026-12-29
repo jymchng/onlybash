@@ -1047,7 +1047,9 @@ connection between commands (`ControlMaster`, sockets in `~/.onlybash/ssh`,
 1. Checks `onlybash version --json` there. Missing or too old: it fails
    with the command to run, or, with `install: true`, runs the installer
    pinned to this version (a development build cannot be pinned).
-2. Starts or finds your daemon there with `onlybash daemon ensure --json`.
+2. Starts or finds your daemon there with `onlybash daemon ensure --json`. One
+   that runs another version than the program there makes way as for any client:
+   at once when it is idle, else when its work is done.
 3. Reads that daemon's control key with `onlybash daemon key`, which prints
    only into a pipe. The key is kept in memory, never written here.
 4. Forwards the daemon's loopback port to a Unix socket here,
