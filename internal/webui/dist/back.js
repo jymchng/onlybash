@@ -87,7 +87,9 @@ export class Back {
       return;
     }
     if (this.gone) return;
-    const first = got.conversation === 'new_session', files = scope !== 'conversation';
+    // An answer about the files alone does not say that it is the first message.
+    if (got.conversation === 'new_session') p.first = true;
+    const first = Boolean(p?.first), files = scope !== 'conversation';
     if (first && scope !== 'files' && p.can_restore_files) { this.look(p, 'files'); return; }
     const none = files && !got.restored.length && !got.deleted.length;
     const nothing = (first && scope !== 'files') || (none && scope !== 'both');
