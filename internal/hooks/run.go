@@ -495,11 +495,18 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		}
 		return result{failed: fmt.Sprintf("the hook %q %s", h.name(), what)}
 	}
+	missed := func(what string) result { // there is no answer that counts
+		res := fail(what)
+		if j.src.Scope == config.ScopeManaged && res.decision != Block {
+			emit("hook.missed", map[string]any{"event": h.Event, "source": j.src.Label(), "name": termtext.Printable(h.name()), "why": termtext.Printable(what)})
+		}
+		return res
+	}
 	noAnswer := func(what string) result { // it did not run, or not to its end
 		if r.Alone && h.Event == PreToolUse {
 			return result{decision: Block, reason: fmt.Sprintf("the %s hook %q %s", h.Event, h.name(), what)}
 		}
-		return fail(what)
+		return missed(what)
 	}
 	// What went wrong with a session event's hook is said to the person: no
 	// tool call or prompt shows it.
@@ -529,7 +536,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		d := base()
 		d["outcome"], d["error"] = "invalid", h.Problem
 		emit("hook.finished", d)
-		return fail("is not valid (" + h.Problem + ")")
+		return missed("is not valid (" + h.Problem + ")")
 	}
 	if !r.stillPinned(j) {
 		r.mu.Lock()
@@ -539,7 +546,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		if first {
 			emit("hooks.withheld", map[string]any{"file": j.src.Label(), "count": 1, "reason": string(StatusChanged), "command": termtext.Printable(h.Line())})
 		}
-		return fail("was withheld because a script it runs changed since it was approved")
+		return missed("was withheld because a script it runs changed since it was approved")
 	}
 	if ctx.Err() != nil {
 		return result{decision: Block, reason: "the run was cancelled"}
@@ -707,7 +714,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		d["error"] = err.Error()
 		tell("printed JSON that cannot be used ("+err.Error()+")", nil)
 		finish("bad_output")
-		return fail("answered with JSON that cannot be used")
+		return missed("answered with JSON that cannot be used")
 	}
 	r.ranWell(j)
 	heard(ans)
