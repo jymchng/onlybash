@@ -33,7 +33,7 @@ func TestRetryCountdownLine(t *testing.T) {
 	for _, width := range []int{100, 60} {
 		m.width = width
 		m.retry = &retryWait{status: 429, attempt: 1, max: 10}
-		if got := stripANSI(m.liveView()); !strings.HasSuffix(got, "· attempt 2/10\n     Esc to stop, then /model for another model\n") {
+		if got := stripANSI(m.liveView()); !strings.HasSuffix(got, "· attempt 2/10\n     esc to stop, then /model for another model\n") {
 			t.Errorf("how to stop is not said at %d columns:\n%s", width, got)
 		}
 	}

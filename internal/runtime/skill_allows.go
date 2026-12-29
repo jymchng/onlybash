@@ -55,7 +55,7 @@ func (r *PermissionRules) Grant(dir string, rules []string) {
 // those that a hook made. What the person approved is not a hook's to allow.
 func (r *PermissionRules) allowsNow(detail string) []string {
 	rules := r.ownAllows()
-	if more := r.byHooks.list("allow"); len(more) > 0 && !touchesApprovals(detail) {
+	if more := r.byHooks.list("allow"); len(more) > 0 && !touchesApprovals(detail, "") {
 		rules = append(rules, more...)
 	}
 	r.mu.RLock()
@@ -72,7 +72,7 @@ func (r *PermissionRules) allowsNow(detail string) []string {
 // on a skill's word where the repository is a folder that only looks like one:
 // its config file, which may be anybody's, names programs that git runs.
 func skillMayAllow(dir, detail string) bool {
-	return !touchesApprovals(detail) &&
+	return !touchesApprovals(detail, dir) &&
 		(!strings.Contains(strings.ToLower(detail), "git") && !needsOwnRule(detail) || !looksBare(dir))
 }
 

@@ -301,7 +301,7 @@ func TestInterruptAsksWhatNext(t *testing.T) {
 	m := newModel(plainOpts())
 	m.running = true
 	m.interrupt()
-	if out := stripANSI(strings.Join(m.history, "")); !strings.Contains(out, "■ Interrupted, what should the Agent do?") {
+	if out := stripANSI(strings.Join(m.history, "")); !strings.Contains(out, "■ Interrupted · What should OnlyBash do instead?") {
 		t.Fatalf("interrupt marker:\n%s", out)
 	}
 }

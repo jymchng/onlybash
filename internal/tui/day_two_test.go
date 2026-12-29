@@ -33,7 +33,7 @@ func TestStoppedTurnReopened(t *testing.T) {
 		call("c2"),
 		{"role": "tool", "name": "bash", "tool_call_id": "c2", "content": `{"error":"command interrupted","exit_code":-1,"ok":false,"stderr":"","stdout":""}`},
 	}, 80)
-	const mark = "■ Interrupted, what should the Agent do?\n\n"
+	const mark = "■ Interrupted · What should OnlyBash do instead?\n\n"
 	at := 0
 	for _, want := range []string{"half", mark, "❯ two", "  ⎿  cc a.c\n     cc b.c\n", mark, "❯ three", "Error: command interrupted"} {
 		i := strings.Index(out[at:], want)

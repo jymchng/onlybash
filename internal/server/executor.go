@@ -670,6 +670,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Provider:       provider,
 		Executor:       executor,
 		Shells:         s.shells,
+		Unread:         func(m *runtime.UserMessage) { e.unread(session.ID, m) },
 		Crashes:        s.crashes,
 		PricingFor:     s.pricesOf(ctx, agent.Provider),
 		Spent:          spent,
@@ -1762,7 +1763,9 @@ func waitForAnswers(ctx context.Context, st store.Store, modes *runtime.Modes, i
 			if a.State != core.ApprovalPending {
 				continue // answered at the last moment
 			}
-			if err := st.DecideApproval(ctx, id, core.ApprovalExpired, "timeout", core.Now()); err != nil {
+			if err := st.DecideApproval(ctx, id, core.ApprovalExpired, "timeout", core.Now()); errors.Is(err, store.ErrConflict) {
+				continue // answered at the last moment
+			} else if err != nil {
 				return nil, err
 			}
 			return nil, runtime.ErrNoAnswer
