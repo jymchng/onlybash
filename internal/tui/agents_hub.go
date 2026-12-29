@@ -1232,6 +1232,9 @@ func (m *model) handleHubReply(msg tea.KeyMsg, flat []int) (tea.Cmd, bool) {
 // replyToSession sends text as the session's next turn without leaving the
 // hub.
 func (m *model) replyToSession(h hubSession, text string) tea.Cmd {
+	if text == "/stop" {
+		return m.stopFromHub(&h)
+	}
 	if h.Current {
 		// The operator's own session: the reply is the next turn here.
 		m.hubPreferences = m.overlay.hubPreferences

@@ -42,6 +42,9 @@ const journaledVersion = 2
 // journalFormat is the version of the journal itself.
 const journalFormat = 1
 
+// A new kind of record needs a new journalFormat: a line has only what changed
+// of it, which a version that does not know it cannot put together.
+
 // stateStep is called after each step of a save on the disk; a test looks
 // there what a kill would leave.
 var stateStep = func() {}
@@ -76,6 +79,7 @@ func (m *Memory) KeptJournal() string { return m.journal.kept }
 type journalHead struct {
 	Version int       `json:"version"`
 	Base    time.Time `json:"base"`
+	Fields  string    `json:"fields"` // as in the state file
 }
 
 // journalLine is what one save changed: the records that are new or other
@@ -150,7 +154,7 @@ func (m *Memory) addToJournal(c *stateChange, eventSeq map[string]int64, schedul
 	if len(c.gone) > 0 {
 		line["gone"] = c.gone
 	}
-	allSchedules, err := scheduleBytes(schedules)
+	allSchedules, err := m.scheduleBytes(schedules)
 	if err != nil {
 		return err
 	}
@@ -163,7 +167,7 @@ func (m *Memory) addToJournal(c *stateChange, eventSeq map[string]int64, schedul
 	}
 	b = append(b, '\n')
 	if j.size == 0 {
-		b = append(fmt.Appendf(nil, `{"version":%d,"base":%s}`+"\n", journalFormat, j.base), b...)
+		b = append(fmt.Appendf(nil, `{"version":%d,"base":%s,"fields":%q}`+"\n", journalFormat, j.base, m.unknown.mark()), b...)
 	}
 	j.left = j.base
 	if err := appendAt(journalPath(m.path), j.size, b); err != nil {
@@ -181,7 +185,7 @@ func (m *Memory) addToJournal(c *stateChange, eventSeq map[string]int64, schedul
 // startJournal is called when the state file was written whole, at savedAt, to
 // have a journal. It reports whether the next saves go there.
 func (m *Memory) startJournal(savedAt []byte, size int, eventSeq map[string]int64, schedules []*core.Schedule) bool {
-	all, err := scheduleBytes(schedules)
+	all, err := m.scheduleBytes(schedules)
 	if err != nil {
 		return false
 	}
@@ -245,13 +249,26 @@ func removeJournal(state string) error {
 	return errors.Join(err, os.Truncate(journalPath(state), 0))
 }
 
-func scheduleBytes(schedules []*core.Schedule) ([]byte, error) {
+func (m *Memory) scheduleBytes(schedules []*core.Schedule) ([]byte, error) {
 	schedules = slices.Clone(schedules)
 	sort.Slice(schedules, func(i, j int) bool { return schedules[i].ID < schedules[j].ID })
 	if len(schedules) == 0 {
 		return []byte("[]"), nil
 	}
-	return json.Marshal(schedules)
+	if m.unknown == nil {
+		return json.Marshal(schedules)
+	}
+	raws := make([]json.RawMessage, len(schedules))
+	for i, s := range schedules {
+		raw, err := json.Marshal(s)
+		if err == nil {
+			raws[i], err = m.unknown.into(encKey{'h', s.ID}, raw)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	return json.Marshal(raws)
 }
 
 // appendAt writes b behind the first size bytes of the file. When the disk does
@@ -327,6 +344,7 @@ func readJournal(path string) (foundJournal, error) {
 		if err := json.Unmarshal(b, &l); err != nil {
 			return foundJournal{}, errs.Errorf("line %d of %s: %w", len(found.lines)+2, path, err)
 		}
+		l.findUnknown(b, h.Fields)
 		found.lines = append(found.lines, l)
 	}
 	if len(found.lines) == 0 {
@@ -435,7 +453,8 @@ func FoldJournal(path string) (folded bool, kept string, err error) {
 		return false, kept, err
 	}
 	snap.SavedAt = stamp.stamped
-	data, err := json.Marshal(snap)
+	snap.unknown = snap.unknown.tidy()
+	data, err := snap.encode()
 	if err != nil {
 		return false, kept, err
 	}
@@ -458,6 +477,7 @@ func (s *memorySnapshot) replay(lines []journalLine) {
 		s.EventSeq = map[string]int64{}
 	}
 	for _, l := range lines {
+		s.replayUnknown(&l)
 		for id, n := range l.EventSeq {
 			s.EventSeq[id] = n
 		}

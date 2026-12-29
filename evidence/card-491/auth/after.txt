@@ -1,0 +1,15 @@
+$ onlybash auth status
+{
+  "loggedIn": true,
+  "authMethod": "none",
+  "provider": "standin",
+  "configDirectory": "/tmp/demo/home/.onlybash",
+  "providers": []
+}
+(exit code 0)
+
+$ onlybash auth status --text
+  PROVIDER  CREDENTIAL  SOURCE
+
+No credentials yet. Try: onlybash auth login codex   or   onlybash auth login anthropic
+(exit code 0)

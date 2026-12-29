@@ -38,7 +38,7 @@ const (
 var flagUses = map[string]flagUse{
 	"permissions": flagTask, "autoMode": flagTask, "sandbox": flagTask, "sandboxNetwork": flagTask,
 	"webTools": flagTask, "webSearch": flagTask, "projectWorkspace": flagTask, "subagentWorktrees": flagTask, "worktree": flagTask, "spawnSessions": flagTask,
-	"disableSkillShellExecution": flagTask, "disableWorkflows": flagTask, "workflowSizeGuideline": flagTask, "agentDefinitions": flagTask, "agentModels": flagTask,
+	"disableSkillShellExecution": flagTask, "disableWorkflows": flagTask, "enableWorkflows": flagTask, "alwaysThinkingEnabled": flagTask, "workflowSizeGuideline": flagTask, "agentDefinitions": flagTask, "agentModels": flagTask,
 	"notifySpawner": flagTask, "backgroundWake": flagTask, "backgroundWakeLimit": flagTask, "fileSnapshots": flagTask,
 	"autoCompact": flagTask, "autoCompactTokens": flagTask, "compactMethod": flagTask, "compactKeepTokens": flagTask,
 	"autoMemoryEnabled": flagTask, "autoMemoryDirectory": flagTask, "instructionIndex": flagTask,
@@ -54,7 +54,7 @@ var flagUses = map[string]flagUse{
 	"theme": flagClient, "statusLine": flagClient, "preferredNotifChannel": flagClient, "editorMode": flagClient, "askUserQuestionTimeout": flagClient,
 	"vimInsertModeRemaps": flagClient, "mcpServers": flagClient, "axScreenReader": flagClient, "prefersReducedMotion": flagClient,
 	"localModelDetection": flagClient, "companyAnnouncements": flagClient, "respectGitignore": flagClient, "copyFullResponse": flagClient, "copyOnSelect": flagClient, "fileSuggestion": flagClient,
-	"spinnerVerbs": flagClient, "spinnerTipsEnabled": flagClient, "spinnerTipsOverride": flagClient, "footerLinksRegexes": flagClient, "externalEditorContext": flagClient, "idleCompaction": flagClient, "showTurnDuration": flagClient,
+	"spinnerVerbs": flagClient, "spinnerTipsEnabled": flagClient, "spinnerTipsOverride": flagClient, "footerLinksRegexes": flagClient, "spellcheck": flagClient, "externalEditorContext": flagClient, "idleCompaction": flagClient, "showTurnDuration": flagClient,
 	"interfaceLanguage": flagClient, "timeFormat": flagClient, "timeZone": flagClient, "terminalProgressBarEnabled": flagClient, "terminalTitleFromRename": flagClient, "showNotificationPreviews": flagClient, "emojiCompletionEnabled": flagClient, "respondToBashCommands": flagClient, "showClearContextOnPlanAccept": flagClient,
 	"viewMode": flagClient, "verbose": flagClient, "autoScrollEnabled": flagClient, "maxProseWidth": flagClient,
 	"syntaxHighlightingDisabled": flagClient, "promptSuggestionEnabled": flagClient, "awaySummaryEnabled": flagClient, "autoContinueAtUsageLimit": flagClient,
@@ -65,12 +65,12 @@ var flagUses = map[string]flagUse{
 	"acceptRemoteSpawn": flagDaemon, "fabric": flagDaemon, "transport": flagDaemon, "natsUrl": flagDaemon, "dbUrl": flagDaemon,
 	"logLevel": flagDaemon, "logFormat": flagDaemon, "daemonIdleMinutes": flagDaemon, "daemonAutoUpgrade": flagDaemon,
 	"agentRetentionDays": flagDaemon, "cleanupPeriodDays": flagDaemon, "goalFlow": flagDaemon, "modelPricing": flagDaemon,
-	"apiKeyHelper": flagDaemon, "enabledPlugins": flagDaemon, "pluginConfigs": flagDaemon, "extraKnownMarketplaces": flagDaemon,
+	"apiKeyHelper": flagDaemon, "gcpAuthRefresh": flagDaemon, "awsAuthRefresh": flagDaemon, "awsCredentialExport": flagDaemon, "enabledPlugins": flagDaemon, "pluginConfigs": flagDaemon, "extraKnownMarketplaces": flagDaemon,
 	"allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "allowedHttpHookUrls": flagDaemon, "httpHookAllowedEnvVars": flagDaemon, "budgetExceededCommand": flagDaemon, "disableWebUI": flagDaemon,
 
-	"$comment": flagNote, "$schema": flagNote,
+	"$comment": flagNote, "$schema": flagNote, "autoUpdatesChannel": flagNote, "minimumVersion": flagNote, // of `onlybash update`
 	"deniedModels": flagNote, "requiredMinimumVersion": flagNote, "claudeMd": flagNote, "allowManagedMcpServersOnly": flagNote,
-	"allowManagedPermissionRulesOnly": flagNote, "strictKnownMarketplaces": flagNote, "blockedMarketplaces": flagNote, // managed settings only
+	"allowManagedPermissionRulesOnly": flagNote, "strictPluginOnlyCustomization": flagNote, "strictKnownMarketplaces": flagNote, "blockedMarketplaces": flagNote, // managed settings only
 }
 
 var ownFlag atomic.Pointer[Settings]
@@ -222,7 +222,7 @@ func (s *Settings) TaskFlag() (string, error) {
 			env := maps.Clone(s.Env)
 			maps.DeleteFunc(env, func(name, _ string) bool { return ownVariable(name) })
 			out[key] = env
-		case key == "sandbox" && s.Sandbox.implied:
+		case key == "sandbox" && s.Sandbox.implied && s.Sandbox.On():
 			out[key], wrong = s.Sandbox.asEnabled()
 		default:
 			out[key] = v.Interface()
@@ -280,7 +280,7 @@ func (s *SandboxSettings) looserThan(want *SandboxSettings) bool {
 		return false
 	}
 	off := func(p *bool) bool { return p != nil && !*p }
-	return want.Mode != "" && modeRank(want.Mode) < modeRank(s.Mode) ||
+	return (want.On() || !want.implied) && want.Mode != "" && modeRank(want.Mode) < modeRank(s.Mode) ||
 		want.Backend != "" && want.Backend != "auto" && want.Backend != s.Backend ||
 		s.ProtectGit == "all" && want.ProtectGit == "hooks" ||
 		off(s.AllowUnsandboxed) && want.AllowUnsandboxed != nil && *want.AllowUnsandboxed ||
@@ -317,6 +317,7 @@ func (s *SandboxSettings) tightened(f *SandboxSettings) *SandboxSettings {
 		}
 		out.Filesystem.DenyWrite = appendNew(slices.Clone(f.Filesystem.DenyWrite), s.Filesystem.DenyWrite...)
 		out.Filesystem.DenyRead = appendNew(slices.Clone(f.Filesystem.DenyRead), s.Filesystem.DenyRead...)
+		out.hides(f, s)
 		out.opens(f, s)
 		out.Network.AllowedDomains = appendNew(slices.Clone(f.Network.AllowedDomains), s.Network.AllowedDomains...)
 		out.Network.DeniedDomains = appendNew(slices.Clone(f.Network.DeniedDomains), s.Network.DeniedDomains...)
@@ -342,6 +343,7 @@ func (s *SandboxSettings) tightened(f *SandboxSettings) *SandboxSettings {
 	out.Filesystem.DenyWrite = appendNew(slices.Clone(s.Filesystem.DenyWrite), f.Filesystem.DenyWrite...)
 	out.Filesystem.DenyRead = appendNew(slices.Clone(s.Filesystem.DenyRead), f.Filesystem.DenyRead...)
 	out.Network.DeniedDomains = appendNew(slices.Clone(s.Network.DeniedDomains), f.Network.DeniedDomains...)
+	out.hides(s, f)
 	if f.Credentials.Preset == presetStandard {
 		out.Credentials.Preset = presetStandard
 	}

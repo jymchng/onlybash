@@ -12,7 +12,6 @@ import (
 var notLinked = map[string]string{
 	"net/http/pprof":                       "chi's middleware package links it: write the few lines you need",
 	"expvar":                               "chi's middleware package links it: write the few lines you need",
-	"archive/zip":                          "it links compress/flate's writer; only internal/update on Windows reads zip",
 	"github.com/nats-io/nats.go/jetstream": "nats.go has its own JetStream calls, which are linked anyway",
 	"html/template":                        "build the text with fmt or strings",
 }

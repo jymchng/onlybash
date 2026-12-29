@@ -1,0 +1,27 @@
+$ onlybash --plugin-dir hello.zip -p --output-format stream-json --verbose hello
+  init: plugins ['hello'] commands ['hello:hi']
+  assistant, parent None: {"text": "Hello from the stand-in.", "type": "text"}
+  result: Hello from the stand-in.
+(exit code 0)
+
+$ onlybash --plugin-dir p -p --output-format stream-json --verbose hello
+  init: plugins ['bye', 'hello'] commands ['bye:end', 'hello:hi']
+  assistant, parent None: {"text": "Hello from the stand-in.", "type": "text"}
+  result: Hello from the stand-in.
+(exit code 0)
+
+$ onlybash --dangerously-skip-permissions -p --output-format stream-json --verbose call: task {"agent_id":"look","input":"run: echo found it"}
+  init: plugins [] commands []
+  assistant, parent None: {"input": {"agent_id": "look", "input": "run: echo found it"}, "name": "task", "type": "tool_use"}
+  user, parent None: {"content": "Backgrounded agent (\u2193 to manage \u00b7 ctrl+o to view)", "type": "tool_result"}
+  assistant, parent None: {"text": "Done.", "type": "text"}
+  user, parent c1_0: {"text": "run: echo found it", "type": "text"}
+  assistant, parent c1_0: {"input": {"command": "echo found it"}, "name": "bash", "type": "tool_use"}
+  user, parent c1_0: {"content": "found it", "type": "tool_result"}
+  assistant, parent None: {"text": "Done.", "type": "text"}
+  result: Done.
+(exit code 0)
+
+$ onlybash --plugin-dir notes.txt -p hello
+onlybash: invalid value "notes.txt" for --plugin-dir: /tmp/demo/proj/notes.txt is neither a folder nor a .zip archive
+(exit code 2)

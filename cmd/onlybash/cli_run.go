@@ -87,6 +87,10 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 				fmt.Fprint(stdout, text)
 			}
 		case "model.retry":
+			if line := tui.SignIn(ev.Data); line != "" {
+				fmt.Fprintf(stderr, "↻ signing in again: %s\n", line)
+				break
+			}
 			// PRD-045: say why the run is waiting.
 			reason, _ := ev.Data["reason"].(string)
 			delay, _ := ev.Data["delay_ms"].(float64)
@@ -120,6 +124,9 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 			say(stderr, "⚠ %s\n", tui.BudgetWarning(ev.Data))
 		case "storage.failed":
 			say(stderr, "⚠ %s\n", tui.StorageFailed(ev))
+		case "permission.unsaved":
+			said, _ := ev.Data["message"].(string)
+			say(stderr, "⚠ %s\n", said)
 		case "task.failed":
 			failed = true
 			if part, _ := ev.Data["partial_output"].(string); part != "" && !newStyle(stdout).enabled && !cf.json {

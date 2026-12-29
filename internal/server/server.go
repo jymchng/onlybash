@@ -47,8 +47,10 @@ type Server struct {
 	providers  *providerSet
 	lastSeen   atomic.Int64 // unix nanos of the latest request
 	httpServer *http.Server
-	stopOnce   sync.Once // stopWork
-	leaving    *leaving  // workflows of conversations nobody has open
+	// Socket, when set, is served beside the port (see socketOrigin).
+	Socket   net.Listener
+	stopOnce sync.Once // stopWork
+	leaving  *leaving  // workflows of conversations nobody has open
 	// budgetCommands are the runs of budgetExceededCommand.
 	budgetCommands commandRuns
 	closers        []func() error
@@ -56,9 +58,11 @@ type Server struct {
 	ext            *extensions
 	shells         *runtime.Shells
 	teamTasks      *teamtask.Lists
+	cut            []*core.Task // that the last daemon did not live to end
 	teams          *teams
 	ctl            *controlSockets // per-session control sockets (Options.ControlSockets)
 	modes          *runtime.Modes
+	modeNotes      modeNotes
 	remote         *remoteHub        // remote hosts and mirrors (PRDs 011, 012)
 	inbox          *inbox            // fabric inbox consumers (PRD-014)
 	workflows      *workflow.Driver  // workflow runs (PRD-018); nil when off
@@ -163,7 +167,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 			// updates and idle exits (see store.OpenMemoryFile), and each
 			// session's events in its own log under ~/.onlybash/sessions
 			// (PRD-029, like Claude Code's per-session transcripts).
-			mem, err := store.OpenMemoryFileWithSessionLogs(opts.StatePath, filepath.Join(cfg.DataDir, "sessions"), store.DefaultDeltaBytes)
+			mem, err := s.openState(ctx, opts.StatePath)
 			if mem == nil {
 				return nil, errs.Errorf("session state: %w", err)
 			}
@@ -185,6 +189,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 			s.closers = append(s.closers, st.Close)
 		}
 	}
+	s.finishDeletions(ctx, st)
 	s.Store = st
 	s.ledger = newLedger(st)
 	s.closers = append(s.closers, func() error { s.ledger.flush(); return nil })
@@ -250,6 +255,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	s.teamTasks, s.teams = newTeamTasks(), newTeams()
 	apiSrv.SetTeamTasks(s)
 	s.modes = s.newModes()
+	s.closers = append(s.closers, s.modes.Close)
 	apiSrv.SetModes(s.modes)
 	s.turns = newTurnGates(s, opts.clock)
 	apiSrv.SetTurnGate(s.turns)
@@ -267,6 +273,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	s.executor, s.ext.exec = exec, exec
 	if autosaved {
 		exec.keepCut(ctx, cut)
+		s.cut = cut
 		exec.parts = &answerParts{}
 	}
 	// Wire the executor's change notifications into the API hub so
@@ -275,6 +282,8 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetTaskExecutor(exec.Run)
 	apiSrv.SetTaskCanceller(exec.Cancel)
 	apiSrv.Interrupted = exec.Interrupted
+	apiSrv.StopUnstored = exec.stopUnstored
+	s.closers = append(s.closers, func() error { exec.stopsEnd(); return nil })
 	apiSrv.SetModelSwitchHooks(exec)
 	apiSrv.TaskActive = exec.active
 	apiSrv.FlushSpending, apiSrv.ProjectKey = s.ledger.flush, s.spendingProject
@@ -335,6 +344,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	s.schedules.start()
 	h := s.Handler()
 	s.httpServer = &http.Server{
+		ConnContext: rememberOrigin,
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			s.touch()
 			h.ServeHTTP(w, r)
@@ -344,6 +354,9 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	}
 	errCh := make(chan error, 1)
 	go func() { errCh <- s.httpServer.Serve(ln) }()
+	if s.Socket != nil {
+		go func() { _ = s.httpServer.Serve(s.Socket) }()
+	}
 
 	select {
 	case <-ctx.Done():

@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -96,7 +97,7 @@ func TestUpdateThatFails(t *testing.T) {
 			if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			rel, err := Latest(context.Background())
+			rel, err := latest(context.Background())
 			if err == nil {
 				err = Install(context.Background(), rel, exe)
 			}
@@ -126,7 +127,7 @@ func TestUpdateWithoutTheRightToWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer os.Chmod(dir, 0o755)
-	rel, err := Latest(context.Background())
+	rel, err := latest(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,5 +175,16 @@ func TestInstallScriptThatCannotUnpack(t *testing.T) {
 	}
 	if out, now := run(""); !strings.Contains(now, "the new program") {
 		t.Errorf("said %s; program %q", out, now)
+	}
+	// Card #501: a link stays a link, and what it leads to is the new program.
+	write("home/onlybash", "old")
+	to := filepath.Join(dir, "to/onlybash")
+	if err := errors.Join(os.Remove(to), os.Symlink("../home/onlybash", to)); err != nil {
+		t.Fatal(err)
+	}
+	out, _ := run("")
+	real, _ := os.ReadFile(filepath.Join(dir, "home/onlybash"))
+	if fi, err := os.Lstat(to); err != nil || fi.Mode()&os.ModeSymlink == 0 || !strings.Contains(string(real), "the new program") {
+		t.Errorf("a link: said %s; %v, it leads to %q", out, fi, real)
 	}
 }

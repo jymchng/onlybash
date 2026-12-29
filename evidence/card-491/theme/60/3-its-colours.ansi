@@ -1,0 +1,40 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.8.107-2568-g3554e3e2[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/tmp/demo/…
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  Theme custom:night
+
+    base                   ‹ dark ›            [38;5;245mthe colour…[39m
+  [38;5;37m❯ claude[39m                 –                   [38;5;245mthe accent…[39m
+    inverseText            –                   [38;5;245mtext on th…[39m
+    inactive               –                   [38;5;245mhints, tim…[39m
+    suggestion             –                   [38;5;245mwhat is ma…[39m
+    permission             –                   [38;5;245mgoals and …[39m
+    success                –                   [38;5;245mwhat went …[39m
+    error                  –                   [38;5;245merrors, re…[39m
+    warning                –                   [38;5;245mwarnings, …[39m
+    userMessageBackground  –                   [38;5;245mbehind you…[39m
+    promptBorder           –                   [38;5;245mthe lines …[39m
+    planMode               –                   [38;5;245mplan mode …[39m
+    autoAccept             –                   [38;5;245maccept edi…[39m
+    bashBorder             –                   [38;5;245mthe lines …[39m
+    diffAdded              –                   [38;5;245mbehind add…[39m
+    diffRemoved            –                   [38;5;245mbehind rem…[39m
+
+  [38;5;205m❯ your prompt[39m  [38;5;75ma question[39m  [38;5;37ma path[39m  [38;5;245ma hint[39m
+  [38;5;42m✓ done[39m  [38;5;203m✗ failed[39m  [38;5;214m⚠ careful[39m
+  [38;5;42m+ added line[39m  [38;5;203m- removed line[39m
+
+  [38;5;245menter to set the colour · backspace to remove it · ↑/↓ …[39m
+

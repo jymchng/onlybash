@@ -23,7 +23,7 @@ var _ Provider = (*Anthropic)(nil)
 // NewAnthropic builds an Anthropic Messages provider. APIKey is required
 // unless KeyOptional is set, and BaseURL defaults to https://api.anthropic.com.
 func NewAnthropic(cfg ProviderConfig) (*Anthropic, error) {
-	if strings.TrimSpace(cfg.APIKey) == "" && !cfg.KeyOptional {
+	if strings.TrimSpace(cfg.APIKey) == "" && !cfg.KeyOptional && cfg.Cloud == nil {
 		return nil, errs.Errorf("anthropic: api key is required")
 	}
 	// No built-in model: it comes from settings, /model or the provider's
@@ -216,6 +216,9 @@ func (a *Anthropic) completeStream(ctx context.Context, req Request, h StreamHan
 // send posts one Messages API request, retrying connection failures and
 // retryable statuses, and reads its response.
 func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []byte, st *streamState) (*Response, error) {
+	if a.cfg.Cloud != nil {
+		return a.sendCloud(ctx, modelName, payload, st)
+	}
 	client := streamClientOr(a.cfg.HTTPClient)
 	resp, gaveUp, err := doWithRetry(ctx, client, func() (*http.Request, error) {
 		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))

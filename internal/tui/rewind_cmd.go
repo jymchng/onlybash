@@ -144,7 +144,7 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 			msg.target.task = info.Prompts[n-1].TaskID
 			changed := false
 			for _, p := range info.Prompts[n-1:] {
-				changed = changed || p.Files > 0
+				changed = changed || p.Files > 0 || p.Unfinished
 			}
 			if changed && info.Prompts[n-1].CanRestoreFiles {
 				msg.note = fmt.Sprintf("Rewound the conversation to before this prompt; it is back in the input. Files changed since then are as the agent left them: /rewind %d both puts them back too.", n)

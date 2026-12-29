@@ -1,0 +1,22 @@
+$ onlybash --plugin-dir hello.zip -p --output-format stream-json --verbose hello
+onlybash: invalid value "hello.zip" for --plugin-dir: hello.zip is not a folder
+(exit code 2)
+
+$ onlybash --plugin-dir p -p --output-format stream-json --verbose hello
+  init: plugins ['p'] commands []
+  assistant, parent None: {"text": "Hello from the stand-in.", "type": "text"}
+  result: Hello from the stand-in.
+(exit code 0)
+
+$ onlybash --dangerously-skip-permissions -p --output-format stream-json --verbose call: task {"agent_id":"look","input":"run: echo found it"}
+  init: plugins [] commands []
+  assistant, parent None: {"input": {"agent_id": "look", "input": "run: echo found it"}, "name": "task", "type": "tool_use"}
+  user, parent None: {"content": "Backgrounded agent (\u2193 to manage \u00b7 ctrl+o to view)", "type": "tool_result"}
+  assistant, parent None: {"text": "Done.", "type": "text"}
+  assistant, parent None: {"text": "Done.", "type": "text"}
+  result: Done.
+(exit code 0)
+
+$ onlybash --plugin-dir notes.txt -p hello
+onlybash: invalid value "notes.txt" for --plugin-dir: notes.txt is not a folder
+(exit code 2)

@@ -1,0 +1,34 @@
+
+  Do you trust this folder?
+
+  /tmp/ob-demo/home
+
+  It is a git repository you have not trusted yet. OnlyBash works with its files and runs git
+  there, and a repository's own git configuration can start programs.
+
+  It has no settings files.
+
+  ❯ No, exit
+    Yes, I trust this folder for this session
+
+  ↑/↓ to choose · enter to confirm · esc to leave
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

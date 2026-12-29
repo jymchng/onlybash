@@ -397,6 +397,12 @@ func (l *Local) buildEnv(reqEnv map[string]string) []string {
 			out = append(out, name+"="+value)
 		}
 	}
+	if hidden := l.policy.HiddenEnv; len(hidden) > 0 {
+		out = slices.DeleteFunc(out, func(kv string) bool {
+			name, _, _ := strings.Cut(kv, "=")
+			return slices.ContainsFunc(hidden, func(h string) bool { return envKey(h) == envKey(name) })
+		})
+	}
 	return out
 }
 

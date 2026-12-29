@@ -351,7 +351,7 @@ func (e *EngineImpl) permitCall(ctx context.Context, cfg *Config, call model.Too
 // asksItself are the tools whose calls go through permit.
 func asksItself(tool string) bool {
 	switch tool {
-	case "bash", "read", "write", "edit", viewImageName, "web_fetch", "web_search", "auto_memory", workflowToolName:
+	case "bash", "read", "write", "edit", viewImageName, "web_fetch", "web_search", "auto_memory", workflowToolName, spawnToolName:
 		return true
 	}
 	return false

@@ -1,0 +1,85 @@
+backgrounded · ses_my7zzhhp4e15d5581567c9c1 · bga
+  onlybash attach ses_my7zzhhp4e15d5581567c9c1    open in this terminal
+  onlybash agents             list sessions
+schedule at 2026-12-29 00:59, now 00:58:37
+folder:   /data/workspace/wt/tmp-501/w/after/repo (a new session each run)
+mode:     your settings' default; what needs your approval is refused
+limits:   none per run
+next:     Tue 2026-12-29 00:59
+prompt:   drip 2 scheduled
+
+It runs while OnlyBash's daemon runs. After a reboot or `onlybash stop`, nothing runs until OnlyBash
+ is next used.
+
+Save this schedule? (y/n) y
+✓ sch_my7zzlq31c6e7740e2465a58 saved; first run Tue 2026-12-29 00:59
+
+== 00:58:43 update
+✓ updated 0.8.901 → v0.8.902 (/data/workspace/wt/tmp-501/w/after/home/.local/bin/onlybash)
+The daemon stays on 0.8.901 while 3 tasks and 2 background shells run, and switches to v0.8.902 afterwards. `onlybash restart` switches now and stops them.
+== 00:59:13 daemon 0.8.901 pid 1501620; files: 
+   COMPLETED tool: workflow {"script":"export const m 
+   COMPLETED drip 2 scheduled 
+   COMPLETED typed after the update 
+   RUNNING bga 
+   COMPLETED tool: bash {"command":"sleep 70; echo sh 
+   RUNNING tool: bash {"command":"sleep 45; echo tu 
+   WAITING_FOR_APPROVAL tool: bash {"command":"echo asked >> ask 
+== 00:59:35 daemon 0.8.901 pid 1501620; files: turn.txt 
+   COMPLETED tool: workflow {"script":"export const m 
+   COMPLETED drip 2 scheduled 
+   COMPLETED typed after the update 
+   COMPLETED bga 
+   COMPLETED tool: bash {"command":"sleep 70; echo sh 
+   COMPLETED tool: bash {"command":"sleep 45; echo tu 
+   WAITING_FOR_APPROVAL tool: bash {"command":"echo asked >> ask 
+== 00:59:57 daemon 0.8.901 pid 1501620; files: shell.txt turn.txt 
+   COMPLETED tool: bash {"command":"sleep 70; echo sh 
+   COMPLETED tool: workflow {"script":"export const m 
+   COMPLETED drip 2 scheduled 
+   COMPLETED typed after the update 
+   COMPLETED bga 
+   COMPLETED tool: bash {"command":"sleep 45; echo tu 
+   WAITING_FOR_APPROVAL tool: bash {"command":"echo asked >> ask 
+== 01:00:19 daemon 0.8.901 pid 1501620; files: shell.txt turn.txt 
+   COMPLETED tool: bash {"command":"sleep 70; echo sh 
+   COMPLETED tool: workflow {"script":"export const m 
+   COMPLETED drip 2 scheduled 
+   COMPLETED typed after the update 
+   COMPLETED bga 
+   COMPLETED tool: bash {"command":"sleep 45; echo tu 
+   WAITING_FOR_APPROVAL tool: bash {"command":"echo asked >> ask 
+== 01:00:40 daemon 0.8.901 pid 1501620; files: shell.txt turn.txt 
+   COMPLETED tool: bash {"command":"sleep 70; echo sh 
+   COMPLETED tool: workflow {"script":"export const m 
+   COMPLETED drip 2 scheduled 
+   COMPLETED typed after the update 
+   COMPLETED bga 
+   COMPLETED tool: bash {"command":"sleep 45; echo tu 
+   WAITING_FOR_APPROVAL tool: bash {"command":"echo asked >> ask 
+== 01:01:03 daemon 0.8.901 pid 1501620; files: shell.txt turn.txt 
+   COMPLETED tool: bash {"command":"sleep 70; echo sh 
+   COMPLETED tool: workflow {"script":"export const m 
+   COMPLETED drip 2 scheduled 
+   COMPLETED typed after the update 
+   COMPLETED bga 
+   COMPLETED tool: bash {"command":"sleep 45; echo tu 
+   WAITING_FOR_APPROVAL tool: bash {"command":"echo asked >> ask 
+== 01:01:25 daemon 0.8.902 pid 1514488; files: asked.txt shell.txt turn.txt 
+   COMPLETED tool: bash {"command":"sleep 70; echo sh 
+   COMPLETED tool: workflow {"script":"export const m 
+   COMPLETED drip 2 scheduled 
+   COMPLETED typed after the update 
+   COMPLETED bga 
+   COMPLETED tool: bash {"command":"sleep 45; echo tu 
+   COMPLETED tool: bash {"command":"echo asked >> ask 
+== 01:01:47 daemon 0.8.902 pid 1514488; files: asked.txt shell.txt turn.txt 
+   COMPLETED tool: bash {"command":"sleep 70; echo sh 
+   COMPLETED tool: workflow {"script":"export const m 
+   COMPLETED drip 2 scheduled 
+   COMPLETED typed after the update 
+   COMPLETED bga 
+   COMPLETED tool: bash {"command":"sleep 45; echo tu 
+   COMPLETED tool: bash {"command":"echo asked >> ask 
+ID                            NAME              WHEN                      NEXT  LAST RUN   STATUS
+sch_my7zzlq31c6e7740e2465a58  drip 2 scheduled  once at 2026-12-29 00:59  -     completed  ended: ran once

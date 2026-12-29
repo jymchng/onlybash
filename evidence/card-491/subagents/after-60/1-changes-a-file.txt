@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-2658-gdb7b1a12
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo/…
+
+❯ call: task {"agent_id":"look","input":"run: make tidy"}
+
+● Agent(look)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+Thought for 0s, ran 1 agent
+
+● Done.
+
+✻ Brewed for 0s · 240 tokens
+
+● Agent "run: make tidy" finished · 0s
+
+Thought for 0s
+
+● Done.
+
+✻ Pondered for 0s · 120 tokens
+
+
+
+
+
+
+
+
+  Blocked by auto mode in the subagent look
+    make tidy
+  Allowed, it runs in /tmp/demo/proj
+  ctrl+x o to allow it once
+  ctrl+x y to always allow it in this session
+  ctrl+x d to dismiss
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents
+

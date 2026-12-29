@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"sort"
 	"strings"
-
-	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // openAIChunk is one chat-completions stream chunk.
@@ -17,8 +15,11 @@ type openAIChunk struct {
 	Choices []struct {
 		Index int `json:"index"`
 		Delta struct {
-			Content          string          `json:"content"`
+			Content          chatContent     `json:"content"`
+			Refusal          string          `json:"refusal"`
 			ReasoningContent json.RawMessage `json:"reasoning_content"`
+			Reasoning        json.RawMessage `json:"reasoning"`
+			ReasoningDetails json.RawMessage `json:"reasoning_details"`
 			ToolCalls        []struct {
 				Index    int    `json:"index"`
 				ID       string `json:"id"`
@@ -26,16 +27,14 @@ type openAIChunk struct {
 					Name      string `json:"name"`
 					Arguments string `json:"arguments"`
 				} `json:"function"`
+				Extra json.RawMessage `json:"extra_content"`
 			} `json:"tool_calls"`
 		} `json:"delta"`
-		FinishReason string `json:"finish_reason"`
+		FinishReason string       `json:"finish_reason"`
+		Error        *openAIError `json:"error"`
 	} `json:"choices"`
 	Usage *openAIUsage `json:"usage"`
-	Error *struct {
-		Message string `json:"message"`
-		Type    string `json:"type"`
-		Code    any    `json:"code"`
-	} `json:"error"`
+	Error *openAIError `json:"error"`
 }
 
 // readOpenAIStream folds a chat-completions SSE stream into the response the
@@ -46,13 +45,17 @@ func readOpenAIStream(ctx context.Context, resp *http.Response, st *streamState)
 	defer quiet.stop()
 
 	type call struct {
+		index    int
 		id, name string
 		args     strings.Builder
+		extra    json.RawMessage
 	}
 	var (
-		text   strings.Builder
-		reason strings.Builder // this attempt's; a restarted stream has its own
-		calls  = map[int]*call{}
+		text   chatContent
+		no     strings.Builder   // a refusal
+		reason strings.Builder   // this attempt's; a restarted stream has its own
+		calls  = map[int]*call{} // the last with each number
+		all    []*call
 		finish string
 		done   bool
 		out    = &openAIResponse{}
@@ -85,11 +88,7 @@ func readOpenAIStream(ctx context.Context, resp *http.Response, st *streamState)
 			continue
 		}
 		if ch.Error != nil {
-			msg := ch.Error.Message
-			if passingError(msg, ch.Error.Code, ch.Error.Type) {
-				return nil, errs.Errorf("openai: %s: %w", truncateStr(msg, 400), errDown)
-			}
-			return nil, errs.Errorf("openai: %s: %w", truncateStr(msg, 400), ErrInvalidRequest)
+			return nil, ch.Error.inAnswer(st.sentTo())
 		}
 		if ch.Model != "" {
 			out.Model = ch.Model
@@ -101,21 +100,33 @@ func readOpenAIStream(ctx context.Context, resp *http.Response, st *streamState)
 			if c.Index != 0 {
 				continue
 			}
-			if c.Delta.Content != "" {
-				text.WriteString(c.Delta.Content)
-				st.text(c.Delta.Content)
+			if c.Error != nil {
+				return nil, c.Error.inAnswer(st.sentTo())
 			}
-			if st.keepReasoning && len(c.Delta.ReasoningContent) > 0 {
-				var s string
-				if json.Unmarshal(c.Delta.ReasoningContent, &s) == nil {
-					reason.WriteString(s)
-				}
+			if broke(c.FinishReason) {
+				return nil, brokenOff(nil)
+			}
+			if len(c.Delta.Content) > 0 {
+				text.add(c.Delta.Content)
+				st.text(c.Delta.Content.of(false))
+			}
+			if c.Delta.Refusal != "" {
+				no.WriteString(c.Delta.Refusal)
+				st.text(c.Delta.Refusal)
+			}
+			if st.keepReasoning {
+				reason.WriteString(firstText(c.Delta.ReasoningContent, c.Delta.Reasoning))
+				out.details.add(c.Delta.ReasoningDetails)
 			}
 			for _, tc := range c.Delta.ToolCalls {
 				cl := calls[tc.Index]
-				if cl == nil {
-					cl = &call{}
+				if cl == nil || tc.ID != "" && cl.id != "" && tc.ID != cl.id && tc.Function.Name != "" { // Gemini gives calls at once one number
+					cl = &call{index: tc.Index}
 					calls[tc.Index] = cl
+					all = append(all, cl)
+				}
+				if len(tc.Extra) > 0 {
+					cl.extra = tc.Extra
 				}
 				if tc.ID != "" {
 					cl.id = tc.ID
@@ -141,19 +152,22 @@ func readOpenAIStream(ctx context.Context, resp *http.Response, st *streamState)
 	out.Choices = make([]openAIChoice, 1)
 	choice := &out.Choices[0]
 	choice.Message.Role = RoleAssistant
-	choice.Message.Content = text.String()
+	choice.Message.Content, choice.Message.Refusal = text, no.String()
 	choice.FinishReason = finish
-	idx := make([]int, 0, len(calls))
-	for i := range calls {
-		idx = append(idx, i)
-	}
-	sort.Ints(idx)
-	for _, i := range idx {
-		cl := calls[i]
+	sort.SliceStable(all, func(i, j int) bool { return all[i].index < all[j].index })
+	for _, cl := range all {
 		var tc openAIToolCall
-		tc.ID, tc.Type = cl.id, "function"
+		tc.ID, tc.Type, tc.Extra = cl.id, "function", cl.extra
 		tc.Function.Name, tc.Function.Arguments = cl.name, cl.args.String()
 		choice.Message.ToolCalls = append(choice.Message.ToolCalls, tc)
 	}
 	return out, nil
+}
+
+// sentTo is where the request went.
+func (s *streamState) sentTo() (ProviderConfig, string) {
+	if s == nil || s.cfg == nil {
+		return ProviderConfig{Name: "openai"}, ""
+	}
+	return *s.cfg, s.model
 }

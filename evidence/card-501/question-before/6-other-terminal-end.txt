@@ -1,0 +1,33 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.204 · standin-1
+/data/workspace/wt/tmp-501/w/q-before/repo
+
+❯ hello
+
+Thought for 0s
+
+● Answer to prompt 1.
+
+✻ Brewed for 0s · 120 tokens
+
+❯ typed after the update
+
+✗ The OnlyBash daemon failed: the daemon is switching to a newer build; retry shortly. Try again.
+
+  ↻ the daemon is switching to the newer build…
+
+  ↻ daemon switched to the newer build · http://127.0.0.1:40557
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

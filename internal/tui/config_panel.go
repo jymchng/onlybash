@@ -98,7 +98,7 @@ func (m *model) configRows() ([]configRow, error) {
 	rows.onOff("idleCompaction", i18n.Mark("Idle compaction"), s.IdleCompaction, true, true)
 	rows.onOff("spinnerTipsEnabled", i18n.Mark("Show tips"), s.SpinnerTipsEnabled, true, true)
 	rows.onOff("prefersReducedMotion", i18n.Mark("Reduce motion"), &m.opts.ReduceMotion, false, true)
-	rows.add("", i18n.Mark("Thinking"), m.thinkingState(), "", switchValues, true)
+	rows.add("alwaysThinkingEnabled", i18n.Mark("Thinking mode"), m.thinkingState(), "", switchValues, true)
 	rows.onOff("promptSuggestionEnabled", i18n.Mark("Prompt suggestions"), &m.opts.Suggestions, false, true)
 	rows.onOff("awaySummaryEnabled", i18n.Mark("Session recap"), &m.opts.Recap, true, true)
 	rows.onOff("autoContinueAtUsageLimit", i18n.Mark("Continue automatically at usage limit"), s.AutoContinueAtUsageLimit, true, true)
@@ -110,6 +110,7 @@ func (m *model) configRows() ([]configRow, error) {
 	if s.Model != "" {
 		modelNow = termtext.Printable(s.Model)
 	}
+	rows.onOff("enableWorkflows", i18n.Mark("Dynamic workflows"), s.EnableWorkflows, true, false)
 	rows.add("model", i18n.Mark("Model"), modelNow, "/model", nil, false)
 	rows.add("outputStyle", i18n.Mark("Output style"), m.styleShown[1], "/output-style", nil, false)
 	rows.add("theme", i18n.Mark("Theme"), shownOr(s.Theme, "dark"), "", themeValues, true)
@@ -239,9 +240,8 @@ func (m *model) changeConfig(r *configRow, step int) tea.Cmd {
 	case r.command != "":
 		m.info = nil
 		return m.execCommandArgs(r.command, "")
-	case r.label == "Thinking":
-		m.toggleThinking()
-		v.note = m.toast
+	case r.key == "alwaysThinkingEnabled" && !m.thinkingStops():
+		v.note = i18n.Look(noThinkingSwitch)
 	case len(r.values) == 0:
 		if m.hasDraft() {
 			v.note = i18n.F("Change it with /config %s=…; your prompt has a text now.", r.key)
@@ -293,7 +293,7 @@ func (m *model) configChanged() tea.Cmd {
 
 // envCounts names the variable that counts more than a setting, if it is set.
 func envCounts(key string) string {
-	name := map[string]string{"promptSuggestionEnabled": envvar.PromptSuggestion, "awaySummaryEnabled": envvar.AwaySummary}[key]
+	name := map[string]string{"promptSuggestionEnabled": envvar.PromptSuggestion, "awaySummaryEnabled": envvar.AwaySummary, "alwaysThinkingEnabled": envvar.MaxThinkingTokens}[key]
 	if name == "" || !envvar.Set(name) {
 		return ""
 	}

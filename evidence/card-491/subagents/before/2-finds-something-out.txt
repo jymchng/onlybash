@@ -1,0 +1,40 @@
+❯ call: task {"agent_id":"look","input":"run: make tidy"}
+
+● Agent(look)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 1 agent
+
+● Done.
+
+✻ Brewed for 0s · 240 tokens
+
+● Agent "run: make tidy" finished · 0s
+
+Thought for 0s
+
+● Done.
+
+✻ Pondered for 0s · 120 tokens
+
+❯ call: task {"agent_id":"look2","input":"run: make test"}
+
+● Agent(look2)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 1 agent
+
+● Done.
+
+✻ Noodled for 0s · 240 tokens
+
+● Agent "run: make test" finished · 0s
+
+Thought for 0s
+
+● Done.
+
+✻ Brewed for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents
+

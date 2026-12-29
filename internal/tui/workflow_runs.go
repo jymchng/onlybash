@@ -207,10 +207,6 @@ func (r *runSheet) nextFilter(w *client.WorkflowRun) {
 // runLine is a run in one line.
 func runLine(s *client.Shell, now time.Time) string {
 	w := s.Workflow
-	end := now
-	if s.EndedAt != nil {
-		end = *s.EndedAt
-	}
 	done := 0
 	for _, a := range w.Agents {
 		if agentDone(w, a) {
@@ -222,7 +218,7 @@ func runLine(s *client.Shell, now time.Time) string {
 		state = stateWord("paused")
 	}
 	line := fmt.Sprintf("%s · %s · %d/%s · %s", w.Name, state, done, i18n.N(len(w.Agents), "%d agent", "%d agents"),
-		shortDuration(end.Sub(s.StartedAt).Round(time.Second)))
+		shortDuration(s.Ran(now).Round(time.Second)))
 	if w.Tokens > 0 {
 		line += " · " + i18n.F("%s tokens", humanTokens(w.Tokens))
 	}
@@ -674,7 +670,7 @@ func runNotice(s *client.Shell) core.Notice {
 	}
 	n.Text += " · " + i18n.N(len(s.Workflow.Agents), "%d agent", "%d agents")
 	if s.EndedAt != nil {
-		n.Text += " · " + shortDuration(s.EndedAt.Sub(s.StartedAt).Round(time.Second))
+		n.Text += " · " + shortDuration(s.Ran(*s.EndedAt).Round(time.Second))
 	}
 	n.Text += i18n.T(" · /workflows shows it")
 	return n
@@ -715,10 +711,7 @@ func agentFacts(a client.WorkflowAgent, now time.Time) string {
 		return parts[0] + i18n.T(" · kept from before")
 	}
 	if a.StartedAt != nil {
-		if a.EndedAt != nil {
-			now = *a.EndedAt
-		}
-		parts = append(parts, shortDuration(now.Sub(*a.StartedAt).Round(time.Second)))
+		parts = append(parts, shortDuration(a.Ran(now).Round(time.Second)))
 	}
 	if a.Tokens > 0 {
 		parts = append(parts, i18n.F("%s tokens", humanTokens(a.Tokens)))

@@ -1,0 +1,9 @@
+control.key
+rebuilt.json
+running
+spending.jsonl
+state.json
+state.json.bad-20261229T000535
+state.json.bad-20261229T000549
+state.json.bad-20261229T000605
+stderr
