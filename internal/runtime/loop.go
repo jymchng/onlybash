@@ -163,6 +163,10 @@ func (e *EngineImpl) waitIfPaused(ctx context.Context) error {
 
 // runState holds per-run collaborators so the engine itself stays stateless.
 type runState struct {
+	// expected is what the last request of the loop cost: the next one may cost
+	// as much. counted says that the one under way is counted.
+	expected float64
+	counted  func()
 	// moved: what belongs to the person goes into the first message, as
 	// first has it (moved_sections.go).
 	moved bool
@@ -745,7 +749,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 		}
 
-		if err := e.charge(&cfg, st, req.Model, sentAt, resp, ""); err != nil {
+		cerr := e.charge(&cfg, st, req.Model, sentAt, resp, "")
+		st.counted()
+		if err := cerr; err != nil {
 			e.failRun(st, err, "budget_exceeded")
 			return finalize(err)
 		}

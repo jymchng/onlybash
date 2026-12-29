@@ -645,11 +645,13 @@ gone, `deleted: true`. Each entry has `name`, `tokens`,
 `input_tokens` (uncached), `output_tokens`, `cache_read_tokens`,
 `cache_write_tokens`, `cost_usd` and `unpriced_tokens`: the tokens of replies whose
 model had no known price, which `cost_usd` leaves out. It is `null` when none had
-one.
+one. `GET /v1/spending?conversation=ID` counts one conversation on all days: the answer
+has `conversation` and `total`, and the lists are `null`. (`resources` of a session does not say it: what was used there stays 0.) Task metadata `aside_of` with a
+conversation's id, on a task with `no_session_persistence`, has its cost counted there.
 
 The `task.failed` and `task.cancelled` that a run sends when it ends have `tokens`
 and `cost_usd`, as `task.completed` has: such a turn is paid for too. An ended task has the same figures of its own run in `spent`, without `name`.
-`others_usd` there is what subagents, `/compact` and goal checks of the conversation
+`others_usd` there is what subagents, `/compact`, goal checks, `/btw` and `/recap` of the conversation
 cost since its turn before.
 
 ## Schedules

@@ -8,6 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -64,6 +65,9 @@ func (m *model) answerAside(ctx context.Context, question string) func() (string
 	}
 	md["tools"] = "none"
 	md["no_session_persistence"] = "true"
+	if sessionID != "" {
+		md[core.MetaAsideOf] = sessionID
+	}
 	ws, _ := os.Getwd()
 	return func() (string, error) {
 		side, err := copySession(ctx, c, agentID, ws, sessionID)

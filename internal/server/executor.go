@@ -677,6 +677,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			ctx = runtime.PaidFrom(ctx, back.within)
 		}
 	}
+	paidBy := conversation
+	if main := e.asideOf(ctx, task); main != "" {
+		of, paidBy = main, main
+	}
 	var within *runtime.BudgetMeter
 	if runtime.SpentInScript(ctx) == nil { // a workflow counts its agents itself
 		within = runtime.BudgetOf(ctx)
@@ -693,7 +697,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 		return
 	}
-	spent := s.spentBy(task, tally, agent.Provider, conversation, of)
+	spent := s.spentBy(task, tally, agent.Provider, paidBy, of)
 	if add := runtime.SpentInScript(ctx); add != nil { // an agent of a workflow, or one of its agents
 		count := spent
 		spent = func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {

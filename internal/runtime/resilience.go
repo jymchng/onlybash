@@ -29,6 +29,10 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 	for {
 		sentAt = e.now(cfg)
 		req.HasFallback = st.fallbackLeft()
+		if st.counted, err = e.enterBudget(ctx, cfg, st, req, st.expected); err != nil {
+			return nil, sentAt, err
+		}
+		sentAt = e.now(cfg)
 		resp, err = completeCapped(e.countLost(ctx, cfg, st, req.Model, "", sentAt), cfg.Provider, req, deltas)
 		if err == nil {
 			if first != nil {
@@ -36,6 +40,7 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 			}
 			return resp, sentAt, nil
 		}
+		st.counted()
 		if ctx.Err() != nil {
 			return nil, sentAt, err
 		}

@@ -242,6 +242,7 @@ type model struct {
 	// Session totals for /usage and /status.
 	launched   time.Time
 	sessCost   float64
+	paid       *paidSum // what the server has counted (conversation_cost.go)
 	sessTokens int64
 	sessAPI    time.Duration
 	sessTurns  int
@@ -474,7 +475,7 @@ func (m *model) setUp(o *Options) {
 	m.styles = newStyles(plain)
 	m.plain = plain
 	m.turn = -1
-	m.aside = &asides{recapped: -1}
+	m.aside, m.paid = &asides{recapped: -1}, &paidSum{}
 	m.side = &diffSide{}
 	codeOff.Store(syntaxOff(o))
 	m.setProseWidth()
@@ -860,6 +861,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 		cmd = tea.Batch(cmd, due)
 	}
 	if due := m.hookNotice(was); due != nil {
+		cmd = tea.Batch(cmd, due)
+	}
+	if due := m.paidDue(); due != nil {
 		cmd = tea.Batch(cmd, due)
 	}
 	if due := m.sideDue(was); due != nil {
@@ -2048,7 +2052,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			return m, nil
 		}
 		m.history = append(m.history, m.styles.dim.Render(i18n.F(
-			"✻ Conversation compacted · %s → %s tokens · the next turn starts from the summary",
+			"✻ Conversation compacted · %s → %s tokens of messages · the next turn starts from the summary",
 			humanTokens(int64(msg.res.TokensBefore)), humanTokens(int64(msg.res.TokensAfter))))+"\n\n")
 		for _, s := range msg.res.HookMessages {
 			m.hookNote(s)
@@ -2118,7 +2122,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	case recapDueMsg:
 		return m, m.sendRecap(msg)
+	case paidMsg:
+		return m, m.applyPaid(msg)
 	case sideAnswerMsg:
+		m.asidePaid()
 		if msg.to != nil {
 			m.sideAnswered(msg)
 			return m, nil

@@ -226,7 +226,7 @@ func (e *EngineImpl) launchWorkflow(ctx context.Context, cfg *Config, outputs st
 	started := time.Now()
 	run := &scriptRun{
 		workflow: w, args: args, from: ctx, callID: toolCallIDFrom(ctx), before: before,
-		delegate: e.delegator.Delegate, over: cfg.scriptBudget,
+		delegate: e.delegator.Delegate, over: cfg.scriptBudget, room: cfg.meter,
 		info: ScriptInfo{RunID: core.NewID(runPrefix), Name: w.Name, File: w.File, Phases: w.Phases},
 	}
 	if !taskFlag(cfg, UltracodeKey) {

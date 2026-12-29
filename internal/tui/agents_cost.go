@@ -4,7 +4,6 @@ import (
 	"maps"
 
 	"github.com/jymchng/onlybash/internal/core"
-	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // noteCost reads what the agent's task has cost from one of its events. The
@@ -17,7 +16,21 @@ func (e *subagentEntry) noteCost(task string, ev *core.Event) {
 			e.Tokens = int64(n)
 		}
 	}
-	if !ok || usd <= e.costs[task] {
+	if ok {
+		e.paid(task, usd)
+	}
+}
+
+// ended reads what a task has cost once it is over. Its last event says so
+// too, but the panel does not read the events of an agent that has ended again.
+func (e *subagentEntry) ended(t *core.Task) {
+	if t.Spent != nil && t.Spent.CostUSD != nil {
+		e.paid(t.ID, *t.Spent.CostUSD)
+	}
+}
+
+func (e *subagentEntry) paid(task string, usd float64) {
+	if usd <= e.costs[task] {
 		return
 	}
 	e.costs = maps.Clone(e.costs)
@@ -43,15 +56,4 @@ func agentsCost(m *model) (usd float64) {
 		}
 	}
 	return usd
-}
-
-// sessionCostText is the cost of the conversation, with that of its agents,
-// which is no part of any turn's.
-func sessionCostText(m *model) string {
-	agents := agentsCost(m)
-	text := costText(m.sessCost+agents, m.sessTokens)
-	if agents > 0 {
-		text += " · " + i18n.F("%s of it by agents", Dollars(agents))
-	}
-	return text
 }

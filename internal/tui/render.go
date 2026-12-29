@@ -1143,7 +1143,7 @@ func RenderEvent(o *Options, ev *core.Event) string {
 	case "context.compacted":
 		before, _ := ev.Data["tokens_before"].(float64)
 		after, _ := ev.Data["tokens_after"].(float64)
-		return st.dim.Render(i18n.F("✻ Conversation compacted · %s → %s tokens",
+		return st.dim.Render(i18n.F("✻ Conversation compacted · %s → %s tokens of messages",
 			humanTokens(int64(before)), humanTokens(int64(after)))) + "\n"
 	case "model.reasoning_off":
 		n, _ := ev.Data["missing"].(float64)
