@@ -462,10 +462,11 @@ func (s *Server) SetPurge(fn func(ctx context.Context, path string, items []stri
 	s.purge = fn
 }
 
-// getPurge is GET /v1/purge?path=: what `onlybash purge` would delete. It
-// deletes nothing.
+// getPurge is GET /v1/purge?path=, or ?all=1 for every project: what
+// `onlybash purge` would delete. It deletes nothing.
 func (s *Server) getPurge(w http.ResponseWriter, r *http.Request) {
-	s.answerPurge(w, r, r.URL.Query().Get("path"), nil)
+	q := r.URL.Query()
+	s.answerPurge(w, r, q.Get("path"), q.Get("all") == "1", nil)
 }
 
 // postPurge is POST /v1/purge: it deletes the items of the plan that the
@@ -480,6 +481,7 @@ func (s *Server) postPurge(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Path  string   `json:"path"`
+		All   bool     `json:"all"`
 		Items []string `json:"items"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
@@ -490,15 +492,21 @@ func (s *Server) postPurge(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, errBadRequest("items: name what to delete, from GET /v1/purge"))
 		return
 	}
-	s.answerPurge(w, r, in.Path, in.Items)
+	s.answerPurge(w, r, in.Path, in.All, in.Items)
 }
 
-func (s *Server) answerPurge(w http.ResponseWriter, r *http.Request, path string, items []string) {
+func (s *Server) answerPurge(w http.ResponseWriter, r *http.Request, path string, all bool, items []string) {
 	if s.purge == nil {
 		respondError(w, r, errNotFound("purge"))
 		return
 	}
-	if !filepath.IsAbs(path) {
+	switch {
+	case all && path != "":
+		respondError(w, r, errBadRequest("path and all exclude each other"))
+		return
+	case all:
+		path = core.EveryProject
+	case !filepath.IsAbs(path):
 		respondError(w, r, errBadRequest("path must be absolute"))
 		return
 	}

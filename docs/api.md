@@ -603,12 +603,13 @@ the number of typed prompts that leave the input history.
 ## Purge
 
 Only the per-user daemon has these. `GET /v1/purge?path=/abs/folder` lists what is
-kept about a project and deletes nothing: `path` (links resolved), `items` (`id`,
+kept about a project and deletes nothing (`?all=1` instead of `path`: about every
+project; its `path` is `*`): `path` (links resolved), `items` (`id`,
 `kind`: `conversation`, `memory`, `prompts`, `trust` or `hooks`, `what`, `dir`,
 `last_used`, and `problem` for one that cannot be deleted), `running` (the sessions
 that work or are open; `problem` says how) and `stays` (sentences about what is not
-deleted). `POST /v1/purge` with `{"path":…,"items":["ses_…",…]}` deletes the items
-named, as far as they are still in the list, and answers with these; `problem` is
+deleted). `POST /v1/purge` with `{"path":…,"items":["ses_…",…]}` (or
+`{"all":true,"items":…}`) deletes the items named, as far as they are still in the list, and answers with these; `problem` is
 why one stays. While something is `running` it deletes nothing and answers 409; so do both for `/`, a
 folder above the home folder and OnlyBash's own. A `POST` from a command, hook or MCP
 server that the daemon started gets 422 (seen on Linux). See
