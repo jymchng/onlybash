@@ -35,6 +35,7 @@ type diffSide struct {
 	_       [0]func()
 	d       *diffPanel // nil: closed
 	file    *fileView  // a file in its place
+	plan    *planView  // a plan in the place of both (plan_panel.go)
 	paths   map[string]pathHit
 	window  int  // the terminal's width
 	seq     int  // of the last read, the dialog's too
@@ -61,6 +62,7 @@ const (
 	sideNoise
 	sideBefore
 	sideAsk
+	sidePlanLine
 )
 
 type sideRow struct {
@@ -95,11 +97,16 @@ func (p *sidePage) spread(left, right string, do, at int) {
 	p.add(left+strings.Repeat(" ", max(1, p.width-ansi.StringWidth(left)-ansi.StringWidth(right)))+right, do, at)
 }
 
-func (s *diffSide) fits() bool { return (s.d != nil || s.file != nil) && s.window >= sideFits }
+func (s *diffSide) fits() bool { return s.any() && s.window >= sideFits }
+
+// any reports that there is something to show beside the conversation.
+func (s *diffSide) any() bool {
+	return s.d != nil || s.file != nil || s.plan != nil && s.plan.open && s.plan.roomy
+}
 
 // sideShown reports a panel beside the conversation.
 func (m *model) sideShown() bool {
-	return (m.side.d != nil || m.side.file != nil) && m.width < m.side.window
+	return m.side.any() && m.width < m.side.window
 }
 
 // screenWidth is the width of the whole window.
@@ -124,7 +131,11 @@ func (m *model) toggleSide() (tea.Cmd, bool) {
 	if s.window < sideFits || m.opts.ScreenReader != "" {
 		return nil, false
 	}
-	behind := s.file != nil && s.d != nil // the file goes, and the changes are there
+	plan := s.plan != nil && s.plan.open
+	behind := (s.file != nil || plan) && s.d != nil // the file goes, and the changes are there
+	if plan {
+		s.plan.open, s.plan.focus = false, false
+	}
 	if s.file = nil; behind {
 		return nil, true
 	}
@@ -370,15 +381,18 @@ func (m *model) sideMouse(msg tea.MouseMsg) (tea.Cmd, bool) {
 	if msg.Action != tea.MouseActionPress {
 		return nil, true
 	}
+	if m.planBeside() {
+		return m.planMouse(msg), true
+	}
 	if m.side.file != nil {
 		return m.fileMouse(msg), true
 	}
 	s, d, rows := m.side, m.side.d, m.sideRows()
 	switch msg.Button {
 	case tea.MouseButtonWheelUp:
-		d.scroll = max(0, d.scroll-scrollLines)
+		d.scroll = max(0, d.scroll-m.wheelLines())
 	case tea.MouseButtonWheelDown:
-		d.scroll = min(s.max, d.scroll+scrollLines)
+		d.scroll = min(s.max, d.scroll+m.wheelLines())
 	case tea.MouseButtonLeft:
 		if msg.Y < len(rows) {
 			return m.sideClick(rows[msg.Y], s.window-msg.X), true
@@ -453,7 +467,9 @@ func (m *model) beside(left string) string {
 // sideRows draws the panel: a row for each of the window.
 func (m *model) sideRows() []sideRow {
 	p := sidePage{width: max(1, m.side.window-m.width-2), height: max(0, m.height)}
-	if m.side.file != nil {
+	if m.planBeside() {
+		m.drawPlan(&p)
+	} else if m.side.file != nil {
 		m.drawFile(&p)
 	} else {
 		m.drawSide(&p)

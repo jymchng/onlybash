@@ -27,7 +27,7 @@ var flagSamples = map[string]string{
 	"permissions": `{"ask":["Bash(ls)"]}`, "sandbox": `{"mode":"read-only"}`, "sandboxNetwork": `false`,
 	"autoMode": `{"allow":["$defaults","Deploys to staging."]}`,
 	"webTools": `false`, "projectWorkspace": `false`, "subagentWorktrees": `false`, "worktree": `{"baseRef":"head"}`, "spawnSessions": `false`,
-	"disableSkillShellExecution": `true`, "disableWorkflows": `true`, "enableWorkflows": `false`, "alwaysThinkingEnabled": `false`, "workflowSizeGuideline": `"small"`, "ultracode": `true`, "workflowKeywordTriggerEnabled": `false`, "agentDefinitions": `false`, "agentModels": `{"haiku":"small-1"}`,
+	"disableSkillShellExecution": `true`, "disableWorkflows": `true`, "enableWorkflows": `false`, "alwaysThinkingEnabled": `false`, "showThinkingSummaries": `true`, "workflowSizeGuideline": `"small"`, "ultracode": `true`, "workflowKeywordTriggerEnabled": `false`, "agentDefinitions": `false`, "agentModels": `{"haiku":"small-1"}`,
 	"notifySpawner": `"queue"`, "backgroundWake": `false`, "backgroundWakeLimit": `3`, "fileSnapshots": `false`,
 	"autoCompact": `false`, "autoCompactTokens": `50000`, "compactMethod": `"warm"`, "webSearch": `"provider"`, "compactKeepTokens": `9000`,
 	"autoMemoryEnabled": `false`, "autoMemoryDirectory": `"/tmp/mem"`, "instructionIndex": `false`,
@@ -38,7 +38,7 @@ var flagSamples = map[string]string{
 	"skillOverrides": `{"deploy":"off"}`, "availableModels": `["small-*"]`, "fallbackModel": `["small-1"]`, "disableAllHooks": `true`,
 	"defaultSessionBudgetUsd": `2.5`, "outputStyle": `"Concise"`, "agent": `"reviewer"`,
 	"language": `"Welsh"`, "attribution": `{"commit":"Made-With: x"}`, "includeCoAuthoredBy": `false`, "claudeMdExcludes": `["**/CLAUDE.md"]`, "claudeMd": `"rule"`,
-	"companyAnnouncements": `["hello"]`, "respectGitignore": `false`, "copyFullResponse": `true`, "copyOnSelect": `false`, "respondToBashCommands": `false`, "showClearContextOnPlanAccept": `true`, "viewMode": `"focus"`, "verbose": `true`, "autoScrollEnabled": `false`, "maxProseWidth": `80`, "fileSuggestion": `{"type":"command","command":"ls"}`, "bashOutputMaxChars": `9000`, "useAutoModeDuringPlan": `false`, "bashEditDiffEnabled": `true`,
+	"companyAnnouncements": `["hello"]`, "respectGitignore": `false`, "copyFullResponse": `true`, "copyOnSelect": `false`, "respondToBashCommands": `false`, "defaultShell": `"powershell"`, "showClearContextOnPlanAccept": `true`, "viewMode": `"focus"`, "verbose": `true`, "autoScrollEnabled": `false`, "maxProseWidth": `80`, "fileSuggestion": `{"type":"command","command":"ls"}`, "bashOutputMaxChars": `9000`, "useAutoModeDuringPlan": `false`, "bashEditDiffEnabled": `true`,
 
 	"server": `"http://127.0.0.1:1"`, "apiToken": `"x"`, "env": `{"A_B":"c"}`, "providers": `{"p":{"api":"openai","baseUrl":"http://127.0.0.1:1"}}`,
 	"apiAddr": `"127.0.0.1:1"`, "dataDir": `"/tmp/d"`, "executor": `"docker"`, "sandboxImage": `"img"`,
@@ -50,7 +50,7 @@ var flagSamples = map[string]string{
 	"hooks":                  `{"Stop":[{"hooks":[{"type":"command","command":"true"}]}]}`, "allowManagedHooksOnly": `true`, "enableHooks": `false`,
 	"allowedHttpHookUrls": `["https://a.example/*"]`, "httpHookAllowedEnvVars": `["A_TOKEN"]`,
 
-	"budgetExceededCommand": `"true"`, "disableWebUI": `true`, "strictPluginOnlyCustomization": `["mcp"]`,
+	"budgetExceededCommand": `"true"`, "disableWebUI": `true`, "webUINewConversations": `true`, "strictPluginOnlyCustomization": `["mcp"]`,
 
 	"deniedModels": `["big-1"]`, "requiredMinimumVersion": `"99.0.0"`, "autoUpdatesChannel": `"stable"`, "minimumVersion": `"1.2.3"`, "disableBundledSkills": `true`,
 
@@ -80,6 +80,7 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	"disableWorkflows":           flagSwitch(func(w Switches) bool { return w.Workflows }),
 	"enableWorkflows":            flagSwitch(func(w Switches) bool { return w.Workflows }),
 	"alwaysThinkingEnabled":      func(dir string, f *Settings) any { return ThinkingOff(dir, nil, f) },
+	"showThinkingSummaries":      func(dir string, f *Settings) any { return ThinkingSummaries(dir, nil, f) },
 	"workflowSizeGuideline":      func(dir string, f *Settings) any { return WorkflowSize(dir, f) },
 	"agentDefinitions":           func(_ string, f *Settings) any { return loaded(f).AgentDefinitions },
 	"agentModels":                func(_ string, f *Settings) any { return loaded(f).AgentModels },

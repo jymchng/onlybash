@@ -12,3 +12,7 @@ func KillAll(cmd *exec.Cmd) {
 	cmd.Cancel = func() error { return killProcessGroup(cmd.Process.Pid) }
 	cmd.WaitDelay = time.Second
 }
+
+// KillGroup ends the process pid, started with KillAll or Start, and what it
+// started.
+func KillGroup(pid int) error { return killProcessGroup(pid) }

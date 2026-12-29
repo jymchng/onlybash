@@ -91,7 +91,7 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
 ```
 
 * The daemon serves all your conversations, so a key that belongs to it cannot
-  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `gcpAuthRefresh`, `awsAuthRefresh`, `awsCredentialExport`, `budgetExceededCommand`, `disableWebUI`,
+  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `gcpAuthRefresh`, `awsAuthRefresh`, `awsCredentialExport`, `budgetExceededCommand`, `disableWebUI`, `webUINewConversations`,
   `enableHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars`, `enabledPlugins`, `pluginConfigs`,
   `extraKnownMarketplaces`, `goalFlow`, `remoteHosts`, `fabric`, `acceptRemoteSpawn`,
   `executor`, `sandboxImage`, and where the daemon runs, stores and logs. Such a
@@ -187,7 +187,7 @@ your user settings instead.
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `verbose`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` and `idleCompaction` (only `false`), `spinnerTipsOverride` (only plain texts in `tips`), `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `copyOnSelect`, `bashOutputMaxChars` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `verbose`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` and `idleCompaction` (only `false`), `spinnerTipsOverride` (only plain texts in `tips`), `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `copyOnSelect`, `bashOutputMaxChars`, `showThinkingSummaries` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -306,6 +306,7 @@ onlybash trust --revoke             # forget the answer
   "effortLevel": "medium",            // reasoning effort: low | medium | high | xhigh (see Reasoning effort)
   "modelSettings": {"gpt-6-luna": {"effortLevel": "high"}}, // the effort of one model; /effort writes it
   "alwaysThinkingEnabled": true,      // false: answers without thinking, where the model can (see Without thinking)
+  "showThinkingSummaries": false,     // true: Ctrl+O shows a summary of what Claude thought (see What Claude thinks)
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // its output under the footer (tui.md#status-line)
   "axScreenReader": false,             // true: the TUI as plain lines for a screen reader; user settings only (docs/tui.md, Accessibility)
   "prefersReducedMotion": false,       // true: nothing in the TUI moves; unset: as the system asks (GNOME, macOS)
@@ -342,6 +343,7 @@ onlybash trust --revoke             # forget the answer
   "syntaxHighlightingDisabled": false,
   "useAutoModeDuringPlan": true,       // false: in plan mode you are asked, not auto mode's judge (#plan-mode)
   "respondToBashCommands": true,       // false: a "!" command starts no answer (tui.md#screen-settings)
+  "defaultShell": "bash",              // or powershell: what runs "!" commands; unset it is $SHELL (tui.md#screen-settings)
   "showClearContextOnPlanAccept": false, // true: a plan can start a new conversation (tui.md#screen-settings)
   "viewMode": "default",               // or verbose, focus: the view a conversation starts in (tui.md#the-focus-view)
   "verbose": false,
@@ -359,6 +361,7 @@ onlybash trust --revoke             # forget the answer
   "enableWorkflows": true, // false: no workflow scripts for you (Dynamic workflows in /config); a project may only set false
   "disableWorkflows": false, // true: no workflow scripts (docs/workflows.md); a project may only set true
   "disableWebUI": false, // true: no browser UI, onlybash web (docs/web.md); user and managed settings only
+  "webUINewConversations": false, // true: a browser may begin conversations in folders that you know and trust (docs/web.md); user and managed settings only
   "disableSkillShellExecution": false, // true: no command in a skill runs (docs/skills-and-mcp.md); a project may only set true
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
   "pluginConfigs": { "fmt@team": { "options": { "width": 100 } } }, // values plugins ask for; yours and the managed ones only (docs/plugins.md)
@@ -442,7 +445,7 @@ onlybash config add-provider gw --api anthropic --base-url http://localhost:4000
                                      # define a provider in one step and list its models
 onlybash config env                  # environment variables OnlyBash reads, and which are set
 onlybash config env --all            # every Claude Code variable and its OnlyBash counterpart
-onlybash config get model            # the value in effect, its file, and what it overrides
+onlybash config get model            # the value in effect, its file, and what it overrides; keys and tokens as ***
 onlybash config set model MODEL-ID   # an id /model lists
 onlybash config set --project model MODEL-ID   # .onlybash/settings.json
 onlybash config set --local permissions.defaultMode acceptEdits   # .onlybash/settings.local.json
@@ -703,6 +706,16 @@ hard tasks turn out worse. `Alt+T` changes it for one session, and
 positive number on, whatever the setting says. Subagents do as their conversation. It
 works where `Alt+T` does ([Interaction](tui.md#interaction)): not with Claude from 5.5 on or
 Fable, which always think. A repository can turn thinking off, not on.
+
+#### What Claude thinks
+
+`Ctrl+O` shows what a model thought where the provider sends it. Anthropic sends
+nothing by itself for its newer models (Opus and Sonnet from 5 on, Haiku from 5.5
+on, Fable). With `"showThinkingSummaries": true` OnlyBash asks for its summary of the
+thinking, in the conversations that a person has open and not for `-p`. The model
+thinks as much as before and the price is the same. The summary is stored with the
+conversation and not sent back. The setting asks for nothing where these words would
+turn thinking on, as with Opus 4.8.
 
 #### A limit for the effort
 
@@ -1062,6 +1075,43 @@ badge, `⚠ unreachable: <reason>` while the host is down, the footer's
 leaves the session running there; `onlybash rm --on-host box:<name>`
 deletes it on the host too.
 
+### Limits on what comes from outside
+
+Whatever another computer or a server sends has a limit, so that it cannot
+fill the memory here. Over the limit OnlyBash stops reading and says so.
+
+| From | What | At most |
+|---|---|---|
+| A remote host | one answer that the daemon reads by itself (turns, events, a result) | 32 MB, 50,000 objects, 1,000,000 values |
+| | one answer that a terminal shows (`onlybash attach box:demo`) | 256 MB, 500,000 objects, 5,000,000 values |
+| | one event of a stream; one change notice | 8 MB; 1 MB |
+| | turns of a session that are looked at | the 200 newest |
+| | a session's name, its folder; the text of an error | 200 bytes, 4 KB; 8 KB |
+| | what its shell writes over SSH before OnlyBash answers | 1 MB |
+| An MCP server | one message; all pages of one list | 32 MB; 64 MB and 100 pages |
+| A model provider | one answer: a stream; without a stream | 256 MB; 8 to 32 MB |
+| | an error | 1 MB |
+| Web fetch, web search | one page; one answer | 10 MB; 4 MB |
+| An update | the list of releases; the archive; the program in it | 16 MB; 256 MB; 512 MB |
+| A plugin marketplace | a plugin; what git prints | 5,000 files and 64 MB; 64 MB |
+| Sign-in (ChatGPT, MCP, account) | one answer | 1 MB, 64 KB for the account |
+| A hook over HTTP | its answer | 1 MB |
+
+A repository of a marketplace is fetched to a temporary folder first. That
+download has no limit in size, only one of two minutes.
+
+`onlybash doctor` asks all hosts at once, for 10 seconds at most, and says of
+each whether it answers, its version and what to do. A host that is switched
+off does not count as an issue; a refused token or a wrong setting does.
+
+When the network goes while a session or a message is on its way, the
+request is sent again for up to 90 s under the same key, so the host starts
+one session or turn. Without an answer by then, the agent is told that it may
+have arrived and where to look. A host that cannot be reached at all is
+reported at once. Connecting over SSH may take two minutes on a slow line and
+goes on between requests. A changed host key is refused: the message gives
+the new fingerprint and the way to accept it.
+
 ## Cluster fabric
 
 Servers that share one Postgres (`ONLYBASH_DB_URL`) and one NATS
@@ -1127,7 +1177,7 @@ talk to **one daemon per user**, as Claude Code's do:
   run after that time; without it they are waited for.
 
 ```sh
-onlybash status     # pid, version, URL, uptime, who started it
+onlybash status     # pid, version, URL, uptime, who started it, what runs and waits
 onlybash restart    # pick up a new binary, settings or credentials
 onlybash stop
 onlybash logs
@@ -1303,13 +1353,15 @@ files it has.
 
 ```sh
 onlybash purge ~/work/my-app --dry-run    # lists what goes, and deletes nothing
+onlybash purge --all --dry-run            # what is kept about every project; without --dry-run it asks and deletes
 onlybash purge ~/work/my-app              # lists it, then asks
 ```
 
 As Claude Code's `claude purge`, this deletes, for the folder and those below it:
 
 * the conversations last continued there, pinned ones too, with their transcripts,
-  logs, file snapshots, workspaces and task lists, and those of their subagents;
+  logs, file snapshots, workspaces and task lists, those of their subagents, and
+  the logs of `--debug` in `~/.onlybash/debug` that tell of one;
 * the project's auto memory (a worktree uses that of its repository, which stays);
 * the prompts typed there, from the input history;
 * your answers about trust in the folder and your decisions about its hooks, so
@@ -1321,7 +1373,14 @@ asks about each item. `--yes` (`-y`) deletes without asking, for scripts; withou
 it and without a terminal nothing is deleted. `--json` goes with `--dry-run` or
 `--yes`. The folder may be gone already.
 
-Nothing is deleted while a session of the project has a turn, a background command
+Without a folder, a terminal lists the projects with conversations, the one used
+last first, and you type a number; a script has to name the folder. `--all` is
+about everything of that kind on this computer: conversations without a folder,
+notes about projects that are gone, and every line of the input history. What
+stays for one project (see below) stays for all, and so do settings,
+logins and agents.
+
+Nothing is deleted while a session of the project (with `--all`: any session) has a turn, a background command
 or agent or a goal-max run going, or is open in a terminal. Close it, or use
 `onlybash stop ID`.
 
@@ -1344,12 +1403,32 @@ These stay:
   of a sandbox: without these OnlyBash would allow more, not less;
 * in which projects plugins may run (`onlybash plugin uninstall`);
 * schedules (`onlybash schedule rm`), what was spent (`onlybash usage`, which holds
-  no text), and the daemon's logs and pasted images, which are not kept by project.
+  no text), and the daemon's log and pasted images, which are not kept by project.
 
 OnlyBash follows no link inside its own folder. When, say, `~/.onlybash/sessions` or the
 history file is one, that item stays, the rest goes, and the command names what to
 delete by hand. After that, or when something else could not be deleted, it ends with
 status 1; so it does when nothing is kept about the folder or you say no.
+
+## A secret got into a conversation
+
+A key that you pasted, or that a command printed, went to the model provider with the
+next request, and stays in the conversation.
+
+1. **Replace the key** where it is from. Nothing that you delete here takes it back from
+   the provider, or from a hook, an MCP server or another host that got it.
+2. Delete the conversation and what was made from it: `onlybash purge PATH -i` asks about
+   each conversation of the project. Say yes to that one, and to the prompts typed in the
+   project if you pasted the key. Its transcript, summaries, command output, subagents,
+   file snapshots and debug logs go with it.
+3. Look at what `purge` does not take: the project's [notes](#learned-notes) if you said no
+   to them; what you exported or copied; a debug log that `--debug-file` put elsewhere;
+   images in `~/.onlybash/pasted`; other conversations that got a message or a fork from this
+   one; the scrollback of your terminal and your shell's history.
+
+Neither `/compact` nor `/rewind` takes anything out of the files. If the file with the key was in the
+project, `.gitignore` keeps it out of later [snapshots](#file-snapshots). Those
+of the project's other conversations can still hold it until these are deleted.
 
 ## Project memory
 
@@ -1658,7 +1737,11 @@ work as there: `DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT` (no compaction,
 `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE`. A request a provider rejects as too
 long is compacted and retried either way.
 
-`autoCompactTokens` is the window a conversation has; compaction starts 33,000 tokens
+`/autocompact 300k` saves the window for the model in use, as in Claude Code, in `modelSettings.MODEL.autoCompactWindow`;
+`autoCompactTokens` is the one for all other models. In one file the model's own goes first, and the
+highest file with either decides.
+
+The window is what a conversation has; compaction starts 33,000 tokens
 before it is full, as in Claude Code: at 367,000 with the default of 400,000, at
 967,000 with `/autocompact 1m`. A window below 165,000 leaves a fifth instead. `ONLYBASH_AUTOCOMPACT_TOKENS`
 and the percentage name the size itself.
@@ -2120,7 +2203,9 @@ is called `tsc` and is not the compiler. That a program is the project's own say
 | `environment` | what is yours and trusted, and what is sensitive |
 
 `"$defaults"` stands for the built-in entries. A list without it replaces them, a list you do not set (or leave empty) is the built-in
-one. Lists from several files are added together. `/permissions`, Auto mode, shows and edits the entries of your own settings; it adds `"$defaults"` for you. **A project's files do not count**, neither `settings.json` nor
+one. Lists from several files are added together. `/permissions`, Auto mode, shows and edits the entries of your own settings; it adds `"$defaults"` for you.
+`onlybash auto-mode defaults` prints the built-in entries, `config` those that count, `critique` has the model
+look for unclear ones among yours, and `reset` removes yours. **A project's files do not count**, neither `settings.json` nor
 `settings.local.json`: a repository could loosen the check with them. OnlyBash says so when it finds one.
 
 **Broad allow rules** do not keep a command from the judge: `Bash`, `Bash(*)`, `Bash(python *)`, `Bash(npm run *)`,
@@ -2363,9 +2448,12 @@ With the tool `spawn_session` the agent starts a conversation of its own, which 
   host is refused then, as that host does not know of it.
 * Its prompt is not your word: auto mode's judge takes it for no permission.
 * **Messages** (`send_message`) work the same: the turn that one starts in another session is never in a looser
-  mode than the sender's, and a session at work in a looser mode refuses it.
+  mode than the sender's, and a session at work in a looser mode refuses it. On another host such a session
+  gets the message after its turn, as a turn of its own with the sender's mode as its limit; so does one whose host
+  has an older OnlyBash that does not tell the mode.
 
-When you turn plan mode on, it holds at once for the subagents that are at work, too.
+When you change to a stricter mode, it holds at once for the subagents that are at work, too. A looser
+one counts for those that start after it.
 
 ### Only the administrator's rules
 
@@ -2534,6 +2622,11 @@ executor writes and reaches (PRD-060). It is off by default, and
   effect. With `protectGit: "all"` these Git folders are read-only as a whole.
   Commands can still create `commondir` and `rebase-merge` there: see
   [SECURITY.md](../SECURITY.md#known-limitations).
+* **A protected file** in a folder where commands write (`.git/config`, a file in `denyWrite`) is
+  covered for each command anew. When a program outside the sandbox puts another file in its
+  place while a command runs, that command can write the new one until it ends. The conversation
+  then names the file: look at it before you go on. A protected folder stays covered
+  (`protectGit: "all"` covers all of `.git`).
 * **Network**: only the [hosts you allow](#allowed-hosts), unless `sandboxNetwork` or the agent's `sandbox.network` is
   on, which opens it as a whole. With `sandboxNetwork: false` there is none at all. On hides the Unix sockets
   that exist when a command starts, and needs Linux 6.12 (Landlock ABI 6).
@@ -2547,7 +2640,8 @@ executor writes and reaches (PRD-060). It is off by default, and
   looser; a managed `allowWrite` replaces the user's. Logins hidden by default and
   hosts are the exceptions: see [Hidden logins](#hidden-logins) and [Allowed hosts](#allowed-hosts).
 * **Where it applies.** Local runs and their subagents, in every permission
-  mode, bypass included. Docker, MCP servers and commands you type yourself are not affected.
+  mode, bypass included. Docker, MCP servers, hooks and commands you type yourself are not affected:
+  [What is confined](#what-is-confined).
 * Claude Code's `sandbox` object, which has no `mode`, counts when it says
   `"enabled": true`: that is `workspace-write`. `filesystem.allowWrite`, `denyWrite`,
   `denyRead` and `allowRead`, `credentials.preset`, `files` and `envVars`, `network.allowedDomains` and
@@ -2799,6 +2893,25 @@ earlier in the conversation no longer counts.
   no way out sets `allowUnsandboxed: false`, `failIfUnavailable: true` and a `mode` too.
   Docker, MCP servers, hooks and commands you type yourself are not covered.
 
+### What is confined
+
+The sandbox is about what the agent runs. When it cannot confine a command, that command
+does not run (but see [`failIfUnavailable: false`](#only-listed-hosts)).
+
+| What runs | Confined | Why |
+| --- | --- | --- |
+| The agent's `bash` commands, also in the background, and its file tools | yes | |
+| Those of subagents, teammates, `/subtask`, the agents of a workflow, goal checks | yes | they have the policy of their conversation |
+| Those of a schedule's run | yes | it is a turn like any other |
+| `` !`command` `` in a skill or a command file | yes | |
+| The `bash` tool that `onlybash mcp serve` offers | yes | |
+| A command that you or a `BashUnsandboxed` rule [let out](#leaving-the-sandbox) | **no** | that is what was asked |
+| Hooks and the monitors of plugins | **no** | they are your own programs, or were approved, and often need what the agent may not have |
+| MCP servers over stdio, language servers | **no** | the same; what the agent asks them to do is not confined either. Permission rules such as `mcp__server__*` hold |
+| The status line, `fileSuggestion`, `apiKeyHelper` and other commands in settings | **no** | the same |
+| `!` and what you type in your own shell | **no** | it is you |
+| Commands with `"executor": "docker"` | by the container | the `sandbox` settings do not count |
+
 ### Leaving the sandbox
 
 While the sandbox is on, the agent can ask to run one command outside it, with
@@ -2882,8 +2995,10 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | the same, except that suggestions are off until you turn them on ([Suggested next prompt](tui.md#suggested-next-prompt), [Recap](tui.md#recap)) |
 | `autoContinueAtUsageLimit` | the same, with any provider that says when the limit ends ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn)) |
 | `askUserQuestionTimeout` | the same ([Questions that nobody answers](tui.md#questions-that-nobody-answers)) |
-| `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); `modelSettings.MODEL.autoCompactWindow` is accepted and not used |
+| `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); `modelSettings.MODEL.autoCompactWindow`, a number of tokens or `"auto"`, is that model's window ([Compaction](#context-output-cap-prompt-caching-compaction)) |
 | `alwaysThinkingEnabled` | the same ([Without thinking](#without-thinking)) |
+| `showThinkingSummaries` | the same ([What Claude thinks](#what-claude-thinks)) |
+| `defaultShell` | the same, but not from a repository; unset it is `$SHELL` ([Screen settings](tui.md#screen-settings)) |
 | `disableWorkflows`, `enableWorkflows` | the same; workflows are on unless one of them turns them off ([workflows.md](workflows.md#limits)) |
 | `maxEffortLevel`, `modelSettings.MODEL.maxEffortLevel` | the same ([A limit for the effort](#a-limit-for-the-effort)) |
 | `pluginConfigs` | the same, from your settings and the managed ones; sensitive values are kept apart ([plugins.md](plugins.md#options)) |
@@ -2907,7 +3022,7 @@ on stderr), by `onlybash config check` and by `onlybash doctor`, each with its f
 | a key for the managed settings in another file | the managed file |
 | an entry of `allowedMcpServers` or `deniedMcpServers` that does not have exactly one of `serverName`, `serverCommand`, `serverUrl` | correct it: it matches nothing |
 | a `maxEffortLevel` that is no level | `low`, `medium`, `high`, `xhigh` or `max` |
-| a tool hook on `Edit` or `Write` | the matcher `Bash`: OnlyBash changes files with bash |
+| a `PreToolUse` hook on `Edit` or `Write` that must see every change | a `deny` rule such as `Edit(.env)`; [such hooks](#hooks-on-edit-and-write) hear only of files that a command names |
 
 
 ## Hooks
@@ -2956,6 +3071,7 @@ at a point in a turn or a session; it can refuse, allow or change what happens, 
 | `DirectoryAdded` | after `/add-dir` added a folder | nothing; nobody waits for it |
 | `Elicitation` | when an MCP server [asks you something](skills-and-mcp.md#questions-of-a-server) | declines it; you are not asked |
 | `ElicitationResult` | after you answered, before the server hears it | the server hears `decline` |
+| `MessageDisplay` | while an answer appears on the screen | nothing: the text is shown as it is |
 | `FileChanged` | when one of the files it names changed | nothing |
 | `ConfigChange` | when a settings, skill or agent file changed | you are told; the change stays |
 | `WorktreeCreate` | in place of git, when a worktree is needed | nothing starts (any other exit code but 0, too) |
@@ -3119,6 +3235,21 @@ that has not run yet does not run (in Claude Code it does, unless the hook also 
 - `additionalContext` (`Stop`, `SubagentStop`) is one more instruction before the end, such as `Run the tests`:
   the agent goes on with it, within the limits of a hook that blocks. You see it, too.
 
+- `displayContent` (`MessageDisplay`) is shown in place of `delta`, the lines that came since the last call; `""`
+  shows nothing. In the terminal the hook runs each time lines are complete, and the text waits for it, at most
+  its `timeout` (10 seconds unless you set another). With `-p` it runs once, with the whole message: what is
+  printed, also as `json` and `stream-json`, is what the hook made of it. `index` counts the calls for one
+  `message_id`, `final` marks the last one, whose `delta` can be empty, and `turn_id` names the turn. Only the
+  look changes: the transcript, the model, `/copy`, the API's `output` and a conversation that you open again
+  have the original, and so has the verbose view. It is no way to keep a text from somebody. When the hook
+  fails or takes too long you see the original, and only `--debug` tells why. It has no matcher and does
+  not run for subagents; `systemMessage` and `continue` do nothing. Without such a hook nothing waits. This one takes the
+  asterisks and backquotes out:
+
+  ```json
+  {"hooks": {"MessageDisplay": [{"hooks": [{"type": "command",
+    "command": "jq '{hookSpecificOutput: {displayContent: (.delta | gsub(\"[*`]\"; \"\"))}}'"}]}]}}
+  ```
 - `updatedToolOutput` (`PostToolUse`) takes the place of the tool's output for the
   model: an object with the tool's fields, such as `{"stdout": "[redacted]"}`. Text
   or a list is put in `output`. Pictures of the call are left out. You still see the
@@ -3146,6 +3277,15 @@ that has not run yet does not run (in Claude Code it does, unless the hook also 
   `--permission-mode` again.
 - `sessionTitle` (`UserPromptSubmit`, `SessionStart`) names the conversation. `suppressOriginalPrompt` is taken and changes
   nothing: the message about a prompt that a hook blocked never repeats the prompt.
+- <a id="hooks-on-edit-and-write"></a>**Hooks on `Edit` and `Write`**, such as `"matcher": "Edit|Write"` with a formatter, hear of the files that a
+  command changed, although the model changes them with bash. After the command a `PostToolUse` hook runs once for each
+  file, up to 50, with `tool_name` `Write` for a new file and `Edit` for any other, `tool_input.file_path`, and
+  `tool_response` with `filePath`, `type` and, for up to five files, `structuredPatch`. What it says reaches the model with the file's name. It hears of no file that Git
+  ignores, that was removed, that `git checkout` and the like put in place, or where there are no
+  [file snapshots](#file-snapshots). A `PreToolUse` hook is asked before the command about each file that the
+  command names as one it writes (`> .env`, `sed -i`, `cp`): it can refuse the command or have you asked, and its
+  `allow` does nothing. What a script changes nobody knows before. There is no `content`, `old_string` or
+  `new_string`. A hook whose matcher takes `Bash` too runs for the command only.
 - `PostToolUse` of a command that changed files gets `bashEditDiff` in `tool_response`, when
   [that is on](tui.md#what-a-command-changed): `changedFiles` (full paths, at most 200), `createdFiles`,
   `deletedFiles`, `files` (at most five, with `filePath` and `hunks`), `moreFiles`, and `shared`, `skipped` or
@@ -3244,7 +3384,7 @@ sessions are not removed.
 | `UserPromptExpansion` (`command_name`) | the command's name without `/` |
 | `Interrupt` (`source`) | `user`; `system`, when a hook ended the turn. `reason` is `stop` or `permission_denied`; `via`, where it is known, `terminal` or `client` |
 | `PreModelSwitch`, `PostModelSwitch` | the new model's usual name, such as `claude-opus-5` for every spelling of it. For a model that is not a Claude model every hook runs: check `to_model` |
-| `Notification` (`notification_type`) | `permission_prompt`: a permission, plan or question is open and no key was pressed for 6 seconds; `idle_prompt`: 60 seconds after the work ended, no key since; `agent_needs_input`, `agent_completed`: another session changed while the agents view is open; `elicitation_dialog`, `elicitation_url_dialog`: an MCP server asks, or wants a page opened (instead of `permission_prompt`); `quota_auto_resume_fired`, `quota_auto_resume_stale`, `quota_auto_resume_disabled`: after a rate limit OnlyBash goes on, waits for Enter because the computer slept, or has stopped going on by itself |
+| `Notification` (`notification_type`) | `permission_prompt`: a permission, plan or question is open and no key was pressed for 6 seconds; `idle_prompt`: 60 seconds after the work ended, no key since; `agent_needs_input`, `agent_completed`: another session changed while the agents view is open; `auth_success`, `auth_storage_failure`: a sign-in with `/login` is done, or worked and could not be saved (after the first prompt, as before it no conversation has hooks); `elicitation_dialog`, `elicitation_url_dialog`: an MCP server asks, or wants a page opened (instead of `permission_prompt`); `quota_auto_resume_fired`, `quota_auto_resume_stale`, `quota_auto_resume_disabled`: after a rate limit OnlyBash goes on, waits for Enter because the computer slept, or has stopped going on by itself |
 | `StopFailure` (`error`) | `rate_limit`; `authentication_failed` (HTTP 401 or 403, or the ChatGPT session expired); `billing_error`; `invalid_request`, also a conversation that is too long and an answer that a content filter stopped; `max_output_tokens`, an answer cut off at the output limit; `model_not_found`; `server_error`, also an overloaded service or a stream that broke off; `unknown`, such as no connection |
 
 ```jsonc

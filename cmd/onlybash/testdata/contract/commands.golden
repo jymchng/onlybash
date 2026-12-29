@@ -1,0 +1,214 @@
+onlybash agents --json (exit code 0)
+                                           list
+onlybash agent list --json (exit code 0)
+  .agents[].capabilities                   null
+  .agents[].created_at                     text
+  .agents[].description                    text
+  .agents[].execution.approval_policy      text
+  .agents[].execution.max_budget           number
+  .agents[].execution.max_runtime          number
+  .agents[].execution.max_tokens           number
+  .agents[].execution.max_tool_output      number
+  .agents[].execution.max_turns            number
+  .agents[].execution.mode                 text
+  .agents[].id                             text
+  .agents[].model                          text
+  .agents[].name                           text
+  .agents[].provider                       text
+  .agents[].runtime                        text
+  .agents[].sandbox.allow_host_fs          true or false
+  .agents[].sandbox.allowed_env            null
+  .agents[].sandbox.cpu_limit              text
+  .agents[].sandbox.executor               text
+  .agents[].sandbox.image                  text
+  .agents[].sandbox.memory_limit           text
+  .agents[].sandbox.network                true or false
+  .agents[].sandbox.pids_limit             number
+  .agents[].updated_at                     text
+  .agents[].version                        number
+onlybash agent get agt_g --json (exit code 0)
+  .capabilities                            null
+  .created_at                              text
+  .description                             text
+  .execution.approval_policy               text
+  .execution.max_budget                    number
+  .execution.max_runtime                   number
+  .execution.max_tokens                    number
+  .execution.max_tool_output               number
+  .execution.max_turns                     number
+  .execution.mode                          text
+  .id                                      text
+  .model                                   text
+  .name                                    text
+  .provider                                text
+  .runtime                                 text
+  .sandbox.allow_host_fs                   true or false
+  .sandbox.allowed_env                     null
+  .sandbox.cpu_limit                       text
+  .sandbox.executor                        text
+  .sandbox.image                           text
+  .sandbox.memory_limit                    text
+  .sandbox.network                         true or false
+  .sandbox.pids_limit                      number
+  .updated_at                              text
+  .version                                 number
+onlybash auth status (exit code 1)
+  .authMethod                              text
+  .configDirectory                         text
+  .loggedIn                                true or false
+  .problem                                 text
+  .providers                               list
+onlybash cleanup --dry-run --json (exit code 0)
+  .days                                    number
+  .prompts                                 number
+  .sessions                                list
+onlybash goal-max list --json (exit code 0)
+  .workflow_runs                           list
+onlybash hooks list --json (exit code 0)
+  .sources                                 list
+onlybash plugin list --json (exit code 0)
+  .plugins                                 list
+  .suggested_marketplaces                  null
+onlybash run --json --agent agt_g hi (exit code 0)
+  .output                                  text
+  .state                                   text
+  .task_id                                 text
+onlybash session list --json (exit code 0)
+  .sessions[].agent_id                     text
+  .sessions[].created_at                   text
+  .sessions[].endpoint.subject             text
+  .sessions[].endpoint.transport           text
+  .sessions[].last_heartbeat               text
+  .sessions[].lease_expiry                 text
+  .sessions[].machine_id                   text
+  .sessions[].model                        text
+  .sessions[].permission_mode              text
+  .sessions[].permission_mode_at           text
+  .sessions[].provider                     text
+  .sessions[].resources.elapsed_sec        number
+  .sessions[].resources.max_cost           number
+  .sessions[].resources.max_runtime        number
+  .sessions[].resources.max_tokens         number
+  .sessions[].resources.started_at         text
+  .sessions[].resources.used_cost          number
+  .sessions[].resources.used_tokens        number
+  .sessions[].runtime                      text
+  .sessions[].session_id                   text
+  .sessions[].status                       text
+  .sessions[].updated_at                   text
+  .sessions[].version                      number
+onlybash session get SESSION --json (exit code 0)
+  .agent_id                                text
+  .created_at                              text
+  .effective_mode                          text
+  .endpoint.transport                      text
+  .last_heartbeat                          text
+  .lease_expiry                            text
+  .machine_id                              text
+  .model                                   text
+  .permission_mode                         text
+  .permission_mode_at                      text
+  .provider                                text
+  .resources.elapsed_sec                   number
+  .resources.max_cost                      number
+  .resources.max_runtime                   number
+  .resources.max_tokens                    number
+  .resources.started_at                    text
+  .resources.used_cost                     number
+  .resources.used_tokens                   number
+  .runtime                                 text
+  .session_id                              text
+  .status                                  text
+  .updated_at                              text
+  .version                                 number
+onlybash task list --json (exit code 0)
+  .tasks[].accepted_at                     text
+  .tasks[].agent_id                        text
+  .tasks[].created_at                      text
+  .tasks[].execution.approval_policy       text
+  .tasks[].execution.max_budget            number
+  .tasks[].execution.max_runtime           number
+  .tasks[].execution.max_tokens            number
+  .tasks[].execution.max_tool_output       number
+  .tasks[].execution.max_turns             number
+  .tasks[].execution.mode                  text
+  .tasks[].execution.permission_mode       text
+  .tasks[].finished_at                     text
+  .tasks[].idempotency_key                 text
+  .tasks[].input                           text
+  .tasks[].metadata                        object
+  .tasks[].result                          text
+  .tasks[].session_id                      text
+  .tasks[].started_at                      text
+  .tasks[].state                           text
+  .tasks[].task_id                         text
+  .tasks[].version                         number
+onlybash task get TASK --json (exit code 0)
+  .accepted_at                             text
+  .agent_id                                text
+  .created_at                              text
+  .execution.approval_policy               text
+  .execution.max_budget                    number
+  .execution.max_runtime                   number
+  .execution.max_tokens                    number
+  .execution.max_tool_output               number
+  .execution.max_turns                     number
+  .execution.mode                          text
+  .execution.permission_mode               text
+  .finished_at                             text
+  .idempotency_key                         text
+  .input                                   text
+  .metadata                                object
+  .result                                  text
+  .session_id                              text
+  .started_at                              text
+  .state                                   text
+  .task_id                                 text
+  .version                                 number
+onlybash task result TASK --json (exit code 0)
+  .output                                  text
+  .state                                   text
+  .task_id                                 text
+onlybash task watch TASK --json (exit code 0)
+  a JSON value per line:
+  [].accepted_at                           text
+  [].agent_id                              text
+  [].at                                    text
+  [].created_at                            text
+  [].data                                  object
+  [].event_id                              text
+  [].execution.approval_policy             text
+  [].execution.max_budget                  number
+  [].execution.max_runtime                 number
+  [].execution.max_tokens                  number
+  [].execution.max_tool_output             number
+  [].execution.max_turns                   number
+  [].execution.mode                        text
+  [].execution.permission_mode             text
+  [].finished_at                           text
+  [].idempotency_key                       text
+  [].input                                 text
+  [].metadata                              object
+  [].result                                text
+  [].seq                                   number
+  [].session_id                            text
+  [].started_at                            text
+  [].state                                 text
+  [].task_id                               text
+  [].type                                  text
+  [].version                               number
+onlybash usage --json (exit code 0)
+  .by_conversation                         list
+  .by_day                                  list
+  .by_model                                list
+  .by_project                              list
+  .days                                    number
+  .from                                    text
+  .to                                      text
+  .total.cache_read_tokens                 number
+  .total.cache_write_tokens                number
+  .total.cost_usd                          number
+  .total.input_tokens                      number
+  .total.output_tokens                     number
+  .total.tokens                            number
+  .total.unpriced_tokens                   number

@@ -8,7 +8,7 @@
 # $ONLYBASH_INSTALL_DIR (default: ~/.local/bin). No sudo is used.
 #
 # Environment:
-#   ONLYBASH_VERSION      a tag to install, e.g. v0.8.13 (default: latest)
+#   ONLYBASH_VERSION      the version to install, e.g. 0.8.13 (default: latest)
 #   ONLYBASH_INSTALL_DIR  where to put the binary (default: ~/.local/bin)
 #   GITHUB_TOKEN          optional, raises the GitHub API rate limit
 set -eu
@@ -43,12 +43,21 @@ case "$(uname -m)" in
 	*) die "unsupported architecture $(uname -m)" ;;
 esac
 
+# Before the download: whoever may not write there need not wait for it.
+mkdir -p "$INSTALL_DIR" 2>/dev/null ||
+	die "cannot create $INSTALL_DIR (set ONLYBASH_INSTALL_DIR to a directory you can write to)"
+[ -w "$INSTALL_DIR" ] ||
+	die "you may not write to $INSTALL_DIR. Set ONLYBASH_INSTALL_DIR to a directory of your own, or leave it out for ~/.local/bin."
+known=
+[ -d "${ONLYBASH_HOME:-$HOME/.onlybash}" ] && known=1
+
 tmp=$(mktemp -d 2>/dev/null || mktemp -d -t onlybash)
 trap 'rm -rf "$tmp"' EXIT INT TERM
 
 releases="https://github.com/$REPO/releases"
 network="Check the network, and HTTPS_PROXY if you need a proxy, then run this again."
 tag="${ONLYBASH_VERSION:-}"
+case "$tag" in [0-9]*) tag="v$tag" ;; esac
 if [ -z "$tag" ]; then
 	if ! fetch "https://api.github.com/repos/$REPO/releases/latest" >"$tmp/latest" 2>"$tmp/why"; then
 		why=$(head -n 1 "$tmp/why")
@@ -65,7 +74,13 @@ archive="onlybash_${version}_${os}_${arch}.tar.gz"
 base="https://github.com/$REPO/releases/download/$tag"
 
 say "Downloading onlybash $tag ($os/$arch)…"
-fetch_to "$base/$archive" "$tmp/$archive" || die "download failed: $base/$archive. $network If the version is wrong, $releases lists them."
+fetch_to "$base/$archive" "$tmp/$archive" 2>"$tmp/why" || {
+	why=$(tail -n 1 "$tmp/why")
+	case "$why" in
+		*404*) die "There is no version ${ONLYBASH_VERSION:-$tag} for $os/$arch. $releases lists them." ;;
+		*) die "download failed: $base/$archive (${why:-no answer}). $network" ;;
+	esac
+}
 fetch_to "$base/checksums.txt" "$tmp/checksums.txt" || die "download failed: checksums.txt. $network"
 
 want=$(awk -v f="$archive" '$2 == f { print $1 }' "$tmp/checksums.txt")
@@ -85,8 +100,6 @@ why=$(tar -xozf "$tmp/$archive" -C "$tmp" onlybash 2>&1) ||
 	die "cannot unpack $archive in $tmp ($(printf '%s\n' "$why" | head -n 1)). Nothing was changed. If the disk is full, free some space or set TMPDIR to a folder with room, then run this again."
 [ -f "$tmp/onlybash" ] || die "onlybash binary not found in $archive"
 
-mkdir -p "$INSTALL_DIR" 2>/dev/null ||
-	die "cannot create $INSTALL_DIR (set ONLYBASH_INSTALL_DIR to a directory you can write to)"
 install_target="$INSTALL_DIR/onlybash"
 # A link is followed, as `onlybash update` does: replaced by a file, the program it
 # leads to would stay behind in its old version.
@@ -106,7 +119,19 @@ cp "$tmp/onlybash" "$new" && chmod 755 "$new" && mv -f "$new" "$install_target" 
 
 say "✓ Installed $("$install_target" version 2>/dev/null || echo "onlybash $tag") to $install_target"
 case ":$PATH:" in
-	*":$INSTALL_DIR:"*) ;;
+	*":$INSTALL_DIR:"*)
+		first=$(command -v onlybash 2>/dev/null || true)
+		case "$first" in
+			/*)
+				if ! [ "$first" -ef "$install_target" ]; then
+					sudo=; [ -w "$(dirname "$first")" ] || sudo="sudo "
+					say ""
+					say "⚠ Another onlybash starts first: $first ($("$first" version 2>/dev/null | head -n 1 | cut -c 1-60))"
+					say "  To use the one just installed, remove it:"
+					say "  ${sudo}rm '$first'"
+				fi ;;
+		esac
+		;;
 	*) say ""
 	   say "Your shell does not look in $INSTALL_DIR yet. Run:"
 	   path_line="export PATH=\"$INSTALL_DIR:\$PATH\""
@@ -114,7 +139,7 @@ case ":$PATH:" in
 		fish) say "  fish_add_path $INSTALL_DIR" ;;
 		zsh)  say "  echo '$path_line' >> ~/.zshrc && $path_line" ;;
 		bash) say "  echo '$path_line' >> ~/.bashrc && $path_line" ;;
-		*)    say "  $path_line" ;;
+		*)    say "  echo '$path_line' >> ~/.profile && $path_line" ;;
 	   esac
 	   ;;
 esac
@@ -123,11 +148,7 @@ esac
 if "$install_target" status 2>/dev/null | grep -q '^daemon:  running'; then
 	"$install_target" agents --json >/dev/null || true
 fi
-say ""
-say "Get started:"
-say "  onlybash auth login codex        # use your ChatGPT subscription, or"
-say "  onlybash auth login anthropic    # an API key; other providers: onlybash config providers"
-say "  onlybash                           # start the TUI"
+[ -z "$known" ] || exit 0 # an update: the person knows the rest
 
 # Shell completion (PRD-053): print the line for the user's shell; the
 # script is never edited from here.
@@ -142,3 +163,7 @@ if [ -n "$completion_line" ]; then
 	say "Tab completion (commands, flags, sessions, models):"
 	say "  $completion_line"
 fi
+
+say ""
+say "Start it:"
+say "  onlybash         # in the folder of a project; asks how to sign in"

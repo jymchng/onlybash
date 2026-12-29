@@ -19,7 +19,6 @@ package tui
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -189,6 +188,7 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 	if m.runs != nil && m.runs.run == "" {
 		m.runs.err = ""
 	}
+	m.noteLostShells(msg.shells)
 	m.shells = msg.shells
 	if m.shellSeen == nil {
 		m.shellSeen = map[string]bool{}
@@ -422,33 +422,33 @@ func (m *model) openRow(r bgRow) tea.Cmd {
 // bgRowText is a row's words and what stands behind them.
 func bgRowText(r bgRow, now time.Time) (name, about string) {
 	if a := r.agent; a != nil {
-		about = strings.ToLower(string(a.State))
+		about = stateWord(string(a.State))
 		if a.live() && !a.Started.IsZero() {
 			about += " · " + shortDuration(now.Sub(a.Started))
 		}
 		if a.Model != "" {
 			about += " · " + a.Model
 		}
-		return firstNonEmptyStr(a.Name, a.AgentID) + ": " + oneLine(a.Brief), "agent · " + about
+		return firstNonEmptyStr(a.Name, a.AgentID) + ": " + oneLine(a.Brief), i18n.T("agent · ") + about
 	}
 	if o := r.other; o != nil {
-		return oneLine(o.name), o.kind + " · " + o.about
+		return oneLine(o.name), stateWord(o.kind) + " · " + o.about
 	}
 	s := r.shell
-	about = s.State
+	about = stateWord(s.State)
 	if s.State == "running" && !s.StartedAt.IsZero() {
 		about += " · " + shortDuration(s.Ran(now))
 	} else if s.ExitCode != nil && *s.ExitCode != 0 && !s.MCP {
-		about += fmt.Sprintf(" (exit code %d)", *s.ExitCode)
+		about += i18n.F(" (exit code %d)", *s.ExitCode)
 	}
 	about += outsideNote(s.Unsandboxed, " · ")
 	switch {
 	case s.Workflow != nil:
-		return shownText(runLine(s, now)), "workflow · " + s.State
+		return shownText(runLine(s, now)), i18n.T("workflow · ") + stateWord(s.State)
 	case s.MCP:
-		return oneLine(s.Title()), "MCP call · " + about
+		return oneLine(s.Title()), i18n.T("MCP call · ") + about
 	case s.Monitor != "":
-		return oneLine(s.Title()), "monitor of " + s.Monitor + " · " + about
+		return oneLine(s.Title()), i18n.F("monitor of %s · %s", s.Monitor, about)
 	}
 	return oneLine(firstNonEmptyStr(s.Description, s.Command)), "shell · " + about
 }
@@ -523,7 +523,7 @@ func outsideNote(outside bool, before string) string {
 	if !outside {
 		return ""
 	}
-	return before + "outside sandbox"
+	return before + i18n.T("outside sandbox")
 }
 
 func (m *model) renderBackgroundSheet(width int) string {
@@ -548,37 +548,41 @@ func (m *model) renderBackgroundSheet(width int) string {
 			if b.err != "" {
 				out.WriteString(errorRows(st, b.err, width))
 			} else {
-				out.WriteString("  " + st.dim.Render("Loading…") + "\n")
+				out.WriteString("  " + st.dim.Render(i18n.T("Loading…")) + "\n")
 			}
-			out.WriteString("\n  " + st.dim.Render("← to go back · esc to close") + "\n")
+			out.WriteString("\n  " + st.dim.Render(i18n.T("← to go back · esc to close")) + "\n")
 			return out.String()
 		}
 		out.WriteString("  " + st.bold.Render(s.Title()) + "\n")
 		kind := "shell"
 		if s.MCP {
-			kind = "MCP call"
+			kind = i18n.T("MCP call")
 		} else if s.Monitor != "" {
-			kind = "monitor of " + termtext.Printable(s.Monitor)
+			kind = i18n.F("monitor of %s", termtext.Printable(s.Monitor))
 		}
 		out.WriteString("  " + st.dim.Render(kind+outsideNote(s.Unsandboxed, " · ")) + "\n\n")
-		status := s.State
+		status := stateWord(s.State)
 		if s.ExitCode != nil && s.State != "running" && !s.MCP {
-			status += fmt.Sprintf(" (exit code %d)", *s.ExitCode)
+			status += i18n.F(" (exit code %d)", *s.ExitCode)
 		}
-		out.WriteString("  " + st.bold.Render("Status:") + "   " + status + "\n")
-		out.WriteString("  " + st.bold.Render("Runtime:") + "  " + shortDuration(s.Ran(time.Now()).Round(time.Second)) + "\n")
-		out.WriteString("  " + st.bold.Render("Command:") + "  " + truncate(s.Command, max(10, width-14)) + "\n\n")
-		out.WriteString("  " + st.bold.Render("Output") + "\n")
+		names, wide := []string{i18n.T("Status:"), i18n.T("Runtime:"), i18n.T("Command:")}, 0
+		for _, name := range names {
+			wide = max(wide, lipgloss.Width(name)+2)
+		}
+		out.WriteString("  " + st.bold.Render(padCells(names[0], wide)) + status + "\n")
+		out.WriteString("  " + st.bold.Render(padCells(names[1], wide)) + shortDuration(s.Ran(time.Now()).Round(time.Second)) + "\n")
+		out.WriteString("  " + st.bold.Render(padCells(names[2], wide)) + truncate(s.Command, max(10, width-4-wide)) + "\n\n")
+		out.WriteString("  " + st.bold.Render(i18n.T("Output")) + "\n")
 		lines := strings.Split(strings.TrimRight(s.Output, "\n"), "\n")
 		if strings.TrimSpace(s.Output) == "" {
 			switch {
 			case b.err != "": // said below
 			case b.output == nil:
-				out.WriteString("  " + st.dim.Render("Loading…") + "\n")
+				out.WriteString("  " + st.dim.Render(i18n.T("Loading…")) + "\n")
 			case s.State != "running":
-				out.WriteString("  " + st.dim.Render("No output") + "\n")
+				out.WriteString("  " + st.dim.Render(i18n.T("No output")) + "\n")
 			default:
-				out.WriteString("  " + st.dim.Render("No output yet") + "\n")
+				out.WriteString("  " + st.dim.Render(i18n.T("No output yet")) + "\n")
 			}
 		} else {
 			if len(lines) > 10 {
@@ -594,14 +598,14 @@ func (m *model) renderBackgroundSheet(width int) string {
 				out.WriteString("  " + st.dim.Render("│") + " " + l + strings.Repeat(" ", max(0, inner-lipgloss.Width(l))) + " " + st.dim.Render("│") + "\n")
 			}
 			out.WriteString("  " + st.dim.Render("╰"+strings.Repeat("─", inner+2)+"╯") + "\n")
-			out.WriteString("  " + st.dim.Render(fmt.Sprintf("Showing %s", plural(len(lines), "line", "lines"))) + "\n")
+			out.WriteString("  " + st.dim.Render(i18n.N(len(lines), "Showing %d line", "Showing %d lines")) + "\n")
 		}
 		if b.err != "" {
 			out.WriteString(errorRows(st, b.err, width))
 		}
-		hint := "← to go back · x to stop · enter/space to close · esc to close"
+		hint := i18n.T("← to go back · x to stop · enter/space to close · esc to close")
 		if s.State != "running" {
-			hint = "← to go back · enter/space to close · esc to close"
+			hint = i18n.T("← to go back · enter/space to close · esc to close")
 		}
 		out.WriteString("\n  " + st.dim.Render(hint) + "\n")
 		return out.String()
@@ -609,7 +613,7 @@ func (m *model) renderBackgroundSheet(width int) string {
 	rows, running, ended := m.bgRows()
 	b.cursor = min(b.cursor, len(rows)-1)
 	shells := len(m.backgroundShells())
-	out.WriteString("  " + st.bold.Render("Background") + "\n")
+	out.WriteString("  " + st.bold.Render(i18n.T("Background")) + "\n")
 	if running > 0 {
 		out.WriteString("  " + st.dim.Render(shellsLabel(shells, running-shells, m.runningRuns(), m.runningCalls(), shells-m.stillRunning())) + "\n")
 	}
@@ -617,16 +621,16 @@ func (m *model) renderBackgroundSheet(width int) string {
 	if b.err != "" {
 		out.WriteString(errorRows(st, b.err, width) + "\n")
 	} else if running == 0 {
-		out.WriteString("  " + st.dim.Render("Nothing is running. ctrl+b moves a running command here.") + "\n\n")
+		out.WriteString("  " + st.dim.Render(i18n.T("Nothing is running. ctrl+b moves a running command here.")) + "\n\n")
 	}
 	line := cutLines(&out, "  ", max(10, width-4))
 	from, to := window(b.cursor, len(rows), m.bgRoom())
 	if from > 0 {
-		line(st.hit(hitMove, 0, false) + st.dim.Render(fmt.Sprintf("  ↑ %d more", from)))
+		line(st.hit(hitMove, 0, false) + st.dim.Render(i18n.F("  ↑ %d more", from)))
 	}
 	now := time.Now()
 	for i := from; i < to; i++ {
-		mark, name, about := "  ", fmt.Sprintf("Earlier in this session (%d)", ended), ""
+		mark, name, about := "  ", i18n.F("Earlier in this session (%d)", ended), ""
 		if i != running {
 			name, about = bgRowText(rows[i], now)
 			aboutW := lipgloss.Width(about)
@@ -634,7 +638,7 @@ func (m *model) renderBackgroundSheet(width int) string {
 			name = truncate(termtext.Printable(name), nameW)
 			about = strings.Repeat(" ", max(0, nameW-lipgloss.Width(name))) + "   " + st.dim.Render(termtext.Printable(about))
 		} else if b.earlier {
-			about = st.dim.Render(" · enter to hide")
+			about = st.dim.Render(i18n.T(" · enter to hide"))
 		}
 		if i == b.cursor {
 			mark, name = st.cyan.Render("❯")+" ", st.cyan.Render(name)
@@ -646,11 +650,11 @@ func (m *model) renderBackgroundSheet(width int) string {
 		line(st.hit(hitEnter, i, i == b.cursor) + mark + dot + name + about)
 	}
 	if to < len(rows) {
-		line(st.hit(hitMove, len(rows)-1, false) + st.dim.Render(fmt.Sprintf("  ↓ %d more", len(rows)-to)))
+		line(st.hit(hitMove, len(rows)-1, false) + st.dim.Render(i18n.F("  ↓ %d more", len(rows)-to)))
 	}
-	hint := "↑/↓ to navigate · enter to view · esc to close"
+	hint := i18n.T("↑/↓ to navigate · enter to view · esc to close")
 	if b.cursor < running {
-		hint = "↑/↓ to navigate · x to stop · enter to view · esc to close"
+		hint = i18n.T("↑/↓ to navigate · x to stop · enter to view · esc to close")
 	}
 	out.WriteString("\n  " + st.dim.Render(hint) + "\n")
 	return out.String()

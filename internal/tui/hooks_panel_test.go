@@ -12,6 +12,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 // hookList is a project with n hooks, as the daemon reports it.
@@ -177,6 +178,23 @@ func TestSwitchesOffAreShown(t *testing.T) {
 	m.applySwitchesOff(&ev)
 	if got := strings.Join(m.history, ""); !strings.Contains(got, "webTools counts as off") {
 		t.Errorf("history %q", got)
+	}
+}
+
+// That commands run without the sandbox is said once: at the start, or by the
+// daemon where the start did not look, as with another computer's.
+func TestNoSandboxIsSaidOnce(t *testing.T) {
+	ev := core.Event{Type: "settings.switches_off", Data: map[string]any{"message": sandbox.Unconfined + "no user namespaces."}}
+	for _, said := range []bool{false, true} {
+		var errOut bytes.Buffer
+		o := plainOpts()
+		o.Err, o.SaidUnconfined = &errOut, said
+		(&withheldNote{}).see(&o, &ev)
+		m := newModel(o)
+		m.applySwitchesOff(&ev)
+		if inPrint, inChat := errOut.Len() > 0, strings.Contains(strings.Join(m.history, ""), "no user namespaces"); inPrint == said || inChat == said {
+			t.Errorf("said at the start: %v; with -p %q, in the conversation %q", said, errOut.String(), m.history)
+		}
 	}
 }
 

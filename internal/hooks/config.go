@@ -63,6 +63,8 @@ const (
 	// ElicitationResult change the person's answer.
 	Elicitation       = "Elicitation"
 	ElicitationResult = "ElicitationResult"
+	// MessageDisplay can change how an answer looks on the screen.
+	MessageDisplay = "MessageDisplay"
 )
 
 var supportedEvents = map[string]bool{
@@ -73,7 +75,7 @@ var supportedEvents = map[string]bool{
 	PostToolBatch: true, Interrupt: true, PreModelSwitch: true, PostModelSwitch: true, TaskCreated: true, TaskCompleted: true,
 	FileChanged: true, ConfigChange: true, WorktreeCreate: true, WorktreeRemove: true,
 	Setup: true, CwdChanged: true, PreSkillShellCommand: true,
-	TeammateIdle: true, DirectoryAdded: true, Elicitation: true, ElicitationResult: true,
+	TeammateIdle: true, DirectoryAdded: true, Elicitation: true, ElicitationResult: true, MessageDisplay: true,
 }
 
 const powerShell = "powershell" // Handler.Shell
@@ -82,7 +84,7 @@ const powerShell = "powershell" // Handler.Shell
 // approval from then does not cover them. plugins.HookVersion is the newest.
 func (h Handler) version() int {
 	if h.Type == typeAgent {
-		return 18
+		return 19
 	}
 	v := eventVersion(h.Event)
 	if v > 14 {
@@ -137,6 +139,8 @@ func (h Handler) newKind() string {
 // (contentHash): an older approval does not cover them.
 func eventVersion(event string) int {
 	switch {
+	case event == MessageDisplay:
+		return 18
 	case event == TeammateIdle || event == DirectoryAdded || eliciting(event):
 		return 16
 	case event == PreSkillShellCommand:
@@ -287,6 +291,9 @@ func (h Handler) timeout() time.Duration {
 	}
 	if h.Type == typeAgent {
 		return 60 * time.Second
+	}
+	if h.Event == MessageDisplay { // the person waits for the text
+		return 10 * time.Second
 	}
 	if h.Event == UserPromptSubmit || h.Event == PreModelSwitch || h.Event == Interrupt {
 		return 30 * time.Second
@@ -590,16 +597,36 @@ func (h Handler) matchesTool(tool string) bool {
 	return h.match(tool) || slices.ContainsFunc(ToolNames(tool), h.match)
 }
 
-// FileHooks says which hooks wait for Claude Code's file tools: here the model
-// changes files with bash, so they do not see it.
+// onFiles reports whether a hook is on a file tool and not on bash.
+func (h Handler) onFiles(tool string) bool {
+	return h.matchesTool(tool) && !h.matchesTool("bash")
+}
+
+// ForFiles reports whether an approved hook on Edit or Write, and not on Bash,
+// waits for the event.
+func (r *Runner) ForFiles(event string) bool {
+	for i := range r.set.Sources {
+		src := &r.set.Sources[i]
+		for at, h := range src.Handlers {
+			if src.Status == StatusApproved && h.Event == event && h.State == "" && r.runsNow(src, at) && (h.onFiles("edit") || h.onFiles("write")) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// FileHooks says which hooks wait for Claude Code's file tools before a file
+// changes: here the model changes files with bash, so they hear only of those
+// that the command names.
 func FileHooks(set *Set) (out []string) {
 	last := ""
 	for _, src := range set.Sources {
 		for _, h := range src.Handlers {
-			if h.match == nil || !strings.HasSuffix(h.Event, "ToolUse") || h.matchesTool("bash") || !h.match("Edit") && !h.match("Write") {
+			if h.match == nil || h.Event != PreToolUse || h.matchesTool("bash") || !h.match("Edit") && !h.match("Write") {
 				continue
 			}
-			line := "The " + h.Event + " hook on " + h.Matcher + " in " + src.Path + " does not see file changes: OnlyBash makes them with bash. Use the matcher Bash"
+			line := "The " + h.Event + " hook on " + h.Matcher + " in " + src.Path + " only sees the files that a command names: OnlyBash changes files with bash, and what a script changes is not known before. To forbid files, use a deny rule"
 			if line != last {
 				out = append(out, line)
 			}

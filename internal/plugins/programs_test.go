@@ -98,12 +98,12 @@ func TestProgramsNeedTheirOwnApproval(t *testing.T) {
 	hook := map[string]string{"hooks/hooks.json": sample["hooks/hooks.json"]}
 	for name, c := range map[string]struct {
 		files map[string]string
+		at    int
 		asks  bool
-		since int
 	}{
-		"monitor":  {with(hook, map[string]string{"monitors/monitors.json": watchLog}), true, 16},
-		"program":  {map[string]string{"bin/deploy.sh": "x"}, true, 16},
-		"the hook": {hook, false, hookKinds},
+		"monitor":  {with(hook, map[string]string{"monitors/monitors.json": watchLog}), 16, true},
+		"program":  {map[string]string{"bin/deploy.sh": "x"}, 16, true},
+		"the hook": {hook, hookKinds, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -111,7 +111,7 @@ func TestProgramsNeedTheirOwnApproval(t *testing.T) {
 			g := install(t, s, write(t, t.TempDir(), with(c.files, map[string]string{".claude-plugin/plugin.json": `{"name":"fmt"}`})))
 			if err := s.update(ctx, func(st *State) error {
 				r := st.Plugins[g.ID]
-				r.HookVersion = c.since
+				r.HookVersion = c.at
 				st.Plugins[g.ID] = r
 				return nil
 			}); err != nil {

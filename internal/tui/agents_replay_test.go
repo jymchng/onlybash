@@ -93,7 +93,7 @@ func TestAgentViewMatchesMain(t *testing.T) {
 		if got != want {
 			t.Fatalf("styled=%v: agent view differs from main:\n--- main\n%q\n--- agent\n%q", styled, want, got)
 		}
-		for _, s := range []string{"Thought for 6s", "Brewed for 6s · 15.0k tokens", "Bash(sleep 30)", "to run in background"} {
+		for _, s := range []string{"Thought for 6s", "Brewed for 6s · done " + base.opts.clock(time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)) + " · 15.0k tokens", "Bash(sleep 30)", "to run in background"} {
 			if !strings.Contains(stripANSI(got), s) {
 				t.Fatalf("styled=%v: expected %q in:\n%s", styled, s, stripANSI(got))
 			}

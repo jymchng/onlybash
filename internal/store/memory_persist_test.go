@@ -132,12 +132,15 @@ func TestDeletedSessionLeavesTheFile(t *testing.T) {
 	must(t, m.CreateSession(ctx, &core.Session{ID: "ses_a", Version: 1}))
 	must(t, m.CreateTask(ctx, &core.Task{ID: "tsk_a", SessionID: "ses_a", Input: "a secret", State: core.TaskCompleted, Version: 1}))
 	must(t, m.Save())
-	m.StartAutosave(ctx, time.Hour, nil)
+	saved := make(chan error, 10)
+	m.StartAutosave(ctx, time.Hour, func(err error) { saved <- err })
 	if _, err := m.PurgeSession(ctx, "ses_a"); err != nil {
 		t.Fatal(err)
 	}
 	for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
 		if b, _ := os.ReadFile(path); !strings.Contains(string(b), "a secret") {
+			must(t, <-saved)
+			must(t, <-saved) // a moment later once more: the folder is not free before
 			return
 		}
 		if time.Now().After(end) {

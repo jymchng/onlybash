@@ -103,8 +103,8 @@ type Options struct {
 	VimRemaps    map[string]string
 	PromptColor  string // /color: the prompt bar's ANSI colour ("" dim)
 	replay       map[string]any
-	outputLost   context.CancelCauseFunc // stream-json: a line could not be written
-	JSONSchema   string                  // with PrintResult: the result's JSON Schema (--json-schema)
+	lines        *lineWriter // of a run whose output a program reads (lineOut)
+	JSONSchema   string      // with PrintResult: the result's JSON Schema (--json-schema)
 	MaxCost      float64
 	spentUSD     float64 // by the messages that print mode has sent
 	SessionTitle string
@@ -160,10 +160,12 @@ type Options struct {
 	headerDir string
 
 	// Side by side, so that eight take the room of one (TestModelCopySize).
-	PrintResult          bool
-	Verbose              bool // with PrintResult and text output: running commands' new output lines on Err
-	NewSession           bool // SessionID names a session to create (--session-id)
-	PartialMessages      bool // stream-json: also print text deltas (--include-partial-messages)
+	PrintResult     bool
+	Verbose         bool // with PrintResult and text output: running commands' new output lines on Err
+	NewSession      bool // SessionID names a session to create (--session-id)
+	PartialMessages bool // stream-json: also print text deltas (--include-partial-messages)
+	// SaidUnconfined: the start has said that commands run without the sandbox.
+	SaidUnconfined       bool
 	NoPersistence        bool // --no-session-persistence: the daemon deletes the session after the run
 	DisableSlashCommands bool // --disable-slash-commands: no commands or skills
 	StrictMCPConfig      bool // --strict-mcp-config: only the MCPConfig servers
@@ -176,6 +178,7 @@ type Options struct {
 	HookEvents           bool // --include-hook-events
 	ForwardSubagents     bool // --forward-subagent-text
 	RefusePrompts        bool // --permission-prompts none
+	HostAnswers          bool // --permission-prompts host, given with stream-json input: the program is asked
 	NoThinking           bool // alt+t
 	MentionsOff          bool // @file names a file and does not bring it along
 	NoLocalModels        bool // localModelDetection: false
@@ -184,6 +187,7 @@ type Options struct {
 	Attached             bool // opened with onlybash attach; Ctrl+Z detaches the client
 	TitleAuto            bool // SessionTitle is not a name the person gave
 	AgentHub             bool
+	FromClaudeCode       bool // a first start beside Claude Code: names /import
 	JustUpdated          bool
 }
 
@@ -723,11 +727,19 @@ func RenderToolResult(o *Options, line string, detail []string) string {
 // running is how many shells still run, and how many of them are workflows
 // and calls to MCP servers.
 func RenderCost(o *Options, verb string, elapsed time.Duration, tokens int64, cost float64, running ...int) string {
+	return renderTurnEnd(o, "", verb, elapsed, tokens, cost, running...)
+}
+
+// renderTurnEnd is RenderCost with the time at which the turn ended.
+func renderTurnEnd(o *Options, done, verb string, elapsed time.Duration, tokens int64, cost float64, running ...int) string {
 	if turnedOff(o.screen().ShowTurnDuration) {
 		return ""
 	}
 	st := stylesFor(o)
-	line := i18n.F("✻ %s for %s · %s tokens", i18n.Look(verb), shortDuration(elapsed), humanTokens(tokens))
+	if done != "" {
+		done = " · " + i18n.F("done %s", done)
+	}
+	line := i18n.F("✻ %s for %s%s · %s tokens", i18n.Look(verb), shortDuration(elapsed), done, humanTokens(tokens))
 	if cost > 0 {
 		// Unpriced models (no modelPricing, no price in /models) show none.
 		line += " · " + Dollars(cost)
@@ -1116,7 +1128,7 @@ func RenderEvent(o *Options, ev *core.Event) string {
 	case "tool.end":
 		return ""
 	case "model.delta":
-		text, _ := ev.Data["text"].(string)
+		text, _ := ShownDelta(ev)
 		return text
 	case "task.completed":
 		return st.green.Render("✓ completed") + "\n"

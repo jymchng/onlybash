@@ -35,7 +35,7 @@ func init() {
 	availableModelsMatch
 	browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled
 	crossSessionInbound
-	customHeadersHelper defaultShell defaultToAgentsView desktopMcpServersListScope
+	customHeadersHelper defaultToAgentsView desktopMcpServersListScope
 	desktopSessionCleanupPeriodDays dialogExpiry diffTool disableAgentView disableArtifact
 	disableBrowserExternalNavigation disableClaudeAiConnectors
 	disableCommandPluginSources disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills
@@ -53,7 +53,7 @@ func init() {
 	policyHelper precomputeCompactionEnabled prependPlugins
 	processWrapper prStatusFooterEnabled prUrlTemplate remote remoteControlAtStartup
 	requiredMaximumVersion
-	showThinkingSummaries skillListingBudgetFraction
+	skillListingBudgetFraction
 	skillListingMaxDescChars skipAutoPermissionPrompt skipDangerousModePermissionPrompt skipWebFetchPreflight
 	sshConfigs sshHostAllowlist sshHostCommands
 	subagentPromptCacheTtl switchModelsOnFlag
@@ -167,11 +167,6 @@ func decodeAnew(data []byte, s *Settings) error {
 	s.Hooks, s.DisableAllHooks = hooks.Hooks, hooks.DisableAllHooks
 	s.AllowManagedHooksOnly, s.EnableHooks = hooks.AllowManagedHooksOnly, hooks.EnableHooks
 	s.AllowedHTTPHookURLs, s.HTTPHookAllowedEnvVars = hooks.AllowedHTTPHookURLs, hooks.HTTPHookAllowedEnvVars
-	for name, m := range s.ModelSettings {
-		if m.AutoCompactWindow != nil {
-			ignored = append(ignored, "modelSettings."+name+".autoCompactWindow")
-		}
-	}
 	sort.Strings(ignored)
 	s.Ignored, s.limits = ignored, limits
 	return nil

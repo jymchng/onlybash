@@ -97,6 +97,8 @@ func TestBundledRequests(t *testing.T) {
 	r := reviewRepo{t: t, dir: t.TempDir()}
 	for cmd, has := range map[string][]string{
 		"/run":                              {"Start this project's app", "stop at the end what you started"},
+		"/run-skill-generator":              {"skills/run-NAME/SKILL.md", "clean environment", "git clone --local", "Do not commit"},
+		"/run-skill-generator with podman":  {"What the person says about it: with podman"},
 		"/run open the start page":          {"What to do in it: open the start page"},
 		"/verify":                           {"Start this project's app", "what this branch and the uncommitted files change", "not verified"},
 		"/verify the login keeps 100% of x": {"Then check the change: the login keeps 100% of x."},

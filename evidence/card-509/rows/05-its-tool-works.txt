@@ -1,0 +1,33 @@
+● deliveries - where (MCP)
+  ⎿  at the depot
+Thought for 0s, used 1 tool
+
+● The command said: {"content":"at the depot","ok":true,"server":"deliveries"}
+
+✻ Pondered for 0s · 240 tokens
+
+❯ where is parcel 8
+
+● deliveries - where (MCP)
+  ⎿  Error: mcp__deliveries__where: HTTP 502: <!DOCTYPE HTML>
+Thought for 0s, used 1 tool · 1 failed
+
+● The command said: {"error":"mcp__deliveries__where: HTTP 502: \u003c!DOCTYPE
+  HTML\u003e\n\u003chtml lang="en"\u003e\n \u003chead\u003e\n \u003cmeta charset="utf-8"\u003e\n
+  \u003ctitle\u003eError re
+
+✻ Noodled for 0s · 240 tokens
+
+❯ where is parcel 9
+
+● deliveries - where (MCP)
+  ⎿  at the depot
+Thought for 0s, used 1 tool
+
+● The command said: {"content":"at the depot","ok":true,"server":"deliveries"}
+
+✻ Brewed for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

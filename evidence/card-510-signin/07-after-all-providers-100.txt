@@ -1,0 +1,30 @@
+
+  How do you want to sign in?
+
+  Find: ▏
+
+  ❯ Amazon Bedrock                                uses your sign-in there
+    Anthropic                                     API key
+    Any OpenAI-compatible endpoint (set baseUrl)  needs an address in the settings
+    Azure OpenAI                                  uses your sign-in there
+    Cerebras                                      API key
+    ChatGPT subscription                          signs in with the browser
+    Command Code                                  API key
+    DeepSeek                                      API key
+    Fireworks AI                                  API key
+    Google Cloud Agent Platform                   uses your sign-in there
+    Google Gemini                                 API key
+    Groq                                          API key
+    llama.cpp server                              a server on this computer; does not run now
+    LM Studio                                     a server on this computer; does not run now
+    Microsoft Foundry                             uses your sign-in there
+    Mistral                                       API key
+    Moonshot AI                                   API key
+    Ollama                                        runs on this computer
+    OpenAI                                        API key
+    OpenCode Zen                                  API key
+    OpenRouter                                    API key
+    Together AI                                   API key
+    vLLM                                          a server on this computer; does not run now
+
+  type to find · ↑/↓ to choose · enter to confirm · esc to go back

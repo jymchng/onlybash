@@ -122,6 +122,7 @@ type clickState struct {
 	question *questionSheet // whose row that is; nil for a panel's
 	cuts     map[uint32]*cutResult
 	slid     map[uint32]int // how far wide tables have gone (table_slide.go)
+	notch    float64        // what the wheel owes: less than a line (scroll_speed.go)
 }
 
 // clickWaits reports a row that was clicked once and takes one click more.
@@ -141,6 +142,13 @@ func (m *model) clickBelow(rows []string, msg tea.MouseMsg) tea.Cmd {
 	c := m.clicked()
 	armed := c.armed
 	c.armed = 0
+	if m.planBeside() && m.side.plan.focus {
+		if m.side.plan.keepNote(); m.askedPlan() != nil {
+			m.leavePlan()
+			return nil
+		}
+		m.side.plan.focus = false
+	}
 	if f := m.side.file; f != nil && f.focus {
 		if f.focus = false; m.question != nil {
 			return nil // it takes the keys from now on, after its pause
@@ -273,6 +281,8 @@ func (m *model) listCursor() int {
 // press is a key that a click stands for. What keybindings.json makes of the
 // key does not count.
 func (m *model) press(key tea.KeyMsg) tea.Cmd {
+	m.freshKeys()
+	m.aside.keys.looked = time.Now() // not again below
 	bound, draft := m.keymap, m.draftState()
 	m.keymap = nil
 	_, cmd := m.update(key)
@@ -290,6 +300,9 @@ func (m *model) pathsListed() bool {
 // wheelList moves the cursor of the list under the mouse, or the text of a
 // sheet that has no list.
 func (m *model) wheelList(msg tea.MouseMsg) (tea.Cmd, bool) {
+	if m.info != nil && m.info.speed != nil && m.overlay == nil {
+		return nil, false // it moves the conversation, to try the speed
+	}
 	_, open := m.openPanel()
 	open = open || m.overlay != nil
 	if !open && !m.questionReady() && !m.menuOpen && !m.mentionOpen && m.histSearch == nil && !m.pathsListed() || m.overlay == nil && msg.Y < m.viewportHeight() {
@@ -325,7 +338,7 @@ func (m *model) wheelText(msg tea.MouseMsg) (tea.Cmd, bool) {
 	if msg.Button == tea.MouseButtonWheelUp {
 		key.Type = tea.KeyUp
 	}
-	cmds := make([]tea.Cmd, scrollLines)
+	cmds := make([]tea.Cmd, m.wheelLines())
 	for i := range cmds {
 		cmds[i] = m.press(key)
 	}

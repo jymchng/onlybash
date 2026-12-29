@@ -206,6 +206,10 @@ func (m *model) handleQuestionKey(msg tea.KeyMsg) tea.Cmd {
 	if key == "ctrl+g" && s.plan != nil {
 		return m.editPlan()
 	}
+	if key == "right" && m.askedPlan() != nil && (s.vim == nil || s.cursor[0] != s.otherRow(0)) {
+		m.focusPlan()
+		return nil
+	}
 	if m.vimOtherKey(msg) {
 		return nil
 	}
@@ -359,6 +363,9 @@ func questionNumber(msg tea.KeyMsg) (int, bool) {
 func (m *model) submitAnswers() tea.Cmd {
 	s := m.question
 	m.question = nil
+	if s.plan != nil && s.plan.modes != nil {
+		return m.goOnWithPlan(s)
+	}
 	m.history = append(m.history, renderAnswered(m.styles, s.questions, s.answers(), flowWidth))
 	m.markAnswered(s)
 	if s.plan != nil {
@@ -377,14 +384,10 @@ func (m *model) submitAnswers() tea.Cmd {
 	if c == nil {
 		return nil
 	}
-	if q := &s.questions[0]; asksSignIn(q) && s.answer(0) == core.AnswerSignIn {
+	if q := &s.questions[0]; asksSignIn(q) && s.answer(0) == core.AnswerSignIn && m.signInPlace() == "" {
 		return m.signInForCall(q, id, answers)
 	}
-	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		return questionAnsweredMsg{err: c.AnswerQuestions(ctx, id, answers, comment)}
-	}
+	return m.sendAnswer(false, func(ctx context.Context) error { return c.AnswerQuestions(ctx, id, answers, comment) })
 }
 
 var openLinkWith = openInBrowser // tests replace it
@@ -405,6 +408,9 @@ func (m *model) openLink(address string) {
 func (m *model) declineQuestions() tea.Cmd {
 	s := m.question
 	m.question = nil
+	if s.plan != nil && s.plan.modes != nil {
+		return nil // nobody waits for the answer
+	}
 	m.history = append(m.history, renderDeclined(m.styles, s.questions, flowWidth))
 	m.markAnswered(s)
 	c, id, taskID := m.opts.Client, s.approvalID, s.taskID
@@ -414,11 +420,7 @@ func (m *model) declineQuestions() tea.Cmd {
 		if c == nil {
 			return nil
 		}
-		return func() tea.Msg {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			return questionAnsweredMsg{declined: true, err: c.DecideApproval(ctx, id, core.ApprovalDenied, "user")}
-		}
+		return m.sendAnswer(true, func(ctx context.Context) error { return c.DecideApproval(ctx, id, core.ApprovalDenied, "user") })
 	}
 	if taskID == "" {
 		taskID = m.taskID
@@ -537,7 +539,7 @@ func (m *model) renderQuestionSheet(width int) string {
 	cur := s.cursor[s.tab]
 	var text []string
 	inScript := false // of a workflow: from the first empty line on
-	for _, para := range strings.Split(q.Question, "\n") {
+	for _, para := range strings.Split(m.planAsked(s, q.Question), "\n") {
 		if q.Action == actionWorkflow {
 			para = shownText(para)
 			inScript = inScript || para == ""
@@ -585,6 +587,9 @@ func (m *model) renderQuestionSheet(width int) string {
 		text = append(s.scriptWindow(st, text[:end], room-len(text)+end), text[end:]...)
 	}
 	b.WriteString(strings.Join(text, "\n") + "\n")
+	if note := m.signInNote(&q); note != "" {
+		b.WriteString("\n  " + strings.Join(wrapExact(note, max(10, width-4)), "\n  ") + "\n")
+	}
 	b.WriteString("\n")
 	box := func(i int) string {
 		if !q.MultiSelect {
@@ -601,7 +606,7 @@ func (m *model) renderQuestionSheet(width int) string {
 	}
 	for i, o := range q.Options {
 		on := cur == i
-		label := shownText(o.Label)
+		label := shownText(m.signInLabel(&q, o.Label))
 		if !q.MultiSelect && s.picked[s.tab][i] {
 			label += " ✔"
 		}

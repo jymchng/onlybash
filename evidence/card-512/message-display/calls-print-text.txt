@@ -1,0 +1,1 @@
+{"index":0,"final":true,"delta":"**Two** steps:\n\n1. Build with `make`.\n2. Run the *tests*.\n\nThe token is tok-12345.\nThat is all."}
