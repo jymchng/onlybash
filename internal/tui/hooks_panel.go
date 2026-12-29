@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/startedby"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -181,6 +182,10 @@ func (m *model) handleHooksKey(msg tea.KeyMsg) tea.Cmd {
 			if p.scroll < end { // nobody approves what they were not shown
 				p.scroll = min(end, p.scroll+rows)
 				p.err = in.say("Read to the end first (pgdn), then approve.")
+				return nil
+			}
+			if startedby.Agent() {
+				p.err = startedby.Refusal().Error()
 				return nil
 			}
 			decision = hooks.Approved

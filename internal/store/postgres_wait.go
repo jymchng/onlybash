@@ -25,6 +25,10 @@ const (
 	// long, a reader looks into the database, and again after as long. Another
 	// server may have the task now.
 	tailQuiet = 2 * time.Second
+	// tailQuietMost is how long at most, while nothing comes: with hundreds of
+	// turns that wait for something, looking was half of what the database was
+	// asked (card #514).
+	tailQuietMost = 15 * time.Second
 	// tailWatched is how long after its last reader a task's events are kept.
 	tailWatched = 5 * time.Second
 	// tailIdle is how long a task without events or readers is remembered.
@@ -46,6 +50,8 @@ type eventTail struct {
 	events     []*core.Event
 	from, last int64
 	stored     time.Time // the last events; zero: none by this process
+	look       time.Time // when a reader next asks the database
+	quiet      time.Duration
 	read       time.Time // the last reader left
 	readers    int
 	news       chan struct{} // closed when there are more
@@ -87,6 +93,7 @@ func (t *eventTails) add(task string, before int64, events []*core.Event) {
 		tail.events, tail.from = nil, last
 	}
 	tail.last, tail.stored = last, now
+	tail.look, tail.quiet = now.Add(tailQuiet), tailQuiet
 	close(tail.news)
 	tail.news = make(chan struct{})
 }
@@ -120,21 +127,73 @@ func (t *eventTails) leave(tail *eventTail) {
 	tail.read = time.Now()
 }
 
-// after returns the kept events after a sequence. known is false when only the
-// database can say what there is. news closes when there are more.
-func (t *eventTails) after(tail *eventTail, seq int64, limit int) (events []*core.Event, known, own bool, news <-chan struct{}) {
+// tailView is what is known about a task's events after some sequence.
+type tailView struct {
+	events []*core.Event
+	ask    bool // only the database can say what there is
+	own    bool // this process stores the task's events
+	news   <-chan struct{}
+	look   time.Duration // until the database is to be asked, unless news comes
+}
+
+// after returns the kept events after a sequence.
+func (t *eventTails) after(tail *eventTail, seq int64, limit int) tailView {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	own, news = !tail.stored.IsZero(), tail.news
-	if !own || seq < tail.from {
-		return nil, false, own, news
+	v := tailView{own: !tail.stored.IsZero(), news: tail.news}
+	if !v.own || seq < tail.from {
+		v.ask, v.look = true, tailQuiet
+		return v
 	}
 	for _, e := range tail.events {
-		if e.Seq > seq && (limit <= 0 || len(events) < limit) {
-			events = append(events, cloneEvent(e))
+		if e.Seq > seq && (limit <= 0 || len(v.events) < limit) {
+			v.events = append(v.events, cloneEvent(e))
 		}
 	}
-	return events, len(events) > 0 || time.Since(tail.stored) < tailQuiet, own, news
+	now := time.Now()
+	if len(v.events) == 0 && !now.Before(tail.look) {
+		v.ask = true
+		tail.quiet = min(2*tail.quiet, tailQuietMost)
+		tail.look = now.Add(tail.quiet)
+	}
+	v.look = max(time.Until(tail.look), time.Millisecond)
+	return v
+}
+
+// made notes a task that this process has just created: it has no events, and
+// nobody else knows of it.
+func (t *eventTails) made(task string) {
+	now := time.Now()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if tail := t.tailLocked(task); tail.stored.IsZero() {
+		tail.stored, tail.look, tail.quiet = now, now.Add(tailQuiet), tailQuiet
+	}
+}
+
+// lost notes that the database has an event that was not stored here: another
+// server runs the task now, and is looked at as often as any other's.
+func (t *eventTails) lost(tail *eventTail, seq int64) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if seq > tail.last {
+		tail.stored = time.Time{}
+	}
+}
+
+// lasts is the last sequence of each task as far as known, else 0: whoever
+// uses it has the database check it.
+func (t *eventTails) lasts(tasks []string) map[string]int64 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	last := make(map[string]int64, len(tasks))
+	for _, id := range tasks {
+		last[id] = 0
+		if tail := t.tasks[id]; tail != nil && !tail.stored.IsZero() {
+			last[id] = tail.last
+		}
+	}
+	return last
 }
 
 var _ EventNotifier = (*Postgres)(nil)
@@ -147,11 +206,11 @@ func (p *Postgres) WaitEvents(ctx context.Context, taskID string, afterSeq int64
 		if err := ctx.Err(); err != nil {
 			return nil, err // as ListEvents, also when there are events
 		}
-		events, known, own, news := p.tails.after(tail, afterSeq, limit)
-		if len(events) > 0 {
-			return events, nil
+		v := p.tails.after(tail, afterSeq, limit)
+		if len(v.events) > 0 {
+			return v.events, nil
 		}
-		if !known {
+		if v.ask {
 			found, err := p.ListEvents(ctx, taskID, afterSeq, limit)
 			if err != nil {
 				if ctx.Err() != nil {
@@ -160,14 +219,17 @@ func (p *Postgres) WaitEvents(ctx context.Context, taskID string, afterSeq int64
 				return nil, errs.Errorf("wait for events of %s: %w", taskID, err)
 			}
 			if len(found) > 0 {
+				if v.own {
+					p.tails.lost(tail, found[len(found)-1].Seq)
+				}
 				return found, nil
 			}
 		}
 		look := remote
-		if own {
-			look = tailQuiet
+		if v.own {
+			look = v.look
 		}
-		if err := waitNews(ctx, news, look); err != nil {
+		if err := waitNews(ctx, v.news, look); err != nil {
 			return nil, err
 		}
 	}

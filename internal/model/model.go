@@ -105,6 +105,9 @@ type Usage struct {
 	// CacheWrite counts prompt tokens written to the cache this request
 	// (Anthropic's cache_creation_input_tokens); they bill at a premium.
 	CacheWrite int64 `json:"cache_write_tokens,omitempty"`
+	// CacheWriteHour are those of CacheWrite that are kept for an hour, which
+	// costs more than the usual five minutes.
+	CacheWriteHour int64 `json:"cache_write_hour_tokens,omitempty"`
 	// WebSearches are the searches the API made for Request.Search.
 	WebSearches int64 `json:"web_searches,omitempty"`
 }
@@ -217,6 +220,8 @@ type streamState struct {
 	// cfg and model are what the request went to, for errors in the stream.
 	cfg   *ProviderConfig
 	model string
+	// hour says that the request asked for a cache of an hour.
+	hour bool
 }
 
 // text passes a delta on and remembers that something was shown.
@@ -264,6 +269,12 @@ func (p Pricing) CacheWriteRate() float64 {
 	return p.InputPerMTok * 1.25
 }
 
+// CacheWriteHourRate is the rate for tokens kept for an hour: Anthropic takes
+// twice the input rate. A higher cacheWrite is one that a person set for them.
+func (p Pricing) CacheWriteHourRate() float64 {
+	return max(2*p.InputPerMTok, p.CacheWriteRate())
+}
+
 // CacheReadRate returns the effective cached-input rate.
 func (p Pricing) CacheReadRate() float64 {
 	if p.CacheReadPerMTok > 0 {
@@ -290,7 +301,8 @@ func contains(s, sub string) bool {
 func UsageCost(u Usage, p Pricing) float64 {
 	return float64(u.InputTokens)/1e6*p.InputPerMTok +
 		float64(u.CacheRead)/1e6*p.CacheReadRate() +
-		float64(u.CacheWrite)/1e6*p.CacheWriteRate() +
+		float64(u.CacheWrite-u.CacheWriteHour)/1e6*p.CacheWriteRate() +
+		float64(u.CacheWriteHour)/1e6*p.CacheWriteHourRate() +
 		float64(u.OutputTokens)/1e6*p.OutputPerMTok +
 		float64(u.WebSearches)*webSearchUSD
 }

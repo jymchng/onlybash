@@ -164,16 +164,16 @@ func (s *Server) streamTaskEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	flusher.Flush()
+	if notifier, ok := s.deps.Store.(store.EventNotifier); ok && !task.State.Terminal() {
+		// It starts with the events that are there already.
+		s.streamWithNotifier(ctx, sw, flusher, taskID, streamCursor(r), notifier)
+		return
+	}
 	// Replay any events already recorded, from the caller's cursor.
 	lastSeq := s.replayEvents(ctx, sw, flusher, taskID, streamCursor(r))
 
 	if task.State.Terminal() {
 		s.streamEnd(ctx, sw, flusher, task, lastSeq)
-		return
-	}
-
-	if notifier, ok := s.deps.Store.(store.EventNotifier); ok {
-		s.streamWithNotifier(ctx, sw, flusher, taskID, lastSeq, notifier)
 		return
 	}
 	poll := time.NewTicker(ssePollInterval)
@@ -222,7 +222,7 @@ func (s *Server) streamWithNotifier(ctx context.Context, sw *sseWriter, flusher 
 				flusher.Flush()
 				lastPing = time.Now()
 			}
-			if time.Since(lastCheck) >= sseTaskRefreshInterval {
+			if time.Since(lastCheck) >= s.taskRefresh(taskID) {
 				current, gerr := s.deps.Store.GetTask(ctx, taskID)
 				if gerr != nil {
 					return
@@ -255,7 +255,7 @@ func (s *Server) streamWithNotifier(ctx context.Context, sw *sseWriter, flusher 
 		}
 		// The state is saved before the event that tells of it: until then there
 		// is nothing to ask for at each piece of an answer.
-		if !sw.ended && time.Since(lastCheck) < sseTaskRefreshInterval {
+		if !sw.ended && time.Since(lastCheck) < s.taskRefresh(taskID) {
 			continue
 		}
 		current, gerr := s.deps.Store.GetTask(ctx, taskID)

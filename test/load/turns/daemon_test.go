@@ -4,6 +4,7 @@ package turns
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -68,6 +69,8 @@ type stats struct {
 	Writes     uint64 // write system calls
 	Written    uint64 // bytes
 	Turns      int    // running now
+	PoolWaits  int64  // for a free connection to the database, since the start
+	PoolWaited float64
 }
 
 func readStats() (s stats) {
@@ -141,13 +144,26 @@ func runDaemon() error {
 		}
 		s := readStats()
 		s.Turns, _ = srv.Activity()
+		if db, ok := srv.Store.(interface{ PoolStats() sql.DBStats }); ok {
+			p := db.PoolStats()
+			s.PoolWaits, s.PoolWaited = p.WaitCount, p.WaitDuration.Seconds()
+		}
 		_ = json.NewEncoder(w).Encode(s)
 	})
 	// Ends when the task has. One goroutine looks for all: when each request
 	// looked for itself, hundreds of them stood in line for the processor
 	// with the turns, and with the one writer of events all turns wait for.
 	waits := make(chan waiting)
-	go waitForTasks(srv.Store, waits)
+	look := srv.Store
+	if url := os.Getenv("OB_LOAD_DB"); url != "" { // the load's own questions are not the daemon's
+		db, err := store.OpenPostgres(ctx, url)
+		if err != nil {
+			return err
+		}
+		defer db.Close()
+		look = db
+	}
+	go waitForTasks(look, waits)
 	http.HandleFunc("/wait", func(w http.ResponseWriter, r *http.Request) {
 		one := waiting{task: r.URL.Query().Get("task"), done: make(chan *core.Task, 1)}
 		waits <- one

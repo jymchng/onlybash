@@ -61,6 +61,8 @@ type openAIRequest struct {
 	reasoningOff int
 	// noThinking does so because the request asked for it.
 	noThinking bool
+	// hour says that the breakpoints ask for a cache of an hour.
+	hour bool
 }
 
 type openAIStreamOptions struct {
@@ -169,6 +171,8 @@ type openAIUsage struct {
 	PromptTokensDetails struct {
 		CachedTokens     int64 `json:"cached_tokens"`
 		CacheWriteTokens int64 `json:"cache_write_tokens"` // OpenRouter's
+		// LiteLLM's name for Anthropic's cache_creation.
+		Creation *cacheLives `json:"cache_creation_token_details"`
 	} `json:"prompt_tokens_details"`
 	// Responses-style details, also seen on some chat-completions proxies.
 	InputTokensDetails struct {
@@ -185,13 +189,15 @@ type openAIUsage struct {
 	// Gateways fronting Anthropic report cache writes under these names.
 	CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
 	CacheWriteInputTokens    int64 `json:"cache_write_input_tokens"`
+	cacheCreation
+	hour bool // the request asked for a cache of an hour
 }
 
 // usage converts a provider usage object to the normalized runtime form.
 func (u openAIUsage) usage() Usage {
 	// OpenAI-compatible APIs report prompt_tokens as the total including
 	// cached tokens; normalize so cached tokens are not billed twice.
-	return NormalizeUsage(Usage{
+	out := NormalizeUsage(Usage{
 		InputTokens:  u.PromptTokens,
 		OutputTokens: u.CompletionTokens,
 		CacheRead: cachedTokens(
@@ -209,6 +215,11 @@ func (u openAIUsage) usage() Usage {
 			u.PromptTokensDetails.CacheWriteTokens,
 		),
 	}, true)
+	if u.Creation == nil {
+		u.Creation = u.PromptTokensDetails.Creation
+	}
+	out.CacheWriteHour = u.hourOf(out.CacheWrite, u.hour)
+	return out
 }
 
 // cachedTokens picks the first non-zero cached-token count; providers disagree
@@ -269,7 +280,7 @@ func (o *OpenAI) completeStream(ctx context.Context, req Request, h StreamHandle
 		if err != nil {
 			return nil, err
 		}
-		st := &streamState{h: h, keepReasoning: o.replays(), cfg: &o.cfg, model: body.Model}
+		st := &streamState{h: h, keepReasoning: o.replays(), cfg: &o.cfg, model: body.Model, hour: body.hour}
 		resp, err := retryTransient(ctx, st, func() (*Response, error) { return o.send(ctx, req, body, url, payload, st) })
 		if !errors.Is(err, errStreamRefused) {
 			return resp, err
@@ -352,6 +363,7 @@ func (o *OpenAI) read(ctx context.Context, body openAIRequest, url string, resp 
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, notAPIProblem(o.cfg, url, raw, err)
 	}
+	out.Usage.hour = body.hour
 	if len(out.Choices) > 0 && out.Error == nil {
 		out.Error = out.Choices[0].Error
 	}
@@ -499,6 +511,7 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 			}
 		case CacheControl:
 			markOpenAIBreakpoints(out.Messages, &cacheControl{Type: "ephemeral", TTL: req.Cache.ttlValue()})
+			out.hour = req.Cache.ttlValue() != ""
 		}
 	}
 	return out

@@ -14,6 +14,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/startedby"
 )
 
 // kept is what the approvals and settings below the folders hold.
@@ -33,8 +34,8 @@ func kept(t *testing.T, dirs ...string) string {
 }
 
 // TestAgentCannotApproveForItself: a command that OnlyBash runs changes none
-// of the person's answers, on every system. The mark in the environment is all
-// that this needs: no daemon is asked.
+// of the person's answers, on every system. The mark in the environment is
+// enough, and so is what the daemon says.
 func TestAgentCannotApproveForItself(t *testing.T) {
 	dir, status := hooksFolder(t)
 	home := config.Home()
@@ -89,8 +90,24 @@ func TestAgentCannotApproveForItself(t *testing.T) {
 			t.Errorf("%d\n%s%s", code, out.String(), errb.String())
 		}
 	}
-	// The person's own terminal is not refused.
+	// Without the mark in its environment the daemon still knows it.
 	t.Setenv(sandbox.InCommand, "")
+	ask := startedby.Daemon
+	startedby.Daemon = func() bool { return true }
+	before := kept(t, home, dir)
+	out.Reset()
+	errb.Reset()
+	for _, code := range []int{hook([]string{"approve", "--hash", hash}, nil, &out, &errb), server([]string{"approve", "db"}, nil, &out, &errb),
+		trustCommand([]string{"--revoke"}, nil, &out, &errb)} {
+		if code != exitError {
+			t.Errorf("%d\n%s%s", code, out.String(), errb.String())
+		}
+	}
+	if after := kept(t, home, dir); after != before || strings.Count(errb.String(), "onlybash restart") != 3 {
+		t.Errorf("changed\n%s\nto\n%s\n%s", before, after, errb.String())
+	}
+	startedby.Daemon = ask
+	// The person's own terminal is not refused.
 	if code := hook([]string{"approve", "--hash", hash}, nil, &out, &errb); code != exitOK || status() != hooks.StatusApproved {
 		t.Errorf("a person: %d %s\n%s", code, status(), errb.String())
 	}
@@ -112,6 +129,15 @@ func TestAgentCannotTrustByStarting(t *testing.T) {
 		t.Error("trusted")
 	}
 	t.Setenv(sandbox.InCommand, "")
+	ask := startedby.Daemon
+	startedby.Daemon = func() bool { return true }
+	if ok, _, _ := askToMove(project, strings.NewReader("y\ny\n"), &w); ok {
+		t.Errorf("went there without the mark:\n%s", w.String())
+	}
+	if _, no := config.UntrustedSettings(project); !no {
+		t.Error("trusted without the mark")
+	}
+	startedby.Daemon = ask
 	if in := personsInput(strings.NewReader("y\n")); in == nil {
 		t.Error("a person is not asked")
 	}

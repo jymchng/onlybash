@@ -26,13 +26,16 @@ const createWait = 20 * time.Second
 // first was stored after all: it waits instead.
 const createWaitNoKey = 5 * time.Minute
 
+// keyedTaskPrefix begins the id of a task that a request with a key made.
+const keyedTaskPrefix = core.PrefixTask + "k"
+
 // submittedID is the id of the task that a request with key makes.
 func submittedID(key string) string {
 	if key == "" {
 		return core.NewID(core.PrefixTask)
 	}
 	sum := sha256.Sum256([]byte("task.submit:" + key))
-	return core.PrefixTask + "k" + hex.EncodeToString(sum[:12])
+	return keyedTaskPrefix + hex.EncodeToString(sum[:12])
 }
 
 // submittedBefore answers a request that an earlier one with the same key
@@ -63,7 +66,7 @@ func (s *Server) answerSubmitted(w http.ResponseWriter, r *http.Request, t *core
 		return
 	}
 	if t.State == core.TaskAccepted {
-		s.launch(t) // the request that made it may not have got that far
+		s.launch(t, nil) // the request that made it may not have got that far
 	}
 	writeJSON(w, http.StatusAccepted, submittedRef(t))
 }
@@ -93,19 +96,33 @@ func (s *Server) createSubmitted(ctx context.Context, task *core.Task) (*core.Ta
 }
 
 // launch starts a submitted task beside the request; the executor records its
-// own state changes, and refuses one that runs already.
-func (s *Server) launch(task *core.Task) {
+// own state changes, and refuses one that runs already. agent is the task's
+// when it was just read, else nil.
+func (s *Server) launch(task *core.Task, agent *core.Agent) {
 	if s.Exec == nil {
 		return
 	}
 	t := *task
+	started := s.backlog.add(time.Now())
 	s.starts.Go(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer started()
+		ctx, cancel := context.WithTimeout(context.WithValue(context.Background(), submittedTo{}, agent), 5*time.Minute)
 		defer cancel()
 		if err := s.Exec(ctx, t.ID); err != nil {
 			s.taskNotStarted(ctx, &t, err)
 		}
 	})
+}
+
+type submittedTo struct{}
+
+// SubmittedTo is the agent with the id when the request that ctx starts a turn
+// for has read it just now, else nil.
+func SubmittedTo(ctx context.Context, id string) *core.Agent {
+	if a, _ := ctx.Value(submittedTo{}).(*core.Agent); a != nil && a.ID == id {
+		return a
+	}
+	return nil
 }
 
 // findTaskByKey finds the task a request with key made, also one of an older

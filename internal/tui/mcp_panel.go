@@ -34,6 +34,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/startedby"
 )
 
 type mcpSheet struct {
@@ -185,7 +186,13 @@ func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
 					p.err = i18n.T("The current folder cannot be read. Start onlybash in the project, then decide.")
 					return nil
 				}
-				if err := config.ApproveProjectMCP(dir, s.Name, approve, s.ApprovalHash); err != nil {
+				var err error
+				if approve && startedby.Agent() {
+					err = startedby.Refusal()
+				} else {
+					err = config.ApproveProjectMCP(dir, s.Name, approve, s.ApprovalHash)
+				}
+				if err != nil {
 					p.err = i18n.T("Not saved. ") + m.errText(err, "")
 					return nil
 				}
