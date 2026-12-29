@@ -56,7 +56,7 @@ onlybash config add-provider gw --api anthropic --base-url http://localhost:4000
 #  added provider gw to ~/.onlybash/settings.json
 #  gw is now the active provider
 #  ✓ models: gpt-6-luna, openai/gpt-6-luna
-onlybash config set model gpt-6-luna   # optional: otherwise the first model listed
+onlybash config set model gpt-6-luna   # optional: otherwise the first chat model listed
 onlybash -p "say hello"
 ```
 

@@ -581,7 +581,7 @@ Override or remove a built-in with the same keys:
 | `authHeader` | Send the key as is in this header instead of `Authorization: Bearer` / `x-api-key` (Azure uses `api-key`). |
 | `headers` | Extra request headers. |
 | `discoverModels` | `true`: the model list is `<baseUrl>/models` (Codex: the account's catalogue). |
-| `model` | The provider's default model. Empty: the first model discovery returns. |
+| `model` | The provider's default model. Empty: the first model discovery returns that can hold a conversation; those whose name says embedding, speech, image, moderation and the like are passed over. |
 | `models` | Models `/model` offers when discovery is off. |
 | `modelPricing` | Prices for this provider's models (see below). |
 | `promptCache` | `auto` \| `cache_control` \| `key` \| `off` (see "Prompt caching"). |
