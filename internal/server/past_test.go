@@ -16,6 +16,7 @@ import (
 // Card #515: what /insights reads is for a turn that a person typed here.
 func TestPastIsForThePerson(t *testing.T) {
 	c := newCleaner(t, store.NewMemory())
+	c.ext = &extensions{localProjects: true}
 	in := func(dir string, more ...string) func(*core.Session, *core.Task) {
 		return func(_ *core.Session, k *core.Task) {
 			k.Metadata = map[string]string{ProjectDirKey: dir}
@@ -42,7 +43,7 @@ func TestPastIsForThePerson(t *testing.T) {
 			t.Errorf("everywhere %v: %v", all, list)
 		}
 	}
-	for _, key := range []string{core.MetaFromProgram, "message_from", core.MetaWake, core.MetaSchedule, core.MetaWorkflowRunID} {
+	for _, key := range []string{core.MetaFromProgram, "message_from", core.MetaWake, core.MetaSchedule, core.MetaWorkflowRunID, SpawnedBySessionKey} {
 		if c.executor.past(turn(key)) != nil {
 			t.Errorf("%s: a turn that nobody typed gets the conversations", key)
 		}

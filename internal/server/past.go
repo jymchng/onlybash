@@ -14,9 +14,7 @@ import (
 // computer, else nil: the conversations of all projects are not for a command
 // that the agent runs, for another session or for a subagent.
 func (e *Executor) past(task *core.Task) func(context.Context, bool, time.Time) ([]runtime.Past, error) {
-	md := task.Metadata
-	if e.srv.ext == nil || !e.srv.ext.localProjects || task.ParentTaskID != "" || daemonTurn(task) ||
-		md[core.MetaFromProgram] != "" || md["message_from"] != "" || md[core.MetaWorkflowRunID] != "" {
+	if e.srv.ext == nil || !e.srv.ext.localProjects || !typedByPerson(task) {
 		return nil
 	}
 	return func(ctx context.Context, everywhere bool, since time.Time) ([]runtime.Past, error) {
