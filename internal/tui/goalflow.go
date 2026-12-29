@@ -417,6 +417,9 @@ func (m *model) updateFlow(msg tea.Msg) (*model, tea.Cmd) {
 		case "cancel":
 			m.history = append(m.history, m.flowReply("Goal-max cancelled · goals stay listed (/goal-max goals)", false))
 		}
+		if msg.run != nil && msg.run.Unsaved != "" {
+			m.history = append(m.history, m.noticeLine(stripANSI(msg.run.Unsaved)))
+		}
 		return m, m.pollFlow()
 	case flowOpMsg:
 		if msg.err != nil {

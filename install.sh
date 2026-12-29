@@ -88,9 +88,17 @@ why=$(tar -xozf "$tmp/$archive" -C "$tmp" onlybash 2>&1) ||
 mkdir -p "$INSTALL_DIR" 2>/dev/null ||
 	die "cannot create $INSTALL_DIR (set ONLYBASH_INSTALL_DIR to a directory you can write to)"
 install_target="$INSTALL_DIR/onlybash"
+# A link is followed, as `onlybash update` does: replaced by a file, the program it
+# leads to would stay behind in its old version.
+if [ -L "$install_target" ]; then
+	real=$(readlink -f "$install_target" 2>/dev/null) || real=""
+	if [ -f "$real" ] && [ "${real##*/}" = onlybash ] && [ -w "${real%/*}" ]; then
+		install_target=$real
+	fi
+fi
 # Copied beside the target first: the rename is then one step, and a full disk
 # or an interrupted copy leaves the installed program as it was.
-new="$INSTALL_DIR/.onlybash-new-$$"
+new="${install_target%/*}/.onlybash-new-$$"
 trap 'rm -rf "$tmp" "$new"' EXIT
 trap 'exit 1' INT TERM
 cp "$tmp/onlybash" "$new" && chmod 755 "$new" && mv -f "$new" "$install_target" ||

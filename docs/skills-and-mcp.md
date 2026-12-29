@@ -697,7 +697,7 @@ These are read from the user, local and managed settings only, never from a
 project's shared `settings.json` or a `settings.local.json` that git tracks,
 or one in a folder [you have not trusted](configuration.md#trusting-a-folder).
 `onlybash mcp approve NAME` (or `/mcp approve
-NAME` in the TUI) writes the approval to the project's `settings.local.json`. A command
+NAME` in the TUI, which opens the server's page with what it runs and the choice) writes the approval to the project's `settings.local.json`. A command
 of the agent [cannot approve](configuration.md#what-only-you-can-do).
 
 A server written out in a project's [agent file](agents.md#servers-of-its-own) needs an approval of its own, under the
@@ -909,8 +909,8 @@ three more times, with short waits, when it cannot be reached or answers with a 
 429. `/mcp disable NAME` switches a server off in this
 project and `/mcp enable NAME` on again; both take `all`. They write
 `disabledMcpServers` in the project's `settings.local.json`, or for a project's own
-server take back the approval. `enable` does not approve one: use `/mcp approve NAME`
-after looking at it.
+server take back the approval. `enable` does not approve one: use `/mcp approve NAME`,
+which shows it first.
 
 ### Which servers may start
 

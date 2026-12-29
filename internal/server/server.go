@@ -47,8 +47,10 @@ type Server struct {
 	providers  *providerSet
 	lastSeen   atomic.Int64 // unix nanos of the latest request
 	httpServer *http.Server
-	stopOnce   sync.Once // stopWork
-	leaving    *leaving  // workflows of conversations nobody has open
+	// Socket, when set, is served beside the port (see socketOrigin).
+	Socket   net.Listener
+	stopOnce sync.Once // stopWork
+	leaving  *leaving  // workflows of conversations nobody has open
 	// budgetCommands are the runs of budgetExceededCommand.
 	budgetCommands commandRuns
 	closers        []func() error
@@ -60,6 +62,7 @@ type Server struct {
 	teams          *teams
 	ctl            *controlSockets // per-session control sockets (Options.ControlSockets)
 	modes          *runtime.Modes
+	modeNotes      modeNotes
 	remote         *remoteHub        // remote hosts and mirrors (PRDs 011, 012)
 	inbox          *inbox            // fabric inbox consumers (PRD-014)
 	workflows      *workflow.Driver  // workflow runs (PRD-018); nil when off
@@ -252,6 +255,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	s.teamTasks, s.teams = newTeamTasks(), newTeams()
 	apiSrv.SetTeamTasks(s)
 	s.modes = s.newModes()
+	s.closers = append(s.closers, s.modes.Close)
 	apiSrv.SetModes(s.modes)
 	s.turns = newTurnGates(s, opts.clock)
 	apiSrv.SetTurnGate(s.turns)
@@ -278,6 +282,8 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetTaskExecutor(exec.Run)
 	apiSrv.SetTaskCanceller(exec.Cancel)
 	apiSrv.Interrupted = exec.Interrupted
+	apiSrv.StopUnstored = exec.stopUnstored
+	s.closers = append(s.closers, func() error { exec.stopsEnd(); return nil })
 	apiSrv.SetModelSwitchHooks(exec)
 	apiSrv.TaskActive = exec.active
 	apiSrv.FlushSpending, apiSrv.ProjectKey = s.ledger.flush, s.spendingProject
@@ -348,6 +354,9 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	}
 	errCh := make(chan error, 1)
 	go func() { errCh <- s.httpServer.Serve(ln) }()
+	if s.Socket != nil {
+		go func() { _ = s.httpServer.Serve(s.Socket) }()
+	}
 
 	select {
 	case <-ctx.Done():

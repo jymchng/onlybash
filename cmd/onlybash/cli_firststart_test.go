@@ -89,6 +89,7 @@ func TestDoctorTestsTheKeyAndTheModel(t *testing.T) {
 		{"wrong key", 401, `{"error":{"message":"nope"}}`, "m1", "gw refused the API key (HTTP 401). Correct the variable GW_KEY, then run: onlybash restart · gw says: nope", exitError},
 		{"unknown model", 200, `{"data":[{"id":"m1"}]}`, "m9", "model m9 is not in that list", exitOK},
 		{"no models", 200, `{"data":[]}`, "", "gw lists no models. Name one: onlybash --model ID", exitError},
+		{"no tools", 200, `{"data":[{"id":"m1","supported_parameters":["max_tokens"]}]}`, "m1", "gw says that the model m1 takes no tools, and OnlyBash needs them", exitError},
 		{"no list", 404, `nothing here`, "m1", "- model list: none", exitOK},
 		{"fine", 200, `{"data":[{"id":"m1"}]}`, "m1", "No installation issues found.", exitOK},
 	} {

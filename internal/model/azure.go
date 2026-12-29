@@ -102,6 +102,16 @@ func (a *Azure) chatURL(deployment string) string {
 	return at
 }
 
+// responsesURL is where the Responses API answers, "" where there is none: at
+// a gateway, and with the older API.
+func (a *Azure) responsesURL() string {
+	chat := a.chatURL("")
+	if a.dated() || !strings.HasPrefix(chat, a.root()+"/openai/v1/") {
+		return ""
+	}
+	return strings.Replace(chat, "/chat/completions", "/responses", 1)
+}
+
 // messagesURL is where Anthropic's models answer: a gateway's address, or the
 // resource's with "/anthropic".
 func (a *Azure) messagesURL() string {
@@ -123,8 +133,11 @@ type azureAttempt struct {
 
 func (t *azureAttempt) messages(ctx context.Context, cfg ProviderConfig, model string, body []byte) (*http.Request, error) {
 	at := t.a.messagesURL()
-	if cfg.wire() == WireOpenAI {
+	switch cfg.wire() {
+	case WireOpenAI:
 		at = t.a.chatURL(model)
+	case WireResponses:
+		at = t.a.responsesURL()
 	}
 	r, err := http.NewRequestWithContext(ctx, http.MethodPost, at, bytes.NewReader(body))
 	if err != nil {

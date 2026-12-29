@@ -6,9 +6,8 @@ package tui
 // in place as each call replaces it; it is not part of the transcript.
 
 import (
-	"fmt"
-
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // todoItem is one row of the checklist as the TUI keeps it.
@@ -70,7 +69,7 @@ func RenderTodoBlock(o *Options, todos []todoItem) string {
 		writeLine(todoStyle(st, t), glyph+" "+shownText(flatRow(label)))
 	}
 	if more := len(todos) - len(shown); more > 0 {
-		writeLine(st.dim, fmt.Sprintf("  … +%d more", more))
+		writeLine(st.dim, i18n.F("  … +%d more", more))
 	}
 	return b.String()
 }

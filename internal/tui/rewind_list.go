@@ -47,7 +47,7 @@ func changesLabel(p *client.RewindPrompt) string {
 		return "code changes unknown"
 	case p.Files > 0:
 		return fmt.Sprintf("%s +%d -%d", countFiles(p.Files), p.Insertions, p.Deletions)
-	case !p.CanRestoreFiles:
+	case !p.CanRestoreFiles || p.Unfinished:
 		return "code changes unknown"
 	}
 	return "no code changes"

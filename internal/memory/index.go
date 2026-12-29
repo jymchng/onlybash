@@ -175,7 +175,7 @@ func sortedKeys(m map[string]bool) []string {
 // so that a slow disk does not make the prompt alternate.
 type Indexer struct {
 	wait time.Duration
-	scan func(ctx context.Context, dirs []string) (Index, error)
+	scan func(ctx context.Context, dirs []string, tree *folders) (Index, error)
 
 	mu       sync.Mutex
 	projects map[string]*indexState
@@ -183,6 +183,7 @@ type Indexer struct {
 
 type indexState struct {
 	last    Index
+	tree    folders       // of the search in progress, or for the next one
 	running chan struct{} // closed when the search in progress ends
 }
 
@@ -217,7 +218,7 @@ func (x *Indexer) Index(ctx context.Context, dirs []string) Index {
 		scanCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), indexScanLimit)
 		go func() {
 			defer cancel()
-			index, err := x.scan(scanCtx, dirs)
+			index, err := x.scan(scanCtx, dirs, &st.tree)
 			x.mu.Lock()
 			if err == nil {
 				st.last = index
@@ -242,7 +243,7 @@ func (x *Indexer) Index(ctx context.Context, dirs []string) Index {
 	return st.last
 }
 
-func scanIndex(ctx context.Context, dirs []string) (Index, error) {
+func scanIndex(ctx context.Context, dirs []string, tree *folders) (Index, error) {
 	start := dirs[len(dirs)-1]
 	index := Index{Dir: start}
 	for _, dir := range dirs {
@@ -259,7 +260,7 @@ func scanIndex(ctx context.Context, dirs []string) (Index, error) {
 		sortEntries(own)
 		index.Entries = append(own, index.Entries...)
 	}
-	nested, git := nestedIndex(ctx, start)
+	nested, git := nestedIndex(ctx, start, tree)
 	index.Entries, index.git = append(index.Entries, nested...), git
 	// A search cut short is not a result.
 	return index, ctx.Err()
@@ -277,10 +278,10 @@ func sortEntries(list []Entry) {
 }
 
 // nestedIndex lists the instruction files of the folders below start.
-func nestedIndex(ctx context.Context, start string) ([]Entry, bool) {
-	var specs []string
-	for _, name := range nestedNames {
-		specs = append(specs, "*"+name)
+func nestedIndex(ctx context.Context, start string, tree *folders) ([]Entry, bool) {
+	specs, ok := tree.pathspecs(ctx, start)
+	if !ok {
+		return nil, false
 	}
 	files, git := filelist.Git(ctx, start, specs...)
 	if !git {

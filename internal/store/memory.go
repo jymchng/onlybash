@@ -92,6 +92,7 @@ type Memory struct {
 	// encode. Guarded by save: a write to a record never touches them.
 	encodeCache map[encKey]encoded
 	encodeSpare map[encKey]encoded
+	unknown     *unknownRecords // of a newer version; set when the store is opened
 	encBuf      []byte
 	encodes     int
 	journal     stateJournal // state_journal.go

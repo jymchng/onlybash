@@ -27,6 +27,9 @@ var _ Provider = (*OpenAI)(nil)
 // can run without authentication.
 func NewOpenAI(cfg ProviderConfig) (*OpenAI, error) {
 	// No built-in model: see NewAnthropic.
+	if cfg.Reasoning.Replay == "" {
+		cfg.Reasoning.Replay = cfg.dialect().replay
+	}
 	return &OpenAI{cfg: cfg}, nil
 }
 
@@ -38,6 +41,7 @@ type openAIRequest struct {
 	Messages    []openAIMessage `json:"messages"`
 	Tools       []openAITool    `json:"tools,omitempty"`
 	MaxTokens   int             `json:"max_completion_tokens,omitempty"`
+	OldMax      int             `json:"max_tokens,omitempty"` // in its place: dialect.maxTokens
 	Temperature float64         `json:"temperature,omitempty"`
 	Stop        []string        `json:"stop,omitempty"`
 	// ReasoningEffort is low, medium or high (reasoning models).
@@ -73,7 +77,9 @@ type openAIMessage struct {
 	Name       string           `json:"name,omitempty"`
 	// ReasoningContent goes back only to providers that ask for it; empty
 	// but present when the model returned none.
-	ReasoningContent *string `json:"reasoning_content,omitempty"`
+	ReasoningContent *string         `json:"reasoning_content,omitempty"`
+	Reasoning        string          `json:"reasoning,omitempty"`
+	ReasoningDetails json.RawMessage `json:"reasoning_details,omitempty"`
 }
 
 // openAIPart is a text or image content part; gateways that front Anthropic or Gemini
@@ -127,26 +133,28 @@ type openAITool struct {
 type openAIChoice struct {
 	Message struct {
 		Role      string           `json:"role"`
-		Content   string           `json:"content"`
+		Content   chatContent      `json:"content"`
+		Refusal   string           `json:"refusal"`
 		ToolCalls []openAIToolCall `json:"tool_calls"`
 		// ReasoningContent stays raw: a server that puts something else
 		// than a string there must not break a reply nobody keeps it for.
 		ReasoningContent json.RawMessage `json:"reasoning_content"`
+		Reasoning        json.RawMessage `json:"reasoning"`
+		ReasoningDetails json.RawMessage `json:"reasoning_details"`
 	} `json:"message"`
-	FinishReason string `json:"finish_reason"`
+	FinishReason string       `json:"finish_reason"`
+	Error        *openAIError `json:"error"`
 }
 
 type openAIResponse struct {
 	Model   string         `json:"model"`
 	Choices []openAIChoice `json:"choices"`
 	Usage   openAIUsage    `json:"usage"`
-	// reasoning is the reply's reasoning_content as text.
+	Error   *openAIError   `json:"error"`
+	// reasoning is the reply's reasoning as text, details its
+	// reasoning_details.
 	reasoning string
-	Error     *struct {
-		Message string `json:"message"`
-		Type    string `json:"type"`
-		Code    string `json:"code"`
-	} `json:"error"`
+	details   details
 }
 
 // openAIUsage is the usage object of chat-completions responses and stream
@@ -173,6 +181,7 @@ type openAIUsage struct {
 	PromptCacheHitTokens  int64 `json:"prompt_cache_hit_tokens"`
 	PromptCacheMissTokens int64 `json:"prompt_cache_miss_tokens"`
 	PromptTokensCached    int64 `json:"prompt_tokens_cached"`
+	CachedTokens          int64 `json:"cached_tokens"` // Moonshot's, Together's
 	// Gateways fronting Anthropic report cache writes under these names.
 	CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
 	CacheWriteInputTokens    int64 `json:"cache_write_input_tokens"`
@@ -192,6 +201,7 @@ func (u openAIUsage) usage() Usage {
 			u.CacheReadInputTokens,
 			u.PromptCacheHitTokens,
 			u.PromptTokensCached,
+			u.CachedTokens,
 		),
 		CacheWrite: cachedTokens(
 			u.CacheCreationInputTokens,
@@ -227,7 +237,7 @@ func (o *OpenAI) CompleteStream(ctx context.Context, req Request, h StreamHandle
 	}
 	return withoutRefusedImages(o.cfg, req, func(req Request) (*Response, error) {
 		return withoutRefusedTemperature(o.cfg, req, func(req Request) (*Response, error) {
-			return withoutRefusedEffort(o.cfg, req, func(req Request) (*Response, error) { return o.completeStream(ctx, req, h) })
+			return withoutRefusedEffort(o.cfg, req, func(req Request) (*Response, error) { return o.orOther(ctx, req, h) })
 		})
 	})
 }
@@ -259,7 +269,7 @@ func (o *OpenAI) completeStream(ctx context.Context, req Request, h StreamHandle
 		if err != nil {
 			return nil, err
 		}
-		st := &streamState{h: h, keepReasoning: o.replays()}
+		st := &streamState{h: h, keepReasoning: o.replays(), cfg: &o.cfg, model: body.Model}
 		resp, err := retryTransient(ctx, st, func() (*Response, error) { return o.send(ctx, req, body, url, payload, st) })
 		if !errors.Is(err, errStreamRefused) {
 			return resp, err
@@ -300,7 +310,7 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 		}
 		calls.SetHeader(httpReq.Header, "Content-Type", "application/json")
 		o.cfg.setAuth(httpReq, "Authorization", true)
-		if key := req.Cache.Key; key != "" && !req.Cache.Disabled && o.cfg.PromptCache != CacheOff && strings.Contains(url, "api.x.ai") {
+		if key := req.Cache.Key; key != "" && !req.Cache.Disabled && o.cfg.PromptCache != CacheOff && (strings.Contains(url, "api.x.ai") || strings.Contains(url, "api.grok.com")) {
 			// xAI routes a conversation to its cache by this header.
 			calls.SetHeader(httpReq.Header, "x-grok-conv-id", key)
 		}
@@ -331,7 +341,7 @@ func (o *OpenAI) read(ctx context.Context, body openAIRequest, url string, resp 
 	if err != nil {
 		return nil, errs.Errorf("openai: read response: %w", err)
 	}
-	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) && !(body.ReasoningEffort != "" && refusesEffort(string(raw))) {
+	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) && namesAPI(string(raw)) == "" && !(body.ReasoningEffort != "" && refusesEffort(string(raw))) {
 		return nil, errStreamRefused
 	}
 	if resp.StatusCode != http.StatusOK {
@@ -342,25 +352,32 @@ func (o *OpenAI) read(ctx context.Context, body openAIRequest, url string, resp 
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, notAPIProblem(o.cfg, url, raw, err)
 	}
+	if len(out.Choices) > 0 && out.Error == nil {
+		out.Error = out.Choices[0].Error
+	}
 	if out.Error != nil {
-		return nil, errs.Errorf("openai: %s: %w", truncateForError(out.Error.Message), ErrInvalidRequest)
+		return nil, out.Error.inAnswer(o.cfg, body.Model)
 	}
 	if len(out.Choices) == 0 {
 		return nil, errs.Errorf("openai: the provider sent an answer with nothing in it. Send it again, or pick another model with /model: %w", ErrInvalidRequest)
 	}
+	if broke(out.Choices[0].FinishReason) {
+		return nil, brokenOff(nil)
+	}
 	if st != nil {
 		// A gateway that ignored "stream": the whole answer arrives at once.
-		st.text(out.Choices[0].Message.Content)
+		st.text(out.Choices[0].Message.Content.of(false) + out.Choices[0].Message.Refusal)
 	}
 	if o.replays() {
-		// Not a string: treated as no reasoning.
-		_ = json.Unmarshal(out.Choices[0].Message.ReasoningContent, &out.reasoning)
+		m := &out.Choices[0].Message
+		out.reasoning = firstText(m.ReasoningContent, m.Reasoning)
+		out.details.add(m.ReasoningDetails)
 	}
 	return o.response(&out, body), nil
 }
 
-// replays reports whether reasoning_content is kept and sent back.
-func (o *OpenAI) replays() bool { return o.cfg.Reasoning.Replay == ReplayContent }
+// replays reports whether the model's reasoning is kept and sent back.
+func (o *OpenAI) replays() bool { return o.cfg.Reasoning.Replay.Wire() == WireOpenAI }
 
 // response converts a reply to body and attaches its reasoning. A reply
 // made with thinking turned off has none, which is not the same as a model
@@ -369,7 +386,19 @@ func (o *OpenAI) response(in *openAIResponse, body openAIRequest) *Response {
 	out := fromOpenAIResponse(in)
 	out.ReasoningOff = body.reasoningOff
 	if o.replays() && body.reasoningOff == 0 {
-		out.Message.Reasoning = &Reasoning{Text: in.reasoning, Provider: o.cfg.Name, Model: body.Model}
+		r := &Reasoning{Text: in.reasoning, Provider: o.cfg.Name, Model: body.Model}
+		switch o.cfg.Reasoning.Replay {
+		case ReplayDetails:
+			r.Native = in.details.native()
+		case ReplayParts:
+			r.Native = in.Choices[0].Message.Content.native()
+		}
+		if len(r.Native) > 0 {
+			r.Text = ""
+		}
+		if len(r.Native) > 0 || r.Text != "" || o.cfg.Reasoning.Replay == ReplayContent {
+			out.Message.Reasoning = r
+		}
 	}
 	return out
 }
@@ -385,8 +414,11 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 		Stop:            req.Stop,
 		ReasoningEffort: o.cfg.Reasoning.effort(req.Effort),
 	}
+	d := o.cfg.dialect()
 	if req.MaxTokens > 0 {
-		out.MaxTokens = req.MaxTokens
+		if out.MaxTokens = req.MaxTokens; d.maxTokens {
+			out.MaxTokens, out.OldMax = 0, req.MaxTokens
+		}
 	}
 	if req.System != "" {
 		out.Messages = append(out.Messages, openAIMessage{Role: RoleSystem, Content: req.System})
@@ -403,10 +435,10 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 		out.noThinking, out.ReasoningEffort = true, ""
 	}
 	replay := o.replays()
-	if replay && len(req.Tools) > 0 {
+	if replay && len(req.Tools) > 0 && len(o.cfg.Reasoning.Off) > 0 {
 		// The API refuses a request with tools when an earlier reply lacks
 		// its reasoning, so one gap means none is sent and thinking is
-		// turned off, where the settings say how.
+		// turned off. Without a way to turn it off, what there is is sent.
 		missing := 0
 		for _, m := range req.Messages {
 			if _, ok := contentReasoning(m, o.cfg.Name); m.Role == RoleAssistant && !ok {
@@ -414,7 +446,7 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 			}
 		}
 		replay = missing == 0
-		if missing > 0 && len(o.cfg.Reasoning.Off) > 0 {
+		if missing > 0 {
 			out.reasoningOff, out.ReasoningEffort = missing, ""
 		}
 	}
@@ -422,10 +454,13 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 	for i, m := range req.Messages {
 		msg := openAIMessage{
 			Role:       m.Role,
-			ToolCallID: m.ToolCallID,
+			ToolCallID: d.callID(m.ToolCallID),
 			Name:       m.Name,
 		}
-		if text := withReminder(m.Content, m.Reminder); text != "" {
+		if d.noName {
+			msg.Name = ""
+		}
+		if text := withReminder(m.Content, m.Reminder); text != "" || m.Role == RoleTool {
 			msg.Content = text
 		}
 		if msg.Role == "" {
@@ -433,15 +468,15 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 		}
 		for _, tc := range m.ToolCalls {
 			var call openAIToolCall
-			call.ID = tc.ID
+			call.ID = d.callID(tc.ID)
 			call.Type = "function"
 			call.Function.Name = tc.Name
 			call.Function.Arguments = objectArguments(tc.Arguments)
 			call.Extra = o.extraContent(tc, len(msg.ToolCalls) == 0)
 			msg.ToolCalls = append(msg.ToolCalls, call)
 		}
-		if text, ok := contentReasoning(m, o.cfg.Name); ok && replay && m.Role == RoleAssistant {
-			msg.ReasoningContent = &text
+		if replay && m.Role == RoleAssistant {
+			o.giveBack(&msg, m, modelName)
 		}
 		if m.Role == RoleTool {
 			images = append(images, m.Images...)
@@ -471,7 +506,7 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 
 func fromOpenAIResponse(in *openAIResponse) *Response {
 	choice := in.Choices[0]
-	msg := Message{Role: RoleAssistant, Content: choice.Message.Content}
+	msg := Message{Role: RoleAssistant, Content: choice.Message.Content.of(false) + choice.Message.Refusal}
 	for _, tc := range choice.Message.ToolCalls {
 		msg.ToolCalls = append(msg.ToolCalls, ToolCall{
 			Extra:     keptExtra(tc.Extra),
@@ -482,11 +517,13 @@ func fromOpenAIResponse(in *openAIResponse) *Response {
 	}
 	stop := choice.FinishReason
 	switch {
-	case stop == "length", stop == StopMaxTokens:
+	case stop == "length", stop == "model_length", stop == StopMaxTokens:
 		stop = StopMaxTokens
 	case len(msg.ToolCalls) > 0:
 		stop = "tool_use"
-	case stop == "stop":
+	case choice.Message.Refusal != "":
+		stop = StopRefusal
+	case stop == "stop", stop == "eos":
 		stop = "end_turn"
 	}
 	return &Response{

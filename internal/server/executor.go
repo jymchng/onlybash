@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
@@ -52,6 +53,10 @@ type Executor struct {
 
 	mu       sync.Mutex
 	inflight map[string]context.CancelFunc
+	// stopsWait counts the stops the store has not taken (stop_unstored.go).
+	stopsWait atomic.Int32
+	stopsCtx  context.Context
+	stopsEnd  context.CancelFunc
 	// leased stops each run that holds a task lease, subagents' too.
 	leased map[string]func()
 	// children are the subagents' runs, apart from inflight, which counts
@@ -76,8 +81,9 @@ type Executor struct {
 	askedSwitch map[string]bool              // by session and model
 	interrupts  map[string]api.InterruptedBy // by task
 	asyncHooks  hooks.Async
-	usedSkills  hooks.InUse // for their hooks
-	closed      bool        // under mu
+	usedSkills  hooks.InUse       // for their hooks
+	unsaved     map[string]string // by session: why the last turn's files could not be saved, until it is told
+	closed      bool              // under mu
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -93,7 +99,9 @@ func (s *Server) NewExecutor() *Executor {
 		toldSwitches: map[string]string{},
 		endDue:       map[string]*sessionEnd{},
 		ended:        map[string]*sessionEnd{},
+		unsaved:      map[string]string{},
 	}
+	e.stopsCtx, e.stopsEnd = context.WithCancel(context.Background())
 	e.usedSkills.Load, e.usedSkills.Save = e.loadSkillHooks, e.saveSkillHooks
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
 	return e
@@ -594,7 +602,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		}
 	}
 	if !takenUp || !e.hasMode(session.ID) {
-		e.adoptTurnMode(task, session)
+		e.adoptTurnMode(ctx, task, session)
 	}
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)
@@ -726,6 +734,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Checkpoints:       &checkpointAdapter{st: s.Store},
 		Approvals:         e.approvalGate(task),
 		OnlyReads:         task.Metadata[onlyReadsKey] == "true",
+		ConversationPlans: e.conversationPlans(ctx, task, conversation),
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
 		Network:           network,
 		NetworkOff:        !network && config.SandboxNetworkOff(taskFlag(task)),
@@ -897,8 +906,6 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if depth == 0 {
 		e.noteInterrupted(ctx, session, task.ID)
 	}
-	// Before and after are taken here, inside the turn, so the next one
-	// cannot start in between (PRD-059).
 	// The turn takes messages from here on: a snapshot can take seconds, and
 	// a message refused meanwhile would start a second turn.
 	s.shells.OpenInbox(session.ID, task.ID)
@@ -908,13 +915,19 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			e.recordEvent(ctx, &as, session, core.Event{Type: "storage.failed", Data: map[string]any{"reason": reason, "remedy": remedy}})
 		})()
 	}
-	snap, began := e.snapshotBeside(ctx, task, session, depth, &cfg), projectWorkdir(task)
+	snap, saved := e.snapshotBeside(ctx, task, session, depth, &cfg)
+	defer func(began string) {
+		// Whoever waited for the turn may go on; the snapshot of what it left
+		// makes the session's next one wait before it changes a file (card #499).
+		s.turns.release(session.ID, task.ID)
+		saved()
+		e.endSnapshot(ctx, task, session, snap, began)
+		inserted, deleted := snap.Lines()
+		cfg.Telemetry.Changed(inserted, deleted, cfg.Agent.Model)
+	}(projectWorkdir(task))
 	result, err := engine.Run(runCtx, cfg)
 	s.shells.DropInbox(session.ID, task.ID) // when the run ended before it took over
-	taken := snap()
-	e.endSnapshot(ctx, task, session, taken, began)
-	inserted, deleted := taken.Lines()
-	cfg.Telemetry.Changed(inserted, deleted, cfg.Agent.Model)
+	s.snapshots.Over(snap)
 	settle()
 	e.interruptHooks(ctx, task, session, err != nil && ctx.Err() != nil)
 	switch {

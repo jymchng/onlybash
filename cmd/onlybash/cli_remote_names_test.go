@@ -2,12 +2,14 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 )
 
@@ -44,5 +46,18 @@ func TestRemoteSessionNamesAndIDs(t *testing.T) {
 		if code := run(); code == exitOK || !strings.Contains(errb.String(), "box:ses_1") || !strings.Contains(errb.String(), "box:ses_2") {
 			t.Fatalf("%s: %q", what, errb.String())
 		}
+	}
+}
+
+// A conversation on a host is not one of this computer: its folder was taken
+// for the one of that name here, with its settings and memory files.
+func TestElsewhere(t *testing.T) {
+	daemon := client.New("http://127.0.0.1:1", client.WithReconnect(func(context.Context) (string, error) { return "", nil }))
+	box := daemon.Rebase("/v1/remote/hosts/box")
+	if elsewhere(commonFlags{}, daemon) || !elsewhere(commonFlags{}, box) || !elsewhere(commonFlags{server: "https://x"}, daemon) {
+		t.Fatal("wrong side")
+	}
+	if !daemon.Reconnects() || box.Reconnects() {
+		t.Fatal("a host is not the daemon of this computer")
 	}
 }

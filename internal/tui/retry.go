@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -82,13 +83,13 @@ func (m *model) waitHint(dim style) string {
 	case m.retry.silent != nil && !m.silentFits(m.retry):
 		hint = m.retry.silent.hint()
 	case m.retry.host != "" && m.retry.overloaded():
-		ask := "ask whoever runs it"
+		ask := i18n.T("ask whoever runs it")
 		if m.retry.host == "api.anthropic.com" {
-			ask = "see status.claude.com"
+			ask = i18n.T("see status.claude.com")
 		}
-		hint = fitWidth("Overloaded: "+plainLine(m.retry.host)+" · "+ask, max(10, m.width-6))
+		hint = fitWidth(i18n.T("Overloaded: ")+plainLine(m.retry.host)+" · "+ask, max(10, m.width-6))
 	case m.retry.status == 429:
-		hint = "esc to stop, then /model for another model"
+		hint = i18n.T("esc to stop, then /model for another model")
 	}
 	if hint == "" {
 		return ""
@@ -115,32 +116,29 @@ func (r *retryWait) line(now time.Time) string {
 		return r.silentLine(now)
 	}
 	if r.signIn != nil {
-		return "The sign-in at the model's cloud is over · signing in again"
+		return i18n.T("The sign-in at the model's cloud is over · signing in again")
 	}
-	what, why := "Model request failed", ""
+	what, why := i18n.T("Model request failed"), ""
 	switch {
 	case r.status == 429:
-		what = "Rate limited"
+		what = i18n.T("Rate limited")
 	case r.overloaded():
-		what = "Provider overloaded"
+		what = i18n.T("Provider overloaded")
 	case r.status >= 500:
-		what = fmt.Sprintf("Provider error %d", r.status)
+		what = i18n.F("Provider error %d", r.status)
 	case r.status == 0 && strings.Contains(r.reason, "sent nothing for "):
-		what = "The provider sent nothing"
+		what = i18n.T("The provider sent nothing")
 	case r.status == 0 && strings.HasPrefix(r.reason, "response stream interrupted"):
-		what = "Response interrupted"
+		what = i18n.T("Response interrupted")
 	case r.status == 0:
-		what = "Connection failed"
+		what = i18n.T("Connection failed")
 		if r.reason != "" && !strings.Contains(r.reason, "\"http") { // an older daemon sends the request line
 			why = " · " + r.reason // last: a narrow terminal cuts it off, not the wait
 		}
 	}
-	when := "retrying now"
+	when := i18n.T("retrying now")
 	if left := r.until.Sub(now); left > 0 {
-		when = "retrying in " + left.Round(time.Second).String()
-		if left < time.Second {
-			when = "retrying in 1s"
-		}
+		when = i18n.F("retrying in %s", max(left.Round(time.Second), time.Second))
 	}
-	return fmt.Sprintf("%s · %s · attempt %d/%d%s", what, when, r.attempt+1, r.max, why)
+	return i18n.F("%s · %s · attempt %d/%d%s", what, when, r.attempt+1, r.max, why)
 }

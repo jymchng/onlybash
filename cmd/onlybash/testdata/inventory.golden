@@ -204,6 +204,7 @@ settings:
   idleCompaction
   includeCoAuthoredBy
   instructionIndex
+  interfaceLanguage
   language
   localModelDetection
   logFormat

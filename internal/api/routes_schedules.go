@@ -66,7 +66,7 @@ func (s *Server) mountScheduleRoutes(r chi.Router) {
 			return nil, err
 		}
 		if !dry && s.fromProgram(r) { // it asks to confirm, and runs when nobody looks
-			return nil, NewError(http.StatusForbidden, "only_the_person", onlyThePerson)
+			return nil, s.onlyThePerson(r)
 		}
 		return s.schedules.Create(r.Context(), in, dry)
 	}))
@@ -83,7 +83,7 @@ func (s *Server) mountScheduleRoutes(r chi.Router) {
 	} {
 		r.Post("/schedules/{schedule_id}/"+op, with(http.StatusOK, func(_ http.ResponseWriter, r *http.Request) (any, error) {
 			if op != "pause" && s.fromProgram(r) {
-				return nil, NewError(http.StatusForbidden, "only_the_person", onlyThePerson)
+				return nil, s.onlyThePerson(r)
 			}
 			return fn(r.Context(), pathID(r, "schedule_id"))
 		}))

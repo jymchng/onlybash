@@ -110,7 +110,7 @@ func TestResumeCommandMode(t *testing.T) {
 		m, _ := modeModel(t, c.there)
 		m.sessionID, m.opts.Permission = "ses_0", c.here
 		m = update(t, m, resumedMsg{command: "/resume", id: "ses_1", mode: c.there})
-		if m.opts.Permission != c.want || len(m.permOut) != 1 || m.permOut[0] != (permissionPush{"ses_1", c.want}) {
+		if m.opts.Permission != c.want || len(m.permOut) != 1 || m.permOut[0] != (permissionPush{sessionID: "ses_1", mode: c.want}) {
 			t.Errorf("%s here, %s there: %s, sent %v; want %s", c.here, c.there, m.opts.Permission, m.permOut, c.want)
 		}
 	}
