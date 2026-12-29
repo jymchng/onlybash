@@ -1,0 +1,36 @@
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/ob-demo/shop
+
+⚠ Commands run without the sandbox: this system does not allow unprivileged user namespaces
+  (fork/exec /proc/self/exe: operation not permitted). To allow it in this container, start the
+  container with a seccomp profile that lets it make user namespaces. To stop the start instead:
+  sandbox.failIfUnavailable
+
+❯ run: echo hello
+
+● Bash(echo hello)
+  ⎿  hello
+Thought for 3s, ran 1 shell command
+
+● Two steps:
+
+  1. Build with make.
+  2. Run the tests.
+
+  The token is tok-12345.
+  That is all.
+
+✻ Brewed for 3s · 0 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

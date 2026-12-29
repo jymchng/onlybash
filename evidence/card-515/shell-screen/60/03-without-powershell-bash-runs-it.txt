@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.250
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  claude-opus-5
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work…
+
+! Get-Date
+  ⎿  /usr/bin/bash: line 1: Get-Date: command not found
+
+Thought for 0s
+
+● The exit code is lost in run(). I would return it there.
+
+✻ Brewed for 0s · 120 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

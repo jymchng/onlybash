@@ -302,22 +302,31 @@ func TestParseMoreFields(t *testing.T) {
 		"memory: everywhere\n":    "memory",
 		"omitClaudeMd: perhaps\n": "omitClaudeMd",
 		"color: mauve\n":          "color",
+
+		"autoCompactWindow: 200k\n":       "autoCompactWindow",
+		"autoCompactWindow: 99999\n":      "autoCompactWindow",
+		"experimental:\n  cacheTtl: 2h\n": "cacheTtl",
+		"experimental:\n  other: x\n":     "other",
+		"experimental: [\n":               "experimental",
 	} {
 		d, err := Parse(file("x", front))
 		if err != nil || len(d.Warnings) != 1 || !strings.Contains(d.Warnings[0], want) || len(d.MCPServers) > 0 {
 			t.Errorf("%q: %+v %v", front, d, err)
 		}
 	}
+	if d, err := Parse(file("x", "autoCompactWindow: 200000\nexperimental:\n  cacheTtl: 1h\n")); err != nil || d.AutoCompactWindow != 200_000 || d.CacheTTL != "1h" || len(d.Warnings) > 0 {
+		t.Errorf("%+v %v", d, err)
+	}
 	for _, front := range []string{"maxTurns: many\n", "maxTurns: 0\n", "maxTurns:\n", "maxTurns: 1.5\n"} {
 		if d, err := Parse(file("x", front)); err == nil {
 			t.Errorf("%q was accepted: %+v", front, d)
 		}
 	}
-	set := ParseJSON(`{"x":{"description":"d","maxTurns":4,"skills":["a"],"mcpServers":["s"],"memory":"user","omitClaudeMd":true}}`)
+	set := ParseJSON(`{"x":{"description":"d","maxTurns":4,"skills":["a"],"mcpServers":["s"],"memory":"user","omitClaudeMd":true,"autoCompactWindow":150000}}`)
 	if len(set.Problems) > 0 || len(set.Definitions) != 1 {
 		t.Fatalf("%+v", set)
 	}
-	if d := set.Definitions[0]; d.MaxTurns != 4 || len(d.Skills) != 1 || len(d.MCPServers) != 1 || d.Memory != "user" || !d.OmitClaudeMd || len(d.Warnings) > 0 {
+	if d := set.Definitions[0]; d.MaxTurns != 4 || d.AutoCompactWindow != 150_000 || len(d.Skills) != 1 || len(d.MCPServers) != 1 || d.Memory != "user" || !d.OmitClaudeMd || len(d.Warnings) > 0 {
 		t.Errorf("%+v", d)
 	}
 }
