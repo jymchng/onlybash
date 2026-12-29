@@ -237,3 +237,25 @@ func TestAppendEventsRoundTripsPostgres(t *testing.T) {
 		t.Errorf("%d statements for one task, %d for 90", one, many)
 	}
 }
+
+// A look that a reader could not finish is not counted: the next one looks.
+func TestUnfinishedLookIsDueAgain(t *testing.T) {
+	t.Parallel()
+	var tails eventTails
+	tail := tails.enter("tsk")
+	defer tails.leave(tail)
+	tails.add("tsk", 0, []*core.Event{{TaskID: "tsk", Seq: 1}})
+	tails.mu.Lock()
+	tail.look = time.Now() // tailQuiet is over
+	tails.mu.Unlock()
+	if !tails.after(tail, 1, 0).ask {
+		t.Fatal("no look when one is due")
+	}
+	if tails.after(tail, 1, 0).ask {
+		t.Fatal("a second look at once")
+	}
+	tails.unasked(tail)
+	if !tails.after(tail, 1, 0).ask {
+		t.Error("the look that was cut off is not made up for")
+	}
+}

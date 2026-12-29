@@ -1,0 +1,2 @@
+Added sse MCP server "oldsse" (user scope)
+Added ws MCP server "socket" (user scope)

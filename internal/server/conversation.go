@@ -55,7 +55,7 @@ func conversationPath(ctx context.Context, st store.Store, sessionID string, tas
 // spawnedBy is the parent task of the subagent task that started
 // sessionID, or "" for a session nobody spawned.
 func spawnedBy(ctx context.Context, st store.Store, sessionID string) string {
-	tasks, err := st.ListTasks(ctx, store.TaskFilter{SessionID: sessionID})
+	tasks, err := st.ListTasks(ctx, store.TaskFilter{SessionID: sessionID, NoTexts: true})
 	if err != nil {
 		return ""
 	}

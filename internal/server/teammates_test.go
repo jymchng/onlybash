@@ -324,7 +324,7 @@ func TestTheJudgeOfATeammate(t *testing.T) {
 	if j := exec.autoJudge(context.Background(), task, &core.Agent{Model: "m"}, &config.PermissionSettings{}, h.sp.session.ID, []string{ann}); j.Typed {
 		t.Error("the lead's message counts as the person's")
 	}
-	if got := exec.typedBefore(context.Background(), ann, time.Now(), ""); len(got) != 0 {
+	if got := exec.typedBefore(context.Background(), ann, time.Now()); len(got) != 0 {
 		t.Errorf("the person wrote %q", got)
 	}
 	if lead, below := conversationPath(context.Background(), h.srv.Store, ann, task); lead != h.sp.session.ID || !slices.Equal(below, []string{ann}) {
@@ -334,7 +334,7 @@ func TestTheJudgeOfATeammate(t *testing.T) {
 	if err := h.srv.Store.CreateTask(context.Background(), typed); err != nil {
 		t.Fatal(err)
 	}
-	if got := exec.typedBefore(context.Background(), ann, time.Now(), ""); !slices.Equal(got, []string{"do not push"}) {
+	if got := exec.typedBefore(context.Background(), ann, time.Now()); !slices.Equal(got, []string{"do not push"}) {
 		t.Errorf("the person wrote %q", got)
 	}
 }

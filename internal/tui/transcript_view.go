@@ -23,6 +23,8 @@ import (
 )
 
 type transcriptView struct {
+	ctx     context.Context // ends when the view closes: nobody waits for its work
+	stop    context.CancelFunc
 	entries []map[string]any
 	loaded  bool
 	loading bool
@@ -38,17 +40,21 @@ type transcriptView struct {
 	prompts []int // lines on which a prompt starts
 	width   int
 	errs    int
+	laid    []laidEntry // what lay drew of each entry
+	laying  bool        // they are drawn for another width, not on the way of keys
 }
 
 type transcriptMsg struct {
 	view    *transcriptView
 	entries []map[string]any
+	laid    []laidEntry
 	took    time.Duration
 	err     error
 }
 
 func (m *model) openTranscript() tea.Cmd {
-	m.transcript = &transcriptView{scroll: m.scroll, find: m.find}
+	ctx, stop := context.WithCancel(context.Background())
+	m.transcript = &transcriptView{ctx: ctx, stop: stop, scroll: m.scroll, find: m.find}
 	m.find, m.scroll, m.panelFocus, m.bgFocus = nil, 0, false, false
 	return m.loadTranscript()
 }
@@ -67,8 +73,9 @@ func (m *model) loadTranscript() tea.Cmd {
 		return nil
 	}
 	t.loading = true
+	lay := m.layEntries()
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		ctx, cancel := context.WithTimeout(t.ctx, 60*time.Second)
 		defer cancel()
 		start := time.Now()
 		msg := transcriptMsg{view: t}
@@ -78,6 +85,9 @@ func (m *model) loadTranscript() tea.Cmd {
 			msg.entries = append(msg.entries, en)
 			return err
 		})
+		if msg.err == nil {
+			msg.laid = lay(msg.entries)
+		}
 		msg.took = time.Since(start)
 		return msg
 	}
@@ -93,7 +103,7 @@ func (m *model) applyTranscript(msg transcriptMsg) {
 		t.problem = m.errText(msg.err, "")
 		return
 	}
-	t.entries, t.loaded, t.lines, t.problem = msg.entries, true, nil, ""
+	t.entries, t.laid, t.loaded, t.lines, t.problem = msg.entries, msg.laid, true, nil, ""
 }
 
 // followTranscript reads the open view's conversation again while it goes on.
@@ -101,6 +111,9 @@ func (m *model) followTranscript(wasRunning bool) tea.Cmd {
 	t := m.transcript
 	if t == nil || t.loading {
 		return nil
+	}
+	if relay := m.relayTranscript(); relay != nil {
+		return relay
 	}
 	e := m.viewedEntry()
 	if wasRunning && !m.running || (m.running || e != nil && e.live()) && time.Now().After(t.next) {
@@ -118,10 +131,17 @@ func (m *model) transcriptLines() []string {
 	for id := range m.errTexts {
 		full.expandedErrs[id] = true
 	}
-	if !t.loaded {
+	if !t.loaded && t.loading { // for a moment: all of a long one would take longer
+		full = m.copied()
+		full.transcript = nil
+		return full.displayLines()
+	} else if !t.loaded {
 		return full.displayLines()
 	}
 	width := m.flowCells() &^ slideBit
+	if t.laying && t.lines != nil {
+		width = t.width
+	}
 	if t.lines == nil || t.width != width || t.errs != m.errNext {
 		t.width, t.errs = width, m.errNext
 		t.lay(full)
@@ -143,9 +163,14 @@ func (m *model) transcriptLines() []string {
 func (t *transcriptView) lay(m *model) {
 	t.lines, t.prompts = []string{}, nil
 	blank := true
-	add := func(text string, prompt bool) {
-		ce := newCachedEntry(text, false, t.width)
-		if len(ce.lines) == 0 {
+	laid := laidEntry{width: t.width}
+	put := func(s laidStep) {
+		ce, prompt := s.text, s.prompt
+		if ce == nil {
+			blank = true
+			return
+		}
+		if len(ce.lines) == 0 || s.gap && blank {
 			return
 		}
 		if !blank && (ce.startsOpener || prompt) {
@@ -155,6 +180,15 @@ func (t *transcriptView) lay(m *model) {
 			t.prompts = append(t.prompts, len(t.lines))
 		}
 		t.lines, blank = append(t.lines, ce.lines...), !ce.lastNonblank
+	}
+	step := func(s laidStep) {
+		laid.steps = append(laid.steps, s)
+		put(s)
+	}
+	add := func(text string, prompt bool) {
+		ce := newCachedEntry(text, false, t.width)
+		ce.raw = "" // kept no longer than needed
+		step(laidStep{text: &ce, prompt: prompt})
 	}
 	from := m // whose errors: a viewed agent's come from its replay, at the end
 	if m.viewKey != "" {
@@ -179,10 +213,29 @@ func (t *transcriptView) lay(m *model) {
 	st := stylesFor(o)
 	results, done := map[string]map[string]any{}, map[string]bool{}
 	(&transcriptPart{entries: t.entries}).addResults(results)
-	for _, en := range t.entries {
+	before := t.laid
+	t.laid = make([]laidEntry, 0, len(t.entries))
+	for i, en := range t.entries {
+		if t.ctx != nil && t.ctx.Err() != nil {
+			return // the view that this is for was closed
+		}
+		laid = laidEntry{} // what stands between two entries is not kept
 		at, _ := time.Parse(time.RFC3339, str(en["timestamp"]))
 		if !at.IsZero() {
 			errorsBefore(at)
+		}
+		laid = laidEntry{en: en, width: t.width}
+		laid.uses(results, done)
+		if i < len(before) && before[i].same(&laid) {
+			laid = before[i]
+			for _, s := range laid.steps {
+				put(s)
+			}
+			for _, id := range laid.shows {
+				done[id] = true
+			}
+			t.laid = append(t.laid, laid)
+			continue
 		}
 		content := str(en["content"])
 		switch str(en["role"]) {
@@ -212,12 +265,11 @@ func (t *transcriptView) lay(m *model) {
 				add(st.yellow.Render(wrapPrompt(noticeMark+stripANSI(n), flowWidth))+"\n", false)
 			}
 			if s := answerStamp(o, at, str(en["model"]), t.width); s != "" {
-				if !blank {
-					add("\n", false)
-					blank = true
-				}
+				line := newCachedEntry("\n", false, t.width)
+				step(laidStep{text: &line, gap: true})
+				step(laidStep{})
 				add(st.dim.Render(s)+"\n", false)
-				blank = true
+				step(laidStep{})
 			}
 			if s := thoughts(en["reasoning"]); s != "" {
 				add(renderLines(st.dim, "  ", s), false)
@@ -240,7 +292,9 @@ func (t *transcriptView) lay(m *model) {
 		if en["stopped"] == true {
 			add(stoppedMark(o), false)
 		}
+		t.laid = append(t.laid, laid)
 	}
+	laid = laidEntry{}
 	errorsBefore(time.Time{})
 	t.lines = trimTrailingBlank(t.lines)
 }
@@ -361,6 +415,9 @@ func fullResultBlock(o *Options, name, content string) string {
 
 func (m *model) closeTranscript() tea.Cmd {
 	t := m.transcript
+	if t.stop != nil {
+		t.stop()
+	}
 	m.transcript, m.find = nil, t.find
 	m.scroll = max(0, min(t.scroll, m.maxScroll()))
 	if t.printed {

@@ -99,6 +99,10 @@ type TaskFilter struct {
 	Descending bool
 	Page       *Page
 	Limit      int
+	// NoTexts is for who does not look at Input, Result and Error: they may be
+	// missing then, and need not be read from the disk. Such a task must not be
+	// given back to UpdateTask.
+	NoTexts bool
 }
 
 // SessionFilter narrows session listing.
@@ -213,6 +217,14 @@ type TaskLeaseStore interface {
 	// ReleaseTask ends owner's lease, so the task can be claimed at once. It
 	// does nothing when owner no longer has it.
 	ReleaseTask(ctx context.Context, id, owner string) error
+}
+
+// AbandonedTaskStore is a TaskLeaseStore that finds the tasks nobody runs.
+type AbandonedTaskStore interface {
+	TaskLeaseStore
+	// AbandonedTasks are the tasks whose turn has begun and not ended, and whose
+	// lease has lapsed or was given back. The value changes when the lease does.
+	AbandonedTasks(ctx context.Context) (map[string]string, error)
 }
 
 // TaskClaimStore is a TaskLeaseStore that hands out the task with its lease,

@@ -37,6 +37,7 @@ const (
 	judgeSaidBytes = 32 << 10
 	judgeFileBytes = 16 << 10
 	judgeCallMax   = 64 << 10 // a longer call is not judged: nobody reads it all
+	judgeSessions  = 100      // whose words are kept here; those of others are read again
 
 	// ActionAutoUnjudged is the Action of the question about a call that the
 	// judge gave no verdict on.
@@ -81,6 +82,7 @@ type Judge struct {
 // the model can edit.
 type said struct {
 	since time.Time // before it, Earlier knows
+	used  time.Time
 	known bool
 	texts []string
 	// remotes are git's when the first call in a folder was judged, by the
@@ -113,6 +115,24 @@ func (r *Modes) hear(j *Judge, text string) {
 		size -= len(s.texts[0])
 		s.texts = s.texts[1:]
 	}
+	r.usedLocked(s)
+}
+
+// usedLocked lets go of the words of the conversation used longest ago, when there
+// are many (card #530). If it goes on, Earlier has them, as after a restart.
+func (r *Modes) usedLocked(s *said) {
+	s.used = time.Now()
+	n, last := 0, (*said)(nil)
+	for _, o := range r.said {
+		if o != s && len(o.texts) > 0 {
+			if n++; last == nil || o.used.Before(last.used) {
+				last = o
+			}
+		}
+	}
+	if n >= judgeSessions {
+		last.since, last.known, last.texts = s.used, false, nil
+	}
 }
 
 // heard is what the person wrote in a session so far.
@@ -135,6 +155,7 @@ func (r *Modes) heard(j *Judge, session string) []string {
 		earlier = slices.DeleteFunc(earlier, func(t string) bool { return slices.Contains(s.texts, t) })
 		s.known, s.texts = true, append(earlier, s.texts...)
 	}
+	r.usedLocked(s)
 	return slices.Clone(s.texts)
 }
 
@@ -311,7 +332,7 @@ func (e *EngineImpl) askJudge(ctx context.Context, cfg *Config, tool, detail str
 	}
 	for i, m := range models {
 		last := i == len(models)-1
-		if _, gone := notServed.Of(ctx, capKey(cfg.Provider, m)); gone && !last {
+		if _, gone := notServed.Of(ctx, model.PlaceKey(cfg.Provider, m)); gone && !last {
 			continue
 		}
 		req.Model = m
@@ -331,7 +352,7 @@ func (e *EngineImpl) askJudge(ctx context.Context, cfg *Config, tool, detail str
 				}
 			}
 		} else if !last && refusesModel(err) {
-			notServed.Learn(ctx, capKey(cfg.Provider, m), true, nil)
+			notServed.Learn(ctx, model.PlaceKey(cfg.Provider, m), true, nil)
 			continue
 		} else if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			err = errs.Errorf("%s did not answer within %s", m, limit)

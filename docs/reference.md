@@ -415,6 +415,7 @@ one and say its id. A value that is wrong, and a command that only the terminal 
 | `/permissions [list\|allow\|ask\|deny\|remove <rule> [--user]]` (`/allowed-tools`) | The permissions dialog (Recently blocked, Allow, Ask, Deny, Workspace: add, search and delete rules); `list` prints the mode and the rules in effect; with a verb, add or remove a rule in `.onlybash/settings.local.json` (`--user`: user settings) |
 | `/btw [question]` | [Ask aside](tui.md#side-questions): answered from a copy of the conversation without tools, and not added to it. Without a question: the last one again |
 | `/recap` | A one- or two-sentence recap of where the conversation stands (not added to it, at most 400 characters); one also comes [by itself](tui.md#recap) after an absence |
+| `/rate-limit-options` | After a rate limit has stopped the turn: [wait and continue automatically](tui.md#when-a-rate-limit-stops-the-turn), do not, or choose another model |
 | `/plan [open\|prompt]` | Have a plan written first, for the prompt or for your next one: from 110 columns in the permission mode that is on, else in plan mode. In plan mode without a prompt: show the agent's latest plan; `open` shows it beside the conversation or in your editor |
 | `/workflows` | The [workflows](workflows.md) of this session: phases, agents, stopping |
 | `/tasks` (`/bashes`) | This session's background shells, MCP calls, workflows, subagents, reminders, goal and copies made with `/fork`: open or stop one |

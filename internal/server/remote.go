@@ -56,6 +56,7 @@ type remoteHub struct {
 	mu        sync.Mutex
 	followers map[string]*follower
 	readTo    map[string]int64 // mirror + remote task → last event read for messages
+	gate      noticeGate       // remote_flood.go
 	ctx       context.Context
 	cancel    context.CancelFunc
 	wg        sync.WaitGroup
@@ -72,6 +73,7 @@ func newRemoteHub(s *Server, reg *remote.Registry) *remoteHub {
 func (h *remoteHub) close() error {
 	h.cancel()
 	h.wg.Wait()
+	h.gate.close()
 	h.reg.Close() // SSH tunnels and shared connections (PRD-013)
 	return nil
 }

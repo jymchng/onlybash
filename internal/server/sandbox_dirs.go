@@ -45,7 +45,7 @@ func (e *Executor) keepSandboxDirs(ctx context.Context, task *core.Task) error {
 	if chosen, err := config.SandboxChosen(); err != nil || !chosen || task.SessionID == "" {
 		return err
 	}
-	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: task.SessionID})
+	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: task.SessionID, NoTexts: true})
 	if err != nil {
 		return errs.Errorf("cannot tell whether commands must be sandboxed: %w", err)
 	}

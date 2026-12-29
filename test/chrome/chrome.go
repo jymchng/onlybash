@@ -394,16 +394,28 @@ func find(name string) string {
 }
 
 // Press presses the button or link whose words start with name, where it is on
-// the screen: what lies over it gets the press instead.
+// the screen: what lies over it gets the press instead. A page that still
+// loads can move the button away from under the press, and then it is pressed
+// again, where it is now.
 func (p *Page) Press(name string) {
 	p.t.Helper()
-	p.until("the button "+quoted(name), find(name))
-	at := Eval[[]float64](p, "(() => { const n = "+find(name)+"; n.scrollIntoView({ block: 'center' }); const r = n.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
-	for _, kind := range []string{"mousePressed", "mouseReleased"} {
-		if err := p.b.call(p.session, "Input.dispatchMouseEvent", obj{"type": kind, "x": at[0], "y": at[1], "button": "left", "clickCount": 1}, nil); err != nil {
-			p.t.Fatal(err)
+	var at []float64
+	for range 5 {
+		p.until("the button "+quoted(name), find(name))
+		at = Eval[[]float64](p, "(() => { const n = "+find(name)+"; n.scrollIntoView({ block: 'center' }); const r = n.getBoundingClientRect(); "+
+			"window.pressed = { n, x: r.x, y: r.y, hit: false }; addEventListener('click', (e) => { if (n.contains(e.target)) window.pressed.hit = true; }, { capture: true, once: true }); "+
+			"return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+		for _, kind := range []string{"mousePressed", "mouseReleased"} {
+			if err := p.b.call(p.session, "Input.dispatchMouseEvent", obj{"type": kind, "x": at[0], "y": at[1], "button": "left", "clickCount": 1}, nil); err != nil {
+				p.t.Fatal(err)
+			}
+		}
+		var moved bool
+		if p.eval("(() => { const p = window.pressed; if (!p || p.hit) return false; const r = p.n.getBoundingClientRect(); return p.n.isConnected && (r.x !== p.x || r.y !== p.y); })()", &moved) != nil || !moved {
+			return
 		}
 	}
+	p.t.Fatalf("the button %q moved away from every press", name)
 }
 
 // Type writes text into the field that a selector names.
