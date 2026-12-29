@@ -59,7 +59,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_DISABLE_GOAL_FLOW` | (OnlyBash's own) | set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable) |
 | `ONLYBASH_GOAL_FLOW_MAX_PHASE_ATTEMPTS` | (OnlyBash's own) | goal-max idle attempts per phase visit (default 5, at most 20); overrides settings goalFlow.maxPhaseAttempts |
 | `ONLYBASH_GOAL_FLOW_MAX_GOALS` | (OnlyBash's own) | most goals in a goal-max list (default 1000, at most 10000); overrides settings goalFlow.limits.maxGoals |
-| `ONLYBASH_HANDOVER_MAX_WAIT` | (OnlyBash's own) | how long a daemon handover waits for running tasks and background shells (a Go duration, default 30m; 0 for no limit); past it, idle-but-for-shells exits and busy gives the handover up |
+| `ONLYBASH_HANDOVER_MAX_WAIT` | (OnlyBash's own) | after how long a daemon that makes way for another version ends background shells that still run (a Go duration; 0, the default: it waits for them) |
 | `ONLYBASH_DISABLE_FILE_MENTIONS` | `CLAUDE_CODE_DISABLE_FILE_MENTIONS` | `@file` in a prompt only names the file: its content is not sent along (from the environment or your own or managed settings, not a project's) |
 | `ONLYBASH_AX_SCREEN_READER` | `CLAUDE_AX_SCREEN_READER` | `1` starts the TUI for a screen reader ([Accessibility](tui.md#accessibility)), `0` never; wins over the setting `axScreenReader`; Claude Code's own name is read too (not from a project's settings) |
 | `ONLYBASH_AX_STARTUP_QUIET_MS` | `CLAUDE_AX_STARTUP_QUIET_MS` | with a screen reader: how long the first prompt waits, in ms (default 3000, at most 600000; 0 for no wait) |

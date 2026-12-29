@@ -21,11 +21,12 @@ import (
 // alone.
 func TestUpgradeDaemonBusy(t *testing.T) {
 	var handovers, tasks, shells atomic.Int32
+	open := `,"capabilities":["handover.open"]`
 	tasks.Store(1)
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/runtime/info":
-			fmt.Fprintf(w, `{"version":"0.0.1","running_tasks":%d,"background_shells":%d}`, tasks.Load(), shells.Load())
+			fmt.Fprintf(w, `{"version":"0.0.1","running_tasks":%d,"background_shells":%d%s}`, tasks.Load(), shells.Load(), open)
 		case "/v1/runtime/handover":
 			handovers.Add(1)
 			w.WriteHeader(http.StatusAccepted)
@@ -46,11 +47,12 @@ func TestUpgradeDaemonBusy(t *testing.T) {
 	if s := out.String(); !strings.Contains(s, "the daemon runs 0.0.1") || !strings.Contains(s, "1 task and 0 background shells running") || !strings.Contains(s, "will switch when idle") {
 		t.Fatalf("notice %q", s)
 	}
-	// Card #209: a daemon asked to make way took no prompt until its
-	// background shells ended, so it is not asked while one runs.
+	// Card #501: one up to v0.8.206 took no prompt once it was asked, not even
+	// while a question waited for its person, so it is not asked while it works.
+	open = ""
 	shells.Store(2)
 	out.Reset()
-	if upgradeDaemon(context.Background(), mgr, c, &daemon.Lock{Version: "0.0.1"}, &out) != c || handovers.Load() != 1 || !strings.Contains(out.String(), "2 background shells running") {
+	if upgradeDaemon(context.Background(), mgr, c, &daemon.Lock{Version: "0.0.1"}, &out) != c || handovers.Load() != 1 || !strings.Contains(out.String(), "2 background shells running; the next start of onlybash after that switches it") {
 		t.Fatalf("with shells: %d handovers, %q", handovers.Load(), out.String())
 	}
 	out.Reset()
@@ -78,7 +80,11 @@ func TestUpdateLeavesAWorkingDaemonAlone(t *testing.T) {
 		if r.URL.Path == "/v1/runtime/handover" {
 			handovers.Add(1)
 		}
-		fmt.Fprintf(w, `{"version":"v0.0.1","running_tasks":1,"background_shells":%d}`, shells.Load())
+		open := `,"capabilities":["handover.open"]`
+		if shells.Load() > 0 {
+			open = "" // a daemon up to v0.8.206
+		}
+		fmt.Fprintf(w, `{"version":"v0.0.1","running_tasks":1,"background_shells":%d%s}`, shells.Load(), open)
 	}))
 	defer ts.Close()
 	mgr := daemon.Manager{Home: t.TempDir(), Version: version}
@@ -95,7 +101,7 @@ func TestUpdateLeavesAWorkingDaemonAlone(t *testing.T) {
 			t.Fatal("the fake daemon does not answer")
 		}
 		switchDaemon(mgr, st, "v0.0.2", &out, &errs)
-		if s := out.String(); handovers.Load() != 1 || errs.Len() > 0 || !strings.Contains(s, "stays on v0.0.1 while "+want) || !strings.Contains(s, "switches to v0.0.2 afterwards") {
+		if s := out.String(); handovers.Load() != 1 || errs.Len() > 0 || !strings.Contains(s, "stays on v0.0.1 while "+want) || strings.Contains(s, "switches to v0.0.2 afterwards") != (n == 0) || strings.Contains(s, "the next start of onlybash after that switches it to v0.0.2") != (n > 0) {
 			t.Errorf("%d handovers, %q %q", handovers.Load(), s, errs.String())
 		}
 	}

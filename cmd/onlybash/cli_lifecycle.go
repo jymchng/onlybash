@@ -351,11 +351,12 @@ func switchDaemon(m daemon.Manager, st daemon.Status, to string, stdout, stderr 
 		c := client.New(st.Lock.URL, client.WithToken(key))
 		info, err := c.RuntimeInfo(ctx)
 		if err == nil && info.RunningTasks+info.BackgroundShells > 0 {
-			if info.BackgroundShells == 0 && !inAgentsCommand() { // else a later start switches; see upgradeDaemon
-				_ = c.Handover(ctx)
+			then := "and switches to " + to + " afterwards"
+			if !info.StaysOpen() || inAgentsCommand() || c.Handover(ctx) != nil { // see upgradeDaemon
+				then = "and the next start of onlybash after that switches it to " + to
 			}
-			fmt.Fprintf(stdout, "The daemon stays on %s while %d %s and %d %s run, and switches to %s afterwards. `onlybash restart` switches now and stops them.\n",
-				st.Lock.Version, info.RunningTasks, plural(info.RunningTasks, "task", "tasks"), info.BackgroundShells, plural(info.BackgroundShells, "background shell", "background shells"), to)
+			fmt.Fprintf(stdout, "The daemon stays on %s while %d %s and %d %s run, %s. `onlybash restart` switches now and stops them.\n",
+				st.Lock.Version, info.RunningTasks, plural(info.RunningTasks, "task", "tasks"), info.BackgroundShells, plural(info.BackgroundShells, "background shell", "background shells"), then)
 			return
 		}
 	}
