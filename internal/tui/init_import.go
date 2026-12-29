@@ -8,14 +8,14 @@ import (
 	"github.com/jymchng/onlybash/internal/importing"
 )
 
-// offerImport names /import below /init when Codex or Gemini CLI has something
+// offerImport names /import below /init when Claude Code, Codex or Gemini CLI has something
 // that was not brought over yet, as Claude Code does.
 func (m *model) offerImport() {
 	if m.opts.RemoteServer {
 		return // their files are on the other computer
 	}
 	place := importing.Here(projectDir(&m.opts))
-	for _, from := range [][2]string{{"codex", "OpenAI Codex"}, {"gemini", "Gemini CLI"}} {
+	for _, from := range [][2]string{{"claude", "Claude Code"}, {"codex", "OpenAI Codex"}, {"gemini", "Gemini CLI"}} {
 		n := 0
 		for _, it := range importing.Scan(place, from[0]).Items {
 			if importing.New(it) {

@@ -48,8 +48,11 @@ func TestInstructionsLoadedAndPostCompact(t *testing.T) {
 	if code, body := h.post(id, "compact", `{}`); code != 200 {
 		t.Fatal(code, body)
 	}
-	got = rows(3)
-	if len(got) != 3 || got[2]["hook_event_name"] != "PostCompact" || got[2]["trigger"] != "manual" || got[2]["compact_summary"] == "" {
+	got = rows(5)
+	if len(got) == 5 && (got[3]["load_reason"] != "compact" || filepath.Base(got[3]["file_path"].(string)) != "CLAUDE.md" || got[4]["load_reason"] != "include") {
+		t.Errorf("after the compaction: %v", got[3:])
+	}
+	if len(got) != 5 || got[2]["hook_event_name"] != "PostCompact" || got[2]["trigger"] != "manual" || got[2]["compact_summary"] == "" {
 		t.Errorf("%v", got)
 	}
 }

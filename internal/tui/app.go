@@ -503,10 +503,15 @@ func (m *model) setUp(o *Options) {
 	if f, err := readKeybindings(); err == nil && !o.SafeMode {
 		m.keymap = f.keys
 	}
+	m.aside.keys.watched = !o.SafeMode
+	m.aside.keys.changed()
 	m.histPos = -1
 	m.typed = new(typedHistory)
 	m.loadPrompts()
 	m.history = append(m.history, headerMarker)
+	if o.FromClaudeCode && !o.SafeMode && !o.RemoteServer {
+		m.history = append(m.history, newcomerLine)
+	}
 	if n := len(o.Announcements); n > 0 {
 		m.history = append(m.history, announcement(m.styles, o.Announcements[rand.IntN(n)]))
 	}
@@ -892,6 +897,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m.update(msg.msg)
 
+	case lastPlanMsg:
+		m.lastPlanEdited(msg)
+		return m, nil
 	case memoryEditorMsg:
 		if m.memoryPanel != nil && msg.err != nil {
 			m.memoryPanel.problem = m.errText(msg.err, "")
@@ -905,6 +913,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if msg.Type == tea.KeyEsc {
 			escs, msg.Alt = msg.Alt, false // two fast Escs that came as one
 		}
+		m.freshKeys()
 		bound := false // keybindings.json gave the key an action: not vim's
 		if len(m.keymap) > 0 {
 			var cmd tea.Cmd
@@ -3024,9 +3033,12 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 		m.notify.reply = noticeLine(res.Output)
 		output = res.Output
 	}
-	elapsed := time.Since(m.started)
+	elapsed, ended := time.Since(m.started), time.Now()
 	if final != nil {
 		m.readUsage(final)
+		if !final.At.IsZero() {
+			ended = final.At // of a turn that is only shown again, too
+		}
 		if ms, ok := final.Data["elapsed_ms"].(float64); ok && ms > 0 {
 			elapsed = time.Duration(ms) * time.Millisecond
 		}
@@ -3064,7 +3076,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 	}
 	m.history = append(m.history,
 		RenderStatusSummary(&m.opts, "Thought", elapsed, summary)+said+
-			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, m.stillRunning(), m.runningRuns(), m.runningCalls()))
+			renderTurnEnd(&m.opts, m.opts.clock(ended), CostVerb(m.turn), elapsed, m.tokens, m.cost, m.stillRunning(), m.runningRuns(), m.runningCalls()))
 }
 
 func (m *model) closeStream() {

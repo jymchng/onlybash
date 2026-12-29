@@ -164,7 +164,7 @@ func (m *model) contextCommand(args string) tea.Cmd {
 	}
 	limit := m.ctxLimit
 	if limit <= 0 {
-		limit = config.AutoCompactThreshold()
+		limit = config.AutoCompactWindow(m.opts.Model)
 	}
 	if limit <= 0 {
 		limit = config.DefaultAutoCompactTokens

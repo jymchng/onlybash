@@ -564,24 +564,32 @@ func (e *EngineImpl) instructionsHook(ctx context.Context, cfg *Config, files []
 	if cfg.SessionStart == "" || cfg.Hooks == nil {
 		return
 	}
-	var reqs []hooks.Request
+	e.inBackground(ctx, cfg, instructionsLoaded(cfg.Hooks, func(event string) hooks.Request { return e.hookRequest(cfg, event) }, "session_start", files)...)
+}
+
+// instructionsLoaded makes a request for each file that the hooks want to hear
+// of. Those that came with a call were told then.
+func instructionsLoaded(run HookRunner, request func(event string) hooks.Request, reason string, files []memory.Loaded) (reqs []hooks.Request) {
 	for _, f := range files {
-		req := e.hookRequest(cfg, hooks.InstructionsLoaded)
-		req.Kind = "session_start"
+		req := request(hooks.InstructionsLoaded)
+		req.Kind = reason
 		req.More = map[string]any{"file_path": f.File.Path(), "memory_type": memoryType(f.File)}
 		if f.From != "" {
 			req.Kind, req.More["parent_file_path"] = "include", f.From
 		}
-		if f.Why == "" && cfg.Hooks.Matches(req.Event, req.Kind, nil) {
+		if f.Why == "" && run.Matches(req.Event, req.Kind, nil) {
 			reqs = append(reqs, req)
 		}
 	}
-	e.inBackground(ctx, cfg, reqs...)
+	return reqs
 }
 
 // inBackground runs the hooks of events that nobody waits for.
 func (e *EngineImpl) inBackground(ctx context.Context, cfg *Config, reqs ...hooks.Request) {
-	run, emit := cfg.Hooks, func(kind string, data map[string]any) { e.emit(cfg, kind, data) }
+	inBackground(ctx, cfg.Hooks, func(kind string, data map[string]any) { e.emit(cfg, kind, data) }, reqs)
+}
+
+func inBackground(ctx context.Context, run HookRunner, emit hooks.Emit, reqs []hooks.Request) {
 	if len(reqs) == 0 {
 		return
 	}

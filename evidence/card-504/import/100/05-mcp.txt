@@ -1,0 +1,43 @@
+     Imported MCP server github → ~/.onlybash/settings.json
+       off until you look at it and turn it on: /mcp enable github
+       values not copied; set them as environment variables: MCP_GITHUB_AUTHORIZATION
+     Imported key bindings keybindings.json → ~/.onlybash/keybindings.json
+     Imported setting hooks → .onlybash/settings.json
+       none runs until you look at them and approve them: /hooks
+     setting permissions.allow of the repository was left out: pick it by its number, or mark it in
+     /import
+     Imported setting permissions.deny → .onlybash/settings.json
+     Imported setting permissions.allow → .onlybash/settings.local.json
+     Imported setting outputStyle → .onlybash/settings.local.json
+     Imported MCP server db → .onlybash/settings.local.json
+       off until you look at it and turn it on: /mcp enable db
+       values not copied; set them as environment variables: MCP_DB_SECRET
+     Imported notes about this project →
+     ~/.onlybash/projects/d7c2014af88a3cd41e3b74846edd7ba8bb6e8daa585f4c766a213d0396b33d7b/memory
+
+     Some of these settings count only after: onlybash restart
+
+     Left out: ~/.claude/settings.json, enableAllProjectMcpServers: a project's servers need your
+     approval here: /mcp
+     Left out: ~/.claude/settings.json, env: GITHUB_TOKEN may be a key and was not copied. Set it in
+     your shell, or with: onlybash config set env.NAME
+     Left out: ~/.claude/settings.json, env: CLAUDE_CODE_NEW_PAINTER of Claude Code: no counterpart
+     here
+     Left out: ~/.claude/settings.json, without effect here:
+     modelSettings.claude-opus-5-5.paintLevel, voiceEnabled
+     Left out: Claude Code's login: sign in here with onlybash auth login anthropic
+     Left out: ~/.claude/settings.json, plugins: each is installed here anew, after you looked at
+     it: /plugin marketplace add acme/claude-plugins · /plugin install tidy@acme-tools
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  MCP servers
+  3 servers
+
+    Local MCPs (this project, only you)
+  ❯ ◯ db       disabled
+    User MCPs
+    ◯ files    disabled
+    ◯ github   disabled
+
+  Learn more: docs/skills-and-mcp.md
+
+  ↑/↓ to navigate · enter to view · esc to close

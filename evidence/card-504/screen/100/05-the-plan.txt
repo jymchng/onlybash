@@ -1,0 +1,33 @@
+
+● Hello from the stand-in. You said: hello
+
+✻ Brewed for 0s · done 03:13 · 120 tokens
+
+  auto-compact on at 150k tokens
+
+❯ /plan
+  ⎿  Turned on plan mode
+
+❯ make a plan
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Plan
+
+  Here is OnlyBash's plan:
+
+  # Faster start
+
+  1. Measure the start of main.go
+  2. Read the settings only once
+  3. Test it with `go test ./...`
+
+  Would you like to proceed?
+
+  ❯ 1. Yes, and auto-accept edits
+       Leave plan mode; file edits run without asking
+    2. Yes, and manually approve edits
+       Leave plan mode; each edit asks first
+    3. No, keep planning
+       Stay in plan mode
+    4. Type something else
+
+  ↑/↓ to navigate · enter to submit · ctrl+g to edit the plan · esc to cancel
