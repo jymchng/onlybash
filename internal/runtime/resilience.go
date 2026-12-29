@@ -40,8 +40,8 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 			return nil, sentAt, err
 		}
 		cfg.Telemetry.RequestFailed(req.Model, taskEffort(cfg), "", err, e.now(cfg).Sub(sentAt))
-		if model.ImageTooLarge(err) && st.tr.refuseImages() {
-			st.notice = "A picture was taken out of the conversation: the provider refused its size."
+		if model.ImageRefused(err) && st.tr.refuseImages() {
+			st.notice = "A picture was taken out of the conversation: the provider refused it, for its size or as damaged."
 			*req = e.turnRequest(cfg, st, e.systemPrompt(cfg, st, e.now(cfg)))
 			deltas.restart()
 			continue

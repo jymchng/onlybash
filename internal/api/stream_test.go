@@ -303,6 +303,54 @@ func (s *waitStore) GetTask(ctx context.Context, id string) (*core.Task, error) 
 	return s.Memory.GetTask(ctx, id)
 }
 
+// Each piece of an answer goes out without a look at the task's state, and the
+// end still ends the stream at once.
+func TestStreamAsksForTheTaskAtItsEnd(t *testing.T) {
+	mem := store.NewMemory()
+	ws := &waitStore{Memory: mem}
+	seedEvents(t, mem, "tsk_many", core.TaskRunning, 0)
+	ts := httptest.NewServer(New(Deps{Store: ws}).Handler())
+	t.Cleanup(ts.Close)
+	sc := bufio.NewScanner(openStream(t, ts.URL+"/v1/tasks/tsk_many/events/stream", nil).Body)
+	read := func(what string) {
+		t.Helper()
+		for sc.Scan() {
+			if strings.Contains(sc.Text(), what) {
+				return
+			}
+		}
+		t.Fatalf("no %s: %v", what, sc.Err())
+	}
+	add := func(typ string) {
+		t.Helper()
+		if err := mem.AppendEvent(t.Context(), &core.Event{TaskID: "tsk_many", Type: typ, At: core.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	start := time.Now()
+	for range 100 {
+		add("model.delta")
+		read("model.delta")
+	}
+	if n := ws.gets.Load(); n > 2+int64(time.Since(start)/sseTaskRefreshInterval) {
+		t.Errorf("the task was read %d times for 100 pieces", n)
+	}
+	task, err := mem.GetTask(t.Context(), "tsk_many")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := core.Now()
+	task.State, task.FinishedAt = core.TaskCompleted, &now
+	if err := mem.UpdateTask(t.Context(), task, task.Version); err != nil {
+		t.Fatal(err)
+	}
+	add("task.completed")
+	read("task.completed")
+	if at := time.Now(); sc.Scan() && sc.Scan() || time.Since(at) > time.Second {
+		t.Errorf("the stream goes on: %q", sc.Text())
+	}
+}
+
 // S28-5: a ping is written while no event arrives, and 100 waits neither grow
 // the goroutine count nor overlap.
 func TestStreamPingsAndWaitsWithoutGoroutines(t *testing.T) {

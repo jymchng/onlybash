@@ -1,0 +1,30 @@
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245mDIR/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mfirst of B [49m
+
+[38;5;205m● [39mHello from the stand-in. You said: first of B
+
+[38;5;205m[48;5;236m❯ [39msecond of B [49m
+
+[38;5;205m● [39mHello from the stand-in. You said: second of B
+
+[38;5;205m[48;5;236m❯ [39m/resume bee [49m
+[38;5;245m  ⎿  Resumed "bee" (ses_my7vtyq9471eea31e8e968cf).[39m
+
+[38;5;205m[48;5;236m❯ [39mthird of B [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: third of B
+
+[38;5;245m✻ Pondered for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/rewind 2 both [49m
+[38;5;245m  ⎿  [38;5;203mfiles cannot be restored: no snapshot was taken for this prompt. /rewind 2 rewinds the[39m
+     [38;5;203mconversation only[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────── bee ─
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;245m⏸ manual mode on · ? for shortcuts · ← for agents[39m
+

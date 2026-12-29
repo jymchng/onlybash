@@ -1,0 +1,32 @@
+  Line 31 of forty.
+
+  Line 32 of forty.
+
+  Line 33 of forty.
+
+  Line 34 of forty.
+
+  Line 35 of forty.
+
+  Line 36 of forty.
+
+  Line 37 of forty.
+
+  Line 38 of forty.
+
+  Line 39 of forty.
+
+  Line 40 of forty.
+
+  The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Pondered for 1h 0m · 0 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

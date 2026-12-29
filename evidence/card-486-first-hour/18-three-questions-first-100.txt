@@ -1,0 +1,30 @@
+❯ pair please
+
+● Two agents, and a command of my own.
+
+● Agent(Kid two)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(Kid one)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Bash(mkdir -p c-three)
+
+❯ and what now
+  ⎿  Queued · ctrl+x ctrl+s to send now
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Bash command
+
+  mkdir -p c-three
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for `mkdir` commands this session
+    3. Yes, and don't ask again in this project
+       saves Bash(mkdir -p c-three) in .onlybash/settings.local.json
+    4. Yes, and switch to auto mode
+    5. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · tab to add a comment · esc to cancel
+

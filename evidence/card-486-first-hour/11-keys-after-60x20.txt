@@ -1,0 +1,20 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-486/runt/…
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ! for shell mode
+  / for commands
+  ctrl+f to search
+  ctrl+r to search history
+  ctrl+g to edit in $EDITOR
+  ctrl+v to paste images
+  ← for agents
+  shift+tab to cycle modes
+  ctrl+s to stash prompt
+  ctrl+o for the transcript
+  ctrl+x a to view latest agent
+  … all of them: /help
+
