@@ -21,7 +21,7 @@ const dbConnections = 16
 // that look on, keeps it waiting (card #514): database/sql gives a free
 // connection to any of those that wait, not to the first.
 const (
-	urgentConnections = 2 // leases, and what Urgent marks: stops
+	urgentConnections = 2 // renewing leases, and what Urgent marks: stops
 	eventConnections  = 2 // storing events, which every turn waits for
 	// shareBelow is from how many on they are kept apart.
 	shareBelow = 8
@@ -29,7 +29,8 @@ const (
 
 type urgentKey struct{}
 
-// Urgent marks a context whose calls do not wait behind the turns' own.
+// Urgent marks a context whose calls do not wait behind the turns' own. It is
+// for the few that must not: what every turn does would only wait there.
 func Urgent(ctx context.Context) context.Context {
 	return context.WithValue(ctx, urgentKey{}, true)
 }

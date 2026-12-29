@@ -776,7 +776,7 @@ func (p *Postgres) ClaimTask(ctx context.Context, id, owner string, ttl time.Dur
 // ClaimedTask implements TaskClaimStore.
 func (p *Postgres) ClaimedTask(ctx context.Context, id, owner string, ttl time.Duration) (*core.Task, error) {
 	var data []byte
-	err := p.patiently(Urgent(ctx), func(ctx context.Context, unsure bool) error {
+	err := p.patiently(ctx, func(ctx context.Context, unsure bool) error {
 		return p.once(ctx, p.on(ctx), func(db statements) error {
 			return db.QueryRowContext(ctx, leaseSQL+`(lease_expiry IS NULL OR lease_expiry <= now() OR $4::boolean AND lease_owner = $2) RETURNING data`,
 				id, owner, ttl.Microseconds(), unsure).Scan(&data) // unsure: the earlier try may have got it
@@ -843,7 +843,7 @@ func (p *Postgres) RenewTasks(ctx context.Context, tasks map[string]string, ttl 
 
 // ReleaseTask implements TaskLeaseStore.
 func (p *Postgres) ReleaseTask(ctx context.Context, id, owner string) error {
-	if _, _, err := p.exec(Urgent(ctx),
+	if _, _, err := p.exec(ctx,
 		`UPDATE tasks SET lease_owner=NULL, lease_expiry=NULL WHERE id=$1 AND lease_owner=$2`, id, owner); err != nil {
 		return errs.Errorf("release task: %w", err)
 	}

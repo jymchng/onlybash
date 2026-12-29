@@ -603,6 +603,7 @@ func measure(t *testing.T, version string, tool bool, turns int) {
 	if d.db != nil {
 		why = d.waits()
 	}
+	share := d.processorShare()
 	started := time.Now()
 	if *flagDBCut > 0 && d.db != nil {
 		half := time.Duration(*flagRounds**flagChunks) * *flagEvery / 2
@@ -612,7 +613,7 @@ func measure(t *testing.T, version string, tool bool, turns int) {
 	round(*flagRounds)
 	took := time.Since(started)
 	fmt.Printf("  requests that were sent again: %d\n", d.refused.Load())
-	fmt.Print(reads(), d.delivery(), why())
+	fmt.Print(reads(), d.delivery(), why(), share())
 	d.databaseUsed(len(all), d.stats(false))
 	after := d.stats(false)
 	close(stop)
