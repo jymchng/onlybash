@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -87,33 +88,55 @@ func TestAfterTheTranscript(t *testing.T) {
 	print("the whole transcript is there", there, cpu(c.pid)-before)
 	d.report("after "+strconv.Itoa(times)+" transcripts", "client", c.pid)
 
-	sheets := func(state string, first func()) {
-		for _, command := range []string{"/resume", "/search brown"} {
-			var all []time.Duration
-			before := cpu(c.pid)
-			for range times {
-				first()
-				c.after(command, 100*time.Millisecond)
-				f, _, _ := c.after("\r", 300*time.Millisecond)
-				all = append(all, f)
-				c.after("\x1b", 200*time.Millisecond)
-				c.after("\x1b", 200*time.Millisecond)
-				time.Sleep(600 * time.Millisecond)
-				c.after("\x15", 100*time.Millisecond)
-				time.Sleep(2 * time.Second)
+	// quiet waits until the client works no more on what came before.
+	quiet := func() {
+		for end := time.Now().Add(30 * time.Second); time.Now().Before(end); {
+			was := cpu(c.pid)
+			time.Sleep(500 * time.Millisecond)
+			if cpu(c.pid)-was <= 10*time.Millisecond {
+				return
 			}
-			print(command+" "+state, all, cpu(c.pid)-before)
+		}
+	}
+	sheets := func(state string, first func()) {
+		for _, sheet := range []struct{ command, shows string }{{"/resume", "Resume conversation"}, {"/search brown", `brown +[1-9][0-9]*/[0-9]+`}} {
+			var all []time.Duration
+			var used time.Duration
+			for range times {
+				quiet()
+				before := cpu(c.pid)
+				first()
+				_, _ = c.tty.WriteString(sheet.command)
+				c.seen("❯ "+sheet.command, true)
+				time.Sleep(50 * time.Millisecond) // an Enter right behind text is part of a paste
+				begin := time.Now()
+				_, _ = c.tty.WriteString("\r")
+				c.seen(sheet.shows, true)
+				all = append(all, time.Since(begin))
+				quiet()
+				used += cpu(c.pid) - before
+				_, _ = c.tty.WriteString("\x1b")
+				c.seen(sheet.shows, false)
+			}
+			print(sheet.command+" "+state, all, used)
 		}
 	}
 	sheets("alone", func() {})
-	sheets("after a transcript that was read", func() { open(); c.after("\x0f", 100*time.Millisecond) })
+	sheets("after a transcript that was read", func() {
+		open()
+		_, _ = c.tty.WriteString("\x0f")
+		c.seen("Transcript ·", false)
+	})
 	quick := func() {
-		c.after("\x0f", 50*time.Millisecond)
-		c.after("\x0f", 50*time.Millisecond)
+		_, _ = c.tty.WriteString("\x0f")
+		c.seen("Reading the transcript", true)
+		_, _ = c.tty.WriteString("\x0f")
+		c.seen("Reading the transcript", false)
 	}
 	sheets("after one that was closed at once", quick)
 	var used []time.Duration
 	for range times {
+		quiet()
 		quick()
 		before := cpu(c.pid)
 		time.Sleep(5 * time.Second)
@@ -124,4 +147,21 @@ func TestAfterTheTranscript(t *testing.T) {
 	d.report("at the end", "client", c.pid)
 	time.Sleep(3 * time.Minute)
 	fmt.Printf("three minutes later: resident %d KB\n", statusKB(c.pid, "VmRSS"))
+}
+
+// seen waits until a match of the expression is on the screen, or is there no longer.
+func (c *client) seen(text string, there bool) {
+	c.d.t.Helper()
+	expr := regexp.MustCompile(text)
+	for begin := time.Now(); ; time.Sleep(2 * time.Millisecond) {
+		c.mu.Lock()
+		screen := strings.ReplaceAll(c.screen.Text(), "\u00a0", " ")
+		c.mu.Unlock()
+		if expr.MatchString(screen) == there {
+			return
+		}
+		if time.Since(begin) > 60*time.Second {
+			c.d.t.Fatalf("%q on the screen: not %v within a minute:\n%s", text, there, screen)
+		}
+	}
 }

@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -398,6 +399,8 @@ const prose = "The lighthouse keeper counted seventeen fishing boats before brea
 	"Afterwards she repaired the enormous lantern, photographed several extraordinary clouds, " +
 	"and telephoned her granddaughter about Wednesday's celebration."
 
+var reminder = regexp.MustCompile(`(?s)<system-reminder>.*?</system-reminder>`)
+
 // standIn is a model that speaks OpenAI's chat completions. The prompt picks
 // the answer: "run: COMMAND" calls bash, "ask: QUESTION" asks whether red or
 // blue and says the answer back, "count to N" answers in N lines, "plan: LINE" asks about a plan of 40 lines,
@@ -437,6 +440,7 @@ func standIn(rw http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	text = reminder.ReplaceAllString(text, "") // plan mode's stands before the prompt
 	text, _, _ = strings.Cut(text, "<system-reminder>")
 	text = strings.TrimSpace(text)
 

@@ -24,7 +24,7 @@ func TestPanelsLeaveNothingBehind(t *testing.T) {
 	}{
 		{"plain", "", nil, "plan mode on"},
 		{"german", `"interfaceLanguage":"de",`, nil, "Planmodus an"},
-		{"screen-reader", "", []string{"--ax-screen-reader"}, "plan mode"},
+		{"screen-reader", "", []string{"--ax-screen-reader"}, "Screen Reader Mode"},
 	} {
 		t.Run(mode.name, func(t *testing.T) {
 			t.Parallel()
