@@ -216,7 +216,8 @@ onlybash plugin validate ./my-plugin   # also checks a marketplace folder
 
 <a id="from-a-folder"></a>`--plugin-dir` can be given several times. A folder without a plugin's files at its top counts as a folder of plugins:
 each folder in it that has a `.claude-plugin/plugin.json`, and no `.` at the start of its name, is a plugin. An archive has the
-plugin at its top or in one folder, and at most 5,000 files and 64 MiB; links in it are left out. It is unpacked below
+plugin at its top or in one folder, and at most 5,000 files and 64 MiB; links in it are left out. Its name without `.zip` must be able to name a folder on every system:
+`..zip` and `con.zip` are refused. It is unpacked below
 `~/.onlybash/plugins/zips` and removed 30 days after it was last given.
 
 `/mcp` lists the servers of such a folder with their state, and can switch one off for the project.
@@ -317,7 +318,7 @@ it calls, what a file declares, and names in the whole project.
 ## Not supported yet
 
 - `.mcpb` bundles; options in a `headersHelper`.
-- `--plugin-url` and `.zip` files.
+- `--plugin-url`.
 - Marketplace entries of type `npm` and `archive`: OnlyBash fetches with git or from
   a folder only. Type `command` runs a command before you have seen the plugin.
 - Looking for an older version of a dependency that would fit: only the version the

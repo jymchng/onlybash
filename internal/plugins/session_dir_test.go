@@ -138,3 +138,54 @@ func TestSessionDirsOfAFolderOfPlugins(t *testing.T) {
 		t.Errorf("a plugin: %q", got)
 	}
 }
+
+// The archive's name becomes a folder's. One that is no name led to the cache
+// itself, with whatever else was in it.
+func TestSessionDirsRefusesNamesThatAreNoFolder(t *testing.T) {
+	cache := filepath.Join(t.TempDir(), "zips")
+	good := writeZip(t, "hello.zip", ".claude-plugin/plugin.json", helloManifest)
+	if _, err := SessionDirs(good, cache); err != nil {
+		t.Fatal(err)
+	}
+	content, err := os.ReadFile(good)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{".zip", "..zip", "...zip", "....zip", " .zip", ".ZIP", "..Zip", "hello..zip", "hello .zip",
+		"con.zip", "NUL.zip", "aux.old.zip", "con .x.zip", "com1.zip", "Lpt9.ZIP", "com¹.zip", "conin$.zip"} {
+		path := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(path, content, 0o600); err != nil {
+			t.Logf("%q cannot be written here: %v", name, err)
+			continue
+		}
+		if _, err := os.Stat(path); err != nil {
+			continue // Windows wrote it under another name, or to a device
+		}
+		if dirs, err := SessionDirs(path, cache); err == nil || !strings.Contains(err.Error(), "rename the archive") {
+			t.Errorf("%q: %q, %v", name, dirs, err)
+		}
+	}
+	for _, name := range []string{"console.zip", "com10.zip", "com.zip", "hello-1.2.zip", ".hidden.zip", "a..b.zip"} {
+		path := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(path, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if dirs, err := SessionDirs(path, cache); err != nil || len(dirs) != 1 || filepath.Base(dirs[0]) != strings.TrimSuffix(name, ".zip") {
+			t.Errorf("%q: %q, %v", name, dirs, err)
+		}
+	}
+}
+
+// Said for every system, also where such a file cannot be made.
+func TestFolderName(t *testing.T) {
+	for _, name := range []string{"", ".", "..", "...", " ", "x.", "x ", "con", "Con.x", "nul ", "com1", "LPT³"} {
+		if folderName(name) == nil {
+			t.Errorf("%q is taken", name)
+		}
+	}
+	for _, name := range []string{"hello", "hello-1.2", ".x", "com", "com0", "lpt10", "1", "my plugin"} {
+		if err := folderName(name); err != nil {
+			t.Error(err)
+		}
+	}
+}

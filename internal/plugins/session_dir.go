@@ -37,6 +37,9 @@ func SessionDirs(given, cache string) ([]string, error) {
 	case info.Size() > MaxBytes:
 		return nil, errs.Errorf("%s is larger than %d MiB", given, MaxBytes>>20)
 	}
+	if err := folderName(archiveName(given)); err != nil {
+		return nil, errs.Errorf("%s: %w", given, err)
+	}
 	dir, err := unzip(given, cache)
 	if err != nil {
 		return nil, errs.Errorf("%s: %w", given, err)
@@ -71,6 +74,33 @@ func severalPlugins(dir string) []string {
 	return out
 }
 
+// archiveName is the folder an archive is unpacked in, and the plugin's name
+// when it says none.
+func archiveName(archive string) string {
+	return strings.TrimSuffix(filepath.Base(archive), filepath.Ext(archive))
+}
+
+// folderName refuses what names no folder of its own: "", "." and ".." would be
+// the cache itself or the folder above, taken for the unpacked plugin. What
+// Windows reads as a device or as another name is refused everywhere, so that
+// an archive works on every system or on none.
+func folderName(name string) error {
+	device, _, _ := strings.Cut(strings.ToUpper(name), ".")
+	device = strings.TrimRight(device, " ")
+	number := strings.TrimPrefix(strings.TrimPrefix(device, "COM"), "LPT")
+	switch {
+	case strings.Trim(name, ". ") == "":
+		return errs.Errorf("the archive's name without .zip is the name of the plugin's folder, and %q cannot be one: rename the archive", name)
+	case strings.HasSuffix(name, "."), strings.HasSuffix(name, " "):
+		return errs.Errorf("the archive's name without .zip is the name of the plugin's folder, and %q ends with a dot or a space, which Windows drops: rename the archive", name)
+	case slices.Contains([]string{"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}, device),
+		number != device && slices.Contains([]string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "¹", "²", "³"}, number),
+		!filepath.IsLocal(name):
+		return errs.Errorf("the archive's name without .zip is the name of the plugin's folder, and %q is a device on Windows: rename the archive", name)
+	}
+	return nil
+}
+
 // unzip unpacks the archive once and returns the folder with its content. Only
 // plain files and folders are taken, and none outside that folder.
 func unzip(archive, cache string) (string, error) {
@@ -84,7 +114,7 @@ func unzip(archive, cache string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	name := strings.TrimSuffix(filepath.Base(archive), filepath.Ext(archive)) // the plugin's name when it says none
+	name := archiveName(archive)
 	top := filepath.Join(cache, hex.EncodeToString(h.Sum(nil))[:24])
 	dir := filepath.Join(top, name)
 	if _, err := os.Stat(dir); err != nil {
