@@ -12,6 +12,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // searchBlock is how much of a file is read before the search looks at
@@ -38,6 +39,9 @@ type TranscriptSearch struct {
 	raw    []byte // what a file must have as raw bytes; empty when unknown
 	wide   bool   // raw is not all ASCII
 	buf    []byte
+	// Seen looks only at what the person sees of a prompt, not at what the run
+	// added to it for the model.
+	Seen bool
 	// Bytes is how much was read so far.
 	Bytes int64
 }
@@ -208,7 +212,10 @@ func (s *TranscriptSearch) entries(dec *json.Decoder) (*TranscriptMatch, error) 
 		var e struct {
 			Role    string `json:"role"`
 			Content string `json:"content"`
-			Shown   core.Shown
+			Shown   *core.Shown
+			// As in TranscriptEntry.
+			MentionBytes *int `json:"mention_bytes"`
+			CommandBytes *int `json:"command_bytes"`
 		}
 		if err := dec.Decode(&e); err != nil {
 			return nil, err
@@ -216,8 +223,18 @@ func (s *TranscriptSearch) entries(dec *json.Decoder) (*TranscriptMatch, error) 
 		if e.Role != "user" && e.Role != "assistant" {
 			continue
 		}
-		text, ok := s.line(e.Shown.Text) // before the notes for the model
-		if !ok {
+		var text string
+		var ok bool
+		switch {
+		case s.Seen && e.Role == "user":
+			seen := skills.ShownOf(e.Content, e.Shown, e.MentionBytes, e.CommandBytes).Text
+			if e.Shown != nil || !AddedForModel(seen) {
+				text, ok = s.line(seen)
+			}
+		case e.Shown != nil:
+			text, ok = s.line(e.Shown.Text) // before the notes for the model
+		}
+		if !ok && (!s.Seen || e.Role != "user") {
 			text, ok = s.line(e.Content)
 		}
 		if ok {
@@ -244,6 +261,12 @@ func (s *TranscriptSearch) line(content string) (string, bool) {
 		return strings.TrimSpace(string(r[start:min(len(r), start+matchContext)])), true
 	}
 	return "", false
+}
+
+// AddedForModel reports whether a user entry of a version that wrote nothing
+// down about it was not typed by anybody.
+func AddedForModel(text string) bool {
+	return strings.HasPrefix(text, "<system-reminder>") || strings.HasPrefix(text, "<task-notification>")
 }
 
 // searchReader counts what is read and stops when the search is over.

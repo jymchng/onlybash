@@ -71,8 +71,9 @@ async function read(path, query = {}) {
   }
 }
 
-async function write(path, body = {}) {
-  const res = await request('POST', path, { body, signal: AbortSignal.timeout(30000) });
+async function write(path, body = {}, signal) {
+  const limit = AbortSignal.timeout(30000);
+  const res = await request('POST', path, { body, signal: signal ? AbortSignal.any?.([limit, signal]) || signal : limit });
   return res.status === 204 ? null : res.json().catch(() => null);
 }
 
@@ -116,6 +117,20 @@ export const session = (s) => read(`/v1/sessions/${id(s)}`);
 export const transcript = (s, query) => read(`/v1/sessions/${id(s)}/transcript`, query);
 export const folders = () => read('/web/folders');
 export const begin = (like, text, attempt) => write('/web/conversations', { like, text, id: attempt });
+// search changes nothing; the words are in the body, as addresses are kept in
+// logs. One at a time is answered, and another device may be the one.
+export async function search(query, signal) {
+  for (let left = 3; ; left--) {
+    try {
+      const got = await write('/web/search', { query }, signal);
+      if (!got?.found) throw new Problem(0, 'offline', 'The connection ended before the answer was complete.');
+      return got;
+    } catch (err) {
+      if (err.code !== 'busy' || left <= 0 || signal.aborted) throw err;
+      await pause(1000);
+    }
+  }
+}
 export const changed = (s, path) => read(`/web/sessions/${id(s)}/changes`, { path });
 export const tasks = (query) => read('/v1/tasks', query);
 export const task = (t) => read(`/v1/tasks/${id(t)}`);

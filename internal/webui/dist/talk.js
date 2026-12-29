@@ -113,8 +113,8 @@ export class Talk {
   }
 
   drawTop() {
-    const row = this.store.rows.get(this.id), s = this.session || row?.session, task = row?.task;
-    const title = titleOf({ session: row?.session?.title ? row.session : s, task: this.firstTask || task });
+    const row = this.store.rows.get(this.id), s = this.session || row?.session, task = row?.task || this.newest;
+    const title = titleOf({ session: row?.session?.title ? row.session : s, task });
     if (this.name.textContent !== title) this.name.textContent = title;
     this.title = title;
     const waits = this.store.asksOf(this.id).length > 0;
@@ -147,6 +147,7 @@ export class Talk {
     }
     if (this.gone || turn !== this.turn) return;
     this.session = session;
+    this.newest = task; // the list may not have read this conversation
     this.calls = new Map(); // call id → its row
     this.results = new Map(); // results whose call is in an older window
     this.answer = this.group = null;

@@ -76,6 +76,10 @@ the streams ask nginx not to hold them back, and say something every 15 seconds.
 The list has the conversations that **wait for you** first, then those that work, then the others, the newest on top. On a
 phone a conversation takes the whole page; from 860 pixels on the list stands beside it.
 
+* **The search** above the list looks through all conversations, also those that the list has not read yet: in their names,
+  folders and first words, and in what you and OnlyBash said in them, not in the output of commands. It shows the first line
+  that has the words, 50 conversations at most, the newest first; one that you archived is found too, and says so. It looks at the newest
+  2,000 for at most 20 seconds, and says when that was not all. What a run added to your message for the model is not searched.
 * **Calls** of tools are folded: one line for those that follow each other, with how many failed. Tap it for each command,
   and a command for its whole text and its output.
 * **A question** takes the place of the message line, with what is asked above the choices, whole. For the first 0.6 seconds
@@ -117,7 +121,8 @@ phone a conversation takes the whole page; from 860 pixels on the list stands be
 | Key | Does |
 | --- | --- |
 | `Tab`, `Enter` | everything can be reached and done with them |
-| `Up`, `Down` in the list | the conversation above or below |
+| `Up`, `Down` in the list | the conversation above or below; `Up` from the first goes to the search, `Down` from there to what it found |
+| `Escape` in the search | ends it: the list is back |
 | `Enter` in the message line | sends; `Shift+Enter` is a new line. On a phone `Enter` is a new line and the button sends |
 | `Ctrl+Enter`, `Cmd+Enter` | sends, on a phone's keyboard too |
 
@@ -192,6 +197,7 @@ The page keeps `key` in `localStorage`, and removes it on `401`. The key alone o
 | `GET /v1/sessions/{id}` | | with `permission_mode`, and `cannot_send`, a sentence, when a message is refused |
 | `GET /v1/sessions/{id}/transcript` | `tail`, `offset`, `limit`; at most 200 entries, and 50 without any | `{"entries","total","offset"}` |
 | `GET /web/sessions/{id}/changes` | `path` | see below; `503 busy` when another one takes long |
+| `POST /web/search {"query"}` | | `{"found":[{"session_id","title","input","folder","archived","at","role","text"}],"searched","more","unread"}`: 2 to 200 characters, in any case. `input` is the beginning of the last prompt, `folder` only the folder's name; `role` and `text` are of the line that has the words, absent when the name has them. `more`: not all were looked at, or there are more than 50. `503 busy` while another search runs. It changes nothing; it is a POST so that the words are in no address |
 | `GET /v1/tasks` | `session_id`, `state`, `roots`, `latest_per_session`, `limit`, `after`, `order` | always slim |
 | `GET /v1/tasks/{id}` | | with `result` and `error` |
 | `GET /v1/approvals` | `state=pending`, `task_id`, `session_id` | |
@@ -260,12 +266,12 @@ The page is plain HTML, CSS and JavaScript modules, without a build step and wit
 | --- | --- |
 | `index.html`, `boot.js` | the page says that it loads before any script or style is there; `boot.js` starts the rest, and says what did not come |
 | `api.js` | the only one that knows the server's addresses; reads streams and comes back after a loss |
-| `store.js`, `list.js` | the conversations and what waits for you; the list |
+| `store.js`, `list.js`, `find.js` | the conversations and what waits for you; the list; the search |
 | `talk.js`, `entries.js`, `question.js` | one conversation; what entries and events say; the questions |
 | `changes.js` | what a conversation changed |
 | `pictures.js` | pictures of a message: drawn anew, shown, sent |
 | `new.js` | a new conversation |
-| `words.js` | what `changes.js`, `new.js` and `pictures.js` say; words of new parts go there |
+| `words.js` | what `changes.js`, `find.js`, `new.js` and `pictures.js` say; words of new parts go there |
 | `markdown.js`, `dom.js`, `text.js` | elements from an agent's text, which only ever goes in as text |
 
 `go test ./internal/webui` checks the headers and the files (nothing inline, no other address, no way to make markup from a

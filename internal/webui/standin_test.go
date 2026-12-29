@@ -325,6 +325,9 @@ func (s *standIn) serve(w http.ResponseWriter, r *http.Request) {
 			return fmt.Sprintf("id: %d\ndata: %s\n\n", e["seq"], must(json.Marshal(e))), slices.Contains([]string{"task.completed", "task.failed", "task.cancelled"}, e["type"].(string))
 		}, from)
 	default:
+		if s.everyday(w, route, id, body) {
+			return
+		}
 		s.fail(w, http.StatusForbidden, "not_allowed", "A browser may not do this: "+route)
 	}
 }

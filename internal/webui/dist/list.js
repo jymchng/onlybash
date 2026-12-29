@@ -2,11 +2,12 @@
 
 import { button, el, inPage } from './dom.js';
 import { stateWords } from './entries.js';
+import { Find } from './find.js';
 import { age, count, folder, oneLine } from './text.js';
 import { when } from './store.js';
 import { words } from './words.js';
 
-export const titleOf = (row) => oneLine(row?.session?.title || row?.task?.input, 160) || 'Untitled conversation';
+export const titleOf = (row) => oneLine(row?.session?.title || row?.task?.input, 160) || words.untitled;
 
 export class List {
   constructor(node, store, signOut, mayBegin) {
@@ -16,8 +17,9 @@ export class List {
     this.current = '';
     this.head = el('header', {}, el('h1', {}, 'OnlyBash'), mayBegin && inPage('/new', { class: 'side', 'aria-label': words.newTitle }, words.new), button('Sign out', signOut, 'plain'));
     this.body = el('div', { on: { keydown: (e) => this.key(e) } });
-    node.replaceChildren(this.head, this.body);
     this.draw = this.draw.bind(this);
+    this.find = new Find({ changed: this.draw, down: () => this.body.querySelector('a.row')?.focus() });
+    node.replaceChildren(this.head, this.find.node, this.body);
     store.addEventListener('list', this.draw);
     store.addEventListener('asks', this.draw);
     this.clock = setInterval(this.draw, 30000);
@@ -25,22 +27,27 @@ export class List {
   }
   close() {
     clearInterval(this.clock);
+    this.find.close();
     this.store.removeEventListener('list', this.draw);
     this.store.removeEventListener('asks', this.draw);
     this.node.replaceChildren();
   }
 
   show(id) { this.current = id; this.draw(); }
-  focus() { (this.links.get(this.current)?.node || this.body.querySelector('a, button'))?.focus(); }
+  focus() {
+    const own = this.links.get(this.current)?.node;
+    (own?.isConnected ? own : this.body.querySelector('a[aria-current]') || this.body.querySelector('a, button') || this.find.field).focus();
+  }
 
-  // The arrows go from row to row.
+  // The arrows go from row to row, and from the first up to the search.
   key(e) {
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
     const all = [...this.body.querySelectorAll('a.row')], at = all.indexOf(document.activeElement);
     if (at < 0) return;
     e.preventDefault();
-    all[Math.min(all.length - 1, Math.max(0, at + step))].focus();
+    if (!at && step < 0) this.find.field.focus();
+    else all[Math.min(all.length - 1, Math.max(0, at + step))].focus();
   }
 
   draw() {
@@ -64,7 +71,7 @@ export class List {
         el('p', {}, 'Start one on your computer: run ', el('code', {}, 'onlybash'), ' in a project. It appears here by itself.')));
     }
     if (s.next) parts.push(this.more ||= button('Show older conversations', async () => { await s.load(true); }));
-    this.body.replaceChildren(...parts);
+    this.body.replaceChildren(...(this.find.on ? this.find.nodes(this.current) : parts));
     if (had && had !== document.activeElement && this.body.contains(had)) had.focus({ preventScroll: true });
     const n = waiting.length;
     document.documentElement.dataset.waits = n;

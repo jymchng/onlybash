@@ -53,6 +53,8 @@ type Server struct {
 	begins     *rate         // conversations that a device began
 	differs    chan struct{} // one reads changes at a time
 	differWait time.Duration
+	searches   chan struct{} // one searches at a time
+	searchTime time.Duration
 	every      time.Duration // watchEvery, when it was made
 }
 
@@ -63,6 +65,7 @@ const requestTime = 30 * time.Second
 func New(o Options) *Server {
 	_, port, _ := net.SplitHostPort(o.Reach.Addr)
 	s := &Server{o: o, api: o.API, cookie: "onlybash_web_" + port, mux: http.NewServeMux(), every: watchEvery, differs: make(chan struct{}, 1), differWait: 5 * time.Second,
+		searches: make(chan struct{}, 1), searchTime: searchTime,
 		bad: newRate(10), strange: newRate(120), busy: newRate(1200), begins: newRate(5)}
 	s.begins.per = 10 * time.Minute
 	s.pictures = pictures{kept: map[string]*picture{}, busy: map[string]bool{}, slots: make(chan struct{}, picturesAtOnce), life: pictureLife}
@@ -86,6 +89,7 @@ func (s *Server) routes() {
 	s.handle("GET /web/folders", nil, s.folders)
 	s.handle("POST /web/conversations", nil, s.begin)
 	s.handle("POST "+picturesPath, nil, s.addPicture)
+	s.handle("POST /web/search", nil, s.search)
 	s.handle("GET /web/sessions/{id}/changes", []string{"path"}, s.changes)
 
 	page := []string{"limit", "after", "order"}
