@@ -431,28 +431,12 @@ func configGet(key string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	in := srcs[len(srcs)-1]
-	fmt.Fprintln(stdout, show(redactSetting(key, in.Value)))
+	fmt.Fprintln(stdout, show(config.HiddenSetting(key, in.Value)))
 	fmt.Fprintf(stdout, "  from %s\n", in.Path)
 	for i := len(srcs) - 2; i >= 0; i-- {
-		fmt.Fprintf(stdout, "  overrides %s: %s\n", srcs[i].Path, strings.ReplaceAll(show(redactSetting(key, srcs[i].Value)), "\n", " "))
+		fmt.Fprintf(stdout, "  overrides %s: %s\n", srcs[i].Path, strings.ReplaceAll(show(config.HiddenSetting(key, srcs[i].Value)), "\n", " "))
 	}
 	return exitOK
-}
-
-// redactSetting hides secrets (apiKey, apiToken) in config get output.
-func redactSetting(key string, v any) any {
-	k := strings.ToLower(key)
-	if s, ok := v.(string); ok && s != "" && (strings.HasSuffix(k, "apikey") || strings.HasSuffix(k, "apitoken")) {
-		return "*** (set)"
-	}
-	if m, ok := v.(map[string]any); ok {
-		out := make(map[string]any, len(m))
-		for mk, mv := range m {
-			out[mk] = redactSetting(key+"."+mk, mv)
-		}
-		return out
-	}
-	return v
 }
 
 // configCheck checks every settings file and the configuration they make.

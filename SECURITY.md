@@ -99,6 +99,31 @@ it was stored with; another entry of the same name does not get it. It is sent o
 https or to this machine only, and no redirect is followed. A sign-in is used only for
 the server it was made with.
 
+### Where your keys are kept and sent
+
+Checked in CI with a marked value in each place, and a search through all that OnlyBash
+writes, sends and shows (`TestSecretsStayWhereTheyBelong`):
+
+| Secret | Kept in | Sent to |
+| --- | --- | --- |
+| Provider key: in the settings, a variable, `apiKeyHelper`, `onlybash auth login` | where you put it; the last one in `~/.onlybash/auth.json`; what a helper prints, only in memory | that provider |
+| MCP server: headers, `env`, a key in its address | your settings | that server |
+| MCP sign-in (OAuth) | `~/.onlybash/mcp-auth.json` | that server; the refresh token to its sign-in server |
+| Plugin option marked `sensitive` | `~/.onlybash/plugins/options.json` | the plugin's own servers and hooks |
+| Your OnlyBash account | `~/.onlybash/auth.json` | `onlybash.uvwx.ai`, to renew it |
+| Token of a remote host; headers of the telemetry collector | where you put it | that host; the collector |
+| Variables of the terminal | nowhere | [every MCP server; commands without those that look like a secret](docs/configuration.md#what-commands-see-of-your-environment) |
+
+Error messages, `config get`, `mcp list` and `mcp get`, `doctor`, the logs, crash logs and the API
+do not have them. The files are readable by you alone. Three things to know:
+
+* **What you type, and what a command prints, is the conversation.** It goes to the model
+  provider and to your hooks, and stays in `~/.onlybash` until you
+  [take it out](docs/configuration.md#a-secret-got-into-a-conversation).
+* [File snapshots](docs/configuration.md#file-snapshots) hold copies of the project's
+  files that git does not ignore, a `.env` too.
+* An MCP server, a hook or a plugin can print or pass on what it was given.
+
 ### What holds in every run
 
 With `--bare`, with any `--setting-sources`, in subagents and in schedules, the

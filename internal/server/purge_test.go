@@ -539,3 +539,23 @@ func TestPurgeRoute(t *testing.T) {
 		t.Fatalf("%v %+v", err, done)
 	}
 }
+
+// The logs of --debug hold what was said: those that tell of a deleted
+// conversation go with it.
+func TestPurgeDebugLogs(t *testing.T) {
+	p := newPurger(t)
+	dir := filepath.Join(p.home, "debug")
+	p.must(os.MkdirAll(dir, 0o700))
+	for name, text := range map[string]string{
+		"1.log": strings.Repeat("x", 70<<10) + "\n" + `{"session_id":"ses_a","text":"said"}`,
+		"2.log": "GET /v1/sessions/ses_kid → 200\n",
+		"3.log": `{"session_id":"ses_like"} ses_abc`,
+	} {
+		p.must(os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600))
+	}
+	p.all()
+	left, _ := os.ReadDir(dir)
+	if len(left) != 1 || left[0].Name() != "3.log" {
+		t.Errorf("left: %v", left)
+	}
+}

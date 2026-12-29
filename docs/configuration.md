@@ -441,7 +441,7 @@ onlybash config add-provider gw --api anthropic --base-url http://localhost:4000
                                      # define a provider in one step and list its models
 onlybash config env                  # environment variables OnlyBash reads, and which are set
 onlybash config env --all            # every Claude Code variable and its OnlyBash counterpart
-onlybash config get model            # the value in effect, its file, and what it overrides
+onlybash config get model            # the value in effect, its file, and what it overrides; keys and tokens as ***
 onlybash config set model MODEL-ID   # an id /model lists
 onlybash config set --project model MODEL-ID   # .onlybash/settings.json
 onlybash config set --local permissions.defaultMode acceptEdits   # .onlybash/settings.local.json
@@ -1294,7 +1294,8 @@ onlybash purge ~/work/my-app              # lists it, then asks
 As Claude Code's `claude purge`, this deletes, for the folder and those below it:
 
 * the conversations last continued there, pinned ones too, with their transcripts,
-  logs, file snapshots, workspaces and task lists, and those of their subagents;
+  logs, file snapshots, workspaces and task lists, those of their subagents, and
+  the logs of `--debug` in `~/.onlybash/debug` that tell of one;
 * the project's auto memory (a worktree uses that of its repository, which stays);
 * the prompts typed there, from the input history;
 * your answers about trust in the folder and your decisions about its hooks, so
@@ -1329,12 +1330,32 @@ These stay:
   of a sandbox: without these OnlyBash would allow more, not less;
 * in which projects plugins may run (`onlybash plugin uninstall`);
 * schedules (`onlybash schedule rm`), what was spent (`onlybash usage`, which holds
-  no text), and the daemon's logs and pasted images, which are not kept by project.
+  no text), and the daemon's log and pasted images, which are not kept by project.
 
 OnlyBash follows no link inside its own folder. When, say, `~/.onlybash/sessions` or the
 history file is one, that item stays, the rest goes, and the command names what to
 delete by hand. After that, or when something else could not be deleted, it ends with
 status 1; so it does when nothing is kept about the folder or you say no.
+
+## A secret got into a conversation
+
+A key that you pasted, or that a command printed, went to the model provider with the
+next request, and stays in the conversation.
+
+1. **Replace the key** where it is from. Nothing that you delete here takes it back from
+   the provider, or from a hook, an MCP server or another host that got it.
+2. Delete the conversation and what was made from it: `onlybash purge PATH -i` asks about
+   each conversation of the project. Say yes to that one, and to the prompts typed in the
+   project if you pasted the key. Its transcript, summaries, command output, subagents,
+   file snapshots and debug logs go with it.
+3. Look at what `purge` does not take: the project's [notes](#learned-notes) if you said no
+   to them; what you exported or copied; a debug log that `--debug-file` put elsewhere;
+   images in `~/.onlybash/pasted`; other conversations that got a message or a fork from this
+   one; the scrollback of your terminal and your shell's history.
+
+Neither `/compact` nor `/rewind` takes anything out of the files. If the file with the key was in the
+project, `.gitignore` keeps it out of later [snapshots](#file-snapshots). Those
+of the project's other conversations can still hold it until these are deleted.
 
 ## Project memory
 
