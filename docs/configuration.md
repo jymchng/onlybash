@@ -1115,6 +1115,7 @@ fill the memory here. Over the limit OnlyBash stops reading and says so.
 | | one event of a stream; one change notice | 8 MB; 1 MB |
 | | turns of a session that are looked at | the 200 newest |
 | | a session's name, its folder; the text of an error | 200 bytes, 4 KB; 8 KB |
+| | notices of one session | 10 one by one, and one more a minute; then [put together](api.md#messages-between-agents-send_message) |
 | | what its shell writes over SSH before OnlyBash answers | 1 MB |
 | An MCP server | one message; all pages of one list | 32 MB; 64 MB and 100 pages |
 | A model provider | one answer: a stream; without a stream | 256 MB; 8 to 32 MB |

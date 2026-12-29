@@ -1604,7 +1604,13 @@ spawner. The message is kept as the event `session.message` (`to`,
 `message`; at most 8 KiB) of the running turn, `status` is `sent`, and the
 origin fetches it, also after a dropped connection. It arrives as a notice
 that says it comes from an agent elsewhere, not from the user, and that it
-gives no permission. A message whose answer is lost on the way is sent again
+gives no permission. Of the turns and messages of one session on another
+machine, ten come through one by one, one more each minute, and one more for
+each message that goes to it. After that they are put together: one notice with
+their number and the newest three in full, first after a minute, then after 2,
+4, 8 and 10 while they go on. Its `session.notice_delivered` has the `kind`
+`several`, the number as `outcome` ("57 turns and 1 message") and the state of
+the last turn as `last_outcome`. A message whose answer is lost on the way is sent again
 under the same id for up to 90 seconds and counts once, also when it joins a
 running turn (capability `messages.once`; an older host gets it once, and the
 error says that it may have arrived). `onlybash msg <host>:<session>` does the
