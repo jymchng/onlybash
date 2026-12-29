@@ -97,6 +97,12 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 	if s.refuseWhileDraining(w, r) || s.refuseTurn(w, r) {
 		return
 	}
+	taken, ok := s.backlog.enter(time.Now())
+	if !ok {
+		refuseStart(w)
+		return
+	}
+	defer taken()
 	agentID := pathID(r, "agent_id")
 	agent, err := s.deps.Store.GetAgent(r.Context(), agentID)
 	if err != nil {
@@ -452,7 +458,7 @@ func (s *Server) notCancelled(w http.ResponseWriter, r *http.Request, id string,
 
 func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r, "task_id")
-	ctx, done := context.WithTimeout(r.Context(), cancelWait)
+	ctx, done := context.WithTimeout(store.Urgent(r.Context()), cancelWait)
 	defer done()
 	var task *core.Task
 	var now time.Time
