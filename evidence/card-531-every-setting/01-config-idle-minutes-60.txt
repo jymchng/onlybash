@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  m
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work/garden
+
+⚠ skillOverrides.code-review in
+  ~/.onlybash/settings.json has no effect
+  in OnlyBash. It is one of on, name-only,
+  user-invocable-only, off
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Search: idle▏
+
+  ❯ Idle compaction:
+      on
+    Daemon idle minutes:
+      60 (default)
+
+  Set autoCompact to true in ~/.onlybash/settings.json.
+    Turns take it over from the next one, this window when
+    it opens again.
+
+  enter to change · esc to end the search
+

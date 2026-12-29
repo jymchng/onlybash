@@ -11,6 +11,8 @@ import (
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
+func knownOverride(mode string) bool { return mode == "" || mode == "on" || skills.ValidMode(mode) }
+
 // SkillOverrides returns the skillOverrides in effect for projectDir ("" =
 // user settings only), lowest precedence first: Claude Code's
 // <project>/.claude/settings.json and settings.local.json (so its /skills
@@ -20,7 +22,9 @@ func SkillOverrides(projectDir string, flag ...*Settings) (map[string]string, er
 	out := map[string]string{}
 	add := func(m map[string]string) {
 		for k, v := range m {
-			out[k] = v
+			if knownOverride(v) { // else a typo would turn on what another file turns off
+				out[k] = v
+			}
 		}
 	}
 	if projectDir != "" {

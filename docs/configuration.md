@@ -3140,6 +3140,8 @@ on stderr), by `onlybash config check` and by `onlybash doctor`, each with its f
 | a `maxEffortLevel` that is no level | `low`, `medium`, `high`, `xhigh` or `max` |
 | `disableAutoMode` or `disableBypassPermissionsMode` with another value than `"disable"` | `"disable"` |
 | a `defaultMode` that does not exist | `auto`, `default`, `acceptEdits`, `plan`, `dontAsk` or `bypassPermissions` |
+| a value of `skillOverrides` that does not exist | `on`, `name-only`, `user-invocable-only` or `off` |
+| `remoteHosts.NAME.maxSessions` below 0 | the number of sessions that you allow |
 | a managed `requiredMinimumVersion` that is no version | a version such as `1.2.3` |
 | a `PreToolUse` hook on `Edit` or `Write` that must see every change | a `deny` rule such as `Edit(.env)`; [such hooks](#hooks-on-edit-and-write) hear only of files that a command names |
 

@@ -144,6 +144,11 @@ open every screen and slash command at two sizes. A new command fails
 it, or `leftOut` says why there is none. `ONLYBASH_E2E_SHOTS=FOLDER` keeps the
 screens.
 
+`TestEverySettingCounts` and `TestEverySettingShows` start the program with many of
+them set at once and once more without, and look for each in what the model is sent,
+in the output, on the screen and in the files. Add yours to a start that is there
+(`every_setting_table_test.go`, `every_setting_screen_test.go`).
+
 ```sh
 go test -tags e2e -count=1 -v -run TestTerminal ./test/e2e
 # with a program that is built already, one case, ten times:

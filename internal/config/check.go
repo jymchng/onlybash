@@ -100,6 +100,7 @@ func (s *Settings) Check() []error {
 			bad("repeatCallNotice", fmt.Sprint(n), "counts of 2 or more, such as [3, 5, 8]")
 		}
 	}
+	found = append(found, s.checkScreen()...)
 	found = append(found, checkPrices("modelPricing", s.ModelPricing)...)
 	if s.GoalFlow != nil {
 		_, gf := s.ResolveGoalFlow()
