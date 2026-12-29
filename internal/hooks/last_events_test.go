@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Card #436: the last events, with their input, their matcher and their answers.
@@ -70,6 +71,35 @@ func TestLastEventsApprovalAndFailure(t *testing.T) {
 		h := Handler{Event: event, Type: "command", Async: true, OnFailure: "continue"}
 		if h.version() != 16 || h.newKind() != event {
 			t.Errorf("%s: %d %s", event, h.version(), h.newKind())
+		}
+	}
+	if h := (Handler{Event: MessageDisplay, Type: "command"}); h.version() != 18 || h.newKind() != MessageDisplay || h.timeout() != 10*time.Second {
+		t.Errorf("%d %s %s", h.version(), h.newKind(), h.timeout())
+	}
+}
+
+// Card #512: a MessageDisplay hook changes how a text looks and nothing else.
+func TestMessageDisplayAnswers(t *testing.T) {
+	for script, want := range map[string]string{
+		`echo '{"hookSpecificOutput":{"hookEventName":"MessageDisplay","displayContent":"X"}}'`:                       "X",
+		`echo '{"hookSpecificOutput":{"displayContent":""},"systemMessage":"m","continue":false,"decision":"block"}'`: "",
+		`echo '{"hookSpecificOutput":{"displayContent":"X"}}'; exit 2`:                                                "none",
+		`echo '{"hookSpecificOutput":{"displayContent":"X"}}' | tr -d '}'`:                                            "none",
+		`echo '{"hookSpecificOutput":{"displayContent":7}}'`:                                                          "none",
+		`exit 1`:     "none",
+		`echo plain`: "none",
+		`sleep 5`:    "none",
+		`grep -q '"delta":"a\\n","final":true,"hook_event_name":"MessageDisplay","index":3' && echo '{"hookSpecificOutput":{"displayContent":"read"}}'`: "read",
+	} {
+		w := newWorld(t)
+		out := w.ready(hook(MessageDisplay, "Bash", command(script)+`,"timeout":1`)).
+			Run(context.Background(), Request{Event: MessageDisplay, More: map[string]any{"delta": "a\n", "final": true, "index": 3}}, new(log).emit)
+		got := "none"
+		if out.Display != nil {
+			got = *out.Display
+		}
+		if got != want || out.Decision != None || out.Stop || len(out.Context) > 0 {
+			t.Errorf("%s: %q, want %q; %+v", script, got, want, out)
 		}
 	}
 }

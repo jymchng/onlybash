@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -15,6 +16,17 @@ import (
 // the messages back in its place, also after more was said.
 func TestSummaryOfAPart(t *testing.T) {
 	t.Parallel()
+	summaryOfAPart(t)
+}
+
+// The same with a clock that stands still: the clock of Windows says the same
+// for a while.
+func TestSummariesAtOneMoment(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, summaryOfAPart)
+}
+
+func summaryOfAPart(t *testing.T) {
 	ctx := context.Background()
 	long := strings.Repeat(" word", 400)
 	tr := runtime.NewTranscript(filepath.Join(t.TempDir(), "transcript.json"))

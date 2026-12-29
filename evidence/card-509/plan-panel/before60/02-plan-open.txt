@@ -1,0 +1,23 @@
+Thought for 4s
+
+● The command said: {"approved":true,"message":"The user
+  approved your plan. Plan mode is off; each edit asks the
+  user first. Carry out the plan
+  now.","mode":"manual","ok":true}
+
+✻ Brewed for 4s · 240 tokens
+
+❯ /plan
+  ⎿  Turned on plan mode
+
+❯ open
+
+Thought for 0s
+
+● Hello from the stand-in. You said: open
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents

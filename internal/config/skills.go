@@ -39,6 +39,7 @@ func SkillOverrides(projectDir string, flag ...*Settings) (map[string]string, er
 		if err != nil {
 			return nil, err
 		}
+		s.SkillOverrides = byNormalName(s.SkillOverrides)
 		if s.committed {
 			s.narrowTo(&Settings{SkillOverrides: out})
 		}
@@ -60,7 +61,18 @@ func claudeSkillOverrides(path string) map[string]string {
 	if json.Unmarshal(data, &f) != nil {
 		return nil
 	}
-	return f.SkillOverrides
+	return byNormalName(f.SkillOverrides)
+}
+
+// byNormalName are the entries under the names that the skills have.
+func byNormalName(m map[string]string) map[string]string {
+	out := make(map[string]string, len(m))
+	for k, v := range m {
+		if n := skills.NormalName(k); n == k || m[n] == "" {
+			out[n] = v
+		}
+	}
+	return out
 }
 
 // SetSkillOverrides records /skills changes (name → mode, "" = on) in the

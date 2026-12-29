@@ -1,0 +1,7 @@
+Two steps:
+
+1. Build with make.
+2. Run the tests.
+
+The token is [hidden].
+That is all.

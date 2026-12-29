@@ -1,0 +1,20 @@
+
+  How do you want to sign in?
+
+  Find: ▏
+
+  ❯ Amazon Bedrock
+    Anthropic                                     API key
+    Any OpenAI-compatible endpoint (set baseUrl)
+    Azure OpenAI
+    Cerebras                                      API key
+    ChatGPT subscription
+    Command Code                                  API key
+    DeepSeek                                      API key
+    Fireworks AI                                  API key
+    Google Cloud Agent Platform
+    Google Gemini                                 API key
+    Groq                                          API key
+
+  type to find · ↑/↓ to choose · enter to confirm · esc to
+  go back

@@ -7,7 +7,6 @@ package tui
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"maps"
 	"slices"
@@ -20,7 +19,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -120,6 +121,9 @@ func NewResumePicker(c *client.Client, dir string, tasks []*core.Task, titles ma
 	// errText says that as it does for the hub.
 	m := new(model)
 	m.overlay = &overlayState{}
+	if st, err := config.LoadSettings(); err == nil {
+		useLanguage(&Options{Screen: st})
+	}
 	m.opts.Client, m.opts.RemoteServer = c, c != nil && !c.Reconnects()
 	p := newResumePicker(c, dir, rows, newStyles(plainForced(out)), m.errText)
 	p.look.remote = m.opts.RemoteServer
@@ -343,9 +347,9 @@ func (p *ResumePicker) onArchived(msg resumeArchiveMsg) {
 		return
 	}
 	if p.note = ""; msg.err != nil {
-		p.note = "Could not archive it. "
+		p.note = i18n.T("Could not archive it. ")
 		if !msg.on {
-			p.note = "Could not bring it back. "
+			p.note = i18n.T("Could not bring it back. ")
 		}
 		p.note += safeLine(p.errText(msg.err, "ctrl+e"))
 		return
@@ -446,12 +450,12 @@ func (p *ResumePicker) View(width, height int) string {
 	}
 	var b textBuilder
 	line := cutLines(&b, "", width-1)
-	line(p.st.bold.Render("Resume conversation") + p.st.dim.Render(" · "+p.where()))
+	line(p.st.bold.Render(i18n.T("Resume conversation")) + p.st.dim.Render(" · "+p.where()))
 	typed := []rune(p.query)
 	for ansi.StringWidth(string(typed)) > max(1, width-11) {
 		typed = typed[1:] // the end is where the typing goes on
 	}
-	line("Search: " + string(typed) + "▏")
+	line(i18n.T("Search: ") + string(typed) + "▏")
 	b.WriteString("\n")
 
 	// The keys come last, but the rows get what they leave.
@@ -475,7 +479,7 @@ func (p *ResumePicker) View(width, height int) string {
 		p.row(func(text string) { line(hit + text) }, p.shown[i], i == p.sel, width-1)
 	}
 	if more := len(p.shown) - start - fit; more > 0 {
-		line(p.st.hit(hitMove, len(p.shown)-1, false) + p.st.dim.Render(fmt.Sprintf("  … %d more", more)))
+		line(p.st.hit(hitMove, len(p.shown)-1, false) + p.st.dim.Render(i18n.F("  … %d more", more)))
 	}
 	if len(p.shown) > 0 {
 		b.WriteString("\n")
@@ -506,10 +510,10 @@ func (p *ResumePicker) row(line func(string), h resumeHit, selected bool, width 
 		for ansi.StringWidth(string(typed)) > max(1, width-10) {
 			typed = typed[1:]
 		}
-		line("❯ " + p.st.dim.Render("Name: ") + string(typed) + "▏")
+		line("❯ " + p.st.dim.Render(i18n.T("Name: ")) + string(typed) + "▏")
 		return
 	}
-	name := ansi.Truncate(firstNonEmptyStr(termtext.Printable(strings.Join(strings.Fields(p.titleOf(h.resumeRow)), " ")), "(untitled)"), min(60, width-2-ansi.StringWidth(meta())), "…")
+	name := ansi.Truncate(firstNonEmptyStr(termtext.Printable(strings.Join(strings.Fields(p.titleOf(h.resumeRow)), " ")), i18n.T("(untitled)")), min(60, width-2-ansi.StringWidth(meta())), "…")
 	if selected {
 		line("❯ " + p.st.bold.Render(name) + p.st.dim.Render(meta()))
 	} else {
@@ -518,11 +522,11 @@ func (p *ResumePicker) row(line func(string), h resumeHit, selected bool, width 
 	if h.line == "" {
 		return
 	}
-	who := "    agent: "
+	who := "    " + i18n.T("agent: ")
 	if h.role == "user" {
-		who = "    you: "
+		who = "    " + i18n.T("you: ")
 	}
-	line(p.st.dim.Render(who) + p.around(safeLine(h.line), width-len(who)))
+	line(p.st.dim.Render(who) + p.around(safeLine(h.line), width-ansi.StringWidth(who)))
 }
 
 // around cuts text to width so that the phrase is in view, and marks it.
@@ -555,29 +559,29 @@ func (p *ResumePicker) notes() []string {
 	all := len(p.rest)
 	switch {
 	case p.look.reading:
-		out = append(out, "Reading the conversations of the other folders…")
+		out = append(out, i18n.T("Reading the conversations of the other folders…"))
 	case len(p.rows) == 0 && p.query == "":
 		out = append(out, p.none())
 	case len(p.shown) == 0 && p.query == "" && p.look.onBranch:
-		out = append(out, "No conversation was last used on this branch. Those from before this version have none.")
+		out = append(out, i18n.T("No conversation was last used on this branch. Those from before this version have none."))
 	case len(p.shown) == 0 && p.query == "":
-		out = append(out, "Every conversation here is archived.")
+		out = append(out, i18n.T("Every conversation here is archived."))
 	case p.state == resumeSearching:
-		out = append(out, fmt.Sprintf("Searching messages… %d of %d", p.searched, all))
+		out = append(out, i18n.F("Searching messages… %d of %d", p.searched, all))
 	case p.state == resumeStopped:
-		out = append(out, fmt.Sprintf("Search stopped at %d of %d. Type to search again.", p.searched, all))
+		out = append(out, i18n.F("Search stopped at %d of %d. Type to search again.", p.searched, all))
 	case errors.Is(p.err, client.ErrSearchUnsupported):
-		out = append(out, "This server is too old to search messages: only titles and newest prompts were searched.")
+		out = append(out, i18n.T("This server is too old to search messages: only titles and newest prompts were searched."))
 	case p.err != nil:
-		out = append(out, "The search failed. "+safeLine(p.errText(p.err, "ctrl+r")))
+		out = append(out, i18n.T("The search failed. ")+safeLine(p.errText(p.err, "ctrl+r")))
 	case p.state == resumeDone && len(p.shown) == 0:
-		out = append(out, fmt.Sprintf("No conversation has “%s” in its title or messages.", strings.TrimSpace(p.query)))
+		out = append(out, i18n.F("No conversation has “%s” in its title or messages.", strings.TrimSpace(p.query)))
 	}
 	if p.damaged > 0 {
-		out = append(out, plural(p.damaged, "conversation", "conversations")+" could not be read.")
+		out = append(out, i18n.N(p.damaged, "%d conversation could not be read.", "%d conversations could not be read."))
 	}
 	if p.absent > 0 {
-		out = append(out, plural(p.absent, "conversation has", "conversations have")+" no messages on this server.")
+		out = append(out, i18n.N(p.absent, "%d conversation has no messages on this server.", "%d conversations have no messages on this server."))
 	}
 	return out
 }

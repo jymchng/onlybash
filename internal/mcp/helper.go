@@ -162,6 +162,6 @@ func (m *Manager) callNew(ctx context.Context, e *Entry, dir, tool string, args 
 		return nil, errors.New("the connection was closed")
 	}
 	res, err := client.CallTool(ctx, tool, args)
-	m.lost(ctx, key, c, err)
+	m.lost(ctx, e, dir, key, c, err)
 	return res, err
 }

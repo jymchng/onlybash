@@ -11,6 +11,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/mcp"
 )
 
@@ -31,7 +32,7 @@ var canOpenBrowser = account.CanOpenBrowser // tests replace it
 // signInForCall signs in to the server of q in the browser, and answers the
 // question afterwards.
 func (m *model) signInForCall(q *core.Question, id string, answers map[string]string) tea.Cmd {
-	m.history = append(m.history, "  "+m.styles.dim.Render("Signing in to "+shownText(q.From)+" in your browser. The call waits.")+"\n\n")
+	m.history = append(m.history, "  "+m.styles.dim.Render(i18n.F("Signing in to %s in your browser. The call waits.", shownText(q.From)))+"\n\n")
 	c, name, address, dir := m.opts.Client, q.From, q.URL, projectDir(&m.opts)
 	return func() tea.Msg {
 		msg := callSignInMsg{name: name, err: loginForCall(dir, name, address)}
@@ -84,8 +85,8 @@ func (m *model) applyCallSignIn(msg callSignInMsg) {
 	case msg.err != nil:
 		m.history = append(m.history, m.errorLine(shownText(mcpAuthErrText(mcpAuthMsg{name: msg.name, signIn: true, err: msg.err}, ""))))
 	case msg.sent != nil:
-		m.history = append(m.history, m.errorLine("Signed in to "+name+", but the call did not hear of it. "+m.errText(msg.sent, "")))
+		m.history = append(m.history, m.errorLine(i18n.F("Signed in to %s, but the call did not hear of it. ", name)+m.errText(msg.sent, "")))
 	default:
-		m.history = append(m.history, "  "+m.styles.dim.Render("Signed in to "+name+". The call goes out once more.")+"\n\n")
+		m.history = append(m.history, "  "+m.styles.dim.Render(i18n.F("Signed in to %s. The call goes out once more.", name))+"\n\n")
 	}
 }
