@@ -1,10 +1,12 @@
 package server
 
 import (
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -66,5 +68,35 @@ func TestMarkedLimits(t *testing.T) {
 		if got := marked(most); got != want {
 			t.Errorf("%d: %v", most, got)
 		}
+	}
+}
+
+// The search runs for each connection on computers with thousands of open
+// files: it must not allocate for each of them.
+func TestSocketOwnerIsCheap(t *testing.T) {
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+	conn, err := net.Dial("tcp4", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	for range 300 {
+		f, err := os.Open(os.DevNull)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = f.Close() }()
+	}
+	if pid := socketOwner(conn.LocalAddr().String(), ln.Addr().String()); pid != os.Getpid() {
+		t.Fatalf("owner %d, want %d", pid, os.Getpid())
+	}
+	procs, _ := filepath.Glob("/proc/[0-9]*")
+	most := float64(200 + 4*len(procs))
+	if n := testing.AllocsPerRun(3, func() { socketOwner(conn.LocalAddr().String(), ln.Addr().String()) }); n > most {
+		t.Errorf("%.0f allocations with %d processes, more than %.0f", n, len(procs), most)
 	}
 }

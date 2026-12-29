@@ -42,7 +42,7 @@ the GitHub release notes.
 - The run times and the order of background commands and workflows are right when the computer's clock is set in between. (card #493)
 - Enter runs the marked command of the `/` menu; `/init` names `/import`; `/stop` works in the agents hub. (card #491)
 - On Linux, a terminal with a lower `ulimit -Hq` than the daemon is told that OnlyBash takes it for a program, and how to end that; since v0.8.206. (card #497)
-- **A turn needs a third of the work it needed in v0.8.206**, whose new check looked for the caller at each request instead of once for each connection. (card #497)
+- A prompt starts faster again: the check of who is calling, new in v0.8.206, cost 100 ms and more on a busy computer. It is made once for each connection, and cheaper. (card #497)
 
 ## [0.8.206] - 2026-12-29
 
