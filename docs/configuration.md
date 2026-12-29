@@ -934,7 +934,7 @@ for (`Retry-After`) or a growing one. When the retries run out, this happens:
 
 | The provider | OnlyBash |
 |---|---|
-| limits the rate (429) | ends the turn and says so: the model stays yours. While it waits, the screen says how long, and that Esc stops it; then choose another with `/model` or send the message again |
+| limits the rate (429) | asks for all agents of the daemon with that key and model in turn: one tries when the wait is over, and for each answer one more. When the retries run out, it ends the turn and says so: the model stays yours. While it waits, the screen says how long, and that Esc stops it; then choose another with `/model` or send the message again |
 | fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available` |
 | cannot be reached | ends the turn: the other models would meet the same |
 | sends nothing for 10 minutes before its answer, or for 5 minutes in it (`API_TIMEOUT_MS` sets both) | asks the next model of the list at once. Without one it asks the same model once more, then ends the turn and says so; a part of the answer is kept as below |
