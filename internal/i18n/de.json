@@ -437,12 +437,12 @@
   "/restart needs OnlyBash's own terminal client.": "/restart braucht das eigene Terminalprogramm von OnlyBash.",
   "/restart-daemon starts it again.": "/restart-daemon startet ihn neu.",
   "/resume %s (previous session)": "/resume %s (vorige Sitzung)",
+  "/resume or onlybash --continue": "/resume oder onlybash --continue",
   "1 line a notch": "1 Zeile je Raste",
   "1. Copy to the clipboard": "1. In die Zwischenablage kopieren",
   "2. Save to a file": "2. In eine Datei speichern",
   ": about ": ": etwa ",
   ": your settings turn auto-allow off.": ": deine Einstellungen schalten auto-allow aus.",
-  "/resume or onlybash --continue": "/resume oder onlybash --continue",
   "? for shortcuts": "? Tastenkürzel",
   "? to close": "? schließt",
   "? to toggle shortcuts": "? zeigt Tastenkürzel",
@@ -730,8 +730,8 @@
   "Files cannot be restored: ": "Dateien sind nicht wiederherstellbar: ",
   "Files changed since the preview. Look again:": "Seit der Vorschau haben sich Dateien geändert. Sieh noch einmal nach:",
   "Files: ": "Dateien: ",
-  "Finished sessions wait here for you to review": "Fertige Sitzungen warten hier, bis du sie ansiehst",
   "Find an old conversation": "Altes Gespräch finden",
+  "Finished sessions wait here for you to review": "Fertige Sitzungen warten hier, bis du sie ansiehst",
   "Focus view off": "Fokusansicht aus",
   "Focus view on · /focus to turn it off": "Fokusansicht an · /focus schaltet sie aus",
   "Folder": "Ordner",
@@ -1267,6 +1267,7 @@
   "Still going there, and reporting there: %s.": "Läuft dort weiter und meldet sich dort: %s.",
   "Stop This Session's Work and Leave; the Conversation Is Kept": "Arbeit dieser Sitzung anhalten und gehen; die Unterhaltung bleibt",
   "Stop this copy?": "Diese Kopie beenden?",
+  "Stop what runs": "Anhalten, was läuft",
   "Stopped": "Beendet",
   "Stopped the copy (onlybash attach %s opens it): ": "Kopie beendet (onlybash attach %s öffnet sie): ",
   "Stopped with it: %d workflows.": {
@@ -1274,7 +1275,6 @@
     "other": "Damit beendet: %d Workflows."
   },
   "Stopped · ": "Beendet · ",
-  "Stop what runs": "Anhalten, was läuft",
   "Stopping the session…": "Halte die Sitzung an…",
   "Subagents": "Subagenten",
   "Summarise the Conversation to Free Context": "Unterhaltung zusammenfassen, um Kontext frei zu machen",
@@ -1946,11 +1946,11 @@
   "{/} for previous/next prompt": "{/} vorige/nächste Eingabe",
   "… %d lines not shown": "… %d Zeilen fehlen hier",
   "… %d more (/goal-max goals)": "… noch %d (/goal-max goals)",
+  "… %d more (onlybash sockets)": "… noch %d (onlybash sockets)",
   "… %d more lines": {
     "one": "… noch %d Zeile",
     "other": "… noch %d Zeilen"
   },
-  "… %d more (onlybash sockets)": "… noch %d (onlybash sockets)",
   "… %d more lines; the conversation has all of it": {
     "one": "… %d weitere Zeile; die Unterhaltung enthält alles",
     "other": "… %d weitere Zeilen; die Unterhaltung enthält alles"
