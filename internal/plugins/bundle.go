@@ -85,6 +85,10 @@ func unpackBundles(ctx context.Context, t *Tree, entry json.RawMessage) (bad map
 		return nil, false // load says so
 	}
 	bad = map[string]error{}
+	left := room{files: MaxFiles - len(t.Files), bytes: MaxBytes}
+	for _, f := range t.Files {
+		left.bytes -= f.Size
+	}
 	for _, ref := range bundleRefs(m.MCPServers) {
 		p := path.Clean(ref)
 		if !safePath(p) || !t.has(p) || bad[ref] != nil {
@@ -95,7 +99,7 @@ func unpackBundles(ctx context.Context, t *Tree, entry json.RawMessage) (bad map
 			continue
 		}
 		dir := filepath.Join(t.Root, filepath.FromSlash(p+unpackedEnding))
-		if err := unpackBundle(ctx, t, p, dir); err != nil {
+		if err := unpackBundle(ctx, t, p, dir, &left); err != nil {
 			_ = os.RemoveAll(dir)
 			bad[ref] = err
 			continue
@@ -105,7 +109,7 @@ func unpackBundles(ctx context.Context, t *Tree, entry json.RawMessage) (bad map
 	return bad, again
 }
 
-func unpackBundle(ctx context.Context, t *Tree, p, dir string) error {
+func unpackBundle(ctx context.Context, t *Tree, p, dir string, left *room) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -118,7 +122,7 @@ func unpackBundle(ctx context.Context, t *Tree, p, dir string) error {
 	if err != nil {
 		return err
 	}
-	if err := unpackAll(zr, dir); err != nil {
+	if err := unpackInto(zr, dir, left); err != nil {
 		return err
 	}
 	if b.Server.Type != "binary" {

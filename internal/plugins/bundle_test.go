@@ -174,3 +174,24 @@ func TestBundleInAFolder(t *testing.T) {
 		t.Errorf("validate: %v %v", problems, err)
 	}
 }
+
+// All bundles of a plugin share the room that one plugin has.
+func TestBundlesShareTheRoom(t *testing.T) {
+	t.Parallel()
+	big := strings.Repeat("x", MaxBytes/3)
+	files := map[string]string{}
+	refs := make([]string, 5)
+	for i := range refs {
+		refs[i] = `"./` + string(rune('a'+i)) + `.mcpb"`
+		files[string(rune('a'+i))+".mcpb"] = packed(t, map[string]string{"manifest.json": `{"name":"` + string(rune('a'+i)) + `","server":{"type":"node","mcp_config":{"command":"node"}}}`, "big": big})
+	}
+	files[".claude-plugin/plugin.json"] = `{"name":"data","mcpServers":[` + strings.Join(refs, ",") + `]}`
+	g, err := newStore(t).Prepare(context.Background(), write(t, t.TempDir(), files), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Discard()
+	if n := len(g.Plugin.Servers); n != 2 || !strings.Contains(strings.Join(g.Plugin.Problems, " "), "MiB unpacked") {
+		t.Errorf("%d servers, %v", n, g.Plugin.Problems)
+	}
+}
