@@ -27,6 +27,9 @@ var _ Provider = (*OpenAI)(nil)
 // can run without authentication.
 func NewOpenAI(cfg ProviderConfig) (*OpenAI, error) {
 	// No built-in model: see NewAnthropic.
+	if cfg.Reasoning.Replay == "" {
+		cfg.Reasoning.Replay = cfg.dialect().replay
+	}
 	return &OpenAI{cfg: cfg}, nil
 }
 

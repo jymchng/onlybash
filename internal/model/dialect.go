@@ -28,6 +28,9 @@ type dialect struct {
 	// noGaps: a message with calls must have a reasoning_content, though an
 	// empty one, when thinking cannot be turned off.
 	noGaps bool
+	// replay is how the model's reasoning goes back, when the settings do not
+	// say.
+	replay ReplayStyle
 }
 
 var dialects = []struct {
@@ -36,12 +39,14 @@ var dialects = []struct {
 }{
 	{"api.openai.com", "openai", dialect{noName: true}},
 	{"api.groq.com", "groq", dialect{noName: true}},
-	{"openrouter.ai", "openrouter", dialect{noName: true}},
-	{"api.mistral.ai", "mistral", dialect{maxTokens: true, shortIDs: true}},
+	{"openrouter.ai", "openrouter", dialect{noName: true, replay: ReplayDetails}},
+	{"api.mistral.ai", "mistral", dialect{maxTokens: true, shortIDs: true, replay: ReplayParts}},
 	{"api.deepseek.com", "deepseek", dialect{maxTokens: true}},
-	{"api.moonshot.ai", "moonshot", dialect{noGaps: true}},
-	{"api.together.ai", "together", dialect{maxTokens: true}},
-	{"api.together.xyz", "", dialect{maxTokens: true}},
+	{"api.moonshot.ai", "moonshot", dialect{noGaps: true, replay: ReplayContent}},
+	{"api.together.ai", "together", dialect{maxTokens: true, replay: ReplayContent}},
+	{"api.together.xyz", "", dialect{maxTokens: true, replay: ReplayContent}},
+	{"api.fireworks.ai", "fireworks", dialect{replay: ReplayContent}},
+	{"api.cerebras.ai", "cerebras", dialect{replay: ReplayReasoning}},
 	{"", "lmstudio", dialect{maxTokens: true}},
 }
 

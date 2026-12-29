@@ -277,7 +277,10 @@ func reasoningConfig(r *ReasoningSettings) model.ReasoningConfig {
 	if r == nil {
 		return model.ReasoningConfig{}
 	}
-	style, _ := model.ParseReplayStyle(r.Replay)
+	style := model.ReplayStyle("") // the provider's own
+	if r.Replay != "" {
+		style, _ = model.ParseReplayStyle(r.Replay)
+	}
 	return model.ReasoningConfig{Replay: style, Efforts: r.Efforts, Off: r.Off}
 }
 

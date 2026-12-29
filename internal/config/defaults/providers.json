@@ -34,8 +34,7 @@
     },
     "mistral": {
       "title": "Mistral", "api": "openai",
-      "baseUrl": "https://api.mistral.ai/v1", "apiKeyEnv": ["MISTRAL_API_KEY"], "discoverModels": true,
-      "reasoning": {"replay": "parts"}
+      "baseUrl": "https://api.mistral.ai/v1", "apiKeyEnv": ["MISTRAL_API_KEY"], "discoverModels": true
     },
     "deepseek": {
       "title": "DeepSeek", "api": "openai",
@@ -51,28 +50,23 @@
     },
     "openrouter": {
       "title": "OpenRouter", "api": "openai",
-      "baseUrl": "https://openrouter.ai/api/v1", "apiKeyEnv": ["OPENROUTER_API_KEY"], "discoverModels": true,
-      "reasoning": {"replay": "reasoning_details"}
+      "baseUrl": "https://openrouter.ai/api/v1", "apiKeyEnv": ["OPENROUTER_API_KEY"], "discoverModels": true
     },
     "together": {
       "title": "Together AI", "api": "openai",
-      "baseUrl": "https://api.together.ai/v1", "apiKeyEnv": ["TOGETHER_API_KEY"], "discoverModels": true,
-      "reasoning": {"replay": "reasoning_content"}
+      "baseUrl": "https://api.together.ai/v1", "apiKeyEnv": ["TOGETHER_API_KEY"], "discoverModels": true
     },
     "fireworks": {
       "title": "Fireworks AI", "api": "openai",
-      "baseUrl": "https://api.fireworks.ai/inference/v1", "apiKeyEnv": ["FIREWORKS_API_KEY"], "discoverModels": true,
-      "reasoning": {"replay": "reasoning_content"}
+      "baseUrl": "https://api.fireworks.ai/inference/v1", "apiKeyEnv": ["FIREWORKS_API_KEY"], "discoverModels": true
     },
     "cerebras": {
       "title": "Cerebras", "api": "openai",
-      "baseUrl": "https://api.cerebras.ai/v1", "apiKeyEnv": ["CEREBRAS_API_KEY"], "discoverModels": true,
-      "reasoning": {"replay": "reasoning"}
+      "baseUrl": "https://api.cerebras.ai/v1", "apiKeyEnv": ["CEREBRAS_API_KEY"], "discoverModels": true
     },
     "moonshot": {
       "title": "Moonshot AI", "api": "openai", "aliases": ["kimi"],
-      "baseUrl": "https://api.moonshot.ai/v1", "apiKeyEnv": ["MOONSHOT_API_KEY"], "discoverModels": true,
-      "reasoning": {"replay": "reasoning_content"}
+      "baseUrl": "https://api.moonshot.ai/v1", "apiKeyEnv": ["MOONSHOT_API_KEY"], "discoverModels": true
     },
     "bedrock": {
       "$comment": "Anthropic's models at Amazon Bedrock. Sign in as AWS's own tools do (AWS_PROFILE, aws configure sso, AWS_ACCESS_KEY_ID ...) or give a Bedrock API key; AWS_REGION chooses the region. See docs/config-guide.md, Cloud providers.",
