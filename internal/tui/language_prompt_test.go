@@ -25,10 +25,16 @@ func fitsAsEnglish(t *testing.T, name string, width int, draw func() string) {
 	if strings.Count(german, "…") > strings.Count(english, "…") {
 		t.Errorf("%s: cut at %d columns:\n%s\n--- English\n%s", name, width, german, english)
 	}
-	for line := range strings.Lines(german) {
-		if lipgloss.Width(strings.TrimRight(line, "\n")) > width {
-			t.Errorf("%s: wider than %d columns: %q", name, width, line)
+	wide := func(text string) (out []string) { // these wrap when the screen is laid out
+		for line := range strings.Lines(text) {
+			if lipgloss.Width(strings.TrimRight(line, "\n ")) > width {
+				out = append(out, line)
+			}
 		}
+		return out
+	}
+	if w := wide(german); len(w) > len(wide(english)) {
+		t.Errorf("%s: wider than %d columns, and not so in English: %q", name, width, w)
 	}
 }
 
