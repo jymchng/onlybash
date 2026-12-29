@@ -182,12 +182,11 @@ Claude Code ([its page](https://code.claude.com/docs/en/managed-settings#keys-th
 | `allowManagedHooksOnly`, `allowManagedMcpServersOnly`, `allowManagedPermissionRulesOnly`, `disableBundledSkills`, `disableSkillShellExecution`, `disableWebUI`, `disableWorkflows`, `permissions.blockReadsOutsideWorkingDirectories`, `permissions.blockWritesOutsideWorkingDirectories`, `permissions.denyInsteadOfPrompting`, `autoMode.classifyAllShell` | `true`; `"true"` and `"false"` in quotes count without them |
 | `strictPluginOnlyCustomization` | `true`, which locks all four; a name in the list that is unknown locks nothing |
 | `allowedMcpServers`, `allowedChannelPlugins`, `strictKnownMarketplaces`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | an empty list, which allows nothing; of a list, the entries that can be read |
-| `permissions.deny`, `permissions.ask` | the entries that can be read, and `permissions.allow` and `permissions.additionalDirectories` do not count |
-| `autoMode.soft_deny`, `autoMode.hard_deny` | the same, for `autoMode.allow` and `autoMode.environment` |
 | `disableAllHooks` | not there: `true` would turn the managed hooks off too |
 | `requiredMinimumVersion` with a text that is no version | not there |
 
-Any other value of the wrong type stops every turn, as in your own files.
+Any other value of the wrong type stops every turn, as in your own files: `permissions.deny` and
+`permissions.ask` too, where Claude Code goes on without the list.
 
 ### What a committed file may set
 

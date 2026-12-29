@@ -1,7 +1,6 @@
 package config
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -135,22 +134,6 @@ func TestManagedValuesThatCannotBeRead(t *testing.T) {
 		{`{"permissions":{"blockReadsOutsideWorkingDirectories":"yes"}}`, "permissions.blockReadsOutsideWorkingDirectories", func(t *testing.T, d string) bool { return perms(t, d).BlockReads }},
 		{`{"permissions":{"blockWritesOutsideWorkingDirectories":0}}`, "permissions.blockWritesOutsideWorkingDirectories", func(t *testing.T, d string) bool { return perms(t, d).BlockWrites }},
 		{`{"permissions":{"denyInsteadOfPrompting":"yes"}}`, "permissions.denyInsteadOfPrompting", func(t *testing.T, d string) bool { return perms(t, d).DenyInsteadOfPrompting }},
-		{`{"permissions":{"deny":"Bash(rm *)","allow":["Bash(ls)"],"additionalDirectories":["/x"]}}`, "permissions.deny", func(t *testing.T, d string) bool {
-			p := perms(t, d)
-			return len(p.Allow) == 0 && len(p.AdditionalDirectories) == 0
-		}},
-		{`{"permissions":{"ask":["Bash(rm *)",5],"allow":["Bash(ls)"]}}`, "permissions.ask", func(t *testing.T, d string) bool {
-			p := perms(t, d)
-			return len(p.Allow) == 0 && slices.Equal(p.Ask, []string{"Bash(rm *)"})
-		}},
-		{`{"permissions":{"allow":["Bash(ls)",5],"deny":["Bash(rm *)"]}}`, "permissions.allow", func(t *testing.T, d string) bool {
-			p := perms(t, d)
-			return slices.Equal(p.Allow, []string{"Bash(ls)"}) && slices.Equal(p.Deny, []string{"Bash(rm *)"})
-		}},
-		{`{"autoMode":{"hard_deny":"push","allow":["a"],"environment":["b"]}}`, "autoMode.hard_deny", func(t *testing.T, d string) bool {
-			a := perms(t, d).AutoMode
-			return len(a.Allow) == 0 && len(a.Environment) == 0
-		}},
 		{`{"autoMode":{"classifyAllShell":"yes"}}`, "autoMode.classifyAllShell", func(t *testing.T, d string) bool { return perms(t, d).AutoMode.ClassifyAllShell }},
 	} {
 		dir := limitsHome(t, "", "", c.managed)
@@ -166,7 +149,8 @@ func TestManagedValuesThatCannotBeRead(t *testing.T) {
 		}
 	}
 	// What is not in the list stops the start, as before.
-	for _, managed := range []string{`{"permissions":"none"}`, `{"deniedModels":"x"}`, `{"availableModels":"x"}`, `{"sandbox":{"mode":5}}`, `{"disableAutoMode":true`} {
+	for _, managed := range []string{`{"permissions":"none"}`, `{"permissions":{"deny":"Bash(rm *)"}}`, `{"permissions":{"ask":["Bash(rm *)",5]}}`,
+		`{"autoMode":{"hard_deny":"push"}}`, `{"deniedModels":"x"}`, `{"availableModels":"x"}`, `{"sandbox":{"mode":5}}`, `{"disableAutoMode":true`} {
 		dir := limitsHome(t, "", "", managed)
 		_, a := ReadTaskPermissions(dir, nil)
 		_, b := LoadSettings()

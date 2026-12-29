@@ -11,8 +11,9 @@ import (
 // A value of the managed settings that cannot be read must not leave a
 // restriction out, and nobody but the administrator can correct it. So it
 // counts as the restrictive value, and is named, as on Claude Code's page
-// "Keys that fail closed" (card #531). Keys that are not here stop the start
-// when their value has the wrong type.
+// "Keys that fail closed" (card #531). Keys that are not here stop every turn
+// when their value has the wrong type: a list of what is forbidden above all,
+// since nobody can tell what else it was to forbid.
 
 // repair is one such value.
 type repair struct{ key, effect string }
@@ -52,14 +53,13 @@ func readable(path string, data []byte) ([]byte, []repair) {
 			r.say("strictPluginOnlyCustomization", "It counts as true")
 		}
 	})
-	const none = "It counts as an empty list, which allows nothing"
-	repairList[json.RawMessage](r, top, "allowedMcpServers", none, true) // a bad entry matches nothing
-	repairList[ChannelPlugin](r, top, "allowedChannelPlugins", none, true)
-	repairList[plugins.SourceRule](r, top, "strictKnownMarketplaces", none, true)
-	repairList[plugins.SourceRule](r, top, "allowedMarketplaces", none, true) // another name of it
+	repairList[json.RawMessage](r, top, "allowedMcpServers") // a bad entry matches nothing
+	repairList[ChannelPlugin](r, top, "allowedChannelPlugins")
+	repairList[plugins.SourceRule](r, top, "strictKnownMarketplaces")
+	repairList[plugins.SourceRule](r, top, "allowedMarketplaces") // another name of it
 
-	repairList[string](r, top, "allowedHttpHookUrls", none, true)
-	repairList[string](r, top, "httpHookAllowedEnvVars", none, true)
+	repairList[string](r, top, "allowedHttpHookUrls")
+	repairList[string](r, top, "httpHookAllowedEnvVars")
 
 	r.inside(top, "permissions", func(p object) {
 		r.lock(p, "permissions.", "disableBypassPermissionsMode")
@@ -77,11 +77,9 @@ func readable(path string, data []byte) ([]byte, []repair) {
 			p[k] = json.RawMessage(`"default"`)
 			r.say("permissions.defaultMode", "Conversations start in manual")
 		})
-		r.grants(p, "permissions.", []string{"deny", "ask"}, []string{"allow", "additionalDirectories"})
 	})
 	r.inside(top, "autoMode", func(a object) {
 		r.on(a, "autoMode.", "classifyAllShell")
-		r.grants(a, "autoMode.", []string{"soft_deny", "hard_deny"}, []string{"allow", "environment"})
 	})
 	if len(r.found) == 0 {
 		return data, nil
@@ -159,40 +157,14 @@ func (r *repairer) inside(top object, key string, f func(object)) {
 	})
 }
 
-// grants repairs lists of text. What an object allows does not count while a
-// list of what it forbids is incomplete.
-func (r *repairer) grants(o object, in string, forbid, allow []string) {
-	before := len(r.found)
-	for _, key := range forbid {
-		repairText(r, o, in, key, "What can be read of it counts; "+in+strings.Join(allow, " and "+in)+" do not count")
-	}
-	if len(r.found) > before {
-		for _, key := range allow {
-			o.each(key, func(k string, _ json.RawMessage) { delete(o, k) })
-		}
-		return
-	}
-	for _, key := range allow {
-		repairText(r, o, in, key, "What can be read of it counts")
-	}
-}
-
-func repairText(r *repairer, o object, in, key, effect string) {
-	sub := &repairer{}
-	repairList[string](sub, o, key, effect, false)
-	for _, f := range sub.found {
-		r.say(in+f.key, f.effect)
-	}
-}
-
-// repairList takes the entries out that are no T; a value that is no list is
-// an empty one, for which whole says what that means.
-func repairList[T any](r *repairer, o object, key, whole string, allows bool) {
+// repairList takes the entries out of a list of what is allowed that are no T.
+// A value that is no list is an empty one.
+func repairList[T any](r *repairer, o object, key string) {
 	o.each(key, func(k string, v json.RawMessage) {
 		var all []json.RawMessage
 		if json.Unmarshal(v, &all) != nil {
 			o[k] = json.RawMessage("[]")
-			r.say(key, whole)
+			r.say(key, "It counts as an empty list, which allows nothing")
 			return
 		}
 		keep := []json.RawMessage{}
@@ -205,10 +177,7 @@ func repairList[T any](r *repairer, o object, key, whole string, allows bool) {
 			return
 		}
 		o[k], _ = json.Marshal(keep)
-		if allows {
-			whole = "The entries that can be read count, and nothing else is allowed"
-		}
-		r.say(key, whole)
+		r.say(key, "The entries that can be read count, and nothing else is allowed")
 	})
 }
 
