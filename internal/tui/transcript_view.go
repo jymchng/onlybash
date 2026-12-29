@@ -25,6 +25,7 @@ import (
 type transcriptView struct {
 	ctx     context.Context // ends when the view closes: nobody waits for its work
 	stop    context.CancelFunc
+	aside   bool // draws for another view, which has a use for laid alone
 	entries []map[string]any
 	loaded  bool
 	loading bool
@@ -165,6 +166,9 @@ func (t *transcriptView) lay(m *model) {
 	blank := true
 	laid := laidEntry{width: t.width}
 	put := func(s laidStep) {
+		if t.aside {
+			return // the view makes its lines itself, from what is laid
+		}
 		ce, prompt := s.text, s.prompt
 		if ce == nil {
 			blank = true
