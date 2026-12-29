@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -95,7 +96,7 @@ func TestAnswerToAJoiningMessageIsLost(t *testing.T) {
 	if len(all) != 1 {
 		t.Fatalf("%d turns on the host, want one", len(all))
 	}
-	tr, err := p.b.Store.GetTranscript(ctx, all[0].SessionID)
+	tr, err := client.New(p.hosts["box"].URL, client.WithToken(tokenB)).Transcript(ctx, all[0].SessionID)
 	if err != nil {
 		t.Fatal(err)
 	}
