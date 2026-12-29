@@ -8,6 +8,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/importing"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -33,66 +34,66 @@ type slashCommand struct {
 // slashCommands is the command surface exposed by the client. Commands are
 // real operations against the Agent API; none are decorative.
 var slashCommands = []slashCommand{
-	{Name: "/help", Description: "Show Keyboard Shortcuts and Usage"},
-	{Name: "/model", Description: "Choose a Provider and Model"},
-	{Name: "/compact", Description: "Summarise the Conversation to Free Context", Hint: "[instructions]"},
-	{Name: "/goal", Description: "Set a Goal OnlyBash Checks Before Stopping", Hint: "[<condition> | clear]"},
-	{Name: "/goal-max", Description: "Clarify, Plan Goals, Then Implement and Verify Each", Hint: flowHint},
-	{Name: "/status", Description: "Show Version, Session, Model and Connections"},
-	{Name: "/usage", Description: "Show Context and Session Usage (also /cost)", Aliases: []string{"/cost"}},
-	{Name: "/stats", Description: "Show on Which Days You Were Active, Streaks, Models and Tool Calls"},
-	{Name: "/config", Description: "Show the Effective Settings, or Save One (also /settings)", Hint: "[key=value …]", Aliases: []string{"/settings"}},
-	{Name: "/autocompact", Description: "Set How Full the Context Gets Before Auto-Summarizing", Hint: "[on|off|<tokens>]"},
-	{Name: "/hooks", Description: "Review and Approve Command Hooks"},
-	{Name: "/mcp", Description: "Manage MCP Servers", Hint: mcpHint},
-	{Name: "/memory", Description: "View and Edit Project and User Memory"},
-	{Name: "/plugin", Description: "Manage Plugins", Hint: "[install SOURCE | marketplace add SOURCE | configure | enable | disable | update | uninstall NAME]", Aliases: []string{"/plugins"}},
-	{Name: "/skills", Description: "List Available Skills"},
-	{Name: "/skill-doctor", Description: "Show What Each Skill Costs and How Often It Ran"},
-	{Name: "/clear", Description: "Start a New Conversation (also /reset, /new)", Hint: "[name for this one]", Aliases: []string{"/reset", "/new"}},
-	{Name: "/search", Description: "Search the Conversation", Hint: "[text]"},
-	{Name: "/rename", Description: "Rename the Current Conversation", Hint: "[name]"},
-	{Name: "/export", Description: "Save the Conversation to a File or the Clipboard", Hint: "[--all] [filename]"},
-	{Name: "/background", Description: "Send This Session to the Background and Free the Terminal (also /bg)", Hint: "[prompt]", Aliases: []string{"/bg"}},
-	{Name: "/stop", Description: "Stop This Session's Work and Leave; the Conversation Is Kept"},
-	{Name: "/effort", Description: "Set the Model's Effort Level", Hint: "[low|medium|high|xhigh|max|auto|status|ultracode] [--session]"},
-	{Name: "/context", Description: "Show What Fills the Context and What Would Help", Hint: "[all]"},
-	{Name: "/btw", Description: "Ask a Side Question Without Adding It to the Conversation", Hint: "[question]"},
-	{Name: "/recap", Description: "Recap Where This Conversation Stands"},
-	{Name: "/plan", Description: "Turn On Plan Mode or View the Plan", Hint: "[description]"},
-	{Name: "/workflows", Description: "Watch and Stop the Workflows of This Session"},
-	{Name: "/tasks", Description: "List This Session's Background Shells and Subagents (also /bashes)", Aliases: []string{"/bashes"}},
-	{Name: "/list-agents", Description: "List the Agents and Sessions That Can Be Messaged (also /peers)", Aliases: []string{"/peers"}},
-	{Name: "/reload-plugins", Description: "Say What Changed in Plugins and Load It"},
-	{Name: "/reload-skills", Description: "Pick Up Skills Added or Changed on Disk"},
-	{Name: "/debug", Description: "Turn On the Debug Log and Let the Model Look for the Cause", Hint: "[what is wrong]"},
-	{Name: "/login", Description: "Sign In to Your OnlyBash Account With Google or GitHub"},
-	{Name: "/logout", Description: "Sign Out of Your OnlyBash Account"},
-	{Name: "/doctor", Description: "Check the Installation and Settings", Hint: "[fix|prompt-audit [path]]"},
-	{Name: "/import", Description: "Bring Over Your Setup From Codex, Gemini CLI or Cursor", Hint: importing.Usage},
-	{Name: "/schedule", Description: "List Scheduled Prompts, or Add One (/schedule add …)"},
-	{Name: "/restart-daemon", Description: "Restart the Background Daemon on This Build"},
-	{Name: "/color", Description: "Set the Prompt Bar Colour for This Session", Hint: "[red|blue|green|yellow|purple|orange|pink|cyan|default]"},
-	{Name: "/changelog", Description: "See What Changed in Each Release (also /release-notes)", Aliases: []string{"/release-notes"}},
-	{Name: "/keybindings", Description: "Create or Reload Your Keybindings File"},
-	{Name: "/statusline", Description: "Show What You Ask For Under the Footer", Hint: "[what to show|command|delete]"},
-	{Name: "/focus", Description: "Show Only the Last Prompt, One Line for the Tools and the Answer"},
-	{Name: "/theme", Description: "Change the Colour Theme", Hint: "[name]"},
-	{Name: "/output-style", Description: "List the Output Styles or Switch to One", Hint: "[style]"},
-	{Name: "/rewind", Description: "Go Back to Before an Earlier Prompt, or Summarize From or Up to It (also /undo, /checkpoint)", Hint: "[n [conversation|files|both] | undo]", Aliases: []string{"/checkpoint", "/undo"}},
-	{Name: "/resume", Description: "Resume Another Conversation From This Project (also /continue)", Hint: "[session ID or search term]", Aliases: []string{"/continue"}},
-	{Name: "/branch", Description: "Branch the Conversation Into a New Session and Continue There", Hint: "[name]"},
-	{Name: "/fork", Description: "Copy the Conversation Into a Background Session and Stay Here", Hint: "[prompt]"},
-	{Name: "/subtask", Description: "Give a Task to a Subagent That Has This Conversation", Hint: "<task>"},
-	{Name: "/diff", Description: "Show the Changed Files"},
-	{Name: "/init", Description: "Write an AGENTS.md That Describes This Project"},
-	{Name: "/permissions", Description: "Show the Permission Rules in Effect (also /allowed-tools)", Hint: "[allow|ask|deny <rule>]", Aliases: []string{"/allowed-tools"}},
-	{Name: "/cd", Description: "Go On With This Conversation in Another Folder", Hint: "<path>"},
-	{Name: "/sandbox", Description: "Choose Whether This Project's Commands Run in the Sandbox", Hint: "[auto-allow|regular|off]"},
-	{Name: "/add-dir", Description: "Add a Working Directory", Hint: "<path>"},
-	{Name: "/copy", Description: "Copy the Last Response to the Clipboard (/copy 2 for the One Before)", Hint: "[n]"},
-	{Name: "/exit", Description: "Exit OnlyBash"},
-	{Name: "/quit", Description: "Exit OnlyBash"},
+	{Name: "/help", Description: i18n.Mark("Show Keyboard Shortcuts and Usage")},
+	{Name: "/model", Description: i18n.Mark("Choose a Provider and Model")},
+	{Name: "/compact", Description: i18n.Mark("Summarise the Conversation to Free Context"), Hint: "[instructions]"},
+	{Name: "/goal", Description: i18n.Mark("Set a Goal OnlyBash Checks Before Stopping"), Hint: "[<condition> | clear]"},
+	{Name: "/goal-max", Description: i18n.Mark("Clarify, Plan Goals, Then Implement and Verify Each"), Hint: flowHint},
+	{Name: "/status", Description: i18n.Mark("Show Version, Session, Model and Connections")},
+	{Name: "/usage", Description: i18n.Mark("Show Context and Session Usage (also /cost)"), Aliases: []string{"/cost"}},
+	{Name: "/stats", Description: i18n.Mark("Show on Which Days You Were Active, Streaks, Models and Tool Calls")},
+	{Name: "/config", Description: i18n.Mark("Show the Effective Settings, or Save One (also /settings)"), Hint: "[key=value …]", Aliases: []string{"/settings"}},
+	{Name: "/autocompact", Description: i18n.Mark("Set How Full the Context Gets Before Auto-Summarizing"), Hint: "[on|off|<tokens>]"},
+	{Name: "/hooks", Description: i18n.Mark("Review and Approve Command Hooks")},
+	{Name: "/mcp", Description: i18n.Mark("Manage MCP Servers"), Hint: mcpHint},
+	{Name: "/memory", Description: i18n.Mark("View and Edit Project and User Memory")},
+	{Name: "/plugin", Description: i18n.Mark("Manage Plugins"), Hint: "[install SOURCE | marketplace add SOURCE | configure | enable | disable | update | uninstall NAME]", Aliases: []string{"/plugins"}},
+	{Name: "/skills", Description: i18n.Mark("List Available Skills")},
+	{Name: "/skill-doctor", Description: i18n.Mark("Show What Each Skill Costs and How Often It Ran")},
+	{Name: "/clear", Description: i18n.Mark("Start a New Conversation (also /reset, /new)"), Hint: "[name for this one]", Aliases: []string{"/reset", "/new"}},
+	{Name: "/search", Description: i18n.Mark("Search the Conversation"), Hint: "[text]"},
+	{Name: "/rename", Description: i18n.Mark("Rename the Current Conversation"), Hint: "[name]"},
+	{Name: "/export", Description: i18n.Mark("Save the Conversation to a File or the Clipboard"), Hint: "[--all] [filename]"},
+	{Name: "/background", Description: i18n.Mark("Send This Session to the Background and Free the Terminal (also /bg)"), Hint: "[prompt]", Aliases: []string{"/bg"}},
+	{Name: "/stop", Description: i18n.Mark("Stop This Session's Work and Leave; the Conversation Is Kept")},
+	{Name: "/effort", Description: i18n.Mark("Set the Model's Effort Level"), Hint: "[low|medium|high|xhigh|max|auto|status|ultracode] [--session]"},
+	{Name: "/context", Description: i18n.Mark("Show What Fills the Context and What Would Help"), Hint: "[all]"},
+	{Name: "/btw", Description: i18n.Mark("Ask a Side Question Without Adding It to the Conversation"), Hint: "[question]"},
+	{Name: "/recap", Description: i18n.Mark("Recap Where This Conversation Stands")},
+	{Name: "/plan", Description: i18n.Mark("Turn On Plan Mode or View the Plan"), Hint: "[description]"},
+	{Name: "/workflows", Description: i18n.Mark("Watch and Stop the Workflows of This Session")},
+	{Name: "/tasks", Description: i18n.Mark("List This Session's Background Shells and Subagents (also /bashes)"), Aliases: []string{"/bashes"}},
+	{Name: "/list-agents", Description: i18n.Mark("List the Agents and Sessions That Can Be Messaged (also /peers)"), Aliases: []string{"/peers"}},
+	{Name: "/reload-plugins", Description: i18n.Mark("Say What Changed in Plugins and Load It")},
+	{Name: "/reload-skills", Description: i18n.Mark("Pick Up Skills Added or Changed on Disk")},
+	{Name: "/debug", Description: i18n.Mark("Turn On the Debug Log and Let the Model Look for the Cause"), Hint: "[what is wrong]"},
+	{Name: "/login", Description: i18n.Mark("Sign In to Your OnlyBash Account With Google or GitHub")},
+	{Name: "/logout", Description: i18n.Mark("Sign Out of Your OnlyBash Account")},
+	{Name: "/doctor", Description: i18n.Mark("Check the Installation and Settings"), Hint: "[fix|prompt-audit [path]]"},
+	{Name: "/import", Description: i18n.Mark("Bring Over Your Setup From Codex, Gemini CLI or Cursor"), Hint: importing.Usage},
+	{Name: "/schedule", Description: i18n.Mark("List Scheduled Prompts, or Add One (/schedule add …)")},
+	{Name: "/restart-daemon", Description: i18n.Mark("Restart the Background Daemon on This Build")},
+	{Name: "/color", Description: i18n.Mark("Set the Prompt Bar Colour for This Session"), Hint: "[red|blue|green|yellow|purple|orange|pink|cyan|default]"},
+	{Name: "/changelog", Description: i18n.Mark("See What Changed in Each Release (also /release-notes)"), Aliases: []string{"/release-notes"}},
+	{Name: "/keybindings", Description: i18n.Mark("Create or Reload Your Keybindings File")},
+	{Name: "/statusline", Description: i18n.Mark("Show What You Ask For Under the Footer"), Hint: "[what to show|command|delete]"},
+	{Name: "/focus", Description: i18n.Mark("Show Only the Last Prompt, One Line for the Tools and the Answer")},
+	{Name: "/theme", Description: i18n.Mark("Change the Colour Theme"), Hint: "[name]"},
+	{Name: "/output-style", Description: i18n.Mark("List the Output Styles or Switch to One"), Hint: "[style]"},
+	{Name: "/rewind", Description: i18n.Mark("Go Back to Before an Earlier Prompt, or Summarize From or Up to It (also /undo, /checkpoint)"), Hint: "[n [conversation|files|both] | undo]", Aliases: []string{"/checkpoint", "/undo"}},
+	{Name: "/resume", Description: i18n.Mark("Resume Another Conversation From This Project (also /continue)"), Hint: "[session ID or search term]", Aliases: []string{"/continue"}},
+	{Name: "/branch", Description: i18n.Mark("Branch the Conversation Into a New Session and Continue There"), Hint: "[name]"},
+	{Name: "/fork", Description: i18n.Mark("Copy the Conversation Into a Background Session and Stay Here"), Hint: "[prompt]"},
+	{Name: "/subtask", Description: i18n.Mark("Give a Task to a Subagent That Has This Conversation"), Hint: "<task>"},
+	{Name: "/diff", Description: i18n.Mark("Show the Changed Files")},
+	{Name: "/init", Description: i18n.Mark("Write an AGENTS.md That Describes This Project")},
+	{Name: "/permissions", Description: i18n.Mark("Show the Permission Rules in Effect (also /allowed-tools)"), Hint: "[allow|ask|deny <rule>]", Aliases: []string{"/allowed-tools"}},
+	{Name: "/cd", Description: i18n.Mark("Go On With This Conversation in Another Folder"), Hint: "<path>"},
+	{Name: "/sandbox", Description: i18n.Mark("Choose Whether This Project's Commands Run in the Sandbox"), Hint: "[auto-allow|regular|off]"},
+	{Name: "/add-dir", Description: i18n.Mark("Add a Working Directory"), Hint: "<path>"},
+	{Name: "/copy", Description: i18n.Mark("Copy the Last Response to the Clipboard (/copy 2 for the One Before)"), Hint: "[n]"},
+	{Name: "/exit", Description: i18n.Mark("Exit OnlyBash")},
+	{Name: "/quit", Description: i18n.Mark("Exit OnlyBash")},
 }
 
 // slashCommandsWith is the command surface with /model's description naming
@@ -102,6 +103,7 @@ func slashCommandsWith(current string, extra ...slashCommand) []slashCommand {
 	all := make([]slashCommand, 0, len(slashCommands)+len(extra))
 	for _, c := range slashCommands { // one of the person's own replaces it, as in Claude Code
 		if !hasCommand(extra, c.Name) {
+			c.Description = i18n.Look(c.Description)
 			all = append(all, c)
 		}
 	}
@@ -109,7 +111,7 @@ func slashCommandsWith(current string, extra ...slashCommand) []slashCommand {
 	if current != "" {
 		for i := range all {
 			if all[i].Name == "/model" && !all[i].Skill {
-				all[i].Description += " (currently " + current + ")"
+				all[i].Description += i18n.F(" (currently %s)", current)
 			}
 		}
 	}

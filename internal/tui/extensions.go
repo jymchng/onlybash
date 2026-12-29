@@ -29,6 +29,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -278,7 +279,7 @@ func skillCommands(list []skills.Skill) []slashCommand {
 		desc := strings.Join(strings.Fields(s.Description), " ")
 		c := slashCommand{Name: "/" + s.Name, Description: desc + " (" + cmp.Or(fromAdded(s.Added), string(s.Scope)) + ")", Skill: true, Hint: s.ArgumentHint}
 		if c.Replaces = s.Scope == skills.ScopeProject && (fullCommandName(c.Name) != c.Name || hasCommand(slashCommands, c.Name)); c.Replaces {
-			c.Description = "Replaces the built-in one · " + c.Description // first: a narrow menu cuts the end
+			c.Description = i18n.T("Replaces the built-in one · ") + c.Description // first: a narrow menu cuts the end
 		}
 		out = append(out, c)
 	}
