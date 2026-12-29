@@ -23,7 +23,7 @@ var settingSamples = map[string][]string{
 	"hooks": {`{"Stop":[{"hooks":[{"type":"command","command":"x"}]}]}`}, "allowedHttpHookUrls": {`["x"]`}, "httpHookAllowedEnvVars": {`["x"]`}, "disableAllHooks": {`true`}, "allowManagedHooksOnly": {`true`}, "enableHooks": {`true`},
 	"vimInsertModeRemaps": {`{"jj":"<Esc>"}`}, "modelSettings": {`{"m":{"effortLevel":"high"}}`}, "autoMode": {`{"allow":["x"]}`}, "worktree": {`{"baseRef":"head"}`, `{"symlinkDirectories":["x"]}`},
 	"goalFlow": {`{"skipClarify":true}`}, "attribution": {`{"commit":"x"}`}, "spinnerVerbs": {`{"verbs":["x"]}`}, "spinnerTipsOverride": {`{"tips":["x"]}`}, "modelPricing": {`{"m":{"input":1}}`},
-	"pluginConfigs": {`{"a@b":{"options":{"x":"y"}}}`}, "fabric": {`{"acceptSpawn":true}`},
+	"spellcheck": {`{"enabled":true}`}, "pluginConfigs": {`{"a@b":{"options":{"x":"y"}}}`}, "fabric": {`{"acceptSpawn":true}`},
 }
 
 // Each setting is put into a file that came with a repository, and into a local

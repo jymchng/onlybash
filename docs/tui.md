@@ -833,6 +833,26 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `maxProseWidth` | a whole number from 40: the text of answers (paragraphs, headings, lists, quotes) wraps there in a wider window; tables and code use all of it. Other values are ignored |
 | `askUserQuestionTimeout` | `60s`, `5m` or `10m`: how long the model's questions wait, see [Questions that nobody answers](#questions-that-nobody-answers) |
 
+### Spelling
+
+`"spellcheck": {"enabled": true}` in your settings underlines words of the prompt that
+[aspell](https://github.com/GNUAspell/aspell), [hunspell](https://github.com/hunspell/hunspell) or
+ispell does not know, shortly after you typed them. OnlyBash uses the first of the three that is
+installed, and brings none. The other keys, all optional:
+
+| Key | |
+| --- | --- |
+| `checker` | `aspell`, `hunspell`, `ispell` or `auto` |
+| `language` | the name of a dictionary, such as `en_GB`; else the checker's own. Anything that is not a plain name is ignored |
+| `color` | `yellow` and the other seven names, `#rrggbb`, `rgb(r,g,b)`, `ansi256(n)` or `ansi:<name>`; else the theme's red |
+
+The word you are typing is left alone. So are commands, `@` mentions, addresses, paths, flags, words with
+digits or a capital letter inside, text in backticks, and scripts that write no spaces between words.
+Nothing is checked in shell mode, in a search or in screen reader mode. To have a word accepted, add it to the
+checker's personal dictionary. When the checker is missing, fails twice in a row or takes longer than
+15 seconds three times, the line above the prompt says so and checking ends until the next start.
+The key counts in your settings, in `--settings` and in the managed settings, the highest of them as a whole, and not in a project's.
+
 ### The focus view
 
 `/focus` leaves only your last prompt, one line for the tool calls since, with the

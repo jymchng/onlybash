@@ -318,6 +318,7 @@ onlybash trust --revoke             # forget the answer
   "copyOnSelect": true,               // false: what you mark with the mouse is copied by Ctrl+C only
   "respectGitignore": true,            // false: the files after @ include those that .gitignore names
   "fileSuggestion": {"type": "command", "command": "~/bin/files.sh"}, // lists the files after @ (docs/tui.md)
+  "spellcheck": {"enabled": false},    // underline words that aspell, hunspell or ispell do not know (tui.md#spelling)
   "bashEditDiffEnabled": true,         // show which files a command changed in every permission mode (tui.md#what-a-command-changed)
   "bashOutputMaxChars": 30000,         // characters of a command's output that the model reads, 4000 to 128000
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-contrast, light-contrast, dark-ansi, light-ansi, auto or custom:NAME (tui.md#themes)
@@ -2770,7 +2771,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `bashOutputMaxChars` | the same, except that it holds for failed commands too; it goes before `BASH_MAX_OUTPUT_LENGTH` |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
-| `spinnerTipsOverride`, `footerLinksRegexes`, `externalEditorContext`, `idleCompaction` | the same ([Screen settings](tui.md#screen-settings)); `externalEditorContext` stands in `settings.json` here |
+| `spinnerTipsOverride`, `footerLinksRegexes`, `externalEditorContext`, `idleCompaction`, `spellcheck` | the same ([Screen settings](tui.md#screen-settings)); `externalEditorContext` stands in `settings.json` here |
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `showNotificationPreviews`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` | the same ([Screen settings](tui.md#screen-settings)) |
 | `verbose` | the same, except that long output is still cut ([Screen settings](tui.md#screen-settings)) |
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | the same, except that suggestions are off until you turn them on ([Suggested next prompt](tui.md#suggested-next-prompt), [Recap](tui.md#recap)) |

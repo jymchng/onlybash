@@ -56,7 +56,7 @@ func init() {
 	requiredMaximumVersion
 	showThinkingSummaries skillListingBudgetFraction
 	skillListingMaxDescChars skipAutoPermissionPrompt skipDangerousModePermissionPrompt skipWebFetchPreflight
-	spellcheck sshConfigs sshHostAllowlist sshHostCommands
+	sshConfigs sshHostAllowlist sshHostCommands
 	subagentPromptCacheTtl switchModelsOnFlag
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
 	teammateMode tui

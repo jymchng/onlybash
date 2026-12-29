@@ -548,6 +548,7 @@ func (m *model) setUp(o *Options) {
 	if o.AgentHub {
 		m.overlay = &overlayState{hubPreferences: m.hubPreferences}
 	}
+	m.spelling = newSpelling(&m.opts)
 	if o.CameFrom != nil {
 		m.arrive(o.CameFrom)
 	}
@@ -767,6 +768,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 		cmd = tea.Batch(cmd, hold)
 	}
 	if ask := m.suggestFiles(); ask != nil {
+		cmd = tea.Batch(cmd, ask)
+	}
+	if ask := m.checkSpelling(); ask != nil {
 		cmd = tea.Batch(cmd, ask)
 	}
 	if list := m.syncShellPaths(); list != nil {
@@ -1900,6 +1904,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case hubRefreshMsg:
 		return m, m.loadHub(true)
 
+	case spelledMsg:
+		m.spelled(msg)
 	case suggestedFilesMsg:
 		m.suggest.running = false
 		m.suggest.query, m.suggest.files = msg.query, msg.files

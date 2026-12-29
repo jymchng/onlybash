@@ -394,6 +394,10 @@ settings:
   skillOverrides{}
   skillOverrides{}.
   spawnSessions
+  spellcheck.checker
+  spellcheck.color
+  spellcheck.enabled
+  spellcheck.language
   spinnerTipsEnabled
   spinnerTipsOverride.excludeDefault
   spinnerTipsOverride.label
