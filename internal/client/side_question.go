@@ -33,6 +33,9 @@ func (c *Client) AskAside(ctx context.Context, in *SideQuestion) (string, error)
 	md["tools"] = "none"
 	md["agent_tools"] = "none" // "tools" does not speak of those of MCP servers
 	md["no_session_persistence"] = "true"
+	if in.Session != "" {
+		md[core.MetaAsideOf] = in.Session // whose cost and budget it counts for
+	}
 	side, err := c.CopyConversation(ctx, in.Agent, in.Dir, in.Session)
 	if side != "" {
 		defer func() { // also when it failed or was given up; what it cost stays counted

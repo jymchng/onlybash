@@ -1,0 +1,77 @@
+== plain
+bill    2 answers, in 0, out 211, read 10303, write 5m 10399, 1h 0, searches 0: $0.045252
+    big-1 turn · 2 answers, in 0, out 211, read 10303, write 5m 10399, 1h 0, searches 0: $0.045252
+json    in 0, out 211, read 10303, write 10399: $0.04525215 · success · done
+models  {'big-1': (0, 211, 10303, 10399, 0.04525215)}
+usage   in 0, out 211, read 10303, write 10399: $0.04525215
+
+== hour
+bill    2 answers, in 0, out 211, read 10297, write 5m 0, 1h 10393, searches 0: $0.068612
+    big-1 turn · 2 answers, in 0, out 211, read 10297, write 5m 0, 1h 10393, searches 0: $0.068612
+json    in 0, out 211, read 10297, write 10393: $0.06861210000000001 · success · done
+models  {'big-1': (0, 211, 10297, 10393, 0.06861210000000001)}
+usage   in 0, out 211, read 10297, write 10393: $0.06861210000000001
+
+== cut
+bill    3 answers, in 0, out 212, read 20600, write 5m 10396, 1h 0, searches 0: $0.048345
+    big-1 turn · 2 answers, in 0, out 211, read 20600, write 5m 96, 1h 0, searches 0: $0.009705
+    big-1 turn (cut off) · 1 answers, in 0, out 1, read 0, write 5m 10300, 1h 0, searches 0: $0.038640
+json    in 0, out 212, read 20600, write 10396: $0.048345 · success · done
+models  {'big-1': (0, 212, 20600, 10396, 0.048345)}
+usage   in 0, out 212, read 20600, write 10396: $0.048345
+
+== error
+bill    2 answers, in 0, out 211, read 10303, write 5m 10399, 1h 0, searches 0: $0.045252
+    big-1 turn · 2 answers, in 0, out 211, read 10303, write 5m 10399, 1h 0, searches 0: $0.045252
+json    in 0, out 211, read 10303, write 10399: $0.04525215 · success · done
+models  {'big-1': (0, 211, 10303, 10399, 0.04525215)}
+usage   in 0, out 211, read 10303, write 10399: $0.04525215
+
+== judge
+bill    3 answers, in 0, out 21, read 10273, write 5m 12854, 1h 0, searches 0: $0.051599
+    big-1 judge · 1 answers, in 0, out 7, read 0, write 5m 2484, 1h 0, searches 0: $0.009420
+    big-1 turn · 2 answers, in 0, out 14, read 10273, write 5m 10370, 1h 0, searches 0: $0.042179
+json    in 0, out 21, read 10273, write 12854: $0.05159939999999999 · success · done
+models  {'big-1': (0, 21, 10273, 12854, 0.05159939999999999)}
+usage   in 0, out 21, read 10273, write 12854: $0.05159939999999999
+
+== hooks
+bill    7 answers, in 0, out 48, read 34258, write 5m 16545, 1h 0, searches 0: $0.073041
+    big-1 other · 5 answers, in 0, out 35, read 23962, write 5m 6153, 1h 0, searches 0: $0.030787
+    big-1 turn · 2 answers, in 0, out 13, read 10296, write 5m 10392, 1h 0, searches 0: $0.042254
+json    in 0, out 13, read 10296, write 10392: $0.07304115 · success · done
+models  {'big-1': (0, 48, 34258, 16545, 0.07304115)}
+usage   in 0, out 48, read 34258, write 16545: $0.07304115
+onlybash: PreToolUse hook: prompt: fine? got no usable answer (model "small-1" is not in the /model list, not provider/model, and has no entry in the setting agentModels; using big-1)
+onlybash: Stop hook: agent: fine? got no usable answer (no result in the form of the JSON schema after 5 answers (MAX_STRUCTURED_OUTPUT_RETRIES): the model answered in plain text)
+
+== agent
+bill    5 answers, in 0, out 364, read 29911, write 5m 19713, 1h 0, searches 0: $0.088357
+    big-1 turn · 5 answers, in 0, out 364, read 29911, write 5m 19713, 1h 0, searches 0: $0.088357
+json    in 0, out 53, read 20843, write 10549: $0.08835704999999999 · success · done
+models  {'big-1': (0, 364, 29911, 19713, 0.08835704999999999)}
+usage   in 0, out 364, read 29911, write 19713: $0.08835704999999999
+
+== flow
+bill    6 answers, in 0, out 1584, read 33164, write 5m 25705, 1h 0, searches 0: $0.130103
+    big-1 turn · 6 answers, in 0, out 1584, read 33164, write 5m 25705, 1h 0, searches 0: $0.130103
+json    in 0, out 84, read 21026, write 10696: $0.13010295 · success · done
+models  {'big-1': (0, 1584, 33164, 25705, 0.13010295)}
+usage   in 0, out 1584, read 33164, write 25705: $0.13010295
+
+== search
+bill    3 answers, in 0, out 19, read 10299, write 5m 10493, 1h 0, searches 2: $0.062723
+    big-1 search · 1 answers, in 0, out 4, read 0, write 5m 101, 1h 0, searches 2: $0.020439
+    big-1 turn · 2 answers, in 0, out 15, read 10299, write 5m 10392, 1h 0, searches 0: $0.042285
+json    in 0, out 19, read 10299, write 10493: $0.06272345 · success · done
+models  {'big-1': (0, 19, 10299, 10493, 0.06272345)}
+usage   in 0, out 19, read 10299, write 10493: $0.06272345000000001
+
+== compact
+bill    5 answers, in 0, out 200, read 74126, write 5m 192404, 1h 0, searches 0: $0.746753
+    big-1 summary · 2 answers, in 0, out 14, read 10165, write 5m 96010, 1h 0, searches 0: $0.363297
+    big-1 turn · 3 answers, in 0, out 186, read 63961, write 5m 96394, 1h 0, searches 0: $0.383456
+json    in 0, out 200, read 74126, write 192404: $0.7467528000000001 · success · All is done as asked.
+models  {'big-1': (0, 200, 74126, 192404, 0.7467528000000001)}
+usage   in 0, out 200, read 74126, write 192404: $0.7467528
+

@@ -48,3 +48,15 @@ func (c *Client) spending(ctx context.Context, days int, project, more string) (
 	}
 	return &out, nil
 }
+
+// ConversationSpending is all that a conversation cost, with its subagents.
+func (c *Client) ConversationSpending(ctx context.Context, sessionID string) (*core.SpendingGroup, error) {
+	r, err := c.spending(ctx, 0, "", "&conversation="+url.QueryEscape(sessionID))
+	if err != nil {
+		return nil, err
+	}
+	if r.Conversation != sessionID { // it counted all of them
+		return nil, errOldDaemon
+	}
+	return &r.Total, nil
+}
