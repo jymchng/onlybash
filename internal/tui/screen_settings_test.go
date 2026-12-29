@@ -23,6 +23,9 @@ func TestWorkingLineSettings(t *testing.T) {
 	if v := m.liveView(); !strings.Contains(v, "Running the Stop hooks") {
 		t.Errorf("the notice is gone: %q", v)
 	}
+	if s := renderTurnEnd(&Options{Plain: true}, "18:05", "Brewed", 23*time.Second, 5, 0); s != "\n✻ Brewed for 23s · done 18:05 · 5 tokens\n\n" {
+		t.Errorf("the end of a turn: %q", s)
+	}
 	if s := RenderCost(&o, "Brewed", time.Second, 5, 0); s != "" {
 		t.Errorf("turn duration %q", s)
 	}

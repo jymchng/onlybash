@@ -106,6 +106,7 @@ client.
 | --- | --- |
 | Print an answer in a script | `git diff --cached \| onlybash -p "Summarise this"` |
 | Review pull requests and explain failed CI runs | [GitHub Action](docs/github-action.md) |
+| Run OnlyBash from your own program, with its permission questions | [Programs that run OnlyBash](docs/programs.md) |
 | Continue the last conversation here | `onlybash --continue` |
 | Run in the background | `onlybash --bg -n review "Review the staged diff"` |
 | Reattach by name | `onlybash attach review` |
@@ -173,9 +174,9 @@ winning. Providers are data: an entry under `"providers"` with an `api`, a
 
 ## Skills and MCP
 
-OnlyBash reads Claude Code's skills, commands, subagents and `.mcp.json`.
-`/import` [brings over](docs/skills-and-mcp.md#importing-from-codex-gemini-cli-and-cursor) what you set up for
-Codex, Gemini CLI or Cursor. It asks first and copies no key.
+OnlyBash reads Claude Code's skills, commands, subagents and `.mcp.json` where they are.
+`/import` [brings over](docs/skills-and-mcp.md#importing-from-claude-code-codex-gemini-cli-and-cursor) what else you set up for
+Claude Code (settings, permissions, hooks, servers, notes), and for Codex, Gemini CLI or Cursor. It asks first and copies no key.
 [What is the same and what is not](docs/parity.md).
 In a monorepo, the skills and instruction files of a folder count from the first
 command that uses a file there.

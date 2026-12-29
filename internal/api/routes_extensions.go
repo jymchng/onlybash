@@ -17,6 +17,8 @@ type SkillList struct {
 	Skills []skills.Skill `json:"skills"`
 	// Problems names skills that could not be loaded (bad frontmatter…).
 	Problems []string `json:"problems,omitempty"`
+	// Locked: the administrator lets skills come from plugins only.
+	Locked bool `json:"locked,omitempty"`
 	// Uses is how often each ran; nil on a shared server, which does not count.
 	Uses *skills.Uses `json:"uses,omitempty"`
 }

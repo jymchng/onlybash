@@ -51,7 +51,9 @@ unfinished answer whole (a long one is kept in `answer-<task>.part` in the
 session's folder while it is written) and a `<task-notification>` that lists the
 tool calls whose results are gone. Whoever opens the conversation again sees them,
 with `■ Interrupted`, and the model knows them. Each call either finished (with its
-one-line summary) or is of unknown outcome: a command may have outlived the daemon.
+one-line summary) or is of unknown outcome. A command ends with the daemon, and so do
+background commands and workflows: the open terminal and the next turn say which. Only what
+left its process group (`setsid`), and any command on Windows, may go on.
 At most 10 calls are listed per run, unknown outcomes first. A turn that had ended
 just before the daemon died counts as completed. `onlybash -p` prints the part of
 the answer that came and ends with 1. After a panic, and on Postgres, only the calls
@@ -164,6 +166,25 @@ A list that a version before this one had emptied comes back the same way:
 `onlybash stop`, copy `daemon/state.json.bad-TIME` over `daemon/state.json`, start
 `onlybash`. What was said since comes from the folders.
 
+## What it does right now
+
+`onlybash status` ends with a list of what OnlyBash does and what it waits for, in all
+projects:
+
+```text
+now:
+  waits for you fix the tests · since 12m · onlybash attach ses_… · allow bash? make release
+  works         docs review · for 4m · 2 agents · check every page
+  goal-max      add the limiter · goes on by itself at 14:32 · provider away · No connection to …
+  command       web app · for 3h12m · npm run dev
+  schedule      nightly report · next 2026-12-30 09:00
+```
+
+The rows are: questions that wait for you, running turns with their agents, goal-max runs,
+`/goal` conditions, background commands and workflow scripts, and schedules. What is paused
+stands there with the command that goes on with it. In the TUI, `←` shows the conversations and
+`/tasks` what belongs to the open one.
+
 ## Scheduled prompts
 
 `onlybash schedule` (PRD-063) runs inside the per-user daemon. An active
@@ -174,7 +195,10 @@ many there are and when the next is due.
   used.** What was missed then becomes one run, which says how late it is.
 - A run cut off by a crash or a stop is `interrupted` and is not started again;
   the next slot runs as usual. `onlybash schedule show ID` lists the runs.
-- Times are the daemon machine's local time.
+- Times are the daemon machine's local time. When the computer goes to another time
+  zone, or its clock is set back, the next times move with it within half a minute; a
+  time at which a schedule ran already does not count twice. On Windows, and where `TZ`
+  is set, a new zone counts from the next start of the daemon (`onlybash restart`).
 - They go on when the computer gets another name. With `ONLYBASH_DB_URL` they belong to
   the name of the machine (`ONLYBASH_MACHINE_ID`), as other machines may share the database.
 - An older OnlyBash binary does not know schedules and drops them from
@@ -249,6 +273,15 @@ the `workflow_runs` table on Postgres. Each run is claimed by one daemon
 - **Crash.** The next daemon (or another server on the same database) takes
   over a running run once its lease has lapsed. The interrupted phase task
   counts as an attempt.
+- **Provider away.** When the provider fails, cannot be reached or limits the rate,
+  the run pauses (`provider_away`, `rate_limited`) without counting an attempt and goes on
+  by itself: when the limit ends, if the provider says so, else after 1, 2, 4, 8, 16 and then
+  every 30 minutes, for about a day. The terminal, `onlybash goal-max list` and `resume_at`
+  say when; a message or `/goal-max resume` goes on at once, `/goal-max pause` ends the wait. The daemon stays for it, and after a
+  restart it still holds. With `onlybash -p` the run stays paused instead.
+- **Refused.** A key that is refused, no credit, or a model that is not there pauses it
+  (`provider_refused`) until you resume it; what the provider said stands beside it.
+- **A question that waits** when the daemon stops is asked again after the start.
 - **Decode failure.** A run whose stored context does not decode is marked
   `failed` with the decode error. It is never repaired or restarted at
   clarify.

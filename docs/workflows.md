@@ -99,6 +99,9 @@ for), or one that is likely to take more than 1.5 million tokens. That is a hint
 | `f` | shows only the agents of one state, then of the next |
 | `s` | saves the run's script as `/NAME`, for the project or for yourself; tab switches. It is not written through symbolic links |
 
+The row at the end says how many agents failed, because their provider did not answer for example: the script got `null` for them.
+Going on asks these again.
+
 **Going on** repeats the script with the answers there are: an agent that finished is not asked again and costs nothing. From the first
 call that differs on, because you changed the script or an agent answered something else, all agents work again; so does one that failed
 or was stopped. You can also ask for it in the conversation, after a restart of OnlyBash too: each run keeps its script and its answers with
@@ -110,7 +113,8 @@ A run also ends
   those that its agents start;
 - when you leave the conversation (`/exit` and `Ctrl+C` or `Ctrl+D` twice ask first): `/exit`, `/clear`, `/stop`, or a closed terminal, about a minute after it is gone. The conversation
   says so when you open it again. `/background` keeps the run going;
-- with the daemon. `onlybash -p` waits for its workflows, and stopping it (ctrl+c, TERM) stops them. One that is
+- with the daemon. When that is killed, the conversation says so, and the model hears with your next message how to go on
+  with the run. `onlybash -p` waits for its workflows, and stopping it (ctrl+c, TERM) stops them. One that is
   killed outright (KILL) leaves them to run to their end; the limits still hold.
 
 ## Limits

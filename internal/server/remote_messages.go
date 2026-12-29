@@ -237,7 +237,8 @@ func (h *remoteHub) claim(ctx context.Context, mirrorID, key string, current []*
 // host did not answer, or something between did.
 func unreachable(err error) bool {
 	var ae *client.APIError
-	return err != nil && (!errors.As(err, &ae) || ae.Status >= http.StatusInternalServerError || ae.Status == http.StatusTooManyRequests)
+	var big *client.TooLargeError
+	return err != nil && !errors.As(err, &big) && (!errors.As(err, &ae) || ae.Status >= http.StatusInternalServerError || ae.Status == http.StatusTooManyRequests)
 }
 
 // fetchMessages delivers what the remote session wrote during the turn t.
@@ -266,7 +267,7 @@ func (f *follower) fetchMessages(ctx context.Context, c *client.Client, m *core.
 		text, _ := ev.Data["message"].(string)
 		_, to, _ = splitAddress(to)
 		if !hears(m, to) {
-			slog.Warn("a session on another host wrote to a session that did not write to it; dropped", "session_id", m.ID, "to", to)
+			slog.Warn("a session on another host wrote to a session that did not write to it; dropped", "session_id", m.ID, "to", capText(to, 100))
 			after = max(after, ev.Seq)
 			continue
 		}

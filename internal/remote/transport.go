@@ -87,6 +87,7 @@ func (t *hostTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		resp.Body = streamBody{resp.Body, r.Context(), &t.doubt}
 	}
 	resp.Body = endBody{resp.Body, done}
+	watchStream(resp, cancel)
 	return resp, nil
 }
 

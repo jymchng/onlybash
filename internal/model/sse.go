@@ -8,13 +8,20 @@ import (
 	"bufio"
 	"bytes"
 	"io"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
+
+// maxStream bounds one whole answer of a provider: its text is kept until the
+// end. A variable for tests.
+var maxStream = 256 << 20
 
 // sseReader reads Server-Sent Events lines from a stream, reusing its buffer.
 type sseReader struct {
 	br   *bufio.Reader
 	buf  []byte
 	done bool
+	all  int // the bytes of the whole stream so far
 	// touch, when set, runs for every line read (the idle timer's reset).
 	touch func()
 }
@@ -74,6 +81,9 @@ func (s *sseReader) readLine(maxLine int) ([]byte, error) {
 			return nil, err
 		}
 		break
+	}
+	if s.all += len(s.buf); s.all > maxStream {
+		return nil, errs.Errorf("the answer is larger than %d MB; it was not read further", maxStream>>20)
 	}
 	line := bytes.TrimSuffix(s.buf, []byte("\n"))
 	line = bytes.TrimSuffix(line, []byte("\r"))

@@ -430,7 +430,7 @@ func (x *extensions) Skills(ctx context.Context, rawDir, session string, more ap
 			}
 		}
 	}
-	out := api.SkillList{Skills: found, Uses: x.skillUses()}
+	out := api.SkillList{Skills: found, Locked: config.PluginOnly(config.LockSkills), Uses: x.skillUses()}
 	if out.Skills == nil {
 		out.Skills = []skills.Skill{}
 	}

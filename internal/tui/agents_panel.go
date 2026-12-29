@@ -471,10 +471,10 @@ func (m *model) handleMouse(msg tea.MouseMsg) (*model, tea.Cmd) {
 		}
 		switch msg.Button {
 		case tea.MouseButtonWheelUp:
-			m.scrollBy(scrollLines)
+			m.scrollBy(m.wheelLines())
 			return m, nil
 		case tea.MouseButtonWheelDown:
-			m.scrollBy(-scrollLines)
+			m.scrollBy(-m.wheelLines())
 			return m, nil
 		}
 	}

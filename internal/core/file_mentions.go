@@ -56,3 +56,12 @@ func MentionLines(word string) (path string, first, last int, ok bool) {
 	last, _ = strconv.Atoi(to)
 	return word[:i], first, last, true
 }
+
+// MetaPromptHost ("true") says that the program which runs onlybash -p answers
+// permission prompts and the agent's questions, as a person at a terminal
+// does. It holds for that one turn and its subagents.
+const MetaPromptHost = "prompt_host"
+
+// MetaEndUnread ("true") says that nobody reads the turn's answer but the
+// client that started it, onlybash -p: when that has gone, the turn ends.
+const MetaEndUnread = "end_unread"
