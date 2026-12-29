@@ -191,6 +191,15 @@ func TestATaskWhoseTextsAreAwayCanBeChanged(t *testing.T) {
 
 // Readers, writers and saves that change the files at the same time.
 func TestTextsAreReadWhileTheFilesChange(t *testing.T) {
+	t.Run("as here", textsWhileTheFilesChange)
+	t.Run("as on Windows", func(t *testing.T) {
+		defer func(was bool) { staysOpen = was }(staysOpen)
+		staysOpen = false
+		textsWhileTheFilesChange(t)
+	})
+}
+
+func textsWhileTheFilesChange(t *testing.T) {
 	fewTexts(t)
 	ctx := context.Background()
 	m := openTexts(t, t.TempDir())
@@ -247,13 +256,18 @@ func TestTextsAreReadWhileTheFilesChange(t *testing.T) {
 	}
 	close(stop)
 	wg.Wait()
+	m.texts.openMu.Lock()
+	defer m.texts.openMu.Unlock()
+	if m.texts.users != 0 || !staysOpen && m.texts.open != [2]*os.File{} {
+		t.Errorf("%d still read, open: %v", m.texts.users, m.texts.open)
+	}
 }
 
 // Somebody removes the state file under a daemon that runs: the next save puts
 // all of it back.
 func TestTheTextsOutliveARemovedStateFile(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("an open file cannot be removed there")
+		t.Skip("the files do not stay open there (staysOpen)")
 	}
 	fewTexts(t)
 	ctx := context.Background()

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"runtime"
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -62,6 +63,7 @@ type taskTexts struct {
 	names [2]string
 
 	openMu sync.Mutex
+	users  int                 // of the open files; guarded by openMu
 	away   map[string]awayTask // by id; guarded by Memory.mu
 
 	keptMu sync.Mutex
@@ -82,8 +84,26 @@ func which(journal bool) int {
 	return 0
 }
 
-// file is opened once: what a person removes can still be read, and the next
-// whole save writes it again.
+// staysOpen: the files stay open, so that what a person removes can still be read,
+// and the next whole save writes it again. On Windows nobody could replace or
+// remove a file that is open, so there it is open only while something is read.
+var staysOpen = runtime.GOOS != "windows"
+
+// use keeps the files open for several reads, until its result is called.
+func (x *taskTexts) use() func() {
+	x.openMu.Lock()
+	defer x.openMu.Unlock()
+	x.users++
+	return func() {
+		x.openMu.Lock()
+		defer x.openMu.Unlock()
+		if x.users--; x.users == 0 && !staysOpen {
+			x.shutLocked()
+		}
+	}
+}
+
+// file is for between use and the end of it.
 func (x *taskTexts) file(journal bool) (*os.File, error) {
 	x.openMu.Lock()
 	defer x.openMu.Unlock()
@@ -102,6 +122,10 @@ func (x *taskTexts) file(journal bool) (*os.File, error) {
 func (x *taskTexts) shut() {
 	x.openMu.Lock()
 	defer x.openMu.Unlock()
+	x.shutLocked()
+}
+
+func (x *taskTexts) shutLocked() {
 	for i, f := range x.open {
 		if f != nil {
 			_ = f.Close()
@@ -114,6 +138,7 @@ var errTextGone = errors.New("the state file does not have it any more")
 
 // raw reads the record of a task that is away. Hold files, or Memory.save.
 func (x *taskTexts) raw(a awayTask) (json.RawMessage, taskText, error) {
+	defer x.use()()
 	f, err := x.file(a.place.journal)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -220,6 +245,7 @@ func (m *Memory) tasksWithText(tasks []*core.Task) ([]*core.Task, error) {
 		away[i] = m.texts.away[t.ID]
 	}
 	m.mu.RUnlock()
+	defer m.texts.use()()
 	for i, t := range tasks {
 		c, err := m.taskWithText(t, away[i])
 		if err != nil {
@@ -241,7 +267,9 @@ type savedTask struct {
 func (m *Memory) placesAre(wrote []savedTask) {
 	x := &m.texts
 	x.names = [2]string{m.path, journalPath(m.path)}
-	_, _ = x.file(false) // now, while nobody can have removed it
+	if staysOpen {
+		_, _ = x.file(false) // now, while nobody can have removed it
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, s := range wrote {

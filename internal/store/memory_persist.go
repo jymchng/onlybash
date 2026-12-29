@@ -503,6 +503,7 @@ func (m *Memory) Save() error {
 
 // saveState writes the state file if it changed. Hold save.
 func (m *Memory) saveState() error {
+	defer m.texts.use()()
 	m.mu.RLock()
 	print, deletes := m.fingerprintLocked(), m.deletes
 	if print == m.saved {
