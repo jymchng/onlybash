@@ -617,7 +617,7 @@ func RenderTool(o *Options, name, preview string) string {
 		call += "(" + preview + ")"
 	}
 	if o.ScreenReader != "" {
-		return "tool: " + call + "\n"
+		return i18n.T("tool: ") + call + "\n"
 	}
 	if o.Plain {
 		return "● " + call + "\n"

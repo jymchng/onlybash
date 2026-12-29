@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -17,7 +18,7 @@ import (
 func (m *model) openLastPlan() tea.Cmd {
 	plan := strings.TrimSpace(m.lastPlan)
 	if plan == "" {
-		m.sessionReply("/plan open", "No plan written yet.", false)
+		m.sessionReply("/plan open", i18n.T("No plan written yet."), false)
 		return nil
 	}
 	if v := m.side.plan; v == nil || v.text != plan {
@@ -58,7 +59,7 @@ func (m *model) askAboutPlan() bool {
 	case m.viewKey != "" || m.question != nil:
 		return false
 	case m.running || m.compacting || m.shellRunning:
-		m.say("The plan can go on once this turn has ended")
+		m.say(i18n.T("The plan can go on once this turn has ended"))
 		return true
 	}
 	options, modes := m.goOnModes()

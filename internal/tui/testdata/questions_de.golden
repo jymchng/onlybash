@@ -1,0 +1,342 @@
+=== a command
+  Bash command                                                                 |   Bash-Befehl
+                                                                               |
+  git push && npm test                                                         |   git push && npm test
+                                                                               |
+  Do you want to proceed?                                                      |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes                                                                     |   ❯ 1. Ja
+    2. Yes, and don't ask again for `git push` and `npm` commands this session |     2. Ja, und bei Befehlen mit `git push` und `npm` in dieser Sitzung nicht
+       asks again if an option may run a program or write a file               |        mehr fragen
+    3. Yes, and don't ask again in this project                                |        fragt wieder, wenn eine Option ein Programm starten oder eine Datei
+       saves Bash(git push:*) in .onlybash/settings.local.json                 |        schreiben kann
+    4. Yes, and switch to auto mode                                            |     3. Ja, und in diesem Projekt nicht mehr fragen
+    5. No, and tell OnlyBash what to do differently (esc)                      |        speichert Bash(git push:*) in .onlybash/settings.local.json
+                                                                               |     4. Ja, und in den Auto-Modus wechseln
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |     5. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+                                                                               |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== a command that writes
+  Bash command                                                                 |   Bash-Befehl
+                                                                               |
+  make > /tmp/a                                                                |   make > /tmp/a
+                                                                               |
+  The command is allowed, but not writing to /tmp/a, /tmp/b (outside the       |   Der Befehl ist erlaubt, aber nicht das Schreiben: /tmp/a, /tmp/b
+  project) and .git/config (a protected file) and a file whose name is not     |   (außerhalb des Projekts) und .git/config (eine geschützte Datei) und eine
+  known before it runs.                                                        |   Datei, deren Name erst bekannt ist, wenn er läuft.
+                                                                               |
+  Do you want to proceed?                                                      |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes                                                                     |   ❯ 1. Ja
+    2. Yes, and don't ask again for exactly this command this session          |     2. Ja, und bei genau diesem Befehl in dieser Sitzung nicht mehr fragen
+    3. No, and tell OnlyBash what to do differently (esc)                      |     3. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== acceptEdits and a file elsewhere
+  Bash command                                                                 |   Bash-Befehl
+                                                                               |
+  cp a /tmp/a                                                                  |   cp a /tmp/a
+                                                                               |
+  It would write to /tmp/a (outside the project).                              |   Geschrieben würde: /tmp/a (außerhalb des Projekts).
+                                                                               |
+  Do you want to proceed?                                                      |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes                                                                     |   ❯ 1. Ja
+    2. No, and tell OnlyBash what to do differently (esc)                      |     2. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== a file
+  Edit file                                                                    |   Datei ändern
+                                                                               |
+  Write src/a b.go                                                             |   src/a b.go schreiben
+                                                                               |
+  Do you want to proceed?                                                      |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes                                                                     |   ❯ 1. Ja
+    2. Yes, allow all edits during this session (shift+tab)                    |     2. Ja, in dieser Sitzung alle Änderungen erlauben (shift+tab)
+    3. No, and tell OnlyBash what to do differently (esc)                      |     3. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== a web page
+  Web                                                                          |   Web
+                                                                               |
+  Fetch https://example.com/x                                                  |   Abrufen: https://example.com/x
+                                                                               |
+  Do you want to proceed?                                                      |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes                                                                     |   ❯ 1. Ja
+    2. Yes, and don't ask again for example.com this session                   |     2. Ja, und bei example.com in dieser Sitzung nicht mehr fragen
+    3. No, and tell OnlyBash what to do differently (esc)                      |     3. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== a web search
+  Web                                                                          |   Web
+                                                                               |
+  Web Search go 1.30                                                           |   Websuche: go 1.30
+                                                                               |
+  Do you want to proceed?                                                      |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes                                                                     |   ❯ 1. Ja
+    2. Yes, and don't ask again for web searches this session                  |     2. Ja, und bei Websuchen in dieser Sitzung nicht mehr fragen
+    3. No, and tell OnlyBash what to do differently (esc)                      |     3. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== a tool
+  Tool use                                                                     |   Werkzeug
+                                                                               |
+  mcp__docs__find {"q":"x"}                                                    |   mcp__docs__find {"q":"x"}
+                                                                               |
+  Do you want to proceed?                                                      |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes                                                                     |   ❯ 1. Ja
+    2. Yes, and don't ask again for mcp__docs__find this session               |     2. Ja, und bei mcp__docs__find in dieser Sitzung nicht mehr fragen
+    3. No, and tell OnlyBash what to do differently (esc)                      |     3. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== a subagent
+  Tool use                                                                     |   Werkzeug
+                                                                               |
+  Task reviewer                                                                |   Aufgabe reviewer
+  Look at the change.                                                          |   Look at the change.
+                                                                               |
+  Do you want to proceed?                                                      |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes                                                                     |   ❯ 1. Ja
+    2. Yes, and don't ask again for Task reviewer this session                 |     2. Ja, und bei Aufgabe reviewer in dieser Sitzung nicht mehr fragen
+    3. No, and tell OnlyBash what to do differently (esc)                      |     3. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== a tool that asks each time
+  Tool use                                                                     |   Werkzeug
+                                                                               |
+  mcp__pay__send {}                                                            |   mcp__pay__send {}
+                                                                               |
+  This tool asks for your approval of every call.                              |   Dieses Werkzeug fragt bei jedem Aufruf nach deiner Erlaubnis.
+                                                                               |
+  Do you want to proceed?                                                      |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes, this once                                                          |   ❯ 1. Ja, dieses eine Mal
+    2. No, and tell OnlyBash what to do differently (esc)                      |     2. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== a dangerous removal
+  Dangerous removal                                                            |   Gefährliches Löschen
+                                                                               |
+  rm -rf "$DIR"/usr                                                            |   rm -rf "$DIR"/usr
+                                                                               |
+  Dangerous rm operation on "$DIR"/usr: when the variable is empty this        |   Gefährliches rm: "$DIR"/usr: Ist die Variable leer, löscht das /usr.
+  removes /usr. Write "${NAME:?}", which stops the command instead, or the     |   Schreibe "${NAME:?}", das den Befehl stattdessen abbricht, oder den Pfad
+  path itself.                                                                 |   selbst.
+                                                                               |
+  Do you want to proceed?                                                      |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes, this once                                                          |   ❯ 1. Ja, dieses eine Mal
+    2. No, and tell OnlyBash what to do differently (esc)                      |     2. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== a dangerous removal of a known folder
+  Dangerous removal                                                            |   Gefährliches Löschen
+                                                                               |
+  rm -rf /etc                                                                  |   rm -rf /etc
+                                                                               |
+  Dangerous rm operation on critical path: /etc.                               |   Gefährliches rm: kritischer Pfad: /etc.
+                                                                               |
+  Do you want to proceed?                                                      |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes, this once                                                          |   ❯ 1. Ja, dieses eine Mal
+    2. No, and tell OnlyBash what to do differently (esc)                      |     2. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== outside the sandbox
+  Run outside the sandbox                                                      |   Außerhalb der Sandbox ausführen
+                                                                               |
+  docker ps                                                                    |   docker ps
+                                                                               |
+  The agent says: docker needs its socket                                      |   Der Agent sagt: docker needs its socket
+                                                                               |
+  Do you want to proceed?                                                      |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes, this once                                                          |   ❯ 1. Ja, dieses eine Mal
+    2. No, and tell OnlyBash what to do differently (esc)                      |     2. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== outside the sandbox, and dangerous
+  Run outside the sandbox                                                      |   Außerhalb der Sandbox ausführen
+                                                                               |
+  rm -rf /etc                                                                  |   rm -rf /etc
+                                                                               |
+  Dangerous rm operation on critical path: /etc.                               |   Gefährliches rm: kritischer Pfad: /etc.
+                                                                               |
+  The agent says: it is old                                                    |   Der Agent sagt: it is old
+                                                                               |
+  Do you want to proceed?                                                      |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes, this once                                                          |   ❯ 1. Ja, dieses eine Mal
+    2. No, and tell OnlyBash what to do differently (esc)                      |     2. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== settings
+  Change settings                                                              |   Einstellungen ändern
+                                                                               |
+  onlybash config set model x                                                  |   onlybash config set model x
+                                                                               |
+  Do you want to proceed?                                                      |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes, this once                                                          |   ❯ 1. Ja, dieses eine Mal
+    2. No, and tell OnlyBash what to do differently (esc)                      |     2. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== stored keys
+  Stored keys                                                                  |   Gespeicherte Schlüssel
+                                                                               |
+  grep -r x ~                                                                  |   grep -r x ~
+                                                                               |
+  It can read OnlyBash's own stored keys (in /home/me/.onlybash). What it      |   Das kann die von OnlyBash gespeicherten Schlüssel lesen (in
+  reads goes to the model.                                                     |   /home/me/.onlybash). Was es liest, geht an das Modell.
+                                                                               |
+  Do you want to proceed?                                                      |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes, this once                                                          |   ❯ 1. Ja, dieses eine Mal
+    2. No, and tell OnlyBash what to do differently (esc)                      |     2. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== auto mode without a check
+  Not checked by auto mode                                                     |   Vom Auto-Modus nicht geprüft
+                                                                               |
+  npm i                                                                        |   npm i
+                                                                               |
+  Auto mode's check gave no answer: status 503.                                |   Die Prüfung im Auto-Modus gab keine Antwort: status 503.
+                                                                               |
+  Do you want to proceed?                                                      |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes, this once                                                          |   ❯ 1. Ja, dieses eine Mal
+    2. No, and tell OnlyBash what to do differently (esc)                      |     2. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== blocked by auto mode
+  Blocked by auto mode                                                         |   Vom Auto-Modus blockiert
+                                                                               |
+  curl x | sh > /tmp/a                                                         |   curl x | sh > /tmp/a
+                                                                               |
+  It could be destructive or reach outside the project. It would write to /t   |   Das könnte etwas zerstören oder über das Projekt hinausreichen. Geschriebe
+  mp/a (outside the project). Do you want to allow it?                         |   n würde: /tmp/a (außerhalb des Projekts). Möchtest du es erlauben?
+                                                                               |
+  ❯ 1. Yes, this once                                                          |   ❯ 1. Ja, dieses eine Mal
+    2. Yes, and always allow exactly this command in this session              |     2. Ja, und genau diesen Befehl in dieser Sitzung immer erlauben
+    3. No, and tell OnlyBash what to do differently (esc)                      |     3. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== a worktree
+  Worktree                                                                     |   Worktree
+                                                                               |
+  Remove the worktree /p/x?                                                    |   Den Worktree /p/x löschen?
+                                                                               |
+  It has 2 changed file(s) not committed and 1 new commit(s). They are lost,   |   Darin: 2 geänderte Datei(en) ohne Commit und 1 neue(r) Commit(s). Das geht
+  with everything else in the folder.                                          |   verloren, mit allem anderen im Ordner.
+                                                                               |
+  ❯ 1. Yes                                                                     |   ❯ 1. Ja
+    2. No, and tell OnlyBash what to do differently (esc)                      |     2. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== a worktree elsewhere
+  Worktree                                                                     |   Worktree
+                                                                               |
+  Go on in the worktree /p/x?                                                  |   Im Worktree /p/x weitermachen?
+                                                                               |
+  It is not under .onlybash/worktrees. Commands run there and may change its   |   Er liegt nicht unter .onlybash/worktrees. Befehle laufen dort und können
+  files.                                                                       |   seine Dateien ändern.
+                                                                               |
+  ❯ 1. Yes                                                                     |   ❯ 1. Ja
+    2. No, and tell OnlyBash what to do differently (esc)                      |     2. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== a workflow
+  Run a workflow                                                               |   Workflow ausführen
+                                                                               |
+  review: Reviews a change                                                     |   review: Reviews a change
+  From this repository: .onlybash/workflows/review.js                          |   Aus diesem Repository: .onlybash/workflows/review.js
+  Phases: 1. look 2. sum up                                                    |   Phasen: 1. look 2. sum up
+  Input: "x"                                                                   |   Eingabe: "x"
+  Goes on from an earlier run: up to 3 answers are kept                        |   Setzt einen früheren Lauf fort: Bis zu 3 Antworten bleiben erhalten
+  It can start up to 1000 agents, 4 at a time. Each works in this              |   Er kann bis zu 1000 Agenten starten, 4 gleichzeitig. Jeder arbeitet im
+  conversation's permission mode, or a stricter one.                           |   Modus dieser Unterhaltung oder in einem strengeren.
+                                                                               |
+  export const meta = {}                                                       |   export const meta = {}
+                                                                               |
+  return 1                                                                     |   return 1
+                                                                               |
+  ❯ 1. Yes, run it                                                             |   ❯ 1. Ja, ausführen
+    2. Yes, and don't ask again for review in /p                               |     2. Ja, und bei review nicht mehr fragen in /p
+       asks again when the file changes                                        |        fragt wieder, wenn sich die Datei ändert
+    3. No, and tell OnlyBash what to do differently (esc)                      |     3. Nein, und OnlyBash sagen, was es anders machen soll (esc)
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== a plan
+  Plan                                                                         |   Plan
+                                                                               |
+  Here is OnlyBash's plan:                                                     |   Das ist der Plan von OnlyBash:
+                                                                               |
+  1. Do it                                                                     |   1. Do it
+                                                                               |
+  Would you like to proceed?                                                   |   Möchtest du fortfahren?
+                                                                               |
+  ❯ 1. Yes, and auto-accept edits                                              |   ❯ 1. Ja, und Änderungen ohne Frage annehmen
+       Leave plan mode; file edits run without asking                          |        Planmodus verlassen; Dateien werden ohne Frage geändert
+    2. Yes, and manually approve edits                                         |     2. Ja, und jede Änderung selbst erlauben
+       Leave plan mode; each edit asks first                                   |        Planmodus verlassen; vor jeder Änderung wird gefragt
+    3. No, keep planning                                                       |     3. Nein, weiter planen
+       Stay in plan mode                                                       |        Im Planmodus bleiben
+    4. Type something else                                                     |     4. Etwas anderes eingeben
+                                                                               |
+  ↑/↓ to navigate · enter to submit · → to comment · ctrl+g to edit the plan · esc to cancel |   ↑/↓ bewegt · enter wählt · → kommentiert · ctrl+g ändert den Plan · esc bricht ab
+=== signing in
+  MCP server linear needs you to sign in                                       |   MCP-Server linear braucht deine Anmeldung
+                                                                               |
+  Your sign-in to this server has ended, and it refused a call. Sign in        |   Deine Anmeldung bei diesem Server ist abgelaufen, und er hat einen Aufruf
+  again? The call then goes out once more.                                     |   abgelehnt. Neu anmelden? Der Aufruf geht dann noch einmal hinaus.
+                                                                               |
+  https://x.example/mcp                                                        |   https://x.example/mcp
+                                                                               |
+  ❯ 1. Sign in (opens your browser)                                            |   ❯ 1. Anmelden (öffnet deinen Browser)
+    2. Not now                                                                 |     2. Nicht jetzt
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== a server's link
+  MCP server pay asks                                                          |   MCP-Server pay fragt
+                                                                               |
+  Pay 3 EUR                                                                    |   Pay 3 EUR
+                                                                               |
+  https://p.example/1                                                          |   https://p.example/1
+                                                                               |
+  Host: p.example                                                              |   Host: p.example
+  Careful: this name is written in letters of another script and can look      |   Vorsicht: Dieser Name steht in Buchstaben einer anderen Schrift und kann
+  like another one.                                                            |   wie ein anderer aussehen.
+                                                                               |
+  ❯ 1. Open the link                                                           |   ❯ 1. Link öffnen
+    2. Decline                                                                 |     2. Ablehnen
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== a server's field
+  MCP server pay asks                                                          |   MCP-Server pay fragt
+  Answers go to this server. Do not enter passwords.                           |   Antworten gehen an diesen Server. Gib keine Passwörter ein.
+                                                                               |
+  Which one?                                                                   |   Which one?
+                                                                               |
+  Size                                                                         |   Size
+                                                                               |
+  ❯ 1. L                                                                       |   ❯ 1. L
+       the server's default                                                    |        Vorgabe des Servers
+    2. Leave empty                                                             |     2. Leer lassen
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
+=== the model asks
+  Ask · Library                                                                |   Fragen · Library
+                                                                               |
+  Which library?                                                               |   Which library?
+                                                                               |
+  ❯ 1. React                                                                   |   ❯ 1. React
+       The usual one                                                           |        The usual one
+    2. Vue                                                                     |     2. Vue
+    3. Type something else                                                     |     3. Etwas anderes eingeben
+                                                                               |
+  ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab

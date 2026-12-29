@@ -752,11 +752,12 @@ func (s *questionSheet) scriptWindow(st *styles, text []string, room int) []stri
 	s.page = room - 1
 	s.scroll = max(0, min(s.scroll, len(text)-room))
 	to := s.scroll + room
-	note := fmt.Sprintf("Lines %d to %d of %d · ", s.scroll+1, to, len(text))
+	say := s.tongue()
+	note := say.sayf(i18n.Mark("Lines %d to %d of %d · "), s.scroll+1, to, len(text))
 	if to < len(text) {
-		note = "  " + st.yellow.Render(note+"pgdown to read on")
+		note = "  " + st.yellow.Render(note+say.say(i18n.Mark("pgdown to read on")))
 	} else {
-		note = "  " + st.dim.Render(note+"the end · pgup to go back")
+		note = "  " + st.dim.Render(note+say.say(i18n.Mark("the end · pgup to go back")))
 	}
 	return append(slices.Clone(text[s.scroll:to]), note)
 }
