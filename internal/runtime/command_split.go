@@ -1,6 +1,10 @@
 package runtime
 
-import "strings"
+import (
+	"strings"
+
+	hostshell "github.com/jymchng/onlybash/internal/shell"
+)
 
 // blanks are what a shell skips between words; a no-break space is not.
 const blanks = " \t\n"
@@ -35,6 +39,9 @@ func hasSubstitution(s string) bool {
 }
 
 func splitQuoted(cmd string) (parts []commandPart, ok bool) {
+	if strings.ContainsAny(cmd, "'\"\\^%") && hostshell.IsCmd(hostshell.Path()) {
+		return nil, false // a ' or a \ quotes nothing for cmd.exe
+	}
 	var quote byte // 0, ' or "
 	start, subst := 0, false
 	end := func(i int) {

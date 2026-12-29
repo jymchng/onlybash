@@ -281,6 +281,9 @@ type Settings struct {
 	Verbose  *bool  `json:"verbose,omitempty"`
 	// AutoScrollEnabled false leaves the view where it is while output arrives.
 	AutoScrollEnabled *bool `json:"autoScrollEnabled,omitempty"`
+	// WheelScrollAccelerationEnabled has a wheel that is turned fast go
+	// further with each notch; nil is on, where the terminal does not do it.
+	WheelScrollAccelerationEnabled *bool `json:"wheelScrollAccelerationEnabled,omitempty"`
 	// MaxProseWidth is where the text of answers wraps in a wider window.
 	MaxProseWidth ProseWidth `json:"maxProseWidth,omitempty"`
 	// AskUserQuestionTimeout is how long the model's questions wait without a
@@ -1106,7 +1109,7 @@ func (s *Settings) merge(o *Settings) {
 		{&s.SpinnerTipsEnabled, &o.SpinnerTipsEnabled}, {&s.ShowTurnDuration, &o.ShowTurnDuration}, {&s.EmojiCompletionEnabled, &o.EmojiCompletionEnabled},
 		{&s.RespondToBashCommands, &o.RespondToBashCommands}, {&s.UseAutoModeDuringPlan, &o.UseAutoModeDuringPlan}, {&s.BashEditDiffEnabled, &o.BashEditDiffEnabled},
 		{&s.ShowClearContextOnPlanAccept, &o.ShowClearContextOnPlanAccept},
-		{&s.Verbose, &o.Verbose}, {&s.AutoScrollEnabled, &o.AutoScrollEnabled},
+		{&s.Verbose, &o.Verbose}, {&s.AutoScrollEnabled, &o.AutoScrollEnabled}, {&s.WheelScrollAccelerationEnabled, &o.WheelScrollAccelerationEnabled},
 		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.TerminalTitleFromRename, &o.TerminalTitleFromRename}, {&s.ShowNotificationPreviews, &o.ShowNotificationPreviews}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
 		{&s.PromptSuggestionEnabled, &o.PromptSuggestionEnabled}, {&s.AwaySummaryEnabled, &o.AwaySummaryEnabled},
 		{&s.AutoContinueAtUsageLimit, &o.AutoContinueAtUsageLimit}, {&s.EnableWorkflows, &o.EnableWorkflows}, {&s.AlwaysThinkingEnabled, &o.AlwaysThinkingEnabled}, {&s.ShowThinkingSummaries, &o.ShowThinkingSummaries},

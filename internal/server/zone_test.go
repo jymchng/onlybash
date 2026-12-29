@@ -1,9 +1,10 @@
+//go:build !windows
+
 package server
 
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
@@ -13,9 +14,6 @@ import (
 // Card #505: a daemon with a schedule runs for weeks. The computer goes to
 // another time zone, or its clock was wrong and is set back.
 func TestScheduleFollowsTheZoneAndTheClock(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the zone is read at the start there")
-	}
 	if tz, set := os.LookupEnv("TZ"); set {
 		_ = os.Unsetenv("TZ")
 		defer func() { _ = os.Setenv("TZ", tz) }()
@@ -36,6 +34,15 @@ func TestScheduleFollowsTheZoneAndTheClock(t *testing.T) {
 	defer func(was string) { zoneFile = was }(zoneFile)
 	zoneFile = filepath.Join(t.TempDir(), "localtime")
 	place(5)
+	t.Setenv("TZ", ":"+zoneFile) // the same file, as some systems name it
+	if _, off := time.Now().In(new(zone).now()).Zone(); off != 5*3600 {
+		t.Errorf("TZ names the file: %d s", off)
+	}
+	t.Setenv("TZ", "Asia/Tokyo")
+	if new(zone).now() != time.Local {
+		t.Error("TZ names a place: the zone is not that of the start")
+	}
+	_ = os.Unsetenv("TZ")
 	w := newWakeHarness(t, okProvider)
 	w.clock.set(time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)) // 05:00 there
 	w.srv.schedules.start()
