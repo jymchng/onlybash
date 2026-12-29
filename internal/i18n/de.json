@@ -165,6 +165,10 @@
   },
   "%d declined": "%d abgelehnt",
   "%d earlier": "%d frühere",
+  "%d earlier calls": {
+    "one": "",
+    "other": ""
+  },
   "%d expected rebuilds (compaction)": {
     "one": "%d erwarteter Neuaufbau (Zusammenfassen)",
     "other": "%d erwartete Neuaufbauten (Zusammenfassen)"
@@ -744,6 +748,7 @@
   "It is not there yet.": "Noch nicht da.",
   "It keeps its name. ": "Sie behält ihren Namen. ",
   "It was stopped; the script got null.": "Er wurde beendet; das Skript bekam null.",
+  "Its list": "",
   "Its turn ends. The conversation is kept.": "Ihre Runde endet. Die Unterhaltung bleibt.",
   "Keep it": "Behalten",
   "Kept for this project, in your OnlyBash folder": "Gemerkt für dieses Projekt, in deinem OnlyBash-Ordner",
@@ -1214,6 +1219,7 @@
   "Too long to show: only its start is here.": "Zu lang zum Zeigen: Hier ist nur der Anfang.",
   "Too much to show: the last files are missing.": "Zu viel zum Zeigen: Die letzten Dateien fehlen.",
   "Tool ": "Werkzeug ",
+  "Tool calls": "",
   "Tool calls refused in this conversation, newest first.": "In dieser Unterhaltung verweigerte Werkzeugaufrufe, neueste zuerst.",
   "Tool calls this session": "Werkzeugaufrufe dieser Sitzung",
   "Tools": "Werkzeuge",
@@ -1704,6 +1710,10 @@
   "{/} for previous/next prompt": "{/} vorige/nächste Eingabe",
   "… %d lines not shown": "… %d Zeilen fehlen hier",
   "… %d more (/goal-max goals)": "… noch %d (/goal-max goals)",
+  "… %d more lines": {
+    "one": "",
+    "other": ""
+  },
   "… %d more lines; the conversation has all of it": {
     "one": "… %d weitere Zeile; die Unterhaltung enthält alles",
     "other": "… %d weitere Zeilen; die Unterhaltung enthält alles"
@@ -1755,8 +1765,10 @@
   "↑/↓ to navigate · ←/→ to switch · enter to select · esc to close": "↑/↓ bewegt · ←/→ wechselt · enter wählt · esc schließt",
   "↑/↓ to scroll · esc to go back": "↑/↓ blättert · esc geht zurück",
   "↑/↓ to scroll · tab to ask about it · esc to go back": "↑/↓ blättert · tab fragt danach · esc geht zurück",
-  "↑/↓ to scroll · x to stop it · r to start it again · ← to go back · esc to close": "↑/↓ blättert · x beendet ihn · r startet ihn neu · ← geht zurück · esc schließt",
-  "↑/↓ to scroll · ← to go back · esc to close": "↑/↓ blättert · ← geht zurück · esc schließt",
+  "↑/↓ to scroll · enter to see all · x to stop it · r to start it again · ← to go back · esc to close": "",
+  "↑/↓ to scroll · enter to see all · ← to go back · esc to close": "",
+  "↑/↓ to scroll · enter to see less · x to stop it · r to start it again · ← to go back · esc to close": "",
+  "↑/↓ to scroll · enter to see less · ← to go back · esc to close": "",
   "↑/↓ to select": "↑/↓ wählt",
   "↑/↓ to select · ctrl+x ctrl+k to stop all agents": "↑/↓ wählt · ctrl+x ctrl+k hält alle Agenten an",
   "↑/↓ to select · enter for its agents": "↑/↓ bewegt · enter zeigt die Agenten",
