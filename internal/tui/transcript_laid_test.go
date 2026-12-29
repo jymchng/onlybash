@@ -4,8 +4,79 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
+
+// A long conversation is not drawn while a key or a new size waits.
+func TestLongTranscriptIsDrawnAside(t *testing.T) {
+	m := newModel(plainOpts())
+	m.width, m.height, m.sessionID = 100, 30, "s"
+	entries := make([]map[string]any, 1000)
+	for i := range entries {
+		entries[i] = map[string]any{"role": "assistant", "content": fmt.Sprintf("answer %d %s", i, strings.Repeat("with words ", 30))}
+	}
+	m.openTranscript()
+	lay := m.layEntries()
+	next, _ := m.Update(transcriptMsg{view: m.transcript, entries: entries, laid: lay(entries)})
+	m = next.(model)
+	drawn := func() *cachedEntry { return m.transcript.laid[500].steps[0].text }
+	was := drawn()
+	if _ = m.View(); drawn() != was {
+		t.Error("what was drawn aside is drawn again")
+	}
+	next, cmd := m.Update(tea.WindowSizeMsg{Width: 60, Height: 30})
+	m = next.(model)
+	if _ = m.View(); drawn() != was || !m.transcript.laying {
+		t.Fatal("a new size waits for all entries")
+	}
+	next, _ = m.Update(tea.WindowSizeMsg{Width: 50, Height: 30}) // and another before they are there
+	m = next.(model)
+	for range 2 {
+		msg := laidIn(t, cmd)
+		next, cmd = m.Update(msg)
+		m = next.(model)
+		_ = m.View()
+	}
+	if m.transcript.laying || m.transcript.width != m.flowCells()&^slideBit {
+		t.Error("the lines are not for the width of now")
+	}
+	anew := &transcriptView{width: m.transcript.width, entries: entries}
+	if anew.lay(&m); !slices.Equal(anew.lines, m.transcript.lines) {
+		t.Error("the lines are not those of a new view")
+	}
+}
+
+// laidIn runs the commands of cmd until one has drawn the entries.
+func laidIn(t *testing.T, cmd tea.Cmd) tea.Msg {
+	t.Helper()
+	found := make(chan tea.Msg, 1)
+	var run func(tea.Cmd)
+	run = func(c tea.Cmd) {
+		if c == nil {
+			return
+		}
+		switch msg := c().(type) {
+		case tea.BatchMsg:
+			for _, c := range msg {
+				go run(c)
+			}
+		case transcriptLaidMsg:
+			found <- msg
+		}
+	}
+	go run(cmd)
+	select {
+	case msg := <-found:
+		return msg
+	case <-time.After(time.Minute):
+		t.Fatal("nothing draws the entries")
+		return nil
+	}
+}
 
 // A conversation that is read again looks as if it were read for the first
 // time, and only what is new in it is drawn.

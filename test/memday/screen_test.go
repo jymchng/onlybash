@@ -284,6 +284,7 @@ func (c *client) measure(state string) {
 	c.tail = nil
 	c.mu.Unlock()
 	_, _ = c.tty.WriteString("\r")
+	time.Sleep(10 * time.Second) // an earlier answer may be on the screen
 	c.wait("end-of-stream", 60*time.Second)
 	c.mu.Lock()
 	n := c.sent - from

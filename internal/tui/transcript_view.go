@@ -39,11 +39,13 @@ type transcriptView struct {
 	width   int
 	errs    int
 	laid    []laidEntry // what lay drew of each entry
+	laying  bool        // they are drawn for another width, not on the way of keys
 }
 
 type transcriptMsg struct {
 	view    *transcriptView
 	entries []map[string]any
+	laid    []laidEntry
 	took    time.Duration
 	err     error
 }
@@ -68,6 +70,7 @@ func (m *model) loadTranscript() tea.Cmd {
 		return nil
 	}
 	t.loading = true
+	lay := m.layEntries()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
@@ -79,6 +82,7 @@ func (m *model) loadTranscript() tea.Cmd {
 			msg.entries = append(msg.entries, en)
 			return err
 		})
+		msg.laid = lay(msg.entries)
 		msg.took = time.Since(start)
 		return msg
 	}
@@ -94,7 +98,7 @@ func (m *model) applyTranscript(msg transcriptMsg) {
 		t.problem = m.errText(msg.err, "")
 		return
 	}
-	t.entries, t.loaded, t.lines, t.problem = msg.entries, true, nil, ""
+	t.entries, t.laid, t.loaded, t.lines, t.problem = msg.entries, msg.laid, true, nil, ""
 }
 
 // followTranscript reads the open view's conversation again while it goes on.
@@ -102,6 +106,9 @@ func (m *model) followTranscript(wasRunning bool) tea.Cmd {
 	t := m.transcript
 	if t == nil || t.loading {
 		return nil
+	}
+	if relay := m.relayTranscript(); relay != nil {
+		return relay
 	}
 	e := m.viewedEntry()
 	if wasRunning && !m.running || (m.running || e != nil && e.live()) && time.Now().After(t.next) {
@@ -119,10 +126,17 @@ func (m *model) transcriptLines() []string {
 	for id := range m.errTexts {
 		full.expandedErrs[id] = true
 	}
-	if !t.loaded {
+	if !t.loaded && t.loading { // for a moment: all of a long one would take longer
+		full = m.copied()
+		full.transcript = nil
+		return full.displayLines()
+	} else if !t.loaded {
 		return full.displayLines()
 	}
 	width := m.flowCells() &^ slideBit
+	if t.laying && t.lines != nil {
+		width = t.width
+	}
 	if t.lines == nil || t.width != width || t.errs != m.errNext {
 		t.width, t.errs = width, m.errNext
 		t.lay(full)
@@ -197,6 +211,7 @@ func (t *transcriptView) lay(m *model) {
 	before := t.laid
 	t.laid = make([]laidEntry, 0, len(t.entries))
 	for i, en := range t.entries {
+		laid = laidEntry{} // what stands between two entries is not kept
 		at, _ := time.Parse(time.RFC3339, str(en["timestamp"]))
 		if !at.IsZero() {
 			errorsBefore(at)
@@ -271,6 +286,7 @@ func (t *transcriptView) lay(m *model) {
 		}
 		t.laid = append(t.laid, laid)
 	}
+	laid = laidEntry{}
 	errorsBefore(time.Time{})
 	t.lines = trimTrailingBlank(t.lines)
 }

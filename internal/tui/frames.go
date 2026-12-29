@@ -58,12 +58,11 @@ func (f *frames) shorter(p []byte) []byte {
 	old := f.rows
 	rows := make([]string, len(lines), max(len(lines), len(old)))
 	painted := make([]bool, len(lines)) // with more behind it to erase
-	whole, lost := true, false          // lost: Bubble Tea erases the last line with those below it
+	whole, raw := true, lines[last]
 	for i, l := range lines {
 		l, returned := strings.CutSuffix(l, "\r")
 		l, erased := strings.CutSuffix(l, eraseRight)
 		if l == "" && !returned && !erased {
-			lost = below && i == last
 			if whole = false; i < len(old) {
 				rows[i] = old[i]
 			}
@@ -76,7 +75,15 @@ func (f *frames) shorter(p []byte) []byte {
 	}
 	known := f.known
 	f.rows, f.known = rows, known || whole
+	// Bubble Tea erases what is below with the cursor on the last line, which
+	// takes the line itself where it was skipped, and its last cell where it
+	// is full.
+	lost := below && !painted[last]
 	if !known {
+		if lost && raw != "" { // erase first
+			at := len(p) - len(end) - len(eraseBelow) - len(raw)
+			return []byte(string(p[:at]) + eraseBelow + raw + end)
+		}
 		return p
 	}
 	var b strings.Builder
@@ -191,7 +198,9 @@ func changeRow(b *strings.Builder, row int, was, now string, erase bool) {
 		return // it looks the same
 	}
 	if same == len(c.cells) && c.whole && c.style == "" { // the rest of the row goes
-		b.WriteString(goTo(row, same) + eraseRight)
+		if erase { // else it fills the row, and erasing would take its last cell
+			b.WriteString(goTo(row, same) + eraseRight)
+		}
 		return
 	}
 	if same == len(c.cells) {

@@ -115,8 +115,7 @@ func TestNoSuspendWithoutAShell(t *testing.T) {
 
 func TestOddTerminals(t *testing.T) {
 	w := newWalk(t)
-	names := []string{"世界 שלום 👩‍👧.txt", "a\u202eexe.txt"}
-	for _, n := range names {
+	for _, n := range []string{"世界-שלום-👩‍👧.md", "turned\u202egnp.md"} {
 		w.write(filepath.Join(w.project, n), "x\n")
 	}
 	for _, c := range []struct {
@@ -154,6 +153,20 @@ func TestOddTerminals(t *testing.T) {
 			p.wait("shell>")
 		})
 	}
+	t.Run("names", func(t *testing.T) {
+		p := w.shell(60, 30)
+		p.t = t
+		p.command(w.exe)
+		p.wait("auto mode on")
+		p.typed("@md")
+		p.wait("世界-שלום-", "turned")
+		p.waitStill()
+		t.Logf("\n%s", p.screen())
+		if strings.Contains(p.screen(), "\u202e") {
+			t.Error("a name can turn the text around")
+		}
+		p.drawnRight()
+	})
 	t.Run("many sizes", func(t *testing.T) {
 		p := w.shell(100, 30)
 		p.t = t

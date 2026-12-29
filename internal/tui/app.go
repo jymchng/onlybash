@@ -1483,6 +1483,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case earlierLoadedMsg:
 		return m, m.applyEarlier(msg)
 
+	case transcriptLaidMsg:
+		m.transcriptLaid(msg)
+		return m, nil
 	case transcriptMsg:
 		m.applyTranscript(msg)
 		return m, nil
