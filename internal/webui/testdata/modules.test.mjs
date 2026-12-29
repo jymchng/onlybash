@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { all, shape } from './dom.mjs';
 import { el } from '../dist/dom.js';
 import { markdown, settled } from '../dist/markdown.js';
@@ -157,4 +158,10 @@ test('a turn whose commands run open says so', async () => {
   const said = [], to = { known: 5, news: (text, state) => said.push([text, state]) };
   for (const at of [1, 9]) Talk.prototype.event.call(to, { type: 'settings.switches_off', at: new Date(at).toISOString(), data: { message: 'Commands run without the sandbox' } });
   assert.deepEqual(said, [['Commands run without the sandbox', 'warn']]);
+});
+
+test('no word is said twice', () => {
+  const all = [...readFileSync(new URL('../dist/words.js', import.meta.url), 'utf8').matchAll(/^  (\w+):/gm)].map((m) => m[1]);
+  assert.ok(all.length > 50);
+  assert.deepEqual(all.filter((w, i) => all.indexOf(w) !== i), []); // the last would win, in silence
 });

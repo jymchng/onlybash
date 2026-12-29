@@ -2968,6 +2968,8 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		}
 	case "model.effort_off":
 		m.history = append(m.history, m.noticeLine(EffortOff(ev.Data)))
+	case "model.learned":
+		m.history = append(m.history, m.noticeLine(Learned(ev.Data)))
 	case "skill.model":
 		if said, problem := SkillModel(ev.Data); problem {
 			m.history = append(m.history, m.noticeLine(said))
@@ -3834,7 +3836,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 			}
 		case "model.retry":
 			printLimit(os.Stderr, ev)
-		case "budget.unpriced", "budget.warning", "storage.failed", "permission.unsaved", "model.effort_off", "model.fallback":
+		case "budget.unpriced", "budget.warning", "storage.failed", "permission.unsaved", "model.effort_off", "model.learned", "model.fallback":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "skill.model":
 			if said, problem := SkillModel(ev.Data); problem {
