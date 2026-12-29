@@ -411,6 +411,9 @@ func (s *Server) IdleFor() time.Duration {
 	if s.turns.pending() > 0 || (s.shells != nil && (s.shells.Watched() > 0 || len(s.shells.RunningScripts()) > 0)) {
 		return 0
 	}
+	if s.workflows != nil && s.workflows.Waiting() > 0 {
+		return 0
+	}
 	if s.HasSchedules() {
 		return 0 // a timer in a daemon that exits never fires
 	}

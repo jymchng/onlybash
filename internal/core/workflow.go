@@ -64,11 +64,16 @@ type WorkflowRun struct {
 	Workflow    string           `json:"workflow"`
 	SessionID   string           `json:"session_id"`
 	State       WorkflowRunState `json:"state"`
-	PauseReason string           `json:"pause_reason,omitempty"` // person|cancelled|gave_up|budget|error|daemon_stopped
-	Intent      string           `json:"intent"`
-	Phase       string           `json:"phase"`
-	PhaseIter   int              `json:"phase_iteration"`
-	Attempt     int              `json:"attempt"`
+	PauseReason string           `json:"pause_reason,omitempty"` // person|cancelled|gave_up|rate_limited|provider_away|provider_refused|error|daemon_stopped
+	// PauseDetail is what the provider said. ResumeAt is when a run that waits
+	// for it goes on by itself, Waits how often it did so in a row.
+	PauseDetail string     `json:"pause_detail,omitempty"`
+	ResumeAt    *time.Time `json:"resume_at,omitempty"`
+	Waits       int        `json:"waits,omitempty"`
+	Intent      string     `json:"intent"`
+	Phase       string     `json:"phase"`
+	PhaseIter   int        `json:"phase_iteration"`
+	Attempt     int        `json:"attempt"`
 	// PhaseTaskID is the phase task running now, if any.
 	PhaseTaskID string `json:"phase_task_id,omitempty"`
 	// PhaseTaskIter is the phase iteration PhaseTaskID was submitted for:
@@ -106,6 +111,10 @@ func (r *WorkflowRun) Clone() *WorkflowRun {
 		}
 	}
 	c.Context = append(json.RawMessage(nil), r.Context...)
+	if r.ResumeAt != nil {
+		t := *r.ResumeAt
+		c.ResumeAt = &t
+	}
 	if r.FinishedAt != nil {
 		t := *r.FinishedAt
 		c.FinishedAt = &t
@@ -144,4 +153,13 @@ func NarrowPermissionMode(m, ceiling PermissionMode) PermissionMode {
 		return ceiling
 	}
 	return m
+}
+
+// ClockTime is t for a line on the screen: the time, with the day when it is
+// more than half a day away.
+func ClockTime(t, now time.Time) string {
+	if t.Sub(now).Abs() > 12*time.Hour {
+		return t.Local().Format("Mon Jan 2 15:04")
+	}
+	return t.Local().Format("15:04")
 }

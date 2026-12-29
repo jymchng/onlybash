@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -1593,6 +1594,9 @@ func (e *Executor) CheckGoal(ctx context.Context, sessionID, goal string) (*runt
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
 	res, err := runtime.CheckGoal(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, goal)
+	if model.Passes(model.Failure(err)) {
+		return nil, api.NewError(http.StatusBadGateway, core.CodeProviderAway, err.Error())
+	}
 	if err != nil {
 		return nil, err
 	}
