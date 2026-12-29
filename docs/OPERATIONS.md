@@ -314,6 +314,10 @@ the conversations there ever were. The file is written whole again when the
 journal is as long as the file, when a conversation is deleted, and when the
 daemon stops; then the journal is gone. Copy both files, or stop the daemon first.
 
+- From that size on the prompts and answers of finished turns are only in these two files.
+  The daemon reads them there when somebody opens the conversation, and keeps up to 16 MB of
+  those used last in memory. A file that somebody deletes while the daemon runs is written
+  again, with all of it, at the next whole save.
 - `state.json` begins with `"version":2` while there may be a journal, and with
   `"version":1` when it holds everything, as after a stop. A version of OnlyBash
   that knows no journal does not start with a file marked 2: from v0.8.165 on it

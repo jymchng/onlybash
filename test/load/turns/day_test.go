@@ -88,6 +88,9 @@ func TestDay(t *testing.T) {
 	up, most := time.Since(began), d.highWater()
 	now := d.stats(true)
 	fmt.Printf("| started again after %.1f s | | | | %.1f MB | %d MB | %d MB | %d | %d | |\n", up.Seconds(), float64(now.HeapLive)/(1<<20), d.memory()>>20, most>>20, now.Goroutines, d.files())
+	if *flagDayMost > 0 && most>>20 > *flagDayMost {
+		t.Errorf("the daemon that read all of it had %d MB, more than %d", most>>20, *flagDayMost)
+	}
 	if *flagProfiles != "" {
 		d.profile("start-heap", "heap?gc=1")
 	}
