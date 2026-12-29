@@ -53,7 +53,7 @@ func (m *model) exportCommand(args string) tea.Cmd {
 		return nil
 	}
 	if name == "" {
-		m.info = &infoSheet{tabs: []string{"Export"}, export: &exportView{
+		m.info = &infoSheet{tabs: []string{i18n.Mark("Export")}, export: &exportView{
 			command: command, all: all, name: "conversation-" + time.Now().Format("2006-01-02-150405") + ".txt",
 		}}
 		m.menuOpen, m.mentionOpen = false, false

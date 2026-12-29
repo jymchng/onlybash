@@ -6,7 +6,6 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -17,6 +16,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -144,7 +144,7 @@ func (m *model) toggleSide() (tea.Cmd, bool) {
 
 func (m *model) keepSide(how string) {
 	if err := keepDiffBase(diffPanelKept, how); err != nil {
-		m.say("Not kept for later conversations: " + err.Error())
+		m.say(i18n.T("Not kept for later conversations: ") + err.Error())
 	}
 }
 
@@ -223,7 +223,7 @@ func (m *model) sideRead(msg *diffReadMsg) tea.Cmd {
 	}
 	if msg.err == nil && len(msg.repos) == 0 {
 		s.d, s.shut = nil, true
-		m.sessionReply("/diff", notInGit, false)
+		m.sessionReply("/diff", i18n.Look(notInGit), false)
 		return m.fitWindow(s.window, m.height)
 	}
 	if s.tell {
@@ -468,18 +468,18 @@ func (m *model) drawSide(p *sidePage) {
 	dim, s, d := m.styles.dim, m.side, m.side.d
 	s.max, s.topMax = 0, 0
 	p.spread(m.diffTitle(d), "✕", sideClose, 0)
-	p.say(dim.Render("/diff to close · ctrl+x b to compare"))
+	p.say(dim.Render(i18n.T("/diff to close · ctrl+x b to compare")))
 	if len(d.repos) > 1 {
 		p.add(m.diffRepos(d), sideRepo, 0)
 	}
 	if d.focus == diffOnSource {
-		p.say(dim.Render("source · ↑/↓ and enter to choose"))
+		p.say(dim.Render(i18n.T("source · ↑/↓ and enter to choose")))
 		from, to := window(d.source, len(d.turns)+1, max(3, m.height/2))
 		for i := from; i < to; i++ {
 			p.add(m.turnRow(d, i), sideTurn, i)
 		}
 	} else if len(d.turns) > 0 {
-		p.add(dim.Render("source ")+d.turnName(d.turn)+dim.Render(" ▾"), sideSource, 0)
+		p.add(dim.Render(i18n.T("source "))+d.turnName(d.turn)+dim.Render(" ▾"), sideSource, 0)
 	}
 	if text := m.diffInstead(d); text != "" {
 		p.say("")
@@ -494,7 +494,7 @@ func (m *model) drawSide(p *sidePage) {
 	top := min(s.top, s.topMax)
 	counts := m.diffCounts(d)
 	if room < n {
-		counts += dim.Render(fmt.Sprintf("  %d-%d of %d · ctrl+↑/↓", top+1, top+room, n))
+		counts += dim.Render(i18n.F("  %d-%d of %d · ctrl+↑/↓", top+1, top+room, n))
 	}
 	p.say(counts)
 	for _, i := range s.list[top : top+room] {
@@ -509,7 +509,7 @@ func (m *model) drawSide(p *sidePage) {
 	}
 	p.say(dim.Render(strings.Repeat("─", p.width)))
 	if d.cut {
-		p.say(m.styles.yellow.Render(diffCutNote))
+		p.say(m.styles.yellow.Render(i18n.Look(diffCutNote)))
 	}
 	m.sideChanges(p)
 }

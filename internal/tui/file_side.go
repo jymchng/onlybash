@@ -15,6 +15,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -96,13 +97,13 @@ func (m *model) fileRead(msg fileReadMsg) {
 	v.loading, v.f, v.note = false, msg.f, ""
 	switch {
 	case errors.Is(msg.err, errNoText):
-		v.note = "This file holds no text."
+		v.note = i18n.T("This file holds no text.")
 	case msg.err != nil:
-		v.note = "Could not read it. " + m.errText(msg.err, "")
+		v.note = i18n.T("Could not read it. ") + m.errText(msg.err, "")
 	case len(msg.f.lines) == 0 && !msg.cut:
-		v.note = "The file is empty."
+		v.note = i18n.T("The file is empty.")
 	case msg.cut:
-		v.note = "Too long to show: only its start is here."
+		v.note = i18n.T("Too long to show: only its start is here.")
 	}
 }
 
@@ -264,21 +265,21 @@ func (m *model) drawFile(p *sidePage) {
 		title += ":" + strconv.Itoa(v.line)
 	}
 	p.spread(m.styles.bold.Render(shownText(title)), "✕", sideClose, 0)
-	keys := "↑/↓ pgup/pgdn to scroll · esc to close"
+	keys := i18n.T("↑/↓ pgup/pgdn to scroll · esc to close")
 	if !v.focus {
-		keys = "ctrl+↑/↓ to scroll · click it for ↑/↓ and esc"
+		keys = i18n.T("ctrl+↑/↓ to scroll · click it for ↑/↓ and esc")
 	}
 	p.say(dim.Render(keys))
 	switch {
 	case v.loading:
-		p.say(dim.Render("Reading…"))
+		p.say(dim.Render(i18n.T("Reading…")))
 		return
 	case v.note != "":
 		for l := range strings.SplitSeq(ansi.Wordwrap(v.note, p.width, ""), "\n") {
 			p.say(m.styles.yellow.Render(l))
 		}
 	case v.line > len(v.f.lines):
-		p.say(m.styles.yellow.Render("It has " + plural(len(v.f.lines), "line", "lines") + " now."))
+		p.say(m.styles.yellow.Render(i18n.N(len(v.f.lines), "It has %d line now.", "It has %d lines now.")))
 	}
 	if !v.placed {
 		v.placed = true

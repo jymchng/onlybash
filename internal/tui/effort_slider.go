@@ -12,9 +12,10 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
-const effortSliderHint = "←/→ to adjust · s to use this session only · enter to save · esc to cancel"
+var effortSliderHint = i18n.Mark("←/→ to adjust · s to use this session only · enter to save · esc to cancel")
 
 type effortSlider struct {
 	_             [0]func()
@@ -113,17 +114,18 @@ func (m *model) effortTab(width int) []string {
 	}
 	full := at
 	bar = st.dim.Render(strings.TrimSuffix(bar, "▲")) + st.cyan.Render("▲") + st.dim.Render(strings.Repeat("─", max(0, full-lipgloss.Width(bar))))
-	ends := st.dim.Render("Faster" + strings.Repeat(" ", max(1, full-len("FasterSmarter"))) + "Smarter")
-	state := st.dim.Render("off")
+	fast, smart := i18n.T("Faster"), i18n.T("Smarter")
+	ends := st.dim.Render(fast + strings.Repeat(" ", max(1, full-lipgloss.Width(fast+smart))) + smart)
+	state := st.dim.Render(i18n.T("off"))
 	if v.ultra {
-		state = st.green.Render("on")
+		state = st.green.Render(i18n.T("on"))
 	}
 	toggles := st.hit(hitTab, 0, false)
 	side, wide := toggles+"Ultracode  "+state, full
-	const toggle = "tab to toggle"
-	beside := v.withUltracode && full+6+len(toggle)+1 <= width
+	toggle := i18n.T("tab to toggle")
+	beside := v.withUltracode && full+6+lipgloss.Width(toggle)+1 <= width
 	if beside {
-		wide += 6 + len(toggle) + 1
+		wide += 6 + lipgloss.Width(toggle) + 1
 	}
 	pad := strings.Repeat(" ", max(0, (width-wide)/2))
 	out := []string{pad + ends, pad + bar, pad + names}

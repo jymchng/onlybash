@@ -13,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/changelog"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 	updater "github.com/jymchng/onlybash/internal/update"
 )
@@ -25,7 +26,7 @@ type changelogView struct {
 }
 
 func (m *model) openChangelog() {
-	m.info = &infoSheet{tabs: []string{"Changelog"}, log: &changelogView{all: changelog.Releases()}}
+	m.info = &infoSheet{tabs: []string{i18n.Mark("Changelog")}, log: &changelogView{all: changelog.Releases()}}
 	m.menuOpen, m.mentionOpen = false, false
 }
 
@@ -124,15 +125,15 @@ func (m *model) changelogTab(width int) []string {
 	}
 	search := v.query
 	if search == "" {
-		search = st.dim.Render("type to search")
+		search = st.dim.Render(i18n.T("type to search"))
 	}
 	out := []string{"⌕ " + search, ""}
 	rows := v.shown()
 	switch {
 	case len(v.all) == 0:
-		return []string{st.dim.Render("This build has no release notes. See github.com/" + updater.Repo + "/releases")}
+		return []string{st.dim.Render(i18n.F("This build has no release notes. See %s", "github.com/"+updater.Repo+"/releases"))}
 	case len(rows) == 0:
-		return append(out, st.dim.Render(fmt.Sprintf("No release mentions %q.", v.query)))
+		return append(out, st.dim.Render(i18n.F("No release mentions %q.", v.query)))
 	}
 	// The sheet shows max(5, height-10) lines: search, blank, "updated from"
 	// and "more" are four of them. A long row takes several.
@@ -166,13 +167,13 @@ func (m *model) changelogTab(width int) []string {
 		if !marked && !updater.Newer(rows[i].Version, m.opts.UpdatedFrom) {
 			marked = true
 			if i > 0 {
-				out = append(out, st.dim.Render("  ── You updated from "+m.opts.UpdatedFrom+" ──"))
+				out = append(out, st.dim.Render(i18n.F("  ── You updated from %s ──", m.opts.UpdatedFrom)))
 			}
 		}
 		out = append(out, line(i))
 	}
 	if n := len(rows) - end; n > 0 {
-		out = append(out, st.hit(hitMove, len(rows)-1, false)+st.dim.Render(fmt.Sprintf("  ↓ %d more", n)))
+		out = append(out, st.hit(hitMove, len(rows)-1, false)+st.dim.Render(i18n.F("  ↓ %d more", n)))
 	}
 	return out
 }
@@ -180,16 +181,16 @@ func (m *model) changelogTab(width int) []string {
 func (v *changelogView) hint() string {
 	switch {
 	case v.page != nil:
-		return "↑/↓ to scroll · esc to go back"
+		return i18n.T("↑/↓ to scroll · esc to go back")
 	case v.query != "":
-		return "↑/↓ to select · enter to read · esc to clear"
+		return i18n.T("↑/↓ to select · enter to read · esc to clear")
 	}
-	return "↑/↓ to select · enter to read · esc to close"
+	return i18n.T("↑/↓ to select · enter to read · esc to close")
 }
 
 // announcement is one of the setting companyAnnouncements.
 func announcement(st *styles, text string) string {
-	return "  " + st.yellow.Render("Announcement: ") + termtext.Printable(strings.ReplaceAll(strings.TrimSpace(text), "\n", " ")) + "\n\n"
+	return "  " + st.yellow.Render(i18n.T("Announcement: ")) + termtext.Printable(strings.ReplaceAll(strings.TrimSpace(text), "\n", " ")) + "\n\n"
 }
 
 // updateNotice is what the first start after an update says.
@@ -199,5 +200,5 @@ func updateNotice(st *styles, from, version string) string {
 	if what == "" {
 		return ""
 	}
-	return "  " + "Updated from " + from + ": " + what + "\n" + st.dim.Render("  /changelog for details") + "\n\n"
+	return "  " + i18n.F("Updated from %s: %s", from, what) + "\n" + st.dim.Render("  "+i18n.T("/changelog for details")) + "\n\n"
 }

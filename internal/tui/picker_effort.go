@@ -10,6 +10,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // pickerLevels are the levels to choose from for a model, none when it takes
@@ -71,9 +72,9 @@ func (m *model) pickerEffortLine(b *textBuilder) {
 	}
 	level := firstNonEmptyStr(m.pickerEffort(r.provider.Name, r.model), "auto")
 	if level == "max" {
-		level += ", this session only"
+		level += i18n.T(", this session only")
 	}
-	pickerLine(b, st.accent.Render("Effort: "+level)+st.dim.Render(" · ←/→ to adjust"))
+	pickerLine(b, st.accent.Render(i18n.T("Effort: ")+level)+st.dim.Render(i18n.T(" · ←/→ to adjust")))
 }
 
 // pickedEffort is the level chosen for a model that was just applied, or "".
@@ -95,7 +96,7 @@ func (m *model) pickerEffortAsk(provider, id, scope string) *switchAsk {
 	if text == "" {
 		return nil
 	}
-	return &switchAsk{title: "Change the effort to " + level + "?", text: text, keep: firstNonEmptyStr(m.opts.effortFor(id).level, "auto"),
+	return &switchAsk{title: i18n.F("Change the effort to %s?", level), text: text, keep: firstNonEmptyStr(m.opts.effortFor(id).level, "auto"),
 		yes: func(m *model) tea.Cmd { return m.setModel(provider, id, scope, "", false) },
 		no:  func(*model) tea.Cmd { return nil }} // back to the list
 }
@@ -107,16 +108,16 @@ func (m *model) takeEffort(level, scope string) string {
 		return ""
 	}
 	m.opts.Effort, m.opts.EffortPicked = level, true
-	said := " · effort " + level
+	said := i18n.F(" · effort %s", level)
 	if scope == modelScopeSession || level == "max" {
 		if scope != modelScopeSession {
-			said += " (this session only)"
+			said += i18n.T(" (this session only)")
 		}
 		return said
 	}
 	next, err := m.opts.SavedEffort.Save(m.currentModelName(), level)
 	if err != nil {
-		m.history = append(m.history, m.errorLine("Could not save the effort for new conversations: "+err.Error()))
+		m.history = append(m.history, m.errorLine(i18n.T("Could not save the effort for new conversations: ")+err.Error()))
 		return said
 	}
 	m.opts.SavedEffort = next
