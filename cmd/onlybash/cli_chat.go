@@ -459,7 +459,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		if cf.server != "" || given.safe {
 			return usageError(stderr, "%s: --plugin-url works with neither --server nor --safe-mode", command)
 		}
+		ctx, stop := signalContext()
 		more, ok := fetchPlugins(ctx, pluginURLs, printResult || cf.json, stdout, stderr)
+		stop()
 		if !ok {
 			return exitError
 		}
