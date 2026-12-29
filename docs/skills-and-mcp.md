@@ -30,7 +30,7 @@ See template.md for the format.
 
 | Field | |
 | --- | --- |
-| `name` | letters, digits, `-`, `_` and `.`; at most 64 |
+| `name` | letters and digits of any alphabet, `-`, `_` and `.`; at most 64 characters. A plugin's own name has `A-Z a-z 0-9` only |
 | `description`, `when_to_use` | what the model reads to decide, 1,536 characters together |
 | `argument-hint` | shown dim after `/release-notes ` when the name is complete |
 | `arguments` | names for `$version` and so on |
