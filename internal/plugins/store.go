@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"os"
@@ -225,25 +226,27 @@ type Staged struct {
 
 	rec     Record
 	tree    *Tree
-	changes []string
+	changes func(say func(string) string) []string
 	store   Store
 }
 
 // Text is what to show before asking.
-func (g *Staged) Text() []string {
+func (g *Staged) Text() []string { return g.text(asIs) }
+
+func (g *Staged) text(say func(string) string) []string {
 	head := g.ID
 	if g.Plugin.Version != "" {
 		head += " " + Clean(g.Plugin.Version)
 	}
-	out := []string{head, "From " + g.rec.Source.String()}
+	out := []string{head, fmt.Sprintf(say("From %s"), g.rec.Source.String())}
 	if g.rec.Commit != "" {
-		out = append(out, "Commit "+g.rec.Commit)
+		out = append(out, fmt.Sprintf(say("Commit %s"), g.rec.Commit))
 	}
-	out = append(out, "Content "+g.rec.Hash, "")
+	out = append(out, fmt.Sprintf(say("Content %s"), g.rec.Hash), "")
 	if g.Update && !g.Unchanged {
-		out = append(append(out, g.changes...), "", "The new version:")
+		out = append(append(out, g.changes(say)...), "", say("The new version:"))
 	}
-	return append(out, Review(g.Plugin, g.tree)...)
+	return append(out, review(g.Plugin, g.tree, say)...)
 }
 
 // Discard removes the staged copy.
@@ -406,13 +409,13 @@ func (s Store) stage(ctx context.Context, st *State, id string, src Source, entr
 	g.Unchanged = terr == nil && old.Hash == g.rec.Hash && sameJSON(old.Entry, entry) && (old.Helpers || !p.helpers) && (old.Languages || len(p.Languages) == 0)
 	more := ""
 	if len(p.Hooks) > 0 && old.HookVersion < hookKinds {
-		more = "runs more kinds of hooks than when you approved it"
+		more = "The plugin is the same, but OnlyBash runs more kinds of hooks than when you approved it. Read all of it:"
 	} else if len(p.Monitors)+len(p.Programs) > 0 && old.HookVersion < programsVersion {
-		more = "now uses its monitors and the programs in its bin/"
+		more = "The plugin is the same, but OnlyBash now uses its monitors and the programs in its bin/. Read all of it:"
 	}
 	if g.Unchanged && more != "" {
 		g.Unchanged = false
-		g.changes = []string{"The plugin is the same, but OnlyBash " + more + ". Read all of it:"}
+		g.changes = func(say func(string) string) []string { return []string{say(more)} }
 		return g, nil
 	}
 	if g.Unchanged {
@@ -420,11 +423,13 @@ func (s Store) stage(ctx context.Context, st *State, id string, src Source, entr
 	}
 	if terr == nil {
 		if oldP, err := load(oldTree, loadOptions{id: id, data: p.Data, entry: old.Entry, unseen: !old.Helpers, noLanguages: !old.Languages, noPrograms: old.HookVersion < programsVersion}); err == nil {
-			g.changes = Changes(oldP, p, oldTree, t)
+			g.changes = func(say func(string) string) []string { return changes(oldP, p, oldTree, t, say) }
 			return g, nil
 		}
 	}
-	g.changes = []string{"The installed copy was changed or damaged, so there is nothing to compare with. Read all of it:"}
+	g.changes = func(say func(string) string) []string {
+		return []string{say("The installed copy was changed or damaged, so there is nothing to compare with. Read all of it:")}
+	}
 	return g, nil
 }
 

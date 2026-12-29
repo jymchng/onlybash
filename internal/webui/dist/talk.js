@@ -23,6 +23,9 @@ const drafts = {
   set(id, text) { try { text ? sessionStorage.setItem('draft ' + id, text) : sessionStorage.removeItem('draft ' + id); } catch { /* it stays in the line */ } },
 };
 
+// draftFor puts a text into a conversation's line, before what is there.
+export const draftFor = (id, text) => drafts.set(id, [text, drafts.get(id)].filter(Boolean).join('\n'));
+
 export class Talk {
   constructor(main, store, id, { lost, say, title }) {
     Object.assign(this, { main, store, id, lost, say, tellTitle: title });

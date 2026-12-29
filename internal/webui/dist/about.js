@@ -54,7 +54,7 @@ export class About {
     if (this.gone) return;
     this.draw();
     const g = this.got;
-    this.body.replaceChildren(...[this.rename(), !g.cannot_send && this.model(), !g.cannot_send && this.effort(), this.cost()].filter(Boolean));
+    this.body.replaceChildren(...[this.rename(), !g.cannot_send && this.model(), !g.cannot_send && this.effort(), this.cost(), !g.cannot_send && el('p', {}, inPage('/c/' + encodeURIComponent(this.id) + '/back', { class: 'button' }, words.goBack))].filter(Boolean));
   }
 
   // part is a form with one field, its button and a line that says how it went.

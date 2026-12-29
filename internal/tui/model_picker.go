@@ -8,7 +8,6 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -381,17 +380,17 @@ func (m *model) applyPickerRow(rows []pickerRow, scope string) tea.Cmd {
 func (m *model) providerHint(p *client.ProviderModels) string {
 	switch {
 	case p.Local:
-		return fmt.Sprintf("%s is %s. Then reopen /model", p.Title, m.localState(p))
+		return i18n.F("%s is %s. Then reopen /model", p.Title, m.localState(p))
 	case p.Auth == "chatgpt-oauth":
-		return "Sign in first: onlybash auth login " + p.Name
+		return i18n.F("Sign in first: onlybash auth login %s", p.Name)
 	case cloudNeeds(p, false) != "":
 		return cloudNeeds(p, false)
 	case len(p.KeyEnv) > 0:
-		return fmt.Sprintf("%s needs a key: export %s, or run onlybash auth login %s", p.Title, p.KeyEnv[0], p.Name)
+		return i18n.F("%s needs a key: export %s, or run onlybash auth login %s", p.Title, p.KeyEnv[0], p.Name)
 	case p.Error != "":
 		return p.Error
 	}
-	return fmt.Sprintf("Configure %s in ~/.onlybash/settings.json (providers.%s)", p.Title, p.Name)
+	return i18n.F("Configure %s in ~/.onlybash/settings.json (providers.%s)", p.Title, p.Name)
 }
 
 // setModel switches the conversation on screen to provider/modelID.
@@ -484,19 +483,19 @@ func (m *model) renderModelPicker(width, height int) string {
 			curModel = p.currentModel
 		}
 	}
-	b.WriteString("  " + st.bold.Render("Select model") + "  " +
-		st.dim.Render(fitWidth("current: "+curProvider+" · "+curModel, max(10, width-16))) + "\n")
+	b.WriteString("  " + st.bold.Render(i18n.T("Select model")) + "  " +
+		st.dim.Render(fitWidth(i18n.F("current: %s", curProvider+" · "+curModel), max(10, width-16))) + "\n")
 	filter := p.filter
 	if filter == "" {
-		filter = st.dim.Render("type to filter providers and models")
+		filter = st.dim.Render(i18n.T("type to filter providers and models"))
 	}
 	pickerLine(&b, st.accent.Render("⌕ ")+filter)
 
 	switch {
 	case p.loading:
-		pickerLine(&b, st.dim.Render("Loading models from every provider…"))
+		pickerLine(&b, st.dim.Render(i18n.T("Loading models from every provider…")))
 	case p.err != nil:
-		b.WriteString(errorRows(st, "Could not load the models. "+m.errText(p.err, ""), width))
+		b.WriteString(errorRows(st, i18n.T("Could not load the models. ")+m.errText(p.err, ""), width))
 	default:
 		rows := m.pickerRows()
 		sel := m.selectableRows()
@@ -518,7 +517,7 @@ func (m *model) renderModelPicker(width, height int) string {
 		}
 		end := min(len(rows), start+maxRows)
 		if start > 0 {
-			pickerLine(&b, st.hit(hitMove, 0, false)+st.dim.Render(fmt.Sprintf("↑ %d more", start)))
+			pickerLine(&b, st.hit(hitMove, 0, false)+st.dim.Render(i18n.F("↑ %d more", start)))
 		}
 		at := -1 // of the rows that can be chosen
 		for _, r := range rows[:start] {
@@ -536,7 +535,7 @@ func (m *model) renderModelPicker(width, height int) string {
 				mark = st.green.Render(" ✔")
 			}
 			if slices.Contains(r.provider.NoTools, r.model) {
-				mark += st.dim.Render(" · takes no tools")
+				mark += st.dim.Render(i18n.T(" · takes no tools"))
 			}
 			label := fitWidth(r.model, width-8-textWidth(mark))
 			at++
@@ -550,10 +549,10 @@ func (m *model) renderModelPicker(width, height int) string {
 			}
 		}
 		if end < len(rows) {
-			pickerLine(&b, st.hit(hitMove, len(sel)-1, false)+st.dim.Render(fmt.Sprintf("↓ %d more", len(rows)-end)))
+			pickerLine(&b, st.hit(hitMove, len(sel)-1, false)+st.dim.Render(i18n.F("↓ %d more", len(rows)-end)))
 		}
 		if len(rows) == 0 {
-			pickerLine(&b, st.dim.Render("No provider or model matches"))
+			pickerLine(&b, st.dim.Render(i18n.T("No provider or model matches")))
 		}
 	}
 	if p.status != "" {
@@ -563,7 +562,7 @@ func (m *model) renderModelPicker(width, height int) string {
 		b.WriteString(errorRows(st, p.failed, width))
 	}
 	if p.loading || p.err != nil { // nothing to choose from
-		hint := "esc to close"
+		hint := i18n.T("esc to close")
 		if p.err != nil {
 			hint = i18n.Look(retryHint)
 		}
@@ -571,13 +570,13 @@ func (m *model) renderModelPicker(width, height int) string {
 		pickerLine(&b, st.dim.Render(hint))
 		return b.String()
 	}
-	scope := "default for new sessions"
+	scope := i18n.T("Scope: default for new sessions")
 	if p.sessionOnly {
-		scope = "this session only"
+		scope = i18n.T("Scope: this session only")
 	}
 	m.pickerEffortLine(&b)
-	pickerLine(&b, st.accent.Render("Scope: "+scope)+st.dim.Render(" · tab to change"))
-	pickerLine(&b, st.dim.Render("↑/↓ to select · enter to apply · ctrl+s this session only · type to filter · esc to close"))
+	pickerLine(&b, st.accent.Render(scope)+st.dim.Render(i18n.T(" · tab to change")))
+	pickerLine(&b, st.dim.Render(i18n.T("↑/↓ to select · enter to apply · ctrl+s this session only · type to filter · esc to close")))
 	return b.String()
 }
 
@@ -591,21 +590,21 @@ func (m *model) pickerHeader(p *client.ProviderModels, width int) string {
 	state := ""
 	switch {
 	case p.Configured && isTrue(p.Detected):
-		n := fmt.Sprintf(" · %d models", len(p.Models))
-		if len(p.Models) < 2 {
-			n = [...]string{" · no models", " · 1 model"}[len(p.Models)]
+		n := i18n.N(len(p.Models), " · %d model", " · %d models")
+		if len(p.Models) == 0 {
+			n = i18n.T(" · no models")
 		}
-		state = st.green.Render("● running") + st.dim.Render(n)
+		state = st.green.Render("● "+i18n.T("running")) + st.dim.Render(n)
 	case p.Configured && p.Source == "live":
-		state = st.green.Render("● ready") + st.dim.Render(fmt.Sprintf(" · %d models", len(p.Models)))
+		state = st.green.Render("● "+i18n.T("ready")) + st.dim.Render(i18n.N(len(p.Models), " · %d model", " · %d models"))
 	case p.Configured:
-		state = st.green.Render("● ready")
+		state = st.green.Render("● " + i18n.T("ready"))
 	default:
 		state = st.dim.Render("○ " + m.shortHint(p))
 	}
 	title := st.bold.Render(p.Title)
 	if p.Active {
-		title += st.dim.Render(" (default)")
+		title += st.dim.Render(i18n.T(" (default)"))
 	}
 	line := title + "  " + st.dim.Render(p.Name) + "  " + state
 	return ansi.Truncate(line, width-2, "…") // also inside the hint: its start says most
@@ -617,17 +616,17 @@ func (m *model) pickerHeader(p *client.ProviderModels, width int) string {
 func (m *model) localState(p *client.ProviderModels) string {
 	switch {
 	case isTrue(p.Detected):
-		return "running, but it asks for a key: onlybash --provider " + p.Name
+		return i18n.F("running, but it asks for a key: onlybash --provider %s", p.Name)
 	case isTrue(p.Reachable):
-		return "not running: another program has its address"
+		return i18n.T("not running: another program has its address")
 	case p.Reachable == nil && p.Error == "" && m.picker.catalog.Detecting:
-		return "looking…"
+		return i18n.T("looking…")
 	case p.Reachable == nil && p.Error == "":
-		return "not looked for (localModelDetection)"
+		return i18n.T("not looked for (localModelDetection)")
 	case p.Start != "":
-		return "not running · start: " + p.Start
+		return i18n.F("not running · start: %s", p.Start)
 	}
-	return "not running"
+	return i18n.T("not running")
 }
 
 func (m *model) shortHint(p *client.ProviderModels) string {
@@ -637,11 +636,11 @@ func (m *model) shortHint(p *client.ProviderModels) string {
 	case p.Auth == "chatgpt-oauth":
 		return "onlybash auth login " + p.Name
 	case cloudNeeds(p, true) != "":
-		return "needs " + cloudNeeds(p, true)
+		return i18n.F("needs %s", cloudNeeds(p, true))
 	case len(p.KeyEnv) > 0:
-		return "needs $" + p.KeyEnv[0]
+		return i18n.F("needs %s", "$"+p.KeyEnv[0])
 	}
-	return "not configured"
+	return i18n.T("not configured")
 }
 
 //go:noinline

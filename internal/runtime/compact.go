@@ -300,8 +300,8 @@ func textSummary(ctx context.Context, complete CompleteFunc, modelName string, e
 			}},
 		})
 		if err != nil {
-			if n, ok := model.OutputCapFromError(err, room); ok && ctx.Err() == nil {
-				room = n
+			if n, ok := model.OutputLimitFrom(err, room); ok && ctx.Err() == nil {
+				room = n.Tokens
 				continue
 			}
 			if try == 4 || !model.IsContextOverflow(err) || ctx.Err() != nil {

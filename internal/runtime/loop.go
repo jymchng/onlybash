@@ -184,6 +184,7 @@ type runState struct {
 	// earlier are the answers after which background work that ended had the
 	// run go on.
 	earlier   []string
+	due       []string             // answers that go to the parent with the last one (due.go)
 	stopped   []string             // background work that ran past the wait for it (print_wait.go)
 	startedAt time.Time            // when the run began
 	watch     func() time.Duration // since then, for the completion's elapsed_ms
@@ -650,6 +651,19 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 			e.emit(&cfg, "model.retry", data)
 		})
+		modelCtx = model.WithLessonTeller(modelCtx, func(l model.Lesson) {
+			data := map[string]any{"turn": turn, "kind": l.Kind, "provider": l.Provider, "model": l.Model}
+			if l.Limit > 0 {
+				data["limit"] = l.Limit
+			}
+			if l.API != "" {
+				data["api"] = string(l.API)
+			}
+			if !l.Until.IsZero() {
+				data["until"] = l.Until.UTC().Format(time.RFC3339)
+			}
+			e.emit(&cfg, "model.learned", data)
+		})
 		modelCtx = model.WithSilenceNotifier(modelCtx, func(i model.SilenceInfo) {
 			data := map[string]any{"turn": turn, "over": true}
 			if !i.Over {
@@ -818,10 +832,13 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				tr.Append(n.entry(now()))
 				e.showChannels(&cfg, n.rows)
 				st.answered(text)
+				if n.wrote {
+					st.keepForParent(&cfg, text)
+				}
 				continue
 			}
 		}
-		if len(resp.Message.ToolCalls) == 0 && awaitsAgents(&cfg) && e.heardOfAgents(runCtx, &cfg, st) {
+		if len(resp.Message.ToolCalls) == 0 && awaitsAgents(&cfg) && e.heardOfAgents(runCtx, &cfg, st, text) {
 			// A run nobody wakes later (print mode, a subagent answering
 			// its parent) does not end while its background agents work:
 			// it waits for the next one to finish and goes on with its
@@ -875,10 +892,12 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 			if delivered {
 				st.repeat.reset()
+				st.keepForParent(&cfg, text)
 				continue
 			}
 		}
 		if len(resp.Message.ToolCalls) == 0 {
+			text = st.withDue(text)
 			result.Output = text
 			if err := tr.Save(); err != nil {
 				return finalize(errs.Errorf("runtime: save transcript: %w", err))
@@ -1909,9 +1928,9 @@ func agentModel(cfg *Config) string {
 	return cfg.Agent.Model
 }
 
-// outputCaps remembers the output limit a model reported, so later requests
+// outputCaps are the output limits that models reported, so that later requests
 // do not fail on the configured cap first. Keyed by provider and model.
-var outputCaps sync.Map
+var outputCaps model.Lessons[int]
 
 // outputCap is the max_tokens for a request: the run's cap, lowered to a
 // limit the model reported earlier.
@@ -1925,8 +1944,8 @@ func outputCap(cfg *Config, fallback int) int {
 
 // OutputLimit is n, or the lower limit that the model reported.
 func OutputLimit(p model.Provider, modelName string, n int) int {
-	if v, ok := outputCaps.Load(capKey(p, modelName)); ok && (n <= 0 || v.(int) < n) {
-		return v.(int)
+	if v, ok := outputCaps.Of(context.Background(), capKey(p, modelName)); ok && (n <= 0 || v < n) {
+		return v
 	}
 	return n
 }
@@ -1938,8 +1957,10 @@ func capKey(p model.Provider, modelName string) string {
 	return p.Name() + "/" + modelName
 }
 
-// completeCapped sends req and, when the model rejects max_tokens as above
-// its limit, retries once at the limit the error names and remembers it.
+// completeCapped sends req and, when it is refused for the length of the reply
+// it asks for (max_tokens), sends it again with what the refusal allows. The
+// model's own limit counts for the next requests too; what is left of the
+// context or of the account's credit is for this request only.
 // A provider that streams passes text to deltas as it arrives (PRD-005);
 // deltas may be nil.
 func completeCapped(ctx context.Context, p model.Provider, req *model.Request, deltas *deltaStream) (*model.Response, error) {
@@ -1949,19 +1970,35 @@ func completeCapped(ctx context.Context, p model.Provider, req *model.Request, d
 		}
 		return p.Complete(ctx, *req)
 	}
-	resp, err := call()
-	if err == nil || ctx.Err() != nil {
-		return resp, err
+	key := capKey(p, req.Model)
+	outputCaps.Of(ctx, key) // a summary or the judge may have met it first: tell of it
+	lesson := func(limit model.OutputLimit) *model.Lesson {
+		return &model.Lesson{Kind: limit.Kind, Provider: p.Name(), Model: req.Model, Limit: limit.Tokens}
 	}
-	if n, ok := model.OutputCapFromError(err, req.MaxTokens); ok {
-		outputCaps.Store(capKey(p, req.Model), n)
-		req.MaxTokens = n
+	own := model.OutputLimit{}
+	for try := 1; ; try++ {
+		resp, err := call()
+		if err == nil && own.Tokens > 0 {
+			outputCaps.Learn(ctx, key, own.Tokens, lesson(own)) // it is so: the model answered
+		}
+		if err == nil || ctx.Err() != nil || try == 4 {
+			return resp, err
+		}
+		limit, ok := model.OutputLimitFrom(err, req.MaxTokens)
+		if !ok {
+			return resp, err
+		}
+		switch limit.Kind {
+		case model.LessonOutput:
+			own = limit
+		case model.LessonCredit:
+			model.Tell(ctx, lesson(limit))
+		}
+		req.MaxTokens = limit.Tokens
 		if deltas != nil {
 			deltas.restart()
 		}
-		return call()
 	}
-	return resp, err
 }
 
 // promptCache is the run's caching policy, keyed to the conversation.
@@ -2306,22 +2343,28 @@ func (e *EngineImpl) waitAgents(ctx context.Context, cfg *Config, st *runState) 
 }
 
 // heardOfAgents waits until a background agent ends, or a message comes, and
-// adds that to the transcript. false: there is nothing to wait for.
-func (e *EngineImpl) heardOfAgents(ctx context.Context, cfg *Config, st *runState) bool {
+// adds that to the transcript. false: there is nothing to wait for. text is the
+// answer that the run has.
+func (e *EngineImpl) heardOfAgents(ctx context.Context, cfg *Config, st *runState, text string) bool {
 	id, taskID := cfg.Session.ID, cfg.Task.ID
-	if cfg.Shells.Awaited(id) > 0 {
+	waits := cfg.Shells.Awaited(id) > 0
+	if waits {
 		st.tr.SaveAsync() // it may take hours
 	}
 	for e.waitAgents(ctx, cfg, st) {
-		heard := false
+		heard, wrote := false, false
 		if n := cfg.Shells.takeNotices(id, taskID, false); len(n.texts) > 0 {
+			wrote = n.wrote
 			st.tr.Append(n.entry(e.now(cfg)))
 			e.showChannels(cfg, n.rows)
 			heard = true
 		}
 		if msgs := cfg.Shells.TakeUserMessages(id, taskID); len(msgs) > 0 && e.deliverUserMessages(ctx, cfg, st, msgs) {
 			st.repeat.reset()
-			heard = true
+			heard, wrote = true, true
+		}
+		if wrote && !waits {
+			st.keepForParent(cfg, text)
 		}
 		if heard {
 			return true

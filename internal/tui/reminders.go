@@ -105,12 +105,12 @@ type loopEndedMsg struct {
 }
 
 func (m *model) loopEnded(msg loopEndedMsg) tea.Cmd {
-	text := "  Pending wakeup cancelled"
+	text := "  " + i18n.T("Pending wakeup cancelled")
 	if msg.watch {
-		text = "  Stopped watching the pull request because the watch was cancelled. To watch it again, type /steward"
+		text = "  " + i18n.T("Stopped watching the pull request because the watch was cancelled. To watch it again, type /steward")
 	}
 	if msg.err != nil {
-		text = "  The loop goes on. " + m.errText(msg.err, "")
+		text = "  " + i18n.T("The loop goes on. ") + m.errText(msg.err, "")
 	}
 	m.history = append(m.history, m.styles.dim.Render(text)+"\n\n")
 	return m.loadReminders()

@@ -10,6 +10,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // sideAnswerMsg carries the answer of /btw or /recap.
@@ -40,12 +41,12 @@ const initPrompt = "Write an AGENTS.md at the root of this project for coding ag
 // under the command.
 func (m *model) sideQuestion(command, question string) tea.Cmd {
 	if m.opts.Client == nil {
-		m.sessionReply(command, "No server to ask.", true)
+		m.sessionReply(command, i18n.T("No server to ask."), true)
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), sideWait)
 	ask := m.answerAside(ctx, question)
-	m.sessionReply(command, "asking aside…", false)
+	m.sessionReply(command, i18n.T("asking aside…"), false)
 	at := len(m.history) - 2 // the command and its reply, replaced by the answer
 	return func() tea.Msg {
 		defer cancel()
@@ -168,11 +169,11 @@ func finishedSteps(entries []map[string]any) []map[string]any {
 func (m *model) branchCommand(args string) tea.Cmd {
 	command := strings.TrimSpace("/branch " + args)
 	if m.sessionID == "" || m.opts.Client == nil {
-		m.sessionReply(command, "Nothing to branch yet. Send a message first.", true)
+		m.sessionReply(command, i18n.T("Nothing to branch yet. Send a message first."), true)
 		return nil
 	}
 	if m.running {
-		m.sessionReply(command, "Wait for the turn to finish before branching.", true)
+		m.sessionReply(command, i18n.T("Wait for the turn to finish before branching."), true)
 		return nil
 	}
 	c, agentID, from := m.opts.Client, m.opts.AgentID, m.sessionID
