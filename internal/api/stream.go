@@ -164,16 +164,16 @@ func (s *Server) streamTaskEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	flusher.Flush()
+	if notifier, ok := s.deps.Store.(store.EventNotifier); ok && !task.State.Terminal() {
+		// It starts with the events that are there already.
+		s.streamWithNotifier(ctx, sw, flusher, taskID, streamCursor(r), notifier)
+		return
+	}
 	// Replay any events already recorded, from the caller's cursor.
 	lastSeq := s.replayEvents(ctx, sw, flusher, taskID, streamCursor(r))
 
 	if task.State.Terminal() {
 		s.streamEnd(ctx, sw, flusher, task, lastSeq)
-		return
-	}
-
-	if notifier, ok := s.deps.Store.(store.EventNotifier); ok {
-		s.streamWithNotifier(ctx, sw, flusher, taskID, lastSeq, notifier)
 		return
 	}
 	poll := time.NewTicker(ssePollInterval)

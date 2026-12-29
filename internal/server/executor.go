@@ -164,7 +164,10 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 		}
 	}
 	after := e.srv.turns.began(task.SessionID, task)
-	agent, err := e.srv.Store.GetAgent(ctx, task.AgentID)
+	agent := api.SubmittedTo(ctx, task.AgentID)
+	if agent == nil {
+		agent, err = e.srv.Store.GetAgent(ctx, task.AgentID)
+	}
 	if err != nil {
 		e.fail(ctx, task, errs.Errorf("load agent %s: %w", task.AgentID, err))
 		e.srv.turns.ended(task.SessionID, task.ID)
@@ -592,7 +595,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)
-	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task), e.asksPerson(ctx, task, session))
+	// The run's model requests carry the main conversation's id: a
+	// subagent or teammate session resolves to the session that spawned it,
+	// also when its turn was sent from the agents hub.
+	conversation, below := conversationPath(ctx, s.Store, session.ID, task)
+	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task), e.asksPerson(ctx, conversation, task, session))
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -614,10 +621,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	flag := taskFlag(task)
 	on, _ := taskSwitches(task) // off when they cannot be read: reportSwitches says so
-	// The run's model requests carry the main conversation's id: a
-	// subagent or teammate session resolves to the session that spawned it,
-	// also when its turn was sent from the agents hub.
-	conversation, below := conversationPath(ctx, s.Store, session.ID, task)
+
 	if depth == 0 && len(below) > 0 && s.teams.of(session.ID) == nil { // a subagent that goes on
 		defer e.place(conversation, 0)()
 	}
@@ -878,16 +882,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 
 	// The runtime owns strategy but not persistence: it annotates the task
-	// cursor, and the executor alone decides the terminal transition. Reset to
-	// the persisted RUNNING state in case an earlier failure in this attempt
-	// left a local terminal state behind.
+	// cursor, and the executor alone decides the terminal transition. Only a
+	// cancel changes the record besides, and it ends ctx: it is not read again.
 	e.setState(task, core.TaskRunning)
-	if stored, serr := s.Store.GetTask(ctx, task.ID); serr == nil {
-		task.Version = stored.Version
-		if stored.State != core.TaskRunning {
-			e.setState(task, stored.State)
-		}
-	}
 	runCtx := model.WithBetas(model.WithSessionID(ctx, conversation), task.Metadata[betasKey])
 	if depth == 0 {
 		e.noteInterrupted(ctx, session, task.ID)

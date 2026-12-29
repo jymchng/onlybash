@@ -182,6 +182,7 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	archived := false
 	// Continuing a session preserves the conversation transcript; validate it
 	// exists and belongs to this agent so a bad id fails fast.
 	if in.SessionID != "" && in.Metadata["new_session_id"] == "true" {
@@ -205,7 +206,7 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 			respondError(w, r, errUnprocessable("session belongs to a different agent"))
 			return
 		}
-		task.SessionID = sess.ID
+		task.SessionID, archived = sess.ID, sess.Archived
 	}
 
 	// Transition through the state machine rather than assigning directly.
@@ -240,12 +241,12 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		s.answerSubmitted(w, existing)
 		return
 	}
-	if in.SessionID != "" {
+	if archived {
 		s.unarchive(r.Context(), task.SessionID)
 	}
 	s.PublishNotification(Notification{Type: "task.changed", TaskID: task.ID, SessionID: task.SessionID, AgentID: task.AgentID, State: string(task.State)})
 
-	s.launch(task)
+	s.launch(task, agent)
 	writeJSON(w, http.StatusAccepted, submittedRef(task))
 }
 
