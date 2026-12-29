@@ -750,6 +750,8 @@ what the server wants the person to open. Show all of it, and open it only when 
 answer is `Open the link`; the daemon opens nothing. An option with `"selected":true` of a
 `multiSelect` question is marked from the start.
 
+The first question of a tool call has its `tool_call_id` as `tool_use_id`.
+
 A question may have a `timeout_seconds`: the one auto mode asks after three
 blocks in a row (`action: "auto_mode_block"`) has 120. When it runs out the
 approval is `expired`, `question.answered` carries `{"expired":true}` and the

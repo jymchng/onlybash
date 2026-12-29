@@ -179,7 +179,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 			meta[k] = v
 		}
 	}
-	if d.parent.Metadata[InteractiveKey] == "true" || d.parent.Metadata[PromptUserKey] == "true" {
+	if d.parent.Metadata[InteractiveKey] == "true" || d.parent.Metadata[PromptUserKey] == "true" || d.parent.Metadata[core.MetaPromptHost] == "true" {
 		meta[PromptUserKey] = "true" // its permission prompts reach the person
 	}
 	if d.parent.Metadata[NoApprovalQueueKey] == "true" {

@@ -28,6 +28,7 @@ type streamMessage struct {
 	raw      map[string]any // all of it, for --replay-user-messages
 	err      error          // why it cannot be sent
 	last     bool           // nothing after it was read
+	id       string         // the uuid that the program gave it
 	size     int
 }
 
@@ -39,6 +40,7 @@ type streamQueue struct {
 	change *sync.Cond
 	wait   []*streamMessage
 	size   int
+	busy   bool // the one taken last is being run
 	closed bool // no more will come
 	ended  bool // nobody takes one any more
 }
@@ -77,7 +79,7 @@ func (q *streamQueue) next() *streamMessage {
 		return nil
 	}
 	m := q.wait[0]
-	q.wait = q.wait[1:]
+	q.wait, q.busy = q.wait[1:], true
 	q.size -= m.size
 	q.change.Broadcast()
 	return m
@@ -91,7 +93,8 @@ func (q *streamQueue) close() {
 }
 
 // read puts the messages of in into the queue until in or ctx ends.
-func (q *streamQueue) read(ctx context.Context, o *Options, in io.Reader) {
+func (q *streamQueue) read(ctx context.Context, o *Options, h *hostControl, in io.Reader) {
+	defer h.inputEnded()
 	defer q.close()
 	r := bufio.NewReaderSize(in, 64<<10)
 	var unknown []string
@@ -117,7 +120,15 @@ func (q *streamQueue) read(ctx context.Context, o *Options, in io.Reader) {
 		}
 		var kind string
 		_ = json.Unmarshal(fields["type"], &kind)
-		if kind != "user" { // what a later version may send
+		switch kind {
+		case "user":
+		case "control_request":
+			h.request(line)
+			continue
+		case "control_response":
+			h.response(line)
+			continue
+		default: // what a later version may send
 			if kind = truncate(oneLine(kind), 60); len(unknown) < 10 && !slices.Contains(unknown, kind) {
 				unknown = append(unknown, kind)
 				fmt.Fprintf(errOut(o), "onlybash: stream-json input: lines of type %q are not known and left out\n", kind)
@@ -125,6 +136,7 @@ func (q *streamQueue) read(ctx context.Context, o *Options, in io.Reader) {
 			continue
 		}
 		m := streamedMessage(line)
+		_ = json.Unmarshal(fields["uuid"], &m.id)
 		if m.err != nil {
 			m.err = errs.Errorf("stream-json input: line %d %v", n, m.err)
 		} else if o.ReplayUserMessages {

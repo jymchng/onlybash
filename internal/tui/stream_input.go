@@ -26,7 +26,9 @@ func runStreamInput(ctx context.Context, opts *Options, in io.Reader) error {
 	watchOutput(ctx, opts)
 	// Read apart: a program goes on sending while a turn runs.
 	queue := newStreamQueue(ctx)
-	go queue.read(ctx, opts, in)
+	host := newHostControl(ctx, opts, queue)
+	opts.lineOut().host = host
+	go queue.read(ctx, opts, host, in)
 	first, failed := true, false
 	var turns []string
 	defer func() { endPrinted(ctx, opts, opts.SessionID, turns...) }()
@@ -40,11 +42,13 @@ func runStreamInput(ctx context.Context, opts *Options, in io.Reader) error {
 		}
 		ref, err := sendStreamed(ctx, opts, msg)
 		if err == nil && ref == nil {
+			host.over()
 			continue // a command answered it
 		}
 		if err == nil {
 			turns = append(turns, ref.TaskID)
 			opts.NewSession = false // --session-id: the first message made it
+			host.began(ref.TaskID)
 			stream, stop := followStream(ctx, opts.Client, ref.TaskID)
 			var sid string
 			sid, err = printJSONTurn(ctx, opts, ref.TaskID, stream, first)
@@ -54,6 +58,7 @@ func runStreamInput(ctx context.Context, opts *Options, in io.Reader) error {
 				opts.SessionID = sid // the next message continues this session
 			}
 		}
+		host.over()
 		switch {
 		case errors.Is(err, ErrPrintFailed):
 			failed = true

@@ -24,6 +24,7 @@ var errUnread = errors.New("nobody reads the output")
 type lineWriter struct {
 	out  io.Writer
 	turn chan struct{}           // held by who writes
+	host *hostControl            // of stream-json input
 	lost error                   // with turn: why nothing more can be written
 	stop context.CancelCauseFunc // ends the run when nobody can read it
 }

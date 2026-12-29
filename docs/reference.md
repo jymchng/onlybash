@@ -185,7 +185,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--plugin-dir DIR` | Load a plugin from this folder for this conversation, without installing it (repeatable) |
 | `--setting-sources LIST` | Where settings, skills, commands, agents and workflows are read from, with commas: `user`, `project`, `local` (a settings file only). The administrator's always count |
 | `--permission-prompt-tool TOOL` | An MCP tool (`mcp__server__tool`) answers permission prompts instead of the user: it gets `{"tool_name", "input"}` and returns JSON `{"behavior": "allow"}` or `{"behavior": "deny", "message": …}` |
-| `--permission-prompts host\|none` | With `-p`: `none` refuses what would ask, tells the model so and goes on; `--permission-prompt-tool` is not asked. For good: [`denyInsteadOfPrompting`](configuration.md#permissions) |
+| `--permission-prompts host\|none` | With `-p`: `host`, given with stream-json input, [asks the program that runs OnlyBash](#questions-to-the-program-and-interrupts); `none` refuses what would ask, tells the model so and goes on; `--permission-prompt-tool` is not asked. For good: [`denyInsteadOfPrompting`](configuration.md#permissions) |
 | `--safe-mode` | Start without what you have added, to find what breaks a session: no instruction files, skills, commands, plugins, hooks, MCP servers, agents, output style, key bindings, status line or auto memory, also not those from other flags. Permissions, provider, model and tools stay, and so do the managed settings with their hooks and status line. `ONLYBASH_SAFE_MODE=1` does the same, except with `--bg` |
 | `--bare` | Minimal mode: no skills, project instruction files, auto-memory, configured MCP servers (only `--mcp-config`), hooks, permission rules from settings files except the managed one, or web tools unless `--tools` names them |
 | `--require-hooks` | Fail before the first model call if a configured hook would not run |
@@ -219,7 +219,7 @@ last of them. The names are those of Claude Code's Agent SDK. Each line has a
 
 | Line | Fields |
 | --- | --- |
-| `system`/`init`, the first one | `cwd`, `model`, `permissionMode`; `tools` (names); `mcp_servers` (`name`, `status`: `connected`, `failed`, `needs-auth`, `pending` while it waits for your approval, `disabled`, also when the settings block it); `mcp_server_errors` (`--mcp-config` entries that name no server: `name`, `type`, `message`); `slash_commands` (skills and commands a prompt can start with); `skills`; `agents`; `output_style`; `onlybash_version`; `plugins` (`name`, `path`); `plugin_errors` (`plugin`, `type`, `message`, and `path` for a `--plugin-dir`). The two error lists are absent when there is nothing to say |
+| `system`/`init`, the first one | `cwd`, `model`, `permissionMode`; `tools` (names); `mcp_servers` (`name`, `status`: `connected`, `failed`, `needs-auth`, `pending` while it waits for your approval, `disabled`, also when the settings block it); `mcp_server_errors` (`--mcp-config` entries that name no server: `name`, `type`, `message`); `slash_commands` (skills and commands a prompt can start with); `skills`; `agents`; `output_style`; `onlybash_version`; `capabilities` with stream-json input (`interrupt`, and `can_use_tool` when [questions](#questions-to-the-program-and-interrupts) come to you); `plugins` (`name`, `path`); `plugin_errors` (`plugin`, `type`, `message`, and `path` for a `--plugin-dir`). The two error lists are absent when there is nothing to say |
 | `system`/`api_retry` | A model request waits to be sent again: `attempt`, `max_retries`, `retry_delay_ms`, `error_status` (`null` without an answer), `error` (`rate_limit`, `overloaded`, `server_error`, `authentication_failed`, `unknown`); `no_response` (`waited_ms`, `retry_wait_ms`) when the provider did not begin to answer in time |
 | `system`/`compact_boundary` | The conversation was summarised: `compact_metadata` with `trigger` (`manual`, or `auto`, also for a request that was too long), `pre_tokens` and `post_tokens` |
 | `system`/`permission_denied` | A call was refused: `tool_name`, `tool_use_id`, `message` (what the model was told). Not for a refusal by a `PreToolUse` hook, and never with `--permission-prompt-tool` |
@@ -270,6 +270,58 @@ picture, `{"type":"image","source":{"type":"base64","media_type":"image/png","da
 | A message after `--max-budget-usd` is spent | A `result` with `error_max_budget_usd`, and the run ends |
 | Fields that are not known | Left out |
 | A line of another `type` | Left out; stderr names each type once |
+
+#### Questions to the program, and interrupts
+
+With `--permission-prompts host` and stream-json input and output, what would ask
+a person at a terminal asks the program: permissions, the agent's own questions
+(`ask_user_question`), a plan, and a dangerous removal; also those of subagents,
+whose `parent_tool_use_id` names the call that started them. Without the flag
+nobody is asked and the call is refused, because a program that does not know
+of the questions would leave them open. The question is a line on stdout:
+
+```json
+{"type": "control_request", "request_id": "apr_1", "parent_tool_use_id": null,
+ "request": {"subtype": "can_use_tool", "tool_name": "bash", "tool_use_id": "call_1",
+             "input": {"command": "npm publish"}, "title": "Bash command", "description": "npm publish"}}
+```
+
+`tool_name`, `tool_use_id` and `input` are those of the `tool_use` line before it.
+The answer is a line on stdin:
+
+```json
+{"type": "control_response", "response": {"subtype": "success", "request_id": "apr_1",
+ "response": {"behavior": "allow"}}}
+```
+
+| `response` | What happens |
+| --- | --- |
+| `{"behavior": "allow"}` | The call runs, this once. For a plan: it is approved, and each edit asks. `updatedInput` may repeat the input; with another one the call is refused |
+| `{"behavior": "allow", "updatedInput": {"answers": {"Which colour?": "Red"}}}` | The answer to `ask_user_question`: for every question its text and a label, a list of labels, or words of your own |
+| `{"behavior": "deny", "message": "…"}` | Refused; the model reads the message and goes on. With `"interrupt": true` the turn ends |
+| Anything else, or `subtype` `error` | Refused, and the model reads why |
+
+**Nothing is allowed by silence.** After 10 minutes without an answer
+(`ONLYBASH_PERMISSION_PROMPT_TIMEOUT_MS`, `0` for no limit), or when stdin ends,
+the call is refused and the model and the `permission_denied` line say so: keep
+stdin open until you have read the `result`. An MCP server's request for input is
+declined. When a command of the agent runs such a program, its answers are not
+those of a person: what only a person decides stays refused.
+
+To stop the turn that runs, with its command and its subagents, send:
+
+```json
+{"type": "control_request", "request_id": "r1", "request": {"subtype": "interrupt"}}
+```
+
+The answer is a `control_response` with `response.request_id` `r1`; its
+`response.response.still_queued` lists the `uuid` of the messages that wait and
+run next. The turn ends with a `result` whose `terminal_reason` is
+`aborted_tools` or `aborted_streaming`. A request that is not known gets
+`subtype` `error` and `error`.
+
+Claude Code's public documents name these messages and the fields of the answers,
+but do not show the lines; the envelope here is OnlyBash's own.
 
 Unlike Claude Code: `modelUsage` has no `maxOutputTokens`, which providers do not
 all tell; `init` has `onlybash_version` where Claude Code has `claude_code_version`;

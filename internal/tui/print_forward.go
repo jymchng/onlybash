@@ -23,15 +23,19 @@ type forwarder struct {
 	ctx  context.Context
 	stop context.CancelFunc
 	c    *client.Client
+	host *hostControl // their questions go to it
 	emit func(line map[string]any)
 	mu   sync.Mutex
 	seen map[string]bool
 	wg   sync.WaitGroup
 }
 
-func newForwarder(ctx context.Context, c *client.Client, emit func(map[string]any)) *forwarder {
+func newForwarder(ctx context.Context, o *Options, emit func(map[string]any)) *forwarder {
 	ctx, stop := context.WithCancel(ctx)
-	return &forwarder{ctx: ctx, stop: stop, c: c, emit: emit, seen: map[string]bool{}}
+	if !o.ForwardSubagents {
+		emit = func(map[string]any) {}
+	}
+	return &forwarder{ctx: ctx, stop: stop, c: o.Client, host: o.lineOut().host, emit: emit, seen: map[string]bool{}}
 }
 
 // see follows the subagent that ev starts, if it starts one.
@@ -83,6 +87,7 @@ func (f *forwarder) follow(id, call, model string) {
 			}
 			seq = max(seq, ev.Seq)
 			f.see(ev)
+			f.host.see(ev, call)
 			switch ev.Type {
 			case "model.delta":
 				if t, _ := ev.Data["turn"].(float64); t > turn {

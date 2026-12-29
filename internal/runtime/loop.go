@@ -2042,7 +2042,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	}
 	e.emit(cfg, "tool.start", startData)
 	watch := e.stopwatch(cfg)
-	ctx, comments := withComments(ctx)
+	ctx, comments := withComments(context.WithValue(ctx, callIDKey{}, call.ID))
 	byHook := refused != nil
 	ctx, out := e.decidedCall(ctx, cfg, &call, refused, func(ctx context.Context) toolResult { return safeDispatch(ctx, cfg, st, call) })
 	took := watch().Milliseconds()

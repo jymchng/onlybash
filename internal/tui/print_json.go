@@ -51,8 +51,8 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 	}
 
 	var forward *forwarder
-	if opts.ForwardSubagents {
-		forward = newForwarder(ctx, opts.Client, emit)
+	if opts.ForwardSubagents || opts.HostAnswers {
+		forward = newForwarder(ctx, opts, emit)
 		defer forward.close()
 	}
 
@@ -208,6 +208,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			flush()
 		}
 		forward.see(ev)
+		opts.lineOut().host.see(ev, "")
 		switch ev.Type {
 		case "task.started", "model.delta", "tool.start", "tool.end", "model.retry", "context.compacted", "task.completed", "task.failed", "task.cancelled":
 			if a, ok := ev.Data["about"].(map[string]any); ok {

@@ -168,7 +168,8 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--mcp-config`, `--strict-mcp-config` | same | `internal/server/worktree_test.go` and run |
 | `--model` | partly | any provider's model; one that `availableModels` leaves out is replaced and that is said (run); the aliases, but not `[1m]` behind them ([Short names](configuration.md#short-names-opus-best-opusplan)) |
 | `--permission-prompt-tool` | same | `internal/runtime/permissions_test.go` |
-| `--permission-prompts` | same | `internal/server/run_flags_test.go` |
+| `--permission-prompts` | partly | `none` (`internal/server/run_flags_test.go`); `host`, given with stream-json input, asks the program that runs OnlyBash. Without the flag nobody is asked, as a program that does not know of the questions would leave them open; an answer cannot change the input or save a rule, and after 10 minutes without one the call is refused ([Questions to the program](reference.md#questions-to-the-program-and-interrupts), `cmd/onlybash/driven_host_test.go`) |
+| `interrupt` of the Agent SDK | partly | a `control_request` line, whose form is OnlyBash's own because the public documents do not show it; the other requests (model, permission mode) are answered with an error: `/model` works as a message (`cmd/onlybash/driven_host_test.go`) |
 | `--plugin-dir` | partly | a folder; no `.zip` |
 | `--plugin-url` | missing | |
 | `--restricted` | missing | |

@@ -172,6 +172,7 @@ type Options struct {
 	HookEvents           bool // --include-hook-events
 	ForwardSubagents     bool // --forward-subagent-text
 	RefusePrompts        bool // --permission-prompts none
+	HostAnswers          bool // --permission-prompts host, given with stream-json input: the program is asked
 	NoThinking           bool // alt+t
 	MentionsOff          bool // @file names a file and does not bring it along
 	NoLocalModels        bool // localModelDetection: false

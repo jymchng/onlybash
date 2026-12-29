@@ -1665,7 +1665,7 @@ func (e *Executor) askUser(task *core.Task, session *core.Session, depth int) ru
 	if task.Metadata[forkKey] != "" && task.Metadata[PromptUserKey] == "true" {
 		return e.questionAsker(task, session) // it has the conversation's tools
 	}
-	if depth > 0 || task.Metadata[InteractiveKey] != "true" {
+	if depth > 0 || task.Metadata[InteractiveKey] != "true" && task.Metadata[core.MetaPromptHost] != "true" {
 		return nil
 	}
 	return e.questionAsker(task, session)
@@ -1686,6 +1686,7 @@ func (e *Executor) permissionAsk(task *core.Task, session *core.Session, depth i
 // and blocks until they are answered or declined.
 func (e *Executor) questionAsker(task *core.Task, session *core.Session) runtime.AskFunc {
 	return func(ctx context.Context, questions []core.Question) (map[string]string, error) {
+		questions[0].ToolUseID = runtime.CallID(ctx)
 		apr := &core.Approval{
 			ID:          core.NewID(core.PrefixApproval),
 			TaskID:      task.ID,

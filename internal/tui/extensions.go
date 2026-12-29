@@ -141,6 +141,9 @@ func taskMetadata(o *Options) map[string]string {
 	if o.HookEvents {
 		md["hook_events"] = "true"
 	}
+	if o.HostAnswers {
+		md[core.MetaPromptHost] = "true"
+	}
 	if o.RefusePrompts {
 		md["permission_prompts"] = "none"
 	}
