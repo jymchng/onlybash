@@ -449,6 +449,8 @@ func (c *Client) inbound(ctx context.Context, m *message, send func(*message)) b
 		go func() { send(c.answer(ctx, m)) }() // the call goes on meanwhile
 	case m.Method == "notifications/progress":
 		c.progress(m.Params)
+	case m.Method == channelNotification:
+		c.channelMessage(m.Params)
 	case strings.HasSuffix(m.Method, "/list_changed"):
 		c.changed.Store(true)
 	case m.Method == "notifications/elicitation/complete":

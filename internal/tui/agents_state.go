@@ -79,12 +79,14 @@ type subagentEntry struct {
 	// Live activity, accumulated from the child's event stream.
 	Activity string
 	Tokens   int64
+	costs    map[string]float64 // by task: see noteCost
 	ToolUses int
 	lastSeq  int64
 	seqTask  string
 	// Asking is the agent's open question.asked event (a permission
 	// prompt) until its question.answered arrives.
 	Asking *core.Event
+	retry  *retryWait // it waits to ask the model again
 
 	// Resumed is the task id of a follow-up the operator sent from the agent
 	// view; while set, the row is live again.
@@ -139,6 +141,9 @@ func (e subagentEntry) label() string {
 	l := e.Brief
 	if e.live() && e.Activity != "" {
 		l = e.Activity
+	}
+	if e.live() && e.retry != nil {
+		l = e.retry.line(time.Now())
 	}
 	if e.Teammate != "" && !e.live() {
 		l = i18n.T("Idle · ") + e.Brief
@@ -197,7 +202,7 @@ func entryFromTask(t *core.Task, depth int) subagentEntry {
 func (e *subagentEntry) carry(p subagentEntry) {
 	e.Activity, e.Tokens, e.ToolUses = p.Activity, p.Tokens, p.ToolUses
 	e.lastSeq, e.seqTask = p.lastSeq, p.seqTask
-	e.Asking = p.Asking
+	e.Asking, e.retry, e.costs = p.Asking, p.retry, p.costs
 	e.Resumed, e.ResumedAt, e.Dismissed = p.Resumed, p.ResumedAt, p.Dismissed
 	if e.Name == "" {
 		e.Name = p.Name
@@ -215,6 +220,12 @@ func (e *subagentEntry) absorbEvents(task string, evs []*core.Event) {
 	for _, ev := range evs {
 		if ev.Seq > e.lastSeq {
 			e.lastSeq = ev.Seq
+		}
+		e.noteCost(task, ev)
+		if ev.Type == "model.retry" {
+			e.retry = newRetryWait(ev, ev.At)
+		} else {
+			e.retry = nil
 		}
 		switch ev.Type {
 		case "tool.start":
@@ -325,7 +336,11 @@ func containsString(list []string, s string) bool {
 func (m *model) loadSubagents() tea.Cmd {
 	c := m.opts.Client
 	roots := m.rootTaskIDs()
-	if c == nil || len(roots) == 0 || m.loading {
+	if c == nil || len(roots) == 0 {
+		return nil
+	}
+	if m.loading {
+		m.loadLate = true
 		return nil
 	}
 	m.loading = true
@@ -458,7 +473,7 @@ func (m *model) needsPolling() bool {
 			return true
 		}
 	}
-	return false
+	return agentsStarting(m, time.Now())
 }
 
 // mergeSubagents applies a snapshot, announcing agents that finished. A stale
@@ -476,7 +491,7 @@ func (m *model) mergeSubagents(fresh []subagentEntry) {
 		if i, ok := index[e.TaskID]; ok {
 			old := m.subagents[i]
 			if old.seqTask == e.seqTask && old.lastSeq > e.lastSeq {
-				e.Activity, e.Tokens, e.ToolUses = old.Activity, old.Tokens, old.ToolUses
+				e.Activity, e.Tokens, e.ToolUses, e.retry, e.costs = old.Activity, old.Tokens, old.ToolUses, old.retry, old.costs
 				e.lastSeq = old.lastSeq
 			}
 			// A follow-up sent after this snapshot was requested stays live.

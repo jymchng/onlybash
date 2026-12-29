@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -40,7 +41,10 @@ func allEnded(t *testing.T, srv *Server) (tasks []*core.Task) {
 			return tasks
 		}
 	}
-	t.Fatalf("still at work: %+v", tasks)
+	for _, k := range tasks {
+		t.Logf("%s %q %q, at work: %v", k.State, k.Input, k.Error, srv.executor.active(k.ID))
+	}
+	t.Fatal("still at work")
 	return nil
 }
 
@@ -120,7 +124,9 @@ func TestBudgetEndsATurnThatWaits(t *testing.T) {
 	}
 	got := waitTask(t, srv, task.ID)
 	allEnded(t, srv)
-	if n := asked.Load(); got.State != core.TaskFailed || !strings.Contains(got.Error, "this turn cost $5.0000, with its subagents, of its $4.50") || n != 5 {
+	// The fifth reply is over the budget; the other of the two can be waiting for
+	// a sixth then.
+	if n := asked.Load(); got.State != core.TaskFailed || !strings.Contains(got.Error, ", with its subagents, of its $4.50") || n < 5 || n > 6 {
 		t.Errorf("%s %q after %d requests", got.State, got.Error, n)
 	}
 }
@@ -204,5 +210,44 @@ func TestBudgetWithAnUnpricedSubagent(t *testing.T) {
 	allEnded(t, srv)
 	if n := eventCount(t, srv, got.ID, "budget.unpriced"); n != 1 {
 		t.Errorf("told %d times that other-1 has no price", n)
+	}
+}
+
+// As in Claude Code: a subagent that is in the middle of a long command ends
+// when another one uses up the budget, not when the command does.
+func TestBudgetEndsASubagentAtOnce(t *testing.T) {
+	var asked atomic.Int64
+	sleeps := make(chan struct{})
+	var once sync.Once
+	srv := budgetServer(t, nil, `,"autoCompact":false`, func(req model.Request) *model.Response {
+		if n := asked.Add(1); n > 50 {
+			return nil
+		} else if asks(req, "sleep") {
+			once.Do(func() { close(sleeps) })
+			return callsTool("bash", `{"command":"sleep 40"}`)
+		} else if asks(req, "look") {
+			<-sleeps
+			time.Sleep(20 * time.Millisecond)
+			return callsTool("bash", fmt.Sprintf(`{"command":"echo %d"}`, asked.Load()))
+		} else if n == 1 {
+			two := callsTool("task", `{"agent_id":"agt_test","input":"look"}`)
+			two.Message.ToolCalls = append(two.Message.ToolCalls, callsTool("task", `{"agent_id":"agt_test","input":"sleep"}`).Message.ToolCalls...)
+			return two
+		}
+		return nil
+	})
+	start := time.Now()
+	got := budgetTurn(t, srv, 1, 0, core.ExecutionConfig{MaxBudgetUSD: 4.5})
+	slept := false
+	for _, k := range allEnded(t, srv) {
+		if k.ID != got.ID && strings.HasPrefix(k.Input, "sleep") {
+			slept = true
+			if k.State != core.TaskFailed || !strings.Contains(k.Error, "of its $4.50") {
+				t.Errorf("%s %q", k.State, k.Error)
+			}
+		}
+	}
+	if took := time.Since(start); !slept || took > 15*time.Second {
+		t.Errorf("the one in a command: %v, all ended after %s", slept, took)
 	}
 }

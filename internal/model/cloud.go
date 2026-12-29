@@ -76,7 +76,7 @@ func cloudAnswer(ctx context.Context, cfg ProviderConfig, client *http.Client, m
 	}
 	for {
 		try := c.newAttempt()
-		resp, gaveUp, err := doWithRetry(ctx, staying(client), func() (*http.Request, error) {
+		resp, gaveUp, err := doWithRetry(ctx, modelName, staying(client), func() (*http.Request, error) {
 			return try.messages(ctx, cfg, modelName, payload)
 		})
 		if err != nil {

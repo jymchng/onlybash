@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/shell"
 )
 
 func bashRequest(event, cmd string) Request {
@@ -163,6 +165,21 @@ func TestArgsAreNotReadByAShell(t *testing.T) {
 	r.Run(context.Background(), Request{Event: Stop}, new(log).emit)
 	if got, _ := os.ReadFile(out); string(got) != "a b|$(touch x)|it's|;|" {
 		t.Fatalf("args %q", got)
+	}
+}
+
+// On Windows, too, where hooks with args did not run at all.
+func TestArgsOfAProgram(t *testing.T) {
+	if !shell.IsPosix(shell.Path()) {
+		t.Skip("needs the bash of Git for Windows")
+	}
+	w := anyWorld(t)
+	r := w.ready(hook(Stop, "", `"command":"git","args":["config","--file","${CLAUDE_PROJECT_DIR}/out file","a.b","it's \\ $(touch x); & %PATH%"]`))
+	seen := new(log)
+	r.Run(context.Background(), Request{Event: Stop}, seen.emit)
+	got, err := exec.Command("git", "config", "--file", filepath.Join(w.project, "out file"), "a.b").Output()
+	if err != nil || strings.TrimSpace(string(got)) != `it's \ $(touch x); & %PATH%` {
+		t.Fatalf("%q %v, outcome %q", got, err, seen.outcome())
 	}
 }
 

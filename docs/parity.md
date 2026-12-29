@@ -167,7 +167,7 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--init`, `--init-only`, `--maintenance` | same | `--init-only` needs a provider that is set up (`evidence/card-p18`, `internal/server/run_flags_test.go`) |
 | `--include-partial-messages`, `--input-format`, `--output-format`, `--replay-user-messages`, `--verbose` | same | `internal/tui/print_json_test.go`; the fields differ, see [Input and output of -p](#input-and-output-of--p) |
 | `--json-schema` | same | `internal/runtime/loop_test.go` and run |
-| `--max-budget-usd` | partly | subagents and all messages of a run count, as there; works with a known price, without one a warning says that it cannot (run). Subagents end at their next reply instead of at once |
+| `--max-budget-usd` | partly | subagents and all messages of a run count and end at once, as there (`internal/server/budget_shared_test.go`), the agents of a workflow at their next reply; works with a known price, without one a warning says that it cannot (run) |
 | `--max-turns` | same | `internal/runtime/loop_test.go` and run |
 | `--mcp-config`, `--strict-mcp-config` | same | `internal/server/worktree_test.go` and run |
 | `--model` | partly | any provider's model; one that `availableModels` leaves out is replaced and that is said (run); the aliases, but not `[1m]` behind them ([Short names](configuration.md#short-names-opus-best-opusplan)) |
@@ -177,6 +177,7 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--plugin-dir` | same | a folder, a `.zip` or a folder of plugins ([Plugins](plugins.md#from-a-folder), `internal/plugins/session_dir_test.go`); its hooks, monitors and programs do not run, as nobody approved them |
 | `--plugin-url` | same | an archive is used only after you have seen what is in it and said yes, or with its digest in the address: this is our own ([Plugins](plugins.md#from-an-address), `internal/plugins/url_test.go`); its hooks, monitors and programs do not run |
 | `--restricted` | same | `Read` also lists a folder, as there is no other way to; web search too needs its name in `--tools`, project instruction files are not read, and `--plugin-dir` does not go with it: these are our own ([Restricted conversations](configuration.md#restricted-conversations), `internal/server/restricted_test.go`) |
+| `--channels` | partly | see [MCP](#mcp) |
 | `--safe-mode` | same | `internal/server/run_flags_test.go`, `evidence/card-p18` |
 | `--setting-sources` | same | an unknown word is refused (run) |
 | `--settings` | partly | every key that can count for one conversation; what the daemon shares (`providers`, `enabledPlugins` and others) is refused by name (run); `env` cannot change what OnlyBash reads itself (`evidence/card-408`) |
@@ -184,7 +185,7 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--tools` | partly | `Read` stands for looking at pictures (**P58**); a name that is no tool is said on stderr |
 | `--version` | same | run |
 | `--worktree` | partly | in `.onlybash/worktrees`; one that is there is opened as it is, never reset; the worktree of a pull request (`"#123"`) has a trust of its own and gets no copies of `.worktreeinclude` (`cmd/onlybash/cli_worktree_pr_test.go`) |
-| `--advisor`, `--allow-account-switch`, `--channels`, `--chrome`, `--cloud`, `--correlation-id`, `--desktop`, `--environment`, `--metadata`, `--no-chrome`, `--ref`, `--remote…`, `--teleport` | not for OnlyBash | Anthropic's account, cloud and apps |
+| `--advisor`, `--allow-account-switch`, `--chrome`, `--cloud`, `--correlation-id`, `--desktop`, `--environment`, `--metadata`, `--no-chrome`, `--ref`, `--remote…`, `--teleport` | not for OnlyBash | Anthropic's account, cloud and apps |
 | `--enable-auto-mode` | not for OnlyBash | removed in Claude Code; `--permission-mode auto` |
 
 ## Subcommands
@@ -228,7 +229,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `EnterWorktree`, `ExitWorktree` | partly | tools `enter_worktree`, `exit_worktree`; a question before work is lost, also when you quit; `/clear` and `/branch` leave the worktree ([Worktrees](reference.md#worktrees), `internal/server/session_worktree_test.go`) |
 | `ListAgents`, `SendMessage` | partly | `send_message` and `session_status` |
 | `ListMcpResourcesTool`, `ReadMcpResourceTool` | same | one tool, `mcp_resources` ([Resources and prompts](skills-and-mcp.md#resources-and-prompts)) (`internal/server/mcp_offers_test.go`) |
-| `McpEvents`, `ReadNotifications` | missing | P24 |
+| `McpEvents`, `ReadNotifications` | missing | not built, see [MCP](#mcp) |
 | `WaitForMcpServers` | on purpose | nothing has to be called: a prompt waits up to 5 seconds (`MCP_CONNECT_TIMEOUT_MS`) for a server that is still starting, and one that comes later joins the turn that runs (`Soon` in `internal/mcp/patience.go`, `internal/mcp/patience_test.go`) |
 | `LSP` | partly | the lookups and the errors after a change, with a plugin's server; errors that were there before are told once too ([Language servers](plugins.md#language-servers); `internal/lsp`) |
 | `Monitor` | partly | `bash` with `notify_on` wakes the model at a line that matches |
@@ -280,7 +281,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | before the first run | on purpose | every hook of yours or a project waits for your approval, with `-p` too (**approval**) |
-| `type: command`, `if`, `timeout`, `shell`, `args` | partly | `args` not on Windows, where a hook without `shell` never runs in PowerShell; matchers are RE2 |
+| `type: command`, `if`, `timeout`, `shell`, `args` | partly | on Windows `args` needs the bash of Git for Windows, and a hook without `shell` never runs in PowerShell; matchers are RE2 |
 | `type: http`, `onFailure` | on purpose | the approval names the URL, the headers and their variables; no redirects ([Hooks](configuration.md#hooks), `internal/hooks/http_test.go`, `evidence/card-404`) |
 | `async` | same | `internal/server/async_hooks_test.go` |
 | `type: mcp_tool`, `prompt`; `asyncRewake` | partly | `mcp_tool` not on the events outside a turn; a `prompt` hook without `model` asks the conversation's model ([Hooks](configuration.md#hooks), `internal/hooks/model_test.go`) |
@@ -315,6 +316,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `permissions.*` | partly | `internal/runtime/rules_table_internal_test.go`; `blockReadsOutsideWorkingDirectories` and `blockWritesOutsideWorkingDirectories` refuse commands too, as far as the path is seen ([Keep the agent in the project](configuration.md#keep-the-agent-in-the-project), `internal/runtime/outside_internal_test.go`); Claude Code asks about such commands or leaves them alone, and its sandbox hides the folders |
 | `disableAutoMode` at the top level | same | as inside `permissions` (`internal/config/claudecode.go`, `internal/config/limits_test.go`) |
 | `sandbox` | on purpose | a form of its own with `mode`, off by default (**defaults**); Claude Code's `{"enabled": true}` turns it on too, from your own or the managed settings, and its keys are translated (`internal/config/limits.go`) |
+| `sandbox.excludedCommands`, `allowManagedExcludedCommandsOnly` | partly | the same entries and the same shapes that stay inside ([Commands that stay out](configuration.md#commands-that-stay-out), `internal/runtime/excluded_commands_internal_test.go`); a repository's list does nothing (**repository**), and a managed `allowUnsandboxed: false` ends the users' lists |
 | `sandbox.filesystem.allowRead`, `sandbox.credentials.preset` | same | the same list of logins is hidden, on Linux; the agent's file tools do not read them either; not from a project (`internal/sandbox/logins.go`, `internal/sandbox/policy_test.go`) |
 | `sandbox.network.allowedDomains`, `deniedDomains` | partly | the same entries, on Linux, from your own and the managed settings; through a proxy for HTTP and HTTPS, not for SSH; a host that is not listed is refused and offered after the turn, not asked about while the command waits, in every mode, `bypassPermissions` too; `WebFetch(domain:…)` rules do not count for commands, except [the managed ones](configuration.md#only-listed-hosts) (`internal/sandbox/hosts.go`) |
 | `sandbox.network.strictAllowlist`, `allowManagedDomainsOnly` | partly | the same sources and the same refusal without a question ([Only listed hosts](configuration.md#only-listed-hosts)); `WebFetch(domain:…)` rules count for the second key only; where there is no sandbox, commands do not run instead of running with every host open, unless `failIfUnavailable` is `false` (`internal/config/hosts.go`, `internal/server/sandbox_hosts.go`) |
@@ -447,7 +449,9 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `list_changed` | same | [Changed tools](skills-and-mcp.md#questions-of-a-server) (`internal/mcp/modern_test.go`) |
 | reconnecting | partly | a first connection by URL is tried again with growing waits; a lost one with the next call, once (`internal/mcp/hints.go`), up to five times in the background, and after a failure that can pass for up to a day, as `retrying` in `/mcp` (`internal/mcp/return_test.go`, `unused_test.go`); with `-p` for as long as OnlyBash's daemon runs, up to a day too, where Claude Code stops after about half an hour for most servers |
 | protocol 2026-07-28 (no handshake) | same | [Versions of MCP](skills-and-mcp.md#versions-of-mcp); `MCP_PROTOCOL_NEGOTIATION`; `MCP_SDK_GENERATION=v1` does not weaken the checks when you sign in; a server that does not answer is asked again by the next daemon, not after 7 days; `internal/mcp/modern_test.go` |
-| channels, events, tasks on the server | missing | P24 |
+| channels | partly | `--channels` takes any plugin and `server:NAME`, not only plugins of a list, so there is no `--dangerously-load-development-channels`; a permission question is not sent to a channel, as nothing but you may answer one here ([Channels](skills-and-mcp.md#channels), `internal/server/channels_test.go`) |
+| events of a server (`McpEvents`) | missing | not built: a public beta that needs a claude.ai account and the MCP version 2026-07-28; a channel does the same with every account |
+| tasks on the server | missing | not built: an extension of MCP. A call that takes long goes to the background after two minutes all the same ([How long a server may take](skills-and-mcp.md#how-long-a-server-may-take)) |
 | claude.ai connectors | not for OnlyBash | |
 
 ## Subagents

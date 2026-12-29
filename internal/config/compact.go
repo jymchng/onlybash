@@ -182,6 +182,16 @@ func MaxOutputTokens(flag ...*Settings) int {
 	return DefaultMaxOutputTokens
 }
 
+// CacheOffBy names the variable that turns prompt caching off, "" for none.
+func CacheOffBy() string {
+	for _, k := range []string{"DISABLE_PROMPT_CACHING", "ONLYBASH_DISABLE_PROMPT_CACHING"} {
+		if v := strings.TrimSpace(os.Getenv(k)); v != "" && v != "0" && !strings.EqualFold(v, "false") {
+			return k
+		}
+	}
+	return ""
+}
+
 // PromptCachePolicy reports whether prompt-caching hints are off and the
 // cache TTL to request. DISABLE_PROMPT_CACHING (Claude Code's variable) or
 // ONLYBASH_DISABLE_PROMPT_CACHING turn caching off; ONLYBASH_PROMPT_CACHE_TTL
@@ -196,11 +206,7 @@ func PromptCachePolicy(flag ...*Settings) (disabled bool, ttl string) {
 			ttl = "5m"
 		}
 	}()
-	for _, k := range []string{"DISABLE_PROMPT_CACHING", "ONLYBASH_DISABLE_PROMPT_CACHING"} {
-		if v := strings.TrimSpace(os.Getenv(k)); v != "" && v != "0" && !strings.EqualFold(v, "false") {
-			disabled = true
-		}
-	}
+	disabled = CacheOffBy() != ""
 	st, err := LoadSettings(flag...)
 	if err == nil {
 		if st.PromptCaching != nil && !*st.PromptCaching {
