@@ -101,7 +101,7 @@ func TestBrowserUI(t *testing.T) {
 
 	// A question of the agent.
 	p.say("ask: Which color?")
-	page.Sees("Which color?")
+	page.Sees("Send the answer") // its words are in the prompt as well
 	time.Sleep(700 * time.Millisecond)
 	page.Press("Blue")
 	page.Press("Send the answer")
