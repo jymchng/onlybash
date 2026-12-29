@@ -27,20 +27,19 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 	var others []string
 	compacted, from := false, req.Model
 	for {
-		sentAt = e.now(cfg)
-		req.HasFallback = st.fallbackLeft()
-		if st.counted, err = e.enterBudget(ctx, cfg, st, req, st.expected); err != nil {
-			return nil, sentAt, err
+		if err := e.admit(ctx, st, req); err != nil {
+			return nil, e.now(cfg), err
 		}
 		sentAt = e.now(cfg)
+		req.HasFallback = st.fallbackLeft()
 		resp, err = completeCapped(e.countLost(ctx, cfg, st, req.Model, "", sentAt), cfg.Provider, req, deltas)
 		if err == nil {
 			if first != nil {
 				st.notice = core.SwitchedModel(from, req.Model)
 			}
-			return resp, sentAt, nil
+			return resp, sentAt, nil // charge counts it, then it has landed
 		}
-		st.counted()
+		st.land()
 		if ctx.Err() != nil {
 			return nil, sentAt, err
 		}

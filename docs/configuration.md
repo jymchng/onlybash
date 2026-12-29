@@ -1897,10 +1897,11 @@ At 80% you see one warning, also for a turn's `max_tokens` and `max_runtime`; th
 model is not told of it. `/status` shows the budget of conversations. Beyond the limit the turn
 fails with `budget exceeded` and says how to go on: `continue` is a new turn with the
 turn's budget again, and a conversation at its limit goes on when you raise the setting.
-The check follows each reply, so the last one can go beyond the limit. With several
-agents at work that is one request, not one for each: a request waits while those under
-way are expected to use up what is left, by what the last one of each agent cost (two
-minutes at most, as one can itself be waiting for the provider). Subagents of
+The check follows each reply, so the last one can go beyond the limit. With many agents
+at work, only as many ask the model at once near the end as still fit: a request counts
+with what the dearest of the last replies cost. The rest wait for a
+reply, and one always goes. When none has come or begun for two minutes, as with a provider that is
+silent, one more goes. Subagents of
 the turn, in the background too, stop at once, also in the middle of a command or a
 reply, and no new one asks the model. The agents of a workflow stop at their next
 reply. A model

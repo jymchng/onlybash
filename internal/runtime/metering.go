@@ -98,12 +98,15 @@ func (e *EngineImpl) count(cfg *Config, st *runState, sentAt time.Time, r teleme
 			}
 		}
 	}
-	if r.Query == "" && !r.Lost {
-		st.expected = r.USD
-	}
 	cfg.Telemetry.Reply(r)
 	if cfg.Spent != nil {
 		cfg.Spent(r.Model, sentAt, r.Usage, r.USD, p.HasPrice())
+	}
+	if r.Query == "" && !r.Lost && r.USD > 0 {
+		st.lastReply = r.USD
+		for _, m := range st.meter.payers() {
+			m.flights.replied(r.USD)
+		}
 	}
 	err := st.meter.Add(r.Usage, p.At(sentAt), e.now(cfg))
 	if err == nil {
@@ -140,11 +143,7 @@ func (e *EngineImpl) countLost(ctx context.Context, cfg *Config, st *runState, m
 // exceeds is not an error here: the reply is paid for, and the loop ends the
 // run before its next request (budgetBreach).
 func (e *EngineImpl) meteredComplete(ctx context.Context, cfg *Config, st *runState, req model.Request) (*model.Response, error) {
-	counted, err := e.enterBudget(ctx, cfg, st, &req, 0)
-	if err != nil {
-		return nil, err
-	}
-	defer counted()
+	defer e.admitAside(ctx, cfg, st, &req)()
 	sentAt := e.now(cfg)
 	resp, err := cfg.Provider.Complete(e.countLost(ctx, cfg, st, req.Model, telemetry.MadeFor(ctx), sentAt), req)
 	if err == nil && resp != nil {

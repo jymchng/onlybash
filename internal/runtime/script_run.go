@@ -99,8 +99,7 @@ type scriptRun struct {
 	args     json.RawMessage
 	delegate func(ctx context.Context, ref, prompt string) (string, error)
 	over     func(usd float64, tokens int64) error // the budget is used up
-	room     *BudgetMeter
-	from     context.Context // for its values
+	from     context.Context                       // for its values
 	callID   string
 	ended    func(*scriptRun, error)
 	again    func() (shellID string) // starts a run that goes on from this one
@@ -382,9 +381,9 @@ func (s *scriptRun) try(ctx context.Context, c script.Call, opts DelegationOptio
 			s.tries[c.ID] = cancel
 		}
 		s.mu.Unlock()
-		dctx := withScript(WithDelegationOptions(valuesOf{actx, s.from}, opts), scriptScope{run: actx, spent: func(usd float64, tokens int64) {
+		dctx := withScript(WithDelegationOptions(valuesOf{actx, s.from}, opts), scriptScope{actx, func(usd float64, tokens int64) {
 			s.spent(c.ID, usd, tokens)
-		}, room: s.room})
+		}})
 		answer, err = s.delegate(dctx, cmp.Or(c.AgentType, "workflow "+s.workflow.Name), c.Prompt)
 		again := ctx.Err() == nil && errors.Is(context.Cause(actx), errAgain)
 		s.mu.Lock()
@@ -500,7 +499,6 @@ func (v valuesOf) Value(key any) any {
 type scriptScope struct {
 	run   context.Context
 	spent func(usd float64, tokens int64)
-	room  *BudgetMeter // of the run that started the workflow
 }
 
 type scriptScopeKey struct{}
