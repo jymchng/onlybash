@@ -193,10 +193,12 @@ func (s *Settings) applyEnvLayer() {
 		// Sent as "Authorization: Bearer <token>", in place of x-api-key.
 		a.APIKey, a.AuthHeader = "Bearer "+v, "Authorization"
 	}
-	for name, value := range customHeaders() {
+	headers := customHeaders()
+	for name, value := range headers {
 		a.setHeader(name, value)
 	}
-	if _, v := envvar.First("ANTHROPIC_MODEL"); v != "" || s.Model == "" && a.Model == "" {
+	_, modelName := envvar.First("ANTHROPIC_MODEL")
+	if v := modelName; v != "" || s.Model == "" && a.Model == "" {
 		if v == "" { // counts when nothing else chose a model
 			if _, v = envvar.First("ANTHROPIC_DEFAULT_MODEL"); slices.Contains([]string{"default", "inherit", "opusplan", "haiku"}, strings.ToLower(v)) {
 				v = ""
@@ -210,7 +212,7 @@ func (s *Settings) applyEnvLayer() {
 	if a.API != "" {
 		s.Providers["anthropic"] = a
 	}
-	s.applyCloudEnv()
+	s.applyCloudEnv(headers, modelName)
 	// A gateway's /models fills the model list (Claude Code's
 	// CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY).
 	if envvar.Truthy("ONLYBASH_ENABLE_GATEWAY_MODEL_DISCOVERY") {

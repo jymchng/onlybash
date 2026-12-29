@@ -58,21 +58,18 @@ func (s *Settings) inUse() string {
 // applyCloudEnv is applyEnvLayer for the providers in a cloud: their own
 // addresses, and, for the one in use, Claude Code's variables for every
 // provider. It runs each time the settings are read, so it looks up little.
-func (s *Settings) applyCloudEnv() {
-	if name := envvar.Get("ANTHROPIC_FOUNDRY_RESOURCE"); name != "" && resourceName.MatchString(name) {
-		s.setBaseURL("foundry", "https://"+name+".services.ai.azure.com/anthropic")
+func (s *Settings) applyCloudEnv(headers map[string]string, name string) {
+	if r := envvar.Get("ANTHROPIC_FOUNDRY_RESOURCE"); r != "" && resourceName.MatchString(r) {
+		s.setBaseURL("foundry", "https://"+r+".services.ai.azure.com/anthropic")
 	}
 	s.setBaseURL("azure", envvar.Get("AZURE_OPENAI_ENDPOINT"))
-	if v := envvar.Get("OPENAI_API_VERSION"); v != "" {
-		if p, ok := s.Providers["azure"]; ok {
-			p.APIVersion = v
-			s.Providers["azure"] = p
-		}
+	if p := s.Providers["azure"]; p.BaseURL != "" {
+		p.APIVersion = firstNonEmpty(envvar.Get("OPENAI_API_VERSION"), p.APIVersion)
+		s.Providers["azure"] = p
 	}
 	for _, c := range clouds {
 		s.setBaseURL(c.name, envvar.Get(c.baseURL))
 	}
-	headers, name := customHeaders(), envvar.Get("ANTHROPIC_MODEL")
 	if len(headers) == 0 && name == "" {
 		return
 	}
@@ -99,14 +96,18 @@ func (s *Settings) setBaseURL(provider, address string) {
 
 // customHeaders are ANTHROPIC_CUSTOM_HEADERS and ANTHROPIC_BETAS.
 func customHeaders() map[string]string {
+	lines, betas := envvar.Get("ANTHROPIC_CUSTOM_HEADERS"), envvar.Get("ANTHROPIC_BETAS")
+	if lines+betas == "" {
+		return nil
+	}
 	out := map[string]string{}
-	for _, line := range strings.Split(envvar.Get("ANTHROPIC_CUSTOM_HEADERS"), "\n") {
+	for _, line := range strings.Split(lines, "\n") {
 		if name, value, ok := strings.Cut(line, ":"); ok && strings.TrimSpace(name) != "" {
 			out[strings.TrimSpace(name)] = strings.TrimSpace(value)
 		}
 	}
-	if v := envvar.Get("ANTHROPIC_BETAS"); v != "" {
-		out["anthropic-beta"] = v
+	if betas != "" {
+		out["anthropic-beta"] = betas
 	}
 	return out
 }
