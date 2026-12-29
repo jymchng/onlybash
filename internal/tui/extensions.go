@@ -588,11 +588,11 @@ func (m *model) runSkill(name, args string) tea.Cmd {
 	}
 	text := strings.TrimSpace(name + " " + args)
 	own := slices.ContainsFunc(m.skillCmds, func(c slashCommand) bool { return c.Name == name && c.Replaces })
-	if own && !m.toldReplaced[name] {
-		if m.toldReplaced == nil {
-			m.toldReplaced = map[string]bool{}
+	if own && !m.toldOnce[name] {
+		if m.toldOnce == nil {
+			m.toldOnce = map[string]bool{}
 		}
-		m.toldReplaced[name] = true
+		m.toldOnce[name] = true
 		m.sessionReply(text, i18n.F("This is the project's own %s, in place of the built-in one. /skills can switch it off.", name), false)
 	} else {
 		m.addSent(text)
