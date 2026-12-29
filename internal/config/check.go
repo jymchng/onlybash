@@ -122,7 +122,7 @@ func (s *Settings) Check() []error {
 				api = def.API
 			}
 			if style, err := model.ParseReplayStyle(r.Replay); err != nil {
-				bad(key+".reasoning.replay", r.Replay, "none, reasoning_content or thinking")
+				bad(key+".reasoning.replay", r.Replay, "none, reasoning_content, reasoning, reasoning_details, parts or thinking")
 			} else if w := style.Wire(); w != "" && api != "" && api != string(w) {
 				found = append(found, errs.Errorf("%s.reasoning.replay: %q needs api %q, not %q", key, r.Replay, w, api))
 			}

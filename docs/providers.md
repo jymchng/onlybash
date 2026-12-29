@@ -17,6 +17,23 @@ begun with another provider and moved over with `/model`.
 | --- | --- | --- |
 | `openai` | 29 December 2026 | developers.openai.com: guides migrate-to-responses, reasoning, function-calling; API reference |
 | `xai` | 29 December 2026 | docs.grok.com: REST API reference (inference), model capabilities, regions, debugging |
+| `gemini` | 29 December 2026 | aistudio.google.com: OpenAI compatibility. Its page on thought signatures no longer shows this format; it was read on 28 December |
+| `mistral` | 29 December 2026 | docs.mistral.ai: chat and models endpoints, reasoning, function calling; the checks in Mistral's own `mistral-common` |
+| `deepseek` | 29 December 2026 | api-docs.deepseek.com: first page, thinking mode, chat completion, error codes |
+| `groq` | 29 December 2026 | console.groq.com: quickstart, OpenAI compatibility, API reference, reasoning, tool use |
+| `openrouter` | 29 December 2026 | openrouter.ai: API overview, parameters, errors, reasoning tokens, tool calling, list of models |
+| `together` | 29 December 2026 | docs.together.ai: chat completions, OpenAI compatibility, reasoning |
+| `fireworks` | 29 December 2026 | docs.fireworks.ai: quickstart, chat completions, OpenAI compatibility, reasoning |
+| `cerebras` | 29 December 2026 | inference-docs.cerebras.ai: quickstart, chat completions, reasoning |
+| `moonshot` | 29 December 2026 | platform.kimi.ai: chat API, guides to the thinking models |
+| `ollama` | 29 December 2026 | docs.ollama.com: OpenAI compatibility |
+| `lmstudio` | 29 December 2026 | lmstudio.ai: OpenAI compatibility |
+| `vllm` | 29 December 2026 | docs.vllm.ai: OpenAI-compatible server, tool calling, reasoning outputs |
+| `llamacpp` | 29 December 2026 | the server's README at github.com/ggml-org/llama.cpp |
+| `azure`, `foundry` | 28 and 29 December 2026 | learn.microsoft.com: reasoning models, Claude in Foundry; own tests |
+| `bedrock`, `vertex` | 28 December 2026 | AWS and Google Cloud documentation; own tests |
+| `anthropic` | 29 December 2026 | platform.claude.com: stop reasons, extended thinking; own tests |
+| `chatgpt` | - | has no public documentation; own tests |
 
 ## OpenAI's two APIs
 
@@ -43,3 +60,24 @@ newer models no tools at all. OnlyBash always sends tools, so the built-in
   this for that provider and model until it restarts. With Azure this works at
   the resource's own address with the current API, not with a dated
   `apiVersion` or at a gateway.
+
+## Where Chat Completions differ
+
+"Speaks OpenAI's format" is true of most, up to these differences. OnlyBash
+goes by the provider's address, and for a gateway to it by the provider's name.
+
+| Provider | What is different |
+| --- | --- |
+| `mistral` | The output limit is `max_tokens`. A call's id has exactly nine letters and digits: ids of other providers get one of their own when a conversation moves here. Thinking comes and goes back as parts of the content. |
+| `deepseek` | `max_tokens`. With tools, all earlier reasoning must come back; if some is missing, the request goes out with thinking turned off. Two more reasons to stop mean that the server broke off: the request is sent again. |
+| `together` | `max_tokens`. `reasoning_content` goes back. Cached tokens may be counted at the top of `usage`. |
+| `lmstudio` | `max_tokens`. |
+| `groq` | A tool result has no `name`. Its page does not say that reasoning should go back, so none does. |
+| `openrouter` | No `name` either: it would be written in front of the result. `reasoning_details` go back unchanged. An error may come with HTTP 200, in the answer or in the middle of the stream, with a number as its code. |
+| `moonshot` | `reasoning_content` goes back. A message with tool calls from another provider gets an empty one; the documentation asks for the field and does not say what an old conversation should do. |
+| `fireworks`, `cerebras` | `reasoning_content` and `reasoning` go back. |
+| `gemini` | A call's signature goes back; see [Google Gemini](configuration.md#providers-are-settings). |
+| `vllm` | Takes tools only when started with `--enable-auto-tool-choice` and `--tool-call-parser NAME`. Without them the turn fails, and OnlyBash says so. |
+
+What only its writer can read (encrypted or signed thinking) goes back to the
+same provider and model. After `/model` the others get the text and the calls.

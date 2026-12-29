@@ -128,6 +128,7 @@ func parseModelList(raw []byte) (out []ModelInfo, isList bool, err error) {
 			ID            string `json:"id"`
 			ContextLength int    `json:"context_length"`
 			ContextWindow int    `json:"context_window"`
+			MaxContext    any    `json:"max_context_length"` // Mistral's
 			// Anthropic's; other lists may mean something else by the names.
 			MaxInput  any `json:"max_input_tokens"`
 			Lifecycle any `json:"lifecycle"`
@@ -156,7 +157,8 @@ func parseModelList(raw []byte) (out []ModelInfo, isList bool, err error) {
 			continue // a request for it fails
 		}
 		input, _ := d.MaxInput.(float64)
-		add(ModelInfo{ID: d.ID, ContextLength: max(d.ContextLength, d.ContextWindow, int(input)), Pricing: perTokenPricing(d.Pricing), NoVision: noImageInput(d.Architecture, d.Capabilities)})
+		context, _ := d.MaxContext.(float64)
+		add(ModelInfo{ID: d.ID, ContextLength: max(d.ContextLength, d.ContextWindow, int(input), int(context)), Pricing: perTokenPricing(d.Pricing), NoVision: noImageInput(d.Architecture, d.Capabilities)})
 	}
 	for _, m := range body.Models {
 		add(ModelInfo{ID: strings.TrimPrefix(m.Name, "models/"), ContextLength: m.InputTokenLimit})

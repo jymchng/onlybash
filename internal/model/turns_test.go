@@ -23,7 +23,10 @@ import (
 type service struct {
 	at string // the address of a turn
 
-	thinks string // the field a reply's thinking comes in: "" for none documented
+	// thinks is where a reply's thinking comes: the field's name, "parts" of
+	// the content, "items" of the Responses API, Gemini's "signature"; "" for
+	// none that goes back.
+	thinks string
 	back   bool   // and it must come back with the calls, unchanged
 	callID string // the id of a call begins so
 	whole  bool   // a call comes in one piece, not with its arguments in several
@@ -32,12 +35,42 @@ type service struct {
 	refusal string // how a refusal ends; "" for none documented
 	cut     string // how the output limit ends an answer, if not with "length"
 	midway  string // an error in the middle of a stream, "" for none documented
+	cached  string // where the cached tokens are, if not in the details
 	limit   http.Header
 }
 
 var services = map[string]service{
 	"openai": {at: "https://api.openai.com/v1/responses", thinks: "items", back: true, callID: "call_", refusal: "item"},
 	"xai":    {at: "https://api.grok.com/v1/responses", thinks: "items", back: true, callID: "call_", refuse: asksForSealed},
+
+	"gemini":   {at: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", thinks: "signature", back: true, callID: "function-call-", whole: true},
+	"mistral":  {at: "https://api.mistral.ai/v1/chat/completions", thinks: "parts", back: true, whole: true, refuse: refuses(true, false, true), cut: "model_length"},
+	"deepseek": {at: "https://api.deepseek.com/chat/completions", thinks: "reasoning_content", back: true, callID: "call_00_", refuse: refuses(true, false, false), cached: "hit"},
+	"groq":     {at: "https://api.groq.com/openai/v1/chat/completions", callID: "call_", whole: true, refuse: refuses(false, true, false)},
+	"openrouter": {at: "https://openrouter.ai/api/v1/chat/completions", thinks: "reasoning_details", back: true, callID: "call_", refuse: refuses(false, true, false), refusal: "content_filter",
+		midway: `{"id":"1","error":{"code":429,"message":"Rate limit exceeded"},"choices":[{"index":0,"delta":{"content":""},"finish_reason":"error"}]}`,
+		limit:  http.Header{"X-Ratelimit-Reset": {"1000000000000"}}},
+	"together":  {at: "https://api.together.xyz/v1/chat/completions", thinks: "reasoning_content", back: true, callID: "call_", refuse: refuses(true, false, false), cached: "top"},
+	"fireworks": {at: "https://api.fireworks.ai/inference/v1/chat/completions", thinks: "reasoning_content", back: true, callID: "call_"},
+	"cerebras":  {at: "https://api.cerebras.ai/v1/chat/completions", thinks: "reasoning", back: true, whole: true, limit: http.Header{"X-Ratelimit-Reset-Tokens-Minute": {"0.01"}}},
+	"moonshot":  {at: "https://api.moonshot.ai/v1/chat/completions", thinks: "reasoning_content", back: true, callID: "bash:", refuse: reasonsInAll, cached: "top"},
+	"ollama":    {at: "http://localhost:11434/v1/chat/completions", callID: "call_", whole: true},
+	"lmstudio":  {at: "http://localhost:1234/v1/chat/completions", refuse: refuses(true, false, false)},
+	"vllm":      {at: "http://localhost:8000/v1/chat/completions", callID: "chatcmpl-tool-"},
+	"llamacpp":  {at: "http://localhost:8080/v1/chat/completions"},
+
+	"opencode":    {at: "https://opencode.ai/zen/v1/chat/completions", callID: "call_"},
+	"commandcode": {at: "https://api.commandcode.ai/provider/v1/chat/completions", callID: "call_"},
+}
+
+// Kimi refuses a message with calls that has no reasoning_content.
+func reasonsInAll(body map[string]any) string {
+	for i, v := range list(body["messages"]) {
+		if m := v.(map[string]any); m["tool_calls"] != nil && m["reasoning_content"] == nil {
+			return fmt.Sprint("thinking is enabled but reasoning_content is missing in assistant tool call message at index ", i)
+		}
+	}
+	return ""
 }
 
 // xAI recommends asking for the encrypted reasoning by name.
@@ -107,7 +140,7 @@ func (p *standIn) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	out := answer(200, nil, kind, text)
 	if p.scene == "breaks" && p.asked == 1 && streams {
-		out.Body = cutBody{strings.NewReader(text[:strings.LastIndex(text[:len(text)*2/3], "\n\n")+2])}
+		out.Body = cutBody{strings.NewReader(text[:strings.LastIndex(text[:strings.Index(text, `"lo"`)], "\n\n")+2])}
 	}
 	return out, nil
 }
@@ -145,6 +178,9 @@ func (p *standIn) refuse(body map[string]any) string {
 	if len(open) > 0 {
 		return fmt.Sprint("no result for ", open)
 	}
+	if why := p.refuseChat(body); why != "" {
+		return why
+	}
 	if body["input"] != nil {
 		if body["store"] != false {
 			return "store"
@@ -163,7 +199,7 @@ func list(v any) []any { l, _ := v.([]any); return l }
 // reply is the answer to the scene, in the provider's form.
 func (p *standIn) reply(body map[string]any, stream bool) string {
 	last := ""
-	in := list(body["input"])
+	in := append(list(body["input"]), list(body["messages"])...)
 	if len(in) > 0 {
 		it := in[len(in)-1].(map[string]any)
 		if last, _ = it["role"].(string); it["type"] == "function_call_output" {
@@ -173,6 +209,9 @@ func (p *standIn) reply(body map[string]any, stream bool) string {
 	scene := p.scene
 	if (scene == "calls" || scene == "moved") && last == "tool" {
 		scene = "text"
+	}
+	if body["messages"] != nil {
+		return p.chat(scene, stream)
 	}
 	return p.items(scene)
 }
@@ -228,8 +267,8 @@ func TestEveryProviderCarriesATurn(t *testing.T) {
 			continue
 		}
 		for _, streams := range []bool{true, false} {
-			for _, scene := range []string{"text", "calls", "image", "cut", "refusal", "limit", "breaks", "moved"} {
-				if scene == "refusal" && s.refusal == "" {
+			for _, scene := range []string{"text", "calls", "image", "cut", "refusal", "limit", "breaks", "midway", "moved"} {
+				if scene == "refusal" && s.refusal == "" || scene == "midway" && s.midway == "" {
 					continue
 				}
 				t.Run(fmt.Sprintf("%s/%s/%t", name, scene, streams), func(t *testing.T) { carry(t, name, s, scene, streams) })
@@ -244,7 +283,7 @@ func carry(t *testing.T, name string, s service, scene string, streams bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.APIKey, cfg.HTTPClient = "k", &http.Client{Transport: at}
+	cfg.APIKey, cfg.HTTPClient = "sk-test", &http.Client{Transport: at}
 	p, err := model.NewFromConfig(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -276,7 +315,7 @@ func carry(t *testing.T, name string, s service, scene string, streams bool) {
 		return out
 	}
 	switch scene {
-	case "text", "limit", "breaks":
+	case "text", "limit", "breaks", "midway":
 		out := turn()
 		if out.Message.Content != "Hello" || out.StopReason != "end_turn" {
 			t.Errorf("%+v", out)

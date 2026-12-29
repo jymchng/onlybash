@@ -423,6 +423,9 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 				io.Reader
 				io.Closer
 			}{io.MultiReader(bytes.NewReader(head), resp.Body), resp.Body}
+			if resp.Header.Get("X-Should-Retry") == "false" {
+				return resp, nil, nil // OpenRouter knows that it does not help
+			}
 			if unsupportedImageInput(string(head)) {
 				return resp, nil, nil // no wait gives the model eyes (PRD-073)
 			}
@@ -494,6 +497,8 @@ func retryAfter(status int, h http.Header, now time.Time) time.Duration {
 			if t, err := time.Parse(time.RFC3339, v); err == nil {
 				out = max(out, t.Sub(now))
 			}
+		case lower == "x-ratelimit-reset":
+			out = max(out, resetAt(v, now))
 		case strings.HasPrefix(lower, "x-ratelimit-reset-"):
 			if d, err := time.ParseDuration(v); err == nil {
 				out = max(out, d)

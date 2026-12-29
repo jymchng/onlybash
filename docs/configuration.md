@@ -629,8 +629,8 @@ you set up: it is not looked for, but asked with them.
 ### Reasoning
 
 Some providers need what the model thought before each reply back in the next
-request. A provider's `reasoning` block says so; without it nothing is kept
-and requests carry no reasoning:
+request. OnlyBash knows it of the built-in ones; for others a provider's
+`reasoning` block says so, and without it requests carry no reasoning:
 
 ```json
 {"providers": {"my-deepseek-gateway": {
@@ -644,12 +644,15 @@ and requests carry no reasoning:
 
 | Field | Meaning |
 | --- | --- |
-| `replay` | `none` (default); `reasoning_content` (`api` `openai`): every assistant message carries its reasoning; `thinking` (`api` `anthropic`): the reply's content blocks go back unchanged, to the same model only, and without any thinking when the entry was edited. Works with servers that do not sign their thinking, such as llama.cpp. |
+| `replay` | Unset: as the provider's documentation asks (below). `none`: nothing. For `api` `openai`: `reasoning_content` or `reasoning`, every assistant message carries its reasoning in the field of this name; `reasoning_details` (OpenRouter) and `parts` (Mistral: the content as the list it came as) go back unchanged, to the same model only. `thinking` (`api` `anthropic`): the reply's content blocks go back unchanged, to the same model only, and without any thinking when the entry was edited. Works with servers that do not sign their thinking, such as llama.cpp. |
 | `efforts` | Effort levels sent unchanged (`low`, `medium`, `high`, `xhigh`, `max`). `low`, `medium` and `high` always are; any other falls to the nearest level below it. Only for `api` `openai`: for Anthropic the model decides (see "Reasoning effort"). Empty (`[]`), for every `api`: no effort is ever sent. |
-| `off` | Request fields that turn thinking off. `Alt+T` sends them (`api` `openai`; a Claude that can do without thinking needs none). With `reasoning_content`, a conversation holding replies without reasoning (from an older version or another provider) is sent with these fields, and without an effort, until those replies leave it (`/compact`, `/clear`). Empty: the request goes without the reasoning and nothing else changes. |
+| `off` | Request fields that turn thinking off. `Alt+T` sends them (`api` `openai`; a Claude that can do without thinking needs none). With `reasoning_content`, a conversation holding replies without reasoning (from an older version or another provider) is sent with these fields, and without an effort, until those replies leave it (`/compact`, `/clear`). Empty: what reasoning there is goes back, and nothing else changes. |
 
-The built-in `deepseek` provider has the block above. Every other provider
-starts with none, `anthropic` included. Settings files merge the block field by
+The built-in `deepseek` provider has the block above. `moonshot`, `together` and
+`fireworks` have `reasoning_content`, `cerebras` has `reasoning`, `openrouter`
+`reasoning_details` and `mistral` `parts`, as their documentation asks. Every
+other provider starts with none, `anthropic` included; with `api` `responses`
+the reasoning always goes back. Settings files merge the block field by
 field; `"off": {}` clears a lower layer's value.
 
 **A gateway that takes no effort level** answers HTTP 400 and names the field
