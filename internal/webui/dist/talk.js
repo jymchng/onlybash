@@ -7,8 +7,10 @@ import { button, el, inPage } from './dom.js';
 import { fromEntries, stateWords, toolAbout, toolEnded, toolName, working } from './entries.js';
 import { titleOf } from './list.js';
 import { markdown, settled } from './markdown.js';
+import { Pictures, giveBack, sendAnew, thumbs, upload } from './pictures.js';
 import { question } from './question.js';
 import { count, folder, oneLine, plainOutput, printable, took } from './text.js';
+import { words } from './words.js';
 
 const windowSize = 200;
 const grows = CSS.supports('field-sizing', 'content'); // the line, by itself
@@ -47,7 +49,9 @@ export class Talk {
     clearInterval(this.clock);
     cancelAnimationFrame(this.frame);
     for (const c of this.cards.values()) c.close();
-    drafts.set(this.id, this.field.value);
+    const waits = [...this.unread.values()].filter((u) => u.waits);
+    drafts.set(this.id, [...waits.map((u) => u.text), this.field.value].filter(Boolean).join('\n'));
+    for (const u of waits) giveBack(this.id, u.pictures);
     this.store.removeEventListener('asks', this.onAsks);
     this.store.removeEventListener('list', this.onList);
     this.store.removeEventListener('task', this.onTask);
@@ -67,8 +71,10 @@ export class Talk {
     this.todos = el('details', { class: 'todos', hidden: true });
     this.field = el('textarea', { id: 'line', rows: 1, dir: 'auto', 'aria-label': 'Message', placeholder: 'Write a message', enterkeyhint: 'enter' });
     this.field.value = drafts.get(this.id);
+    this.pictures = new Pictures(this.id, { changed: () => this.grow(), problem: (text) => { this.news(text, 'failed'); this.say(text, true); } });
+    this.field.addEventListener('paste', (e) => this.pictures.pasted(e));
     this.sendButton = el('button', { type: 'submit', class: 'button main-one' }, 'Send');
-    this.line = el('form', { class: 'line', on: { submit: (e) => { e.preventDefault(); this.send(); } } }, this.field, this.sendButton);
+    this.line = el('form', { class: 'line', on: { submit: (e) => { e.preventDefault(); this.send(); } } }, this.pictures.input, this.pictures.button, this.field, this.sendButton);
     this.cannot = el('p', { class: 'cannot', hidden: true });
     this.field.addEventListener('input', () => this.grow());
     this.field.addEventListener('keydown', (e) => {
@@ -79,9 +85,9 @@ export class Talk {
         this.send();
       }
     });
-    this.foot = el('div', { class: 'foot' }, this.down, this.todos, this.asks, this.state, this.line, this.cannot);
+    this.foot = el('div', { class: 'foot' }, this.down, this.todos, this.asks, this.state, this.pictures.row, this.line, this.cannot);
     this.main.replaceChildren(
-      el('header', { class: 'top' }, inPage('/', { class: 'back', 'aria-label': 'All conversations' }, '←'), el('div', { class: 'names' }, this.name, this.under)),
+      el('header', { class: 'top' }, inPage('/', { class: 'back', 'aria-label': 'All conversations' }, '←'), el('div', { class: 'names' }, this.name, this.under), inPage(`/c/${encodeURIComponent(this.id)}/changes`, { class: 'side' }, words.changes)),
       this.scroll, this.foot);
     this.drawTop();
     this.grow();
@@ -94,14 +100,15 @@ export class Talk {
       this.field.style.height = 'auto';
       this.field.style.height = this.field.scrollHeight + 2 + 'px';
     }
-    this.sendButton.setAttribute('aria-disabled', String(!this.field.value.trim()));
+    this.sendButton?.setAttribute('aria-disabled', String(!this.pictures.list.length && !this.field.value.trim() || !!this.pictures.reading));
   }
 
   // drawLine: a question takes the line's place, as in the terminal, unless
   // something is being written there.
   drawLine() {
-    const busy = document.activeElement === this.field || this.field.value.trim();
+    const busy = document.activeElement === this.field || this.field.value.trim() || this.pictures.list.length > 0;
     this.line.hidden = !!this.session?.cannot_send || (this.cards.size > 0 && !busy);
+    this.pictures.row.hidden = this.line.hidden || !this.pictures.list.length;
     if (!this.line.hidden) this.grow();
   }
 
@@ -406,6 +413,7 @@ export class Talk {
     if (words) {
       this.todos.hidden = true;
       for (const [id, u] of this.unread) if (u.queued) this.notRead(id, u);
+      this.sendWaiting();
       this.say(words);
       this.drawTop();
     }
@@ -574,7 +582,7 @@ export class Talk {
 
   send() {
     const text = this.field.value.trim();
-    if (!text) return;
+    if (this.pictures.reading || !text && !this.pictures.list.length) return;
     if (text.length > 100000) {
       this.news('This message is too long: at most 100,000 characters can be sent.', 'failed');
       return;
@@ -582,7 +590,8 @@ export class Talk {
     this.field.value = '';
     drafts.set(this.id, '');
     this.grow();
-    const id = api.newId(), u = { text, node: this.you(text), fate: el('div', { class: 'fate' }) };
+    const id = api.newId(), pictures = this.pictures.take(), u = { text, pictures, node: this.you(text), fate: el('div', { class: 'fate' }) };
+    if (pictures.length) u.node.append(thumbs(pictures));
     u.node.append(u.fate);
     this.unread.set(id, u);
     this.talk.querySelector('.wait')?.remove();
@@ -593,10 +602,15 @@ export class Talk {
 
   async deliver(id, u) {
     u.node.classList.remove('lost');
+    u.waits = u.pictures.length > 0 && !!this.running && !u.tried;
+    if (u.waits) {
+      u.fate.replaceChildren(el('span', {}, words.afterTurn), this.takeBack(id, u));
+      return;
+    }
     u.fate.replaceChildren('Sending…');
     this.sending++;
     try {
-      const { task_id: task, queued } = await api.send(this.id, u.text, id, u.tried);
+      const { task_id: task, queued } = await api.send(this.id, u.text, id, u.tried, await upload(u.pictures));
       if (this.gone) return;
       if (queued) {
         if (this.unread.has(id)) {
@@ -609,7 +623,14 @@ export class Talk {
         this.attach({ task_id: task, session_id: this.id, created_at: new Date().toISOString() }, true);
       }
     } catch (err) {
-      if (this.gone) { drafts.set(this.id, u.text); return; }
+      if (this.gone) { drafts.set(this.id, u.text); giveBack(this.id, u.pictures); return; }
+      if (err.code === 'turn_runs') { // one that this page has not heard of yet
+        u.waits = true;
+        u.fate.replaceChildren(el('span', {}, words.afterTurn), this.takeBack(id, u));
+        if (!this.running) setTimeout(() => this.sendWaiting(), 2000);
+        return;
+      }
+      if (err.code === 'picture_gone') sendAnew(u.pictures);
       u.tried = true;
       u.node.classList.add('lost');
       // With the same id it is sent once, even when only the answer was lost.
@@ -623,11 +644,19 @@ export class Talk {
     }
   }
 
+  // sendWaiting sends what waited for the end of a turn, one after the other.
+  sendWaiting() {
+    if (this.gone || this.running) return;
+    const [id, u] = [...this.unread].find(([, x]) => x.waits) || [];
+    if (u) this.deliver(id, u);
+  }
+
   takeBack(id, u) {
     return button('Edit', () => {
       this.unread.delete(id);
       u.node.remove();
       this.field.value = [u.text, this.field.value].filter(Boolean).join('\n');
+      this.pictures.put([...u.pictures, ...this.pictures.list].slice(0, 10));
       this.grow();
       this.field.focus();
     }, 'plain');

@@ -157,8 +157,8 @@ func TestAutocompactCommand(t *testing.T) {
 		t.Fatalf("on: %d", config.AutoCompactThreshold())
 	}
 	m.execCommandArgs("/autocompact", "300k")
-	if config.AutoCompactThreshold() != 300_000 {
-		t.Fatalf("threshold: %d", config.AutoCompactThreshold())
+	if n := config.AutoCompactWindow(m.opts.Model); n != 300_000 {
+		t.Fatalf("threshold: %d", n)
 	}
 	if !strings.Contains(strings.Join(m.history, ""), "auto-compact on at 300") {
 		t.Fatalf("no confirmation:\n%s", strings.Join(m.history, ""))

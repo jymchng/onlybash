@@ -1,6 +1,6 @@
 package tui
 
-// /import: what the person set up for Codex, Gemini CLI or Cursor, to mark and
+// /import: what the person set up for Claude Code, Codex, Gemini CLI or Cursor, to mark and
 // bring over. After Claude Code's documentation of /import.
 
 import (
@@ -50,7 +50,20 @@ func (m *model) importCommand(args string) tea.Cmd {
 func (m *model) importMarked(v *importView) tea.Cmd {
 	m.info = nil
 	text, ok := v.found.Import(func(it *importing.Item) bool { return v.on[it] })
-	m.sessionReply("/import", firstNonEmptyStr(text, "Nothing was imported."), !ok)
+	// The list showed only as much of this as there was room for.
+	var out []string
+	for _, l := range strings.Split(v.found.Rest, "\n") {
+		if strings.HasPrefix(l, "Left out: ") {
+			out = append(out, l)
+		}
+	}
+	if text = strings.TrimSpace(text); text == "" {
+		text = "Nothing was imported."
+	}
+	if len(out) > 0 {
+		text += "\n\n" + strings.Join(out, "\n")
+	}
+	m.sessionReply("/import", text, !ok)
 	return tea.Batch(m.loadSkills(false), m.loadMCP(false, false)) // for the menu, and /mcp enable
 }
 
@@ -113,3 +126,6 @@ func (m *model) importTab(room int) (out []string) {
 	// Below: what the selected one is, and what was left out.
 	return append(out, m.styles.dim.Render("\n"+items[v.sel].Lines+"\n\n"+v.found.Rest))
 }
+
+// newcomerLine is for the first start of a person who has Claude Code.
+const newcomerLine = "  You have settings of Claude Code. /import claude lists what it can bring over; its files stay as they are.\n\n"

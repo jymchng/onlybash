@@ -1,0 +1,4 @@
+i=22100; ps=""; for k in html 404 hang 401 old; do i=$((i+1)); python3 -I $T/other.py $i $k & ps="$ps $!"; q remote add h$k --url http://127.0.0.1:$i >/dev/null; done; q remote add none --url http://127.0.0.1:22199 >/dev/null
+sleep 1; for k in html 404 hang 401 old; do A=$(now); q remote test h$k; took $A $k; done; q remote test none
+A=$(now); q remote list; took $A "remote list"; kill $ps
+echo "== IPv6 only"; (cd $D/proj; $X ONLYBASH_API_TOKEN=tok ONLYBASH_HOME=$D/home6/.onlybash HOME=$D/home6 $BIN server --addr '[::1]:22200' >$D/six.log 2>&1 & echo $! > $D/six.pid); mkdir -p $D/home6; sleep 6; q remote add six --url 'http://[::1]:22200' >/dev/null; echo tok | (cd $D/proj; $X $BIN remote login six); q remote test six; echo nottok | (cd $D/proj; $X $BIN remote login six); kill $(cat $D/six.pid)

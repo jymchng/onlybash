@@ -313,6 +313,7 @@ func (m *Memory) restore(snap *memorySnapshot) {
 	for _, c := range snap.Checkpoints {
 		m.checkpoints[c.ID] = c
 	}
+	m.noteCheckpointsLocked()
 	for _, r := range snap.WorkflowRuns {
 		m.workflowRuns[r.ID] = r
 	}
