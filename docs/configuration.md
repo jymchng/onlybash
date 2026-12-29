@@ -1092,6 +1092,14 @@ download has no limit in size, only one of two minutes.
 each whether it answers, its version and what to do. A host that is switched
 off does not count as an issue; a refused token or a wrong setting does.
 
+When the network goes while a session or a message is on its way, the
+request is sent again for up to 90 s under the same key, so the host starts
+one session or turn. Without an answer by then, the agent is told that it may
+have arrived and where to look. A host that cannot be reached at all is
+reported at once. Connecting over SSH may take two minutes on a slow line and
+goes on between requests. A changed host key is refused: the message gives
+the new fingerprint and the way to accept it.
+
 ## Cluster fabric
 
 Servers that share one Postgres (`ONLYBASH_DB_URL`) and one NATS

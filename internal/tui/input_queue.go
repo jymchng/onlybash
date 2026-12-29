@@ -8,6 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -210,8 +211,9 @@ type postedMsg struct {
 
 // postResultMsg reports whether the running turn took a posted prompt.
 type postResultMsg struct {
-	id string
-	ok bool
+	id      string
+	ok      bool
+	unknown bool // no answer: it may have arrived
 }
 
 // postResultsMsg carries the outcomes of a send-now's posts, in queue order.
@@ -244,12 +246,15 @@ func (m *model) postToTurn(text string) tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		ok, err := c.PostTyped(ctx, sid, taskID, id, text, mentions, named)
-		return postResultMsg{id: id, ok: ok && err == nil}
+		return postResultMsg{id: id, ok: ok && err == nil, unknown: client.Unanswered(err)}
 	}
 }
 
 // applyPostResult puts a prompt the turn refused back in the queue.
 func (m *model) applyPostResult(msg postResultMsg) {
+	if msg.unknown {
+		return // the turn may read it still: when it has ended without, it is sent again
+	}
 	for i, p := range m.posted {
 		if p.id == msg.id && msg.ok {
 			m.posted[i].arrived = true

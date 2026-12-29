@@ -112,6 +112,13 @@ func (c *Client) Rebase(prefix string) *Client {
 	return &cp
 }
 
+// OnThisComputer is the client of the daemon that c reaches its host through.
+func (c *Client) OnThisComputer() *Client {
+	cp := *c
+	cp.prefix, _, _ = strings.Cut(c.prefix, "/v1/remote/hosts/")
+	return &cp
+}
+
 // RemoteHost is the host a Rebase client talks to, "" for the daemon itself.
 func (c *Client) RemoteHost() string {
 	_, after, _ := strings.Cut(c.prefix, "/v1/remote/hosts/")
