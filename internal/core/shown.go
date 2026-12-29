@@ -25,6 +25,8 @@ type Notice struct {
 	State string `json:"state,omitempty"`
 	// Detail is the text under the row, at most 500 characters.
 	Detail string `json:"detail,omitempty"`
+	// Channel marks a message that no client knows of before a turn takes it.
+	Channel bool `json:"-"`
 }
 
 // Label names the entry in a list: what was typed, else the first notice.
@@ -99,7 +101,7 @@ func ChannelNotice(server string, meta map[string]string, text string) Notice {
 			break
 		}
 	}
-	return Notice{Text: "← " + from + ": " + clipNotice(text)}
+	return Notice{Text: "← " + from + ": " + clipNotice(text), Channel: true}
 }
 
 // NoticeFrom is the row for a notice that is only text: its first line, and

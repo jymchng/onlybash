@@ -55,6 +55,10 @@ func TestChannel(t *testing.T) {
 		t.Error("a conversation without --channels got the message too")
 	}
 
+	if evs := taskEvents(t, r.srv, r.wakes(sid)[0].ID, "channel.message"); len(evs) != 1 || evs[0].Data["text"] == "" {
+		t.Errorf("clients are told of the message with %d events", len(evs))
+	}
+
 	// A turn that does not name it any more ends it; one that does begins again.
 	r.turn(sid, "mcp_config", string(conf))
 	r.say(message)

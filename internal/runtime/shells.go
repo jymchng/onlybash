@@ -653,6 +653,15 @@ func (n notices) entry(at time.Time) TranscriptEntry {
 	return TranscriptEntry{Role: model.RoleUser, Content: noticeMessage(n.texts), Timestamp: at, Shown: &core.Shown{Notices: n.rows}}
 }
 
+// showChannels tells the clients which messages of channels the model reads now.
+func (e *EngineImpl) showChannels(cfg *Config, rows []core.Notice) {
+	for i := range rows {
+		if rows[i].Channel {
+			e.emit(cfg, "channel.message", map[string]any{"text": rows[i].Text})
+		}
+	}
+}
+
 // waitingNotices are the rows of what was not taken yet, but for commands.
 func (r *Shells) waitingNotices(sessionID string) (rows []core.Notice) {
 	r.mu.Lock()
