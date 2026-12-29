@@ -1,0 +1,40 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.8.107-2568-g3554e3e2[0m[38;5;245m · standin-1[39m
+[38;5;245m/tmp/demo/proj[39m
+
+
+
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  Theme custom:night
+
+    base                   ‹ dark ›            [38;5;245mthe colours it starts from[39m
+  [38;5;37m❯ claude[39m                 –                   [38;5;245mthe accent: spinner, your prompts' mark[39m
+    inverseText            –                   [38;5;245mtext on the accent[39m
+    inactive               –                   [38;5;245mhints, times and other quiet text[39m
+    suggestion             –                   [38;5;245mwhat is marked in lists, paths and code[39m
+    permission             –                   [38;5;245mgoals and questions[39m
+    success                –                   [38;5;245mwhat went well, added lines[39m
+    error                  –                   [38;5;245merrors, removed lines[39m
+    warning                –                   [38;5;245mwarnings, auto mode[39m
+    userMessageBackground  –                   [38;5;245mbehind your messages[39m
+    promptBorder           –                   [38;5;245mthe lines around the prompt[39m
+    planMode               –                   [38;5;245mplan mode in the footer[39m
+    autoAccept             –                   [38;5;245maccept edits in the footer[39m
+    bashBorder             –                   [38;5;245mthe lines around a ! command[39m
+    diffAdded              –                   [38;5;245mbehind added lines[39m
+    diffRemoved            –                   [38;5;245mbehind removed lines[39m
+
+  [38;5;205m❯ your prompt[39m  [38;5;75ma question[39m  [38;5;37ma path[39m  [38;5;245ma hint[39m
+  [38;5;42m✓ done[39m  [38;5;203m✗ failed[39m  [38;5;214m⚠ careful[39m
+  [38;5;42m+ added line[39m  [38;5;203m- removed line[39m
+
+  [38;5;245menter to set the colour · backspace to remove it · ↑/↓ to move · esc to go back[39m
+
