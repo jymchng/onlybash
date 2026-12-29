@@ -547,7 +547,7 @@ func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from s
 	}
 	e.comesBack(ctx, r, from, t)
 	if err := e.start(context.WithoutCancel(ctx), t); err != nil {
-		e.cameBack(t.ID, err)
+		e.cameBack(t.ID, "", err)
 		return "", err
 	}
 	return t.ID, nil

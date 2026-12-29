@@ -65,6 +65,7 @@ type Executor struct {
 	children   map[string]context.CancelFunc
 	places     map[string]int       // subagents at work, by conversation: see place
 	comebacks  map[string]*comeback // by task
+	trees      treeUsers
 	engineOpts runtime.Options
 	// checked holds the sessions already searched for tool calls a crash
 	// interrupted (PRD-062).
@@ -166,13 +167,13 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 	agent, err := e.srv.Store.GetAgent(ctx, task.AgentID)
 	if err != nil {
 		e.fail(ctx, task, errs.Errorf("load agent %s: %w", task.AgentID, err))
-		e.cameBack(task.ID, nil)
+		e.cameBack(task.ID, "", nil)
 		e.srv.turns.ended(task.SessionID, task.ID)
 		return nil
 	}
 	if _, err := e.srv.providerFor(agent.Provider); err != nil {
 		e.fail(ctx, task, err)
-		e.cameBack(task.ID, nil)
+		e.cameBack(task.ID, "", nil)
 		e.srv.turns.ended(task.SessionID, task.ID)
 		return nil
 	}
@@ -193,10 +194,17 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 		e.srv.turns.wait(runCtx, after)
 		// Before inflight is cleared, so a wake that follows keeps the
 		// daemon up without a gap. The first turn learns its session late.
+		left := ""
 		defer func() {
-			e.cameBack(task.ID, nil)
+			e.cameBack(task.ID, left, nil)
 			e.srv.turns.ended(task.SessionID, task.ID)
 		}()
+		leave, err := e.enterTree(runCtx, task.Metadata, task.ParentTaskID != "")
+		if err != nil {
+			e.fail(context.WithoutCancel(runCtx), task, err)
+			return
+		}
+		defer func() { left = leave() }()
 		e.execute(runCtx, task, agent)
 	}()
 	return nil

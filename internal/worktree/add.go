@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -51,9 +52,14 @@ func Add(ctx context.Context, dir, name string, o Options) (*Tree, error) {
 		return nil, err
 	}
 	top = filepath.FromSlash(top)
-	t := &Tree{Path: filepath.Join(top, filepath.FromSlash(Dir), name), Branch: o.Branch, Repo: top}
+	home := top
+	if at := strings.LastIndex(top, filepath.FromSlash("/"+Dir+"/agent-")); at >= 0 && !o.Reuse {
+		// Beside another subagent's, not inside it: with that this one would go, too.
+		home = top[:at]
+	}
+	t := &Tree{Path: filepath.Join(home, filepath.FromSlash(Dir), name), Branch: o.Branch, Repo: home}
 	// A link that came with the repository could lead the files out of it.
-	for at := t.Path; at != top; at = filepath.Dir(at) {
+	for at := t.Path; at != home; at = filepath.Dir(at) {
 		if info, err := os.Lstat(at); err == nil && info.Mode()&os.ModeSymlink != 0 {
 			return nil, errs.Errorf("%s is a link, so no worktree is made there", at)
 		}
