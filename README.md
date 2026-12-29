@@ -66,35 +66,10 @@ curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
 
 Without `curl`: `wget -qO- https://onlybash.uvwx.ai/install.sh | sh`.
 
-<<<<<<< ours
-The installer downloads the latest [release](https://github.com/jymchng/onlybash/releases)
-for your OS and architecture, verifies it against `checksums.txt`, and puts
-`onlybash` in `~/.local/bin`. Later: `onlybash update`. To remove it:
-
-```sh
-onlybash stop && rm ~/.local/bin/onlybash
-rm -rf ~/.onlybash     # also your settings, keys and conversations
-```
-
-On Windows: [three steps](docs/windows.md).
-
-From source (Go 1.26+):
-||||||| base
-The installer downloads the latest [release](https://github.com/jymchng/onlybash/releases)
-for your OS and architecture, verifies it against `checksums.txt`, and puts
-`onlybash` in `~/.local/bin`. Later: `onlybash update`. To remove it:
-
-```sh
-onlybash stop && rm ~/.local/bin/onlybash
-rm -rf ~/.onlybash     # also your settings, keys and conversations
-```
-
-From source (Go 1.26+):
-=======
 The installer checks the [release](https://github.com/jymchng/onlybash/releases)
-against `checksums.txt` and puts `onlybash` in `~/.local/bin`. With Go 1.26 or
-later you can build it yourself:
->>>>>>> theirs
+against `checksums.txt` and puts `onlybash` in `~/.local/bin`. On
+Windows: [three steps](docs/windows.md). With Go 1.26 or later you can build it
+yourself:
 
 ```sh
 go install github.com/jymchng/onlybash/cmd/onlybash@latest
