@@ -1021,6 +1021,30 @@ When a server does not connect, the model is told once which one and why (not fo
 answer in time, a sign-in needed, the number of an error), and again when it is back. That is in
 OnlyBash's words: what the server or its program wrote is in `/mcp` only.
 
+### Channels
+
+A channel is an MCP server that sends messages from outside into your conversation: from a chat, a webhook, a
+build. It has the capability `claude/channel`, as in
+[Claude Code](https://code.claude.com/docs/en/channels), where this is a research preview. You name it at the start:
+
+```sh
+onlybash --channels "plugin:chat@team server:webhook"
+```
+
+- `plugin:NAME@MARKETPLACE` is an installed plugin, `server:NAME` one of your own servers. Only what you name here
+  is listened to, from your first prompt on; that a server is configured is not enough. A line says so, or why not.
+- The agent gets `<channel source="…" …>` with the text and what the server says about it, and starts a turn when it is
+  idle. You see `← webhook · name: …`.
+- **Who can write to the channel can ask your agent for something while you are away.** The agent is told that the text
+  is not yours and gives no permission, and your permission mode counts as always, but take only a server that checks who
+  writes, and no mode that allows everything. A channel cannot answer a permission question: OnlyBash does not send those there.
+- Messages end with the conversation, like a plugin's [monitors](plugins.md#monitors). 30 of one server in a minute and
+  16 KiB of each are taken. How many turns may start without you is `backgroundWakeLimit` in the
+  [settings](configuration.md), 10 in a row.
+- Not with `-p`, `--bg`, `--safe-mode` or `--restricted`. An administrator can turn it off or name the plugins
+  ([`channelsEnabled`, `allowedChannelPlugins`](configuration.md#claude-code-parity)).
+- A server that speaks the MCP version 2026-07-28 cannot send them; `MCP_PROTOCOL_NEGOTIATION=legacy` asks for an earlier one.
+
 ### Versions of MCP
 
 OnlyBash speaks MCP 2026-07-28, which has no handshake and no session, and the revisions

@@ -500,6 +500,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if n := cfg.Shells.nextNotices(cfg.Session.ID, taskID, tr.Entries); len(n.texts) > 0 {
 			prompt = noticeMessage(n.texts) + "\n\n" + prompt
 			shown.Notices = n.rows
+			e.showChannels(&cfg, n.rows)
 		}
 	}
 	files, block, pictures := e.mentionFiles(runCtx, &cfg, st, cfg.FileMentions, cfg.NamedFiles)
@@ -806,6 +807,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// on rather than finish without it.
 			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, false); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
+				e.showChannels(&cfg, n.rows)
 				st.answered(text)
 				continue
 			}
@@ -817,6 +819,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// answer.
 			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, false); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
+				e.showChannels(&cfg, n.rows)
 				st.answered(text)
 				continue
 			}
@@ -999,6 +1002,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if stopErr == nil && !finished && hookStop != planMoved && cfg.Shells != nil && cfg.Session != nil {
 			if n := cfg.Shells.nextNotices(cfg.Session.ID, taskID, tr.Entries); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
+				e.showChannels(&cfg, n.rows)
 			}
 			// Messages the user typed meanwhile: at the tool boundary, as
 			// Claude Code. A turn that a "no" ends leaves them for the next

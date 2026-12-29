@@ -2892,6 +2892,10 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case "monitor.started":
 		m.monitorStarted(ev)
 		cmds = append(cmds, m.pollShells())
+	case "channel.started":
+		m.channelStarted(ev)
+	case "channel.message":
+		m.addNotice(noticeRow(&m.opts, core.Notice{Text: str(ev.Data["text"])}) + "\n")
 	case "hooks.withheld", "hook.finished", "skill.command":
 		m.hooksOf = ""
 		m.applyHookEvent(ev)
