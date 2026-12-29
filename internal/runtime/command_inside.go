@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/lazyregexp"
@@ -163,7 +164,7 @@ func runsInside(out []simpleCommand, c simpleCommand, depth int) []simpleCommand
 			return out
 		}
 		next := c.from(rest, 0)
-		next.fed = next.fed || name == "xargs"
+		next.fed, next.sets = next.fed || name == "xargs", append(slices.Clone(c.sets), assigned(args, rest)...)
 		c = next
 		if unwrap(&c); len(c.words) == 0 {
 			return out

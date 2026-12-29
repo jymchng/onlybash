@@ -518,7 +518,11 @@ func TestGoalFlowKeepsThePersonsFlags(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range f.wait(t, run.ID, core.WorkflowCompleted).PhaseTasks {
+	phases := f.wait(t, run.ID, core.WorkflowCompleted).PhaseTasks
+	if len(phases) != 3 {
+		t.Fatalf("phases %v", phases)
+	}
+	for _, id := range phases {
 		task, err := f.st.GetTask(ctx, id)
 		if err != nil {
 			t.Fatal(err)

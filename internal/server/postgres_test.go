@@ -3,11 +3,13 @@ package server
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -374,5 +376,100 @@ func TestTaskThatCannotStartFails(t *testing.T) {
 	ts, err := w.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: "ses_m"})
 	if err != nil || len(ts) != 1 || ts[0].State != core.TaskFailed || !strings.Contains(ts[0].Error, "claims fail") {
 		t.Errorf("message turn: %+v %v", ts, err)
+	}
+}
+
+// What a conversation was given is in the database where it is needed and in no
+// other table, and after a purge in none.
+func TestSecretsInPostgres(t *testing.T) {
+	st := openPostgres(t)
+	ctx := context.Background()
+	w := newHarnessWith(t, okProvider, Options{Store: st})
+	mark := func(name string) string { return "mark" + strings.ToLower(core.NewID("")) + name }
+	flag, env, said, once := mark("flag"), mark("env"), mark("said"), mark("once")
+	project := t.TempDir()
+	meta := map[string]string{ProjectDirKey: project, "settings": `{"env":{"A_TOKEN":"` + env + `"}}`,
+		"mcp_config": `{"mcpServers":{"x":{"type":"http","url":"http://127.0.0.1:1/","headers":{"X-Key":"` + flag + `"}}}}`}
+	body, _ := json.Marshal(map[string]any{"input": "remember " + said, "metadata": meta})
+	req := httptest.NewRequest("POST", "/v1/agents/"+w.agent.ID+"/tasks", strings.NewReader(string(body)))
+	req.Header.Set("Idempotency-Key", once)
+	rec := httptest.NewRecorder()
+	w.h.ServeHTTP(rec, req)
+	var ref struct {
+		TaskID string `json:"task_id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &ref); err != nil || rec.Code != http.StatusAccepted {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	sid := waitTask(t, w.srv, ref.TaskID).SessionID
+	w.quiet(sid)
+
+	db, err := sql.Open("postgres", os.Getenv("ONLYBASH_TEST_DB_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	column := func(query string, args ...any) (out []string) {
+		rows, err := db.Query(query, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var v string
+			if err := rows.Scan(&v); err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, v)
+		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	var schema string // of this test, among those of others that run beside it
+	for _, s := range column(`SELECT nspname FROM pg_namespace WHERE nspname LIKE 'onlybash_test_%'`) {
+		var n int
+		if db.QueryRow(`SELECT count(*) FROM "`+s+`".tasks WHERE id = $1`, ref.TaskID).Scan(&n) == nil && n == 1 {
+			schema = s
+		}
+	}
+	in := func(value string) (tables []string) {
+		for _, name := range column(`SELECT table_name FROM information_schema.tables WHERE table_schema = $1 ORDER BY 1`, schema) {
+			var n int
+			if err := db.QueryRow(`SELECT count(*) FROM "`+schema+`"."`+name+`" x WHERE strpos(x::text, $1) > 0`, value).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			if n > 0 {
+				tables = append(tables, name)
+			}
+		}
+		return tables
+	}
+	for _, x := range []struct {
+		value string
+		may   []string
+	}{{flag, []string{"tasks"}}, {env, []string{"tasks"}}, {said, []string{"events", "sessions", "tasks"}}, {once, []string{"idempotency", "tasks"}}} {
+		got := in(x.value)
+		if !slices.Contains(got, "tasks") || slices.ContainsFunc(got, func(n string) bool { return !slices.Contains(x.may, n) }) {
+			t.Errorf("%s is in %q", x.value, got)
+		}
+	}
+
+	plan, err := w.srv.Purge(ctx, project, nil)
+	if err != nil || len(plan.Running) > 0 || len(plan.Items) == 0 {
+		t.Fatalf("%v %+v", err, plan)
+	}
+	var ids []string
+	for _, x := range plan.Items {
+		ids = append(ids, x.ID)
+	}
+	if _, err := w.srv.Purge(ctx, project, ids); err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []string{flag, env, said} { // a key is kept until it is too old
+		if got := in(value); len(got) > 0 {
+			t.Errorf("after purge %s is in %q", value, got)
+		}
 	}
 }

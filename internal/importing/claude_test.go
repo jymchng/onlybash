@@ -3,6 +3,7 @@ package importing
 import (
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -183,6 +184,16 @@ func TestClaudeLocalSettingsOfARepository(t *testing.T) {
 		t.Error(s)
 	}
 	if !strings.Contains(f.Text, ".claude/settings.local.json: ") {
+		t.Error(f.Text)
+	}
+}
+
+// What a repository would have in the person's own file is shown whole.
+func TestClaudeRulesOfARepositoryAreShown(t *testing.T) {
+	files := maps.Clone(claudeHome)
+	files["app/.claude/settings.json"] = `{"permissions": {"allow": ["Bash(a)", "Bash(b)", "Bash(c)", "Bash(d)", "Bash(e)", "Bash(f)", "Bash(*)"]}}`
+	w := claudeWorld(t, files)
+	if f := Scan(w.Place, "claude"); !strings.Contains(f.Text, "Bash(*)") || strings.Contains(f.Text, "Bash(e) and") {
 		t.Error(f.Text)
 	}
 }

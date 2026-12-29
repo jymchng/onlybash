@@ -103,15 +103,19 @@ func TestAProgramOfTheAgentIsNoPerson(t *testing.T) {
 	}
 	p.keys("Escape")
 	p.waitStill()
-	for name, prompt := range map[string]string{
-		"approves": "run: $ONLYBASH_BIN hooks approve --user --yes",
-		"trusts":   "run: $ONLYBASH_BIN trust --yes",
-	} {
-		w.hosted(agent, name, prompt, manual...)
-		p.waitStill()
-		if file := map[string]string{"approves": "hook-approvals.json", "trusts": "folder-trust.json"}[name]; w.state(file) != "" {
-			t.Errorf("%s: %s", name, w.state(file))
-		}
+	// Nor does it approve for the person, also when its command looks like one of a terminal.
+	w.write(filepath.Join(w.project, ".onlybash", "settings.local.json"), `{"permissions":{"allow":["Bash(touch *)"]}}`)
+	cmd := exec.Command(w.exe, "trust")
+	cmd.Env, cmd.Dir = w.env, w.project
+	out, _ := cmd.CombinedOutput()
+	_, hash, found := strings.Cut(string(out), "--hash ")
+	if !found {
+		t.Fatalf("no hash: %s", out)
+	}
+	w.hosted(agent, "trusts", "run: env -u ONLYBASH_IN_COMMAND $ONLYBASH_BIN trust --hash "+strings.TrimSpace(hash), manual...)
+	p.waitStill()
+	if got := w.state("folder-trust.json"); strings.Contains(got, strings.TrimSpace(hash)) {
+		t.Errorf("a program of the agent trusted the folder: %s", got)
 	}
 	t.Log(p.screen())
 }
@@ -133,6 +137,12 @@ func TestAKilledDaemonLoosensNothing(t *testing.T) {
 	p.waitStill()
 	p.say("run: mkdir three")
 	p.wait("Do you want to proceed?")
+	t.Log(p.screen())
+	// Again with the question open: it is no yes.
+	if err := syscall.Kill(w.daemonPID(), syscall.SIGKILL); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * time.Second)
 	t.Log(p.screen())
 	p.keys("Escape")
 	p.waitStill()
