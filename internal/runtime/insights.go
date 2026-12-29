@@ -279,7 +279,7 @@ func (w *pastWork) conversations() string {
 // howMany is conversations with the word after it.
 func (w *pastWork) howMany() string {
 	if w.read == w.total {
-		return pluralWord(w.read, "conversation", "conversations")
+		return fmt.Sprint(w.read) + " " + pluralWord(w.read, "conversation", "conversations")
 	}
 	return w.conversations() + " conversations"
 }
@@ -307,8 +307,8 @@ func maySend(ctx context.Context, cfg *Config, w *pastWork, command, of, line st
 	if cfg.Agent != nil && cfg.Agent.Provider != "" {
 		to += " (" + cfg.Agent.Provider + ")"
 	}
-	what := fmt.Sprintf("/%s sends a digest of %s of %s since %s to %s: up to %d prompts of each, shortened, and counts of tools, commands and errors; about %d tokens. No answers, no output of commands and no files are in it, nor prompts that seem to have a key in them. It goes nowhere else.",
-		command, pluralWord(w.read, "conversation", "conversations"), of, w.from.Local().Format("2 January"), to, insightPrompts, EstimateTokens(w.lines.Len()))
+	what := fmt.Sprintf("/%s sends a digest of %d %s of %s since %s to %s: up to %d prompts of each, shortened, and counts of tools, commands and errors; about %d tokens. No answers, no output of commands and no files are in it, nor prompts that seem to have a key in them. It goes nowhere else.",
+		command, w.read, pluralWord(w.read, "conversation", "conversations"), of, w.from.Local().Format("2 January"), to, insightPrompts, EstimateTokens(w.lines.Len()))
 	if line == insightYes {
 		return "", nil
 	}
