@@ -2748,7 +2748,8 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		if i, ok := m.actIndex[callID]; ok && !failed {
 			cmds = append(cmds, m.prAfter(m.toolActs[i].Command))
 		} else if ok {
-			m.toolActs[i].Failed = true
+			no := summary == runtime.StoppedSummary || summary == runtime.DeclinedSummary
+			m.toolActs[i].Declined, m.toolActs[i].Failed = no, !no
 			if strings.Contains(summary, "Auto mode blocked this action") {
 				m.turnBlocked = true
 				m.toast, m.toastUntil = m.toolActs[i].Name+" blocked by auto mode · /permissions"+blockRule(summary), time.Now().Add(8*time.Second)
@@ -2918,7 +2919,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.closeStream()
 		m.flushAnswer()
 		if strings.TrimSpace(msg) == "" {
-			msg = "Task failed without an error message; inspect the task events for details."
+			msg = "The turn failed and gave no reason. Send your message again; onlybash logs may say more."
 		}
 		m.notify.turnEnd = turnFailed
 		m.history = append(m.history, m.errorLine(msg))
@@ -3032,9 +3033,10 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 			elapsed = time.Duration(ms) * time.Millisecond
 		}
 	}
+	declined := output == runtime.DeclinedOutput // the line under the call has asked already
 	if output == "" {
 		output = "task completed"
-	} else {
+	} else if !declined {
 		m.answers = append(m.answers, output) // for /copy
 		m.findFooterLinks(output)
 	}
@@ -3058,9 +3060,12 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 		}
 		summary += fmt.Sprintf("%d/%d todos", done, total)
 	}
+	said := ""
+	if !declined {
+		said = RenderAssistant(&m.opts, output, flowWidth)
+	}
 	m.history = append(m.history,
-		RenderStatusSummary(&m.opts, "Thought", elapsed, summary)+
-			RenderAssistant(&m.opts, output, flowWidth)+
+		RenderStatusSummary(&m.opts, "Thought", elapsed, summary)+said+
 			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, m.stillRunning(), m.runningRuns(), m.runningCalls()))
 }
 
@@ -3239,9 +3244,9 @@ func (m *model) layout() (string, []footerSpan) {
 				edited, input.Prompt = "", "" // the glyph is on the first line
 			}
 			if !m.vimSelecting() && (input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) && hint == "") {
-				inputRows = []string{input.View()}
+				inputRows = []string{m.withCaret(input)}
 			} else {
-				inputRows, cursorRow = wrapInput(input.Value(), input.Position(), edited, input.Width, input.Focused(), m.plain, m.styles)
+				inputRows, cursorRow = wrapInput(input.Value(), input.Position(), edited, input.Width, input.Focused(), m.noCaret(), m.styles)
 				if m.vimSelecting() {
 					inputRows, cursorRow = m.vimWrap(edited, input.Width)
 				}
@@ -3319,7 +3324,7 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		if !m.exitArmed.IsZero() {
 			if m.detachArmed {
-				fs.Hint = m.styles.yellow.Render("Press Ctrl-C again to detach (the session keeps running) · esc to interrupt")
+				fs.Hint = m.styles.yellow.Render("ctrl+c again to detach (the session keeps running) · esc to interrupt")
 			} else {
 				fs.Hint = m.styles.yellow.Render(m.exitHint())
 			}
@@ -3333,7 +3338,7 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		title = termtext.Printable(title)
 		if m.showHelp {
-			fs.Shortcuts = m.shortcutGuide(width)
+			fs.Shortcuts = shortened(m.shortcutGuide(width), m.height-8, m.styles)
 		}
 		frame := renderInputFrame(&m.opts, inputRows, width, fs, title)
 		frameStart := strings.Count(bottom.String(), "\n")
@@ -3466,6 +3471,10 @@ func (m *model) liveView() string {
 	// The reference draws the spinner at column 0 with the tip hung under a
 	// ⎿ connector: "✽ Pondering…" / "  ⎿  Tip: …".
 	status := m.verb + "…" + m.workingStatus(time.Since(m.started))
+	if m.compacting && !m.running && m.verb != "Compacting conversation" { // a turn that ran meanwhile had words of its own
+		m.started, m.verb, m.outChars = m.commandStart, "Compacting conversation", 0
+		status = m.verb + "…" + m.workingStatus(time.Since(m.started))
+	}
 	tip := m.tip
 	if line := m.retryLine(time.Now()); line != "" {
 		tip = line
@@ -3580,6 +3589,7 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	if fm != nil {
 		keepShellOnExit(ctx, fm, hungUp.Load())
+		leavePostedOnExit(ctx, fm, hungUp.Load())
 		endOnExit(ctx, fm, signalled.Load() || err != nil, hungUp.Load())
 	}
 	if fm != nil && err == nil && fm.backgrounded != nil {
@@ -3632,7 +3642,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 		}
 		text = strings.TrimSpace(text)
 		if text == "" {
-			fmt.Fprintln(out, "(interactive input unavailable; pipe a task on stdin)")
+			fmt.Fprintln(out, "(this is no terminal, so nothing can be typed here; give the task on stdin or as an argument: onlybash -p TASK)")
 			return nil
 		}
 		fmt.Fprint(out, RenderUserTurn(opts, text))
@@ -3693,7 +3703,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 				return serr
 			}
 			if opts.PrintResult {
-				return errs.Errorf("task stream closed before completion")
+				return errs.Errorf("the connection to the daemon ended before the turn did. The turn may still run: onlybash agents shows it")
 			}
 			return nil
 		}

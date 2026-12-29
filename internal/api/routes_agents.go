@@ -224,6 +224,12 @@ func (s *Server) updateAgent(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
+	if in.Execution != nil || in.Sandbox != nil || in.SystemPrompt != nil || in.Capabilities != nil {
+		if err := s.decidesForAgent(r, agent.ID); err != nil {
+			respondError(w, r, err)
+			return
+		}
+	}
 	if in.Version != 0 && in.Version != agent.Version {
 		respondError(w, r, errConflict("version mismatch"))
 		return

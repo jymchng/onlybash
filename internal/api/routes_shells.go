@@ -40,7 +40,8 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 	// as a task then. ?task_id= names the turn, for a session with two; it is
 	// not in the body because older servers refuse unknown fields; nor are
 	// ?from_agent=true, for a message that no person wrote, and
-	// ?shell_output=true, for a "!" command with its output.
+	// ?shell_output=true, for a "!" command with its output. ?from= says which
+	// agent; ?stays=true that nobody will send the message again.
 	r.Post("/sessions/{session_id}/messages", func(w http.ResponseWriter, r *http.Request) {
 		var body MessagePost
 		if err := decodeJSON(w, r, &body); err != nil {
@@ -54,7 +55,7 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		if body.ID == "" {
 			body.ID = core.NewID("msg_")
 		}
-		if s.shells == nil || !s.shells.PostUserMessage(chi.URLParam(r, "session_id"), runtime.UserMessage{ID: body.ID, Text: body.Text, TaskID: r.URL.Query().Get("task_id"), NotTyped: r.URL.Query().Get("from_agent") == "true", Shell: r.URL.Query().Get("shell_output") == "true", FileMentions: body.FileMentions, NamedFiles: body.NamedFiles}) {
+		if s.shells == nil || !s.shells.PostUserMessage(chi.URLParam(r, "session_id"), runtime.UserMessage{ID: body.ID, Text: body.Text, TaskID: r.URL.Query().Get("task_id"), NotTyped: r.URL.Query().Get("from_agent") == "true" || s.fromProgram(r), Shell: r.URL.Query().Get("shell_output") == "true", FileMentions: body.FileMentions, NamedFiles: body.NamedFiles, From: r.URL.Query().Get("from"), Stays: r.URL.Query().Get("stays") == "true"}) {
 			respondError(w, r, errConflict("no turn is running in this session; submit the message as a task"))
 			return
 		}
@@ -70,7 +71,13 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		}
 		writeJSON(w, http.StatusOK, map[string][]string{"withdrawn": s.shells.WithdrawUserMessages(chi.URLParam(r, "session_id"), ids)})
 	})
-	r.Post("/sessions/{session_id}/shell-output", s.keepShellOutput)
+	// The terminal that sent these messages leaves; ?id= for each. One that the
+	// turn does not read gets a turn of its own.
+	r.Post("/sessions/{session_id}/messages/leave", func(w http.ResponseWriter, r *http.Request) {
+		s.shells.LeaveUserMessages(chi.URLParam(r, "session_id"), r.URL.Query()["id"])
+		w.WriteHeader(http.StatusNoContent)
+	})
+	r.Post("/sessions/{session_id}/shell-output", s.personsOwn(s.keepShellOutput))
 	r.Get("/sessions/{session_id}/team-tasks", s.getTeamTasks)
 	r.Get("/sessions/{session_id}/shells", func(w http.ResponseWriter, r *http.Request) {
 		out := ShellList{Shells: []runtime.ShellInfo{}}

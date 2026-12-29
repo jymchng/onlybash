@@ -54,8 +54,9 @@ type Server struct {
 	FlushSpending func()
 	// ProjectKey names the project of a folder as spending is kept by it.
 	ProjectKey func(dir string) string
-	// Subtask serves POST /v1/sessions/{id}/subtasks. Optional.
-	Subtask func(ctx context.Context, sessionID, task, description string) (*Subtask, error)
+	// Subtask serves POST /v1/sessions/{id}/subtasks; program says that no
+	// person sent it. Optional.
+	Subtask func(ctx context.Context, sessionID, task, description string, program bool) (*Subtask, error)
 	// ActiveTasks counts the turns that run in this process. Optional.
 	ActiveTasks      func() int
 	load             load                  // load.go
@@ -65,6 +66,7 @@ type Server struct {
 	// defaultModel picks a model for agents created without one. Optional.
 	defaultModel func(ctx context.Context, provider string) (string, error)
 	notAPerson   func(*http.Request) string // see SetPersonCheck
+	programs     programsSessions
 	// compact serves POST /v1/sessions/{id}/compact. Optional.
 	compact SessionCompactor
 	// sessionHooks runs the SessionEnd and Notification hooks.

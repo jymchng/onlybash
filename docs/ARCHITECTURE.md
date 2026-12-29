@@ -56,6 +56,7 @@ durability. The model owns strategy. No layer prescribes a workflow.
 | `internal/remote`, `internal/ctlsock` | Sessions on other machines; the control socket of each session. |
 | `internal/client` | Typed HTTP client that the CLI and the TUI use. |
 | `internal/tui` | Interactive terminal client styled after Claude Code. |
+| `internal/webui` | The page of the browser UI: plain files, embedded, served with a strict Content-Security-Policy ([web.md](web.md)). |
 | `cmd/onlybash` | Single binary: the terminal client, the server and every subcommand ([reference.md](reference.md)). |
 
 ## Key invariants

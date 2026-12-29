@@ -11,6 +11,38 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.206] - 2026-12-29
+
+### Security
+- **What a program sends that the agent, a hook or an MCP server started is no longer your word.** It could say in your conversation what auto mode's judge then read as typed by you. The judge now gets it apart from your words, as text that authorizes nothing. (card #497)
+- **Such a program decides nothing in your conversations.** It could answer a permission question, choose a looser mode or change a goal when it ran outside the sandbox. All this is refused now, as are new schedules and "don't ask again". Scripts that start OnlyBash go on working, in conversations of their own with any mode, in yours with your mode or a stricter one. (card #497)
+- On Linux and Windows the daemon finds out by itself who is calling. On macOS this rests on a variable that such a program can remove. SECURITY.md names the limits; the sandbox closes them. (card #497)
+
+## [0.8.205] - 2026-12-28
+
+### Security
+- **Changes to what you approved always ask you**, except in bypass mode: hooks, MCP servers, trusted folders and the browsers that are signed in. Allow rules, hooks, skills, `acceptEdits`, auto mode and earlier answers no longer let them through; before, a broad allow rule such as `Bash` did. (card #484)
+- `onlybash hooks approve`, `onlybash trust` and the other commands that only you may give now also refuse in hooks and MCP servers. (card #485)
+- SECURITY.md says what counts as your yes and what does not, with the limits that remain. (card #485)
+
+### Added
+- **OnlyBash in the browser: `onlybash web`** (issue #50). Off until you start it; each device signs in once with a one-time address, and any address but this machine's needs TLS. Read conversations live, send, stop and answer questions, also on a phone; it goes on after a lost connection. `onlybash web link` and `web devices`, the setting `disableWebUI`, a line in `onlybash doctor`. (card #484)
+- **Only listed hosts:** `sandbox.network.strictAllowlist` and, in managed settings, `allowManagedDomainsOnly` close every host that is not listed, without a question. Without a sandbox no command runs then, unless `failIfUnavailable: false` is written. (card #488)
+- The first start with no model provider asks how to sign in and goes on into the conversation; esc leaves. (card #486)
+- API: `scope` for control keys; `?stays=true` and `&from=` on `POST /v1/sessions/{id}/messages`, and `POST /v1/sessions/{id}/messages/leave`. (cards #484, #486)
+
+### Fixed
+- **A message that arrives while a permission question is open is no longer lost after a "no"**: it starts the next turn. The same holds for another agent's message, for `/background PROMPT` and for what was typed in a terminal that has left. (card #486)
+- Two clients that answer the same question at once: the first counts, the second is told so. (card #484)
+- A "no" asks once what to do instead, and counts as declined, not failed. (card #486)
+- A damaged PNG is refused with the reason, and a picture that the provider cannot process is taken out so that the turn goes on. (card #490)
+- `--no-session-persistence` and deleting a conversation clear its text from the state file at once. (card #490)
+- A workflow run can be paused or resumed while it is still starting or being taken over. (card #490)
+- `/list-agents` (`/peers`) shows what was asked last for conversations without a name. (card #490)
+- A code block whose first line holds `|` is no longer drawn as a table, and a streamed answer no longer jumps down a line when it is whole. (cards #480, #486)
+- The prompt keeps its cursor with `NO_COLOR`, `?` leaves it in view in a low window, and compaction keeps its name on the working line. (card #486)
+- Clients that watch a task no longer ask PostgreSQL for each event. (card #481)
+
 ## [0.8.204] - 2026-12-28
 
 ### Added

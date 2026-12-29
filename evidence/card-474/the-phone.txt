@@ -1,0 +1,63 @@
+POST /web/sign-in -> 200 {
+ "device": "Firefox on Android",
+ "key": "(the key)"
+}
+the same address again -> 401 {
+ "error": {
+  "code": "bad_code",
+  "message": "This address is not good any more: it works once, for five minutes. For a new one: onlybash web link"
+ }
+}
+
+the question:
+ touch made
+ 
+ Do you want to proceed?
+  [Yes]   asks: Let it run?
+  [No, and tell OnlyBash what to do differently (esc)]
+  more in the terminal: True 
+
+"Yes, always" from the browser -> 403 {
+ "error": {
+  "code": "not_from_browser",
+  "message": "This answer cannot be given from a browser. Use the terminal."
+ }
+}
+"Yes" without the second tap -> 409 {
+ "error": {
+  "code": "confirm_required",
+  "message": "Let it run?"
+ }
+}
+the same from another site -> 403 {
+ "error": {
+  "code": "wrong_origin",
+  "message": "Another site sent this request."
+ }
+}
+the same with another name for this server -> 421 {
+ "error": {
+  "code": "wrong_host",
+  "message": "This server does not answer to that name. Open the address that onlybash web printed."
+ }
+}
+"Yes" after the second tap -> 200 {
+ "approval_id": "apr_…",
+ "state": "approved"
+}
+"Yes" once more -> 409 {
+ "error": {
+  "code": "conflict",
+  "message": "This is answered already, here or elsewhere."
+ }
+}
+a message -> 202 {
+ "task_id": "tsk_…",
+ "queued": false
+}
+another route of the daemon -> 403 {
+ "error": {
+  "code": "not_allowed",
+  "message": "The browser cannot do this. Use the terminal."
+ }
+}

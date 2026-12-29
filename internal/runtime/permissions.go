@@ -284,7 +284,8 @@ func (e *EngineImpl) permit(ctx context.Context, cfg *Config, class permClass, t
 	if r := cfg.apart(class, detail); r != nil {
 		return r
 	}
-	if class == permEdit && touchesApprovals(detail) {
+	own := cfg.changesApprovals(class, detail)
+	if own || class == permEdit && touchesApprovals(detail, cfg.Workspace) {
 		sensitive = true
 	}
 	r := e.judge(ctx, cfg, class, tool, detail, sensitive)
@@ -303,6 +304,9 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 	}
 	asked := cfg.Rules.asks(ctx, decision, rule)
 	decision = hookedRule(ctx, decision)
+	if decision == ruleAllow && cfg.changesApprovals(class, detail) {
+		decision = ruleNone
+	}
 	critical := ""
 	if class == permExec && decision != ruleDeny {
 		critical = criticalRemoval(cfg, detail)
@@ -340,7 +344,7 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		return e.ask(ctx, cfg, class, tool, detail, false, "")
 	case core.PermAcceptEdits:
 		switch {
-		case touchesApprovals(detail) && !(class == permExec && readOnlyCommand(detail, cfg.Workspace)):
+		case class == permEdit && cfg.changesApprovals(class, detail), touchesApprovals(detail, cfg.Workspace) && !(class == permExec && readOnlyCommand(detail, cfg.Workspace)):
 			// what the person approved is theirs to change
 		case class == permEdit:
 			return nil
@@ -388,7 +392,9 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 	}
 	keys, scope := ruleKeys(class, tool, detail, cfg.Workspace)
 	why := "" // an allowed command is asked about
-	if class == permExec {
+	if cfg.changesApprovals(class, detail) {
+		ruled, keys, scope = true, nil, "" // no answer is about the next one
+	} else if class == permExec {
 		allowed := commandAllowedBySession(cfg.Modes, sessionID, detail, cfg.Workspace)
 		if asked != "" {
 			allowed = allowed && cfg.Rules.answered(cfg.Modes, sessionID, detail, cfg.Workspace)
@@ -527,7 +533,7 @@ func permissionQuestion(class permClass, tool, detail, scope, why string, cfg *C
 	if class == permExec && scope != scopeExact && slices.ContainsFunc(strings.Split(scope, "`"), onlyReads) {
 		again.Description = "asks again if an option may run a program or write a file"
 	}
-	options := []core.QuestionOption{{Label: "Yes"}, again, {Label: "No, and tell OnlyBash what to do differently (esc)"}}
+	options := []core.QuestionOption{{Label: "Yes", Scope: core.ScopeOnce}, again, {Label: "No, and tell OnlyBash what to do differently (esc)", Scope: core.ScopeNo}}
 	if (class == permExec || class == permExternal) && scope == "" {
 		options, always = append(options[:1], options[2]), ""
 	}

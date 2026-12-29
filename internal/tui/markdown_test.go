@@ -251,3 +251,15 @@ func TestPlainAnswerStreams(t *testing.T) {
 		})
 	}
 }
+
+// The first line of a code block may hold a "|", and a line of dashes may
+// follow it: found by FuzzAnswer.
+func TestCodeBlockIsNoTable(t *testing.T) {
+	o := styledOpts()
+	for _, text := range []string{"```sh a|b\n---|---\necho\n```\n", "> ~~~ a|b\n> ---|---\n> ~~~\n"} {
+		got := stripANSI(layoutText(RenderAssistant(&o, text, flowWidth), 60))
+		if strings.Contains(got, "┌") || !strings.Contains(got, "---|---") {
+			t.Errorf("%q is drawn as\n%s", text, got)
+		}
+	}
+}

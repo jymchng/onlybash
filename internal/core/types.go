@@ -703,7 +703,17 @@ type QuestionOption struct {
 	Comment bool `json:"comment,omitempty"`
 	// Selected says that a question with several answers starts with this one.
 	Selected bool `json:"selected,omitempty"`
+	// Scope says how far a choice goes: ScopeOnce or ScopeNo. It is empty when
+	// the choice holds for longer, or when nobody said; a browser is not
+	// offered such a one.
+	Scope string `json:"scope,omitempty"`
 }
+
+// Values of QuestionOption.Scope.
+const (
+	ScopeOnce = "once" // allows this one action
+	ScopeNo   = "no"   // refuses
+)
 
 // CommentAnswer is the key of Approval.Answers with the comment the person
 // gave with the answer to a permission prompt.
@@ -712,6 +722,11 @@ const CommentAnswer = "comment"
 // AwayAnswer is the key of Approval.Answers that says that nobody was there:
 // the answers are what was selected until then, and some may be missing.
 const AwayAnswer = " away"
+
+// ProgramAnswer is the key of Approval.Answers that says that a program gave
+// them, which a command, a hook or an MCP server had started: they are not the
+// person's words.
+const ProgramAnswer = " program"
 
 // PlanAnswer and PlanClearAnswer are the keys of Approval.Answers with the
 // plan as the person changed it before answering, and with "true" when the
