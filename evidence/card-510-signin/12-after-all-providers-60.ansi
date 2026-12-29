@@ -1,0 +1,20 @@
+
+  [1mHow do you want to sign in?[0m
+
+  Find: ▏
+
+  [36m❯[39m [36mAmazon Bedrock[39m
+    Anthropic[2m                                     API key[0m
+    Any OpenAI-compatible endpoint (set baseUrl)
+    Azure OpenAI
+    Cerebras[2m                                      API key[0m
+    ChatGPT subscription
+    Command Code[2m                                  API key[0m
+    DeepSeek[2m                                      API key[0m
+    Fireworks AI[2m                                  API key[0m
+    Google Cloud Agent Platform
+    Google Gemini[2m                                 API key[0m
+    Groq[2m                                          API key[0m
+
+[2m  type to find · ↑/↓ to choose · enter to confirm · esc to[0m
+[2m  go back[0m

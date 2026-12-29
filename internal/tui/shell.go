@@ -29,6 +29,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/i18n"
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/shell"
 )
 
@@ -67,26 +68,44 @@ func (m *model) leaveShellMode() {
 	m.input.PromptStyle = m.styles.body.lipgloss()
 }
 
-// userShell is the shell commands run in: $SHELL, else bash, else sh. On
-// Windows it is the bash tool's shell: Git Bash sets $SHELL to a path only
-// it can open.
-func userShell() string {
-	if goruntime.GOOS == "windows" {
-		return shell.Path()
-	}
-	if s := os.Getenv("SHELL"); s != "" {
-		return s
-	}
-	if p, err := exec.LookPath("bash"); err == nil {
+// userShell is the shell commands run in. want is defaultShell: "bash" or
+// "powershell", and the other one where that is not installed. Unset it is
+// $SHELL, else bash, else sh. On Windows it is the bash tool's shell: Git Bash
+// sets $SHELL to a path only it can open.
+func userShell(want string) string {
+	bash := func() string {
+		if goruntime.GOOS == "windows" {
+			if p := shell.Path(); !shell.IsCmd(p) {
+				return p
+			}
+			return ""
+		}
+		p, _ := exec.LookPath("bash")
 		return p
 	}
-	return "/bin/sh"
+	if want == "powershell" {
+		if p := shell.PowerShell(); p != "" {
+			return p
+		}
+	}
+	if s := os.Getenv("SHELL"); s != "" && want == "" && goruntime.GOOS != "windows" {
+		return s
+	}
+	if p := bash(); p != "" {
+		return p
+	}
+	if want == "bash" || goruntime.GOOS == "windows" {
+		if p := shell.PowerShell(); p != "" {
+			return p
+		}
+	}
+	return shell.Path()
 }
 
-// runShell runs command in the user's shell. ctx cancels it (esc, ctrl+c).
-func runShell(ctx context.Context, command, directory string) tea.Cmd {
+// runShell runs command in sh, a shell of userShell. ctx cancels it (esc, ctrl+c).
+func runShell(ctx context.Context, sh, command, directory string) tea.Cmd {
 	return func() tea.Msg {
-		cmd := shell.Command(ctx, userShell(), command)
+		cmd := shell.Command(ctx, sh, command)
 		cmd.Dir = directory
 		cmd.Env = envvar.WithoutTelemetry(os.Environ())
 		if s := config.FlagSettings(); s != nil && len(s.Env) > 0 {
@@ -97,7 +116,14 @@ func runShell(ctx context.Context, command, directory string) tea.Cmd {
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
 		cmd.Stdin = nil
-		err := cmd.Run()
+		if goruntime.GOOS == "windows" {
+			sandbox.KillAll(cmd) // esc would stop Git's bash and leave what it runs
+		}
+		over, err := sandbox.Start(cmd)
+		if err == nil {
+			err = cmd.Wait()
+			over()
+		}
 		done := shellDoneMsg{command: command, stdout: stdout.String(), stderr: stderr.String()}
 		var exitErr *exec.ExitError
 		switch {
@@ -121,7 +147,7 @@ func (m *model) startShell(command string) tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
 	m.shellCancel = cancel
 	m.shellRunning = true
-	return runShell(ctx, command, m.shellDir())
+	return runShell(ctx, userShell(m.opts.screen().DefaultShell), command, m.shellDir())
 }
 
 // shellDir is where "!" commands run; "" is the client's own folder.

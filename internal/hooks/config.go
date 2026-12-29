@@ -63,6 +63,8 @@ const (
 	// ElicitationResult change the person's answer.
 	Elicitation       = "Elicitation"
 	ElicitationResult = "ElicitationResult"
+	// MessageDisplay can change how an answer looks on the screen.
+	MessageDisplay = "MessageDisplay"
 )
 
 var supportedEvents = map[string]bool{
@@ -73,7 +75,7 @@ var supportedEvents = map[string]bool{
 	PostToolBatch: true, Interrupt: true, PreModelSwitch: true, PostModelSwitch: true, TaskCreated: true, TaskCompleted: true,
 	FileChanged: true, ConfigChange: true, WorktreeCreate: true, WorktreeRemove: true,
 	Setup: true, CwdChanged: true, PreSkillShellCommand: true,
-	TeammateIdle: true, DirectoryAdded: true, Elicitation: true, ElicitationResult: true,
+	TeammateIdle: true, DirectoryAdded: true, Elicitation: true, ElicitationResult: true, MessageDisplay: true,
 }
 
 const powerShell = "powershell" // Handler.Shell
@@ -132,6 +134,8 @@ func (h Handler) newKind() string {
 // (contentHash): an older approval does not cover them.
 func eventVersion(event string) int {
 	switch {
+	case event == MessageDisplay:
+		return 18
 	case event == TeammateIdle || event == DirectoryAdded || eliciting(event):
 		return 16
 	case event == PreSkillShellCommand:
@@ -279,6 +283,9 @@ func (h Handler) timeout() time.Duration {
 	}
 	if h.Type == typePrompt {
 		return 30 * time.Second
+	}
+	if h.Event == MessageDisplay { // the person waits for the text
+		return 10 * time.Second
 	}
 	if h.Event == UserPromptSubmit || h.Event == PreModelSwitch || h.Event == Interrupt {
 		return 30 * time.Second

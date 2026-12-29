@@ -49,6 +49,9 @@ func (m *model) openFile(file, name string, line int) tea.Cmd {
 	s := m.side
 	v := &fileView{name: name, line: line, loading: true, focus: true}
 	s.file = v
+	if s.plan != nil {
+		s.plan.open, s.plan.focus = false, false
+	}
 	m.panelFocus, m.bgFocus = false, false
 	return tea.Batch(m.fitWindow(s.window, m.height), func() tea.Msg {
 		msg := fileReadMsg{view: v}

@@ -64,6 +64,14 @@ func ClaudeThinkingStops(id string) bool {
 	return family != "" && family != "fable" && version < 505
 }
 
+// claudeThinks reports whether a Claude model thinks when a request says
+// nothing about it, and leaves the text of it out. For the others the same
+// words would turn thinking on, and that costs.
+func claudeThinks(id string) bool {
+	family, version := ClaudeVersion(id)
+	return family == "fable" || family == "haiku" && version >= 505 || (family == "opus" || family == "sonnet") && version >= 500
+}
+
 var (
 	claudeName = lazyregexp.New(`(?i)claude-(opus|sonnet|haiku|fable)-(\d{1,2})(?:[-.](\d{1,2}))?(?:\D|$)`)
 	oldClaude  = lazyregexp.New(`(?i)claude-(\d|instant|v\d)`)
