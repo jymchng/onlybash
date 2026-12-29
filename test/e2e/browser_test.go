@@ -28,7 +28,7 @@ func TestBrowserUI(t *testing.T) {
 	t.Parallel()
 	b := chrome.Start(t)
 	w := newWalk(t)
-	p := w.open(100)
+	p := w.open(100, "--permission-mode", "manual")
 	p.wait(ready)
 	p.say("tell a story")
 	p.wait("Wednesday's celebration.")
