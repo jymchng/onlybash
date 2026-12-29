@@ -523,6 +523,16 @@ func (c *Client) CreateProjectSession(ctx context.Context, agentID, workspace st
 	return &out, nil
 }
 
+// CreateSessionOn is CreateProjectSession with the model that the session is to
+// use from its first turn on.
+func (c *Client) CreateSessionOn(ctx context.Context, agentID, workspace, model, provider string) (*core.Session, error) {
+	var out core.Session
+	if err := c.do(ctx, "POST", agentPath(agentID)+"/sessions", map[string]string{"workspace": workspace, "model": model, "provider": provider}, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // GetSession fetches a session.
 func (c *Client) GetSession(ctx context.Context, id string) (*core.Session, error) {
 	var out core.Session

@@ -58,7 +58,7 @@ export class About {
     if (this.gone) return;
     this.draw();
     const g = this.got;
-    this.body.replaceChildren(...[this.rename(), !g.cannot_send && this.model(), !g.cannot_send && this.effort(), this.room(), this.cost(), !g.cannot_send && el('p', {}, inPage('/c/' + encodeURIComponent(this.id) + '/back', { class: 'button' }, words.goBack))].filter(Boolean));
+    this.body.replaceChildren(...[this.rename(), this.arrange(), !g.cannot_send && this.model(), !g.cannot_send && this.effort(), this.room(), this.cost(), !g.cannot_send && el('p', {}, inPage('/c/' + encodeURIComponent(this.id) + '/back', { class: 'button' }, words.goBack))].filter(Boolean));
     const part = first && this.body.querySelector(first);
     first = '';
     if (part) {
@@ -110,6 +110,35 @@ export class About {
     });
   }
 
+  // arrange pins it on top of the list, or takes it out of the list. That
+  // deletes nothing.
+  arrange() {
+    const told = el('p', { class: 'told', role: 'status' });
+    const one = (field, on, off, did, undid) => {
+      const node = button('', async () => {
+        node.setAttribute('aria-disabled', 'true');
+        told.className = 'told';
+        told.textContent = words.saving;
+        try {
+          const now = await api.arrange(this.id, { [field]: !this.got[field] }), row = this.store.rows.get(this.id);
+          Object.assign(this.got, now);
+          if (row) row.session = { ...row.session, ...now };
+          this.store.tell('list');
+          told.textContent = now[field] ? did : undid;
+        } catch (err) {
+          told.className = 'told wrong';
+          told.textContent = words.notSaved(err.message);
+        }
+        node.removeAttribute('aria-disabled');
+        node.textContent = this.got[field] ? off : on;
+      });
+      node.textContent = this.got[field] ? off : on;
+      return node;
+    };
+    return el('div', {}, el('h2', {}, words.inList), el('div', { class: 'one' }, one('pinned', words.pin, words.unpin, words.pinnedNow, words.unpinnedNow), one('archived', words.archive, words.unarchive, words.archivedNow, words.unarchivedNow)),
+      told, el('p', { class: 'dim' }, words.archiveAbout));
+  }
+
   model() {
     const g = this.got, all = [...new Set([g.model, ...g.models].filter(Boolean))];
     if (all.length < 2) return el('div', {}, el('h2', {}, words.model), el('p', {}, oneLine(g.model || words.notKnownModel, 200)), g.no_models && el('p', { class: 'wrong' }, g.no_models), el('p', { class: 'dim' }, words.modelElsewhere));
@@ -153,7 +182,7 @@ export class About {
   }
 }
 
-function pick(id, all, now) {
+export function pick(id, all, now) {
   const node = el('select', { id, class: 'field' }, all.map(([value, text]) => el('option', { value }, text)));
   node.value = now;
   return node;

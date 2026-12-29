@@ -24,8 +24,10 @@ const (
 )
 
 type about struct {
-	Title string `json:"title,omitempty"`
-	Model string `json:"model,omitempty"`
+	Title    string `json:"title,omitempty"`
+	Pinned   bool   `json:"pinned,omitempty"`
+	Archived bool   `json:"archived,omitempty"`
+	Model    string `json:"model,omitempty"`
 	// Models are what the conversation can be switched to: those that its
 	// provider offers and the settings allow.
 	Models   []string `json:"models"`
@@ -77,13 +79,17 @@ func costOf(tasks []*core.Task) (c cost) {
 	return c
 }
 
-// about is GET /web/sessions/{id}/about.
+// about is GET /web/sessions/{id}/about, with ?new=1 for what a new
+// conversation where this one is can begin with.
 func (s *Server) about(w http.ResponseWriter, r *http.Request) error {
+	if r.URL.Query().Get("new") == "1" {
+		return s.aboutNew(w, r)
+	}
 	sess, tasks, err := s.conversation(r)
 	if err != nil {
 		return err
 	}
-	out := about{Title: sess.Title, Models: []string{}, Efforts: model.EffortLevels, Cost: costOf(tasks), Room: s.roomOf(r.Context(), tasks)}
+	out := about{Title: sess.Title, Pinned: sess.Pinned, Archived: sess.Archived, Models: []string{}, Efforts: model.EffortLevels, Cost: costOf(tasks), Room: s.roomOf(r.Context(), tasks)}
 	_, out.CannotSend = maySend(sess, tasks)
 	agent, _, meta, _ := server.BrowserTurn(tasks)
 	out.Effort, out.EffortFixed = meta[effortKey], meta[runtime.EffortFixedKey] == "true"
@@ -95,6 +101,57 @@ func (s *Server) about(w http.ResponseWriter, r *http.Request) error {
 		out.Models = []string{}
 	}
 	answer(w, http.StatusOK, out)
+	return nil
+}
+
+func (s *Server) aboutNew(w http.ResponseWriter, r *http.Request) error {
+	if err := s.mayStart(); err != nil {
+		return refuse(http.StatusForbidden, "off", "Conversations cannot begin from a browser: "+visible(err.Error())+".")
+	}
+	p, err := s.placeOf(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	out := about{Efforts: model.EffortLevels}
+	out.Provider, out.Model, out.Models, err = s.models(r.Context(), "", p.agent)
+	if err != nil {
+		out.NoModels = "The models could not be read."
+	}
+	if out.Models == nil {
+		out.Models = []string{}
+	}
+	answer(w, http.StatusOK, out)
+	return nil
+}
+
+// arrange is POST /web/sessions/{id}/list: where the conversation stands in
+// the list. Nothing is deleted.
+func (s *Server) arrange(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Pinned   *bool `json:"pinned"`
+		Archived *bool `json:"archived"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		return err
+	}
+	if (in.Pinned == nil) == (in.Archived == nil) {
+		return refuse(http.StatusBadRequest, "invalid_request", "Say one of pinned and archived.")
+	}
+	id := r.PathValue("id")
+	var err error
+	if in.Pinned != nil {
+		err = s.api.PinSession(r.Context(), id, *in.Pinned)
+	} else {
+		err = s.api.Archive(r.Context(), id, *in.Archived)
+	}
+	if err != nil {
+		return err
+	}
+	sess, err := s.api.GetSession(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	answer(w, http.StatusOK, map[string]bool{"pinned": sess.Pinned, "archived": sess.Archived})
 	return nil
 }
 
