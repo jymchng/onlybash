@@ -106,6 +106,9 @@ phone a conversation takes the whole page; from 860 pixels on the list stands be
   changed, here or by a terminal that sends its own; and the **cost** of its turns so far. A hook around a
   [model switch](configuration.md#hooks) runs as in the terminal, and its question is shown. Another provider would get all that was said,
   so change to one in the terminal, with `/model`. A conversation without permission checks has its name and its cost there only.
+* **The plan and the task list** of a conversation stand beside the answer from 1200 pixels on, and folded above the message line on
+  a smaller page: the last plan, with what you said to it, and the last list, also after its turn and when the page is loaded again. A list of
+  which all is done goes with its turn.
 * **Changes**, at the top of a conversation, are the files that changed in its project folder since it began, by its turns,
   by you or by another program; tap one for its diff. It is to read only. The files are those of OnlyBash's
   [snapshots](api.md#rewind), so what git ignores and folders that were added are not there. A file that may hold secrets is
@@ -203,6 +206,7 @@ The page keeps `key` in `localStorage`, and removes it on `401`. The key alone o
 | `GET /v1/sessions/{id}` | | with `permission_mode`, and `cannot_send`, a sentence, when a message is refused |
 | `GET /v1/sessions/{id}/transcript` | `tail`, `offset`, `limit`; at most 200 entries, and 50 without any | `{"entries","total","offset"}` |
 | `GET /web/sessions/{id}/about` | | `{"title","model","provider","models","no_models","effort","efforts","effort_fixed","cannot_send","cost":{"turns","tokens","usd","unpriced"}}`: `models` are those that `POST …/model` takes, `effort` the last turn's, absent for the model's own; `usd` is absent when nothing had a price |
+| `GET /web/sessions/{id}/plan` | | `{"plan","answer","todos":[{"content","status","owner"}]}`: the last plan (`exit_plan_mode`) as you left it, `answer` is `approved`, `declined` or absent; the last `todo_write` list, or the list that the conversation shares with its agents |
 | `GET /web/sessions/{id}/changes` | `path` | see below; `503 busy` when another one takes long |
 | `POST /web/search {"query"}` | | `{"found":[{"session_id","title","input","folder","archived","at","role","text"}],"searched","more","unread"}`: 2 to 200 characters, in any case. `input` is the beginning of the last prompt, `folder` only the folder's name; `role` and `text` are of the line that has the words, absent when the name has them. `more`: not all were looked at, or there are more than 50. `503 busy` while another search runs. It changes nothing; it is a POST so that the words are in no address |
 | `GET /v1/tasks` | `session_id`, `state`, `roots`, `latest_per_session`, `limit`, `after`, `order` | always slim |
@@ -278,10 +282,11 @@ The page is plain HTML, CSS and JavaScript modules, without a build step and wit
 | `store.js`, `list.js`, `find.js` | the conversations and what waits for you; the list; the search |
 | `talk.js`, `entries.js`, `question.js` | one conversation; what entries and events say; the questions |
 | `about.js` | its name, model, effort and cost |
+| `plan.js` | its plan and its task list |
 | `changes.js` | what a conversation changed |
 | `pictures.js` | pictures of a message: drawn anew, shown, sent |
 | `new.js` | a new conversation |
-| `words.js` | what `about.js`, `changes.js`, `find.js`, `new.js` and `pictures.js` say; words of new parts go there |
+| `words.js` | what `about.js`, `changes.js`, `find.js`, `new.js` , `pictures.js` and `plan.js` say; words of new parts go there |
 | `markdown.js`, `dom.js`, `text.js` | elements from an agent's text, which only ever goes in as text |
 
 `go test ./internal/webui` checks the headers and the files (nothing inline, no other address, no way to make markup from a

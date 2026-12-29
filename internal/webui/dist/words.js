@@ -88,5 +88,9 @@ export const words = {
   dollars: (n) => (n > 0 && n < 0.01 ? 'less than $0.01' : `$${n.toFixed(2)}`),
   unpriced: (n) => `${count(n, 'token', 'tokens')} more have no known price.`,
   costAbout: 'All turns that have ended, with their agents, at the provider’s list prices.',
+  beside: 'Plan and tasks',
+  tasks: (done, all) => `Tasks: ${done} of ${all} done`,
+  plan: (answer) => ({ approved: 'Plan, approved', declined: 'Plan, not approved' }[answer] || 'Plan'),
+  planNotRead: 'The plan and the tasks could not be read.',
   diffOf: (name) => `Diff of ${name}`,
 };

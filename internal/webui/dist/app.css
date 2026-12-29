@@ -206,6 +206,11 @@ mark { background: none; color: var(--accent); font-weight: 600; }
 .todos { font: .85rem/1.6 var(--mono); padding-top: 6px; }
 .todos summary { cursor: pointer; color: var(--dim); min-height: 28px; }
 .todos ul { list-style: none; max-height: 25dvh; overflow-y: auto; }
+.beside { border-top: 1px solid var(--line); padding: 2px 16px 4px; }
+.beside + .foot { border-top: 0; }
+.planned { font: .85rem/1.6 var(--mono); padding-top: 6px; }
+.planned summary { cursor: pointer; color: var(--dim); min-height: 28px; }
+.planned .answer { max-height: 45dvh; overflow-y: auto; font: 1rem/1.5 system-ui, sans-serif; padding: 4px 0 8px; }
 .todos .completed { color: var(--dim); }
 .line { display: flex; gap: 8px; align-items: flex-end; padding-block: 8px calc(10px + env(safe-area-inset-bottom)); }
 .line .add { flex: none; width: 44px; padding: 0; text-align: center; font-size: 1.3rem; line-height: 1; }
@@ -254,6 +259,15 @@ select.field { cursor: pointer; text-overflow: ellipsis; }
   [data-view="start"] .app { grid-template-columns: minmax(0, 1fr); }
   .top .back { display: none; }
   .talk, .foot > * { padding-inline: 24px; }
+}
+/* The plan and the tasks beside the answer. */
+@media (min-width: 1200px) {
+  .main:has(> .beside:not([hidden])) { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 19rem; }
+  .main > .top { grid-column: 1 / -1; }
+  .main > .scroll, .main > .foot { grid-column: 1; }
+  .main > .beside { grid-area: 2 / 2 / -1 / 3; overflow-y: auto; border-top: 0; border-inline-start: 1px solid var(--line); padding: 12px 16px; }
+  .main > .beside + .foot { border-top: 1px solid var(--line); }
+  .beside .todos ul, .beside .planned .answer { max-height: none; }
 }
 @media (forced-colors: active) {
   .button, .pick, .you { border: 1px solid; }

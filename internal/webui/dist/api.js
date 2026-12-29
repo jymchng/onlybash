@@ -134,6 +134,7 @@ export async function search(query, signal) {
 export const about = (s) => read(`/web/sessions/${id(s)}/about`);
 export const rename = (s, title) => write(`/web/sessions/${id(s)}/title`, { title });
 export const setModel = (s, model, confirmed) => write(`/web/sessions/${id(s)}/model`, { model, ...(confirmed ? { confirmed } : {}) });
+export const plan = (s) => read(`/web/sessions/${id(s)}/plan`);
 export const changed = (s, path) => read(`/web/sessions/${id(s)}/changes`, { path });
 export const tasks = (query) => read('/v1/tasks', query);
 export const task = (t) => read(`/v1/tasks/${id(t)}`);

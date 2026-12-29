@@ -33,6 +33,13 @@ func (s *standIn) everyday(w http.ResponseWriter, route, id string, body obj) bo
 		}
 		s.find(s.sessions, "session_id", id)["model"] = body["model"]
 		reply(w, 200, obj{"model": body["model"], "messages": []string{"The hook has seen it."}})
+	case "GET /web/sessions/ID/plan":
+		out := obj{"todos": []obj{}}
+		if id == "ses_done" {
+			out = obj{"plan": "# Notes\n\n1. Read `docs/changes.md`\n2. " + hostile, "answer": "approved", "todos": []obj{
+				{"content": "Read what changed", "status": "completed"}, {"content": "Ask about " + hostile, "status": "pending", "owner": "scout"}}}
+		}
+		reply(w, 200, out)
 	default:
 		return false
 	}
