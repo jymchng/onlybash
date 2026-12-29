@@ -1035,7 +1035,7 @@ onlybash --channels "plugin:chat@team server:webhook"
 - Messages end with the conversation, like a plugin's [monitors](plugins.md#monitors). 30 of one server in a minute and
   16 KiB of each are taken. How many turns may start without you is `backgroundWakeLimit` in the
   [settings](configuration.md), 10 in a row.
-- Not with `-p`, `--bg` or `--safe-mode`. An administrator can turn it off or name the plugins
+- Not with `-p`, `--bg`, `--safe-mode` or `--restricted`. An administrator can turn it off or name the plugins
   ([`channelsEnabled`, `allowedChannelPlugins`](configuration.md#claude-code-parity)).
 - A server that speaks the MCP version 2026-07-28 cannot send them; `MCP_PROTOCOL_NEGOTIATION=legacy` asks for an earlier one.
 
