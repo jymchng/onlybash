@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/netenv"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/shell"
 	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/tui"
 )
@@ -159,6 +160,10 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	executor := firstNonEmptyStr(os.Getenv("ONLYBASH_EXECUTOR"), st.Executor)
 	confined, network := sandbox.Describe(strings.ToLower(executor), st.Sandbox.ModeName(), st.SandboxNetworkOn())
 	fmt.Fprintf(stdout, "\nCommands\n- Sandbox: %s\n- Network: %s\n", confined, network)
+	if goruntime.GOOS == "windows" && !strings.EqualFold(executor, "docker") {
+		fmt.Fprintf(stdout, "- Shell: %s\n", shell.Path())
+		issues = append(issues, shellWarning()...)
+	}
 	if confined == st.Sandbox.ModeName() && st.Sandbox.On() {
 		backend := firstNonEmptyStr(st.Sandbox.Backend, sandbox.BackendAuto)
 		abi := sandbox.LandlockABI()

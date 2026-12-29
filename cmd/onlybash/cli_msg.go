@@ -10,10 +10,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/ctlsock"
@@ -157,7 +159,16 @@ func msgRemote(ctx context.Context, c *client.Client, host, ref, from, message s
 	resp := ctlsock.Response{OK: true, SessionID: host + ":" + s.ID, Status: "started"}
 	id := ""
 	if running != nil {
-		queued, err := c.PostFromAgent(ctx, s.ID, running.ID, from, text)
+		queued, postID := false, core.NewID("msg_")
+		post := func() (err error) {
+			queued, err = c.PostFromAgent(ctx, s.ID, running.ID, postID, from, text)
+			return err
+		}
+		if info, ierr := c.RuntimeInfo(ctx); ierr == nil && slices.Contains(info.Capabilities, api.CapabilityMessagesOnce) {
+			err = untilAnswered(ctx, host, s.ID, stderr, post)
+		} else if err = post(); client.Unanswered(err) {
+			err = mayHaveArrived(err, host, s.ID)
+		}
 		if err != nil {
 			return fail(stderr, err)
 		}
@@ -170,7 +181,12 @@ func msgRemote(ctx context.Context, c *client.Client, host, ref, from, message s
 		if last != nil {
 			meta["project_dir"] = last.Metadata["project_dir"]
 		}
-		ref, err := c.SubmitTask(ctx, s.AgentID, client.TaskSubmit{Input: text, SessionID: s.ID, Metadata: meta}, core.NewID("msg_"))
+		var ref *client.TaskRef
+		key := core.NewID("msg_")
+		err := untilAnswered(ctx, host, s.ID, stderr, func() (err error) {
+			ref, err = c.SubmitTask(ctx, s.AgentID, client.TaskSubmit{Input: text, SessionID: s.ID, Metadata: meta}, key)
+			return err
+		})
 		if err != nil {
 			return fail(stderr, err)
 		}

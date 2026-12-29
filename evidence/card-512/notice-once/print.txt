@@ -1,0 +1,9 @@
+$ onlybash -p "run: echo hello"
+⚠ Commands run without the sandbox: this system does not allow unprivileged user namespaces (fork/exec /proc/self/exe: operation not permitted). To allow it in this container, start the container with a seccomp profile that lets it make user namespaces. To stop the start instead: sandbox.failIfUnavailable
+**Two** steps:
+
+1. Build with `make`.
+2. Run the *tests*.
+
+The token is tok-12345.
+That is all.

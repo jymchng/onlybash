@@ -1,0 +1,34 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.250 · standin-1
+/work/proj
+
+  1 user hook needs approval · /hooks
+
+❯ run: go build ./...
+
+● Bash(go build ./...)
+  ⎿  Error: A PreToolUse hook refused this call. Its reason: main.go has no test. Write main_test.go
+     first.
+Thought for 4s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"A PreToolUse hook refused this call. Its reason: main.go has no test.
+  Write main_test.go first.","ok":false}
+
+✻ Brewed for 4s · 240 tokens
+
+● Agent "Check for the PreToolUse hook" finished · 4s
+
+❯ /run-skill-generator  Write Down How to Build and Start This Project's App, for /run and /veri…
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /run-sk
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
