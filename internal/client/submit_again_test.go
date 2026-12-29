@@ -67,7 +67,7 @@ func TestSubmitAfterALostAnswerKeepsTheKey(t *testing.T) {
 	f.mu.Lock()
 	f.drops = 0
 	f.mu.Unlock()
-	if _, err := c.SubmitTask(context.Background(), "agt", TaskSubmit{Input: "go"}, ""); err != nil || len(f.started) != 1 {
+	if _, err := c.SubmitTask(context.Background(), "agt", TaskSubmit{Input: "go"}, ""); err != nil || len(f.started) != 1 || f.started[""] {
 		t.Fatalf("%v, keys %q", err, f.keys)
 	}
 }
