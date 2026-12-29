@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -79,6 +80,9 @@ func resultLine(subtype, text, sessionID string, data map[string]any) map[string
 		if n := num(r, "context_window"); n > 0 {
 			u["contextWindow"] = n
 		}
+		if n := num(r, "max_output_tokens"); n > 0 {
+			u["maxOutputTokens"] = n
+		}
 		if usd, known := r["cost_usd"].(float64); known {
 			had, _ := u["costUSD"].(float64)
 			u["costUSD"] = had + usd
@@ -142,6 +146,9 @@ func initLine(o *Options, sessionID string, about map[string]any) map[string]any
 		"cwd": o.Workspace, "model": o.Model, "permissionMode": string(o.Permission),
 		"output_style": "default", "onlybash_version": o.Version, "uuid": lineUUID()}
 	maps.Copy(line, about)
+	if about != nil && !o.DisableSlashCommands {
+		line["slash_commands"] = withPrintCommands(about["slash_commands"])
+	}
 	if o.lineOut().host != nil { // what the program can send besides messages
 		able := []string{"interrupt"}
 		if o.HostAnswers {
@@ -155,4 +162,16 @@ func initLine(o *Options, sessionID string, about map[string]any) map[string]any
 		}
 	}
 	return line
+}
+
+// withPrintCommands adds OnlyBash's own commands that do something with -p to
+// the names of skills and commands, which go first.
+func withPrintCommands(list any) []any {
+	names, _ := list.([]any)
+	for _, name := range append(slices.Clone(printCommands), daemonCommands...) {
+		if name = name[1:]; !slices.Contains(names, any(name)) {
+			names = append(names, name)
+		}
+	}
+	return names
 }

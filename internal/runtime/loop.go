@@ -13,6 +13,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1400,12 +1401,21 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 
 // failRun records a terminal failure: checkpoint, task transition, event.
 func (e *EngineImpl) failRun(st *runState, err error, state string) {
+	if (state == "budget_exceeded" || state == "max_turns") && waitsForCommands(st.cfg) {
+		st.cfg.Shells.stopCommands(st.cfg.Session.ID)
+	}
 	_ = e.checkpoint(context.WithoutCancel(context.Background()), st, state)
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
 	data := endPayload(st, "error", err.Error())
 	data["reason"] = failReason(st, err)
 	if kind := model.Failure(err); kind != "" {
 		data["failure"] = kind
+	}
+	if _, details := model.FailureKind(err); details != "" { // "529 …"
+		status, _, _ := strings.Cut(details, " ")
+		if n, bad := strconv.Atoi(status); bad == nil && n >= 400 {
+			data["status"] = n
+		}
 	}
 	if st.partial != "" {
 		data["partial_output"] = st.partial
@@ -1891,8 +1901,13 @@ func outputCap(cfg *Config, fallback int) int {
 	if n <= 0 {
 		n = fallback
 	}
-	if v, ok := outputCaps.Load(capKey(cfg.Provider, agentModel(cfg))); ok && (n <= 0 || v.(int) < n) {
-		n = v.(int)
+	return OutputLimit(cfg.Provider, agentModel(cfg), n)
+}
+
+// OutputLimit is n, or the lower limit that the model reported.
+func OutputLimit(p model.Provider, modelName string, n int) int {
+	if v, ok := outputCaps.Load(capKey(p, modelName)); ok && (n <= 0 || v.(int) < n) {
+		return v.(int)
 	}
 	return n
 }

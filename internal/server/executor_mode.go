@@ -68,6 +68,7 @@ func basePermissionModeFor(e *Executor, task *core.Task, session *core.Session, 
 	if !set && defaultMode != "" {
 		m = defaultMode
 	}
+	noBypass = noBypass || restricted(task) || session != nil && session.Restricted
 	if (m == core.PermBypass && noBypass) || (m == core.PermAuto && noAuto) {
 		return core.PermManual
 	}

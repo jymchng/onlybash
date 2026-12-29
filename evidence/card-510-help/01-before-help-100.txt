@@ -1,0 +1,30 @@
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.209 · claude-sonnet-5
+/home/ann/my-project
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Help   General   Commands   Custom commands
+
+  OnlyBash works in your project and runs commands with your permission.
+
+  Shortcuts
+  ! for shell mode                                 ctrl+x d to dismiss a blocked note
+  / for commands                                   ctrl+t to toggle tasks
+  ctrl+f to search                                 alt+p or /model for models
+  ctrl+r to search history                         alt+t or /config for thinking
+  ctrl+g to edit in $EDITOR                        shift+↑/↓ or /effort for effort
+  ctrl+v to paste images                           ctrl+_ to undo
+  ← for agents                                     esc esc to clear or /rewind
+  shift+tab to cycle modes                         esc to interrupt
+  ctrl+s to stash prompt                           ctrl+x ctrl+s to send queued input
+  ctrl+o for the transcript                        ctrl+x enter to send after the turn
+  ctrl+x a to view latest agent                    ? to toggle shortcuts
+  ctrl+x f to open a path
+
+  For more help: https://github.com/jymchng/onlybash/tree/main/docs
+
+  ←/→ to switch · esc to close
+

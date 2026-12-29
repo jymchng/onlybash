@@ -43,6 +43,8 @@ func (r *Runner) heldBack(tool string, input json.RawMessage) string {
 				why = "is " + h.State + " (" + h.Problem + ")"
 			case h.Type == typePrompt:
 				why = "needs a model"
+			case h.Type == typeAgent:
+				why = "needs a subagent"
 			case h.Type == typeMCP:
 				why = "needs a connected MCP server"
 			case !r.stillPinned(job{src: src, h: h}):

@@ -18,6 +18,9 @@ func (p *Plugin) Runs() []string {
 	var out []string
 	for _, s := range p.Servers {
 		out = append(out, "MCP server "+Clean(s.Name)+": "+serverLine(s.Declared))
+		if s.note != "" {
+			out[len(out)-1] += " (" + Clean(s.note) + ")"
+		}
 	}
 	out = append(out, p.languages...)
 	for _, h := range p.Hooks {
