@@ -430,6 +430,47 @@ func TestInboxTaskSubmitStartsTask(t *testing.T) {
 	}
 }
 
+// An agent on another machine gets no turn in a looser mode than its own.
+func TestInboxSubmitKeepsTheSendersMode(t *testing.T) {
+	f := newSingleFabric(t, []model.FakeTurn{{Text: "one"}, {Text: "two"}})
+	if err := f.s.modes.Set(f.sess.ID, core.PermAuto); err != nil {
+		t.Fatal(err)
+	}
+	send := func(mode core.PermissionMode) {
+		t.Helper()
+		// A session is taken off the list when its turn has ended.
+		if err := f.s.Fabric.Registry().Register(context.Background(), f.sess, time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, "the inbox", func() bool { return f.s.inbox.consuming(f.sess.ID) })
+		m := f.submit(core.NewID(core.PrefixMessage))
+		m.Payload["mode"] = string(mode)
+		if err := f.s.Fabric.Send(context.Background(), m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, mode := range []core.PermissionMode{core.PermManual, core.PermBypass} {
+		send(mode)
+		waitFor(t, "the turn's end", func() bool { return len(f.spy.ofType(core.MsgTaskCompleted)) == i+1 && !f.s.turns.inTurn(f.sess.ID) })
+	}
+	tasks := f.tasks(t)
+	if len(tasks) != 2 || tasks[0].Metadata[metaModeCeiling] != string(core.PermManual) {
+		t.Fatalf("tasks %+v", tasks)
+	}
+	// One at work in a looser mode does not take it at all.
+	running := *tasks[1]
+	running.ID, running.State = "tsk_running", core.TaskRunning
+	running.Metadata = nil
+	if err := f.s.Store.CreateTask(context.Background(), &running); err != nil {
+		t.Fatal(err)
+	}
+	send(core.PermPlan)
+	waitFor(t, "the refusal", func() bool { return len(f.spy.ofType(core.MsgTaskFailed)) == 1 })
+	if no := f.spy.ofType(core.MsgTaskFailed)[0]; no.Payload["reason"] != "mode" {
+		t.Errorf("%+v", no.Payload)
+	}
+}
+
 func TestInboxDuplicateIgnored(t *testing.T) {
 	f := newSingleFabric(t, []model.FakeTurn{{Text: "once"}, {Text: "twice"}})
 	m := f.submit(core.NewID(core.PrefixMessage))
