@@ -86,7 +86,7 @@ func TestOddToolsDoNotStopTheRequests(t *testing.T) {
 			if _, err := runtime.NewEngine(runtime.Options{}).Run(context.Background(), runtime.Config{
 				Session: &core.Session{ID: "ses_t"}, Agent: &core.Agent{ID: "agt_t"},
 				Task:     &core.Task{ID: "tsk_t", SessionID: "ses_t", State: core.TaskAccepted},
-				Provider: provider, Workspace: dir, TranscriptPath: filepath.Join(dir, "t.json"), Prompt: "go", ExternalTools: bound,
+				Provider: provider, Workspace: dir, TranscriptPath: filepath.Join(dir, "t.json"), Prompt: "go", ExternalTools: bound, MCPServers: connections(status),
 				Execution: core.ExecutionConfig{Mode: core.ModeAdaptive, MaxTurns: 10, MaxToolOutput: 1 << 16},
 			}); err != nil {
 				t.Fatal(err)
@@ -96,6 +96,13 @@ func TestOddToolsDoNotStopTheRequests(t *testing.T) {
 			}
 			if len(requests) != 2 || !strings.Contains(requests[1], "id and title do not go together") {
 				t.Errorf("%d requests: %s", len(requests), requests[len(requests)-1])
+			}
+			out := "your API does not accept: filter, text. If"
+			if loading == mcp.LoadOnDemand { // a schema that is not sent bothers nobody
+				out = "your API does not accept: text. If"
+			}
+			if strings.Count(requests[0], out) != 1 || strings.Count(requests[1], out) != 1 {
+				t.Errorf("the model does not read once that %q: %s", out, requests[1])
 			}
 			var sent struct {
 				Tools []struct {

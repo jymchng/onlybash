@@ -789,6 +789,8 @@ they do not take. So one odd tool does not stop the others, when tools are [sent
   of them. `enum` and `not` at the root become a sentence before the description. A provider on this computer
   (`http://localhost`, `127.0.0.1`) gets a tool that would be left out as the server wrote it.
 * `/mcp`, `onlybash mcp list` and `mcp get` name each such tool and the reason.
+* The model is told once which tools of a server it does not get, by name and without the server's own words, so that you can
+  ask it why one is missing. It hears of it again when that changes, such as with a model of another API.
 * Tools that are loaded on demand, the usual way, are not concerned: they work with the server's own schema.
 
 A tool without a name, or whose entry in the server's list cannot be read, is left out everywhere and named in the

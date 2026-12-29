@@ -1239,7 +1239,7 @@ func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) [
 	if st.notes == nil {
 		st.notes = loadTurnNotes(turnNotesPath(st.tr))
 	}
-	servers := st.notes.servers(st.tr, len(msgs)-1, cfg.MCPServers)
+	servers := st.notes.servers(st.tr, len(msgs)-1, cfg)
 	if ownPrompt(cfg) {
 		if servers != "" {
 			servers = "<system-reminder>\n" + servers + "</system-reminder>"
