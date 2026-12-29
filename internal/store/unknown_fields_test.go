@@ -4,11 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
 )
@@ -58,7 +58,7 @@ func TestFieldsOfANewerVersionAreKept(t *testing.T) {
 			if how != "whole" {
 				journalFrom = 1
 			}
-			for range 2 { // the second time the file is one of this version's
+			for i := range 2 { // the second time the file is one of this version's
 				m = open()
 				change := func(title string, tokens int64) {
 					t.Helper()
@@ -70,7 +70,7 @@ func TestFieldsOfANewerVersionAreKept(t *testing.T) {
 				change("changed by the older version", 6)
 				must(t, m.Save()) // whole
 				change("twice", 7)
-				must(t, m.CreateSchedule(ctx, &core.Schedule{ID: "sch_" + time.Now().Format("150405.000000000"), Status: core.ScheduleActive, Prompt: "x"}))
+				must(t, m.CreateSchedule(ctx, &core.Schedule{ID: fmt.Sprint("sch_", i), Status: core.ScheduleActive, Prompt: "x"}))
 				must(t, m.Save()) // to the journal, if there is one
 				if how != "killed, then folded" {
 					must(t, m.Close())
