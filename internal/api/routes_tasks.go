@@ -171,6 +171,12 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 				respondError(w, r, err)
 				return
 			}
+			if is {
+				if err := s.takesNoMessages(r.Context(), in.SessionID); err != nil {
+					respondError(w, r, err)
+					return
+				}
+			}
 			if is && s.loosens(r.Context(), in.SessionID, task.Execution.PermissionMode) {
 				task.Execution.PermissionMode = s.sessionPermissionMode(r.Context(), in.SessionID)
 			}

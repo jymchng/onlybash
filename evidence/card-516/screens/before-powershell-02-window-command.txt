@@ -1,0 +1,29 @@
+
+OnlyBash v1.0.0 · standin-1
+\\localhost\D$\t\TestNetworkFolderWithoutGit2293980679\001\ein Ordner mit einem
+  wirklich langen Namen\noch tiefer noch tiefer noch tiefer noch tiefer noch
+  tiefer unten
+
+⚠ Git for Windows was not found, so commands run in cmd.exe. Models write for
+  Bash, and hooks and plugins need it. Install it: winget install Git.Git ·
+  then, in a new window: onlybash restart
+
+❯ run: echo made > made.txt & type made.txt & cd
+
+● Bash(echo made > made.txt & type made.txt & cd)
+  ⎿  made
+     C:\Windows
+     '\\localhost\D$\t\TestNetworkFolderWithoutGit2293980679\001\ein Ordner mit
+     einem wirklich langen Namen\noch tiefer noch tiefer noch tiefer noch tiefer
+     noch tiefer unten'
+     CMD.EXE was started with the above path as the current directory.
+     UNC paths are not supported.  Defaulting to Windows directory.
+Thought for 0s, ran 1 shell command
+
+● The tool is done.
+
+✻ Brewed for 0s · 360 tokens
+────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

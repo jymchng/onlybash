@@ -39,7 +39,7 @@ func (e *EngineImpl) readTool(cfg *Config, ws *Workspace) tool {
 	return tool{
 		schema: model.ToolSchema{
 			Name:        "read",
-			Description: readDescription,
+			Description: cfg.withoutBash(readDescription),
 			Parameters: objectSchema(map[string]any{
 				"path":   stringSchema("The file to read, relative to the workspace root."),
 				"offset": typeSchema("integer", "The line to start at, counting from 1. Only for files too large to read whole."),
@@ -152,6 +152,11 @@ func (e *EngineImpl) openForRead(ctx context.Context, cfg *Config, ws *Workspace
 		}
 		return fail("cannot stat %q: %v", path, err)
 	}
+	if info.IsDir() && cfg.Restricted && tool == "read" {
+		if data, err := cfg.listRestricted(abs); err == nil {
+			return data, nil
+		}
+	}
 	if info.IsDir() {
 		return fail("%q is a directory; list it with bash", path)
 	}
@@ -172,7 +177,7 @@ func (e *EngineImpl) writeTool(cfg *Config, ws *Workspace) tool {
 	return tool{
 		schema: model.ToolSchema{
 			Name:        "write",
-			Description: writeDescription,
+			Description: cfg.withoutBash(writeDescription),
 			Parameters: objectSchema(map[string]any{
 				"path":    stringSchema("The file to write, relative to the workspace root; missing parent folders are created."),
 				"content": stringSchema("The complete content of the file."),

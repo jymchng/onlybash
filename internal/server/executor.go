@@ -429,6 +429,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		return
 	}
 
+	if err := e.restrict(ctx, task, session); err != nil {
+		e.fail(ctx, task, err)
+		e.report(out, "", err)
+		return
+	}
 	if depth == 0 {
 		e.enterStored(ctx, task, session)
 		s.turns.began(session.ID, task) // a first turn had no session yet
@@ -607,7 +612,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)
-	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task), e.asksPerson(ctx, task, session))
+	onlyFiles := restricted(task) && !runtime.NamesTool(task.Metadata["tools"], "bash") // it starts no command
+	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task), e.asksPerson(ctx, task, session), restricted(task) && !onlyFiles)
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -821,6 +827,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
 	cfg.ShellOutput = shellOutput(task)
 	applyPermissionSettings(&cfg, perms)
+	applyRestricted(&cfg, task)
 	cfg.Judge = e.autoJudge(ctx, task, judgeAs, perms, conversation, below)
 	if task.Metadata[promptsKey] == "none" && !cfg.NoPrompts {
 		refusePrompts(&cfg, "--permission-prompts none refuses")
@@ -1245,6 +1252,7 @@ func (e *Executor) ensureSession(ctx context.Context, task *core.Task, agent *co
 		Version:      1,
 		CreatedAt:    now,
 		UpdatedAt:    now,
+		Restricted:   restricted(task),
 	}
 	sess.Endpoint.Subject = core.SubjectFor(sess.ID)
 	if err := e.srv.Store.CreateSession(ctx, sess); err != nil {
@@ -1391,7 +1399,7 @@ func (e *Executor) reportUnenforced(ctx context.Context, task *core.Task, sessio
 // counts; the permission mode, --bare and
 // --setting-sources do not change that. ask answers for hosts that the
 // settings do not name, and for paths that they close.
-func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs, chosenIn []string, flag *config.Settings, ask asked) (sandbox.Executor, bool, error) {
+func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs, chosenIn []string, flag *config.Settings, ask asked, restricted bool) (sandbox.Executor, bool, error) {
 	sb := agent.Sandbox
 	policy := sandboxPolicyFor(agent, workdir, mode)
 	policy.Network = policy.Network || e.srv.Config.SandboxNet
@@ -1407,10 +1415,23 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	name := firstNonEmpty(sb.Executor, e.srv.Config.Executor)
 	switch name {
 	case "docker":
+		if restricted {
+			_, network, err := config.RestrictedSandbox(flag)
+			if err != nil {
+				return nil, false, err
+			}
+			policy.Network = network
+		}
 		ex, err := sandbox.NewDocker(policy)
 		return ex, policy.Network, err
 	case "none":
+		if restricted {
+			return nil, false, errors.New("nothing was run: --restricted lets bash run only in the command sandbox, and the executor is none")
+		}
 		return sandbox.NewNoop(), policy.Network, nil
+	}
+	if restricted {
+		return e.restrictedExecutor(ctx, policy, extraDirs, flag)
 	}
 	st, err := config.SandboxSettingIn(chosenIn, flag)
 	if err != nil {

@@ -350,7 +350,7 @@ var builtinNames = map[string]bool{
 func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *toolRegistry {
 	r := newToolRegistry()
 	r.register(e.bashTool(cfg, ws))
-	if e.fileTools { // off by default: the agent works on files with bash
+	if e.fileTools || cfg.Restricted { // off by default: the agent works on files with bash
 		r.register(e.readTool(cfg, ws))
 		r.register(e.writeTool(cfg, ws))
 		r.register(e.editTool(cfg, ws))
@@ -449,6 +449,9 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 			keepTools(r, spec)
 		}
 	}
+	if cfg.Restricted {
+		restrictTools(r, cfg.Task.Metadata["tools"])
+	}
 	keepAgentTools(r, cfg)
 	if len(cfg.TurnTools) > 0 {
 		e.registerTurnTools(r, cfg, ws, builtinNames)
@@ -468,17 +471,16 @@ func keepTools(r *toolRegistry, spec string) {
 		if tool == "finish" || tool == structuredToolName || tool == mcpToolName || tool == resourcesName || strings.HasPrefix(tool, "mcp__") {
 			continue
 		}
-		kept := false
-		for _, n := range names {
-			if ruleCovers(n, tool) || n == tool || slices.Contains(hooks.ToolNames(tool), n) {
-				kept = true
-				break
-			}
-		}
-		if !kept {
+		if !namesTool(names, tool) {
 			r.remove(tool)
 		}
 	}
+}
+
+func namesTool(names []string, tool string) bool {
+	return slices.ContainsFunc(names, func(n string) bool {
+		return ruleCovers(n, tool) || n == tool || slices.Contains(hooks.ToolNames(tool), n)
+	})
 }
 
 func modeOf(cfg *Config) core.AutonomyMode {

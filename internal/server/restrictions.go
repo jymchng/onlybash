@@ -19,7 +19,7 @@ const disallowedFromKey = "disallowed_tools_from"
 // conversation does.
 var restrictionKeys = []string{"disallowed_tools", disallowedFromKey, "tools", "bare", "disable_skills",
 	"setting_sources", flagKey, "mcp_config", "strict_mcp_config", runtime.AgentToolsKey, agentDefinitionKey, agentsKey, RequireHooksKey, NoSpendingKey,
-	safeModeKey, betasKey, "thinking", promptsKey, runtime.SubagentPromptKey, runtime.MovedSectionsKey, sandboxDirsKey, onlyReadsKey}
+	safeModeKey, betasKey, "thinking", promptsKey, runtime.SubagentPromptKey, runtime.MovedSectionsKey, sandboxDirsKey, onlyReadsKey, runtime.RestrictedKey}
 
 // onlyReadsKey is task metadata: the agent is made to only read, and so are
 // those it starts (runtime.Config.OnlyReads).

@@ -452,6 +452,7 @@ settings:
   webSearch
   webTools
   webUINewConversations
+  wheelScrollAccelerationEnabled
   workflowKeywordTriggerEnabled
   workflowSizeGuideline
   worktree.baseRef

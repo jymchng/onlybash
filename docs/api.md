@@ -1181,8 +1181,12 @@ deny rule that names a whole tool (`WebSearch`, `Write`) removes the tool from
 the run's tool list instead of refusing each call.
 Subagents and turns started by a message inherit `disallowed_tools` and the
 other restricting keys (`tools`, `bare`, `disable_skills`, `setting_sources`,
-`mcp_config`, `strict_mcp_config`, `require_hooks`, `settings`), not
+`mcp_config`, `strict_mcp_config`, `require_hooks`, `settings`, `restricted`), not
 `allowed_tools`.
+
+Task metadata `restricted` (`"true"`) is `--restricted`. From the first task that has it on, the session
+does (`restricted` in `GET /v1/sessions/ID`), whatever later tasks say, and so do its copies. A server that
+holds sessions to it has the capability `restricted`.
 
 Task metadata `settings` is `--settings`: a JSON object with keys of
 `settings.json` that count for this run, over the settings files and under the
@@ -1589,7 +1593,11 @@ spawner. The message is kept as the event `session.message` (`to`,
 `message`; at most 8 KiB) of the running turn, `status` is `sent`, and the
 origin fetches it, also after a dropped connection. It arrives as a notice
 that says it comes from an agent elsewhere, not from the user, and that it
-gives no permission. The sender's API token and keys never go to the
+gives no permission. A message whose answer is lost on the way is sent again
+under the same id for up to 90 seconds and counts once, also when it joins a
+running turn (capability `messages.once`; an older host gets it once, and the
+error says that it may have arrived). `onlybash msg <host>:<session>` does the
+same. The sender's API token and keys never go to the
 host; only the host's own token does.
 
 ## Spawned sessions (`spawn_session`, `session_status`)
@@ -1684,7 +1692,7 @@ settings cannot add one.
 
 * `GET /v1/runtime/info` reports `api_version` (1), `machine_id` and
   `capabilities` (`sessions`, `spawn`, `events.stream`, `messages`,
-  `notices`, `bundles`, `messages.back`, `settings`). A host is usable when `api_version` is 1 and it
+  `notices`, `bundles`, `messages.back`, `messages.once`, `settings`). A host is usable when `api_version` is 1 and it
   has `sessions` and `events.stream`.
 * `GET /v1/remote/hosts` → `{hosts: [{name, url, ssh?, description,
   status: ready|unreachable|unauthorized|incompatible|misconfigured,

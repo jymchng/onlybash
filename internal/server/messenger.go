@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/ctlsock"
@@ -230,11 +231,21 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 		if err := hub.asks(ctx, mirror.ID, m.session.ID, running.ID); err != nil {
 			return nil, errs.Errorf("message %s: %w", r.Name, err)
 		}
-		queued, err := c.PostFromAgent(ctx, mirror.Remote.SessionID, running.ID, machine+":"+m.session.ID, text)
+		queued, id := false, core.NewID("msg_")
+		post := func(ctx context.Context, c *client.Client) (err error) {
+			queued, err = c.PostFromAgent(ctx, mirror.Remote.SessionID, running.ID, id, machine+":"+m.session.ID, text)
+			return err
+		}
+		once := contains(chk.Capabilities, api.CapabilityMessagesOnce)
+		if once {
+			err = hub.untilAnswered(ctx, host, post)
+		} else {
+			err = post(ctx, c)
+		}
 		if !queued && !unreachable(err) { // else it may have arrived
 			hub.unjoin(ctx, mirror.ID, m.session.ID, running.ID)
 		}
-		if client.Unanswered(err) { // not sent again: the host would take it twice
+		if !once && client.Unanswered(err) { // not sent again: the host would take it twice
 			err = mayHaveArrived(err, host)
 		}
 		if err != nil {
@@ -316,6 +327,9 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 	}
 	if r.mirror != nil {
 		return m.sendRemote(ctx, r, message)
+	}
+	if err := m.exec.noMessages(ctx, r.SessionID); err != nil {
+		return nil, err
 	}
 	text := runtime.MessageText(m.senderName(ctx), m.session.ID, message)
 	d := &runtime.Delivery{To: r.Name, SessionID: r.SessionID}

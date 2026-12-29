@@ -264,6 +264,51 @@ jobs:
           ONLYBASH_TEST_REQUIRE_RELEASED: "1"
         run: ONLYBASH_RELEASED=$(scripts/newest-release.sh "$(cygpath -m "$RUNNER_TEMP")/released") go test -count=1 -v -tags e2e ./test/handover
 
+  # The built program in a pseudo console, as a person meets it (card #516). It
+  # runs beside the other jobs, and nothing waits for it.
+  windows:
+    name: Walk (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+
+      - name: put the temporary folder and Go's caches on the fast drive
+        run: |
+          drive="${RUNNER_TEMP%%:*}:"
+          mkdir "$drive\\walk"
+          {
+            echo "TMP=$drive\\walk"
+            echo "TEMP=$drive\\walk"
+            echo "GOCACHE=$drive\\go-build"
+            echo "GOMODCACHE=$drive\\go-mod"
+          } >>"$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+
+      # Its own cache: it builds less than the tests do.
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: |
+            go.sum
+            test/windows/screen.go
+
+      - name: a day with OnlyBash, in cmd and in PowerShell
+        env:
+          ONLYBASH_WALK_SCREENS: ${{ runner.temp }}\screens
+        run: go test -count=1 -v -timeout 10m -tags e2e ./test/windows
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screens
+          path: ${{ runner.temp }}\screens
+          retention-days: 7
+
   release:
     name: Tag and publish
     needs: [verify]

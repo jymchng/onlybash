@@ -187,7 +187,7 @@ your user settings instead.
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `verbose`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` and `idleCompaction` (only `false`), `spinnerTipsOverride` (only plain texts in `tips`), `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `copyOnSelect`, `bashOutputMaxChars`, `showThinkingSummaries` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `verbose`, `autoScrollEnabled`, `wheelScrollAccelerationEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` and `idleCompaction` (only `false`), `spinnerTipsOverride` (only plain texts in `tips`), `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `copyOnSelect`, `bashOutputMaxChars`, `showThinkingSummaries` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -348,6 +348,7 @@ onlybash trust --revoke             # forget the answer
   "viewMode": "default",               // or verbose, focus: the view a conversation starts in (tui.md#the-focus-view)
   "verbose": false,
   "autoScrollEnabled": true,           // false: the view stays while output arrives
+  "wheelScrollAccelerationEnabled": true, // false: each notch of the wheel moves as far (tui.md#scroll-speed)
   "maxProseWidth": 100,                // text of answers wraps there, from 40; not set: the window's width
   "promptSuggestionEnabled": false,    // true: a suggested next prompt after an answer, one more request each (tui.md#suggested-next-prompt)
   "awaySummaryEnabled": true,          // a recap when you come back (tui.md#recap)
@@ -583,7 +584,7 @@ Override or remove a built-in with the same keys:
 | `authHeader` | Send the key as is in this header instead of `Authorization: Bearer` / `x-api-key` (Azure uses `api-key`). |
 | `headers` | Extra request headers. |
 | `discoverModels` | `true`: the model list is `<baseUrl>/models` (Codex: the account's catalogue). |
-| `model` | The provider's default model. Empty: the first model discovery returns. |
+| `model` | The provider's default model. Empty: the first model discovery returns that can hold a conversation; those whose name says embedding, speech, image, moderation and the like are passed over. |
 | `models` | Models `/model` offers when discovery is off. |
 | `modelPricing` | Prices for this provider's models (see below). |
 | `promptCache` | `auto` \| `cache_control` \| `key` \| `off` (see "Prompt caching"). |
@@ -2545,13 +2546,14 @@ can run yourself:
 * `onlybash trust`, with `--hash` and `--revoke`, and the question about a folder when
   a session starts;
 * `onlybash plugin configure`, except for listing the options, and the answer that
-  `plugin install` and `plugin update` ask for;
+  `plugin install`, `plugin update` and `--plugin-url` ask for; a start with `--plugin-url` is yours as
+  a whole, as the digest in its address is a yes;
 * deleting a conversation: `onlybash rm --on-host`, and `DELETE /v1/sessions/ID`;
 * `onlybash purge` and `onlybash import`, except for `--dry-run`;
 * `onlybash web`, with `link` and `devices`.
 
-The files behind them are `hook-approvals.json`, `mcp-approvals.json`, `folder-trust.json`
-and the folder `web` with the browsers that are signed in, all in `~/.onlybash`. A command,
+The files behind them are `hook-approvals.json`, `mcp-approvals.json`, `folder-trust.json`,
+`plugin-urls.json` and the folder `web` with the browsers that are signed in, all in `~/.onlybash`. A command,
 an edit or an MCP tool that may change one, or that runs a command of the list above, asks
 you each time, whatever an allow rule, a hook, a skill or an earlier answer says; auto mode
 refuses it or asks. **Bypass mode does not ask, and there the agent can overwrite these files.**
@@ -2808,6 +2810,34 @@ where programs usually keep keys and sign-ins. They are Claude Code's:
 * With [`/sandbox`](tui.md) these keys count from your settings too, if the object
   there has a `mode` (`"off"` will do).
 
+### Restricted conversations
+
+`--restricted`, or `ONLYBASH_RESTRICTED=1`, is for a program that has the agent work on files it
+does not trust, such as a test harness:
+
+* The agent has the tools for files, images, its to-do list, questions, plans and subagents. What
+  starts a command or goes to the network is left out; `--tools "Read,Bash"` gives `bash` back, and
+  `WebFetch` and `WebSearch` in the same way. The other tools cannot be given back.
+* The file tools and `@` mentions stay in the working folder and those of `--add-dir`, in every
+  permission mode and whatever a rule allows. Where a link leads counts. `.git`, `.onlybash`,
+  `.claude` and `.mcp.json` can be read and not written, as programs are started from there. A folder
+  with `HEAD`, `objects`, `refs` and a `config` is a repository to git under any name: if you run git below
+  such a folder afterwards, set `safe.bareRepository` to `explicit`.
+* Only the managed settings and `--settings` count, except for what the server needs to reach
+  the model: provider, address and key. Skills, commands, plugins, agents of files, instruction files, notes,
+  schedules, workflows and language servers are left out, and no messages of other agents come or go.
+* **The servers of `--mcp-config`, the hooks of `--settings` and the managed hooks do run, outside the
+  sandbox:** you gave them. They are not held back by any of this.
+* `bypassPermissions` ends the start with a message.
+* With `bash`, commands run in the [sandbox](#command-sandbox) whatever the settings say, without the network
+  unless `sandboxNetwork` in the managed settings or in `--settings` is `true`, and none can ask to leave it. Where
+  there is no sandbox, nothing runs. **The sandbox confines what commands write. They can read
+  what you can**, except for logins and what `denyRead` names.
+
+The conversation stays restricted: when it is resumed, also without the flag, in its copies
+and in its subagents. A server that is older than this flag is refused. An older OnlyBash that opens
+the conversation later does not know of it.
+
 ### OnlyBash's own folder
 
 Sandboxed commands and the agent's file tools see only this of `~/.onlybash`, and
@@ -3020,7 +3050,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
 | `spinnerTipsOverride`, `footerLinksRegexes`, `externalEditorContext`, `idleCompaction`, `spellcheck` | the same ([Screen settings](tui.md#screen-settings)); `externalEditorContext` stands in `settings.json` here |
-| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `showNotificationPreviews`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` | the same ([Screen settings](tui.md#screen-settings)) |
+| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `showNotificationPreviews`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `autoScrollEnabled`, `wheelScrollAccelerationEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` | the same ([Screen settings](tui.md#screen-settings)) |
 | `verbose` | the same, except that long output is still cut ([Screen settings](tui.md#screen-settings)) |
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | the same, except that suggestions are off until you turn them on ([Suggested next prompt](tui.md#suggested-next-prompt), [Recap](tui.md#recap)) |
 | `autoContinueAtUsageLimit` | the same, with any provider that says when the limit ends ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn)) |

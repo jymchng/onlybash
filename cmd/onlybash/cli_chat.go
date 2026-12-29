@@ -83,6 +83,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	var allowedTools, disallowedTools toolRuleList
 	var addDirs dirList
 	var pluginDirs pluginList
+	var pluginURLs urlList
 	var toolsFlag optionalString
 	var partialMessages, replayUser, suggestions, noPersistence, forkSession, noSlash, strictMCP, bare, requireHooks bool
 	var mcpConfigs stringList
@@ -136,6 +137,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		fs.StringVar(&effort, "effort", "", "reasoning effort for the conversation: low, medium, high, xhigh, max, or ultracode (xhigh, and workflows without being asked)")
 		fs.Var(&toolsFlag, "tools", `built-in tools to offer: "" for none, "default" for all, or names (e.g. "Bash,Edit,Read")`)
 		fs.Var(&pluginDirs, "plugin-dir", "load a plugin from this folder or .zip archive, or those in a folder of plugins, for this conversation, without installing it (repeatable; for plugin development)")
+		fs.Var(&pluginURLs, "plugin-url", "fetch a plugin's .zip archive from an https address for this conversation; you are shown what is in it and asked first (repeatable; #sha256=DIGEST after it answers for you)")
 		fs.Var(&addDirs, "add-dir", "another folder the file tools may use (repeatable)")
 		for _, n := range []string{"allowed-tools", "allowedTools"} {
 			fs.Var(&allowedTools, n, "permission rules allowed without asking, e.g. \"Bash(git *) Edit\"")
@@ -264,6 +266,13 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		statusLine = managedStatusLine()
 		suggestFiles = config.ManagedOnly().FileSuggestion
 	}
+	if given.restricted = given.restricted || envvar.Truthy(envvar.Restricted); given.restricted {
+		if given.safe || len(pluginDirs)+len(pluginURLs) > 0 {
+			return usageError(stderr, "--restricted works with none of --safe-mode, --plugin-dir and --plugin-url")
+		}
+		bare, strictMCP, settingSources, statusLine = true, true, ",", managedStatusLine()
+		suggestFiles = config.ManagedOnly().FileSuggestion
+	}
 	if problem = given.check(printResult, outputFormat); problem != nil {
 		return fail(stderr, problem)
 	}
@@ -274,6 +283,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	agentNotes = append(agentNotes, toolNote(toolsFlag.metadata())...)
 	if given.safe {
 		agentNotes = append(agentNotes, safeModeNote)
+	}
+	if given.restricted && !printResult {
+		agentNotes = append(agentNotes, restrictedNote)
 	}
 	if printResult || background {
 		for _, n := range agentNotes {
@@ -458,6 +470,18 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			}
 		}
 	}
+	if len(pluginURLs) > 0 {
+		if cf.server != "" || given.safe {
+			return usageError(stderr, "%s: --plugin-url works with neither --server nor --safe-mode", command)
+		}
+		ctx, stop := signalContext()
+		more, ok := fetchPlugins(ctx, pluginURLs, printResult || cf.json, stdout, stderr)
+		stop()
+		if !ok {
+			return exitError
+		}
+		pluginDirs = append(pluginDirs, more...)
+	}
 	if noPrompt {
 		dir, _ := os.Getwd()
 		if !bare && !given.safe && cf.server == "" && hookMayBegin(dir, settingSources, pluginDirs, flagSettings) {
@@ -483,6 +507,12 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		if noBypass && perm == core.PermBypass {
 			perm = core.PermManual // these settings do not offer it
 		}
+	}
+	if given.restricted {
+		if perm, err = restrictedMode(perm, *skipPerms || flagVisited(fs, "permission-mode"), flagSettings); err != nil {
+			return fail(stderr, err)
+		}
+		noBypass = true
 	}
 	if noBypass && perm == core.PermBypass {
 		return usageError(stderr, "chat: bypassPermissions is disabled by the settings (permissions.disableBypassPermissionsMode)")
@@ -569,7 +599,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	before := store.ReadRebuilt(state)
 	c := newAPIClient(cf)
 	if !printResult && cf.server == "" {
-		more := networkWarnings()
+		more := append(networkWarnings(), shellWarning()...)
 		if text := rebuiltSince(state, before); text != "" {
 			more = append(more, text)
 		}
@@ -583,7 +613,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		}
 	}
 
-	if flagTask != "" || agents != "" {
+	if flagTask != "" || agents != "" || given.restricted {
 		info, err := c.RuntimeInfo(ctx)
 		if err != nil {
 			return fail(stderr, err)
@@ -596,6 +626,8 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			}
 		case agents != "" && !slices.Contains(info.Capabilities, api.CapabilityAgents):
 			option = "--agents"
+		case given.restricted && !slices.Contains(info.Capabilities, api.CapabilityRestricted):
+			option = "--restricted"
 		}
 		if option != "" {
 			return fail(stderr, errors.New(option+" needs a newer OnlyBash server than the one that is running: upgrade it, or restart it with: onlybash restart"))
@@ -1083,7 +1115,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			run.AddDirs, run.PluginDirs, run.FallbackModel = addDirs, pluginDirs, fallbackModel
 			run.SystemPrompt, run.AppendSystemPrompt, run.Agents = systemPrompt, appendSystemPrompt, agents
 			run.MainAgent = mainAgent
-			run.SafeMode = given.safe
+			run.SafeMode, run.Restricted = given.safe, given.restricted
 			run.Screen = screen
 			run.NoThinking, _ = screen.ThinkingNow()
 			md := tui.TaskMetadata(run)
