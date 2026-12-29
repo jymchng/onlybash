@@ -3,6 +3,7 @@ package runtime
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -109,7 +110,6 @@ func TestUnpacksOverApprovals(t *testing.T) {
 		tar xf a.tar -C ../..
 		tar xPf a.tar
 		cd ~ && tar xf a.tar
-		cd / && tar xf /tmp/a.tar
 		unzip -o a.zip -d ~
 		cd ../.. && unzip a.zip
 		7z x a.7z -oHOMEDIR
@@ -137,6 +137,9 @@ func TestUnpacksOverApprovals(t *testing.T) {
 		cd ~/.onlybash && tar xf a.tar
 		cd ~/.onlybash && patch -p0 < a.diff
 		cd ~/.onlybash && gh release download v1`, true)
+	if runtime.GOOS != "windows" { // there / is not where the home folder is
+		check(work, "cd / && tar xf /tmp/a.tar", true)
+	}
 	check(work, `
 		tar xf a.tar
 		tar xf a.tar -C ~/x

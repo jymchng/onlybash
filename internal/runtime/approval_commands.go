@@ -408,6 +408,7 @@ func (r *approvalReader) wroteFirst(words []shellWord) bool {
 
 // files is for the well-known programs that change files.
 func (r *approvalReader) files(name string, c simpleCommand) (yes bool) {
+	written := c.words[1:] // what * finds may come by then
 	c.words = expandGlobs(c.words, r.dirs)
 	links := name == "ln" || name == "cp" && slices.ContainsFunc(c.words[1:], func(w shellWord) bool {
 		return w.text == "--link" || w.text == "--symbolic-link" || strings.HasPrefix(w.text, "-") && !strings.HasPrefix(w.text, "--") && strings.ContainsAny(w.text, "ls")
@@ -427,7 +428,7 @@ func (r *approvalReader) files(name string, c simpleCommand) (yes bool) {
 		// A script can write files and run commands.
 		return !plainSed(c.words[1:]) && saysHere(c.text)
 	}
-	return yes || (name == "cp" || name == "mv") && r.copiesAll(name, c.words[1:])
+	return yes || (name == "cp" || name == "mv") && r.copiesAll(name, written)
 }
 
 // archives is for the programs that copy whole folders: what they write
