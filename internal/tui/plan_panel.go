@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -344,10 +345,10 @@ func (m *model) planMouse(msg tea.MouseMsg) tea.Cmd {
 func (v *planView) state() string {
 	var s string
 	if len(v.notes) > 0 {
-		s += " · " + plural(len(v.notes), "comment", "comments")
+		s += " · " + i18n.N(len(v.notes), "%d comment", "%d comments")
 	}
 	if v.edited {
-		s += " · changed by you"
+		s += i18n.T(" · changed by you")
 	}
 	return s
 }
@@ -356,17 +357,17 @@ func (v *planView) state() string {
 func (m *model) planKeys(v *planView) string {
 	switch {
 	case v.typing:
-		return "enter to keep the comment · esc to drop it"
+		return i18n.T("enter to keep the comment · esc to drop it")
 	case v.focus && m.askedPlan() != nil:
-		return "↑/↓ choose a line, type a comment · tab to answer · ctrl+g to edit"
+		return i18n.T("↑/↓ choose a line, type a comment · tab to answer · ctrl+g to edit")
 	case v.focus:
-		return "↑/↓ choose a line, type a comment · tab to go on · ctrl+g to edit · esc to close"
+		return i18n.T("↑/↓ choose a line, type a comment · tab to go on · ctrl+g to edit · esc to close")
 	case m.askedPlan() != nil:
-		return "→ to comment on a line · ctrl+↑/↓ to scroll"
+		return i18n.T("→ to comment on a line · ctrl+↑/↓ to scroll")
 	case len(v.notes) > 0 || v.edited:
-		return "enter to go on · → to comment on a line · ctrl+↑/↓ to scroll"
+		return i18n.T("enter to go on · → to comment on a line · ctrl+↑/↓ to scroll")
 	}
-	return "enter to carry it out · → to comment on a line · ctrl+↑/↓ to scroll"
+	return i18n.T("enter to carry it out · → to comment on a line · ctrl+↑/↓ to scroll")
 }
 
 // drawPlan draws the panel, beside the conversation or on the whole screen.
@@ -395,7 +396,7 @@ func (m *model) drawPlan(p *sidePage) {
 		p.add(r.text, r.do, r.at)
 	}
 	if end-v.top < len(rows) {
-		p.say(st.dim.Render("lines " + strconv.Itoa(rows[v.top].at+1) + "-" + strconv.Itoa(rows[end-1].at+1) + " of " + strconv.Itoa(len(v.lines))))
+		p.say(st.dim.Render(i18n.F("lines %d-%d of %d", rows[v.top].at+1, rows[end-1].at+1, len(v.lines))))
 	}
 }
 
@@ -437,7 +438,7 @@ func (m *model) planRows(width int) (rows []sideRow, from, to int) {
 			text = v.notes[n].Text
 		}
 		if text != "" {
-			for k, part := range planWrap("Comment: "+text, max(8, room-2)) {
+			for k, part := range planWrap(i18n.F("Comment: %s", text), max(8, room-2)) {
 				if k > 0 {
 					part = "  " + part
 				}
