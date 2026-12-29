@@ -446,8 +446,11 @@ func standIn(rw http.ResponseWriter, r *http.Request) {
 	switch _, _ = fmt.Sscanf(text, "count to %d", &lines); {
 	case strings.Contains(text, `"call_to_judge"`): // auto mode's judge
 		message["content"] = `{"decision":"allow"}`
-	case last.Role == "tool" && strings.HasPrefix(text, "User has answered"):
-		message["content"] = text
+	case last.Role == "tool" && strings.Contains(text, "User has answered"):
+		message["content"] = "You chose red."
+		if strings.Contains(text, "Blue") {
+			message["content"] = "You chose blue."
+		}
 	case last.Role == "tool":
 		message["content"] = "The command is done."
 	case isCommand && len(req.Tools) > 0:

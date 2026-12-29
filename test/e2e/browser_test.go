@@ -103,7 +103,7 @@ func TestBrowserUI(t *testing.T) {
 	time.Sleep(700 * time.Millisecond)
 	page.Press("Blue")
 	page.Press("Send the answer")
-	p.wait("User has answered your questions", "Blue")
+	p.wait("You chose blue.")
 	p.waitStill()
 
 	// The mode of the terminal holds for what the page sends.

@@ -8,11 +8,11 @@ A proposal for the browser UI (`onlybash web`), before anything of it is built. 
 |---|---|---|---|
 | Read, send, answer questions, stop | yes | yes | yes |
 | Diff of the changes | of the branch and what is not committed | of the branch, with comments on lines and another branch to compare | only the edits, one by one, in the conversation |
-| Pictures and files with a message | photos to the model, other files as `@` references | not looked up | no |
+| Pictures and files with a message | photos to the model, other files as `@` references | not on that page | no |
 | New conversation | in a folder that the computer made available | in a repository | no |
-| Push when it needs a decision or a long task ends | through the Claude app | not looked up | no; a `Notification` hook can call a service of your own |
-| Model, effort | yes | not looked up | no |
-| Permission mode | set when the server starts; from the phone not looked up | yes, also while it runs | shown; changed in the terminal only |
+| Push when it needs a decision or a long task ends | through the Claude app | not on that page | no; a `Notification` hook can call a service of your own |
+| Model, effort | yes | not on that page | no |
+| Permission mode | set when the server starts; from the phone not on that page | yes, also while it runs | shown; changed in the terminal only |
 | Fork, archive, delete, share | fork | archive, delete, share | no |
 
 ## The order
