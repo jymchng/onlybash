@@ -36,6 +36,7 @@ type sandboxView struct {
 	current int
 	dirs    []string // the folders whose choices count for this conversation
 	missing string   // why there is no sandbox here
+	closed  string   // the setting that closes all but the listed hosts
 }
 
 // sandboxReadyMsg opens the panel, or with pick makes a typed choice.
@@ -106,7 +107,7 @@ func (m *model) sandboxCommand(args string) tea.Cmd {
 }
 
 func (m *model) applySandboxReady(msg sandboxReadyMsg) {
-	v := &sandboxView{dirs: msg.dirs, missing: msg.missing}
+	v := &sandboxView{dirs: msg.dirs, missing: msg.missing, closed: config.HostsClosedBy(msg.dirs)}
 	if msg.pick >= 0 {
 		m.chooseSandbox(v, msg.pick)
 		return
@@ -159,10 +160,18 @@ func (m *model) chooseSandbox(v *sandboxView, pick int) {
 			text += ": your settings turn auto-allow off."
 		}
 	}
+	if now.On() && v.closed != "" {
+		text += "\n" + closedHosts(v.closed)
+	}
 	if !now.On() || c.choice != "" {
 		text += "\nIt counts from the next turn, in every conversation in this project."
 	}
 	m.sessionReply(command, text, false)
+}
+
+// closedHosts says why no host is offered after a turn.
+func closedHosts(by string) string {
+	return "Commands in it reach listed hosts only, and no other can be allowed from here: " + termtext.Printable(by) + "."
 }
 
 func (m *model) handleSandboxKey(msg tea.KeyMsg) {
@@ -186,6 +195,9 @@ func (m *model) handleSandboxKey(msg tea.KeyMsg) {
 func (m *model) sandboxTab() []string {
 	v, st := m.info.sandbox, m.styles
 	out := []string{"Commands in the sandbox can write in the project folder only, and have no network unless sandboxNetwork is on.", ""}
+	if v.closed != "" {
+		out = []string{"Commands in the sandbox can write in the project folder only. " + closedHosts(v.closed), ""}
+	}
 	if v.missing != "" {
 		out = append(out, st.yellow.Render("There is no sandbox on this computer: "+termtext.Printable(v.missing)), "")
 	}

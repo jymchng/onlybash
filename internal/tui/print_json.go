@@ -200,7 +200,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			if lost := (*lostOutput)(nil); errors.As(context.Cause(ctx), &lost) {
 				return "", lost
 			}
-			why := "task stream closed before completion"
+			why := "the connection to the daemon ended before the turn did. The turn may still run: onlybash agents shows it"
 			if ctx.Err() != nil {
 				why = "Interrupted"
 			}

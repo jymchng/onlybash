@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 // A server does not get the variables of the usage export, whose headers hold
@@ -19,7 +21,7 @@ func TestServerDoesNotGetTelemetryVariables(t *testing.T) {
 	t.Setenv("ONLYBASH_OTEL_SHUTDOWN_TIMEOUT_MS", "77")
 	file := filepath.Join(t.TempDir(), "env")
 	s, err := startStdio(ServerConfig{Command: "/bin/sh", Args: []string{"-c", `env > "$OUT.new"; mv "$OUT.new" "$OUT"; cat >/dev/null`},
-		Env: map[string]string{"OUT": file, "OTEL_SERVICE_NAME": "its-own"}}, "", nil)
+		Env: map[string]string{"OUT": file, "OTEL_SERVICE_NAME": "its-own", sandbox.InCommand: ""}}, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,5 +35,8 @@ func TestServerDoesNotGetTelemetryVariables(t *testing.T) {
 		// Not the environment itself: it can hold keys.
 		t.Errorf("%d bytes; its own: %v, the key: %v, the time limit: %v", len(got), strings.Contains(got, "OTEL_SERVICE_NAME=its-own"),
 			strings.Contains(got, "SECRETKEY"), strings.Contains(got, "ONLYBASH_OTEL"))
+	}
+	if !strings.Contains("\n"+got, "\n"+sandbox.InCommand+"=1\n") {
+		t.Error("an onlybash that the server runs does not know that OnlyBash runs it")
 	}
 }
