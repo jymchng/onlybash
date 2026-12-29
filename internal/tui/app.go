@@ -286,8 +286,9 @@ type model struct {
 	styleShown    [2]string // the row "Output style" of the open sheet
 	stashedDraft  []string
 	stashCursor   int
-	pasteHead     []string       // prompt rows above the row being edited
-	pasteTail     []string       // prompt rows below the row being edited
+	pasteHead     []string // prompt rows above the row being edited
+	pasteTail     []string // prompt rows below the row being edited
+	longPastes    *longPastes
 	pastes        map[int]string // "[Pasted text #N]" tokens: N → the pasted text
 	pasteSeq      int            // last N given to a paste token this session
 	sessionID     string         // conversation session, reused across turns
@@ -649,7 +650,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 	was := m
-	cmd := m.updated(&was, msg)
+	cmd := m.updated(&was, m.longPastes.whole(msg))
 	return m, cmd
 }
 
@@ -923,6 +924,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if key == "ctrl+z" && m.opts.Attached {
 			m.closeStream()
 			return m, tea.Quit
+		}
+		if key == "ctrl+z" && canSuspend {
+			return m, m.suspend()
 		}
 		if m.showHelp && key != "?" && key != "esc" {
 			m.showHelp = false
@@ -1466,6 +1470,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.applyExternalEdit(msg)
 		return m, nil
 
+	case backMsg:
+		m.isBack(msg)
+		return m, nil
 	case runNoteMsg:
 		return m, m.ranOnRun(msg)
 	case shellDetailMsg:
@@ -3314,7 +3321,7 @@ func (m *model) layout() (string, []footerSpan) {
 		if m.panelFocus {
 			fs.Hint = m.panelHint()
 		}
-		if fs.Hint == "" && m.hasPasteToken() {
+		if fs.Hint == "" && m.mayExpandPaste() {
 			fs.Hint = m.styles.dim.Render("paste again to expand")
 		}
 		if fs.Hint == "" && m.keywordOn() {
@@ -3536,9 +3543,10 @@ func Run(ctx context.Context, opts Options) error {
 	// Keep escape sequences (mouse reports) whole across reads: a split
 	// sequence would otherwise leak its tail into the composer as text.
 	background, statusKnown := make(chan bool, 1), make(chan bool, 1)
+	var long *longPastes
 	if in, cleanup, ok := inputEscapeOptions(os.Stdin); ok {
 		if r, ok := in.(*escapeReader); ok {
-			r.background, r.status = background, statusKnown
+			r.background, r.status, long = background, statusKnown, r.long
 		}
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
@@ -3549,7 +3557,7 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	m := new(model)
 	m.setUp(&opts)
-	m.background = background
+	m.background, m.longPastes = background, long
 	if m.tab = newTabTitle(); m.tab != nil {
 		m.tab.known = statusKnown
 		_, _ = io.WriteString(opts.Out, keepTitle)
