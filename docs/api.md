@@ -334,7 +334,8 @@ A task's event stream that closes without a terminal event was cut off: the task
 
 Submission accepts `Idempotency-Key` (any text that is new for each turn). A
 request with one can be sent again after a lost connection, a timeout or a 5xx:
-the turn starts once, and the answer names it. Without a key it is not known
+the turn starts once, and the answer names it. A key that was used for another
+text, agent or conversation is refused with 409 `conflict`. Without a key it is not known
 whether a request whose answer was lost was carried out. When the store does not
 answer within 20 s, the reply to a request with a key is 503 `overloaded` with
 `retry_after_ms`; one without a key waits longer. The terminal,
@@ -1256,6 +1257,10 @@ unless the arguments are one plain word.
 Task metadata `ultracode` = `"true"` has the model plan [workflows](workflows.md#ultracode) without being asked;
 `workflow_keyword` = `"true"` says that the person asked for one in this prompt, and holds for this task only.
 
+Task metadata `plan_beside` = `"true"` says that the client shows a plan while the conversation goes on: `enter_plan_mode`
+and `exit_plan_mode` then work without turning plan mode on, and the permission mode stays as it is until the plan is answered.
+`plan_asked` = `"true"` with it says that the person wants a plan for this prompt first, and holds for this task only.
+
 Task metadata `thinking` = `off` asks for replies without thinking, where the model
 and the provider's `reasoning.off` allow it; `on` asks for them with it. Without either
 `alwaysThinkingEnabled` of the settings counts. A subagent has its parent's.
@@ -1589,7 +1594,11 @@ spawner. The message is kept as the event `session.message` (`to`,
 `message`; at most 8 KiB) of the running turn, `status` is `sent`, and the
 origin fetches it, also after a dropped connection. It arrives as a notice
 that says it comes from an agent elsewhere, not from the user, and that it
-gives no permission. The sender's API token and keys never go to the
+gives no permission. A message whose answer is lost on the way is sent again
+under the same id for up to 90 seconds and counts once, also when it joins a
+running turn (capability `messages.once`; an older host gets it once, and the
+error says that it may have arrived). `onlybash msg <host>:<session>` does the
+same. The sender's API token and keys never go to the
 host; only the host's own token does.
 
 ## Spawned sessions (`spawn_session`, `session_status`)
@@ -1684,7 +1693,7 @@ settings cannot add one.
 
 * `GET /v1/runtime/info` reports `api_version` (1), `machine_id` and
   `capabilities` (`sessions`, `spawn`, `events.stream`, `messages`,
-  `notices`, `bundles`, `messages.back`, `settings`). A host is usable when `api_version` is 1 and it
+  `notices`, `bundles`, `messages.back`, `messages.once`, `settings`). A host is usable when `api_version` is 1 and it
   has `sessions` and `events.stream`.
 * `GET /v1/remote/hosts` → `{hosts: [{name, url, ssh?, description,
   status: ready|unreachable|unauthorized|incompatible|misconfigured,

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -237,6 +238,9 @@ func (h *scheduler) step(ctx context.Context, s *core.Schedule) *core.Schedule {
 	slot, _, late := s.Due(now, scheduleGrace, h.zone.now())
 	a := h.attempt(s, now)
 	a.run.Slot, a.run.Missed = slot, late
+	if s.At != nil {
+		a.run.Slot = *s.At // NextAt is a later try's
+	}
 	a.start(ctx)
 	return a.s
 }
@@ -536,6 +540,7 @@ func (h *scheduler) finish(ctx context.Context, s *core.Schedule, outcome, reaso
 		failure, _ := workflowHost{h.srv}.Failure(ctx, taskID)
 		away = model.Passes(failure)
 	}
+	again := away && h.didNothing(ctx, taskID)
 	s = h.amend(ctx, s, func(c *core.Schedule) bool {
 		r := findRun(c, taskID)
 		if r == nil || r.Finished() {
@@ -551,6 +556,15 @@ func (h *scheduler) finish(ctx context.Context, s *core.Schedule, outcome, reaso
 				c.Failures++
 			}
 		}
+		if again && c.At != nil && !r.Manual && c.Status == core.ScheduleEnded {
+			// Each wait is as long as all before it: ten tries in the day.
+			next := now.Add(min(max(now.Sub(r.Slot), scheduleRetryMin), scheduleRetryMax))
+			if next.Sub(r.Slot) <= scheduleRetryFor {
+				c.Status, c.StatusReason, c.NextAt = core.ScheduleActive, "", &next
+			} else {
+				c.StatusReason = "its provider was away for a day"
+			}
+		}
 		if c.Failures >= scheduleFailures && c.Status == core.ScheduleActive {
 			c.Status, c.NextAt = core.SchedulePaused, nil
 			c.StatusReason = fmt.Sprintf("%d failures in a row; the last: %s", c.Failures, r.Reason)
@@ -564,6 +578,20 @@ func (h *scheduler) finish(ctx context.Context, s *core.Schedule, outcome, reaso
 		_ = h.Delete(ctx, s.ID)
 	}
 	return s
+}
+
+// A prompt for one time is sent again while its provider is away.
+const (
+	scheduleRetryMin = 15 * time.Minute
+	scheduleRetryMax = 4 * time.Hour
+	scheduleRetryFor = 24 * time.Hour
+)
+
+// didNothing reports that a run failed before it called a tool: only then may
+// its prompt run a second time.
+func (h *scheduler) didNothing(ctx context.Context, taskID string) bool {
+	evs, err := h.srv.Store.ListEvents(ctx, taskID, 0, 0)
+	return err == nil && !slices.ContainsFunc(evs, func(e *core.Event) bool { return strings.HasPrefix(e.Type, "tool.") })
 }
 
 // halt pauses or ends a schedule.

@@ -38,6 +38,9 @@ func (e *EngineImpl) enterPlanModeTool(cfg *Config) tool {
 			if isSubagent(cfg) {
 				return errorResult("only the main agent can turn plan mode on; carry on with your task")
 			}
+			if plansBeside(cfg) {
+				return toolResult{Data: map[string]any{"mode": string(permissionMode(cfg)), "message": planBesideOn}}
+			}
 			was := effectiveMode(cfg)
 			if was == core.PermPlan {
 				return errorResult("plan mode is already on")
@@ -74,9 +77,9 @@ func (e *EngineImpl) exitPlanModeTool(cfg *Config) tool {
 	return tool{
 		schema: model.ToolSchema{
 			Name: "exit_plan_mode",
-			Description: "Present your plan to the user and ask to leave plan mode. Use it only in plan mode, when the plan for a task that changes code is ready; not for research-only tasks, where you simply answer.\n" +
+			Description: "Present your plan to the user and ask to leave plan mode. Use it only in plan mode or after you were told that the user wants a plan, when the plan for a task that changes code is ready; not for research-only tasks, where you simply answer.\n" +
 				"- The plan should be concise and concrete: what you will change, in which files, and how you will check it.\n" +
-				"- If the user approves, plan mode ends and you carry out the plan. If not, keep researching and refine the plan; ask the user if something is unclear.",
+				"- If the user approves, carry out the plan; plan mode ends with that. If not, keep researching and refine the plan; ask the user if something is unclear.",
 			Parameters: objectSchema(map[string]any{
 				"plan": stringSchema("The plan, in markdown."),
 			}, "plan"),
@@ -89,7 +92,8 @@ func (e *EngineImpl) exitPlanModeTool(cfg *Config) tool {
 			if strings.TrimSpace(args.Plan) == "" {
 				return errorResult("plan is required")
 			}
-			if permissionMode(cfg) != core.PermPlan {
+			beside := plansBeside(cfg)
+			if permissionMode(cfg) != core.PermPlan && !beside {
 				return errorResult("plan mode is not on; carry on with the task")
 			}
 			yes, does, next := approvedMode(cfg)
@@ -103,10 +107,13 @@ func (e *EngineImpl) exitPlanModeTool(cfg *Config) tool {
 					{Label: planKeep, Description: "Stay in plan mode", Scope: core.ScopeNo},
 				},
 			}
+			if beside {
+				q.Options = besideOptions(cfg)
+			}
 			answers, err := cfg.Ask(ctx, []core.Question{q})
 			if err != nil {
 				if errors.Is(err, ErrDeclined) {
-					r := errorResult("The user did not approve the plan. Stay in plan mode and wait for the user to say what to change.")
+					r := errorResult("The user did not approve the plan. Do not carry it out; wait for the user to say what to change.")
 					r.stop = true
 					return r
 				}
@@ -117,6 +124,11 @@ func (e *EngineImpl) exitPlanModeTool(cfg *Config) tool {
 			noted := ""
 			if comments != "" {
 				noted = planNotes + comments + "\n"
+			}
+			if beside {
+				if r := e.approvedBeside(cfg, answers[q.Question], noted, edited, answers[core.PlanClearAnswer] != ""); r != nil {
+					return *r
+				}
 			}
 			switch a := answers[q.Question]; a {
 			case yes:
@@ -134,14 +146,14 @@ func (e *EngineImpl) exitPlanModeTool(cfg *Config) tool {
 				return toolResult{Data: map[string]any{"approved": true, "mode": string(core.PermManual), "message": "The user approved your plan. Plan mode is off; each edit asks the user first." + noted + edited + carryOutPlan}}
 			case planKeep, "":
 				if comments != "" {
-					return errorResult("The user did not approve the plan yet. %s\n%s%s\nRevise the plan (still in plan mode) and present it again.", PlanCommentsHead, comments, edited)
+					return errorResult("The user did not approve the plan yet. %s\n%s%s\nRevise the plan (do not carry it out yet) and present it again.", PlanCommentsHead, comments, edited)
 				}
-				r := errorResult("The user wants to keep planning. Stay in plan mode and wait for their feedback.%s", edited)
+				r := errorResult("The user wants to keep planning. Do not carry the plan out; wait for their feedback.%s", edited)
 				r.stop = true
 				return r
 			default:
 				// "Type something else": feedback on the plan.
-				return errorResult("The user did not approve the plan yet. Their feedback: %s%s%s\nRevise the plan (still in plan mode) and present it again.", a, noted, edited)
+				return errorResult("The user did not approve the plan yet. Their feedback: %s%s%s\nRevise the plan (do not carry it out yet) and present it again.", a, noted, edited)
 			}
 		},
 	}

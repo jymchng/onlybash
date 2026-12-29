@@ -501,7 +501,12 @@
         if (lists.includes(k) && Array.isArray(v)) {
           if (!v.length) continue
           const hints = k === 'additionalDirectories' ? [] : v.map(r => host('rule', k, String(r))).filter(Boolean)
-          one(name, [{ key: ['permissions', k], value: v, merge: true }], { notes: [v.slice(0, 5).join(', ') + (v.length > 5 ? ' and ' + (v.length - 5) + ' more' : ''), ...hints.slice(0, 5)] })
+          const edit = { key: ['permissions', k], value: v, merge: true }
+          const most = goes(edit) ? v.length : 5 // what a repository brings along is shown whole
+          const shown = []
+          for (let i = 0; i < Math.min(most, v.length); i += 5) shown.push(v.slice(i, Math.min(i + 5, most)).join(', '))
+          if (v.length > most) shown[shown.length - 1] += ' and ' + (v.length - most) + ' more'
+          one(name, [edit], { notes: [...shown, ...hints.slice(0, most)] })
           continue
         }
         const works = host('setting', 'permissions', JSON.stringify({ [k]: v })) || ''

@@ -1,0 +1,34 @@
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work…
+
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier
+     one is kept; to go back to it:
+     /resume ses_SESSION
+
+❯ /insights
+
+● Answered OnlyBash's questions:
+  ⎿  · /insights sends a digest of 1 conversation of all
+     your projects since 29 November to standin-1 (standin):
+     up to 5 prompts of each, shortened, and counts of
+     tools, commands and errors; about 39 tokens. No
+     answers, no output of commands and no files are in it,
+     nor prompts that seem to have a key in them. It goes
+     nowhere else. → Send it
+
+Thought for 1s
+
+● You ask for small steps and check each one with the tests.
+  Most of the work went into the parser of the shop.
+
+  The report on 1 conversation:
+  /work/home/.onlybash/usage-data
+  /report.html
+
+✻ Brewed for 1s · 0 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

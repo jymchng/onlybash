@@ -176,7 +176,7 @@ func writeEnvironment(b *calls.Builder, p *PromptContext, mode core.AutonomyMode
 		if hostshell.IsCmd(hostshell.Path()) {
 			b.WriteString("Shell: cmd.exe, because Git for Windows is not installed. Write commands in cmd syntax, not for sh.\n")
 		} else {
-			b.WriteString("Shell: Git Bash. Drives are /c/..., and native programs also take C:/... paths.\n")
+			b.WriteString("Shell: Git Bash. Drives are /c/..., and native programs also take C:/... paths. sed -i turns Windows line ends (CRLF) into LF: write sed -b -i, which keeps them.\n")
 		}
 	}
 	if !p.Now.IsZero() {

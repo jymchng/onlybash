@@ -1,0 +1,12 @@
+
+  How do you want to sign in?
+
+  OnlyBash works with a model of your choice. You can change it at any time.
+
+  ❯ 1. ChatGPT account     uses your plan, signs in with the browser
+    2. Anthropic API key
+    3. OpenAI API key
+    4. OpenRouter API key  models of many companies
+    5. Another provider    lists them all, local ones too
+
+  ↑/↓ to choose · enter to confirm · esc to leave

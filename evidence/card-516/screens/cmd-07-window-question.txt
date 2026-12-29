@@ -1,0 +1,29 @@
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v1.0.0 · standin-1
+D:\t\TestDay3690877954\001\Jörg Müller\Größere Projekte\Haus & Hof
+
+❯ run: echo "grüße" > made.txt && cat made.txt
+
+● Bash(echo "grüße" > made.txt && cat made.txt)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Bash command
+
+  echo "grüße" > made.txt && cat made.txt
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for exactly this command this session
+    3. Yes, and don't ask again in this project
+       saves Bash(echo "grüße" > made.txt && cat made.txt) in .onlybash/settings.local.json
+    4. Yes, and switch to auto mode
+    5. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · tab to add a comment · esc to cancel

@@ -184,6 +184,10 @@
   },
   "%d declined": "%d abgelehnt",
   "%d earlier": "%d frühere",
+  "%d earlier calls": {
+    "one": "%d früherer Aufruf",
+    "other": "%d frühere Aufrufe"
+  },
   "%d expected rebuilds (compaction)": {
     "one": "%d erwarteter Neuaufbau (Zusammenfassen)",
     "other": "%d erwartete Neuaufbauten (Zusammenfassen)"
@@ -897,6 +901,7 @@
   "It runs while OnlyBash's daemon runs. After a reboot or `onlybash stop`, nothing runs until OnlyBash is next used.": "Er läuft, solange der Daemon von OnlyBash läuft. Nach einem Neustart des Rechners oder `onlybash stop` läuft nichts, bis OnlyBash wieder benutzt wird.",
   "It was stopped; the script got null.": "Er wurde beendet; das Skript bekam null.",
   "It would write to %s.": "Geschrieben würde: %s.",
+  "Its list": "Seine Liste",
   "Its turn ends. The conversation is kept.": "Ihre Runde endet. Die Unterhaltung bleibt.",
   "Keep it": "Behalten",
   "Kept for this project, in your OnlyBash folder": "Gemerkt für dieses Projekt, in deinem OnlyBash-Ordner",
@@ -1524,6 +1529,7 @@
   "Too long to show: only its start is here.": "Zu lang zum Zeigen: Hier ist nur der Anfang.",
   "Too much to show: the last files are missing.": "Zu viel zum Zeigen: Die letzten Dateien fehlen.",
   "Tool ": "Werkzeug ",
+  "Tool calls": "Werkzeugaufrufe",
   "Tool calls refused in this conversation, newest first.": "In dieser Unterhaltung verweigerte Werkzeugaufrufe, neueste zuerst.",
   "Tool calls this session": "Werkzeugaufrufe dieser Sitzung",
   "Tool use": "Werkzeug",
@@ -1658,6 +1664,7 @@
   "Your answer, then Enter: ": "Deine Antwort, dann Enter: ",
   "Your comment, then Enter: ": "Dein Kommentar, dann Enter: ",
   "Your message was not sent. ": "Deine Nachricht wurde nicht gesendet. ",
+  "Your next prompt gets a plan first. The permission mode stays as it is; shift+tab turns on plan mode.": "Deine nächste Eingabe bekommt zuerst einen Plan. Der Berechtigungsmodus bleibt, wie er ist; Shift+Tab schaltet den Planmodus ein.",
   "Your reply was not sent. ": "Deine Antwort wurde nicht gesendet. ",
   "Your session moved to the background · enter/→ to open · esc to return · ctrl+c twice to exit": "Deine Sitzung ist im Hintergrund · enter/→ öffnet · esc geht zurück · zweimal ctrl+c beendet",
   "Your sign-in to this server has ended, and it refused a call. Sign in again? The call then goes out once more.": "Deine Anmeldung bei diesem Server ist abgelaufen, und er hat einen Aufruf abgelehnt. Neu anmelden? Der Aufruf geht dann noch einmal hinaus.",
@@ -2160,6 +2167,10 @@
   "… %d lines not shown": "… %d Zeilen fehlen hier",
   "… %d more (/goal-max goals)": "… noch %d (/goal-max goals)",
   "… %d more (onlybash sockets)": "… noch %d (onlybash sockets)",
+  "… %d more lines": {
+    "one": "… noch %d Zeile",
+    "other": "… noch %d Zeilen"
+  },
   "… %d more lines; the conversation has all of it": {
     "one": "… %d weitere Zeile; die Unterhaltung enthält alles",
     "other": "… %d weitere Zeilen; die Unterhaltung enthält alles"
@@ -2215,10 +2226,12 @@
   "↑/↓ to navigate · ←/→ to switch · / to search · enter to select · esc to close": "↑/↓ bewegt · ←/→ wechselt · / sucht · enter wählt · esc schließt",
   "↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel": "↑/↓ bewegt · ←/→ wechselt · enter wählt · esc bricht ab",
   "↑/↓ to navigate · ←/→ to switch · enter to select · esc to close": "↑/↓ bewegt · ←/→ wechselt · enter wählt · esc schließt",
+  "↑/↓ to scroll · enter to see all · x to stop it · r to start it again · ← to go back · esc to close": "↑/↓ blättert · enter zeigt alles · x beendet · r neu · ← zurück · esc schließt",
+  "↑/↓ to scroll · enter to see all · ← to go back · esc to close": "↑/↓ blättert · enter zeigt alles · ← zurück · esc schließt",
+  "↑/↓ to scroll · enter to see less · x to stop it · r to start it again · ← to go back · esc to close": "↑/↓ blättert · enter zeigt weniger · x beendet · r neu · ← zurück · esc schließt",
+  "↑/↓ to scroll · enter to see less · ← to go back · esc to close": "↑/↓ blättert · enter zeigt weniger · ← zurück · esc schließt",
   "↑/↓ to scroll · esc to go back": "↑/↓ blättert · esc geht zurück",
   "↑/↓ to scroll · tab to ask about it · esc to go back": "↑/↓ blättert · tab fragt danach · esc geht zurück",
-  "↑/↓ to scroll · x to stop it · r to start it again · ← to go back · esc to close": "↑/↓ blättert · x beendet ihn · r startet ihn neu · ← geht zurück · esc schließt",
-  "↑/↓ to scroll · ← to go back · esc to close": "↑/↓ blättert · ← geht zurück · esc schließt",
   "↑/↓ to select": "↑/↓ wählt",
   "↑/↓ to select · ctrl+x ctrl+k to stop all agents": "↑/↓ wählt · ctrl+x ctrl+k hält alle Agenten an",
   "↑/↓ to select · enter for its agents": "↑/↓ bewegt · enter zeigt die Agenten",

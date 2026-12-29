@@ -1,0 +1,34 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.190 · standin-1
+/tmp/demo/project
+
+❯ run the flow
+
+● Workflow(triage)
+  ⎿  Running in the background (/workflows to watch)
+Thought for 4s, used 1 tool
+
+● Done.
+
+✻ Brewed for 4s · 240 tokens · 1 workflow still running
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ● triage · running · 1/2 agents · 12s · 1.1k tokens
+
+  Read
+  ❯ ✔ issue 12 · completed · 7s · 600 tokens
+    ● issue 14 · running · 12s · 480 tokens
+
+  ↑/↓ to select · enter for its prompt and result · x to stop it · r to start it again · f to
+  filter · ← to go back · esc to close
+

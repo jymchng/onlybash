@@ -59,7 +59,7 @@ func TestSkillUsesAndDoctor(t *testing.T) {
 	}
 	raw, err := os.ReadFile(filepath.Join(config.Home(), "skill-uses.json"))
 	var fields map[string]any
-	if err != nil || json.Unmarshal(raw, &fields) != nil || len(fields) != 2 || strings.Contains(string(raw), "secret") {
+	if err != nil || json.Unmarshal(raw, &fields) != nil || len(fields) != 3 || strings.Contains(string(raw), "secret") {
 		t.Errorf("%v %s", err, raw)
 	}
 	n := len(reqs)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -70,6 +71,14 @@ func TestEditHooksHearOfChangedFiles(t *testing.T) {
 	}
 }
 
+func numbered(n int) string {
+	var all []string
+	for i := range n {
+		all = append(all, "f"+strconv.Itoa(i))
+	}
+	return strings.Join(all, " ")
+}
+
 func TestEditHooksGuardNamedFiles(t *testing.T) {
 	for _, c := range []struct {
 		cmd, heard string
@@ -79,6 +88,9 @@ func TestEditHooksGuardNamedFiles(t *testing.T) {
 		{"sed -i s/a/b/ main.go && echo x > new.txt", "edit main.go, write new.txt", 1},
 		{"make", "", 1},
 		{"cat .env", "", 1},
+		{"echo A=1 > alias", "edit alias, edit .env", 0}, // a link to it
+		{"touch" + strings.Repeat(" main.go", 60), "edit main.go", 1},
+		{"touch " + numbered(50) + " .env", "", 0}, // too many to ask about
 	} {
 		var heard []string
 		h := editHooks{&fakeHooks{on: map[string]func(hooks.Request) hooks.Outcome{hooks.PreToolUse: func(req hooks.Request) hooks.Outcome {
@@ -95,6 +107,14 @@ func TestEditHooksGuardNamedFiles(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(tr.cfg.Workspace, "main.go"), []byte("a"), 0o600); err != nil {
 			t.Fatal(err)
 		}
+		if strings.Contains(c.cmd, "alias") {
+			if err := os.WriteFile(filepath.Join(tr.cfg.Workspace, ".env"), nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(".env", filepath.Join(tr.cfg.Workspace, "alias")); err != nil {
+				continue // Windows without the right to
+			}
+		}
 		tr.cfg.Hooks, tr.cfg.Modes, tr.cfg.Execution.PermissionMode = h, runtime.NewModes(), core.PermBypass
 		if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
 			t.Fatal(err)
@@ -102,7 +122,7 @@ func TestEditHooksGuardNamedFiles(t *testing.T) {
 		if got := strings.Join(heard, ", "); got != c.heard || ran(tr) != c.ran {
 			t.Errorf("%q: heard of %q, ran %d times", c.cmd, got, ran(tr))
 		}
-		if result := toolResults(tr.script.requests[1])[0]; c.ran == 0 && !strings.Contains(result, "protected") {
+		if result := toolResults(tr.script.requests[1])[0]; c.ran == 0 && !strings.Contains(result, "protected") && !strings.Contains(result, "more than 50 files") {
 			t.Errorf("%q: %s", c.cmd, result)
 		}
 	}

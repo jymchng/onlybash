@@ -106,7 +106,7 @@ func (m *model) goOnWithPlan(s *questionSheet) tea.Cmd {
 	if !yes {
 		parts = append(parts, "Revise the plan and show it again. Do not carry it out yet.")
 	}
-	v.notes, v.edited, v.open, v.focus = nil, false, false, false
+	v.notes, v.edited, v.open, v.focus, m.side.askPlan = nil, false, false, false, false
 	text := strings.Join(parts, "\n\n")
 	if m.running { // something else began meanwhile
 		m.enqueue(text)

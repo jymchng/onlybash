@@ -1,0 +1,29 @@
+  ⎿  (No output)
+     Created a long folder name/a long folder name/a long folder name/a long folder name/a long fo…)
+        1 + deep
+           No newline at end of file
+Thought for 0s, ran 1 shell command
+
+● The tool is done.
+
+✻ Pondered for 0s · done 05:57 · 240 tokens
+
+❯ background: echo in the background; sleep 98 | cat
+
+● Bash(echo in the background; sleep 98 | cat)
+  ⎿  Running in the background (↓ to manage)
+Thought for 0s, ran 1 shell command
+
+● The tool is done.
+
+✻ Noodled for 0s · done 05:57 · 240 tokens · 1 shell still running
+
+❯ /copy
+  ⎿  Copied 17 characters through the terminal. Some terminals do not allow that; /export writes a
+     file.
+
+● Background command "echo in the background; sleep 98 | cat" ended with the OnlyBash daemon
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
