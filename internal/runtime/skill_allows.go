@@ -17,10 +17,12 @@ type skillGrant struct {
 
 // skillAllows are the rules of a skill's allowed-tools that count here: none of
 // a folder that the person has not trusted, the project's or one of --add-dir,
-// and none but a bundled skill's when only the administrator's rules count.
+// and none but a bundled skill's when only the administrator's rules count. Where
+// the hooks of the person's and the project's files are locked, a skill that was
+// written with some does not get its tools without them.
 func (cfg *Config) skillAllows(sk *skills.Skill) []string {
 	if len(sk.AllowedTools) == 0 || sk.Remote != nil || sk.Scope == skills.ScopeProject && !trustedSkill(cfg, sk) ||
-		cfg.ManagedRulesOnly && sk.Scope != skills.ScopeBundled {
+		cfg.ManagedRulesOnly && sk.Scope != skills.ScopeBundled || cfg.HooksLocked && sk.Hooks != nil && (sk.Scope == skills.ScopeUser || sk.Scope == skills.ScopeProject) {
 		return nil
 	}
 	return sk.Rules(cfg.skillVars()...)
@@ -53,7 +55,7 @@ func (r *PermissionRules) Grant(dir string, rules []string) {
 // those that a hook made. What the person approved is not a hook's to allow.
 func (r *PermissionRules) allowsNow(detail string) []string {
 	rules := r.ownAllows()
-	if more := r.byHooks.list("allow"); len(more) > 0 && !touchesApprovals(detail) {
+	if more := r.byHooks.list("allow"); len(more) > 0 && !touchesApprovals(detail, "") {
 		rules = append(rules, more...)
 	}
 	r.mu.RLock()
@@ -70,7 +72,7 @@ func (r *PermissionRules) allowsNow(detail string) []string {
 // on a skill's word where the repository is a folder that only looks like one:
 // its config file, which may be anybody's, names programs that git runs.
 func skillMayAllow(dir, detail string) bool {
-	return !touchesApprovals(detail) &&
+	return !touchesApprovals(detail, dir) &&
 		(!strings.Contains(strings.ToLower(detail), "git") && !needsOwnRule(detail) || !looksBare(dir))
 }
 

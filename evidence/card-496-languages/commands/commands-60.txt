@@ -1,0 +1,229 @@
+=== en · the command menu
+❯ /help      Show Keyboard Shortcuts and Usage
+  /model     Choose a Provider and Model (currently stan…
+  /compact   Summarise the Conversation to Free Context
+  /goal      Set a Goal OnlyBash Checks Before Stopping
+  /goal-max  Clarify, Plan Goals, Then Implement and Ver…
+  /status    Show Version, Session, Model and Connection…
+  /usage     Show Context and Session Usage (also /cost)
+  /stats     Show on Which Days You Were Active, Streaks…
+────────────────────────────────────────────────────────────
+❯ /
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== en · /re
+❯ /clear           Start a New Conversation (also /reset…
+  /rename          Rename the Current Conversation
+  /recap           Recap Where This Conversation Stands
+  /reload-plugins  Say What Changed in Plugins and Load …
+  /reload-skills   Pick Up Skills Added or Changed on Di…
+  /restart-daemon  Restart the Background Daemon on This…
+  /changelog       See What Changed in Each Release (als…
+  /rewind          Go Back to Before an Earlier Prompt, …
+────────────────────────────────────────────────────────────
+❯ /re
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== en · ? shows the shortcuts
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ! for shell mode
+  / for commands
+  ctrl+f to search
+  ctrl+r to search history
+  ctrl+g to edit in $EDITOR
+  ctrl+v to paste images
+  ← for agents
+  shift+tab to cycle modes
+  ctrl+s to stash prompt
+  ctrl+o for the transcript
+  ctrl+x a to view latest agent
+  ctrl+x f to open a path
+  ctrl+x d to dismiss a blocked note
+  ctrl+t to toggle tasks
+  alt+p or /model for models
+  alt+t or /config for thinking
+  shift+↑/↓ or /effort for effort
+  ctrl+_ to undo
+  esc esc to clear or /rewind
+  esc to interrupt
+  ctrl+x ctrl+s to send queued input
+  … all of them: /help
+
+=== en · /help
+  permission.
+
+  Shortcuts
+  ! for shell mode
+  / for commands
+  ctrl+f to search
+  ctrl+r to search history
+  ctrl+g to edit in $EDITOR
+  ctrl+v to paste images
+  ← for agents
+  shift+tab to cycle modes
+  ctrl+s to stash prompt
+  ctrl+o for the transcript
+  ctrl+x a to view latest agent
+  ctrl+x f to open a path
+  ctrl+x d to dismiss a blocked note
+  ctrl+t to toggle tasks
+  alt+p or /model for models
+  alt+t or /config for thinking
+  shift+↑/↓ or /effort for effort
+  ctrl+_ to undo
+  esc esc to clear or /rewind
+  esc to interrupt
+  ctrl+x ctrl+s to send queued input
+  ctrl+x enter to send after the turn
+  ? to toggle shortcuts
+
+  For more help: https://github.com/jymchng/onlybash/tree/m…
+
+  ←/→ to switch · esc to close
+
+=== en · /help, commands
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Help   General   Commands   Custom commands
+
+  ❯ /add-dir              Add a Working Directory
+    /autocompact          Set How Full the Context Gets Bef…
+    /background           Send This Session to the Backgrou…
+    /branch               Branch the Conversation Into a Ne…
+    /btw                  Ask a Side Question Without Addin…
+    /cd                   Go On With This Conversation in A…
+    /changelog            See What Changed in Each Release …
+    /clear                Start a New Conversation (also /r…
+    /color                Set the Prompt Bar Colour for Thi…
+    /compact              Summarise the Conversation to Fre…
+    /config               Show the Effective Settings, or S…
+    /context              Show What Fills the Context and W…
+    /copy                 Copy the Last Response to the Cli…
+    /debug                Turn On the Debug Log and Let the…
+    /diff                 Show the Changed Files
+    /doctor               Check the Installation and Settin…
+    /effort               Set the Model's Effort Level
+    /exit                 Exit OnlyBash
+    ↓ 42 more
+
+  For more help: https://github.com/jymchng/onlybash/tree/m…
+
+  ↑/↓ to navigate · ←/→ to switch · esc to close
+
+=== de · the command menu
+❯ /help      Tastenkürzel und Bedienung zeigen
+  /model     Anbieter und Modell wählen (jetzt standin-1…
+  /compact   Unterhaltung zusammenfassen, um Kontext fre…
+  /goal      Ein Ziel setzen, das OnlyBash vor dem Aufhö…
+  /goal-max  Klären, Ziele planen, dann jedes umsetzen u…
+  /status    Version, Sitzung, Modell und Verbindungen z…
+  /usage     Verbrauch von Kontext und Sitzung zeigen (a…
+  /stats     Aktive Tage, Serien, Modelle und Werkzeugau…
+────────────────────────────────────────────────────────────
+❯ /
+────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten
+
+=== de · /re
+❯ /clear           Neue Unterhaltung beginnen (auch /res…
+  /rename          Diese Unterhaltung umbenennen
+  /recap           Zusammenfassen, wo diese Unterhaltung…
+  /reload-plugins  Sagen, was sich an Plugins geändert h…
+  /reload-skills   Neue oder geänderte Skills von der Pl…
+  /restart-daemon  Daemon im Hintergrund mit dieser Vers…
+  /changelog       Sehen, was sich mit jeder Version änd…
+  /rewind          Zurück vor eine Eingabe, oder ab oder…
+────────────────────────────────────────────────────────────
+❯ /re
+────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten
+
+=== de · ? shows the shortcuts
+────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────
+  ! für den Shell-Modus
+  / für Befehle
+  ctrl+f durchsucht
+  ctrl+r frühere Eingaben
+  ctrl+g öffnet $EDITOR
+  ctrl+v fügt Bilder ein
+  ← für Agenten
+  shift+tab wechselt Modus
+  ctrl+s legt Entwurf weg
+  ctrl+o für das Protokoll
+  ctrl+x a letzter Agent
+  ctrl+x f öffnet einen Pfad
+  ctrl+x d Hinweis ausblenden
+  ctrl+t Aufgaben an/aus
+  alt+p oder /model: Modelle
+  alt+t, /config: Nachdenken
+  shift+↑/↓, /effort: Effort
+  ctrl+_ macht rückgängig
+  esc esc leert oder /rewind
+  esc unterbricht
+  ctrl+x ctrl+s sendet Wartendes
+  … alle: /help
+
+=== de · /help
+  deiner Erlaubnis aus.
+
+  Tastenkürzel
+  ! für den Shell-Modus
+  / für Befehle
+  ctrl+f durchsucht
+  ctrl+r frühere Eingaben
+  ctrl+g öffnet $EDITOR
+  ctrl+v fügt Bilder ein
+  ← für Agenten
+  shift+tab wechselt Modus
+  ctrl+s legt Entwurf weg
+  ctrl+o für das Protokoll
+  ctrl+x a letzter Agent
+  ctrl+x f öffnet einen Pfad
+  ctrl+x d Hinweis ausblenden
+  ctrl+t Aufgaben an/aus
+  alt+p oder /model: Modelle
+  alt+t, /config: Nachdenken
+  shift+↑/↓, /effort: Effort
+  ctrl+_ macht rückgängig
+  esc esc leert oder /rewind
+  esc unterbricht
+  ctrl+x ctrl+s sendet Wartendes
+  ctrl+x enter nach der Runde
+  ? zeigt Tastenkürzel
+
+  Mehr Hilfe: https://github.com/jymchng/onlybash/tree/main…
+
+  ←/→ wechselt · esc schließt
+
+=== de · /help, commands
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Hilfe   Allgemein   Befehle   Eigene Befehle
+
+  ❯ /add-dir              Arbeitsverzeichnis hinzufügen
+    /autocompact          Festlegen, wie voll der Kontext v…
+    /background           Sitzung in den Hintergrund schick…
+    /branch               Unterhaltung in eine neue Sitzung…
+    /btw                  Eine Nebenfrage stellen, die nich…
+    /cd                   Mit dieser Unterhaltung in einem …
+    /changelog            Sehen, was sich mit jeder Version…
+    /clear                Neue Unterhaltung beginnen (auch …
+    /color                Farbe der Eingabezeile für diese …
+    /compact              Unterhaltung zusammenfassen, um K…
+    /config               Geltende Einstellungen zeigen ode…
+    /context              Zeigen, was den Kontext füllt und…
+    /copy                 Letzte Antwort in die Zwischenabl…
+    /debug                Debug-Log einschalten und das Mod…
+    /diff                 Geänderte Dateien zeigen
+    /doctor               Installation und Einstellungen pr…
+    /effort               Effort-Stufe des Modells setzen
+    /exit                 OnlyBash beenden
+    ↓ 42 weitere
+
+  Mehr Hilfe: https://github.com/jymchng/onlybash/tree/main…
+
+  ↑/↓ bewegt · ←/→ wechselt · esc schließt

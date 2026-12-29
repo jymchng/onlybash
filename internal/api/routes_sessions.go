@@ -54,16 +54,16 @@ func (s *Server) mountSessionRoutes(r chi.Router) {
 	r.Get("/sessions/{session_id}", s.getSession)
 	r.Patch("/sessions/{session_id}", s.patchSession)
 	r.Get("/sessions/{session_id}/transcript", s.getTranscript)
-	r.Put("/sessions/{session_id}/transcript", s.putTranscript)
+	r.Put("/sessions/{session_id}/transcript", s.personsOwn(s.putTranscript))
 	r.Post("/sessions/{session_id}/compact", s.compactSession)
 	r.Post("/sessions/{session_id}/subtasks", s.postSubtask)
 	r.Post("/sessions/{session_id}/hooks", s.sessionHook)
 	r.Get("/sessions/{session_id}/rewind", s.getRewind)
-	r.Post("/sessions/{session_id}/rewind", s.postRewind)
+	r.Post("/sessions/{session_id}/rewind", s.personsOwn(s.postRewind))
 	r.Get("/sessions/{session_id}/diff", s.getDiff)
 	r.Post("/sessions/{session_id}/goal/check", s.checkGoal)
 	r.Post("/sessions/{session_id}/aside", s.askAside)
-	r.Put("/sessions/{session_id}/goal", s.putGoal)
+	r.Put("/sessions/{session_id}/goal", s.personsOwn(s.putGoal))
 	r.Patch("/sessions/{session_id}/goal", s.patchGoal)
 	r.Delete("/sessions/{session_id}/goal", s.deleteGoal)
 	r.Post("/sessions/{session_id}/heartbeat", s.heartbeatSession)
@@ -123,6 +123,9 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 		sess.Capabilities = agent.Capabilities
 	}
 	sess.Endpoint = core.Endpoint{Transport: transport, Subject: core.SubjectFor(sess.ID)}
+	if s.fromProgram(r) {
+		s.programs.add(sess.ID)
+	}
 	if err := s.deps.Store.CreateSession(r.Context(), sess); err != nil {
 		respondError(w, r, err)
 		return
@@ -375,6 +378,10 @@ func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
 // FromCommand is the person check's answer for a process below a session.
 const FromCommand = "this one was started by a command, a hook or an MCP server that OnlyBash runs"
 
+// FromHidden is its answer when nobody can be seen at the other end while such
+// programs run: it may be one of them.
+const FromHidden = "the sender of this cannot be told from a command, a hook or an MCP server that OnlyBash runs now; with a tunnel of your own, forward to the socket ~/.onlybash/daemon/api.sock instead of the port"
+
 // agentMayDelete refuses to delete a conversation for a process below a
 // session: bypass mode ends, and what it deleted stays deleted. Such a process
 // may be OnlyBash itself, cleaning up: a run with --no-session-persistence,
@@ -382,7 +389,7 @@ const FromCommand = "this one was started by a command, a hook or an MCP server 
 // not start, which has no task and nobody's name. A mirror is no conversation.
 // Who is at another computer is not known here; its own daemon asks there.
 func (s *Server) agentMayDelete(r *http.Request, id string, onHost bool) error {
-	if s.notAPerson == nil || s.notAPerson(r) != FromCommand {
+	if !s.fromProgram(r) {
 		return nil
 	}
 	sess, err := s.deps.Store.GetSession(r.Context(), id)
@@ -423,9 +430,10 @@ func (s *Server) PurgeSession(ctx context.Context, id string) error {
 			s.rewinder.ForgetSession(ctx, sid)
 		}
 		if dir, derr := s.transcriptDir(sid); derr == nil && sid != "" {
-			if derr = os.RemoveAll(filepath.Dir(dir)); derr != nil {
+			if derr = disk.RemoveFolder(filepath.Dir(dir)); derr != nil {
 				err = errs.Errorf("%w: %w", errFolderLeft, derr)
 			}
+			_ = os.RemoveAll(filepath.Join(config.Home(), "tasks", sid)) // what it shared with its agents
 		}
 	}
 	return err
@@ -470,11 +478,9 @@ func (s *Server) postPurge(w http.ResponseWriter, r *http.Request) {
 	if s.refuseWhileDraining(w, r) {
 		return
 	}
-	if s.notAPerson != nil {
-		if why := s.notAPerson(r); why != "" {
-			respondError(w, r, errUnprocessable("nothing is deleted: only you can do that, from a terminal or a script of your own, and "+why))
-			return
-		}
+	if why := s.whyNoPerson(r); why != "" {
+		respondError(w, r, errUnprocessable("nothing is deleted: only you can do that, from a terminal or a script of your own, and "+why))
+		return
 	}
 	var in struct {
 		Path  string   `json:"path"`
@@ -868,6 +874,12 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		*in.PermissionMode = m
+		if s.loosens(r.Context(), id, m) {
+			if err := s.decidesFor(r, id); err != nil {
+				respondError(w, r, err)
+				return
+			}
+		}
 	}
 	if in.Title != nil {
 		*in.Title = strings.TrimSpace(*in.Title)
@@ -900,23 +912,22 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			}{sess, answer.Messages})
 		}
 	}
+	var unsaved string
+	if in.PermissionMode != nil {
+		if unsaved, err = s.setSessionPermissionMode(r.Context(), id, *in.PermissionMode); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if in.Title == nil && in.Background == nil && in.Pinned == nil && in.Archived == nil && in.CopyOf == "" && in.Model == nil && in.Provider == nil {
+			s.replyMode(w, r, id, *in.PermissionMode, unsaved)
+			return
+		}
+	}
 	// Retry on a concurrent heartbeat bumping the version.
 	for attempt := 0; ; attempt++ {
 		sess, err := s.deps.Store.GetSession(r.Context(), id)
 		if err != nil {
 			respondError(w, r, err)
-			return
-		}
-		if in.Title == nil && in.Background == nil && in.Pinned == nil && in.Archived == nil && in.CopyOf == "" && in.Model == nil && in.Provider == nil {
-			if err := s.setSessionPermissionMode(r.Context(), id, *in.PermissionMode); err != nil {
-				respondError(w, r, err)
-				return
-			}
-			if sess, err = s.deps.Store.GetSession(r.Context(), id); err != nil {
-				respondError(w, r, err)
-				return
-			}
-			writeJSON(w, http.StatusOK, sess)
 			return
 		}
 		if in.Title != nil {
@@ -943,15 +954,8 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		err = s.deps.Store.UpdateSession(r.Context(), sess, sess.Version)
 		if err == nil {
 			sess.Version++
-			if in.PermissionMode != nil {
-				if err := s.setSessionPermissionMode(r.Context(), id, *in.PermissionMode); err != nil {
-					respondError(w, r, err)
-					return
-				}
-				if sess, err = s.deps.Store.GetSession(r.Context(), id); err != nil {
-					respondError(w, r, err)
-					return
-				}
+			if unsaved != "" {
+				sess.PermissionMode, sess.PermissionModeUnsaved = *in.PermissionMode, unsaved
 			}
 			reply(sess)
 			return
@@ -978,20 +982,6 @@ func (s *Server) unarchive(ctx context.Context, id string) {
 			return
 		}
 	}
-}
-
-// setSessionPermissionMode changes and stores a session's mode. A change made while
-// a workflow is active overrides that run's phase permission ceilings; a
-// mode set before the run starts still respects them.
-func (s *Server) setSessionPermissionMode(ctx context.Context, id string, m core.PermissionMode) error {
-	set := s.modes.Set
-	if s.workflowActive(ctx, id) {
-		set = s.modes.SetDuringWorkflow
-	}
-	if err := set(id, m); err != nil {
-		return errs.Errorf("%s applies now but could not be stored, so a restart may lose it: %w", m, err)
-	}
-	return nil
 }
 
 func (s *Server) workflowActive(ctx context.Context, sessionID string) bool {

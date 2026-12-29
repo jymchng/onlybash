@@ -20,6 +20,7 @@ NOT_RUN = {
     "go install ": "downloads the source",
     "go build ": "CI builds the program itself",
     "go test ": "CI runs the tests",
+    "go run ./internal/i18n/texts": "needs the source; CI runs its test",
     "ONLYBASH_E2E_BINARY=": "CI runs the tests",
     'ONLYBASH_API_TOKEN="$TOKEN"': "needs the program that the line above builds",
     "make lint test e2e gate": "CI runs the same",
@@ -27,6 +28,7 @@ NOT_RUN = {
     "docker run ": "needs the image of the line above",
     "cd deploy && docker compose up": "downloads images",
     "onlybash auth login codex": "signs in at OpenAI",
+    "gcloud auth application-default login": "signs in at Google",
     "onlybash update": "downloads a release",
     "onlybash mcp login ": "signs in at a server",
     "onlybash mcp add --transport http --client-id ": "asks for a secret",
@@ -210,7 +212,10 @@ for line in sys.stdin:
         self.write("key.txt", "sk-from-a-file\n")
         self.write(".claude/agents/browser-tester.md", "---\nname: browser-tester\ndescription: d\nmcpServers:\n  - playwright:\n      command: npx\n      args: [\"-y\", \"@playwright/mcp@latest\"]\n---\nx\n")
         self.write(".onlybash/settings.json", {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "true"}]}]}})
-        for n, t in plugin("my-plugin", userConfig={}).items(): self.write("my-plugin/" + n, t)
+        for n, t in plugin("my-plugin", userConfig={}).items():
+            self.write("my-plugin/" + n, t)
+            self.write("plugins/my-plugin/" + n, t)
+        shutil.make_archive(os.path.join(self.work, "my-plugin"), "zip", os.path.join(self.work, "my-plugin"))
         self.sh("git init -q -b main . && git add -A && git commit -qm one && echo more >> README.md && git add README.md")
         if (r := run_block(self, ["onlybash trust"])[0])[0] != 0: raise SystemExit("docs-run: preparing: onlybash trust\n" + r[1])
 

@@ -1,0 +1,32 @@
+  Line 38 of forty.
+
+  Line 39 of forty.
+
+  Line 40 of forty.
+
+  The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Pondered for 12s · 0 tokens
+
+❯ run: sleep 6; echo slept
+
+● I run it.
+
+● Bash(sleep 6; echo slept)
+  ⎿  slept
+Thought for 6s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":6002,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"slept\n
+  ","timed_out":false}
+
+✻ Noodled for 6s · 0 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

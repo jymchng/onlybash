@@ -22,9 +22,9 @@ const (
 func typedBy(cfg *Config) string {
 	switch {
 	case cfg.Task == nil:
-	case cfg.Task.Metadata[core.MetaReminder] != "":
+	case cfg.Task.Metadata[core.MetaReminder] != "", cfg.Task.Metadata[core.MetaSpawnedBy] != "", cfg.Task.Metadata[core.MetaSpawnedByHost] != "":
 		return byModel
-	case isSubagent(cfg) || cfg.Task.Metadata["message_from"] != "":
+	case isSubagent(cfg) || cfg.Task.Metadata["message_from"] != "" || cfg.Task.Metadata[core.MetaFromProgram] != "":
 		return byOther
 	}
 	return byPerson

@@ -52,12 +52,32 @@ jobs:
       - name: build
         run: go build ./...
 
+      # Ubuntu as it comes forbids unprivileged user namespaces to most
+      # programs: there OnlyBash must say that it has no sandbox (card #503).
+      - name: what OnlyBash says of its sandbox is true, on Ubuntu as it comes
+        run: |
+          go build -o "$RUNNER_TEMP/onlybash" ./cmd/onlybash
+          python3 scripts/sandbox-check.py "$RUNNER_TEMP/onlybash" any
+
+      - name: the AppArmor profile of the documentation allows it
+        run: |
+          python3 - "$RUNNER_TEMP/onlybash" <<'EOF' | sudo tee /etc/apparmor.d/onlybash
+          import re, sys
+          page = open("docs/configuration.md").read()
+          print(re.search(r"^abi <abi/.*?^}$", page, re.M | re.S).group().replace("/home/me/.local/bin/onlybash", sys.argv[1]))
+          EOF
+          sudo apparmor_parser -r /etc/apparmor.d/onlybash
+          python3 scripts/sandbox-check.py "$RUNNER_TEMP/onlybash" confined
+
       # The runner's AppArmor setting may forbid unprivileged user namespaces.
       # The tests below then fail instead of skipping the sandbox (PRD-060).
       - name: allow the command sandbox
         run: |
           key=kernel.apparmor_restrict_unprivileged_userns
           if [ -e "/proc/sys/${key//.//}" ]; then sudo sysctl -w "$key=0"; fi
+
+      - name: the sandbox closes keys, approvals and hosts
+        run: python3 scripts/sandbox-check.py "$RUNNER_TEMP/onlybash" confined
 
       - name: benchmark smoke (PRD-007; never fails on timing, budgets are in the unit tests)
         run: go test -run '^$' -bench 'Benchmark(View1000|ListEvents|TranscriptSize|MemorySave|AnthropicStreamParse)$' -benchtime=1x -benchmem ./internal/tui ./internal/store ./internal/runtime ./internal/model
@@ -72,13 +92,30 @@ jobs:
       - name: the examples of the documentation
         run: go build -o "$RUNNER_TEMP/onlybash" ./cmd/onlybash && python3 scripts/docs-run.py "$RUNNER_TEMP/onlybash"
 
+      # The counted limits are the ones that mean something here; the times only
+      # stop a turn that waits for others. docs/OPERATIONS.md has the numbers.
+      - name: many conversations at once, and one with 60 subagents beside others
+        run: >-
+          go test -v -tags load -count=1 -run 'TestTurns|TestFair' ./test/load/turns
+          -load.http 2 -load.tool false -load.turns 100 -load.rounds 2 -load.watch
+          -load.allocs.max 20000 -load.written.max 400 -load.max 10s
+          -load.crowd 60 -load.crowd.max 3s
+
       - name: tmux, for the walk through the real program
         run: command -v tmux || { sudo apt-get update -q && sudo apt-get install -yq tmux; }
 
       - name: e2e tests
         env:
           ONLYBASH_TEST_REQUIRE_TMUX: "1"
+          ONLYBASH_TEST_REQUIRE_CHROME: "1" # the runner's own
         run: go test -race -count=1 -tags e2e ./test/e2e/...
+
+      # People update several times a day, while they work (card #501).
+      - name: the newest release hands over to this build, and back
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ONLYBASH_TEST_REQUIRE_RELEASED: "1"
+        run: ONLYBASH_RELEASED=$(scripts/newest-release.sh "$RUNNER_TEMP/released") go test -count=1 -v -tags e2e ./test/handover
 
   test:
     name: Test (linux, race, Postgres)
@@ -114,6 +151,7 @@ jobs:
       - name: unit + integration tests
         env:
           ONLYBASH_TEST_REQUIRE_SANDBOX: "1"
+          ONLYBASH_TEST_REQUIRE_CHROME: "1" # the runner's own
           ONLYBASH_TEST_DB_URL: postgres://postgres:onlybash@127.0.0.1:5432/postgres?sslmode=disable
         run: go test -race -count=1 ./...
 
@@ -211,6 +249,13 @@ jobs:
 
       - name: unit + integration tests
         run: go test -count=1 ./...
+
+      # People update several times a day, while they work (card #501).
+      - name: the newest release hands over to this build, and back
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ONLYBASH_TEST_REQUIRE_RELEASED: "1"
+        run: ONLYBASH_RELEASED=$(scripts/newest-release.sh "$(cygpath -m "$RUNNER_TEMP")/released") go test -count=1 -v -tags e2e ./test/handover
 
   release:
     name: Tag and publish

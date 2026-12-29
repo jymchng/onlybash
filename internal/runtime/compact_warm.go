@@ -33,8 +33,22 @@ func (e *EngineImpl) turnRequest(cfg *Config, st *runState, system string) model
 		Temperature: e.temperature,
 		Cache:       promptCache(cfg),
 		Effort:      taskEffort(cfg),
-		NoThinking:  cfg.Task != nil && cfg.Task.Metadata["thinking"] == "off",
+		NoThinking:  noThinking(cfg),
 	}
+}
+
+// noThinking is what the conversation says (task metadata "thinking", on or
+// off), else the settings.
+func noThinking(cfg *Config) bool {
+	if cfg.Task != nil {
+		switch cfg.Task.Metadata["thinking"] {
+		case "off":
+			return true
+		case "on":
+			return false
+		}
+	}
+	return cfg.NoThinking
 }
 
 // warmRequest is the turn's request when compacting with it is likely to be

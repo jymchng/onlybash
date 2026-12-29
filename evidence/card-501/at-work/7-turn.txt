@@ -1,0 +1,37 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.901 · standin-1
+/data/workspace/wt/tmp-501/w/after/repo
+
+❯ tool: bash {"command":"sleep 45; echo turn >> turn.txt"}
+
+● I do it.
+
+● Bash(sleep 45; echo turn >> turn.txt)
+  ⎿  (No output)
+     Created turn.txt (+1 -0)
+        1 + turn
+Thought for 45s, ran 1 shell command
+
+● The tool said:
+  {"duration_ms":45114,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","tim
+  ed_out":false}
+
+✻ Brewed for 45s · 240 tokens
+
+  ↻ the daemon is switching to the installed version…
+
+  ↻ daemon switched to the installed version · http://127.0.0.1:40017
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

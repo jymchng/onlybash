@@ -381,7 +381,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.register(sendMessageTool(cfg))
 	}
 	if cfg.Spawner != nil && !envvar.Truthy("ONLYBASH_DISABLE_SPAWN_SESSIONS") {
-		r.register(spawnSessionTool(cfg))
+		r.register(e.spawnSessionTool(cfg))
 		r.register(sessionStatusTool(cfg))
 	}
 	if cfg.Ask != nil && cfg.ModeCeiling == "" {
@@ -686,7 +686,7 @@ func commandDangerous(cmd, root string) bool {
 			return true
 		}
 	}
-	return startsDestructive(cmd) || goalCheckChange.MatchString(cmd) || touchesApprovals(cmd) && !readOnlyCommand(cmd, root)
+	return startsDestructive(cmd) || goalCheckChange.MatchString(cmd) || touchesApprovals(cmd, root) && !readOnlyCommand(cmd, root)
 }
 
 // gate consults the approval gate. A nil gate allows everything; a nil error

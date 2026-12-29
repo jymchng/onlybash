@@ -61,6 +61,9 @@ type ProviderConfig struct {
 	// picks by API and host.
 	PromptCache CacheStyle
 
+	// Cloud is set for an API that a cloud hosts with credentials of its own.
+	Cloud Cloud
+
 	// Reasoning is how this provider's reasoning is kept and sent back.
 	Reasoning ReasoningConfig
 }
@@ -75,6 +78,8 @@ func NewFromConfig(cfg ProviderConfig) (Provider, error) {
 		return NewAnthropic(cfg)
 	case WireOpenAI:
 		return NewOpenAI(cfg)
+	case WireResponses:
+		return &Responses{cfg: cfg}, nil
 	case WireCodex:
 		return NewCodex(cfg)
 	case WireFake:
@@ -84,7 +89,7 @@ func NewFromConfig(cfg ProviderConfig) (Provider, error) {
 		return nil, errs.Errorf("model: provider name is required")
 	}
 	if cfg.Wire != "" {
-		return nil, errs.Errorf("model: provider %q: unknown api %q (want openai, anthropic or codex)", cfg.Name, cfg.Wire)
+		return nil, errs.Errorf("model: provider %q: unknown api %q (want openai, responses, anthropic or codex)", cfg.Name, cfg.Wire)
 	}
 	return nil, errs.Errorf("model: unknown provider %q (define it in settings with an \"api\")", cfg.Name)
 }
@@ -250,6 +255,7 @@ type RetryInfo struct {
 	RetryAfter  time.Duration // what the provider asked for, 0 when it said nothing
 	Host        string        // the server that was asked, "" when a stream broke
 	Waited      time.Duration // how long the attempt got no answer at all; 0 for another failure
+	SignIn      string        // a line of the command that signs in again, which the request waits for
 }
 
 // RetryNotifier receives each wait. It must not block.
@@ -417,6 +423,9 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 				io.Reader
 				io.Closer
 			}{io.MultiReader(bytes.NewReader(head), resp.Body), resp.Body}
+			if resp.Header.Get("X-Should-Retry") == "false" {
+				return resp, nil, nil // OpenRouter knows that it does not help
+			}
 			if unsupportedImageInput(string(head)) {
 				return resp, nil, nil // no wait gives the model eyes (PRD-073)
 			}
@@ -488,6 +497,8 @@ func retryAfter(status int, h http.Header, now time.Time) time.Duration {
 			if t, err := time.Parse(time.RFC3339, v); err == nil {
 				out = max(out, t.Sub(now))
 			}
+		case lower == "x-ratelimit-reset":
+			out = max(out, resetAt(v, now))
 		case strings.HasPrefix(lower, "x-ratelimit-reset-"):
 			if d, err := time.ParseDuration(v); err == nil {
 				out = max(out, d)
@@ -642,9 +653,9 @@ func isContextOverflow(s string) bool {
 	return false
 }
 
-// ImageTooLarge reports whether a provider refused a request because of the
-// size of a picture in it.
-func ImageTooLarge(err error) bool {
+// ImageRefused reports whether a provider refused a request because of a
+// picture in it: its size, or that it is damaged.
+func ImageRefused(err error) bool {
 	if !errors.Is(err, ErrInvalidRequest) && !errors.Is(err, ErrContextOverflow) {
 		return false
 	}
@@ -653,7 +664,8 @@ func ImageTooLarge(err error) bool {
 		s = p.Says
 	}
 	s = strings.ToLower(s)
-	return strings.Contains(s, "image") && slices.ContainsFunc([]string{"exceed", "too large", "too big", "larger than", "maximum size", "max allowed", "dimensions"},
+	return strings.Contains(s, "image") && slices.ContainsFunc([]string{"exceed", "too large", "too big", "larger than", "maximum size", "max allowed", "dimensions",
+		"could not process image", "represent a valid image"},
 		func(words string) bool { return strings.Contains(s, words) })
 }
 

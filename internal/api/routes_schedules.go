@@ -65,6 +65,9 @@ func (s *Server) mountScheduleRoutes(r chi.Router) {
 		if err := decodeJSON(w, r, &in); err != nil {
 			return nil, err
 		}
+		if !dry && s.fromProgram(r) { // it asks to confirm, and runs when nobody looks
+			return nil, s.onlyThePerson(r)
+		}
 		return s.schedules.Create(r.Context(), in, dry)
 	}))
 	r.Get("/schedules/{schedule_id}", with(http.StatusOK, func(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -79,6 +82,9 @@ func (s *Server) mountScheduleRoutes(r chi.Router) {
 		"run":    func(ctx context.Context, id string) (*core.ScheduleView, error) { return s.schedules.RunNow(ctx, id) },
 	} {
 		r.Post("/schedules/{schedule_id}/"+op, with(http.StatusOK, func(_ http.ResponseWriter, r *http.Request) (any, error) {
+			if op != "pause" && s.fromProgram(r) {
+				return nil, s.onlyThePerson(r)
+			}
 			return fn(r.Context(), pathID(r, "schedule_id"))
 		}))
 	}

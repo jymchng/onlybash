@@ -114,6 +114,49 @@ func TestDisableBundledSkills(t *testing.T) {
 	}
 }
 
+// Card #488: where there is no sandbox and the hosts are closed, wherever that is
+// said, no run starts that could reach them all.
+func TestClosedHostsWhereThereIsNoSandbox(t *testing.T) {
+	const enabled, strict, only = `{"sandbox":{"enabled":true}}`, `{"sandbox":{"network":{"strictAllowlist":true}}}`, `{"sandbox":{"network":{"allowManagedDomainsOnly":true}}}`
+	for name, c := range map[string]struct {
+		user, managed, flag string
+		runs                bool
+	}{
+		"open":                       {user: enabled, managed: `{}`, runs: true},
+		"user, managed strict":       {user: enabled, managed: strict},
+		"user, managed only":         {user: enabled, managed: only},
+		"managed, user strict":       {user: strict, managed: enabled},
+		"--settings, user strict":    {user: strict, managed: `{}`, flag: enabled},
+		"--settings, managed only":   {user: `{}`, managed: only, flag: enabled},
+		"user, --settings strict":    {user: enabled, managed: `{}`, flag: strict},
+		"--settings alone, all open": {user: `{}`, managed: `{}`, flag: enabled, runs: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWakeHarness(t, func(context.Context, model.Request) (*model.Response, error) { return answer("ok"), nil })
+			t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(t.TempDir(), "managed.json"))
+			writeSettings(t, config.Home(), c.user)
+			if err := os.WriteFile(config.ManagedSettingsPath(), []byte(c.managed), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			var meta map[string]string
+			if c.flag != "" {
+				s, err := config.ParseSettingsArg(c.flag)
+				if err != nil {
+					t.Fatal(err)
+				}
+				raw, err := s.TaskFlag()
+				if err != nil {
+					t.Fatal(err)
+				}
+				meta = map[string]string{flagKey: raw}
+			}
+			if got := waitTask(t, w.srv, w.mustSubmit("", "hi", meta)); (got.State == core.TaskCompleted) != c.runs {
+				t.Errorf("%s %q", got.State, got.Error)
+			}
+		})
+	}
+}
+
 // Where there is no sandbox, Claude Code's sandbox.enabled lets commands run,
 // failIfUnavailable and this sandbox's own mode do not.
 func TestSandboxEnabledWhereThereIsNone(t *testing.T) {
@@ -124,8 +167,13 @@ func TestSandboxEnabledWhereThereIsNone(t *testing.T) {
 	} {
 		w := newWakeHarness(t, func(context.Context, model.Request) (*model.Response, error) { return answer("ok"), nil })
 		writeSettings(t, config.Home(), settings)
-		if got := waitTask(t, w.srv, w.mustSubmit("", "hi", nil)); (got.State == core.TaskCompleted) != runs {
+		id := w.mustSubmit("", "hi", nil)
+		if got := waitTask(t, w.srv, id); (got.State == core.TaskCompleted) != runs {
 			t.Errorf("%s: %s %q", settings, got.State, got.Error)
+		}
+		w.srv.executor.flushEvents(id)
+		if evs := taskEvents(t, w.srv, id, "settings.switches_off"); len(evs) == 1 != runs || runs && !strings.Contains(evs[0].Data["message"].(string), "Commands run without the sandbox: ") {
+			t.Errorf("%s: the conversation says %v", settings, evs)
 		}
 	}
 }

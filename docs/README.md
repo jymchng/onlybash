@@ -5,6 +5,7 @@
 | [Quick start](../README.md#quick-start) | You want to start a conversation or pipe input to a model. |
 | [config-guide.md](config-guide.md) | You are signing in, selecting a model or connecting a gateway: short recipes. |
 | [configuration.md](configuration.md) | You want every setting: providers, permissions, sandbox, hooks, memory, budgets. |
+| [providers.md](providers.md) | You want to know what a provider was checked against, and how the providers differ. |
 | [env-vars.md](env-vars.md) | You want to know which environment variables count. |
 | [guides/questions-answered.md](guides/questions-answered.md) | You have a question somebody may have asked before. |
 | [account.md](account.md) | You want to sign in with Google or GitHub, or use OnlyBash in CI. |
@@ -17,8 +18,10 @@
 | [plugins.md](plugins.md) | You want to install a plugin or a marketplace, or write one. |
 | [agents.md](agents.md) | You want to describe a subagent in a file. |
 | [skills-and-mcp.md](skills-and-mcp.md) | You want to load a skill or connect an MCP server. |
+| [web.md](web.md) | You want to read and answer conversations in a browser or on a phone. |
 | [web-tools.md](web-tools.md) | You want to know how the agent searches and reads the web. |
 | [parity.md](parity.md) | You come from Claude Code and want to know what is the same, different or missing. |
+| [i18n.md](i18n.md) | You want the terminal interface in German, or to translate it. |
 | [output-styles.md](output-styles.md) | You want shorter answers, explanations, or a role and tone of your own. |
 | [github-action.md](github-action.md) | You want reviews of pull requests, or notes on failed CI runs, from GitHub Actions. |
 | [prompts.md](prompts.md) | You want to read or change what OnlyBash tells the model: system prompt, tool and parameter descriptions. |

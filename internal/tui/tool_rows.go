@@ -20,7 +20,9 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // toolAct is one tool call of the current turn, for the summary line.
@@ -28,15 +30,22 @@ type toolAct struct {
 	Name    string
 	Command string
 	Failed  bool
+	// The person said no, so it did not run.
+	Declined bool
 	// The lines it adds and removes, for the focus view.
 	Added, Removed int
 }
 
 // TurnSummary describes what a turn's tool calls did, Claude Code style:
-// "read 2 files, ran 3 shell commands · 1 failed". Empty when no tool ran.
+// "read 2 files, ran 3 shell commands · 1 failed · 1 declined". Empty when
+// there was no call.
 func TurnSummary(acts []toolAct) string {
-	var read, listed, wrote, edited, ran, agents, other, failed int
+	var read, listed, wrote, edited, ran, agents, other, failed, declined int
 	for _, a := range acts {
+		if a.Declined {
+			declined++
+			continue
+		}
 		if a.Failed {
 			failed++
 		}
@@ -60,21 +69,27 @@ func TurnSummary(acts []toolAct) string {
 		}
 	}
 	var parts []string
-	add := func(n int, verb, one, many string) {
+	add := func(n int, said string) {
 		if n > 0 {
-			parts = append(parts, verb+" "+plural(n, one, many))
+			parts = append(parts, said)
 		}
 	}
-	add(read, "read", "file", "files")
-	add(listed, "listed", "directory", "directories")
-	add(wrote, "wrote", "file", "files")
-	add(edited, "edited", "file", "files")
-	add(ran, "ran", "shell command", "shell commands")
-	add(agents, "ran", "agent", "agents")
-	add(other, "used", "tool", "tools")
+	add(read, i18n.N(read, "read %d file", "read %d files"))
+	add(listed, i18n.N(listed, "listed %d directory", "listed %d directories"))
+	add(wrote, i18n.N(wrote, "wrote %d file", "wrote %d files"))
+	add(edited, i18n.N(edited, "edited %d file", "edited %d files"))
+	add(ran, i18n.N(ran, "ran %d shell command", "ran %d shell commands"))
+	add(agents, i18n.N(agents, "ran %d agent", "ran %d agents"))
+	add(other, i18n.N(other, "used %d tool", "used %d tools"))
 	s := strings.Join(parts, ", ")
 	if failed > 0 && s != "" {
-		s += fmt.Sprintf(" · %d failed", failed)
+		s += i18n.F(" · %d failed", failed)
+	}
+	if declined > 0 {
+		if s != "" {
+			s += " · "
+		}
+		s += i18n.F("%d declined", declined)
 	}
 	return s
 }
@@ -123,11 +138,26 @@ func anyStrings(v any) []string {
 	return out
 }
 
+// daemonSaid is a summary of the daemon's own in the language of the screen.
+// All others are what a command printed.
+func daemonSaid(summary string) string {
+	switch summary {
+	case "(No output)":
+		return i18n.T("(No output)")
+	case runtime.StoppedSummary:
+		return i18n.T("Interrupted · What should OnlyBash do instead?")
+	case runtime.DeclinedSummary:
+		return i18n.T("Declined")
+	}
+	return summary
+}
+
 // RenderToolBlock renders a tool's ⎿ block: the summary line, then detail
 // lines (dim), error lines (red) and a "… +N lines" tail.
 func RenderToolBlock(o *Options, summary string, detail, errs []string, more int, failed bool) string {
 	st := stylesFor(o)
 	var b textBuilder
+	summary = daemonSaid(summary)
 	head := st.dim.Render(summary)
 	if failed {
 		head = st.red.Render(summary)
@@ -146,7 +176,7 @@ func RenderToolBlock(o *Options, summary string, detail, errs []string, more int
 		b.WriteString("     " + st.red.Render(e) + "\n")
 	}
 	if more > 0 {
-		b.WriteString("     " + st.dim.Render(fmt.Sprintf("… +%d lines", more)) + "\n")
+		b.WriteString("     " + st.dim.Render("… +"+plural(more, "line", "lines")) + "\n")
 	}
 	return b.String()
 }

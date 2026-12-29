@@ -29,6 +29,7 @@ func (s *Server) startWorkflows(ctx context.Context) {
 	ev := &workflowEvents{s: s, last: map[string]*goalflow.Context{}}
 	s.workflows = workflow.NewDriver(workflowHost{s}, workflow.Options{
 		Store: s.Store,
+		Stops: s.stopNotes(),
 		Owner: s.Config.MachineID + "/" + core.NewID("drv_"),
 		OnChange: func(run *core.WorkflowRun, event string) {
 			ev.onChange(run, event)
@@ -58,7 +59,7 @@ type workflowHost struct{ s *Server }
 var carriedKeys = []string{ProjectDirKey, SettingsDirKey, sandboxDirsKey, "add_dirs", "setting_sources", "worktree", "worktree_branch",
 	"mcp_config", "strict_mcp_config", "plugin_dirs", "settings", agentsKey, "tools", "disable_skills", "bare",
 	"allowed_tools", "disallowed_tools", disallowedFromKey, RequireHooksKey, runtime.UnattendedKey, runtime.SkipMountedRmKey,
-	safeModeKey, betasKey, promptsKey, runtime.SubagentPromptKey, runtime.MovedSectionsKey, mainAgentWas}
+	safeModeKey, betasKey, "thinking", promptsKey, runtime.SubagentPromptKey, runtime.MovedSectionsKey, mainAgentWas}
 
 func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, spec workflow.PhaseSpec, meta map[string]string) error {
 	s := h.s

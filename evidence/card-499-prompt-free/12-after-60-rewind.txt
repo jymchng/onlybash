@@ -1,0 +1,26 @@
+● Bash(echo two > a.txt; touch ~/…)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":87,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Pondered for 0s · 240 tokens
+
+❯ next prompt
+
+Thought for 0s
+
+● Hello from the stand-in. You said: next prompt
+
+✻ Noodled for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Rewind to before a prompt
+
+    hello · no code changes
+    run: echo two > a.txt; touch /data/wo… · 1 file +1 -1
+  ❯ next prompt · no code changes
+
+  ↑/↓ to choose · enter to go on · esc to leave
+

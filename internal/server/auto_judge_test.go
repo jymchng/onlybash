@@ -19,7 +19,7 @@ func TestTypedByPerson(t *testing.T) {
 	if !typedByPerson(&core.Task{Metadata: map[string]string{InteractiveKey: "true"}}) {
 		t.Error("a typed prompt")
 	}
-	for _, k := range []string{"message_from", core.MetaWake, core.MetaSchedule, core.MetaWorkflowRunID, SpawnedBySessionKey, "spawned_by_host"} {
+	for _, k := range []string{"message_from", core.MetaWake, core.MetaSchedule, core.MetaWorkflowRunID, SpawnedBySessionKey, "spawned_by_host", core.MetaFromProgram} {
 		if typedByPerson(&core.Task{Metadata: map[string]string{k: "x"}}) {
 			t.Errorf("a turn with %s counts as the person's", k)
 		}

@@ -8,6 +8,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -35,7 +37,8 @@ type sandboxView struct {
 	sel     int
 	current int
 	dirs    []string // the folders whose choices count for this conversation
-	missing string   // why there is no sandbox here
+	missing string   // that there is no sandbox here, or that it did not start
+	closed  string   // the setting that closes all but the listed hosts
 }
 
 // sandboxReadyMsg opens the panel, or with pick makes a typed choice.
@@ -98,7 +101,10 @@ func (m *model) sandboxCommand(args string) tea.Cmd {
 		}
 		if try != nil {
 			if err := try(ctx); err != nil {
-				msg.missing = err.Error()
+				msg.missing = "the sandbox did not start just now: " + err.Error()
+				if errors.Is(err, sandbox.ErrMissing) {
+					msg.missing = "there is no sandbox on this computer: " + sandbox.Reason(err)
+				}
 			}
 		}
 		return msg
@@ -106,7 +112,7 @@ func (m *model) sandboxCommand(args string) tea.Cmd {
 }
 
 func (m *model) applySandboxReady(msg sandboxReadyMsg) {
-	v := &sandboxView{dirs: msg.dirs, missing: msg.missing}
+	v := &sandboxView{dirs: msg.dirs, missing: msg.missing, closed: config.HostsClosedBy(msg.dirs)}
 	if msg.pick >= 0 {
 		m.chooseSandbox(v, msg.pick)
 		return
@@ -132,7 +138,7 @@ func (m *model) chooseSandbox(v *sandboxView, pick int) {
 	c := sandboxChoices[pick]
 	command := "/sandbox " + strings.Fields(c.words)[0]
 	if c.choice != "" && v.missing != "" {
-		m.sessionReply(command, "Not changed: there is no sandbox on this computer. "+termtext.Printable(v.missing), true)
+		m.sessionReply(command, "Not changed: "+termtext.Printable(v.missing), true)
 		return
 	}
 	if err := config.SetSandboxChoice(v.dirs[0], c.choice); err != nil {
@@ -159,10 +165,18 @@ func (m *model) chooseSandbox(v *sandboxView, pick int) {
 			text += ": your settings turn auto-allow off."
 		}
 	}
+	if now.On() && v.closed != "" {
+		text += "\n" + closedHosts(v.closed)
+	}
 	if !now.On() || c.choice != "" {
 		text += "\nIt counts from the next turn, in every conversation in this project."
 	}
 	m.sessionReply(command, text, false)
+}
+
+// closedHosts says why no host is offered after a turn.
+func closedHosts(by string) string {
+	return "Commands in it reach listed hosts only, and no other can be allowed from here: " + termtext.Printable(by) + "."
 }
 
 func (m *model) handleSandboxKey(msg tea.KeyMsg) {
@@ -186,8 +200,11 @@ func (m *model) handleSandboxKey(msg tea.KeyMsg) {
 func (m *model) sandboxTab() []string {
 	v, st := m.info.sandbox, m.styles
 	out := []string{"Commands in the sandbox can write in the project folder only, and have no network unless sandboxNetwork is on.", ""}
+	if v.closed != "" {
+		out = []string{"Commands in the sandbox can write in the project folder only. " + closedHosts(v.closed), ""}
+	}
 	if v.missing != "" {
-		out = append(out, st.yellow.Render("There is no sandbox on this computer: "+termtext.Printable(v.missing)), "")
+		out = append(out, st.yellow.Render("T"+termtext.Printable(v.missing[1:])), "")
 	}
 	for i, c := range sandboxChoices {
 		row := "  " + string(rune('1'+i)) + ". " + c.label

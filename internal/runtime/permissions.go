@@ -43,11 +43,19 @@ import (
 // user changes mid-run applies at the next tool call.
 type Modes struct {
 	// Load reads the stored mode of a session this process has no mode of
-	// yet; empty when it has none. While it fails the mode is manual. Save
-	// stores a mode that changed. Both are set before the first use, or not
-	// at all.
+	// yet; empty when it has none. While it fails the mode is manual, or the
+	// one it returns. Save stores a mode that changed; chosen is false for one
+	// that a stored turn has as well. Keep notes a mode that Save may not get
+	// to, and Drop takes the note away (modes_save.go). They are set before
+	// the first use, or not at all.
 	Load func(sessionID string) (core.PermissionMode, error)
-	Save func(sessionID string, m core.PermissionMode) error
+	Save func(ctx context.Context, sessionID string, m core.PermissionMode, chosen bool) error
+	Keep func(sessionID string, m core.PermissionMode) error
+	Drop func(sessionID string)
+	// LoadRules and KeepRules have the deny and ask rules that hooks made for
+	// a conversation outlive the daemon.
+	LoadRules func(sessionID string) (StrictRules, error)
+	KeepRules func(sessionID string, rules StrictRules) error
 
 	mu       sync.Mutex
 	saving   map[string]*modeSaving
@@ -59,16 +67,21 @@ type Modes struct {
 	beforePlan map[string]core.PermissionMode
 	// noQuestions are the sessions in plan mode that were in dontAsk mode.
 	noQuestions map[string]bool
-	auto        map[string]*autoState    // what auto mode blocked (auto_blocks.go)
-	said        map[string]*said         // what the person wrote (auto_judge.go)
-	held        map[string]bool          // questions whose time limit was lifted
-	unsaved     map[string]bool          // Save failed: the next Set tries again
+	auto        map[string]*autoState // what auto mode blocked (auto_blocks.go)
+	said        map[string]*said      // what the person wrote (auto_judge.go)
+	held        map[string]bool       // questions whose time limit was lifted
+	unsaved     map[string]*unstored  // what Save has not taken yet (modes_save.go)
+	trying      bool                  // the background stores what is unsaved
+	closed      bool
+	tryCtx      context.Context // of the tries; stop ends it
+	stop        context.CancelFunc
+	tries       sync.WaitGroup
 	byHooks     map[string]*sessionRules // hook_updates.go
 }
 
 // NewModes returns an empty registry.
 func NewModes() *Modes {
-	return &Modes{modes: map[string]core.PermissionMode{}, rules: map[string]map[string]bool{}, dirs: map[string]string{}, override: map[string]bool{}, unsaved: map[string]bool{}}
+	return &Modes{modes: map[string]core.PermissionMode{}, rules: map[string]map[string]bool{}, dirs: map[string]string{}, override: map[string]bool{}, unsaved: map[string]*unstored{}}
 }
 
 // Get returns a session's mode, if one was set, by this process or before.
@@ -83,7 +96,7 @@ func (r *Modes) Get(sessionID string) (core.PermissionMode, bool) {
 		stored, err := r.Load(sessionID)
 		if err != nil {
 			slog.Warn("read the permission mode; asking as in manual", "session_id", sessionID, "err", err)
-			return core.PermManual, true
+			return core.NarrowPermissionMode(core.PermManual, stored), true
 		}
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -96,81 +109,23 @@ func (r *Modes) Get(sessionID string) (core.PermissionMode, bool) {
 	return m, m != ""
 }
 
-// Set records a session's mode. An error means that it applies now but could
-// not be stored.
-//
-//go:noinline
-func (r *Modes) Set(sessionID string, m core.PermissionMode) error {
-	return r.set(sessionID, m, false)
-}
-
-func (r *Modes) set(sessionID string, m core.PermissionMode, override bool) error {
-	if r == nil || sessionID == "" {
-		return nil
-	}
-	defer r.savingOf(sessionID)()
-	r.mu.Lock()
-	same := r.modes[sessionID] == m && !r.unsaved[sessionID]
-	if m != core.PermPlan {
-		delete(r.noQuestions, sessionID)
-	} else if r.modes[sessionID] == core.PermDontAsk {
-		if r.noQuestions == nil {
-			r.noQuestions = map[string]bool{}
-		}
-		r.noQuestions[sessionID] = true
-	}
-	r.modes[sessionID] = m
-	if override {
-		r.override[sessionID] = true
-	}
-	if m != core.PermPlan {
-		delete(r.beforePlan, sessionID)
-	}
-	r.mu.Unlock()
-	if r.Save == nil || same {
-		return nil
-	}
-	err := r.Save(sessionID, m)
-	r.mu.Lock()
-	r.unsaved[sessionID] = err != nil
-	r.mu.Unlock()
-	return err
-}
-
-// modeSaving lets one Save of a session run at a time, so that the last mode is
-// the stored one. The sessions do not wait for each other.
-type modeSaving struct {
-	mu   sync.Mutex
-	uses int // guarded by Modes.mu
-}
-
-func (r *Modes) savingOf(sessionID string) (done func()) {
-	r.mu.Lock()
-	s := r.saving[sessionID]
-	if s == nil {
-		if r.saving == nil {
-			r.saving = map[string]*modeSaving{}
-		}
-		s = &modeSaving{}
-		r.saving[sessionID] = s
-	}
-	s.uses++
-	r.mu.Unlock()
-	s.mu.Lock()
-	return func() {
-		s.mu.Unlock()
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		if s.uses--; s.uses == 0 {
-			delete(r.saving, sessionID)
-		}
-	}
-}
-
 // SetDuringWorkflow records a mode the person chose while a workflow was
 // active. It overrides the phase's permission-mode ceiling.
 func (r *Modes) SetDuringWorkflow(sessionID string, m core.PermissionMode) error {
-	return r.set(sessionID, m, true)
+	r.Choose(sessionID, m)
+	r.OverrideCeiling(sessionID)
+	return r.Store(sessionID)
+}
+
+// OverrideCeiling makes the session's mode count for the phases of the workflow
+// that is active, too.
+func (r *Modes) OverrideCeiling(sessionID string) {
+	if r == nil || sessionID == "" {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.override[sessionID] = true
 }
 
 // OverridesCeiling reports whether the session's mode was chosen during an
@@ -273,6 +228,12 @@ const (
 // before the flow starts still respects the read-only phase ceilings.
 func permissionMode(cfg *Config) core.PermissionMode {
 	m := basePermissionMode(cfg)
+	if isSubagent(cfg) {
+		// The person turned plan mode on: that is for all who work there now.
+		if now, _ := cfg.Modes.Get(planConversation(cfg)); now == core.PermPlan {
+			return now
+		}
+	}
 	if cfg.Session != nil && cfg.Modes.OverridesCeiling(cfg.Session.ID) {
 		return m
 	}
@@ -308,13 +269,16 @@ func effectiveMode(cfg *Config) core.PermissionMode {
 
 // setPermissionMode changes the session's mode and tells clients.
 func (e *EngineImpl) setPermissionMode(cfg *Config, m core.PermissionMode) {
+	var err error
 	if cfg.Session != nil {
-		if err := cfg.Modes.Set(cfg.Session.ID, m); err != nil {
-			slog.Warn("store the permission mode", "session_id", cfg.Session.ID, "err", err)
-		}
+		err = cfg.Modes.Set(cfg.Session.ID, m)
 	}
 	cfg.Execution.PermissionMode = m
 	e.emit(cfg, "permission.mode", map[string]any{"mode": string(m)})
+	if err != nil {
+		slog.Warn("store the permission mode", "session_id", cfg.Session.ID, "err", err)
+		e.emit(cfg, "permission.unsaved", map[string]any{"mode": string(m), "message": ModeUnsaved(err)})
+	}
 }
 
 // rejected is Claude Code's answer to the model when the user says no.
@@ -326,7 +290,8 @@ func (e *EngineImpl) permit(ctx context.Context, cfg *Config, class permClass, t
 	if r := cfg.apart(class, detail); r != nil {
 		return r
 	}
-	if class == permEdit && touchesApprovals(detail) {
+	own := cfg.changesApprovals(class, detail)
+	if own || class == permEdit && touchesApprovals(detail, cfg.Workspace) {
 		sensitive = true
 	}
 	r := e.judge(ctx, cfg, class, tool, detail, sensitive)
@@ -345,6 +310,9 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 	}
 	asked := cfg.Rules.asks(ctx, decision, rule)
 	decision = hookedRule(ctx, decision)
+	if decision == ruleAllow && cfg.changesApprovals(class, detail) {
+		decision = ruleNone
+	}
 	critical := ""
 	if class == permExec && decision != ruleDeny {
 		critical = criticalRemoval(cfg, detail)
@@ -382,7 +350,7 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		return e.ask(ctx, cfg, class, tool, detail, false, "")
 	case core.PermAcceptEdits:
 		switch {
-		case touchesApprovals(detail) && !(class == permExec && readOnlyCommand(detail, cfg.Workspace)):
+		case class == permEdit && cfg.changesApprovals(class, detail), touchesApprovals(detail, cfg.Workspace) && !(class == permExec && readOnlyCommand(detail, cfg.Workspace)):
 			// what the person approved is theirs to change
 		case class == permEdit:
 			return nil
@@ -430,7 +398,9 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 	}
 	keys, scope := ruleKeys(class, tool, detail, cfg.Workspace)
 	why := "" // an allowed command is asked about
-	if class == permExec {
+	if cfg.changesApprovals(class, detail) {
+		ruled, keys, scope = true, nil, "" // no answer is about the next one
+	} else if class == permExec {
 		allowed := commandAllowedBySession(cfg.Modes, sessionID, detail, cfg.Workspace)
 		if asked != "" {
 			allowed = allowed && cfg.Rules.answered(cfg.Modes, sessionID, detail, cfg.Workspace)
@@ -569,8 +539,8 @@ func permissionQuestion(class permClass, tool, detail, scope, why string, cfg *C
 	if class == permExec && scope != scopeExact && slices.ContainsFunc(strings.Split(scope, "`"), onlyReads) {
 		again.Description = "asks again if an option may run a program or write a file"
 	}
-	options := []core.QuestionOption{{Label: "Yes"}, again, {Label: "No, and tell OnlyBash what to do differently (esc)"}}
-	if (class == permExec || class == permExternal) && scope == "" {
+	options := []core.QuestionOption{{Label: "Yes", Scope: core.ScopeOnce}, again, {Label: "No, and tell OnlyBash what to do differently (esc)", Scope: core.ScopeNo}}
+	if (class == permExec || class == permExternal || tool == spawnToolName) && scope == "" {
 		options, always = append(options[:1], options[2]), ""
 	}
 	return core.Question{
@@ -591,6 +561,8 @@ func toolTitle(tool string) string {
 		return "Skill"
 	case "task":
 		return "Task"
+	case spawnToolName:
+		return "Start a session"
 	}
 	return tool
 }
@@ -651,6 +623,9 @@ func ruleKeys(class permClass, tool, detail, root string) (keys []string, scope 
 			return []string{"web_search"}, "web searches"
 		}
 		return []string{"web:" + host}, host
+	}
+	if tool == spawnToolName {
+		return nil, "" // each is another task
 	}
 	if class == permCall {
 		named, _, _ := strings.Cut(detail, "\n")

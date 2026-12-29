@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -152,6 +153,10 @@ type Retries struct {
 	MaxWaitMS int64 `json:"max_wait_ms"` // in all, between the tries of one request
 }
 
+// StaysOpen reports whether a daemon that is asked to make way goes on taking
+// prompts until it goes (api.CapabilityHandover).
+func (i *RuntimeInfo) StaysOpen() bool { return slices.Contains(i.Capabilities, "handover.open") }
+
 // Handover asks the per-user daemon to exit once nothing runs, so the next
 // connect starts the newer binary (POST /v1/runtime/handover, PRD-052).
 func (c *Client) Handover(ctx context.Context) error {
@@ -191,6 +196,9 @@ type TaskSubmit struct {
 type TaskRef struct {
 	TaskID string         `json:"task_id"`
 	State  core.TaskState `json:"state"`
+	// FromProgram says that the daemon took the caller for a program that it
+	// started itself, so the prompt does not count as the person's.
+	FromProgram bool `json:"from_program"`
 }
 
 // SubmitTask submits a task. An empty idempotency key disables replay
@@ -571,11 +579,12 @@ func (c *Client) PostMessage(ctx context.Context, sessionID, taskID, id, text st
 }
 
 // PostFromAgent is PostMessage for a text that another agent or a script
-// wrote: it authorizes nothing.
+// wrote: it authorizes nothing. from is the message_from of the turn it starts
+// when the running one does not read it.
 //
 //go:noinline
-func (c *Client) PostFromAgent(ctx context.Context, sessionID, taskID, text string) (bool, error) {
-	return c.post(ctx, "/v1/sessions/"+sessionID+"/messages?from_agent=true&task_id="+url.QueryEscape(taskID), map[string]any{"id": "", "text": text})
+func (c *Client) PostFromAgent(ctx context.Context, sessionID, taskID, from, text string) (bool, error) {
+	return c.post(ctx, "/v1/sessions/"+sessionID+"/messages?from_agent=true&from="+url.QueryEscape(from)+"&task_id="+url.QueryEscape(taskID), map[string]any{"id": "", "text": text})
 }
 
 // PostTyped is PostMessage for a text that a person typed, with the "@file"
@@ -586,11 +595,28 @@ func (c *Client) PostTyped(ctx context.Context, sessionID, taskID, id, text stri
 	if taskID != "" {
 		path += "?task_id=" + url.QueryEscape(taskID)
 	}
+	return c.postTyped(ctx, path, id, text, mentions, named)
+}
+
+func (c *Client) postTyped(ctx context.Context, path, id, text string, mentions, named []string) (bool, error) {
 	body := map[string]any{"id": id, "text": text}
 	if len(mentions) > 0 {
 		body["file_mentions"], body["named_files"] = mentions, named
 	}
 	return c.post(ctx, path, body)
+}
+
+// PostAndLeave is PostTyped from a terminal that does not wait: when the turn
+// ends without reading the text, the server starts one for it. An older server
+// drops it then.
+func (c *Client) PostAndLeave(ctx context.Context, sessionID, taskID, id, text string, mentions, named []string) (bool, error) {
+	return c.postTyped(ctx, "/v1/sessions/"+sessionID+"/messages?stays=true&task_id="+url.QueryEscape(taskID), id, text, mentions, named)
+}
+
+// LeaveMessages is said by a terminal that leaves: it will not send these
+// messages again.
+func (c *Client) LeaveMessages(ctx context.Context, sessionID string, ids []string) error {
+	return c.do(ctx, "POST", "/v1/sessions/"+sessionID+"/messages/leave?"+url.Values{"id": ids}.Encode(), nil, nil)
 }
 
 // PostShellOutput is PostMessage for a "!" command with its output: nobody
@@ -822,6 +848,8 @@ type ProviderModels struct {
 	// NoVision are the models known to take no images: the provider's list
 	// says so, or one refused an image since the daemon started.
 	NoVision []string `json:"no_vision,omitempty"`
+	// NoTools are the models that take no tools, as the provider's list says.
+	NoTools []string `json:"no_tools,omitempty"`
 }
 
 // ListModels returns the server's model catalog.
@@ -1081,7 +1109,18 @@ func (c *Client) MarkBranch(ctx context.Context, id, from string, mode core.Perm
 // SetPermissionMode changes a session's permission mode (auto, manual,
 // acceptEdits, plan, bypassPermissions), effective at its next tool call.
 func (c *Client) SetPermissionMode(ctx context.Context, id, mode string) error {
-	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]string{"permission_mode": mode}, nil)
+	_, err := c.ChangePermissionMode(ctx, id, mode)
+	return err
+}
+
+// ChangePermissionMode is SetPermissionMode that also says what the person
+// should know: the mode applies, but could not be stored yet.
+func (c *Client) ChangePermissionMode(ctx context.Context, id, mode string) (unsaved string, err error) {
+	var sess struct {
+		Unsaved string `json:"permission_mode_unsaved"`
+	}
+	err = c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]string{"permission_mode": mode}, &sess)
+	return sess.Unsaved, err
 }
 
 // SetSessionModel stores the model and provider a session runs on for its
@@ -1111,4 +1150,19 @@ func AsksToSwitch(err error) string {
 		return refused.Message
 	}
 	return ""
+}
+
+// Page fetches one page of a list, whose next_cursor the methods for whole
+// lists leave out.
+func (c *Client) Page(ctx context.Context, path string, filter map[string]string, out any) error {
+	return c.do(ctx, "GET", path+query(filter), nil, out)
+}
+
+// AnswerFrom is AnswerQuestions for somebody at by, such as a browser.
+func (c *Client) AnswerFrom(ctx context.Context, id, by string, answers map[string]string, comment string) error {
+	in := map[string]any{"answers": answers, "by": by}
+	if comment != "" {
+		in["comment"] = comment
+	}
+	return c.do(ctx, "POST", "/v1/approvals/"+id+"/answer", in, nil)
 }

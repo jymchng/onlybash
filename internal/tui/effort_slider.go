@@ -14,7 +14,7 @@ import (
 	"github.com/jymchng/onlybash/internal/envvar"
 )
 
-const effortSliderHint = "←/→ to adjust · s to use this session only · Enter to save · Esc to cancel"
+const effortSliderHint = "←/→ to adjust · s to use this session only · enter to save · esc to cancel"
 
 type effortSlider struct {
 	_             [0]func()
@@ -120,7 +120,7 @@ func (m *model) effortTab(width int) []string {
 	}
 	toggles := st.hit(hitTab, 0, false)
 	side, wide := toggles+"Ultracode  "+state, full
-	const toggle = "Tab to toggle"
+	const toggle = "tab to toggle"
 	beside := v.withUltracode && full+6+len(toggle)+1 <= width
 	if beside {
 		wide += 6 + len(toggle) + 1

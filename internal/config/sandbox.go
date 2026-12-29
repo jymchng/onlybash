@@ -32,6 +32,7 @@ type SandboxSettings struct {
 	// FailIfUnavailable: true stops the start where there is no sandbox,
 	// false lets commands run without one. Unset, no command runs there.
 	FailIfUnavailable *bool `json:"failIfUnavailable,omitempty"`
+	implied           bool  // nobody wrote this false ("enabled" stands for it), or the mode "off"
 	// Filesystem adds paths, absolute or starting with ~/.
 	Filesystem SandboxFilesystem `json:"filesystem,omitzero"`
 	// Credentials is Claude Code's key of that name.
@@ -57,6 +58,9 @@ type SandboxFilesystem struct {
 type SandboxCredentials struct {
 	// Preset is standard (default: sandbox.Logins are hidden) or none.
 	Preset string `json:"preset,omitempty"`
+	// Files and EnvVars are hidden besides: see sandbox_credentials.go.
+	Files   []HiddenFile `json:"files,omitempty"`
+	EnvVars []HiddenVar  `json:"envVars,omitempty"`
 }
 
 const (
@@ -127,6 +131,7 @@ func (s *SandboxSettings) check() []error {
 	if s.Credentials.Preset != "" {
 		oneOf("credentials.preset", s.Credentials.Preset, presetStandard, presetNone)
 	}
+	found = append(found, s.Credentials.check()...)
 	for key, list := range map[string][]string{"allowedDomains": s.Network.AllowedDomains, "deniedDomains": s.Network.DeniedDomains} {
 		for _, e := range list {
 			if _, _, _, ok := hostEntry(e); !ok {
@@ -175,7 +180,7 @@ func (s *SandboxSettings) under(m *SandboxSettings) *SandboxSettings {
 			*own = managed
 		}
 	}
-	out.FailIfUnavailable = requiredBy(s, m)
+	out.requiredBy(s, m)
 	stricter(&out.AllowUnsandboxed, m.AllowUnsandboxed)
 	stricter(&out.AutoAllow, m.AutoAllow)
 	if len(m.Filesystem.AllowWrite) > 0 {
@@ -183,8 +188,13 @@ func (s *SandboxSettings) under(m *SandboxSettings) *SandboxSettings {
 	}
 	out.Filesystem.DenyWrite = appendNew(append([]string{}, s.Filesystem.DenyWrite...), m.Filesystem.DenyWrite...)
 	out.Filesystem.DenyRead = appendNew(append([]string{}, s.Filesystem.DenyRead...), m.Filesystem.DenyRead...)
+	out.hides(s, m)
 	out.opens(s, m)
-	out.Network.AllowedDomains = appendNew(slices.Clone(s.Network.AllowedDomains), m.Network.AllowedDomains...)
+	out.Network.AllowedDomains = m.Network.AllowedDomains
+	if !m.Network.AllowManagedDomainsOnly {
+		out.Network.AllowedDomains = appendNew(slices.Clone(s.Network.AllowedDomains), m.Network.AllowedDomains...)
+	}
+	out.Network.closeAs(&s.Network, &m.Network)
 	out.Network.DeniedDomains = appendNew(slices.Clone(s.Network.DeniedDomains), m.Network.DeniedDomains...)
 	return &out
 }
@@ -193,7 +203,7 @@ func (s *SandboxSettings) under(m *SandboxSettings) *SandboxSettings {
 // although it is hidden. Where over hides something itself, only it opens.
 func (s *SandboxSettings) opens(a, over *SandboxSettings) {
 	s.Filesystem.AllowRead = over.Filesystem.AllowRead
-	if len(over.Filesystem.DenyRead) == 0 {
+	if len(over.HiddenPaths()) == 0 {
 		s.Filesystem.AllowRead = appendNew(slices.Clone(a.Filesystem.AllowRead), over.Filesystem.AllowRead...)
 	}
 	s.Credentials.Preset = a.Credentials.Preset
@@ -202,8 +212,13 @@ func (s *SandboxSettings) opens(a, over *SandboxSettings) {
 	}
 }
 
-// requiredBy is the stricter FailIfUnavailable of the two that are on: true,
-// then unset, then false.
+// requiredBy takes the stricter FailIfUnavailable of the two that are on: true,
+// then unset, then false. A false is implied when it is in one of them.
+func (s *SandboxSettings) requiredBy(a, b *SandboxSettings) {
+	s.FailIfUnavailable = requiredBy(a, b)
+	s.implied = a.On() && a.implied || b.On() && b.implied
+}
+
 func requiredBy(a, b *SandboxSettings) *bool {
 	if !a.On() {
 		return b.FailIfUnavailable
@@ -218,9 +233,11 @@ func requiredBy(a, b *SandboxSettings) *bool {
 }
 
 // MayBeMissing reports that commands run without the sandbox where there is
-// none.
+// none. Without one every host is open: where the settings close the hosts, only a
+// false that was written allows that. It is asked of the merged settings, as
+// the hosts may be closed in another file than the one that turns the sandbox on.
 func (s *SandboxSettings) MayBeMissing() bool {
-	return s.On() && s.FailIfUnavailable != nil && !*s.FailIfUnavailable
+	return s.On() && s.FailIfUnavailable != nil && !*s.FailIfUnavailable && !(s.implied && s.Network.Closed())
 }
 
 func modeRank(mode string) int {
@@ -249,6 +266,15 @@ func SandboxSettingIn(dirs []string, flag ...*Settings) (*SandboxSettings, error
 }
 
 func sandboxSetting(tries int, dirs []string, flag ...*Settings) (*SandboxSettings, error) {
+	out, err := mergedSandbox(tries, dirs, flag...)
+	if err != nil || !out.On() {
+		return nil, err
+	}
+	return out, nil
+}
+
+// mergedSandbox is sandboxSetting also when the sandbox is off.
+func mergedSandbox(tries int, dirs []string, flag ...*Settings) (*SandboxSettings, error) {
 	own, managed, err := sandboxLayers(tries)
 	if err != nil {
 		return nil, err
@@ -262,8 +288,10 @@ func sandboxSetting(tries int, dirs []string, flag ...*Settings) (*SandboxSettin
 		return nil, errs.Errorf("cannot tell whether commands must be sandboxed: %w", err)
 	}
 	more := []*SandboxSettings{choice.settings()}
-	if f := flagLayer(flag); f != nil {
-		more = append(more, f.Sandbox)
+	if f := flagLayer(flag); f != nil && f.Sandbox != nil {
+		s := *f.Sandbox
+		s.Network.readFrom("--settings", nil)
+		more = append(more, &s)
 	}
 	for _, f := range more {
 		if f == nil {
@@ -273,9 +301,6 @@ func sandboxSetting(tries int, dirs []string, flag ...*Settings) (*SandboxSettin
 		if out = out.tightened(f); off && managed != nil {
 			out = out.under(managed) // it had nothing to restrict before
 		}
-	}
-	if !out.On() {
-		return nil, nil
 	}
 	return out, nil
 }
@@ -303,6 +328,11 @@ func sandboxLayers(tries int) (user, managed *SandboxSettings, err error) {
 			if s.Sandbox != nil {
 				if errs := s.Sandbox.check(); len(errs) > 0 {
 					return errors.Join(errs...)
+				}
+				if path == SettingsPath() {
+					s.Sandbox.Network.readFrom(path, nil)
+				} else {
+					s.Sandbox.Network.readFrom(path, &s)
 				}
 			}
 			own = s.Sandbox

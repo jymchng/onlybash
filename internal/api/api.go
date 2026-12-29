@@ -54,8 +54,9 @@ type Server struct {
 	FlushSpending func()
 	// ProjectKey names the project of a folder as spending is kept by it.
 	ProjectKey func(dir string) string
-	// Subtask serves POST /v1/sessions/{id}/subtasks. Optional.
-	Subtask func(ctx context.Context, sessionID, task, description string) (*Subtask, error)
+	// Subtask serves POST /v1/sessions/{id}/subtasks; program says that no
+	// person sent it. Optional.
+	Subtask func(ctx context.Context, sessionID, task, description string, program bool) (*Subtask, error)
 	// ActiveTasks counts the turns that run in this process. Optional.
 	ActiveTasks      func() int
 	load             load                  // load.go
@@ -65,10 +66,14 @@ type Server struct {
 	// defaultModel picks a model for agents created without one. Optional.
 	defaultModel func(ctx context.Context, provider string) (string, error)
 	notAPerson   func(*http.Request) string // see SetPersonCheck
+	programs     programsSessions
 	// compact serves POST /v1/sessions/{id}/compact. Optional.
 	compact SessionCompactor
 	// sessionHooks runs the SessionEnd and Notification hooks.
 	modelSwitch ModelSwitchHooks
+	// StopUnstored stops a task that runs in this process although the store
+	// does not take it, and stores it later. Optional.
+	StopUnstored func(taskID string) bool
 	// Interrupted hears how a turn is stopped, before CancelTask. Optional.
 	Interrupted  func(taskID string, by InterruptedBy)
 	sessionHooks func(context.Context, string, SessionHookRequest) (*SessionHookResult, error)
@@ -121,28 +126,28 @@ type DaemonControl struct {
 	// client starts the newer binary. It reports whether it was already
 	// asked.
 	Handover func() (already bool)
-	// Draining reports a handover in progress: new tasks and runs are
-	// refused with 503 daemon_handover until the daemon exits.
+	// Draining reports that a handover ends the daemon now: new tasks and
+	// runs are refused with 503 daemon_handover, for the next one to take.
 	Draining func() bool
 }
 
 // handoverRetryMS is the retry_after_ms of a refusal while draining.
 const handoverRetryMS = 2000
 
-// Draining reports a handover in progress.
+// Draining reports that a handover ends the daemon now.
 //
 //go:noinline
 func (s *Server) Draining() bool {
 	return s.daemon != nil && s.daemon.Draining != nil && s.daemon.Draining()
 }
 
-// refuseWhileDraining answers 503 daemon_handover when a handover drains
+// refuseWhileDraining answers 503 daemon_handover when a handover ends
 // the daemon (PRD-052); the client waits and retries against the next one.
 func (s *Server) refuseWhileDraining(w http.ResponseWriter, r *http.Request) bool {
 	if !s.Draining() {
 		return false
 	}
-	body := errorBody("daemon_handover", "the daemon is switching to a newer build; retry shortly")
+	body := errorBody("daemon_handover", "the daemon is switching to another version; retry shortly")
 	body["error"].(map[string]any)["retry_after_ms"] = handoverRetryMS
 	calls.SetHeader(w.Header(), "Retry-After", "2")
 	writeJSON(w, http.StatusServiceUnavailable, body)

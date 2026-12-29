@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -14,7 +15,7 @@ func TestTheFirstTurnSaysPlanAfterDontAsk(t *testing.T) {
 	for flag, want := range map[string]bool{"true": true, "": false} {
 		s := &core.Session{ID: "ses_plan" + flag}
 		task := &core.Task{Metadata: map[string]string{runtime.DontAskPlanKey: flag}, Execution: core.ExecutionConfig{PermissionMode: core.PermPlan}}
-		w.srv.executor.adoptTurnMode(task, s)
+		w.srv.executor.adoptTurnMode(context.Background(), task, s)
 		if got := w.srv.modes.NeverAsked(s.ID); got != want {
 			t.Errorf("%q: %v", flag, got)
 		}

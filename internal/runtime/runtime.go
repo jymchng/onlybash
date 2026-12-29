@@ -133,6 +133,8 @@ type Config struct {
 	// CompactWarm makes an automatic compaction reuse the turn's request, and
 	// so its cached prefix (settings compactMethod "warm", PRD-057).
 	CompactWarm bool
+	// NoThinking is alwaysThinkingEnabled: false.
+	NoThinking bool
 	// FallbackModels are tried in order when the model is not available.
 	FallbackModels []string
 	// CompactKeepTokens keeps about this many tokens of the newest messages
@@ -176,6 +178,9 @@ type Config struct {
 	// OnlyReads is set for an agent made to only read, whatever the mode of
 	// its conversation.
 	OnlyReads bool
+	// ConversationPlans says of a subagent whether the conversation it works
+	// for is in plan mode, with a person who can be asked.
+	ConversationPlans func() bool
 	// FileChanges looks at the project's files before a command and returns
 	// what to call after it, or nil. Optional. BashEditDiff is the setting
 	// bashEditDiffEnabled: nil is only in auto mode and bypass mode.
@@ -247,6 +252,10 @@ type Config struct {
 	// background (run_in_background, or ctrl+b through the API) and offers
 	// shell_output and kill_shell. Nil: bash runs and waits.
 	Shells *Shells
+	// Unread, when set, takes a message that the turn did not read and that no
+	// client sends again: it gets a turn of its own. Nil: it stays in the
+	// conversation, unanswered.
+	Unread func(*UserMessage)
 	// ProviderSearch has web_search ask the model provider, where its API can
 	// search (setting webSearch).
 	ProviderSearch bool
@@ -332,8 +341,9 @@ type Config struct {
 	// disableAutoMode: such a mode runs as manual instead.
 	NoBypass, NoAuto bool
 	// BlockReads and BlockWrites are permissions.block…OutsideWorkingDirectories
-	// (outside.go), ManagedRulesOnly allowManagedPermissionRulesOnly.
-	BlockReads, BlockWrites, ManagedRulesOnly bool
+	// (outside.go), ManagedRulesOnly allowManagedPermissionRulesOnly,
+	// HooksLocked strictPluginOnlyCustomization for hooks.
+	BlockReads, BlockWrites, ManagedRulesOnly, HooksLocked bool
 	// EffortCap is the highest effort a model may run at (maxEffortLevel), ""
 	// for no limit; may be nil.
 	EffortCap func(model string) string

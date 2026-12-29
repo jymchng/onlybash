@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
-	"text/tabwriter"
 	"time"
 
 	"github.com/charmbracelet/x/term"
@@ -25,6 +24,8 @@ func init() { subcommands["auth"] = runAuth }
 
 const authUsage = `Usage:
   onlybash auth                          Show credentials for every provider
+  onlybash auth status [--text]          The same as JSON; the exit code is 1 when the
+                                         provider in use has no credential
   onlybash auth login codex              Sign in with your ChatGPT account (OAuth): opens a
                                          browser, or prints a device code on a headless machine
       --device-auth                      always use the device code
@@ -42,16 +43,15 @@ environment (e.g. OPENAI_API_KEY) or in settings.json takes precedence.`
 // runAuth is the controller for `onlybash auth`; the logic lives in
 // internal/auth (credential store and ChatGPT OAuth).
 func runAuth(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 || args[0] == "status" || args[0] == "list" {
-		if len(args) > 1 && !wantsHelp(args) {
-			return usageError(stderr, "auth %s takes no name or option\n\n%s", args[0], authUsage)
-		}
-		return authStatus(stdout, stderr)
+	if len(args) == 0 {
+		return authTable(stdout, stderr)
 	}
 	switch args[0] {
 	case "help", "-h", "--help":
 		fmt.Fprintln(stdout, authUsage)
 		return exitOK
+	case "status", "list":
+		return authStatus(args[0], args[1:], stdout, stderr)
 	case "login":
 		return authLogin(args[1:], stdout, stderr)
 	case "logout":
@@ -96,6 +96,15 @@ func canonicalProvider(name string) string {
 }
 
 func authLogin(args []string, stdout, stderr io.Writer) int {
+	name, code := providerLogin(args, stdout, stderr)
+	if code == exitOK {
+		loginNext(name, stdout)
+	}
+	return code
+}
+
+// providerLogin does what authLogin's arguments say and returns the provider.
+func providerLogin(args []string, stdout, stderr io.Writer) (provider string, code int) {
 	fs := flag.NewFlagSet("onlybash auth login", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	device := fs.Bool("device-auth", false, "ChatGPT: sign in with a device code (no browser)")
@@ -106,7 +115,7 @@ func authLogin(args []string, stdout, stderr io.Writer) int {
 	var names []string
 	for {
 		if err := fs.Parse(args); err != nil {
-			return flagExit(err)
+			return "", flagExit(err)
 		}
 		if args = fs.Args(); len(args) == 0 {
 			break
@@ -115,10 +124,10 @@ func authLogin(args []string, stdout, stderr io.Writer) int {
 	}
 	switch len(names) {
 	case 0:
-		return usageError(stderr, "the provider's name is missing. %s", how)
+		return "", usageError(stderr, "the provider's name is missing. %s", how)
 	case 1:
 	default:
-		return usageError(stderr, "auth login takes one name, the provider's. %s", how)
+		return "", usageError(stderr, "auth login takes one name, the provider's. %s", how)
 	}
 	name := canonicalProvider(names[0])
 	cfg := loadedConfig()
@@ -128,7 +137,7 @@ func authLogin(args []string, stdout, stderr io.Writer) int {
 			if s := suggest(name, cfg.ProviderNames()); s != "" {
 				hint = fmt.Sprintf(" · Did you mean: onlybash auth login %s", s)
 			}
-			return fail(stderr, errors.New("the provider's name is missing or not known. "+how+". To see the providers: onlybash config providers"+hint))
+			return "", fail(stderr, errors.New("the provider's name is missing or not known. "+how+". To see the providers: onlybash config providers"+hint))
 		}
 	}
 	store := auth.NewStore(config.Home())
@@ -138,10 +147,10 @@ func authLogin(args []string, stdout, stderr io.Writer) int {
 		defer cancel()
 		cred, err := chatgptLogin(ctx, *device, stdout)
 		if err != nil {
-			return fail(stderr, err)
+			return "", fail(stderr, err)
 		}
 		if err := store.Put(auth.ChatGPTProvider, cred); err != nil {
-			return fail(stderr, err)
+			return "", fail(stderr, err)
 		}
 		who := cred.Email
 		if who == "" {
@@ -152,8 +161,7 @@ func authLogin(args []string, stdout, stderr io.Writer) int {
 			plan = " (" + cred.Plan + " plan)"
 		}
 		fmt.Fprintf(stdout, "✓ Signed in as %s%s.\n", who, plan)
-		loginNext(name, stdout)
-		return exitOK
+		return name, exitOK
 	}
 
 	secret := strings.TrimSpace(*key)
@@ -161,18 +169,17 @@ func authLogin(args []string, stdout, stderr io.Writer) int {
 		var err error
 		secret, err = readSecret(fmt.Sprintf("API key for %s: ", name), stdout)
 		if err != nil {
-			return fail(stderr, err)
+			return "", fail(stderr, err)
 		}
 	}
 	if secret == "" {
-		return usageError(stderr, "no key given. Run it again and paste the key: onlybash auth login %s", name)
+		return "", usageError(stderr, "no key given. Run it again and paste the key: onlybash auth login %s", name)
 	}
 	if err := store.Put(name, auth.Credential{Type: "api_key", Key: secret}); err != nil {
-		return fail(stderr, err)
+		return "", fail(stderr, err)
 	}
 	fmt.Fprintf(stdout, "✓ Stored key %s for %s in %s\n", auth.Mask(secret), name, store.Path())
-	loginNext(name, stdout)
-	return exitOK
+	return name, exitOK
 }
 
 // loginNext says how to use the provider just signed in to: with nothing
@@ -287,73 +294,4 @@ func readHidden(r io.Reader) (string, error) {
 			line = append(line, c)
 		}
 	}
-}
-
-func authStatus(stdout, stderr io.Writer) int {
-	store := auth.NewStore(config.Home())
-	creds, names, err := store.List()
-	if err != nil {
-		return fail(stderr, err)
-	}
-	active := ""
-	if cfg := loadedConfig(); cfg != nil {
-		active = cfg.Provider
-	}
-	tw := tabwriter.NewWriter(stdout, 0, 2, 2, ' ', 0)
-	fmt.Fprintln(tw, "\tPROVIDER\tCREDENTIAL\tSOURCE")
-	seen := map[string]bool{}
-	mark := func(n string) string {
-		if n == active {
-			return "*"
-		}
-		return " "
-	}
-	for _, n := range names {
-		c := creds[n]
-		seen[n] = true
-		switch c.Type {
-		case "oauth":
-			desc := "ChatGPT session"
-			if c.Email != "" {
-				desc += " · " + c.Email
-			}
-			if c.Plan != "" {
-				desc += " · " + c.Plan
-			}
-			if time.Now().After(c.ExpiresAt) {
-				desc += " · token expired (refreshes on use)"
-			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", mark(n), n, desc, store.Path())
-		default:
-			fmt.Fprintf(tw, "%s\t%s\tkey %s\t%s\n", mark(n), n, auth.Mask(c.Key), store.Path())
-		}
-	}
-	if cfg := loadedConfig(); cfg != nil {
-		for _, name := range cfg.ProviderNames() {
-			if seen[name] {
-				continue
-			}
-			_, ps, _ := cfg.LookupProvider(name)
-			for _, k := range ps.APIKeyEnv {
-				if v := os.Getenv(k); v != "" {
-					fmt.Fprintf(tw, "%s\t%s\tkey %s\t$%s\n", mark(name), name, auth.Mask(v), k)
-					seen[name] = true
-					break
-				}
-			}
-			if !seen[name] && ps.APIKey != "" {
-				fmt.Fprintf(tw, "%s\t%s\tkey %s\tsettings.json\n", mark(name), name, auth.Mask(ps.APIKey))
-				seen[name] = true
-			}
-			if !seen[name] && ps.APIKeyHelper != "" {
-				fmt.Fprintf(tw, "%s\t%s\tapiKeyHelper\tsettings.json\n", mark(name), name)
-				seen[name] = true
-			}
-		}
-	}
-	_ = tw.Flush()
-	if len(seen) == 0 {
-		fmt.Fprintln(stdout, "\nNo credentials yet. Try: onlybash auth login codex   or   onlybash auth login anthropic")
-	}
-	return exitOK
 }

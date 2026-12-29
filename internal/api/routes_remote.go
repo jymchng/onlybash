@@ -6,6 +6,9 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/jymchng/onlybash/internal/calls"
+	"github.com/jymchng/onlybash/internal/core"
 )
 
 // APIVersion is the integer GET /v1/runtime/info reports, so another
@@ -18,6 +21,11 @@ var Capabilities = []string{"sessions", "spawn", "events.stream", "messages", "n
 // CapabilitySettings says the server reads --settings from a task (metadata
 // "settings"); an older one would run without it.
 const CapabilitySettings = "settings"
+
+// CapabilityHandover says that a daemon asked to make way takes prompts until it
+// goes. One up to v0.8.207 refuses them for as long as a turn runs, also one
+// that waits for an answer: such a daemon is not asked while it works.
+const CapabilityHandover = "handover.open"
 
 // CapabilityAgents says the same of --agents (metadata "agents").
 const CapabilityAgents = "agents"
@@ -68,6 +76,9 @@ func (s *Server) mountRemoteRoutes(r chi.Router) {
 		if s.remote == nil {
 			respondError(w, r, errNotFound("remote host"))
 			return
+		}
+		if s.fromProgram(r) { // that computer cannot see who sent it
+			calls.SetHeader(r.Header, core.ProgramHeader, "1")
 		}
 		s.remote.Proxy(w, r, chi.URLParam(r, "host"), "/"+chi.URLParam(r, "*"))
 	})

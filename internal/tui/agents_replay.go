@@ -18,6 +18,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // Inputs of the turns the TUI starts on its own with a server that does not
@@ -257,7 +258,7 @@ func (m *model) backgroundAgentShell() (tea.Cmd, bool) {
 		return nil, false
 	}
 	r.m.fgShell = ""
-	m.toast, m.toastUntil = "command moved to the background", time.Now().Add(3*time.Second)
+	m.toast, m.toastUntil = i18n.T("command moved to the background"), time.Now().Add(3*time.Second)
 	c, task := m.opts.Client, r.m.taskID
 	if c == nil || task == "" {
 		return nil, true

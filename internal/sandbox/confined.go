@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/errs"
 )
@@ -99,20 +100,33 @@ func (c *Confined) Confinement() Confinement { return c.box.want }
 // has been seen to work. readOnly narrows it to reading, without network.
 func (b *box) plan(ctx context.Context, readOnly bool) (*Plan, error) {
 	if !supported {
-		return nil, errs.Errorf("sandbox: not supported on %s/%s (only linux/amd64 and linux/arm64); set sandbox.mode to \"off\" or use the docker executor: %w", runtime.GOOS, runtime.GOARCH, ErrUnavailable)
+		return nil, errs.Errorf("sandbox: %w. %s (%w)", missing{errs.Errorf("not supported on %s/%s, only on linux/amd64 and linux/arm64", runtime.GOOS, runtime.GOARCH)}, adviceHere(nil), ErrMissing)
 	}
 	want := b.want
 	if readOnly {
 		want = want.readOnly()
 	}
-	p, err := want.Plan()
-	if err != nil {
-		return nil, err
+	// The test can fail for a moment: the computer is busy, or a file that
+	// the plan names is replaced. Then it is planned and tried again.
+	from := time.Now()
+	for wait := 100 * time.Millisecond; ; wait *= 2 {
+		p, err := want.Plan()
+		if err != nil {
+			return nil, err
+		}
+		err = b.prober.Check(ctx, p)
+		if err == nil {
+			return p, nil
+		}
+		if !errors.Is(err, ErrUnavailable) || errors.Is(err, ErrMissing) || wait > time.Second || time.Since(from) > 10*time.Second {
+			return nil, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(wait):
+		}
 	}
-	if err := b.prober.Check(ctx, p); err != nil {
-		return nil, err
-	}
-	return p, nil
 }
 
 // forFiles is c for the file tools, which ask by the permission rules and not
@@ -205,9 +219,11 @@ func (c *Confined) WriteFile(ctx context.Context, relPath string, data []byte) e
 type Prober struct {
 	helper []string
 	probe  func(ctx context.Context, helper []string, p *Plan) error
+	least  func(ctx context.Context, helper []string, p *Plan) error
 
-	mu sync.Mutex
-	ok map[string]bool
+	mu     sync.Mutex
+	ok     map[string]bool
+	worked map[string]bool // by kind: it is not missing here
 }
 
 // maxProbed bounds the remembered plans; past it they are tried again.
@@ -218,7 +234,7 @@ const maxProbed = 1024
 // it does: the program must call RunHelper when HelperArg is its first
 // argument, before anything else. Without a helper every check fails.
 func NewProber(helper []string) *Prober {
-	return &Prober{helper: helper, probe: probePlan, ok: map[string]bool{}}
+	return &Prober{helper: helper, probe: probePlan, least: tryLeast, ok: map[string]bool{}, worked: map[string]bool{}}
 }
 
 // HelperCommand starts the running program as the helper.
@@ -227,11 +243,11 @@ func HelperCommand() []string { return []string{"/proc/self/exe", HelperArg} }
 // Check returns nil once the plan is known to be enforced here.
 func (p *Prober) Check(ctx context.Context, plan *Plan) error {
 	if len(p.helper) == 0 {
-		return errs.Errorf("sandbox: no helper is configured: %w", ErrUnavailable)
+		return errs.Errorf("sandbox: no helper is configured: %w", ErrMissing)
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	k := plan.key()
+	k, kind := plan.key(), plan.kind()
 	if p.ok[k] {
 		return nil
 	}
@@ -239,14 +255,32 @@ func (p *Prober) Check(ctx context.Context, plan *Plan) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		// Whether there is none here says the smallest one, and only as
+		// long as none has worked.
+		m := missing{}
+		if !p.worked[kind] {
+			least := p.least(ctx, p.helper, plan)
+			if errors.As(least, &m) {
+				return unavailable(plan, m)
+			}
+			p.worked[kind] = least == nil
+		}
+		if errors.As(err, &m) {
+			err = m.error
+		}
 		return unavailable(plan, err)
 	}
 	if len(p.ok) >= maxProbed {
 		p.ok = map[string]bool{}
 	}
-	p.ok[k] = true
+	p.ok[k], p.worked[kind] = true, true
 	return nil
 }
+
+// missing marks a cause that says that this computer has no sandbox.
+type missing struct{ error }
+
+func (m missing) Unwrap() error { return m.error }
 
 // unavailable explains a sandbox that does not work and what can be done.
 func unavailable(p *Plan, cause error) error {
@@ -255,7 +289,19 @@ func unavailable(p *Plan, cause error) error {
 	}
 	choices := `use the docker executor, or set sandbox.mode to "off"`
 	if p.Backend != BackendLandlock {
-		choices = `allow them, set sandbox.backend to "landlock" (network off only; .git and .onlybash are then not protected and no file is hidden), ` + choices
+		choices = `set sandbox.backend to "landlock" (network off only; .git and .onlybash are then not protected and no file is hidden), ` + choices
 	}
-	return errs.Errorf("the command sandbox does not work here, so nothing was run: %w. Choices: %s (%w)", cause, choices, ErrUnavailable)
+	if m := (missing{}); errors.As(cause, &m) {
+		return errs.Errorf("the command sandbox does not work here, so nothing was run: %w. %s. Other choices: %s (%w)", cause, adviceHere(m.error), choices, ErrMissing)
+	}
+	return errs.Errorf("the command sandbox could not be started for sure, so nothing was run: %w. Try again; if it stays so: %s (%w)", cause, choices, ErrUnavailable)
+}
+
+// kind is what the system must have for the plan. The network asks for a newer
+// Landlock.
+func (p *Plan) kind() string {
+	if p.Network {
+		return p.Backend + " network"
+	}
+	return p.Backend
 }

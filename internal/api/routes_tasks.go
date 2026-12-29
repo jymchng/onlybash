@@ -36,6 +36,8 @@ type taskRef struct {
 	TaskID    string         `json:"task_id"`
 	State     core.TaskState `json:"state"`
 	SessionID string         `json:"session_id,omitempty"`
+	// FromProgram says that the prompt does not count as the person's.
+	FromProgram bool `json:"from_program,omitempty"`
 }
 
 func (s *Server) mountTaskRoutes(r chi.Router) {
@@ -55,20 +57,38 @@ func (s *Server) mountTaskRoutes(r chi.Router) {
 // terminal or script, "" when it did.
 func (s *Server) SetPersonCheck(fn func(*http.Request) string) { s.notAPerson = fn }
 
+// whyNoPerson says why a request did not come from a person's terminal or
+// script, "" when it did.
+func (s *Server) whyNoPerson(r *http.Request) string {
+	if r.Header.Get(core.ProgramHeader) != "" {
+		return FromCommand
+	}
+	if s.notAPerson == nil {
+		return ""
+	}
+	return s.notAPerson(r)
+}
+
+// fromProgram reports a request of a program that a command, a hook or an MCP
+// server started. Its words are not the person's.
+func (s *Server) fromProgram(r *http.Request) bool { return ofProgram(s.whyNoPerson(r)) }
+
+func ofProgram(why string) bool { return why == FromCommand || why == FromHidden }
+
 // personal refuses the keys of --settings that only a person can give, when
 // the request comes from somewhere else. Everything else that starts a run
 // (a schedule, a tool of the agent, another computer) has no way to send
 // settings: it gets those of the conversation it belongs to, or none. It
 // refuses /ship and /steward too, when a command of an agent sends them.
 func (s *Server) personal(r *http.Request, prompt string, meta map[string]string) error {
-	if skills.Ships(prompt) && s.notAPerson != nil && s.notAPerson(r) == FromCommand {
-		return errUnprocessable("Nothing started. /ship and /steward start only from a line that a person types, and " + FromCommand)
+	if skills.Ships(prompt) && s.fromProgram(r) {
+		return errUnprocessable("Nothing started. /ship and /steward start only from a line that a person types, and " + s.whyNoPerson(r))
 	}
 	keys := config.PersonalKeys(meta["settings"])
-	if len(keys) == 0 || s.notAPerson == nil {
+	if len(keys) == 0 {
 		return nil
 	}
-	if why := s.notAPerson(r); why != "" {
+	if why := s.whyNoPerson(r); why != "" {
 		return errUnprocessable("--settings: " + strings.Join(keys, " and ") + " count only when you start OnlyBash yourself, and " + why)
 	}
 	return nil
@@ -135,6 +155,24 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		Metadata:       in.Metadata,
 		CreatedAt:      now,
 		Version:        1,
+	}
+	delete(task.Metadata, core.MetaFromProgram)
+	if s.fromProgram(r) {
+		if task.Metadata == nil {
+			task.Metadata = map[string]string{}
+		}
+		task.Metadata[core.MetaFromProgram] = "true"
+		// In the person's conversation it runs in no looser mode than they gave it.
+		if in.SessionID != "" {
+			is, err := s.persons(r.Context(), in.SessionID)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			if is && s.loosens(r.Context(), in.SessionID, task.Execution.PermissionMode) {
+				task.Execution.PermissionMode = s.sessionPermissionMode(r.Context(), in.SessionID)
+			}
+		}
 	}
 	// Continuing a session preserves the conversation transcript; validate it
 	// exists and belongs to this agent so a bad id fails fast.
@@ -216,7 +254,7 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	writeJSON(w, http.StatusAccepted, taskRef{TaskID: task.ID, State: task.State, SessionID: task.SessionID})
+	writeJSON(w, http.StatusAccepted, taskRef{TaskID: task.ID, State: task.State, SessionID: task.SessionID, FromProgram: task.Metadata[core.MetaFromProgram] != ""})
 }
 
 // WaitForStarts returns when no submitted task is about to start any more. The
@@ -422,14 +460,40 @@ func (s *Server) getTaskResult(w http.ResponseWriter, r *http.Request) {
 // under it. A turn changes its state a few times, seconds apart.
 const cancelTries = 10
 
+// cancelWait is how long it waits for the store before it stops the turn all
+// the same.
+const cancelWait = 2 * time.Second
+
+// notCancelled answers when the store did not mark a task as cancelled. A store
+// that is slow or refuses does not keep a turn of this process from being
+// stopped (card #500).
+func (s *Server) notCancelled(w http.ResponseWriter, r *http.Request, id string, err error) {
+	if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrConflict) || s.StopUnstored == nil {
+		respondError(w, r, err)
+		return
+	}
+	if by, ok := interruptedBy(r); ok && s.Interrupted != nil {
+		s.Interrupted(id, by)
+	}
+	if !s.StopUnstored(id) {
+		respondError(w, r, err)
+		return
+	}
+	slog.Warn("a turn is stopped, and the store does not take it yet", "task_id", id, "err", err)
+	writeJSON(w, http.StatusOK, map[string]any{"task_id": id, "state": core.TaskCancelled,
+		"unsaved": "The turn is stopped, but that could not be stored: " + err.Error() + ". OnlyBash goes on trying."})
+}
+
 func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r, "task_id")
+	ctx, done := context.WithTimeout(r.Context(), cancelWait)
+	defer done()
 	var task *core.Task
 	var now time.Time
 	for try := 1; ; try++ {
 		var err error
-		if task, err = s.deps.Store.GetTask(r.Context(), id); err != nil {
-			respondError(w, r, err)
+		if task, err = s.deps.Store.GetTask(ctx, id); err != nil {
+			s.notCancelled(w, r, id, err)
 			return
 		}
 		next, err := task.State.TransitionTo(core.TaskCancelled)
@@ -442,14 +506,14 @@ func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 		task.Version++
 		now = core.Now()
 		task.FinishedAt = &now
-		err = s.deps.Store.CompareAndSwapTask(r.Context(), task, prevState, prevVersion)
+		err = s.deps.Store.CompareAndSwapTask(ctx, task, prevState, prevVersion)
 		if err == nil {
 			break
 		}
 		// The task moved on meanwhile, usually because its run just began: it
 		// is to be stopped all the same. One that ended is refused above.
 		if !errors.Is(err, store.ErrConflict) || try == cancelTries {
-			respondError(w, r, err)
+			s.notCancelled(w, r, id, err)
 			return
 		}
 	}

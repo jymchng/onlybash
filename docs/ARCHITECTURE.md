@@ -56,6 +56,7 @@ durability. The model owns strategy. No layer prescribes a workflow.
 | `internal/remote`, `internal/ctlsock` | Sessions on other machines; the control socket of each session. |
 | `internal/client` | Typed HTTP client that the CLI and the TUI use. |
 | `internal/tui` | Interactive terminal client styled after Claude Code. |
+| `internal/webui` | The page of the browser UI: plain files, embedded, served with a strict Content-Security-Policy ([web.md](web.md)). |
 | `cmd/onlybash` | Single binary: the terminal client, the server and every subcommand ([reference.md](reference.md)). |
 
 ## Key invariants
@@ -184,7 +185,7 @@ server.Executor.Run ──▶ goroutine
    ├─ transition RUNNING
    ├─ materialise workspace (<data>/sessions/<ses>/{workspace,memory,artifact}; images/ holds what view_image showed and what was pasted)
    ├─ choose executor (local | docker | none)
-   ├─ snapshot the project's files (top-level turns; again after Run returns)
+   ├─ snapshot the project's files (top-level turns; again once the turn was reported as over)
    └─ runtime.Engine.Run
          ├─ model turn ──▶ tool calls ──▶ sandbox.Executor
          ├─ meter.Add(...)  (tokens, cost, wall time)

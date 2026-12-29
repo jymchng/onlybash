@@ -230,7 +230,7 @@ func hostProvider(cat *client.ModelCatalog, ssh string) (name, notReady string) 
 	return name, "  ! no provider is ready there, so sessions started there fail. Set one up " + where + ":\n" +
 		"    ChatGPT:      onlybash auth login codex\n" +
 		"    an API key:   onlybash auth login anthropic   (all names: onlybash config providers)\n" +
-		"    a gateway:    onlybash config add-provider NAME --api openai|anthropic --base-url URL --use\n" +
+		"    a gateway:    onlybash config add-provider NAME --api openai|responses|anthropic --base-url URL --use\n" +
 		"    Then check it there: onlybash config check\n"
 }
 

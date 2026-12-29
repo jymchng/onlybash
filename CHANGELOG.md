@@ -11,6 +11,104 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.208] - 2026-12-29
+
+### Security
+
+- **A program of the agent that hides from the daemon does not pass for you any more.** Since v0.8.206 it could not approve or loosen anything openly, but one built to hide still could, on Linux. A sender on this computer that cannot be made out is now refused while anything the agent started runs. Over a hand-made SSH tunnel, forward the socket `~/.onlybash/daemon/api.sock` in place of the port; hosts added with `onlybash remote add` do it by themselves once both sides have this version. (card #497)
+- What a host, a schedule or a message brings in is shown first and approved once, never "for later". (card #497)
+- A message from the agent cannot reach a session with a looser permission mode without your approval, and subagents already at work follow a switch to plan mode. (card #497)
+- A conversation in `dontAsk` mode keeps it when it is continued with `-p --resume`; it went on in auto mode before. (card #501)
+- A stricter permission mode, a stop and new deny rules hold when the database cannot save them. (card #500)
+- In a conversation on another computer, `!` no longer runs a command on this one, and `/memory` no longer opens this computer's files. A redirect from a host is not followed. (card #498)
+- Browser UI: "Sign out" said that it had worked when it had not. It now says so and offers to try again. (card #494)
+- Subagents of a conversation in plan mode follow its rules: they may run tests and builds that the judge allows, and change nothing. (card #491)
+
+### Added
+
+- **The interface in German** (`"interfaceLanguage": "de"`, or `auto`): the prompt, notices, commands, shortcuts, settings, status and permissions. The rest follows; English stays the default. (card #496)
+- **OpenAI and xAI use the Responses API.** Newer OpenAI models take no tools by way of Chat Completions, so turns with them failed. Gateways stay on Chat Completions; `"api": "responses"` and `"api": "openai"` choose. (card #502)
+- Models that take no tools are marked in `/model` and reported by `onlybash doctor`, where the provider's list says so. (card #502)
+- `onlybash doctor`, `/sandbox` and the start say what to set where there is no sandbox. The guide says where it works, with an AppArmor profile for Ubuntu 24.04, which needs one. `--settings` may close the hosts of a sandbox that is on. (card #503)
+
+### Changed
+
+- **An update holds up nothing any more.** A question that nobody answered blocked every other conversation and schedule for up to 30 minutes after an update. Background shells may finish under the old daemon; `ONLYBASH_HANDOVER_MAX_WAIT` sets for how long. (card #501)
+- The prompt is free as soon as the answer is whole, and the project's files are not listed again after every Enter. (card #499)
+- Auto mode knows whether `npx`, `uvx` and the like run the project's own program or fetch one, and allows the first. (card #504)
+
+### Fixed
+
+- **Every built-in provider was checked against its documentation.** Repaired: Mistral's thinking and call ids, reasoning sent back to OpenRouter, Moonshot, Together, Fireworks and Cerebras, the output limit for Mistral, DeepSeek, Together and LM Studio, errors inside an answer, reset times, and Command Code's Claude models. xAI, Together, OpenCode and DeepSeek have their new addresses. See docs/providers.md. (card #502)
+- `onlybash update` can run again while older programs still run on Windows, a slow download only ends after 60 seconds of silence, and install.sh keeps links. (card #501)
+- A conversation on another computer survives an update there, and going back to an older version keeps settings and fields it does not know. (card #501)
+- Browser UI: the page could stay blank when a file was slow; a message could be carried out twice when `onlybash web` was stopped; on Windows a browser could be signed out by itself. (card #494)
+
+## [0.8.207] - 2026-12-29
+
+### Security
+- Unpacking, copying or downloading files over your home folder or OnlyBash's own asks when it could replace what you approved. (card #497)
+- **The sandbox no longer lets commands run open when it fails for a moment.** With `sandbox.enabled` and without `failIfUnavailable: true`, one failed test at the start of a turn was enough for that, and only the daemon's log said so. Now it is tried again and then refuses the commands. They run without a sandbox only on a computer that has none, and the conversation, `doctor` and `/sandbox` say so. (card #503)
+- **A session that the agent starts (`spawn_session`) is never in a looser mode than the conversation that starts it.** The agent could name any mode, and nobody was asked. Now manual mode asks, auto mode's judge looks at it, plan mode plans; `allow`, `ask` and `deny` rules for `spawn_session` hold, and restrictions by flags go along. (card #497)
+
+### Added
+- **Amazon Bedrock, Google Cloud (Vertex AI) and Microsoft Foundry** for Anthropic's models, with the sign-ins that you have there: AWS profiles, roles, SSO or a Bedrock key; gcloud's sign-in, a service account or workload identity; `az login` or a key. `/model` lists what the cloud reports; `awsAuthRefresh` and `gcpAuthRefresh` sign in again. `azure` takes your resource's address, on the v1 API or a dated `api-version`. **None was tried with a real account yet.** (#46, card #492)
+- `/theme` makes and changes themes with a live preview. (card #491)
+- `/restart` (also `/update`) starts OnlyBash again on the same conversation, with a newly installed version if there is one; `/notifications` lists what waits for you and the last short notices. (card #495)
+- Shift+Enter breaks the line in terminals that can report it, Alt+Enter and `\` before Enter everywhere. `/terminal-setup` adds the key to VS Code, Cursor, Windsurf, Zed or Alacritty. (card #495)
+- `spellcheck` underlines words of the prompt that aspell, hunspell or ispell does not know. (card #495)
+- `onlybash update` follows `autoUpdatesChannel` (`latest`, or `stable`: at least a week old) and never goes below `minimumVersion` or `requiredMinimumVersion`. (card #495)
+- `sandbox.credentials.files` and `envVars` hide files and variables from commands in the sandbox. `strictPluginOnlyCustomization` lets administrators allow skills, agents, hooks and MCP servers from plugins only. (card #495)
+- `alwaysThinkingEnabled: false` or `MAX_THINKING_TOKENS=0` turns thinking off where the model can do without it; `MAX_STRUCTURED_OUTPUT_RETRIES` and `enableWorkflows`. (card #495)
+- `--plugin-dir` takes `.zip` archives or a folder with several plugins, and the status line gets `agent.name`. (card #491)
+- `onlybash doctor` shows what takes how much room on the disk. (card #493)
+
+### Changed
+- `onlybash auth status` prints JSON and exits with 1 when the provider in use cannot be used, as Claude Code's does; `--text` prints the table as before. (card #491)
+- stream-json has more lines: the tasks and tool calls of subagents, with `parent_tool_use_id`. (card #491)
+
+### Fixed
+- **A damaged list of conversations no longer stops OnlyBash or empties the list.** The next start rebuilds it from what can be read, a last good copy and the conversations' folders, keeps the damaged file, and says once what came back. Schedules and workflow runs come back paused, and no conversation in bypass mode. Not for lists in PostgreSQL. (card #493)
+- **Gemini: tool calls keep the signature that Gemini 3 and later require**, and calls made at once are no longer joined into one. Not tried with a real key. (card #492)
+- **Nothing in `~/.onlybash` grows without end:** the daemon's log stays below about 10 MB plus one older part, and what killed processes left behind is removed. Conversations stay. (card #493)
+- A conversation whose deletion was cut short by a crash is deleted completely at the next start. (card #493)
+- The run times and the order of background commands and workflows are right when the computer's clock is set in between. (card #493)
+- Enter runs the marked command of the `/` menu; `/init` names `/import`; `/stop` works in the agents hub. (card #491)
+- On Linux, a terminal with a lower `ulimit -Hq` than the daemon is told that OnlyBash takes it for a program, and how to end that; since v0.8.206. (card #497)
+- A prompt starts faster again: the check of who is calling, new in v0.8.206, cost 100 ms and more on a busy computer. It is made once for each connection, and cheaper. (card #497)
+
+## [0.8.206] - 2026-12-29
+
+### Security
+- **What a program sends that the agent, a hook or an MCP server started is no longer your word.** It could say in your conversation what auto mode's judge then read as typed by you. The judge now gets it apart from your words, as text that authorizes nothing. (card #497)
+- **Such a program decides nothing in your conversations.** It could answer a permission question, choose a looser mode or change a goal when it ran outside the sandbox. All this is refused now, as are new schedules and "don't ask again". Scripts that start OnlyBash go on working, in conversations of their own with any mode, in yours with your mode or a stricter one. (card #497)
+- On Linux and Windows the daemon finds out by itself who is calling. On macOS this rests on a variable that such a program can remove. SECURITY.md names the limits; the sandbox closes them. (card #497)
+
+## [0.8.205] - 2026-12-28
+
+### Security
+- **Changes to what you approved always ask you**, except in bypass mode: hooks, MCP servers, trusted folders and the browsers that are signed in. Allow rules, hooks, skills, `acceptEdits`, auto mode and earlier answers no longer let them through; before, a broad allow rule such as `Bash` did. (card #484)
+- `onlybash hooks approve`, `onlybash trust` and the other commands that only you may give now also refuse in hooks and MCP servers. (card #485)
+- SECURITY.md says what counts as your yes and what does not, with the limits that remain. (card #485)
+
+### Added
+- **OnlyBash in the browser: `onlybash web`** (issue #50). Off until you start it; each device signs in once with a one-time address, and any address but this machine's needs TLS. Read conversations live, send, stop and answer questions, also on a phone; it goes on after a lost connection. `onlybash web link` and `web devices`, the setting `disableWebUI`, a line in `onlybash doctor`. (card #484)
+- **Only listed hosts:** `sandbox.network.strictAllowlist` and, in managed settings, `allowManagedDomainsOnly` close every host that is not listed, without a question. Without a sandbox no command runs then, unless `failIfUnavailable: false` is written. (card #488)
+- The first start with no model provider asks how to sign in and goes on into the conversation; esc leaves. (card #486)
+- API: `scope` for control keys; `?stays=true` and `&from=` on `POST /v1/sessions/{id}/messages`, and `POST /v1/sessions/{id}/messages/leave`. (cards #484, #486)
+
+### Fixed
+- **A message that arrives while a permission question is open is no longer lost after a "no"**: it starts the next turn. The same holds for another agent's message, for `/background PROMPT` and for what was typed in a terminal that has left. (card #486)
+- Two clients that answer the same question at once: the first counts, the second is told so. (card #484)
+- A "no" asks once what to do instead, and counts as declined, not failed. (card #486)
+- A damaged PNG is refused with the reason, and a picture that the provider cannot process is taken out so that the turn goes on. (card #490)
+- `--no-session-persistence` and deleting a conversation clear its text from the state file at once. (card #490)
+- A workflow run can be paused or resumed while it is still starting or being taken over. (card #490)
+- `/list-agents` (`/peers`) shows what was asked last for conversations without a name. (card #490)
+- A code block whose first line holds `|` is no longer drawn as a table, and a streamed answer no longer jumps down a line when it is whole. (cards #480, #486)
+- The prompt keeps its cursor with `NO_COLOR`, `?` leaves it in view in a low window, and compaction keeps its name on the working line. (card #486)
+- Clients that watch a task no longer ask PostgreSQL for each event. (card #481)
+
 ## [0.8.204] - 2026-12-28
 
 ### Added

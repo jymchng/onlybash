@@ -199,9 +199,10 @@ func (e *EngineImpl) skillCommand(ctx context.Context, cfg *Config, ws *Workspac
 		theirs.Allow = sk.Rules(cfg.skillVars()...)
 	}
 	// What the person approved is theirs to change, not a skill's.
-	ruled := allows(cfg.Rules) || allows(theirs) && skillMayAllow(cfg.Workspace, cmd)
+	own := cfg.changesApprovals(permExec, cmd)
+	ruled := !own && allows(cfg.Rules) || allows(theirs) && skillMayAllow(cfg.Workspace, cmd)
 	if ruled && mode == core.PermAuto && cfg.Judge != nil && needsJudge(cfg, permExec, cmd) && !allows(cfg.autoRules()) &&
-		(cfg.Judge.Rules.ClassifyAllShell || !allows(&PermissionRules{Allow: slices.DeleteFunc(slices.Clone(theirs.Allow), broadRule)}) || touchesApprovals(cmd)) {
+		(cfg.Judge.Rules.ClassifyAllShell || !allows(&PermissionRules{Allow: slices.DeleteFunc(slices.Clone(theirs.Allow), broadRule)}) || touchesApprovals(cmd, cfg.Workspace)) {
 		if _, done := judged[cmd]; !done {
 			v, err := e.askJudge(ctx, cfg, "bash", cmd)
 			judged[cmd] = err == nil && v.allow
@@ -212,9 +213,9 @@ func (e *EngineImpl) skillCommand(ctx context.Context, cfg *Config, ws *Workspac
 	switch {
 	case ruled,
 		cfg.Modes.allowed(session, exactLine+cmd),
-		commandAllowedBySession(cfg.Modes, session, cmd, cfg.Workspace) && blockedWrites(cfg, cmd) == nil,
+		!own && commandAllowedBySession(cfg.Modes, session, cmd, cfg.Workspace) && blockedWrites(cfg, cmd) == nil,
 		readsOnly && (mode != core.PermAuto || !sensitive && !always),
-		mode == core.PermAcceptEdits && !touchesApprovals(cmd) && changesOwnFiles(cfg, cmd):
+		mode == core.PermAcceptEdits && !touchesApprovals(cmd, cfg.Workspace) && changesOwnFiles(cfg, cmd):
 		return true, false, nil
 	case mode == core.PermAuto:
 		return false, false, nil // its own call meets the usual checks

@@ -86,6 +86,7 @@ onlybash auth login codex      # your ChatGPT plan, or: onlybash auth login anth
 onlybash "Explain how this project starts"
 ```
 
+With nothing set up, `onlybash` in a terminal asks how to sign in.
 `auth login PROVIDER` asks for an API key and stores it; `onlybash config
 providers` lists the providers. A key in the environment, such as
 `ANTHROPIC_API_KEY`, works too. With one provider set up there is nothing to
@@ -108,6 +109,7 @@ client.
 | Continue the last conversation here | `onlybash --continue` |
 | Run in the background | `onlybash --bg -n review "Review the staged diff"` |
 | Reattach by name | `onlybash attach review` |
+| Read and answer from a browser or your phone | `onlybash web` ([how to reach it safely](docs/web.md#from-a-phone)) |
 | Pick a past conversation | `onlybash --resume` |
 | Inspect the daemon | `onlybash status` |
 
@@ -158,8 +160,9 @@ winning. Providers are data: an entry under `"providers"` with an `api`, a
 }
 ```
 
-21 providers are built in: Anthropic, OpenAI, ChatGPT, Gemini, xAI, OpenRouter,
-Azure, Ollama, LM Studio, vLLM and more. A local server that runs shows up in
+24 providers are built in: Anthropic, [Amazon Bedrock](docs/config-guide.md#amazon-bedrock),
+[Google Cloud (Vertex AI)](docs/config-guide.md#google-cloud-vertex-ai), OpenAI, ChatGPT, Gemini, xAI, OpenRouter,
+[Azure and Microsoft Foundry](docs/config-guide.md#azure), Ollama, LM Studio, vLLM and more. A local server that runs shows up in
 `/model` by itself.
 
 **Guides:** [setup recipes](docs/config-guide.md) ·

@@ -516,11 +516,11 @@ func (m *model) renderPluginTab(b *textBuilder, s *pluginSheet, width int) strin
 			}
 			b.WriteString(mark + " " + l + "\n")
 		}
-		return "Enter to add · Esc to cancel"
+		return "enter to add · esc to cancel"
 	}
 	if s.page != "" {
 		m.renderPluginPage(b, s, width)
-		return "↑/↓ to navigate · Enter to select · Esc to go back"
+		return "↑/↓ to navigate · enter to select · esc to go back"
 	}
 	rows := s.rows(st)
 	at := min(s.cursor, max(0, len(rows)-1))
@@ -573,28 +573,28 @@ func (m *model) renderPluginTab(b *textBuilder, s *pluginSheet, width int) strin
 	if width < 80 {
 		switch kind {
 		case "offer":
-			return "Enter for details · Tab for the next tab · Esc to close"
+			return "enter for details · tab for the next tab · esc to close"
 		case "plugin":
-			return "Space to toggle · Enter for details · Esc to close"
+			return "space to toggle · enter for details · esc to close"
 		case "market":
-			return "Enter to select · u update · r remove · Esc to close"
+			return "enter to select · u update · r remove · esc to close"
 		}
 	}
 	switch kind {
 	case "offer":
-		return "type to search · Enter for details · Tab for the next tab · Esc to close"
+		return "type to search · enter for details · tab for the next tab · esc to close"
 	case "plugin":
-		return "Space to toggle · Enter for details · Tab for the next tab · Esc to close"
+		return "space to toggle · enter for details · tab for the next tab · esc to close"
 	case "off":
-		return "Enter to show or hide · Tab for the next tab · Esc to close"
+		return "enter to show or hide · tab for the next tab · esc to close"
 	case "market":
-		return "Enter to select · u to update · r to remove · Esc to close"
+		return "enter to select · u to update · r to remove · esc to close"
 	case "skill":
-		return "Enter to turn it off · Tab for the next tab · Esc to close"
+		return "enter to turn it off · tab for the next tab · esc to close"
 	case "add", "suggested":
-		return "Enter to add · Tab for the next tab · Esc to close"
+		return "enter to add · tab for the next tab · esc to close"
 	}
-	return "Tab for the next tab · Esc to close"
+	return "tab for the next tab · esc to close"
 }
 
 func (s *pluginSheet) empty() string {

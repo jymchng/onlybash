@@ -4,10 +4,48 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/charmbracelet/lipgloss"
+
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 func (m *model) shortcutGuide(width int) string {
-	return m.keyGrid(width, []string{"! for shell mode", "/ for commands", "ctrl+f to search", "ctrl+r to search history", "ctrl+g to edit in $EDITOR", "ctrl+v to paste images", "← for agents", "shift+tab to cycle modes", "ctrl+s to stash prompt", "ctrl+o for the transcript", "ctrl+x a to view latest agent", "ctrl+x f to open a path", "ctrl+x d to dismiss a blocked note", "ctrl+t to toggle tasks", "alt+p or /model for models", "alt+t or /config for thinking", "shift+↑/↓ or /effort for effort", "ctrl+_ to undo", "esc esc to clear or /rewind", "esc to interrupt", "ctrl+x ctrl+s to send queued input", "ctrl+x enter to send after the turn", "? to toggle shortcuts"})
+	return m.keyGrid(width, []string{
+		i18n.T("! for shell mode"),
+		i18n.T("/ for commands"),
+		i18n.T("ctrl+f to search"),
+		i18n.T("ctrl+r to search history"),
+		i18n.T("ctrl+g to edit in $EDITOR"),
+		i18n.T("ctrl+v to paste images"),
+		i18n.T("← for agents"),
+		i18n.T("shift+tab to cycle modes"),
+		i18n.T("ctrl+s to stash prompt"),
+		i18n.T("ctrl+o for the transcript"),
+		i18n.T("ctrl+x a to view latest agent"),
+		i18n.T("ctrl+x f to open a path"),
+		i18n.T("ctrl+x d to dismiss a blocked note"),
+		i18n.T("ctrl+t to toggle tasks"),
+		i18n.T("alt+p or /model for models"),
+		i18n.T("alt+t or /config for thinking"),
+		i18n.T("shift+↑/↓ or /effort for effort"),
+		i18n.T("ctrl+_ to undo"),
+		i18n.T("esc esc to clear or /rewind"),
+		i18n.T("esc to interrupt"),
+		i18n.T("ctrl+x ctrl+s to send queued input"),
+		i18n.T("ctrl+x enter to send after the turn"),
+		i18n.T("? to toggle shortcuts"),
+	})
+}
+
+// shortened keeps the first rows of a list in a low window: the prompt that it
+// stands under must stay in view.
+func shortened(list string, rows int, st *styles) string {
+	lines := strings.SplitAfter(strings.TrimSuffix(list, "\n"), "\n")
+	if rows = max(1, rows); len(lines) <= rows {
+		return list
+	}
+	return strings.Join(lines[:rows-1], "") + st.dim.Render(i18n.T("  … all of them: /help")) + "\n"
 }
 
 // keyGrid lists keys in as many columns as fit.
@@ -21,7 +59,8 @@ func (m *model) keyGrid(width int, keys []string) string {
 		for c := 0; c < cols; c++ {
 			i := r + c*rows
 			if i < len(keys) {
-				line += fmt.Sprintf("%-*s", cell, fitWidth(keys[i], max(1, cell-1)))
+				key := fitWidth(keys[i], max(1, cell-1))
+				line += key + strings.Repeat(" ", max(0, cell-lipgloss.Width(key)))
 			}
 		}
 		b.WriteString(m.styles.dim.Render(strings.TrimRight(line, " ")) + "\n")
@@ -44,21 +83,21 @@ func (m *model) helpCommands() []slashCommand {
 func (m *model) renderHelpSheet(width int) string {
 	s, st := m.info, m.styles
 	var b textBuilder
-	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n  " + st.bold.Render("Help") + "  ")
+	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n  " + st.bold.Render(i18n.T("Help")) + "  ")
 	for i, t := range s.tabs {
-		b.WriteString(tabLabel(st, t, i == s.tab) + " ")
+		b.WriteString(tabLabel(st, i18n.Look(t), i == s.tab) + " ")
 	}
 	b.WriteString("\n\n")
-	hint := "←/→ to switch · esc to close"
+	hint := i18n.T("←/→ to switch · esc to close")
 	commands := m.helpCommands()
 	switch {
 	case s.tab == 0:
-		b.WriteString("  " + wrapPrompt("OnlyBash works in your project and runs commands with your permission.", width) + "\n\n  " + st.bold.Render("Shortcuts") + "\n")
+		b.WriteString("  " + wrapPrompt(i18n.T("OnlyBash works in your project and runs commands with your permission."), width) + "\n\n  " + st.bold.Render(i18n.T("Shortcuts")) + "\n")
 		b.WriteString(m.shortcutGuide(width))
 	case len(commands) == 0:
-		b.WriteString("  No custom commands yet\n  " + wrapPrompt("Add a SKILL.md file in .onlybash/skills/<name>/", width) + "\n")
+		b.WriteString("  " + i18n.T("No custom commands yet") + "\n  " + wrapPrompt(i18n.T("Add a SKILL.md file in .onlybash/skills/<name>/"), width) + "\n")
 	default:
-		hint = "↑/↓ to navigate · " + hint
+		hint = i18n.T("↑/↓ to navigate · ") + hint
 		room := max(1, m.height-12)
 		sel := min(s.scroll, len(commands)-1)
 		start := max(0, sel-room+1)
@@ -74,9 +113,9 @@ func (m *model) renderHelpSheet(width int) string {
 			b.WriteString(st.hit(hitMove, i, i == sel) + prefix + fitWidth(line, max(1, width-4)) + "\n")
 		}
 		if end < len(commands) {
-			fmt.Fprintf(&b, "    ↓ %d more\n", len(commands)-end)
+			b.WriteString(i18n.F("    ↓ %d more", len(commands)-end) + "\n")
 		}
 	}
-	b.WriteString("\n  " + st.dim.Render(fitWidth("For more help: https://github.com/jymchng/onlybash/tree/main/docs", max(1, width-2))) + "\n\n  " + st.dim.Render(hint) + "\n")
+	b.WriteString("\n  " + st.dim.Render(fitWidth(i18n.F("For more help: %s", "https://github.com/jymchng/onlybash/tree/main/docs"), max(1, width-2))) + "\n\n  " + st.dim.Render(hint) + "\n")
 	return b.String()
 }

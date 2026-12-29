@@ -10,6 +10,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // approvalDecision is the body for POST /v1/approvals/{id}/decision.
@@ -26,6 +27,9 @@ func (s *Server) mountApprovalRoutes(r chi.Router) {
 	r.Post("/approvals/{approval_id}/hold", func(w http.ResponseWriter, r *http.Request) {
 		id := pathID(r, "approval_id")
 		a, err := s.deps.Store.GetApproval(r.Context(), id)
+		if err == nil {
+			err = s.decidesAbout(r, a.TaskID)
+		}
 		if err == nil && a.State != core.ApprovalPending {
 			err = errConflict("approval already " + a.State)
 		}
@@ -38,12 +42,18 @@ func (s *Server) mountApprovalRoutes(r chi.Router) {
 	})
 	r.Get("/sessions/{session_id}/blocks", func(w http.ResponseWriter, r *http.Request) {
 		blocks := s.modes.AutoBlocks(pathID(r, "session_id"))
+		closed := config.HostsClosedBy(nil) // perhaps since the block was listed
+		for i := range blocks {
+			if closed != "" && blocks[i].Tool == runtime.ToolNetwork {
+				blocks[i].Approvable, blocks[i].Reason = false, runtime.ClosedHostReason(closed)
+			}
+		}
 		if blocks == nil {
 			blocks = []core.AutoBlock{}
 		}
 		list(w, "blocks", blocks)
 	})
-	r.Post("/sessions/{session_id}/blocks/{block_id}/approve", s.approveBlock)
+	r.Post("/sessions/{session_id}/blocks/{block_id}/approve", s.onlyPerson(s.approveBlock))
 }
 
 // blockApproval is the body for POST /v1/sessions/{id}/blocks/{id}/approve.
@@ -53,6 +63,8 @@ type blockApproval struct {
 	Always bool `json:"always"`
 }
 
+const cannotApprove = "this action cannot be approved here: its text does not say all it does"
+
 // approveBlock lets an action auto mode blocked run (PRD-076).
 func (s *Server) approveBlock(w http.ResponseWriter, r *http.Request) {
 	var in blockApproval
@@ -60,10 +72,29 @@ func (s *Server) approveBlock(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	if host := s.modes.BlockedHost(pathID(r, "session_id"), pathID(r, "block_id")); host != "" && in.Always {
-		if err := config.AllowSandboxHost(host); err != nil {
-			respondError(w, r, err)
+	// Before anything is written: a run may have closed the hosts with its own
+	// --settings, which are not known here.
+	for _, b := range s.modes.AutoBlocks(pathID(r, "session_id")) {
+		if b.ID != pathID(r, "block_id") || b.Approvable {
+			continue
+		}
+		if b.Tool == runtime.ToolNetwork {
+			respondError(w, r, errConflict(b.Reason))
+		} else {
+			respondError(w, r, errConflict(cannotApprove))
+		}
+		return
+	}
+	if host := s.modes.BlockedHost(pathID(r, "session_id"), pathID(r, "block_id")); host != "" {
+		if by := config.HostsClosedBy(nil); by != "" {
+			respondError(w, r, errConflict("only listed hosts can be reached, so this one cannot be allowed here ("+by+")"))
 			return
+		}
+		if in.Always {
+			if err := config.AllowSandboxHost(host); err != nil {
+				respondError(w, r, err)
+				return
+			}
 		}
 	}
 	if in.Always {
@@ -82,7 +113,7 @@ func (s *Server) approveBlock(w http.ResponseWriter, r *http.Request) {
 	case !found:
 		respondError(w, r, errNotFound("blocked action"))
 	case !ok:
-		respondError(w, r, errConflict("this action cannot be approved here: its text does not say all it does"))
+		respondError(w, r, errConflict(cannotApprove))
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}
@@ -118,6 +149,10 @@ func (s *Server) answerApproval(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
+	if err := s.decidesAbout(r, existing.TaskID); err != nil {
+		respondError(w, r, err)
+		return
+	}
 	if existing.Kind != core.ApprovalKindQuestion {
 		respondError(w, r, errBadRequest("approval is not a question; use /decision"))
 		return
@@ -140,6 +175,16 @@ func (s *Server) answerApproval(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		answers[q.Question] = a
+	}
+	if s.fromProgram(r) {
+		for _, q := range existing.Questions {
+			if q.Kind == "" {
+				answers[core.ProgramAnswer] = "true"
+			} else if strings.Contains(answers[q.Question], "don't ask again") { // may be kept for later conversations
+				respondError(w, r, s.onlyThePerson(r))
+				return
+			}
+		}
 	}
 	if comment := strings.TrimSpace(in.Comment); comment != "" {
 		if !takesComment(existing.Questions, answers) {
@@ -213,6 +258,10 @@ func (s *Server) decideApproval(w http.ResponseWriter, r *http.Request) {
 	}
 	existing, err := s.deps.Store.GetApproval(r.Context(), id)
 	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	if err := s.decidesAbout(r, existing.TaskID); err != nil {
 		respondError(w, r, err)
 		return
 	}

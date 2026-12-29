@@ -29,8 +29,8 @@ const (
 	defaultPathPrefix = "PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin"
 )
 
-// InCommand is set in the environment of the agent's commands, so that an
-// OnlyBash started by one knows it (server.fromCommand).
+// InCommand is set in the environment of the agent's commands, of hooks and of
+// MCP servers, so that an OnlyBash started by one knows it (server.fromCommand).
 const InCommand = "ONLYBASH_IN_COMMAND"
 
 // Local runs commands as child processes on the host. It uses a process group
@@ -396,6 +396,12 @@ func (l *Local) buildEnv(reqEnv map[string]string) []string {
 		for name, value := range l.policy.Env {
 			out = append(out, name+"="+value)
 		}
+	}
+	if hidden := l.policy.HiddenEnv; len(hidden) > 0 {
+		out = slices.DeleteFunc(out, func(kv string) bool {
+			name, _, _ := strings.Cut(kv, "=")
+			return slices.ContainsFunc(hidden, func(h string) bool { return envKey(h) == envKey(name) })
+		})
 	}
 	return out
 }

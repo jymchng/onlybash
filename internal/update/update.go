@@ -32,12 +32,62 @@ const Repo = "jymchng/onlybash"
 // apiBase may be redirected in tests.
 var apiBase = "https://api.github.com"
 
-var httpClient = &http.Client{Transport: netenv.Default(), Timeout: 5 * time.Minute}
+var httpClient = &http.Client{Transport: netenv.Default()}
+
+// stall ends a request when nothing has come for so long. There is no limit for
+// the whole of it: over a slow line a release takes more than some minutes.
+var stall = time.Minute
+
+// steady is a body that ends the request when nothing comes for a while.
+type steady struct {
+	io.ReadCloser
+	quiet *time.Timer
+	end   context.CancelCauseFunc
+	ctx   context.Context
+}
+
+func (s *steady) Read(p []byte) (int, error) {
+	n, err := s.ReadCloser.Read(p)
+	if n > 0 {
+		s.quiet.Reset(stall)
+	}
+	if err != nil && err != io.EOF && s.ctx.Err() != nil {
+		err = context.Cause(s.ctx)
+	}
+	return n, err
+}
+
+func (s *steady) Close() error {
+	s.quiet.Stop()
+	s.end(nil)
+	return s.ReadCloser.Close()
+}
+
+func send(req *http.Request) (*http.Response, error) {
+	ctx, end := context.WithCancelCause(req.Context())
+	quiet := time.AfterFunc(stall, func() {
+		end(errs.Errorf("%s has sent nothing for %d s", req.URL.Host, int(stall.Seconds())))
+	})
+	resp, err := httpClient.Do(req.WithContext(ctx))
+	if err != nil {
+		quiet.Stop()
+		if req.Context().Err() == nil && ctx.Err() != nil {
+			err = errs.Errorf("%w; nothing was changed. Try again later", context.Cause(ctx))
+		}
+		end(nil)
+		return nil, err
+	}
+	resp.Body = &steady{resp.Body, quiet, end, ctx}
+	return resp, nil
+}
 
 // Release is the part of a GitHub release this package uses.
 type Release struct {
-	Tag    string  `json:"tag_name"`
-	Assets []Asset `json:"assets"`
+	Tag    string    `json:"tag_name"`
+	At     time.Time `json:"published_at"`
+	Draft  bool      `json:"draft"`
+	Early  bool      `json:"prerelease"`
+	Assets []Asset   `json:"assets"`
 }
 
 // Asset is one release file.
@@ -46,36 +96,50 @@ type Asset struct {
 	URL  string `json:"browser_download_url"`
 }
 
-// Latest returns the newest release.
-func Latest(ctx context.Context) (*Release, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiBase+"/repos/"+Repo+"/releases/latest", nil)
-	if err != nil {
+func latest(ctx context.Context) (*Release, error) {
+	var r Release
+	if err := ask(ctx, "/latest", &r); err != nil {
 		return nil, err
+	}
+	if r.Tag == "" {
+		return nil, notGitHub()
+	}
+	return &r, nil
+}
+
+func notGitHub() error {
+	return errs.Errorf("something else answers in GitHub's place, such as a network's sign-in page; nothing was changed. Open https://github.com/%s/releases in a browser, then try again", Repo)
+}
+
+// ask reads GitHub's answer about the releases into v.
+func ask(ctx context.Context, path string, v any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiBase+"/repos/"+Repo+"/releases"+path, nil)
+	if err != nil {
+		return err
 	}
 	calls.SetHeader(req.Header, "Accept", "application/vnd.github+json")
 	if tok := os.Getenv("GITHUB_TOKEN"); tok != "" {
 		calls.SetHeader(req.Header, "Authorization", "Bearer "+tok)
 	}
-	resp, err := httpClient.Do(req)
+	resp, err := send(req)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusForbidden, http.StatusTooManyRequests:
-		return nil, errs.Errorf("GitHub answers no more requests from this address for now (HTTP %d); nothing was changed. Wait an hour, or set GITHUB_TOKEN", resp.StatusCode)
+		return errs.Errorf("GitHub answers no more requests from this address for now (HTTP %d); nothing was changed. Wait an hour, or set GITHUB_TOKEN", resp.StatusCode)
 	default:
-		return nil, errs.Errorf("GitHub's list of releases answers HTTP %d; nothing was changed. Try again later", resp.StatusCode)
+		return errs.Errorf("GitHub's list of releases answers HTTP %d; nothing was changed. Try again later", resp.StatusCode)
 	}
-	var r Release
-	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil || r.Tag == "" {
-		if err != nil && ctx.Err() != nil {
-			return nil, ctx.Err()
+	if err := json.NewDecoder(resp.Body).Decode(v); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
-		return nil, errs.Errorf("something else answers in GitHub's place, such as a network's sign-in page; nothing was changed. Open https://github.com/%s/releases in a browser, then try again", Repo)
+		return notGitHub()
 	}
-	return &r, nil
+	return nil
 }
 
 // Newer reports whether tag is a newer version than current ("dev" and
@@ -175,7 +239,7 @@ func download(ctx context.Context, url string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	resp, err := httpClient.Do(req)
+	resp, err := send(req)
 	if err != nil {
 		return nil, err
 	}
@@ -215,8 +279,28 @@ var rename = os.Rename
 // replace swaps exe for bin. The new file is complete and on disk before it
 // takes the name, in one step, so an update that is killed or finds the disk
 // full leaves the old program. Windows cannot replace a running program: it
-// is moved aside to exe.old first, and back when the second step fails.
+// is moved aside first, and back when the second step fails.
 func replace(exe string, bin []byte) error {
+	return replaceAs(exe, bin, runtime.GOOS == "windows")
+}
+
+// asideName is a free name for the program that runs. The one before may still
+// run too, in a terminal that is open since then; its name is not free.
+func asideName(exe string) string {
+	old := exe + ".old"
+	left, _ := filepath.Glob(old + "*")
+	for _, p := range left {
+		_ = os.Remove(p) // one that runs stays
+	}
+	for n := 2; ; n++ {
+		if _, err := os.Lstat(old); err != nil {
+			return old
+		}
+		old = fmt.Sprintf("%s.old%d", exe, n)
+	}
+}
+
+func replaceAs(exe string, bin []byte, aside bool) error {
 	dir := filepath.Dir(exe)
 	if left, err := filepath.Glob(filepath.Join(dir, ".onlybash-new-*")); err == nil {
 		for _, p := range left { // of updates that were killed
@@ -234,13 +318,13 @@ func replace(exe string, bin []byte) error {
 	if err == nil {
 		err = os.Chmod(tmp.Name(), 0o755)
 	}
-	old := exe + ".old"
-	if err == nil && runtime.GOOS == "windows" {
-		_ = os.Remove(old)
+	old := ""
+	if err == nil && aside {
+		old = asideName(exe)
 		err = rename(exe, old)
 	}
 	if err == nil {
-		if err = rename(tmp.Name(), exe); err != nil && runtime.GOOS == "windows" {
+		if err = rename(tmp.Name(), exe); err != nil && aside {
 			_ = rename(old, exe)
 		}
 	}

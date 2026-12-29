@@ -19,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -121,6 +122,9 @@ func (sp *spawner) spawnRemote(ctx context.Context, req runtime.SpawnRequest) (*
 		}
 		return nil, errs.Errorf("host %q: %w", host, err)
 	}
+	if !hostID.MatchString(res.SessionID) || res.TaskID != "" && !hostID.MatchString(res.TaskID) {
+		return nil, errs.Errorf("host %q did not say which session it started (session %.60q, task %.60q)", host, res.SessionID, res.TaskID)
+	}
 	mirror, err := sp.ensureMirror(ctx, host, &res, req)
 	if err != nil {
 		return nil, err
@@ -138,6 +142,10 @@ func (sp *spawner) spawnRemote(ctx context.Context, req runtime.SpawnRequest) (*
 	}
 	return out, nil
 }
+
+// hostID is what a host may call a session or task: an id, which lists show
+// and paths contain.
+var hostID = lazyregexp.New(`^[A-Za-z0-9_-]{1,100}$`)
 
 // ensureMirror creates (or finds) the local record of a remote session.
 func (sp *spawner) ensureMirror(ctx context.Context, host string, res *runtime.SpawnResult, req runtime.SpawnRequest) (*core.Session, error) {

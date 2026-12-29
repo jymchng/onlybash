@@ -42,14 +42,17 @@ commands:
   trust
   update
   usage
+  web
 providers:
   anthropic
   azure
+  bedrock
   cerebras
   chatgpt
   commandcode
   deepseek
   fireworks
+  foundry
   gemini
   groq
   llamacpp
@@ -62,6 +65,7 @@ providers:
   opencode
   openrouter
   together
+  vertex
   vllm
   xai
 settings:
@@ -83,6 +87,7 @@ settings:
   allowedMcpServers[]..serverCommand[].
   allowedMcpServers[]..serverName
   allowedMcpServers[]..serverUrl
+  alwaysThinkingEnabled
   apiAddr
   apiKeyHelper
   apiToken
@@ -104,9 +109,12 @@ settings:
   autoMode.soft_deny[]
   autoMode.soft_deny[].
   autoScrollEnabled
+  autoUpdatesChannel
   availableModels[]
   availableModels[].
   awaySummaryEnabled
+  awsAuthRefresh
+  awsCredentialExport
   axScreenReader
   backgroundWake
   backgroundWakeLimit
@@ -146,6 +154,7 @@ settings:
   disableAllHooks
   disableBundledSkills
   disableSkillShellExecution
+  disableWebUI
   disableWorkflows
   disabledMcpServers[]
   disabledMcpServers[].
@@ -156,6 +165,7 @@ settings:
   emojiCompletionEnabled
   enableAllProjectMcpServers
   enableHooks
+  enableWorkflows
   enabledMcpjsonServers[]
   enabledMcpjsonServers[].
   enabledPlugins{}
@@ -180,6 +190,7 @@ settings:
   footerLinksRegexes[]..pattern
   footerLinksRegexes[]..type
   footerLinksRegexes[]..url
+  gcpAuthRefresh
   goalFlow.limits.maxGoalTextChars
   goalFlow.limits.maxGoals
   goalFlow.limits.maxReasonChars
@@ -193,6 +204,7 @@ settings:
   idleCompaction
   includeCoAuthoredBy
   instructionIndex
+  interfaceLanguage
   language
   localModelDetection
   logFormat
@@ -226,6 +238,7 @@ settings:
   mcpServers{}..toolLoading
   mcpServers{}..type
   mcpServers{}..url
+  minimumVersion
   mode
   model
   modelPricing{}
@@ -289,6 +302,7 @@ settings:
   providers{}..apiKeyEnv[]
   providers{}..apiKeyEnv[].
   providers{}..apiKeyHelper
+  providers{}..apiVersion
   providers{}..auth
   providers{}..authHeader
   providers{}..baseUrl
@@ -350,6 +364,12 @@ settings:
   sandbox.allowUnsandboxed
   sandbox.autoAllow
   sandbox.backend
+  sandbox.credentials.envVars[]
+  sandbox.credentials.envVars[]..mode
+  sandbox.credentials.envVars[]..name
+  sandbox.credentials.files[]
+  sandbox.credentials.files[]..mode
+  sandbox.credentials.files[]..path
   sandbox.credentials.preset
   sandbox.failIfUnavailable
   sandbox.filesystem.allowRead[]
@@ -366,10 +386,12 @@ settings:
   sandbox.filesystem.denyWrite[]
   sandbox.filesystem.denyWrite[].
   sandbox.mode
+  sandbox.network.allowManagedDomainsOnly
   sandbox.network.allowedDomains[]
   sandbox.network.allowedDomains[].
   sandbox.network.deniedDomains[]
   sandbox.network.deniedDomains[].
+  sandbox.network.strictAllowlist
   sandbox.protectGit
   sandboxImage
   sandboxNetwork
@@ -380,6 +402,10 @@ settings:
   skillOverrides{}
   skillOverrides{}.
   spawnSessions
+  spellcheck.checker
+  spellcheck.color
+  spellcheck.enabled
+  spellcheck.language
   spinnerTipsEnabled
   spinnerTipsOverride.excludeDefault
   spinnerTipsOverride.label
@@ -402,6 +428,7 @@ settings:
   strictKnownMarketplaces[]..repo
   strictKnownMarketplaces[]..source
   strictKnownMarketplaces[]..url
+  strictPluginOnlyCustomization
   subagentWorktrees
   syntaxHighlightingDisabled
   terminalProgressBarEnabled
@@ -472,6 +499,7 @@ usage:
     purge PATH  Delete what OnlyBash keeps about one project (--dry-run, --yes, --interactive)
     import     Bring over what you set up for Codex, Gemini CLI or Cursor (--dry-run, --yes)
     usage      Show what was spent per day, project and model (--days N, --json)
+    web        Read and answer conversations in a browser (link, devices)
     schedule   Start prompts at a time or repeatedly (add, list, show, pause, resume, run, rm)
     update     Install the latest release (--check to only look)
     changelog  What changed since the version before (also release-notes)

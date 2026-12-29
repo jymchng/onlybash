@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/calls"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -35,6 +36,9 @@ type Delivery struct {
 	// next model call) or "started" (it was idle; a turn started for it).
 	Status string `json:"status"`
 	TaskID string `json:"task_id,omitempty"`
+	// Mode is the permission mode of that turn, when the sender's makes it
+	// narrower than the recipient's own.
+	Mode core.PermissionMode `json:"permission_mode,omitempty"`
 }
 
 // Messenger delivers send_message's messages; the server provides it.
@@ -81,7 +85,12 @@ func sendMessageTool(cfg *Config) tool {
 			if err != nil {
 				return errorResult("%v", err)
 			}
-			return toolResult{Data: map[string]any{"to": d.To, "session_id": d.SessionID, "status": d.Status, "task_id": d.TaskID}}
+			data := map[string]any{"to": d.To, "session_id": d.SessionID, "status": d.Status, "task_id": d.TaskID}
+			if d.Mode != "" {
+				data["permission_mode"] = string(d.Mode)
+				data["message"] = "that turn is in " + string(d.Mode) + " mode: a message starts none in a looser mode than yours"
+			}
+			return toolResult{Data: data}
 		},
 	}
 }

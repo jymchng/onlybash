@@ -40,7 +40,7 @@ func TestAttachedCtrlCDetachesWithoutCancelling(t *testing.T) {
 	if !m.running || !m.detachArmed {
 		t.Fatalf("first ctrl+c must arm a detach, not stop the turn (running %v)", m.running)
 	}
-	if v := stripANSI(m.View()); !strings.Contains(v, "Press Ctrl-C again to detach") {
+	if v := stripANSI(m.View()); !strings.Contains(v, "ctrl+c again to detach") {
 		t.Fatalf("detach hint missing:\n%s", v)
 	}
 	_ = cmd
@@ -77,8 +77,8 @@ func TestBackgroundIsImmediateDuringTurn(t *testing.T) {
 	}
 }
 
-// Enter on a part of a name fills "/<command> " and does not run the command.
-func TestSlashMenuEnterFillsCommandAndSpace(t *testing.T) {
+// Enter on a part of a name runs the marked command, as if it stood there.
+func TestSlashMenuEnterRunsTheMarkedCommand(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width, m.height = 100, 40
 	m = typeText(t, m, "/expo")
@@ -86,8 +86,8 @@ func TestSlashMenuEnterFillsCommandAndSpace(t *testing.T) {
 		t.Fatal("slash menu not open")
 	}
 	m = update(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	if got := m.input.Value(); got != "/export " {
-		t.Fatalf("partial: input %q, want %q", got, "/export ")
+	if got := m.input.Value(); got != "" || !strings.Contains(strings.Join(m.history, ""), "❯ /export") {
+		t.Fatalf("partial: input %q\n%s", got, m.history)
 	}
 }
 

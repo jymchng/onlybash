@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 // silentHost takes prompts and gives no answer until it is told to.
@@ -29,7 +30,7 @@ func (h *silentHost) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/agents/agt_1/tasks"):
 		h.keys = append(h.keys, r.Header.Get("Idempotency-Key"))
 		if h.answer {
-			_ = json.NewEncoder(w).Encode(map[string]any{"task_id": "tsk_1", "status": "PENDING"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"task_id": "tsk_1", "status": "PENDING", "from_program": true})
 			return
 		}
 		w.WriteHeader(http.StatusBadGateway)
@@ -56,6 +57,7 @@ func silent(t *testing.T) (*silentHost, *model) {
 // A prompt that got no answer was an error after 30 s although the host had it
 // and worked on it: its answer was never shown, and "try again" did it twice.
 func TestPromptWithoutAnAnswer(t *testing.T) {
+	t.Setenv(sandbox.InCommand, "") // also when an agent runs this test
 	h, m := silent(t)
 	m.startTurn()
 	msg := m.submit("deploy it")()
@@ -81,6 +83,9 @@ func TestPromptWithoutAnAnswer(t *testing.T) {
 	*m = next.(model)
 	if m.taskID != "tsk_1" || m.aside.wait != nil || strings.Contains(saidInHistory(m), "not answer") {
 		t.Fatalf("%q %v %s", m.taskID, m.aside.wait, saidInHistory(m))
+	}
+	if n := strings.Count(squash(saidInHistory(m)), "takes this program for one that the agent started"); n != 1 {
+		t.Errorf("taken for a program: said %d times in %s", n, saidInHistory(m))
 	}
 }
 

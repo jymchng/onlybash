@@ -668,7 +668,8 @@ is named, one of these is too, if it is set or has a default:
 
 * `ANTHROPIC_…`, `CLAUDE_CODE_…` and `ONLYBASH_…` names that end in `KEY`, `TOKEN`, `SECRET`,
   `PASSWORD` or `HEADERS`, and the key variables of the built-in providers, such as `OPENAI_API_KEY`;
-* `AWS_BEARER_TOKEN_BEDROCK`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`;
+* `AWS_BEARER_TOKEN_BEDROCK`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`,
+  `AZURE_OPENAI_AD_TOKEN`;
 * `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NPM_TOKEN`; a `…_BASE_URL` that holds a login.
 
 Every other name, such as `API_KEY` or `GITHUB_TOKEN`, is expanded. To give a server one of the
@@ -696,7 +697,7 @@ These are read from the user, local and managed settings only, never from a
 project's shared `settings.json` or a `settings.local.json` that git tracks,
 or one in a folder [you have not trusted](configuration.md#trusting-a-folder).
 `onlybash mcp approve NAME` (or `/mcp approve
-NAME` in the TUI) writes the approval to the project's `settings.local.json`. A command
+NAME` in the TUI, which opens the server's page with what it runs and the choice) writes the approval to the project's `settings.local.json`. A command
 of the agent [cannot approve](configuration.md#what-only-you-can-do).
 
 A server written out in a project's [agent file](agents.md#servers-of-its-own) needs an approval of its own, under the
@@ -906,8 +907,8 @@ three more times, with short waits, when it cannot be reached or answers with a 
 429. `/mcp disable NAME` switches a server off in this
 project and `/mcp enable NAME` on again; both take `all`. They write
 `disabledMcpServers` in the project's `settings.local.json`, or for a project's own
-server take back the approval. `enable` does not approve one: use `/mcp approve NAME`
-after looking at it.
+server take back the approval. `enable` does not approve one: use `/mcp approve NAME`,
+which shows it first.
 
 ### Which servers may start
 

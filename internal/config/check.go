@@ -61,6 +61,7 @@ func (s *Settings) Check() []error {
 	oneOf("webSearch", s.WebSearch, false, "provider", "default")
 	oneOf("compactMethod", s.CompactMethod, false, "text", "warm")
 	oneOf("preferredNotifChannel", s.PreferredNotifChannel, false, NotifChannels...)
+	oneOf("interfaceLanguage", s.InterfaceLanguage, false, InterfaceLanguages()...)
 	oneOf("effortLevel", s.EffortLevel, false, savedEfforts...)
 	for _, name := range slices.Sorted(maps.Keys(s.ModelSettings)) {
 		oneOf("modelSettings."+name+".effortLevel", s.ModelSettings[name].EffortLevel, false, savedEfforts...)
@@ -104,12 +105,15 @@ func (s *Settings) Check() []error {
 	for _, n := range names {
 		p := s.Providers[n]
 		key := "providers." + n
-		oneOf(key+".api", p.API, false, "openai", "anthropic", "codex", "fake")
-		oneOf(key+".auth", p.Auth, true, "apiKey", "optional", "none", "chatgpt-oauth")
+		oneOf(key+".api", p.API, false, "openai", "responses", "anthropic", "codex", "fake")
+		oneOf(key+".auth", p.Auth, true, "apiKey", "optional", "none", "chatgpt-oauth", AuthAWS, AuthGoogle, AuthAzure)
 		if p.PromptCache != "" {
 			if _, err := model.ParseCacheStyle(p.PromptCache); err != nil {
 				bad(key+".promptCache", p.PromptCache, "auto, cache_control, key or off")
 			}
+		}
+		if p.InCloud() && !p.signsIn(AuthAzure) && p.API != "" && p.API != string(model.WireAnthropic) {
+			bad(key+".api", p.API, "anthropic, with auth "+p.Auth)
 		}
 		if r := p.Reasoning; r != nil {
 			api := p.API
@@ -119,7 +123,7 @@ func (s *Settings) Check() []error {
 				api = def.API
 			}
 			if style, err := model.ParseReplayStyle(r.Replay); err != nil {
-				bad(key+".reasoning.replay", r.Replay, "none, reasoning_content or thinking")
+				bad(key+".reasoning.replay", r.Replay, "none, reasoning_content, reasoning, reasoning_details, parts or thinking")
 			} else if w := style.Wire(); w != "" && api != "" && api != string(w) {
 				found = append(found, errs.Errorf("%s.reasoning.replay: %q needs api %q, not %q", key, r.Replay, w, api))
 			}

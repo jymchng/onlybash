@@ -11,6 +11,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/account"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // The /login panel, after Claude Code's: the browser opens, and the address
@@ -179,12 +180,12 @@ func (m *model) renderLogin(width int) string {
 	case s.over:
 		para(s.err, st.red.Render)
 		line("")
-		line(st.dim.Render("Enter to try again · Esc to cancel"))
+		line(st.dim.Render("enter to try again · esc to cancel"))
 		return b.String()
 	case s.asking:
 		line("Asking the website…")
 		line("")
-		line(st.dim.Render("Esc to cancel"))
+		line(st.dim.Render("esc to cancel"))
 		return b.String()
 	case s.opened:
 		line("Opening browser to sign in…")
@@ -205,7 +206,7 @@ func (m *model) renderLogin(width int) string {
 		line("Paste code here if prompted > " + shown + "█")
 	}
 	line("")
-	line(st.dim.Render("Esc to cancel"))
+	line(st.dim.Render("esc to cancel"))
 	return b.String()
 }
 
@@ -229,7 +230,7 @@ func (m *model) logoutCommand() {
 func loginLabel() string {
 	a, err := account.Current(config.Home())
 	if errors.Is(err, account.ErrSignedOut) {
-		return "not signed in (optional) · /login"
+		return i18n.T("not signed in (optional) · /login")
 	}
 	if err != nil {
 		return err.Error() + " · /login"

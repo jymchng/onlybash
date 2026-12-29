@@ -41,11 +41,11 @@ func (m *model) reconnectOrFinish(cause error) (*model, tea.Cmd) {
 	if m.reconnects >= streamReconnectAttempts {
 		err := cause
 		if err == nil {
-			err = errs.Errorf("event stream closed before task completion")
+			err = errs.Errorf("it ended before the turn did")
 		}
 		var gone *client.GoneError
 		if !errors.As(err, &gone) { // that one says it all
-			err = errs.Errorf("event stream disconnected: %w; the task may still be running — reattach to check its status", err)
+			err = errs.Errorf("lost the connection to the daemon: %w. The turn may still run: onlybash agents shows it", err)
 		}
 		m.clearReconnect()
 		m.finishTurn(nil, nil, err)

@@ -17,6 +17,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 type cachedEntry struct {
@@ -383,11 +385,11 @@ func (m *model) hasTail() bool {
 }
 
 // appendTail appends the post-history blocks to body exactly as
-// conversationBody always has.
+// conversationBody always has, a blank line before a streamed answer.
 func (m *model) appendTail(body string) string {
 	body = m.appendLive(body)
 	if m.running && m.answer != "" {
-		body += m.streamedAnswer()
+		body = spaceJoin(body, m.streamedAnswer())
 	}
 	return m.appendQueue(body)
 }
@@ -429,7 +431,7 @@ func (m *model) appendQueue(body string) string {
 		for _, text := range m.queuedTexts() {
 			body += strings.TrimRight(layoutText(renderUserTurn(&m.opts, wrapPrompt(text, flowWidth), true), m.flowCells()), "\n") + "\n"
 		}
-		body += layoutText(m.styles.dim.Render("  ⎿  Queued · ctrl+x ctrl+s to send now")+"\n", m.contentWidth())
+		body += layoutText(m.styles.dim.Render("  ⎿  "+i18n.T("Queued · ctrl+x ctrl+s to send now"))+"\n", m.contentWidth())
 	}
 	return body
 }
@@ -461,6 +463,7 @@ func (m *model) conversationLines() (lines []string, ok bool) {
 
 // withTail returns flat followed by the lines of the running command, the
 // streamed answer, the queue and extra; spaced puts them through spaceBlocks.
+// The answer always gets its blank line: it would jump down when it is whole.
 // Nothing looks further back than the last two lines, so a frame does not
 // read the history. The result may use flat's spare capacity: it holds until
 // the next call.
@@ -487,7 +490,7 @@ func (m *model) withTail(flat []string, endsNL, spaced bool, extra string) []str
 			lines, nl = rc.answer.appendTo(lines, m.answer, width, answerMark(&m.opts), st, spaced, true), true
 		} else {
 			lines, nl = extendLines(lines, nl, func(end string) string {
-				return join(end, m.streamedAnswer())
+				return spaceJoin(end, m.streamedAnswer())
 			})
 		}
 	} else {
