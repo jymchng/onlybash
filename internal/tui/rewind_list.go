@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // rewindList is what the sheet shows before a prompt is chosen.
@@ -34,7 +35,7 @@ func (l *rewindList) count() int {
 func (m *model) openRewindList(rows []rewindPrompt, note string) {
 	l := &rewindList{previous: m.previous, rows: rows, note: note}
 	if l.count() == 0 {
-		m.sessionReply("/rewind", "No prompts to rewind to. Send one first.", false)
+		m.sessionReply("/rewind", i18n.T("No prompts to rewind to. Send one first."), false)
 		return
 	}
 	m.rewindPanel, m.panelFocus = &rewindSheet{command: "/rewind", list: l, sel: l.count() - 1}, false
@@ -44,13 +45,13 @@ func (m *model) openRewindList(rows []rewindPrompt, note string) {
 func changesLabel(p *client.RewindPrompt) string {
 	switch {
 	case p == nil:
-		return "code changes unknown"
+		return i18n.T("code changes unknown")
 	case p.Files > 0:
 		return fmt.Sprintf("%s +%d -%d", countFiles(p.Files), p.Insertions, p.Deletions)
 	case !p.CanRestoreFiles || p.Unfinished:
-		return "code changes unknown"
+		return i18n.T("code changes unknown")
 	}
-	return "no code changes"
+	return i18n.T("no code changes")
 }
 
 func (m *model) handleRewindListKey(msg tea.KeyMsg) tea.Cmd {
@@ -111,15 +112,16 @@ func (m *model) rewindStep(cmd tea.Cmd) tea.Cmd {
 func (m *model) leaveRewind() {
 	s := m.rewindPanel
 	if m.rewindPanel = s.back; s.back == nil {
-		m.sessionReply(s.command, "Nothing was changed.", false)
+		m.sessionReply(s.command, i18n.T("Nothing was changed."), false)
 	}
 }
 
-func (s *rewindSheet) escWord() string {
+// escHint ends the line of keys.
+func (s *rewindSheet) escHint() string {
 	if s.back != nil {
-		return "go back"
+		return i18n.T("esc to go back")
 	}
-	return "leave"
+	return i18n.T("esc to leave")
 }
 
 // rewindListRows is how many prompts the list shows at once.
@@ -131,11 +133,11 @@ func (m *model) renderRewindList(b *textBuilder, line func(string), width int) {
 	from := min(max(0, s.sel-show/2), max(0, total-show))
 	to := min(total, from+show)
 	if from > 0 {
-		line(st.hit(hitMove, 0, false) + st.dim.Render(fmt.Sprintf("  ↑ %d more", from)))
+		line(st.hit(hitMove, 0, false) + st.dim.Render(i18n.F("  ↑ %d more", from)))
 	}
 	rows := s.list.rows
 	if s.list.previous != "" {
-		rows = append([]rewindPrompt{{text: "/resume " + s.list.previous + " (previous session)"}}, rows...)
+		rows = append([]rewindPrompt{{text: i18n.F("/resume %s (previous session)", s.list.previous)}}, rows...)
 	}
 	for i := from; i < to; i++ {
 		r, mark, tail := rows[i], "  ", ""
@@ -149,11 +151,11 @@ func (m *model) renderRewindList(b *textBuilder, line func(string), width int) {
 		line(st.hit(hitEnter, i, i == s.sel) + mark + text + st.dim.Render(tail))
 	}
 	if to < total {
-		line(st.hit(hitMove, total-1, false) + st.dim.Render(fmt.Sprintf("  ↓ %d more", total-to)))
+		line(st.hit(hitMove, total-1, false) + st.dim.Render(i18n.F("  ↓ %d more", total-to)))
 	}
 	b.WriteString("\n")
 	if s.list.note != "" {
-		line(st.dim.Render("Files cannot be restored: " + s.list.note))
+		line(st.dim.Render(i18n.T("Files cannot be restored: ") + s.list.note))
 	}
-	line(st.dim.Render("↑/↓ to choose · enter to go on · esc to leave"))
+	line(st.dim.Render(i18n.T("↑/↓ to choose · enter to go on · esc to leave")))
 }

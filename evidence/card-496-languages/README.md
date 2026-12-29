@@ -10,3 +10,4 @@ The built program in tmux, 100 and 60 columns, in English and in German. No mode
 | `settings/settings-100.txt`, `settings/settings-60.txt` | `/status`; `/config`, then `mod`; `/usage`; `/stats`; `/permissions` and a new rule; `/config` with a wrong value | the sheets of settings and permissions; an empty home folder, so without figures |
 | `agents/agents-100.txt`, `agents/agents-60.txt` | a command moved to the background with ctrl+b; `/tasks` and its page; `/workflows`; `/resume`; ← and `?` in the hub | background work, the list of conversations and the agents hub |
 | `panels/panels-100.txt`, `panels/panels-60.txt` | `/mcp`, `/hooks`, `/skills`, `/plugin` with all tabs, `/plugin install ./demo` | the panels in both languages; the two pages that ask for an approval are English as a whole |
+| `goals/goals-100.txt`, `goals/goals-60.txt` | `/rewind` up to restored files, `/export`, `/goal` | the panels in English, then in German |
