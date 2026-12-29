@@ -53,6 +53,7 @@ export class Back {
   }
 
   list(from) {
+    this.asked = undefined;
     const g = this.got, all = [...g.prompts].reverse();
     if (g.cannot || !all.length) {
       this.body.replaceChildren(el('div', { class: 'note' }, el('p', {}, g.cannot || words.goBackNone)));
@@ -111,8 +112,8 @@ export class Back {
       el('div', { class: 'asks' }, button(words.keepIt, () => this.list(p?.task_id)), !nothing && button(p ? words.goBackDo : words.undoFiles, () => this.go(p, scope, what, got.tree), 'main-one')),
     ].filter(Boolean));
     const chosen = this.body.querySelector('input:checked');
-    (this.again === scope && chosen ? chosen : title).focus({ preventScroll: true });
-    this.again = scope;
+    (this.asked === p && chosen ? chosen : title).focus({ preventScroll: true });
+    this.asked = p;
   }
 
   async go(p, scope, what, tree) {

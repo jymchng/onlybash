@@ -115,7 +115,7 @@ export const words = {
   filesLost: 'Files in the project folder on your computer are changed. That can be undone here until the next time.',
   noFileBack: 'No file would change.',
   putBack: (n) => `${count(n, 'file is', 'files are')} put back`,
-  deleted: (n) => `${count(n, 'file is', 'files are')} deleted, as they were not there`,
+  deleted: (n) => `${count(n, 'file is', 'files are')} deleted, as ${n === 1 ? 'it was' : 'they were'} not there`,
   kept: (n) => count(n, 'file stays as it is', 'files stay as they are'),
   why: (reason) => ({ edited_since: 'changed since by something else', edited_between_turns: 'changed between the turns by something else', shared_turn: 'another conversation worked there, too', unfinished_turn: 'the turn was cut short', too_large: 'too large' }[reason] || String(reason).replaceAll('_', ' ')),
   moreFiles: (n) => `${count(n, 'more file', 'more files')}.`,

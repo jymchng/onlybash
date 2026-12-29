@@ -47,6 +47,7 @@ func TestGoingBackOnThePage(t *testing.T) {
 		p.Sees("What goes back")
 		p.Sees("That cannot be undone.")
 		p.Sees("1 file is put back")
+		p.Sees("1 file is deleted, as it was not there")
 		p.Sees("1 file stays as it is")
 		p.Until("the focus on the question", `document.activeElement.textContent.startsWith('Go back to before')`)
 		p.Shot("back-ask-" + name)
