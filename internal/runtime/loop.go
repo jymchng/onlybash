@@ -202,6 +202,8 @@ type runState struct {
 	ws           *Workspace
 	tr           *Transcript
 	meter        *BudgetMeter
+	landed       func()  // for the request under way (budget_gate.go)
+	lastReply    float64 // what the last reply cost
 	tools        *toolRegistry
 	callerCtx    context.Context
 	turn         int
@@ -330,7 +332,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 {
 		st.meter.session = b
 	}
-	st.meter.within = cfg.Within
+	st.meter.within, st.meter.script = cfg.Within, cfg.Script
+	defer st.land()
 	st.meter.tell = func(kind string, data map[string]any) { e.emit(&cfg, kind, data) }
 	st.meter.unpriced = func(modelName string) { e.unpriced(&cfg, st, modelName) }
 	runCtx = withBudget(runCtx, st.meter)
@@ -759,7 +762,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 		}
 
-		if err := e.charge(&cfg, st, req.Model, sentAt, resp, ""); err != nil {
+		err = e.charge(&cfg, st, req.Model, sentAt, resp, "")
+		st.land()
+		if err != nil {
 			e.failRun(st, err, "budget_exceeded")
 			return finalize(err)
 		}
