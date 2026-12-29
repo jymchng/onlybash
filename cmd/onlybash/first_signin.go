@@ -52,6 +52,7 @@ var lookLocal = model.LookLocal
 // signInChoices are the rows of the question and of its list of all
 // providers.
 func signInChoices(cfg *config.Config) (first, all []signInChoice) {
+	w := wordsFor(signInTexts)
 	title := func(name string) string {
 		if _, ps, ok := cfg.LookupProvider(name); ok && ps.Title != "" {
 			return ps.Title
@@ -59,24 +60,25 @@ func signInChoices(cfg *config.Config) (first, all []signInChoice) {
 		return name
 	}
 	for _, k := range cfg.WithKey() {
-		about := "you stored a key"
+		about := w.f("you stored a key")
 		if k.Env != "" {
-			about = "key in " + k.Env
+			about = w.f("key in %s", k.Env)
 		}
 		first = append(first, signInChoice{provider: k.Provider, label: title(k.Provider), about: about, ready: true})
 	}
 	runs := localServers(cfg)
 	for _, name := range cfg.ProviderNames() {
 		if n, ok := runs[name]; ok {
-			about := "runs on this computer, 1 model"
+			about := w.f("runs on this computer, 1 model")
 			if n != 1 {
-				about = fmt.Sprintf("runs on this computer, %d models", n)
+				about = w.f("runs on this computer, %d models", n)
 			}
 			first = append(first, signInChoice{provider: name, label: title(name), about: about, ready: true})
 		}
 	}
 	for _, c := range signInWays {
 		if _, ps, ok := cfg.LookupProvider(c.provider); ok && !ps.Disabled && !slices.ContainsFunc(first, func(f signInChoice) bool { return f.provider == c.provider }) {
+			c.label, c.about = w.f(c.label), w.f(c.about)
 			first = append(first, c)
 		}
 	}
@@ -85,23 +87,23 @@ func signInChoices(cfg *config.Config) (first, all []signInChoice) {
 		if ps.Hidden || ps.Disabled {
 			continue
 		}
-		c := signInChoice{provider: name, label: title(name), about: "API key"}
+		c := signInChoice{provider: name, label: title(name), about: w.f("API key")}
 		switch _, running := runs[name]; {
 		case running:
-			c.about, c.ready = "runs on this computer", true
+			c.about, c.ready = w.f("runs on this computer"), true
 		case ps.Local:
-			c.about = "a server on this computer; does not run now"
+			c.about = w.f("a server on this computer; does not run now")
 		case strings.EqualFold(ps.Auth, "chatgpt-oauth"):
-			c.about = "signs in with the browser"
+			c.about = w.f("signs in with the browser")
 		case ps.InCloud():
-			c.about = "uses your account there"
+			c.about = w.f("uses your account there")
 		case ps.BaseURL == "":
-			c.about = "needs an address in the settings"
+			c.about = w.f("needs an address in the settings")
 		}
 		all = append(all, c)
 	}
 	sort.Slice(all, func(i, j int) bool { return strings.ToLower(all[i].label) < strings.ToLower(all[j].label) })
-	return append(first, otherProvider), all
+	return append(first, signInChoice{label: w.f(otherProvider.label), about: w.f(otherProvider.about)}), all
 }
 
 // localServers looks for the model servers that need no setting up, and says
@@ -130,6 +132,7 @@ func localServers(cfg *config.Config) map[string]int {
 
 type signInDialog struct {
 	title         string
+	words         words
 	first, all    []signInChoice
 	listing       bool   // the list of all providers is open
 	filter        string // what was typed to find one there
@@ -140,7 +143,8 @@ type signInDialog struct {
 }
 
 func newSignInDialog(title string, first, all []signInChoice, r *lipgloss.Renderer) *signInDialog {
-	return &signInDialog{title: title, first: first, all: all,
+	w := wordsFor(signInTexts)
+	return &signInDialog{title: w.f(title), words: w, first: first, all: all,
 		bold: r.NewStyle().Bold(true), dim: r.NewStyle().Faint(true), on: r.NewStyle().Foreground(lipgloss.Color("6"))}
 }
 
@@ -219,12 +223,12 @@ func (d *signInDialog) View() string {
 		return ""
 	}
 	out := []string{"", "  " + d.bold.Render(d.title), ""}
-	keys := "↑/↓ to choose · enter to confirm · esc to leave"
+	keys := d.words.f("↑/↓ to choose · enter to confirm · esc to leave")
 	if d.listing {
-		out = append(out, ansi.Truncate("  Find: "+d.filter+"▏", d.width, "…"), "")
-		keys = "type to find · ↑/↓ to choose · enter to confirm · esc to go back"
+		out = append(out, ansi.Truncate("  "+d.words.f("Find: %s", d.filter)+"▏", d.width, "…"), "")
+		keys = d.words.f("type to find · ↑/↓ to choose · enter to confirm · esc to go back")
 	} else {
-		out = append(append(out, wrapped("OnlyBash works with a model of your choice. You can change it at any time.", d.width)...), "")
+		out = append(append(out, wrapped(d.words.f("OnlyBash works with a model of your choice. You can change it at any time."), d.width)...), "")
 	}
 	head := len(out)
 	foot := []string{""}
@@ -256,7 +260,7 @@ func (d *signInDialog) View() string {
 		out = append(out, ansi.Truncate(line, d.width, "…"))
 	}
 	if len(rows) == 0 {
-		out = append(out, "    No provider has this in its name.")
+		out = append(out, "    "+d.words.f("No provider has this in its name."))
 	}
 	out = append(out, foot...)
 	if over := len(out) - d.height; over > 0 { // the choices are what counts

@@ -224,7 +224,7 @@ func askToMove(dir string, in io.Reader, w io.Writer) (ok bool, done func(), err
 	p := personAt(in, "No, stay in the folder I am in")
 	if due {
 		if !p.dialog(w) {
-			showFolder(q, w)
+			showFolder(q, p.words(), w)
 		}
 		if askFolder(q, p, w, w) != folderYes {
 			return false, nil, nil

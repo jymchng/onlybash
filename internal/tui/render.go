@@ -188,6 +188,7 @@ type Options struct {
 	TitleAuto              bool // SessionTitle is not a name the person gave
 	AgentHub               bool
 	FromClaudeCode         bool // a first start beside Claude Code: names /import
+	LanguageNote           bool // say that the interface has the locale's language
 	JustUpdated            bool
 }
 
