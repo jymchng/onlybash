@@ -260,8 +260,8 @@ select.field { cursor: pointer; text-overflow: ellipsis; }
 .ask .button small, .pick small { display: block; color: var(--dim); }
 .ask .button.main-one small { color: inherit; }
 .ask .dim { color: var(--dim); font-size: .9rem; }
-.new details.with > * + * { margin-top: 8px; }
-.new details.with summary { min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 0 6px; cursor: pointer; }
+.new details.with > select + label { display: block; margin-top: 12px; }
+.new details.with summary { min-height: 44px; padding-block: 10px; cursor: pointer; overflow-wrap: anywhere; }
 .new details.with summary span { color: var(--dim); overflow-wrap: anywhere; }
 .new form, .new fieldset { display: grid; gap: 10px; }
 .new fieldset { border: 0; padding: 0; min-width: 0; }

@@ -73,8 +73,8 @@ the streams ask nginx not to hold them back, and say something every 15 seconds.
 
 ## The page
 
-The list has the conversations that **wait for you** first, then those that work, then the others, the newest on top. On a
-phone a conversation takes the whole page; from 860 pixels on the list stands beside it.
+The list has the conversations that **wait for you** first, then those that work, then the pinned ones, then the others, the newest
+on top. Archived ones are behind a button at its end. On a phone a conversation takes the whole page; from 860 pixels on the list stands beside it.
 
 * **The search** above the list looks through all conversations, also those that the list has not read yet: in their names,
   folders and first words, and in what you and OnlyBash said in them, not in the output of commands. It shows the first line
@@ -119,13 +119,15 @@ phone a conversation takes the whole page; from 860 pixels on the list stands be
   agent of the server or that you did not begin. So is a git repository that you have not trusted, and a folder with
   settings that need your trust and do not have it: a browser is not asked about that. Any other folder has nothing to
   trust, and is offered. It begins in manual mode, or in plan or dontAsk where the settings there say so, never in a wider
-  one, and with the model of the conversation that you had there last but without its flags; the page names those. It gets a [title](tui.md#titles) as one that began in the terminal. After that
+  one, and without the flags of the conversation that you had there last; the page names those. The model is that conversation's, and the
+  effort that of your settings, until you choose others under *Model and effort*: of the models that the provider offers and your settings allow. It gets a [title](tui.md#titles) as one that began in the terminal. After that
   it is a conversation as any other, for the terminal too.
 * **⋯**, at the top of a conversation, has its **name** to change; the **model** that its next turn runs on, of those that its provider
   offers and your [settings](configuration.md) allow; the **effort**, which goes with your next message that begins a turn and holds until it is
-  changed, here or by a terminal that sends its own; and the **cost** of its turns so far. A hook around a
+  changed, here or by a terminal that sends its own; and the **cost** of its turns so far. **Pin** puts the conversation on top of the list, **Archive** takes it out;
+  the same button takes that back, and the terminal's list has it, too. Nothing is deleted here; the terminal's [agents hub](tui.md) does that. A hook around a
   [model switch](configuration.md#hooks) runs as in the terminal, and its question is shown. Another provider would get all that was said,
-  so change to one in the terminal, with `/model`. A conversation without permission checks has its name and its cost there only.
+  so change to one in the terminal, with `/model`. A conversation without permission checks has its name, its place in the list and its cost there only.
 * **The plan and the task list** of a conversation stand beside the answer from 1200 pixels on, and folded above the message line on
   a smaller page: the last plan, with what you said to it, and the last list, also after its turn and when the page is loaded again. A list of
   which all is done goes with its turn.
