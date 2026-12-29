@@ -223,9 +223,7 @@ func narrowMode(parent, want core.PermissionMode, policy string) core.Permission
 	case parent == core.PermPlan || want == core.PermPlan:
 		return core.PermPlan
 	case parent == core.PermDontAsk || want == core.PermDontAsk:
-		// dontAsk refuses what every mode but plan would ask about or run;
-		// core's order, made for phases, places it above auto.
-		return core.PermDontAsk
+		return core.PermDontAsk // refuses what every mode but plan would ask about or run
 	case policy == core.ApprovalAlways && want == core.PermAcceptEdits:
 		want = core.PermManual // acceptEdits would skip the approval of edits
 	}

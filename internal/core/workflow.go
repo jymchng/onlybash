@@ -118,10 +118,10 @@ const (
 )
 
 // permissionRank orders modes from most to least restrictive, for
-// narrowing (PRD-018): plan < manual < acceptEdits < auto < dontAsk <
-// bypassPermissions.
+// narrowing (PRD-018): plan < dontAsk < manual < acceptEdits < auto <
+// bypassPermissions. dontAsk refuses what manual asks about.
 var permissionRank = map[PermissionMode]int{
-	PermPlan: 0, PermManual: 1, PermAcceptEdits: 2, PermAuto: 3, PermDontAsk: 4, PermBypass: 5,
+	PermPlan: 0, PermDontAsk: 1, PermManual: 2, PermAcceptEdits: 3, PermAuto: 4, PermBypass: 5,
 }
 
 // NarrowPermissionMode returns the more restrictive of m and ceiling; an
