@@ -13,6 +13,10 @@ the GitHub release notes.
 
 ## [0.8.207] - 2026-12-29
 
+### Security
+- Unpacking, copying or downloading files over your home folder or OnlyBash's own asks when it could replace what you approved. (card #497)
+- SECURITY.md and the docs: set `failIfUnavailable: true` beside `sandbox.enabled` for now. Without it, a turn whose test of the sandbox fails runs its commands without one. The repair follows. (card #503)
+
 ### Added
 - **Amazon Bedrock, Google Cloud (Vertex AI) and Microsoft Foundry** for Anthropic's models, with the sign-ins that you have there: AWS profiles, roles, SSO or a Bedrock key; gcloud's sign-in, a service account or workload identity; `az login` or a key. `/model` lists what the cloud reports; `awsAuthRefresh` and `gcpAuthRefresh` sign in again. `azure` takes your resource's address, on the v1 API or a dated `api-version`. **None was tried with a real account yet.** (#46, card #492)
 - `/theme` makes and changes themes with a live preview. (card #491)
@@ -22,8 +26,12 @@ the GitHub release notes.
 - `onlybash update` follows `autoUpdatesChannel` (`latest`, or `stable`: at least a week old) and never goes below `minimumVersion` or `requiredMinimumVersion`. (card #495)
 - `sandbox.credentials.files` and `envVars` hide files and variables from commands in the sandbox. `strictPluginOnlyCustomization` lets administrators allow skills, agents, hooks and MCP servers from plugins only. (card #495)
 - `alwaysThinkingEnabled: false` or `MAX_THINKING_TOKENS=0` turns thinking off where the model can do without it; `MAX_STRUCTURED_OUTPUT_RETRIES` and `enableWorkflows`. (card #495)
-- `--plugin-dir` takes `.zip` archives, stream-json shows the calls of subagents, and `onlybash auth status` prints JSON and says whether a model can be used. (card #491)
+- `--plugin-dir` takes `.zip` archives or a folder with several plugins, and the status line gets `agent.name`. (card #491)
 - `onlybash doctor` shows what takes how much room on the disk. (card #493)
+
+### Changed
+- `onlybash auth status` prints JSON and exits with 1 when the provider in use cannot be used, as Claude Code's does; `--text` prints the table as before. (card #491)
+- stream-json has more lines: the tasks and tool calls of subagents, with `parent_tool_use_id`. (card #491)
 
 ### Fixed
 - **A damaged list of conversations no longer stops OnlyBash or empties the list.** The next start rebuilds it from what can be read, a last good copy and the conversations' folders, keeps the damaged file, and says once what came back. Schedules and workflow runs come back paused, and no conversation in bypass mode. Not for lists in PostgreSQL. (card #493)
