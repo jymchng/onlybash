@@ -519,9 +519,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				}
 				return exitError
 			}
-			if f, ok := termtext.File(stdout); !cfg.NoSignIn() || printResult || cf.json || !ok || !onTerminal(stdout) || !terminalFile(os.Stdin) || !canAskOnScreen(f) {
+			if f, ok := termtext.File(stdout); printResult || cf.json || !ok || !onTerminal(stdout) || !terminalFile(os.Stdin) || !canAskOnScreen(f) {
 				return fail(stderr, errors.New(problem))
-			} else if code, done := firstSignIn(os.Stdin, f, stdout, stderr); code < 0 {
+			} else if code, done := firstSignIn(cfg, os.Stdin, f, stdout, stderr); code < 0 {
 				return fail(stderr, errors.New(problem))
 			} else if !done {
 				return code

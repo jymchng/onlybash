@@ -1,0 +1,20 @@
+
+  Which provider should OnlyBash use?
+
+  OnlyBash works with a model of your choice. You can
+  change it at any time.
+
+  ❯ 1. Google Gemini       key in GEMINI_API_KEY
+    2. OpenAI              key in OPENAI_API_KEY
+    3. ChatGPT account
+    4. Anthropic API key
+    5. OpenRouter API key  models of many companies
+    6. Another provider    lists them all, local ones too
+
+  ↑/↓ to choose · enter to confirm · esc to leave
+
+
+
+
+
+
