@@ -460,46 +460,56 @@ const cancelTries = 10
 
 func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r, "task_id")
+	task, err := s.cancel(r.Context(), id, func() {
+		if by, ok := interruptedBy(r); ok && s.Interrupted != nil {
+			s.Interrupted(id, by)
+		}
+	})
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, task)
+}
+
+// cancel ends a task that runs or waits to; noted is called before its run is
+// stopped.
+func (s *Server) cancel(ctx context.Context, id string, noted func()) (*core.Task, error) {
 	var task *core.Task
 	var now time.Time
 	for try := 1; ; try++ {
 		var err error
-		if task, err = s.deps.Store.GetTask(r.Context(), id); err != nil {
-			respondError(w, r, err)
-			return
+		if task, err = s.deps.Store.GetTask(ctx, id); err != nil {
+			return nil, err
 		}
 		next, err := task.State.TransitionTo(core.TaskCancelled)
 		if err != nil {
-			respondError(w, r, err)
-			return
+			return nil, err
 		}
 		prevState, prevVersion := task.State, task.Version
 		task.State = next
 		task.Version++
 		now = core.Now()
 		task.FinishedAt = &now
-		err = s.deps.Store.CompareAndSwapTask(r.Context(), task, prevState, prevVersion)
+		err = s.deps.Store.CompareAndSwapTask(ctx, task, prevState, prevVersion)
 		if err == nil {
 			break
 		}
 		// The task moved on meanwhile, usually because its run just began: it
 		// is to be stopped all the same. One that ended is refused above.
 		if !errors.Is(err, store.ErrConflict) || try == cancelTries {
-			respondError(w, r, err)
-			return
+			return nil, err
 		}
 	}
-	if by, ok := interruptedBy(r); ok && s.Interrupted != nil {
-		s.Interrupted(id, by)
-	}
+	noted()
 	if s.CancelTask != nil {
 		s.CancelTask(id)
 	}
-	_ = s.deps.Store.AppendEvent(r.Context(), &core.Event{
+	_ = s.deps.Store.AppendEvent(ctx, &core.Event{
 		ID: core.NewID(core.PrefixEvent), TaskID: id, Type: "task.cancelled", At: now,
 	})
 	s.PublishNotification(Notification{Type: "task.changed", TaskID: task.ID, SessionID: task.SessionID, AgentID: task.AgentID, State: string(task.State)})
-	writeJSON(w, http.StatusOK, task)
+	return task, nil
 }
 
 func (s *Server) resumeTask(w http.ResponseWriter, r *http.Request) {

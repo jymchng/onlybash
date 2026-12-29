@@ -1312,6 +1312,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			}
 			md = startedFrom(md, startSource)
 			md["goal_flow_headless"] = "true" // nobody to ask (PRD-026)
+			delete(md, core.MetaEndUnread)    // the run is followed, not its turns
 			return runGoalFlowPrint(ctx, c, sid, newSessionID == "", startRequest(goalStart, md), outputFormat, verbose, stdout, stderr)
 		}
 		opts.GoalFlow = goalStart
