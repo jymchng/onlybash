@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -506,6 +507,11 @@ func (h *scheduler) finish(ctx context.Context, s *core.Schedule, outcome, reaso
 			shells = append(shells, sh.ID+" ("+capText(sh.Title(), 200)+")")
 		}
 	}
+	away := false // a provider that is down for a while is no fault of the schedule
+	if outcome == core.ScheduleRunFailed {
+		failure, _ := workflowHost{h.srv}.Failure(ctx, taskID)
+		away = model.Passes(failure)
+	}
 	s = h.amend(ctx, s, func(c *core.Schedule) bool {
 		r := findRun(c, taskID)
 		if r == nil || r.Finished() {
@@ -517,7 +523,9 @@ func (h *scheduler) finish(ctx context.Context, s *core.Schedule, outcome, reaso
 		case core.ScheduleRunCompleted:
 			c.Failures = 0
 		case core.ScheduleRunFailed:
-			c.Failures++
+			if !away {
+				c.Failures++
+			}
 		}
 		if c.Failures >= scheduleFailures && c.Status == core.ScheduleActive {
 			c.Status, c.NextAt = core.SchedulePaused, nil

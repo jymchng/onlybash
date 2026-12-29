@@ -354,6 +354,29 @@ func httpFailure(status int, code, msg string) (kind, details string) {
 	return "invalid_request", details
 }
 
+// ConnectionFailed is Failure for a provider that cannot be reached.
+const ConnectionFailed = "connection_failed"
+
+// Failure is why a provider gave no answer: a word of FailureKind or
+// ConnectionFailed, "" for an error of another kind.
+func Failure(err error) string {
+	kind, _ := FailureKind(err)
+	if kind != "unknown" {
+		return kind
+	}
+	ue, p := (*url.Error)(nil), (*Problem)(nil)
+	if (errors.As(err, &ue) || errors.As(err, &p) && p.cause != nil) && !staysBroken(err) {
+		return ConnectionFailed // or a network's sign-in page answered
+	}
+	return ""
+}
+
+// Passes reports whether a Failure usually ends by itself, so that the same
+// request is worth sending again later.
+func Passes(failure string) bool {
+	return failure == "server_error" || failure == "rate_limit" || failure == ConnectionFailed
+}
+
 // FailureKind sorts an error of a model request into the types that a
 // StopFailure hook of Claude Code knows, "unknown" for one that fits none,
 // such as a connection that failed. details is the HTTP status, if any.

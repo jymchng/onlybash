@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"slices"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/core"
@@ -21,7 +23,7 @@ const metaPhaseModel = "workflow_phase_model"
 
 // metaHeadless in a run's settings marks a run nobody attends (onlybash -p
 // --goal-max): its phases are not offered ask_user_question (PRD-026).
-const metaHeadless = "goal_flow_headless"
+const metaHeadless = workflow.SettingNoWait
 
 // startWorkflows creates the workflow driver
 // and takes over the runs no live daemon owns (022 §3).
@@ -156,6 +158,23 @@ func (h workflowHost) TaskOutcome(ctx context.Context, taskID string) (core.Task
 	return t.State, t.Error, true
 }
 
+// Failure reads from the task's last event why its provider gave no answer.
+func (h workflowHost) Failure(ctx context.Context, taskID string) (failure string, retryAt time.Time) {
+	evs, err := h.s.Store.ListEvents(ctx, taskID, 0, 0)
+	if err != nil {
+		return "", retryAt
+	}
+	for _, e := range slices.Backward(evs) {
+		// The runtime's event says it; the executor's own comes after it.
+		if failure, _ = e.Data["failure"].(string); e.Type == "task.failed" && failure != "" {
+			at, _ := e.Data["retry_at"].(string)
+			retryAt, _ = time.Parse(time.RFC3339, at)
+			return failure, retryAt
+		}
+	}
+	return "", retryAt
+}
+
 func (h workflowHost) TaskExists(ctx context.Context, taskID string) bool {
 	_, err := h.s.Store.GetTask(ctx, taskID)
 	return err == nil
@@ -186,6 +205,7 @@ func (h workflowHost) ToolsRan(ctx context.Context, taskID string) int {
 // does, and waits for the answer: the give-up question (023 §4).
 func (h workflowHost) Ask(ctx context.Context, sessionID, taskID string, q core.Question) (string, error) {
 	st := h.s.Store
+	h.expireOld(ctx, taskID, q.Question)
 	apr := &core.Approval{
 		ID: core.NewID(core.PrefixApproval), TaskID: taskID, SessionID: sessionID, Action: "ask_user_question",
 		Detail: q.Question, Kind: core.ApprovalKindQuestion, Questions: []core.Question{q},
@@ -224,6 +244,21 @@ func (h workflowHost) Ask(ctx context.Context, sessionID, taskID string, q core.
 		return v, nil
 	}
 	return "", nil
+}
+
+// expireOld ends the same question of a daemon that was killed: nobody waits
+// for its answer, and two would stand there.
+func (h workflowHost) expireOld(ctx context.Context, taskID, question string) {
+	ctx = context.WithoutCancel(ctx)
+	old, err := h.s.Store.ListApprovals(ctx, taskID, core.ApprovalPending)
+	if err != nil {
+		return
+	}
+	for _, a := range old {
+		if a.Kind == core.ApprovalKindQuestion && a.Detail == question {
+			_ = h.s.Store.DecideApproval(ctx, a.ID, string(core.ApprovalExpired), "goal-flow", core.Now())
+		}
+	}
 }
 
 // newestTopLevelTask is the session's newest task that is not a subagent's.

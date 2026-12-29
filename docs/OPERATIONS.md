@@ -249,6 +249,15 @@ the `workflow_runs` table on Postgres. Each run is claimed by one daemon
 - **Crash.** The next daemon (or another server on the same database) takes
   over a running run once its lease has lapsed. The interrupted phase task
   counts as an attempt.
+- **Provider away.** When the provider fails, cannot be reached or limits the rate,
+  the run pauses (`provider_away`, `rate_limited`) without counting an attempt and goes on
+  by itself: when the limit ends, if the provider says so, else after 1, 2, 4, 8, 16 and then
+  every 30 minutes, for about a day. The terminal, `onlybash goal-max list` and `resume_at`
+  say when; a message or `/goal-max resume` goes on at once, `/goal-max pause` ends the wait. The daemon stays for it, and after a
+  restart it still holds. With `onlybash -p` the run stays paused instead.
+- **Refused.** A key that is refused, no credit, or a model that is not there pauses it
+  (`provider_refused`) until you resume it; what the provider said stands beside it.
+- **A question that waits** when the daemon stops is asked again after the start.
 - **Decode failure.** A run whose stored context does not decode is marked
   `failed` with the decode error. It is never repaired or restarted at
   clarify.

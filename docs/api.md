@@ -1296,7 +1296,9 @@ the session's mode was changed during the active run).
 A workflow run record (`core.WorkflowRun`, PRD-022) has `workflow_run_id`,
 `workflow`, `session_id`, `state` (`running`, `paused`, `completed`,
 `failed`, `cancelled`), `pause_reason` (`person`, `cancelled`, `gave_up`,
-`rate_limited`, `settings_unreadable`, `error`, `daemon_stopped`), `intent`, `phase`,
+`rate_limited`, `provider_away`, `provider_refused`, `settings_unreadable`, `error`, `daemon_stopped`),
+`pause_detail` (what the provider said), `resume_at` (when a run that waits for the
+provider goes on by itself) and `waits` (how often it did so in a row), `intent`, `phase`,
 `phase_iteration`, `attempt`, `phase_task_id`, `phase_task_iteration`,
 `phase_task_ids`, `context` (the workflow's own state; for goal_flow, its
 phase, goal list and attempt counts), `owner`, `lease_expiry`, `version`,
@@ -1321,6 +1323,8 @@ waits before a retry; a request that got no reply is not in it) and `deferred_to
 one). `task.failed` has `reason`, one of Claude Code's `terminal_reason` words:
 `max_turns`, `budget_exhausted`, `structured_output_retry_exhausted`, `prompt_too_long`, `hook_stopped`,
 `api_error`, `turn_setup_failed`; it is absent when the run could not begin.
+When the provider gave no answer, `failure` says why: `server_error`, `rate_limit`,
+`connection_failed`, `authentication_failed`, `billing_error`, `model_not_found` or `invalid_request`.
 When a rate limit stopped the turn and the provider said when that ends, `retry_at`
 is the time (RFC 3339, UTC). When the last answer broke off and no retry brought it
 whole, or the output limit or a content filter cut it short, `partial_output` is
