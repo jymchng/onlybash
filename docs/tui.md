@@ -895,7 +895,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `Ctrl+X F` | Open the last file whose path is on the screen [beside the conversation](#a-file-beside-the-conversation); again, the one before it. |
 | `Ctrl+T` | Hide or show the agent's task list above the prompt. It shows by itself while a turn runs, and a list shared with subagents also between turns while something in it is left. |
 | `Alt+P` | Open the model picker (`/model`); your draft stays. |
-| `Alt+T` | Turn the model's thinking off or on for this session. **Thinking** in `/config` does the same. A model that cannot do without it says `Thinking can't be turned off for this model`: Claude from 5.5 on and Fable, and models of another provider without [`reasoning.off`](configuration.md#reasoning). |
+| `Alt+T` | Turn the model's thinking off or on for this session. **Thinking mode** in `/config` keeps it for all of them ([Without thinking](configuration.md#without-thinking)). A model that cannot do without it says `Thinking can't be turned off for this model`: Claude from 5.5 on and Fable, and models of another provider without [`reasoning.off`](configuration.md#reasoning). |
 | `Shift+↑` / `Shift+↓`, or `Ctrl+X` then `=` / `-` | The next higher or lower effort level that the model takes, for this session. `/effort` keeps one for later sessions too. |
 | `Ctrl+G`, `Ctrl+X Ctrl+E` | Edit the prompt in `$VISUAL` or `$EDITOR`; `Ctrl+G` at the question about a plan edits the plan. |
 | `Ctrl+_` | Take back the last edit of the prompt, a typed word at a time. |

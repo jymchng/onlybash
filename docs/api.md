@@ -1149,8 +1149,9 @@ Task metadata `json_schema` (a JSON Schema object) gives the run a
 `structured_output` tool with that schema as its parameters. A call that
 passes a basic check (type, required, properties, items, enum) ends the run:
 the output is the compact JSON and `task.completed` carries
-`structured_output`. A text-only answer is sent back with a reminder, at most
-twice.
+`structured_output`. An answer that is text only, or does not pass, is sent back. The
+fifth (`MAX_STRUCTURED_OUTPUT_RETRIES`) fails the task, with the `reason`
+`structured_output_retry_exhausted`.
 
 Task metadata `new_session_id: "true"` with a `session_id` that is a UUID
 not in use creates the session under that id (`onlybash --session-id`); a
@@ -1210,7 +1211,8 @@ Task metadata `ultracode` = `"true"` has the model plan [workflows](workflows.md
 `workflow_keyword` = `"true"` says that the person asked for one in this prompt, and holds for this task only.
 
 Task metadata `thinking` = `off` asks for replies without thinking, where the model
-and the provider's `reasoning.off` allow it.
+and the provider's `reasoning.off` allow it; `on` asks for them with it. Without either
+`alwaysThinkingEnabled` of the settings counts. A subagent has its parent's.
 Task metadata `effort` (`low`…`max`) sets the reasoning effort of every
 model call in the task. The `effort` of a skill goes before it from
 where the skill is used to the end of the task, unless `effort_fixed` is `"true"`. The server does not read `effortLevel` or
@@ -1314,7 +1316,7 @@ json|stream-json` builds Claude Code's result object from it.
 `cache_write_tokens`, `api_ms` (how long the model's replies took, with the
 waits before a retry; a request that got no reply is not in it) and `deferred_tool_use` (`id`, `name`, `input` of a call that a hook put off; else left out) and `stop_reason` (why its last reply ended, `""` without
 one). `task.failed` has `reason`, one of Claude Code's `terminal_reason` words:
-`max_turns`, `budget_exhausted`, `prompt_too_long`, `hook_stopped`,
+`max_turns`, `budget_exhausted`, `structured_output_retry_exhausted`, `prompt_too_long`, `hook_stopped`,
 `api_error`, `turn_setup_failed`; it is absent when the run could not begin.
 When a rate limit stopped the turn and the provider said when that ends, `retry_at`
 is the time (RFC 3339, UTC). When the last answer broke off and no retry brought it

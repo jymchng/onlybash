@@ -112,6 +112,12 @@ type Settings struct {
 	DisableWebUI *bool `json:"disableWebUI,omitempty"`
 	// DisableWorkflows switches workflow scripts off (PRD-081).
 	DisableWorkflows *bool `json:"disableWorkflows,omitempty"`
+	// EnableWorkflows false switches them off too (Claude Code's key for
+	// oneself). True undoes no DisableWorkflows.
+	EnableWorkflows *bool `json:"enableWorkflows,omitempty"`
+	// AlwaysThinkingEnabled false has the model answer without thinking, where
+	// it can (ThinkingOff).
+	AlwaysThinkingEnabled *bool `json:"alwaysThinkingEnabled,omitempty"`
 	// NotifySpawner is how a spawned session's finished turn reaches the
 	// session that spawned it, when that one is idle: "wake" (default: the
 	// daemon starts a turn, as BackgroundWake says), "queue" (it waits for
@@ -1053,7 +1059,7 @@ func (s *Settings) merge(o *Settings) {
 		{&s.Verbose, &o.Verbose}, {&s.AutoScrollEnabled, &o.AutoScrollEnabled},
 		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.TerminalTitleFromRename, &o.TerminalTitleFromRename}, {&s.ShowNotificationPreviews, &o.ShowNotificationPreviews}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
 		{&s.PromptSuggestionEnabled, &o.PromptSuggestionEnabled}, {&s.AwaySummaryEnabled, &o.AwaySummaryEnabled},
-		{&s.AutoContinueAtUsageLimit, &o.AutoContinueAtUsageLimit},
+		{&s.AutoContinueAtUsageLimit, &o.AutoContinueAtUsageLimit}, {&s.EnableWorkflows, &o.EnableWorkflows}, {&s.AlwaysThinkingEnabled, &o.AlwaysThinkingEnabled},
 		{&s.Ultracode, &o.Ultracode}, {&s.WorkflowKeywordTriggerEnabled, &o.WorkflowKeywordTriggerEnabled},
 	} {
 		if *b[1] != nil {

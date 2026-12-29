@@ -90,6 +90,12 @@ const AutoModeModel = "ONLYBASH_AUTO_MODE_MODEL"
 // EffortLevel is the reasoning effort that wins over every other choice.
 const EffortLevel = "ONLYBASH_EFFORT_LEVEL"
 
+// Claude Code's variables for thinking and for --json-schema.
+const (
+	MaxThinkingTokens = "MAX_THINKING_TOKENS"
+	StructuredRetries = "MAX_STRUCTURED_OUTPUT_RETRIES"
+)
+
 // SubagentEffort is the reasoning effort of subagents for which nothing else
 // names one.
 const SubagentEffort = "ONLYBASH_SUBAGENT_EFFORT"
@@ -149,6 +155,8 @@ var Vars = []Var{
 	{ForwardSubagents, "CLAUDE_CODE_FORWARD_SUBAGENT_TEXT", "`1` prints the messages of subagents with `-p --output-format stream-json`, as `--forward-subagent-text`"},
 	{SafeMode, "CLAUDE_CODE_SAFE_MODE", "`1` starts in safe mode, as `--safe-mode` (not with `--bg`)"},
 	{EffortLevel, "CLAUDE_CODE_EFFORT_LEVEL", "reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings"},
+	{MaxThinkingTokens, "MAX_THINKING_TOKENS", "`0`: the model answers without thinking, where it can ([Reasoning effort](configuration.md#reasoning-effort)); a positive number turns thinking on, whatever `alwaysThinkingEnabled` says. The number itself does nothing: the effort level says how much"},
+	{StructuredRetries, "MAX_STRUCTURED_OUTPUT_RETRIES", "after how many answers without the form of `--json-schema` a run fails (default 5); also for an agent of a workflow with a `schema`"},
 	{AutoModeModel, "CLAUDE_CODE_AUTO_MODE_MODEL", "full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings)"},
 	{PromptSuggestion, "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION", "`1` suggests a next prompt after an answer, `0` does not ([Suggested next prompt](tui.md#suggested-next-prompt)); wins over the setting `promptSuggestionEnabled`"},
 	{AwaySummary, "CLAUDE_CODE_ENABLE_AWAY_SUMMARY", "`1` recaps the conversation while you are away, `0` does not ([Recap](tui.md#recap)); wins over the setting `awaySummaryEnabled`"},
@@ -390,8 +398,6 @@ var notApplicable = map[string]string{
 	"DISABLE_PROMPT_CACHING_":                    "per Claude model family; use DISABLE_PROMPT_CACHING",
 	"DISABLE_":                                   "switches off something OnlyBash does not have",
 	"ENABLE_PROMPT_CACHING_1H_BEDROCK":           "deprecated in Claude Code",
-	"MAX_THINKING_TOKENS":                        "use the effort level (ONLYBASH_EFFORT_LEVEL)",
-	"MAX_STRUCTURED_OUTPUT_RETRIES":              "the number of reminders for --json-schema output is fixed",
 	"SLASH_COMMAND_TOOL_CHAR_BUDGET":             "the list of skills has a fixed limit of 16,000 characters",
 	"TASK_MAX_OUTPUT_LENGTH":                     "removed in Claude Code",
 	"IS_DEMO":                                    "no demo mode",

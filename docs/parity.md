@@ -339,7 +339,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `taskOutputMaxChars` | not for OnlyBash | Claude Code took it out in 2.1.277 |
 | `autoMode` | same | a model judges ([Auto mode](configuration.md#what-auto-mode-blocks), `internal/server/auto_judge.go`); the agent is told your own entries and deny rules (`internal/runtime/own_rules.go`), and the judge that a file written as a whole loses nothing, or that one the agent never opened loses half of its words or more (`internal/runtime/auto_judge_edits.go`, `internal/config/auto_mode_test.go`) |
 | `useAutoModeDuringPlan` | same | [Plan mode](configuration.md#plan-mode), `internal/runtime/plan_commands_test.go` |
-| `showThinkingSummaries`, `alwaysThinkingEnabled` | missing | reasoning is set by effort and provider; `Alt+T` turns it off for a session |
+| `alwaysThinkingEnabled` | same | also in `/config`; a repository can only turn thinking off (`internal/server/thinking_test.go`, `internal/tui/thinking_test.go`) |
+| `showThinkingSummaries` | missing | what a model thinks is shown when its provider sends it (`Ctrl+O`) |
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | same | the first is off by default, as in Claude Code with other providers; from a committed file only `false` counts (`internal/config/aside_test.go`) |
 | `autoContinueAtUsageLimit` | partly | with any provider that names the end of its limit, not only a subscription; no `/rate-limit-options` to start a wait by hand; `/model` ends the wait and does not go on by itself ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn), `internal/tui/limit_wait_test.go`) |
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled` | same | [Screen settings](tui.md#screen-settings), `internal/tui/screen_settings_test.go` |
@@ -364,7 +365,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. `symlinkDirectories` and `sparsePaths` are the same, but only folders that git ignores are linked (`internal/worktree/folders_test.go`). `bgIsolation: "none"` holds for copies made with `/fork` (`internal/server/own_tree_test.go`); a session of `--bg` works in the folder it is started in |
 | `.worktreeinclude` | same | `internal/worktree/base_test.go` |
 | `ultracode`, `workflowKeywordTriggerEnabled`, `workflowSizeGuideline` | same | a repository may only switch the first two off; [workflows.md](workflows.md#ultracode) (`internal/tui/ultracode_test.go`) |
-| `enableWorkflows`, `teammateMode` | missing | P22 |
+| `enableWorkflows` | same | on when unset, for everyone; a repository can only turn workflows off (`internal/server/thinking_test.go`) |
+| `teammateMode` | missing | P22 |
 | account, claude.ai, desktop, Chrome, artifacts, AWS and Google keys, `otelHeadersHelper` | not for OnlyBash | [settings-keys.txt](../research/claude-code-settings/settings-keys.txt) lists the keys |
 
 ## Environment variables
@@ -380,8 +382,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `CLAUDE_CODE_…` | on purpose | read as `ONLYBASH_…`, so that they do not leak from a Claude Code that starts OnlyBash |
 | `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `…_SONNET_…`, `…_OPUS_…`, `…_FABLE_…` | same | with the anthropic provider; without them the newest of the family in the provider's list (`internal/server/model_alias_test.go`) |
 | `CLAUDE_CODE_DISABLE_1M_CONTEXT` | same | `ONLYBASH_DISABLE_1M_CONTEXT`; a model that sends no window in the list is not known to have one (`internal/server/context_window_test.go`) |
-| `ANTHROPIC_SMALL_FAST_MODEL` | missing | no separate small model |
-| `MAX_THINKING_TOKENS`, `MAX_STRUCTURED_OUTPUT_RETRIES` | missing | the effort level stands for the first |
+| `ANTHROPIC_SMALL_FAST_MODEL` | on purpose | deprecated in Claude Code; OnlyBash has no separate small model |
+| `MAX_THINKING_TOKENS`, `MAX_STRUCTURED_OUTPUT_RETRIES` | same | `0` and a positive number of the first; the number itself is for models with a fixed budget, where OnlyBash sends the effort (`cmd/onlybash/thinking_test.go`, `internal/runtime/structured_retries_test.go`) |
 | `ENABLE_TOOL_SEARCH` | same | unset means `true`. With a real model 36 of 36 tasks were solved by name and 36 of 36 with the tools sent whole ([evidence](../evidence/card-p42-by-name/README.md), `internal/runtime/mcp_loading_test.go`) |
 | Bedrock, Vertex, Foundry | not for OnlyBash | a gateway is a provider in the settings |
 | OpenTelemetry | partly | metrics and eight kinds of events over OTLP/HTTP with the same names, turned on by `ONLYBASH_ENABLE_TELEMETRY`; no `code_edit_tool.decision` (there are no edit tools), other events, traces, gRPC, Prometheus or console; `service.name` is `onlybash`; a project can set none of the variables. [monitoring.md](monitoring.md), `internal/telemetry/telemetry_test.go`, `internal/telemetry/events_test.go`, `internal/server/telemetry_test.go` |

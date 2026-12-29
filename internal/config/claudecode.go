@@ -30,7 +30,7 @@ func init() {
 	for _, k := range strings.Fields(`advisorModel agentPushNotifEnabled allowAllClaudeAiMcps
 	allowClaudeInChromeWithManagedMcp allowedAdminConsoleOrgUUIDs allowedChannelPlugins
 	allowedProviders 
-	alwaysThinkingEnabled appendPlugins
+	appendPlugins
 	attributionProject attributionProjectPolicy autoConnectIde autoInstallIdeExtension
 	autoUpdatesChannel availableModelsMatch
 	awsAuthRefresh awsCredentialExport
@@ -42,7 +42,7 @@ func init() {
 	disableCommandPluginSources disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills
 	disableMobileSimulatorTools disableRemoteControl disableRemotePreviewScripts disableSideloadFlags
 	disableWindowsBashCommandSplit
-	enableArtifact enableWorkflows enforceAnthropicSignIn
+	enableArtifact enforceAnthropicSignIn
 	enforceAvailableModels fastMode
 	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate
 	forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh

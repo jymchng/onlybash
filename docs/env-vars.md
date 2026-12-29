@@ -43,6 +43,8 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_FORWARD_SUBAGENT_TEXT` | `CLAUDE_CODE_FORWARD_SUBAGENT_TEXT` | `1` prints the messages of subagents with `-p --output-format stream-json`, as `--forward-subagent-text` |
 | `ONLYBASH_SAFE_MODE` | `CLAUDE_CODE_SAFE_MODE` | `1` starts in safe mode, as `--safe-mode` (not with `--bg`) |
 | `ONLYBASH_EFFORT_LEVEL` | `CLAUDE_CODE_EFFORT_LEVEL` | reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
+| `MAX_THINKING_TOKENS` | same name | `0`: the model answers without thinking, where it can ([Reasoning effort](configuration.md#reasoning-effort)); a positive number turns thinking on, whatever `alwaysThinkingEnabled` says. The number itself does nothing: the effort level says how much |
+| `MAX_STRUCTURED_OUTPUT_RETRIES` | same name | after how many answers without the form of `--json-schema` a run fails (default 5); also for an agent of a workflow with a `schema` |
 | `ONLYBASH_AUTO_MODE_MODEL` | `CLAUDE_CODE_AUTO_MODE_MODEL` | full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
 | `ONLYBASH_ENABLE_PROMPT_SUGGESTION` | `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION` | `1` suggests a next prompt after an answer, `0` does not ([Suggested next prompt](tui.md#suggested-next-prompt)); wins over the setting `promptSuggestionEnabled` |
 | `ONLYBASH_ENABLE_AWAY_SUMMARY` | `CLAUDE_CODE_ENABLE_AWAY_SUMMARY` | `1` recaps the conversation while you are away, `0` does not ([Recap](tui.md#recap)); wins over the setting `awaySummaryEnabled` |
@@ -612,8 +614,8 @@ OnlyBash does with it.
 | `HTTPS_PROXY` | ✅ read as is: proxy for requests to https:// addresses: http://HOST:PORT or http://USER:PASSWORD@HOST:PORT; lower case works too |
 | `IS_DEMO` | — no demo mode |
 | `MAX_MCP_OUTPUT_TOKENS` | ✅ read as is: MCP tool output cap in tokens (default 25000) |
-| `MAX_STRUCTURED_OUTPUT_RETRIES` | — the number of reminders for --json-schema output is fixed |
-| `MAX_THINKING_TOKENS` | — use the effort level (ONLYBASH_EFFORT_LEVEL) |
+| `MAX_STRUCTURED_OUTPUT_RETRIES` | ✅ read as is: after how many answers without the form of `--json-schema` a run fails (default 5); also for an agent of a workflow with a `schema` |
+| `MAX_THINKING_TOKENS` | ✅ read as is: `0`: the model answers without thinking, where it can ([Reasoning effort](configuration.md#reasoning-effort)); a positive number turns thinking on, whatever `alwaysThinkingEnabled` says. The number itself does nothing: the effort level says how much |
 | `MCP_CLIENT_SECRET` | ✅ read as is: the client secret for `onlybash mcp add --client-secret`, instead of asking for it |
 | `MCP_CONNECTION_NONBLOCKING` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_CONNECT_TIMEOUT_MS` | ✅ read as is: how long a prompt in the terminal waits for MCP servers that are still starting, in ms (default 5000) |
@@ -669,4 +671,4 @@ OnlyBash does with it.
 | `OTEL_LOGRECORD_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 | `OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 
-129 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+131 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

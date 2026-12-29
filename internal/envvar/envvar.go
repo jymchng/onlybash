@@ -74,7 +74,7 @@ func Digits(name string) (int, bool) {
 
 // numbers are the variables read with Int, Digits or Millis.
 var numbers = []string{
-	SpawnDepth, WebFetchCache, ToolConcurrency, MaxSubagents, ScreenReaderQuiet,
+	MaxThinkingTokens, StructuredRetries, SpawnDepth, WebFetchCache, ToolConcurrency, MaxSubagents, ScreenReaderQuiet,
 	"BASH_MAX_OUTPUT_LENGTH", "ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE", "ONLYBASH_HISTORY_MAX_BYTES",
 	"ONLYBASH_MAX_RETRIES", "ONLYBASH_MAX_TURNS", "ONLYBASH_MENTION_MAX_FILES",
 	"ONLYBASH_SESSIONEND_HOOKS_TIMEOUT_MS", "ONLYBASH_STOP_HOOK_BLOCK_CAP", "ONLYBASH_TOOL_CONCURRENCY",

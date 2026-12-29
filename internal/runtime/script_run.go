@@ -355,7 +355,7 @@ func (s *scriptRun) call(ctx context.Context, out *lineWriter, c script.Call) (j
 		return nil, nil
 	case err != nil:
 		out.line(fmt.Sprintf("agent %d failed: %s: %v", c.ID, name, err))
-		if began && !errors.Is(err, errNoSchema) {
+		if began && !errors.Is(err, errNoSchema) && !errors.Is(err, errNoStructured) {
 			return nil, nil
 		}
 		return nil, err

@@ -175,7 +175,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--betas LIST` | With `-p`: beta features for the `anthropic-beta` header, separated by commas, behind those of `ANTHROPIC_BETAS`. Only Anthropic-style APIs get them |
 | `--agents JSON` | Subagents for this conversation: `{"reviewer": {"description": "…", "prompt": "…", "tools": ["Read"]}}`, with the fields of [agent files](agents.md#from-the-command-line); with `-p` also the path of a JSON file |
 | `--autocompact auto\|TOKENS` | The window this conversation is compacted in, which starts 33,000 tokens earlier: `200000`, `200k`, `1m`; a number from 100 to 1000 means thousands. `auto` is 400,000. Turns automatic compaction on and saves nothing. The managed settings and the [environment](configuration.md) go before it; `/autocompact` saves for later conversations and does not change this one |
-| `--json-schema SCHEMA` | With `-p`: the result must match this JSON Schema object; the agent delivers it through a `structured_output` tool, JSON output adds `structured_output` |
+| `--json-schema SCHEMA` | With `-p`: the result must match this JSON Schema object; the agent delivers it through a `structured_output` tool, JSON output adds `structured_output`. After five answers without the form (`MAX_STRUCTURED_OUTPUT_RETRIES`) the run fails |
 | `-d`, `--debug[=FILTER]` | Log every API call (`api`) and streamed event (`events`) to `~/.onlybash/debug/<time>.log`; the path is printed on stderr. `--debug=api` keeps one category, `--debug='!events'` drops one |
 | `--debug-file PATH` | Write the debug log to PATH (turns `--debug` on) |
 | `--settings FILE\|JSON` | A settings layer for this conversation, over the settings files and under the managed ones: any key of `settings.json`. Other flags win. A key that all conversations share ends the start with a message ([which](configuration.md#settings-for-one-conversation)) |
@@ -235,11 +235,11 @@ only one of several has none; that model's `costUSD` in `modelUsage` is `null`.
 A turn that used no model costs `0`. [`modelPricing`](configuration.md) sets a
 price.
 
-`terminal_reason` is `completed`, `max_turns`, `budget_exhausted`,
+`terminal_reason` is `completed`, `max_turns`, `budget_exhausted`, `structured_output_retry_exhausted`,
 `prompt_too_long`, `api_error`, `hook_stopped`, `turn_setup_failed`,
 `aborted_tools` or `aborted_streaming` (stopped while a tool ran, or not), and
 `null` when it is not known. `subtype` is `success`, `error_max_turns`,
-`error_max_budget_usd` or `error_during_execution`. When the provider broke off
+`error_max_budget_usd`, `error_max_structured_output_retries` or `error_during_execution`. When the provider broke off
 in the middle of the last answer each time, `partial_output` has the longest part
 that came; the text format prints it before the error, which goes to stderr. The
 same holds for an answer that the output limit or a content filter cut short, and

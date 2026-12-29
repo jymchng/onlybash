@@ -183,7 +183,7 @@ your user settings instead.
 | `env` | `CI`, `TZ`, `LANG`, `LC_*`, `NO_COLOR`, `FORCE_COLOR`, `NODE_ENV`, `RAILS_ENV`, `PYTHONUNBUFFERED`, `RUST_LOG` and others like them ([the list](../internal/config/committed.go)), and names starting with `APP_`, `PROJECT_`, `VITE_`, `NEXT_PUBLIC_` or `REACT_APP_`. |
 | `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection`, `promptSuggestionEnabled`, `awaySummaryEnabled`, `autoContinueAtUsageLimit`, `useAutoModeDuringPlan`, `bashEditDiffEnabled` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `disableSkillShellExecution`, `disableWorkflows` | Only `true`. |
-| `ultracode`, `workflowKeywordTriggerEnabled` | Only `false`. |
+| `ultracode`, `workflowKeywordTriggerEnabled`, `enableWorkflows`, `alwaysThinkingEnabled` | Only `false`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
@@ -302,6 +302,7 @@ onlybash trust --revoke             # forget the answer
   "compactKeepTokens": 0,             // keep about this many tokens of the newest messages word for word
   "effortLevel": "medium",            // reasoning effort: low | medium | high | xhigh (see Reasoning effort)
   "modelSettings": {"gpt-6-luna": {"effortLevel": "high"}}, // the effort of one model; /effort writes it
+  "alwaysThinkingEnabled": true,      // false: answers without thinking, where the model can (see Without thinking)
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // its output under the footer (tui.md#status-line)
   "axScreenReader": false,             // true: the TUI as plain lines for a screen reader; user settings only (docs/tui.md, Accessibility)
   "prefersReducedMotion": false,       // true: nothing in the TUI moves; unset: as the system asks (GNOME, macOS)
@@ -350,6 +351,7 @@ onlybash trust --revoke             # forget the answer
   "ultracode": false, // true: the model plans workflows without being asked (docs/workflows.md)
   "workflowKeywordTriggerEnabled": true, // false: the word ultracode in a prompt is only a word
   "workflowSizeGuideline": "small", // aim for fewer than 5 agents a workflow; medium: 10, large: 50, unrestricted
+  "enableWorkflows": true, // false: no workflow scripts for you (Dynamic workflows in /config); a project may only set false
   "disableWorkflows": false, // true: no workflow scripts (docs/workflows.md); a project may only set true
   "disableWebUI": false, // true: no browser UI, onlybash web (docs/web.md); user and managed settings only
   "disableSkillShellExecution": false, // true: no command in a skill runs (docs/skills-and-mcp.md); a project may only set true
@@ -677,6 +679,16 @@ the hidden instructions). Other vendors' models are not asked about.
 ```json
 {"effortLevel": "medium", "modelSettings": {"claude-opus-4-8": {"effortLevel": "xhigh"}}}
 ```
+
+#### Without thinking
+
+`"alwaysThinkingEnabled": false` (**Thinking mode** in `/config`) has the model
+answer without thinking first, in every conversation. It is quicker and costs less;
+hard tasks turn out worse. `Alt+T` changes it for one session, and
+`MAX_THINKING_TOKENS=0` turns thinking off for the conversations started with it, a
+positive number on, whatever the setting says. Subagents do as their conversation. It
+works where `Alt+T` does ([Interaction](tui.md#interaction)): not with Claude from 5.5 on or
+Fable, which always think. A repository can turn thinking off, not on.
 
 #### A limit for the effort
 
@@ -1810,7 +1822,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Delegated child answer | `64 KiB` |
 | `ask_user_question` | At most 4 questions, 2–4 options each, 12-character headers |
 | `todo_write` list | At most 100 items |
-| Structured-output nudges | `2` reminders before a structured-output run fails |
+| Structured output | `5` answers without the form of the schema, then the run fails (`MAX_STRUCTURED_OUTPUT_RETRIES`) |
 | Web fetch | `10 MiB` read, `100 KiB` text to the model, `10` redirects, `30 s` timeout, `15 min` cache |
 | MCP startup timeout / a prompt's wait for it / tool timeout / output | `30 s` (`MCP_TIMEOUT`) / `5 s` (`MCP_CONNECT_TIMEOUT_MS`) / unbounded unless `MCP_TOOL_TIMEOUT` or the server's `timeout`; [5 or 30 minutes without a sign of life](skills-and-mcp.md#how-long-a-server-may-take) / `25000` tokens (`MAX_MCP_OUTPUT_TOKENS`) |
 | MCP JSON-RPC message | `32 MiB` |
@@ -2758,6 +2770,8 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `autoContinueAtUsageLimit` | the same, with any provider that says when the limit ends ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn)) |
 | `askUserQuestionTimeout` | the same ([Questions that nobody answers](tui.md#questions-that-nobody-answers)) |
 | `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); `modelSettings.MODEL.autoCompactWindow` is accepted and not used |
+| `alwaysThinkingEnabled` | the same ([Without thinking](#without-thinking)) |
+| `disableWorkflows`, `enableWorkflows` | the same; workflows are on unless one of them turns them off ([workflows.md](workflows.md#limits)) |
 | `maxEffortLevel`, `modelSettings.MODEL.maxEffortLevel` | the same ([A limit for the effort](#a-limit-for-the-effort)) |
 | `pluginConfigs` | the same, from your settings and the managed ones; sensitive values are kept apart ([plugins.md](plugins.md#options)) |
 | `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |

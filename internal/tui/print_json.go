@@ -317,6 +317,8 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			subtype := "error_during_execution"
 			if strings.Contains(msg, "max turns reached") {
 				subtype = "error_max_turns" // Claude Code's subtype for --max-turns
+			} else if ev.Data["reason"] == "structured_output_retry_exhausted" {
+				subtype = "error_max_structured_output_retries"
 			} else if ev.Data["reason"] == "budget_exhausted" && strings.Contains(msg, "cost ") {
 				subtype = "error_max_budget_usd"
 			}
