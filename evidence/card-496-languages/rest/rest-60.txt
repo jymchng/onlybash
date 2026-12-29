@@ -1,0 +1,201 @@
+=== en · /compact, /effort high --session
+  nothing to compact yet
+
+❯ /effort high --session
+  ⎿  Set effort level to high for this session only: careful
+     work on harder problems.
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== en · /model
+  nothing to compact yet
+
+❯ /effort high --session
+  ⎿  Set effort level to high for this session only: careful
+     work on harder problems.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Select model  current: standin · standin-1
+  ⌕ type to filter providers and models
+  standin (default)  standin  ● ready
+  ❯ standin-1 ✔
+  llama.cpp server  llamacpp  ○ not running: another progra…
+  LM Studio  lmstudio  ○ not running · start: lms server st…
+  Ollama  ollama  ○ not running · start: ollama serve
+  vLLM  vllm  ○ not running · start: vllm serve MODEL
+  Anthropic  anthropic  ○ needs $ANTHROPIC_API_KEY
+  Azure OpenAI  azure  ○ needs the resource's address and k…
+  Amazon Bedrock  bedrock  ○ needs AWS credentials or $AWS_…
+  Cerebras  cerebras  ○ needs $CEREBRAS_API_KEY
+  ChatGPT subscription  chatgpt  ○ onlybash auth login chat…
+  Command Code  commandcode  ○ needs $COMMANDCODE_API_KEY
+  DeepSeek  deepseek  ○ needs $DEEPSEEK_API_KEY
+  Fireworks AI  fireworks  ○ needs $FIREWORKS_API_KEY
+  Microsoft Foundry  foundry  ○ needs the resource's addres…
+  Google Gemini  gemini  ○ needs $GEMINI_API_KEY
+  ↓ 10 more
+  Effort: high · ←/→ to adjust
+  Scope: default for new sessions · tab to change
+  ↑/↓ to select · enter to apply · ctrl+s this session only
+  · type to filter · esc to close
+
+=== en · /memory
+  nothing to compact yet
+
+❯ /effort high --session
+  ⎿  Set effort level to high for this session only: careful
+     work on harder problems.
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Memory
+
+    Auto-memory  on
+
+  ❯ User · ONLYBASH.md
+    /var/tmp/ob-round/w496/home/.onlybash/ONLYBASH.md
+    Project · ONLYBASH.md
+    /var/tmp/ob-round/w496/home/shapes/ONLYBASH.md
+    Auto memory · MEMORY.md
+    /var/tmp/ob-round/w496/home/.onlybash/projects/
+    f1c764c2ead661e091c90acd6814bdae8886177d410cea907492716d
+    16f8060d/memory/MEMORY.md
+  For some files (load when one is used)
+    Open learned notes folder
+
+  ↑/↓ choose file · enter open · tab auto-memory · esc close
+
+=== en · /exit while a goal is active
+  nothing to compact yet
+
+❯ /effort high --session
+  ⎿  Set effort level to high for this session only: careful
+     work on harder problems.
+
+❯ /goal run: sleep 40
+  ⎿  Goal set: run: sleep 40
+
+● I run it.
+
+● Bash(sleep 40)
+     (ctrl+b to run in background)
+
+· Noodling… (7s · ↓ 3 tokens)
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Leave the conversation?
+  This stops:
+  ● the goal pauses until you send a message here again
+  This goes on in the background: the turn
+
+  ❯ 1. Stay
+    2. Leave
+
+  ↑/↓ or a number · enter to choose · esc to stay
+
+=== en · left
+Goes on in the background: the turn
+Resume this session with: onlybash --resume ses_my8oevtl6987
+6a1ed8f94329
+
+=== de · /compact, /effort high --session
+  es gibt noch nichts zusammenzufassen
+
+❯ /effort high --session
+  ⎿  Effort-Stufe high, nur für diese Sitzung: sorgfältige
+     Arbeit an schwierigeren Problemen.
+
+────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten
+
+=== de · /model
+  es gibt noch nichts zusammenzufassen
+
+❯ /effort high --session
+  ⎿  Effort-Stufe high, nur für diese Sitzung: sorgfältige
+     Arbeit an schwierigeren Problemen.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Modell wählen  jetzt: standin · standin-1
+  ⌕ tippen filtert Anbieter und Modelle
+  standin (Standard)  standin  ● bereit
+  ❯ standin-1 ✔
+  llama.cpp server  llamacpp  ○ läuft nicht: ein anderes Pr…
+  LM Studio  lmstudio  ○ läuft nicht · Start: lms server st…
+  Ollama  ollama  ○ läuft nicht · Start: ollama serve
+  vLLM  vllm  ○ läuft nicht · Start: vllm serve MODEL
+  Anthropic  anthropic  ○ braucht $ANTHROPIC_API_KEY
+  Azure OpenAI  azure  ○ braucht Adresse und Schlüssel der …
+  Amazon Bedrock  bedrock  ○ braucht AWS-Zugangsdaten oder …
+  Cerebras  cerebras  ○ braucht $CEREBRAS_API_KEY
+  ChatGPT subscription  chatgpt  ○ onlybash auth login chat…
+  Command Code  commandcode  ○ braucht $COMMANDCODE_API_KEY
+  DeepSeek  deepseek  ○ braucht $DEEPSEEK_API_KEY
+  Fireworks AI  fireworks  ○ braucht $FIREWORKS_API_KEY
+  Microsoft Foundry  foundry  ○ braucht Adresse und Schlüss…
+  Google Gemini  gemini  ○ braucht $GEMINI_API_KEY
+  ↓ 10 weitere
+  Effort: high · ←/→ ändert
+  Gilt: als Vorgabe für neue Sitzungen · tab wechselt
+  ↑/↓ bewegt · enter wählt · ctrl+s nur diese Sitzung ·
+  tippen filtert · esc schließt
+
+=== de · /memory
+  es gibt noch nichts zusammenzufassen
+
+❯ /effort high --session
+  ⎿  Effort-Stufe high, nur für diese Sitzung: sorgfältige
+     Arbeit an schwierigeren Problemen.
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Gedächtnis
+
+    Auto-Gedächtnis  an
+
+  ❯ Persönlich · ONLYBASH.md
+    /var/tmp/ob-round/w496/home/.onlybash/ONLYBASH.md
+    Projekt · ONLYBASH.md
+    /var/tmp/ob-round/w496/home/shapes/ONLYBASH.md
+    Auto-Gedächtnis · MEMORY.md
+    /var/tmp/ob-round/w496/home/.onlybash/projects/
+    f1c764c2ead661e091c90acd6814bdae8886177d410cea907492716d
+    16f8060d/memory/MEMORY.md
+  Für bestimmte Dateien (lädt, wenn eine benutzt wird)
+    Ordner mit den gelernten Notizen öffnen
+
+  ↑/↓ wählt · enter öffnet · tab Notizen · esc schließt
+
+=== de · /exit while a goal is active
+  es gibt noch nichts zusammenzufassen
+
+❯ /effort high --session
+  ⎿  Effort-Stufe high, nur für diese Sitzung: sorgfältige
+     Arbeit an schwierigeren Problemen.
+
+❯ /goal run: sleep 40
+  ⎿  Ziel gesetzt: run: sleep 40
+
+● I run it.
+
+● Bash(sleep 40)
+     (ctrl+b: im Hintergrund weiter)
+
+✢ Hüte… (7s · ↓ 3 Token)
+  ⎿  Tipp: „Nutze Subagenten“ lässt parallel arbeiten
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Die Unterhaltung verlassen?
+  Das hört auf:
+  ● das Ziel ruht, bis du hier wieder etwas sendest
+  Das geht im Hintergrund weiter: die Runde
+
+  ❯ 1. Bleiben
+    2. Verlassen
+
+  ↑/↓ oder eine Zahl · enter wählt · esc bleibt
+
+=== de · left
+Goes on in the background: the turn
+Resume this session with: onlybash --resume ses_my8ofgthb415
+48624e515e57

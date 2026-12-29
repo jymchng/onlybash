@@ -293,43 +293,18 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 	if err != nil {
 		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
 	}
-	tasks := cs.sessionTasks(ctx, sessionID)
-	r := &recipient{Recipient: runtime.Recipient{Name: sess.Title, Kind: "session", SessionID: sessionID, State: "idle"}, agentID: sess.AgentID}
-	if r.Name == "" {
-		r.Name = sessionID
-	}
-	var busy *core.Task
-	for _, t := range tasks {
-		if !t.State.Terminal() {
-			busy = t
-		}
-	}
-	if n := len(tasks); n > 0 {
-		r.last = tasks[n-1]
-		r.agentID = r.last.AgentID
-	}
-	var extra map[string]string
+	r := &recipient{Recipient: runtime.Recipient{Name: cmp.Or(sess.Title, sessionID), Kind: "session", SessionID: sessionID}, agentID: sess.AgentID}
+	r.saw(cs.sessionTasks(ctx, sessionID))
+	var sender core.PermissionMode
 	if req.Mode != "" { // an agent of another daemon
-		if busy != nil {
-			r.State = "busy"
-		}
-		mode, ok := core.ParsePermissionMode(req.Mode)
-		if !ok {
-			mode = core.PermPlan
-		}
-		c, err := cs.srv.executor.senderCeiling(ctx, mode, r)
-		if err != nil {
-			return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
-		}
-		if c != "" {
-			extra = map[string]string{metaModeCeiling: string(c)}
+		var ok bool
+		if sender, ok = core.ParsePermissionMode(req.Mode); !ok {
+			sender = core.PermPlan
 		}
 	}
 	if err := cs.srv.executor.noMessages(ctx, sessionID); err != nil {
 		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
 	}
-	text := runtime.CrossSessionText(req.From, req.ReplyTo, req.Message, req.Wait)
-	resp := ctlsock.Response{OK: true, SessionID: sessionID, PermissionMode: extra[metaModeCeiling]}
 	from := req.ReplyTo
 	if from == "" {
 		from = "uds-peer"
@@ -337,28 +312,16 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 			from = "uds-peer:" + req.From
 		}
 	}
-	var msg *runtime.SessionMessage // when it is queued
-	if busy != nil {
-		if cs.srv.shells == nil {
-			return ctlsock.Response{SessionID: sessionID, Error: "the session is busy and messages cannot be queued"}
-		}
-		msg = cs.srv.executor.queueMessage(sessionID, &runtime.SessionMessage{Text: text, From: from,
-			Row: core.SessionNotice("message", cmp.Or(strings.TrimSpace(req.From), "another agent"), "", req.Message)})
-		resp.Status, resp.TaskID = "queued", busy.ID
-	} else {
-		id, err := cs.srv.executor.startTurnWith(ctx, r, text, from, turnStart{extra: extra, admit: func() error { return cs.srv.turns.free(ctx, sessionID) }})
-		if errors.Is(err, errSessionBusy) {
-			err = errors.New("the session has just begun another turn: send the message again")
-		}
-		if err != nil {
-			return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
-		}
-		resp.Status, resp.TaskID = "started", id
+	at, err := cs.srv.executor.land(ctx, r, sender, &runtime.SessionMessage{Text: runtime.CrossSessionText(req.From, req.ReplyTo, req.Message, req.Wait), From: from,
+		Row: core.SessionNotice("message", cmp.Or(strings.TrimSpace(req.From), "another agent"), "", req.Message)})
+	if err != nil {
+		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
 	}
+	resp := ctlsock.Response{OK: true, SessionID: sessionID, PermissionMode: string(at.mode), Status: at.status, TaskID: at.taskID}
 	if !req.Wait {
 		return resp
 	}
-	return cs.wait(ctx, resp, msg, req.TimeoutSec)
+	return cs.wait(ctx, resp, at.queued, req.TimeoutSec)
 }
 
 // wait blocks until the turn that handles the message has finished and fills in

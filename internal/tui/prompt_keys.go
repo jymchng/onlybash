@@ -261,7 +261,7 @@ func (m *model) stepEffort(by int) {
 		return nil
 	}
 	if text := m.effortSwitchCost(next, true); text != "" {
-		m.askSwitch(&switchAsk{title: "Change the effort to " + next + "?", text: text, keep: firstNonEmptyStr(now.level, "auto"),
+		m.askSwitch(&switchAsk{title: i18n.F("Change the effort to %s?", next), text: text, keep: firstNonEmptyStr(now.level, "auto"),
 			yes: set, no: func(*model) tea.Cmd { return nil }})
 		return
 	}

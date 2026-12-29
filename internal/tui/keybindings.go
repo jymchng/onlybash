@@ -3,7 +3,6 @@ package tui
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -140,8 +139,8 @@ func claudeAction(context, action string) (string, bool) {
 
 // reservedKeys cannot be bound, as in Claude Code.
 var reservedKeys = map[string]string{
-	"ctrl+c": "it always interrupts", "ctrl+d": "it always exits", "ctrl+m": "it arrives as Enter",
-	"ctrl+[": "it arrives as Escape", "ctrl+i": "it arrives as Tab", "ctrl+h": "it arrives as Backspace",
+	"ctrl+c": i18n.Mark("it always interrupts"), "ctrl+d": i18n.Mark("it always exits"), "ctrl+m": i18n.Mark("it arrives as Enter"),
+	"ctrl+[": i18n.Mark("it arrives as Escape"), "ctrl+i": i18n.Mark("it arrives as Tab"), "ctrl+h": i18n.Mark("it arrives as Backspace"),
 }
 
 // keyNames are the names of the keys that a terminal can send.
@@ -197,7 +196,7 @@ func claudeKey(text string) (string, error) {
 		key = "shift+" + key
 	}
 	if why := reservedKeys[key]; why != "" {
-		return "", errors.New(why)
+		return "", errors.New(i18n.Look(why))
 	}
 	if len([]rune(key)) > 1 && !keyNames()[key] {
 		return "", errs.Errorf("the terminal does not send %s", key)
@@ -239,7 +238,7 @@ func readKeybindings() (keyFile, error) {
 	for _, b := range blocks {
 		if _, dialog := dialogKey(b.Context, ""); !dialog && claudeActions[b.Context] == nil {
 			if len(b.Bindings) > 0 {
-				f.not = append(f.not, fmt.Sprintf("context %s (%s): OnlyBash has no such context", termtext.Printable(b.Context), plural(len(b.Bindings), "binding", "bindings")))
+				f.not = append(f.not, i18n.N(len(b.Bindings), "context %[2]s (%[1]d binding): OnlyBash has no such context", "context %[2]s (%[1]d bindings): OnlyBash has no such context", termtext.Printable(b.Context)))
 			}
 			continue
 		}
@@ -254,7 +253,7 @@ func (f *keyFile) add(context, text string, action *string) {
 	shown := context + " " + termtext.Printable(text)
 	strokes := strings.Fields(text)
 	if len(strokes) == 0 || len(strokes) > 2 {
-		f.not = append(f.not, shown+": a binding is one key or two")
+		f.not = append(f.not, shown+i18n.T(": a binding is one key or two"))
 		return
 	}
 	for i, s := range strokes {
@@ -265,12 +264,12 @@ func (f *keyFile) add(context, text string, action *string) {
 		}
 		strokes[i] = k
 	}
-	to, does := "none", "nothing"
+	to, does := "none", i18n.T("nothing")
 	if action != nil {
 		does = termtext.Printable(*action)
 		var ok bool
 		if to, ok = claudeAction(context, *action); !ok {
-			f.not = append(f.not, shown+": OnlyBash has no action "+does+" there")
+			f.not = append(f.not, shown+i18n.F(": OnlyBash has no action %s there", does))
 			return
 		}
 	}
