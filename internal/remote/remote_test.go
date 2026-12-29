@@ -259,3 +259,30 @@ func TestTokenHelperKeepsTheConnections(t *testing.T) {
 		t.Fatalf("%v %v, shared: %v", err, err2, a == b)
 	}
 }
+
+// What answers at the address may be no OnlyBash at all: the reason says so in
+// one line, without the page and without its control characters.
+func TestReasonOfSomethingElse(t *testing.T) {
+	for _, c := range []struct {
+		status     int
+		body, want string
+	}{
+		{200, "<html>\n<h1>Welcome</h1></html>", "something else than OnlyBash answers at this address"},
+		{404, "<h1>Not \x1b[31mfound</h1>\n<p>more", "HTTP 404, and not from OnlyBash: <h1>Not "},
+		{500, `{"error":{"code":"internal","message":"disk full"}}`, "HTTP 500: disk full"},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(c.status)
+			_, _ = w.Write([]byte(c.body))
+		}))
+		r := New(func() (map[string]config.RemoteHost, error) {
+			return map[string]config.RemoteHost{"box": {URL: srv.URL}}, nil
+		}, "")
+		got := r.Check(t.Context(), "box", true)
+		if got.Status != StatusUnreachable || !strings.HasPrefix(got.Reason, c.want) || strings.ContainsAny(got.Reason, "\n\x1b") {
+			t.Errorf("%d: %q", c.status, got.Reason)
+		}
+		r.Close()
+		srv.Close()
+	}
+}
