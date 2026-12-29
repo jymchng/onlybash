@@ -129,7 +129,7 @@ func pluginChanges(before, now map[string]seenPlugin, list []config.PluginStatus
 	for i := range list {
 		lines = append(lines, pluginProblems(&list[i])...)
 	}
-	return strings.TrimSpace(strings.Join(append([]string{i18n.N(len(now), "Reloaded: %d plugin, %d on. Changes count from the next prompt.", "Reloaded: %d plugins, %d on. Changes count from the next prompt.", len(now), on)}, lines...), "\n"))
+	return strings.TrimSpace(strings.Join(append([]string{i18n.N(len(now), "Reloaded: %d plugin, %d on. Changes count from the next prompt.", "Reloaded: %d plugins, %d on. Changes count from the next prompt.", on)}, lines...), "\n"))
 }
 
 func pluginProblems(p *config.PluginStatus) (lines []string) {

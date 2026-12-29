@@ -1,0 +1,30 @@
+
+[38;5;205m[48;5;236m❯ [39m/reload-skills [49m
+[38;5;245m  ⎿  Reloaded skills: 0 skills available (none added or removed).[39m
+
+[38;5;205m[48;5;236m❯ [39m/rename [49m
+[38;5;245m  ⎿  Session renamed to: hello[39m
+
+[38;5;205m[48;5;236m❯ [39m/schedule [49m
+[38;5;245m  ⎿  No schedules. Add one with /schedule add --daily 09:00 PROMPT[39m
+
+[38;5;205m[48;5;236m❯ [39m/skills [49m
+
+[38;5;245m  ⎿  [39mNo changes
+
+[38;5;205m[48;5;236m❯ [39m/terminal-setup [49m
+[38;5;245m  ⎿  In tmux, Shift+Enter needs these lines in ~/.tmux.conf:[39m
+
+     [38;5;245m  set -s extended-keys on[39m
+     [38;5;245m  set -as terminal-features 'xterm*:extkeys'[39m
+     [38;5;245m  set -g focus-events on[39m
+     [38;5;245m  set -g allow-passthrough on[39m
+
+     [38;5;245mThen run tmux source-file ~/.tmux.conf, detach, attach again and start OnlyBash again. If your[39m
+     [38;5;245mterminal is VS Code, Cursor, Alacritty or Zed, run /terminal-setup in it outside of tmux too.[39m
+     [38;5;245mCtrl+J, or \ and then Enter, breaks the line in every terminal.[39m
+[38;5;205m──────────────────────────────────────────────────────────────────────────────────────────── hello ─
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;205m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;37m⏸ plan mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+
