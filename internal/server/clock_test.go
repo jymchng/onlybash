@@ -43,6 +43,18 @@ func (c *fakeClock) AfterFunc(d time.Duration, f func()) func() {
 	}
 }
 
+// set is what a person or the network does to the clock. The timers go by
+// another one that nobody sets.
+func (c *fakeClock) set(now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for id, t := range c.timers {
+		t.at = t.at.Add(now.Sub(c.now))
+		c.timers[id] = t
+	}
+	c.now = now
+}
+
 func (c *fakeClock) Advance(d time.Duration) {
 	c.mu.Lock()
 	end := c.now.Add(d)

@@ -146,6 +146,9 @@ func providerLogin(args []string, stdout, stderr io.Writer) (provider string, co
 		ctx, cancel := signalContext()
 		defer cancel()
 		cred, err := chatgptLogin(ctx, *device, stdout)
+		if err != nil && ctx.Err() != nil {
+			return "", fail(stderr, errors.New("the sign-in was cancelled, nothing was stored. To sign in: onlybash auth login codex"))
+		}
 		if err != nil {
 			return "", fail(stderr, err)
 		}
@@ -167,7 +170,12 @@ func providerLogin(args []string, stdout, stderr io.Writer) (provider string, co
 	secret := strings.TrimSpace(*key)
 	if secret == "" {
 		var err error
-		secret, err = readSecret(fmt.Sprintf("API key for %s: ", name), stdout)
+		ask := func() (string, error) { return readSecret(fmt.Sprintf("API key for %s: ", name), stdout) }
+		if term.IsTerminal(os.Stdin.Fd()) {
+			secret, err = askKey(name, ask, checkKey(name), stdout)
+		} else {
+			secret, err = ask() // a script gives the key once
+		}
 		if err != nil {
 			return "", fail(stderr, err)
 		}

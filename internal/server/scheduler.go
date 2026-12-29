@@ -11,12 +11,15 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -37,6 +40,7 @@ type scheduler struct {
 	srv   *Server
 	clock clock
 	id    string // this process, the owner of the runs it claims
+	zone  zone
 
 	// tick is held while slots are claimed and runs started, one at a time.
 	// recovered is set after the first: until then an unfinished run of
@@ -212,8 +216,11 @@ func (h *scheduler) step(ctx context.Context, s *core.Schedule) *core.Schedule {
 		}
 		return s
 	}
-	if s.Status != core.ScheduleActive || s.NextAt == nil || s.NextAt.After(now) {
+	if s.Status != core.ScheduleActive || s.NextAt == nil {
 		return s
+	}
+	if s.NextAt.After(now) {
+		return h.straighten(ctx, s, now)
 	}
 	if s.ExpiresAt != nil && now.After(*s.ExpiresAt) {
 		if s.Reminder != "" {
@@ -228,11 +235,33 @@ func (h *scheduler) step(ctx context.Context, s *core.Schedule) *core.Schedule {
 	if h.srv.API.Draining() {
 		return s
 	}
-	slot, _, late := s.Due(now, scheduleGrace, time.Local)
+	slot, _, late := s.Due(now, scheduleGrace, h.zone.now())
 	a := h.attempt(s, now)
 	a.run.Slot, a.run.Missed = slot, late
+	if s.At != nil {
+		a.run.Slot = *s.At // NextAt is a later try's
+	}
 	a.start(ctx)
 	return a.s
+}
+
+// straighten moves the next slot after the computer's clock was set back or its
+// time zone changed. While neither happens, the next slot seen from now is the
+// stored one until it has come.
+func (h *scheduler) straighten(ctx context.Context, s *core.Schedule, now time.Time) *core.Schedule {
+	next, ok := s.NextSlot(now, h.zone.now())
+	if !ok || next.Equal(*s.NextAt) || slices.ContainsFunc(s.Runs, func(r core.ScheduleRun) bool { return !r.Manual && r.Slot.Equal(next) }) {
+		return s // or it ran already, and the clock went back over it
+	}
+	slog.Info("schedule: the clock or the time zone changed", "schedule_id", s.ID, "was", s.NextAt, "next", next)
+	was := *s.NextAt
+	return h.amend(ctx, s, func(c *core.Schedule) bool {
+		if c.Status != core.ScheduleActive || c.NextAt == nil || !c.NextAt.Equal(was) {
+			return false
+		}
+		c.NextAt = &next
+		return true
+	})
 }
 
 // targetGone says why the schedule cannot run any more, "" when it can. A
@@ -277,7 +306,7 @@ func (a *attempt) claim(ctx context.Context) error {
 			return
 		}
 		c.NextAt = nil
-		if next, ok := c.NextSlot(a.now, time.Local); ok {
+		if next, ok := c.NextSlot(a.now, a.h.zone.now()); ok {
 			c.NextAt = &next
 			return
 		}
@@ -415,7 +444,7 @@ func (a *attempt) prompt() string {
 	if a.run.Manual || a.s.Reminder != "" || a.now.Sub(a.run.Slot) <= scheduleGrace {
 		return a.s.Prompt
 	}
-	return a.s.LatePrompt(a.run.Slot, a.now, time.Local)
+	return a.s.LatePrompt(a.run.Slot, a.now, a.h.zone.now())
 }
 
 // meta marks the task: nobody is there to answer or approve, and nobody wakes
@@ -506,6 +535,12 @@ func (h *scheduler) finish(ctx context.Context, s *core.Schedule, outcome, reaso
 			shells = append(shells, sh.ID+" ("+capText(sh.Title(), 200)+")")
 		}
 	}
+	away := false // a provider that is down for a while is no fault of the schedule
+	if outcome == core.ScheduleRunFailed {
+		failure, _ := workflowHost{h.srv}.Failure(ctx, taskID)
+		away = model.Passes(failure)
+	}
+	again := away && h.didNothing(ctx, taskID)
 	s = h.amend(ctx, s, func(c *core.Schedule) bool {
 		r := findRun(c, taskID)
 		if r == nil || r.Finished() {
@@ -517,7 +552,18 @@ func (h *scheduler) finish(ctx context.Context, s *core.Schedule, outcome, reaso
 		case core.ScheduleRunCompleted:
 			c.Failures = 0
 		case core.ScheduleRunFailed:
-			c.Failures++
+			if !away {
+				c.Failures++
+			}
+		}
+		if again && c.At != nil && !r.Manual && c.Status == core.ScheduleEnded {
+			// Each wait is as long as all before it: ten tries in the day.
+			next := now.Add(min(max(now.Sub(r.Slot), scheduleRetryMin), scheduleRetryMax))
+			if next.Sub(r.Slot) <= scheduleRetryFor {
+				c.Status, c.StatusReason, c.NextAt = core.ScheduleActive, "", &next
+			} else {
+				c.StatusReason = "its provider was away for a day"
+			}
 		}
 		if c.Failures >= scheduleFailures && c.Status == core.ScheduleActive {
 			c.Status, c.NextAt = core.SchedulePaused, nil
@@ -532,6 +578,20 @@ func (h *scheduler) finish(ctx context.Context, s *core.Schedule, outcome, reaso
 		_ = h.Delete(ctx, s.ID)
 	}
 	return s
+}
+
+// A prompt for one time is sent again while its provider is away.
+const (
+	scheduleRetryMin = 15 * time.Minute
+	scheduleRetryMax = 4 * time.Hour
+	scheduleRetryFor = 24 * time.Hour
+)
+
+// didNothing reports that a run failed before it called a tool: only then may
+// its prompt run a second time.
+func (h *scheduler) didNothing(ctx context.Context, taskID string) bool {
+	evs, err := h.srv.Store.ListEvents(ctx, taskID, 0, 0)
+	return err == nil && !slices.ContainsFunc(evs, func(e *core.Event) bool { return strings.HasPrefix(e.Type, "tool.") })
 }
 
 // halt pauses or ends a schedule.
@@ -604,12 +664,12 @@ func (h *scheduler) taskEnded(t *core.Task) {
 
 //go:noinline
 func (h *scheduler) view(s *core.Schedule) *core.ScheduleView {
-	return s.View(scheduleNext, time.Local)
+	return s.View(scheduleNext, h.zone.now())
 }
 
 // Create implements api.Schedules.
 func (h *scheduler) Create(ctx context.Context, in core.ScheduleRequest, dryRun bool) (*core.ScheduleView, error) {
-	s, err := core.NewSchedule(in, h.clock.Now(), time.Local)
+	s, err := core.NewSchedule(in, h.clock.Now(), h.zone.now())
 	if err != nil {
 		return nil, err
 	}
@@ -742,7 +802,7 @@ func (h *scheduler) Resume(ctx context.Context, id string) (*core.ScheduleView, 
 		case core.ScheduleEnded:
 			return scheduleConflict("the schedule has ended (%s); add it again", s.StatusReason)
 		}
-		next, ok := s.NextSlot(h.clock.Now(), time.Local)
+		next, ok := s.NextSlot(h.clock.Now(), h.zone.now())
 		if !ok {
 			return scheduleConflict("the schedule has no time left to run at; add it again")
 		}

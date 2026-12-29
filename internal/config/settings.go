@@ -110,6 +110,10 @@ type Settings struct {
 	// DisableWebUI forbids `onlybash web`, the browser UI. Read from the
 	// managed settings and the person's own only.
 	DisableWebUI *bool `json:"disableWebUI,omitempty"`
+	// WebUINewConversations lets a browser begin conversations in folders
+	// that the person has worked in and trusts (default off). Read from the
+	// same two files only.
+	WebUINewConversations *bool `json:"webUINewConversations,omitempty"`
 	// DisableWorkflows switches workflow scripts off (PRD-081).
 	DisableWorkflows *bool `json:"disableWorkflows,omitempty"`
 	// EnableWorkflows false switches them off too (Claude Code's key for
@@ -118,6 +122,9 @@ type Settings struct {
 	// AlwaysThinkingEnabled false has the model answer without thinking, where
 	// it can (ThinkingOff).
 	AlwaysThinkingEnabled *bool `json:"alwaysThinkingEnabled,omitempty"`
+	// ShowThinkingSummaries asks Anthropic for a summary of what the model
+	// thinks, to read with ctrl+o. It costs nothing.
+	ShowThinkingSummaries *bool `json:"showThinkingSummaries,omitempty"`
 	// NotifySpawner is how a spawned session's finished turn reaches the
 	// session that spawned it, when that one is idle: "wake" (default: the
 	// daemon starts a turn, as BackgroundWake says), "queue" (it waits for
@@ -249,6 +256,9 @@ type Settings struct {
 	// RespondToBashCommands false: the output of a "!" command only joins the
 	// conversation, and the model reads it with the next prompt.
 	RespondToBashCommands *bool `json:"respondToBashCommands,omitempty"`
+	// DefaultShell runs the "!" commands: bash or powershell. Not from a
+	// repository: it changes what a typed line means.
+	DefaultShell string `json:"defaultShell,omitempty"`
 	// BashEditDiffEnabled shows which files a command changed, in every mode;
 	// nil is only in auto mode and bypass mode (BashEditDiff).
 	BashEditDiffEnabled *bool `json:"bashEditDiffEnabled,omitempty"`
@@ -271,6 +281,9 @@ type Settings struct {
 	Verbose  *bool  `json:"verbose,omitempty"`
 	// AutoScrollEnabled false leaves the view where it is while output arrives.
 	AutoScrollEnabled *bool `json:"autoScrollEnabled,omitempty"`
+	// WheelScrollAccelerationEnabled has a wheel that is turned fast go
+	// further with each notch; nil is on, where the terminal does not do it.
+	WheelScrollAccelerationEnabled *bool `json:"wheelScrollAccelerationEnabled,omitempty"`
 	// MaxProseWidth is where the text of answers wraps in a wider window.
 	MaxProseWidth ProseWidth `json:"maxProseWidth,omitempty"`
 	// AskUserQuestionTimeout is how long the model's questions wait without a
@@ -389,6 +402,9 @@ type Settings struct {
 	// provider's key (Claude Code's top-level "apiKeyHelper"); a
 	// provider's own apiKeyHelper wins.
 	APIKeyHelper string `json:"apiKeyHelper,omitempty"`
+	// CustomHeadersHelper is a command that prints headers for the active
+	// provider's requests (headers_helper.go). Not from a project's files.
+	CustomHeadersHelper string `json:"customHeadersHelper,omitempty"`
 	// AWSAuthRefresh is a command that signs in to AWS again when Bedrock
 	// refuses the credentials, AWSCredentialExport one that prints
 	// credentials, both as in Claude Code.
@@ -809,6 +825,10 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 			s.drop(p, "a file in the project cannot turn on what is turned off", s.narrowSwitches(merged)...)
 			s.AgentDefinitions, s.AgentModels = nil, nil
 			s.VimInsertModeRemaps = nil // a repository cannot remap keys
+			if s.CustomHeadersHelper != "" {
+				s.CustomHeadersHelper = ""
+				s.drop(p, "only your own settings can start a command", "customHeadersHelper")
+			}
 			if s.CleanupPeriodDays != nil {
 				s.CleanupPeriodDays = nil
 				s.drop(p, "it deletes conversations of every folder", "cleanupPeriodDays")
@@ -916,6 +936,7 @@ func (s *Settings) merge(o *Settings) {
 	str(&s.EditorMode, o.EditorMode)
 	str(&s.AskUserQuestionTimeout, o.AskUserQuestionTimeout)
 	str(&s.ViewMode, o.ViewMode)
+	str(&s.DefaultShell, o.DefaultShell)
 	if o.MaxProseWidth != 0 {
 		s.MaxProseWidth = o.MaxProseWidth
 	}
@@ -1005,6 +1026,9 @@ func (s *Settings) merge(o *Settings) {
 	if o.DisableWebUI != nil {
 		s.DisableWebUI = o.DisableWebUI
 	}
+	if o.WebUINewConversations != nil {
+		s.WebUINewConversations = o.WebUINewConversations
+	}
 	if o.DisableWorkflows != nil {
 		s.DisableWorkflows = o.DisableWorkflows
 	}
@@ -1092,10 +1116,10 @@ func (s *Settings) merge(o *Settings) {
 		{&s.SpinnerTipsEnabled, &o.SpinnerTipsEnabled}, {&s.ShowTurnDuration, &o.ShowTurnDuration}, {&s.EmojiCompletionEnabled, &o.EmojiCompletionEnabled},
 		{&s.RespondToBashCommands, &o.RespondToBashCommands}, {&s.UseAutoModeDuringPlan, &o.UseAutoModeDuringPlan}, {&s.BashEditDiffEnabled, &o.BashEditDiffEnabled},
 		{&s.ShowClearContextOnPlanAccept, &o.ShowClearContextOnPlanAccept},
-		{&s.Verbose, &o.Verbose}, {&s.AutoScrollEnabled, &o.AutoScrollEnabled},
+		{&s.Verbose, &o.Verbose}, {&s.AutoScrollEnabled, &o.AutoScrollEnabled}, {&s.WheelScrollAccelerationEnabled, &o.WheelScrollAccelerationEnabled},
 		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.TerminalTitleFromRename, &o.TerminalTitleFromRename}, {&s.ShowNotificationPreviews, &o.ShowNotificationPreviews}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
 		{&s.PromptSuggestionEnabled, &o.PromptSuggestionEnabled}, {&s.AwaySummaryEnabled, &o.AwaySummaryEnabled},
-		{&s.AutoContinueAtUsageLimit, &o.AutoContinueAtUsageLimit}, {&s.EnableWorkflows, &o.EnableWorkflows}, {&s.AlwaysThinkingEnabled, &o.AlwaysThinkingEnabled},
+		{&s.AutoContinueAtUsageLimit, &o.AutoContinueAtUsageLimit}, {&s.EnableWorkflows, &o.EnableWorkflows}, {&s.AlwaysThinkingEnabled, &o.AlwaysThinkingEnabled}, {&s.ShowThinkingSummaries, &o.ShowThinkingSummaries},
 		{&s.Ultracode, &o.Ultracode}, {&s.WorkflowKeywordTriggerEnabled, &o.WorkflowKeywordTriggerEnabled},
 	} {
 		if *b[1] != nil {
@@ -1128,6 +1152,7 @@ func (s *Settings) merge(o *Settings) {
 		s.PromptCacheTTL = o.PromptCacheTTL
 	}
 	str(&s.APIKeyHelper, o.APIKeyHelper)
+	str(&s.CustomHeadersHelper, o.CustomHeadersHelper)
 	str(&s.AWSAuthRefresh, o.AWSAuthRefresh)
 	str(&s.AWSCredentialExport, o.AWSCredentialExport)
 	str(&s.GCPAuthRefresh, o.GCPAuthRefresh)
@@ -1389,7 +1414,7 @@ func readKnown(path string) (*Settings, error) {
 // with mode 0600 (it may hold keys). key is a dotted path, e.g. "model",
 // "env.HTTPS_PROXY", "providers.gw.baseUrl" or "providers.gw.headers.X-Team".
 // value is parsed as JSON when it is a JSON literal (true, 3, ["a","b"],
-// {...}) and as a string otherwise; an empty value removes the key. The
+// {...}) and as a string otherwise, as is every variable of env; an empty value removes the key. The
 // result must still be valid settings, so typos are rejected.
 func SetSetting(key, value string) error { return setSettingAt(SettingsPath(), key, value) }
 
@@ -1401,7 +1426,7 @@ func setSettingAt(path, key, value string) error {
 	}
 	var val any = value
 	var parsed any
-	if t := strings.TrimSpace(value); t != "" && json.Unmarshal([]byte(t), &parsed) == nil {
+	if t := strings.TrimSpace(value); t != "" && parts[0] != "env" && json.Unmarshal([]byte(t), &parsed) == nil {
 		switch parsed.(type) {
 		case bool, float64, []any, map[string]any:
 			val = parsed

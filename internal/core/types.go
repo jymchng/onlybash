@@ -396,6 +396,9 @@ type Session struct {
 	// --fork-session). Without it the copy is /fork's: it works beside the
 	// original, whose /tasks lists it.
 	Branched bool `json:"branched,omitempty"`
+	// Restricted is --restricted: every turn of the session is, whoever
+	// starts it, and so is a copy.
+	Restricted bool `json:"restricted,omitempty"`
 	// Archived hides the session in the list of --resume and from --continue,
 	// until a message is sent to it. It is deleted for its age like any other.
 	Archived bool `json:"archived,omitempty"`
@@ -412,6 +415,10 @@ type Session struct {
 	// PermissionModeUnsaved says for a person that the mode applies but is not
 	// stored yet. Only the answer to a change of it has it.
 	PermissionModeUnsaved string `json:"permission_mode_unsaved,omitempty"`
+
+	// EffectiveMode is the mode of the session's turns with the settings
+	// counted, for whoever sends to it from another host (response only).
+	EffectiveMode PermissionMode `json:"effective_mode,omitempty"`
 
 	// ControlSocketError says why the session has no control socket
 	// although the server opens them (response only).
@@ -476,6 +483,10 @@ const (
 	GoalChecking = "checking"
 	GoalPaused   = "paused"
 )
+
+// CodeProviderAway is the error code of a goal check that the provider failed
+// in a way that ends by itself.
+const CodeProviderAway = "provider_away"
 
 // SessionGoal is a /goal set on a session. The client named by Driver runs
 // its check-and-continue loop; any client may read or clear it, and the
@@ -667,6 +678,9 @@ type Question struct {
 	// Action names what a permission prompt is about when that is more than
 	// the tool's usual use: "bash_unsandboxed" (PRD-061).
 	Action string `json:"action,omitempty"`
+	// ToolUseID is the call that waits for the answer: the tool_call_id of its
+	// tool.start event. Only on a call's first question.
+	ToolUseID string `json:"tool_use_id,omitempty"`
 	// TimeoutSeconds is how long the question waits for an answer; 0: until
 	// there is one. POST /v1/approvals/{id}/hold lifts it.
 	TimeoutSeconds int `json:"timeout_seconds,omitempty"`

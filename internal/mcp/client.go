@@ -32,6 +32,9 @@ const ProtocolVersion = "2025-11-25"
 // maxMessage bounds one JSON-RPC message read from a server.
 const maxMessage = 32 << 20
 
+// maxList bounds all pages of one list, such as of the tools.
+const maxList = 64 << 20
+
 // Tool is one tool a server offers.
 type Tool struct {
 	Name        string          `json:"name"`
@@ -144,8 +147,10 @@ type receiver func(ctx context.Context, m *message, send func(*message)) bool
 // Client is a connection to one initialised MCP server.
 type Client struct {
 	t      transport
+	given  atomic.Pointer[given]
 	nextID atomic.Int64
 	tokens atomic.Int64 // of the calls that are followed
+	calls  atomic.Int64 // under way
 	// ServerName and ServerVersion come from the initialize result.
 	ServerName    string
 	ServerVersion string
@@ -195,15 +200,21 @@ func ConnectWithToken(ctx context.Context, cfg ServerConfig, dir, clientVersion 
 	if _, known := silent.Load(key); known && !always || cfg.Transport() == TypeSSE {
 		ask = false
 	}
+	got := newGiven(cfg)
+	token = got.watch(token)
 	c, answered, err := connect(ctx, cfg, dir, clientVersion, token, ask)
 	var ended endedError
 	if errors.As(err, &ended) { // some end at a message they do not know
 		c, _, err = connect(ctx, cfg, dir, clientVersion, token, false)
 	}
-	if err == nil && ask && !answered {
+	if err != nil {
+		return nil, got.from(err)
+	}
+	c.given.Store(got)
+	if ask && !answered {
 		silent.Store(key, true)
 	}
-	return c, err
+	return c, nil
 }
 
 // endedError is that of a local server that ended after it was asked for its
@@ -350,7 +361,7 @@ func (c *Client) call(ctx context.Context, method string, params, out any) error
 		raw, err = c.t.roundTrip(ctx, c.nextID.Add(1), method, params)
 	}
 	if err != nil {
-		return err
+		return c.given.Load().from(err)
 	}
 	if out == nil {
 		return nil
@@ -393,6 +404,8 @@ func (c *Client) LeftOut() []string {
 
 // CallTool invokes a tool.
 func (c *Client) CallTool(ctx context.Context, name string, args json.RawMessage) (*CallResult, error) {
+	c.calls.Add(1)
+	defer c.calls.Add(-1)
 	if len(args) == 0 {
 		args = json.RawMessage("{}")
 	}
@@ -447,6 +460,7 @@ func (c *Client) Stderr() string { return c.t.stderr() }
 
 type stdioTransport struct {
 	cmd     *exec.Cmd // nil for a WebSocket (transport_ws.go)
+	over    func()    // cmd has ended
 	stdin   io.WriteCloser
 	writeMu sync.Mutex
 
@@ -462,7 +476,7 @@ type stdioTransport struct {
 func startStdio(cfg ServerConfig, dir string, inbound receiver) (*stdioTransport, error) {
 	cmd := exec.Command(cfg.Command, cfg.Args...)
 	cmd.Dir = dir
-	cmd.Env = envvar.WithoutTelemetry(os.Environ())
+	cmd.Env = envvar.ForMCP(os.Environ())
 	for k, v := range cfg.Env {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
@@ -478,7 +492,8 @@ func startStdio(cfg ServerConfig, dir string, inbound receiver) (*stdioTransport
 	}
 	t := &stdioTransport{cmd: cmd, stdin: stdin, pending: map[string]chan message{}, done: make(chan struct{}), errBuf: &tailBuffer{max: 4096}, inbound: inbound}
 	cmd.Stderr = t.errBuf
-	if err := cmd.Start(); err != nil {
+	t.over, err = sandbox.Start(cmd)
+	if err != nil {
 		if err := NoCommand(cfg.Command); err != nil {
 			return nil, err
 		}
@@ -508,6 +523,7 @@ func (t *stdioTransport) readLoop(r io.Reader) {
 	}
 	if t.cmd != nil {
 		_ = t.cmd.Wait()
+		t.over()
 	} else {
 		_ = t.stdin.Close()
 	}

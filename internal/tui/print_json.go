@@ -2,13 +2,11 @@ package tui
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
@@ -39,28 +37,22 @@ func printJSONTurn(ctx context.Context, opts *Options, taskID string, stream *cl
 }
 
 func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *client.EventStream, withInit bool) (sessionOut string, err error) {
-	out := termtext.Terminal(opts.Out)
 	streaming := opts.OutputFormat == "stream-json"
-	enc := json.NewEncoder(out)
-	enc.SetEscapeHTML(false)
-	var writing sync.Mutex // the forwarder writes, too
 	emit := func(v map[string]any) {
 		if !streaming || ctx.Err() != nil {
 			return
 		}
-		writing.Lock()
-		defer writing.Unlock()
 		if v["uuid"] == nil {
 			v["uuid"] = lineUUID()
 		}
-		if err := enc.Encode(v); err != nil && opts.outputLost != nil {
-			opts.outputLost(&lostOutput{err})
+		if err := opts.lineOut().write(ctx, v); err != nil && opts.lineOut().stop != nil {
+			opts.lineOut().stop(&lostOutput{err})
 		}
 	}
 
 	var forward *forwarder
-	if streaming && opts.Client != nil {
-		forward = newForwarder(ctx, opts.Client, opts.ForwardSubagents, emit)
+	if opts.Client != nil {
+		forward = newForwarder(ctx, opts, emit)
 		defer forward.close()
 	}
 
@@ -137,7 +129,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		obj := resultLine(subtype, res, sessionID, data)
 		usd, _ := obj["total_cost_usd"].(float64)
 		opts.spentUSD += usd
-		obj["num_turns"], obj["duration_ms"], obj["permission_denials"] = turns, durationMS, denied
+		obj["num_turns"], obj["duration_ms"], obj["permission_denials"] = turns, durationMS, append(denied, forward.refused()...)
 		reason, _ := data["reason"].(string)
 		switch {
 		case !isError:
@@ -159,6 +151,9 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		}
 		if isError {
 			obj["errors"] = []string{res}
+			if status := num("status"); status > 0 {
+				obj["api_error_status"] = int(status)
+			}
 			if part := data["partial_output"]; part != nil {
 				obj["partial_output"] = part
 			}
@@ -175,7 +170,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		if shells := RunningShells(ctx, opts, sessionID); len(shells) > 0 {
 			obj["background_shells"] = shells
 		}
-		if err := enc.Encode(obj); err != nil {
+		if err := opts.lineOut().write(ctx, obj); err != nil {
 			return err
 		}
 		if isError {
@@ -215,7 +210,8 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		if ev.Type == "subagent.started" {
 			flush()
 		}
-		forward.see(ev)
+		forward.see(ev, false)
+		opts.lineOut().host.see(ev, "")
 		switch ev.Type {
 		case "task.started", "model.delta", "tool.start", "tool.end", "model.retry", "context.compacted", "task.completed", "task.failed", "task.cancelled":
 			if a, ok := ev.Data["about"].(map[string]any); ok {
@@ -244,7 +240,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 				flush()
 				turns = int(t)
 			}
-			s, _ := ev.Data["text"].(string)
+			s, _ := ShownDelta(ev)
 			if s != "" && !partialOpen && opts.PartialMessages {
 				partialOpen = true
 				streamEvent(map[string]any{"type": "message_start", "message": map[string]any{
@@ -289,7 +285,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			if why, refused := ev.Data["refused"].(string); refused && c.ID != "" {
 				denied = append(denied, c.denial)
 				if ev.Data["refused_by_hook"] != true && opts.PermissionPromptTool == "" {
-					system(map[string]any{"subtype": "permission_denied", "tool_name": c.Tool, "tool_use_id": id, "message": why})
+					system(deniedLine(c.denial, why))
 				}
 			}
 			emit(messageLine(sessionID, "user", "", toolResult(ev)))
@@ -300,6 +296,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 					res = r.Output
 				}
 			}
+			res = given.shown(res)
 			if text.Len() == 0 && res != "" {
 				text.WriteString(res) // the answer arrived without deltas
 			}

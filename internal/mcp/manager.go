@@ -49,12 +49,16 @@ type Status struct {
 	Tools []string `json:"tools,omitempty"`
 	// ToolProblems says why a model does not get some tools.
 	ToolProblems []string `json:"tool_problems,omitempty"`
-	Server       string   `json:"server_info,omitempty"`
-	Protocol     string   `json:"protocol,omitempty"` // the MCP revision spoken with it
-	Source       string   `json:"source,omitempty"`
+	// LeftOut are the tools that no model gets, by their names.
+	LeftOut  []string `json:"-"`
+	Server   string   `json:"server_info,omitempty"`
+	Protocol string   `json:"protocol,omitempty"` // the MCP revision spoken with it
+	Source   string   `json:"source,omitempty"`
 	// HeadersHelper and Cwd are as configured.
 	HeadersHelper string `json:"headers_helper,omitempty"`
 	Cwd           string `json:"cwd,omitempty"`
+	// Retrying reports a failed server that is still tried in the background.
+	Retrying bool `json:"retrying,omitempty"`
 	// OAuth reports that the server signs in with OAuth; SignedIn reports
 	// that a token is stored. Neither ever carries the token itself.
 	OAuth    bool `json:"oauth,omitempty"`
@@ -119,7 +123,8 @@ type Manager struct {
 	mu    sync.Mutex
 	conns map[string]*conn
 	late  map[string]bool // see Soon
-	over  bool            // closed
+	back  map[string]*comeback
+	over  bool // closed
 	// signIns are the questions to sign in, by the server's name.
 	signIns map[string]*signIn
 }
@@ -213,6 +218,7 @@ func (m *Manager) tools(ctx context.Context, entries []Entry, dir string, late f
 			c, key, err := m.connect(ctx, e, dir)
 			if err != nil {
 				statuses[i].State, statuses[i].Error, statuses[i].Why = StateFailed, plainText(e.hide(err.Error())), reason(err)
+				statuses[i].Retrying = m.retrying(key)
 				return
 			}
 			c.mu.Lock()
@@ -234,12 +240,17 @@ func (m *Manager) tools(ctx context.Context, entries []Entry, dir string, late f
 				statuses[i].State, statuses[i].Error, statuses[i].Why = StateFailed, "the connection was closed", "the connection was closed"
 				return
 			}
-			live.lost = func(ctx context.Context, err error) { m.lost(ctx, key, c, err) }
+			live.lost = func(ctx context.Context, err error) { m.lost(ctx, &e, dir, key, c, err) }
 			statuses[i].Skills, statuses[i].SkillProblems = live.offeredSkills(&e), live.problems
 			statuses[i].Live, statuses[i].Prompts = &live, live.Prompts
 			for _, r := range live.Resources {
 				if Mentionable(r.URI) {
 					statuses[i].Resources = append(statuses[i].Resources, r)
+				}
+			}
+			for _, p := range leftOut {
+				if name, _, ok := strings.Cut(p, ": "); ok { // else it has none
+					statuses[i].LeftOut = append(statuses[i].LeftOut, SafeName(name))
 				}
 			}
 			for _, p := range append(slices.Clone(leftOut), toolProblems(&e, tools)...) {
@@ -348,6 +359,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	}
 	cfg, err := e.withHelper(cctx, cfg, dir, m.home())
 	if err != nil {
+		err = newGiven(cfg).from(err)
 		c.err, c.failedAt = err, time.Now()
 		return nil, key, err
 	}
@@ -357,7 +369,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	}
 	cfg.Env = projectEnv(cfg.Env, dir)
 	client, err := ConnectWithToken(cctx, cfg, e.workdir(dir), m.ClientVersion, token)
-	for wait := firstWait; wait <= 4*firstWait && passing(err) && pause(cctx, wait); wait *= 2 {
+	for wait := firstWait; wait <= 4*firstWait && ctx.Value(oneTryKey{}) == nil && passing(err) && pause(cctx, wait); wait *= 2 {
 		client, err = ConnectWithToken(cctx, cfg, e.workdir(dir), m.ClientVersion, token)
 	}
 	if err == nil {
@@ -372,13 +384,14 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 		} else {
 			c.client, c.tools, c.err = client, tools, nil
 			c.live = m.live(sctx, e.Name, client, limit)
+			m.watch(ctx, &e, dir, key, c, client)
 			m.setLate(key, false)
 			return c, key, nil
 		}
 	}
 	why := reason(err)
 	if errors.Is(err, context.DeadlineExceeded) && !errors.As(err, new(reasonedError)) {
-		err = errors.New("timed out starting the server (raise MCP_TIMEOUT, in ms)")
+		err = errSlowStart
 		m.setLate(key, true)
 	}
 	if errors.Is(err, ErrSignInAgain) {
@@ -425,12 +438,14 @@ func (m *Manager) reread(ctx context.Context, e *Entry, c *conn) error {
 	return nil
 }
 
-// lost forgets a connection that failed, so that the next use makes another.
-func (m *Manager) lost(ctx context.Context, key string, c *conn, err error) {
+// lost forgets a connection that failed, so that the next use makes another,
+// or the tries in the background.
+func (m *Manager) lost(ctx context.Context, e *Entry, dir, key string, c *conn, err error) {
 	var rpc *rpcError
 	var fault faultError
 	if err != nil && !errors.As(err, &fault) && (!errors.As(err, &rpc) || rpc.Code == codeVersion) && ctx.Err() == nil {
-		m.drop(key, c)
+		m.retire(key, c)
+		m.comeBack(ctx, e, dir, key)
 	}
 }
 
@@ -451,6 +466,7 @@ func (m *Manager) forget(e *Entry, dir string, failed bool) {
 	cfg.Disabled = false
 	cfg, _ = cfg.Expanded(m.lookup)
 	key := e.key(cfg, dir)
+	m.stopComeback(key)
 	m.mu.Lock()
 	c := m.conns[key]
 	m.mu.Unlock()
@@ -475,6 +491,8 @@ func (e *Entry) key(cfg ServerConfig, dir string) string {
 	return key
 }
 
+var errSlowStart = errors.New("timed out starting the server (raise MCP_TIMEOUT, in ms)")
+
 // dropped reports whether c is no longer the connection of key.
 func (m *Manager) dropped(key string, c *conn) bool {
 	m.mu.Lock()
@@ -492,11 +510,55 @@ func (m *Manager) drop(key string, c *conn) {
 	c.close()
 }
 
+// retire is drop for a connection that one call found lost, or refused. Over
+// Streamable HTTP every request stands for itself, so the calls that are under
+// way are not ended with it: it is closed after them.
+func (m *Manager) retire(key string, c *conn) {
+	client := c.current()
+	if client == nil || client.calls.Load() == 0 {
+		m.drop(key, c)
+		return
+	}
+	if _, ok := client.t.(*httpTransport); !ok {
+		m.drop(key, c)
+		return
+	}
+	m.mu.Lock()
+	if m.conns[key] == c {
+		delete(m.conns, key)
+	}
+	m.mu.Unlock()
+	go func() {
+		for client.calls.Load() > 0 && !m.closed() {
+			time.Sleep(50 * time.Millisecond)
+		}
+		c.close()
+	}()
+}
+
+// current is the client of c, nil when it has none or connects.
+func (c *conn) current() *Client {
+	if !c.mu.TryLock() {
+		return nil
+	}
+	defer c.mu.Unlock()
+	return c.client
+}
+
+func (m *Manager) closed() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.over
+}
+
 // Close stops every server.
 func (m *Manager) Close() error {
 	m.mu.Lock()
 	conns := m.conns
 	m.conns, m.over = nil, true
+	for _, b := range m.back {
+		b.stop()
+	}
 	m.mu.Unlock()
 	var wg sync.WaitGroup
 	for _, c := range conns {

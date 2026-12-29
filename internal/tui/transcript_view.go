@@ -8,7 +8,6 @@ package tui
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"maps"
 	"slices"
 	"sort"
@@ -19,6 +18,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jymchng/onlybash/internal/export"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -219,8 +219,8 @@ func (t *transcriptView) lay(m *model) {
 				add(st.dim.Render(s)+"\n", false)
 				blank = true
 			}
-			if r, _ := en["reasoning"].(map[string]any); strings.TrimSpace(str(r["text"])) != "" {
-				add(renderLines(st.dim, "  ", strings.TrimSpace(str(r["text"]))), false)
+			if s := thoughts(en["reasoning"]); s != "" {
+				add(renderLines(st.dim, "  ", s), false)
 			}
 			if strings.TrimSpace(content) != "" {
 				add(answerSource(o, content), false)
@@ -457,25 +457,25 @@ func (m *model) jumpToPrompt(next bool) {
 func (m *model) renderTranscriptBar(width int) string {
 	t, st := m.transcript, m.styles
 	if t.printed {
-		return st.dim.Render(fitWidth("  The conversation is above · esc to return", width)) + "\n"
+		return st.dim.Render(fitWidth("  "+i18n.T("The conversation is above · esc to return"), width)) + "\n"
 	}
 	rule := st.dim.Render(strings.Repeat("▔", width)) + "\n"
 	if m.find != nil && m.find.active {
 		return rule + m.renderSearchPrompt(width) + "\n"
 	}
-	text := "Transcript · ctrl+o or esc to close · ? for keys"
+	text := i18n.T("Transcript · ctrl+o or esc to close · ? for keys")
 	if m.find != nil {
-		text = fmt.Sprintf("Transcript · %s · n/N for the next/previous match · esc to close", m.find.counter())
+		text = i18n.F("Transcript · %s · n/N for the next/previous match · esc to close", m.find.counter())
 	}
 	switch {
 	case t.problem != "":
-		text = "Could not read the whole transcript. " + t.problem
+		text = i18n.T("Could not read the whole transcript. ") + t.problem
 	case t.loading && !t.loaded:
-		text = "Reading the transcript… · ctrl+o or esc to close"
+		text = i18n.T("Reading the transcript… · ctrl+o or esc to close")
 	}
 	out := rule + st.dim.Render(layoutText("  "+text, width)) + "\n"
 	if t.help {
-		out += m.keyGrid(width, []string{"/ to search", "n/N for next/previous match", "j/k or ↑/↓ by a line", "ctrl+u/ctrl+d by half a page", "space/b by a page", "g/G to the top/bottom", "{/} for previous/next prompt", "[ to print to the terminal", "v to open in $EDITOR", "ctrl+o, q or esc to close"})
+		out += m.keyGrid(width, []string{i18n.T("/ to search"), i18n.T("n/N for next/previous match"), i18n.T("j/k or ↑/↓ by a line"), i18n.T("ctrl+u/ctrl+d by half a page"), i18n.T("space/b by a page"), i18n.T("g/G to the top/bottom"), i18n.T("{/} for previous/next prompt"), i18n.T("[ to print to the terminal"), i18n.T("v to open in $EDITOR"), i18n.T("ctrl+o, q or esc to close")})
 	}
 	return out
 }

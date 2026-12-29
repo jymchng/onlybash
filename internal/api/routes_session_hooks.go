@@ -36,7 +36,7 @@ func (s *Server) SetSessionHooks(fn func(ctx context.Context, sessionID string, 
 
 var sessionHookKinds = map[string][]string{
 	hooks.SessionEnd: {"clear", "resume", "prompt_input_exit", "other"},
-	hooks.Notification: {"permission_prompt", "idle_prompt", "agent_needs_input", "agent_completed",
+	hooks.Notification: {"permission_prompt", "idle_prompt", "agent_needs_input", "agent_completed", "auth_success", "auth_storage_failure",
 		"elicitation_dialog", "elicitation_url_dialog", "quota_auto_resume_fired", "quota_auto_resume_stale", "quota_auto_resume_disabled"},
 	hooks.DirectoryAdded: {"slash_command"},
 }

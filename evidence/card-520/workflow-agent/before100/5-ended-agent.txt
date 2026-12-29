@@ -1,0 +1,34 @@
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.190 · standin-1
+/tmp/demo/project
+
+❯ run the flow
+
+● Workflow(triage)
+  ⎿  Running in the background (/workflows to watch)
+Thought for 4s, used 1 tool
+
+● Done.
+
+✻ Brewed for 4s · 240 tokens · 1 workflow still running
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ● triage · running · 1/2 agents · 23s · 1.1k tokens
+
+  issue 12
+  completed · 7s · 600 tokens
+
+  Prompt
+  Read issue 12 and say what it needs.
+
+  Result
+  Issue 12 needs a test for an empty name.
+
+  ↑/↓ to scroll · ← to go back · esc to close
+

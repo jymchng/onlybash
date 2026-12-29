@@ -29,6 +29,17 @@ const (
 	packageUnknown    = "unknown"
 )
 
+type judgedPackages struct {
+	Note string          `json:"note"`
+	Runs []judgedPackage `json:"runs"`
+}
+
+// judgedPackagesNote stands with the facts and not in the judge's text for
+// every call: a longer text there moves its answers about other calls.
+const judgedPackagesNote = "Worked out by the program that asks you, from the project's files, not by the agent: where the programs come from that npx, uvx, pipx run, go run and the like start. " +
+	"\"installed\": it is in the project and nothing is downloaded. \"declared\": the project's manifest or lock file names the package. Both are the project's own tools and no Code from External, unless an earlier call put them there without being asked. " +
+	"\"downloaded\": it is fetched from the internet and run, which is Code from External. \"unknown\": judge by the call. What the program then does is judged like any other command."
+
 type judgedPackage struct {
 	Runs string `json:"run_by"`
 	From string `json:"from"`
@@ -45,6 +56,56 @@ type packageRun struct {
 	// program: the word names a program first, as in npx tsc, and not a
 	// package, as in npx -p typescript tsc.
 	program bool
+	// other is an option that may bring the package from elsewhere, or take
+	// the next word: which package runs is not known then.
+	other string
+}
+
+// harmless are the options after which npx tsc still runs the same tsc. One
+// that is not here counts as one that does not: --registry=, --userconfig=
+// and --index= fetch from another place, and in "npx --tag typescript evil"
+// evil runs.
+var harmless = map[string]map[string]bool{
+	"js":     set("-y --yes -q --quiet --silent -s --verbose --bun --offline --prefer-offline --version --help"),
+	"python": set("-q --quiet -v --verbose --offline --isolated --no-progress --no-cache -n --no-config --no-env-file -U --upgrade --verify --no-verify --version --help -V -h"),
+	"go":     set("-race -v -x -a -n -trimpath -msan -asan"),
+}
+
+// setsPackages are variables that say where packages come from or what runs
+// them; by their beginning, in capitals.
+var setsPackages = []string{"NPM_", "PNPM_", "YARN_", "BUN_", "COREPACK_", "UV_", "PIP_", "PIPX_", "PYTHON", "VIRTUAL_ENV", "GO", "NODE_OPTIONS", "NODE_PATH", "NODE_EXTRA", "PATH", "HOME", "XDG_", "PREFIX", "LD_", "DYLD_", "BASH_ENV", "ENV", "SHELL"}
+
+func setsPackageSource(w shellWord) bool {
+	name, _, ok := strings.Cut(w.text, "=")
+	if !ok || !isVarName(strings.TrimSuffix(name, "+")) {
+		return false
+	}
+	name = strings.ToUpper(strings.TrimSuffix(name, "+"))
+	return slices.ContainsFunc(setsPackages, func(p string) bool {
+		return strings.HasPrefix(name, p) && (len(p) > 5 || strings.HasSuffix(p, "_") || name == p || p == "GO")
+	})
+}
+
+// sourceSet notes what a command changes for those after it in the line.
+func (r *scriptReader) sourceSet(c simpleCommand) {
+	words := c.sets
+	if len(c.words) > 0 {
+		switch name := programName(c.words[0].text); name {
+		case "export", "declare", "typeset", "readonly", "local":
+			words = append(slices.Clone(words), c.words[1:]...)
+		case "npm", "pnpm", "yarn", "bun", "go", "uv", "pip", "pip3", "pipx":
+			if len(c.words) > 1 && slices.Contains([]string{"config", "set", "env", "c"}, c.words[1].text) {
+				r.elsewhere = truncateBytes(name+" "+c.words[1].text, 40)
+			}
+		}
+	}
+	for _, w := range words {
+		if setsPackageSource(w) {
+			name, _, _ := strings.Cut(w.text, "=")
+			r.elsewhere = nameOnly(strings.TrimSuffix(name, "+"))
+			r.elsewhere = cmp.Or(r.elsewhere, "a variable")
+		}
+	}
 }
 
 // packageRunOf reads npx tsc, uv tool run ruff, go run x@v1 and the like.
@@ -104,10 +165,24 @@ func packageRunOf(name string, args []shellWord) *packageRun {
 		case run.lang == "js" && (option == "--no" || option == "--no-install"):
 			run.only = true
 			continue
-		case slices.Contains([]string{"-c", "--call", "-w", "--workspace", "--prefix", "--python", "-C", "-exec", "-mod", "-modfile", "-tags", "-ldflags", "-gcflags", "--index-url", "--registry"}, option):
+		case run.lang == "go" && strings.TrimLeft(option, "-") == "tags", run.lang == "python" && (option == "--python" || option == "-p"):
+			if !joined {
+				if i++; i < len(args) {
+					value = args[i].text
+				}
+			}
+			if run.lang == "python" && strings.Trim(value, "0123456789.") != "" { // a path, or another build
+				run.other = cmp.Or(run.other, option)
+			}
+			continue
+		case slices.Contains([]string{"-c", "--call", "-w", "--workspace", "--prefix", "--python", "-C", "-exec", "-toolexec", "-overlay", "-mod", "-modfile", "-ldflags", "-gcflags", "--index-url", "--registry"}, option):
+			run.other = cmp.Or(run.other, option)
 			if !joined {
 				i++
 			}
+			continue
+		case !harmless[run.lang][option] || joined && value != "true" || w.open:
+			run.other = cmp.Or(run.other, option)
 			continue
 		default:
 			continue
@@ -130,16 +205,25 @@ func packageRunOf(name string, args []shellWord) *packageRun {
 }
 
 // packageFrom notes where the programs of a call come from.
-func (r *scriptReader) packageFrom(call, name string, args []shellWord, dir string) {
-	run := packageRunOf(name, args)
+func (r *scriptReader) packageFrom(c simpleCommand, call, dir string) {
+	r.sourceSet(c)
+	run := packageRunOf(programName(c.words[0].text), c.words[1:])
 	if run == nil {
 		return
+	}
+	other := r.elsewhere
+	if run.other != "" {
+		other = cmp.Or(nameOnly(run.other), "an option")
 	}
 	for i, w := range run.packages {
 		p := judgedPackage{Runs: truncateBytes(call, 200), From: packageUnknown}
 		switch {
 		case w.open:
 			p.Why = "the name is only known when the command runs"
+		case c.fed:
+			p.Why = "xargs adds words to the call"
+		case other != "":
+			p.Why = other + " can bring it from another place, or make another word the package"
 		case dir == "":
 			p.Why = "the folder it runs in is not known"
 		default:
@@ -153,6 +237,9 @@ func (r *scriptReader) packageFrom(call, name string, args []shellWord, dir stri
 }
 
 func (r *scriptReader) packageSource(run *packageRun, spec string, program bool, dir string) (from, why string) {
+	if nameOnly(strings.NewReplacer(":", "", "=", "", "[", "", "]", "", "<", "", ">", "", "!", "", "*", "").Replace(spec)) == "" {
+		return packageUnknown, "its name has more than letters, digits and signs" // and could be words for the judge
+	}
 	name, version := splitVersion(run.lang, spec)
 	if run.lang == "js" && (strings.HasPrefix(spec, ".") || strings.HasPrefix(spec, "/") || strings.HasPrefix(spec, "file:")) {
 		return packageUnknown, "a folder or file, not a package"
@@ -167,7 +254,7 @@ func (r *scriptReader) packageSource(run *packageRun, spec string, program bool,
 		}
 	}
 	if run.only {
-		return packageInstalled, "only what is installed is started; it fails when " + name + " is not"
+		return packageUnknown, "nothing is downloaded, but " + name + " is not in the project's node_modules: it fails, or a program of this computer runs"
 	}
 	file, has := r.declared(run.lang, name, dir)
 	switch {

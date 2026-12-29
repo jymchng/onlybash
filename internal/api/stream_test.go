@@ -146,7 +146,10 @@ func TestStreamResumeKeepsEveryEventOnce(t *testing.T) {
 func TestStreamCursorHeaderAndQuery(t *testing.T) {
 	t.Parallel()
 	srv, mem := newTestAPI(t)
-	seedEvents(t, mem, "tsk_cursor", core.TaskCompleted, 5)
+	seedEvents(t, mem, "tsk_cursor", core.TaskCompleted, 4)
+	if err := mem.AppendEvent(context.Background(), &core.Event{TaskID: "tsk_cursor", Type: "task.completed"}); err != nil {
+		t.Fatal(err)
+	}
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 	base := ts.URL + "/v1/tasks/tsk_cursor/events/stream"
@@ -210,8 +213,8 @@ func TestStreamFramesCarryIDAndRetry(t *testing.T) {
 			t.Fatalf("frame %d has no matching id line: %q", ev.Seq, line)
 		}
 	}
-	if frames != 3 {
-		t.Fatalf("got %d data frames, want 3:\n%s", frames, body)
+	if frames != 4 { // the three, and how the task ended
+		t.Fatalf("got %d data frames, want 4:\n%s", frames, body)
 	}
 }
 
@@ -417,11 +420,9 @@ func TestStreamPingsAndWaitsWithoutGoroutines(t *testing.T) {
 		t.Fatalf("re-read the task %d times across %d waits; want at most %d", gets, ws.waits.Load(), most)
 	}
 
-	settle := time.Now().Add(2 * time.Second)
-	for runtime.NumGoroutine() > baseline && time.Now().Before(settle) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if after := runtime.NumGoroutine(); after > baseline {
+	// Other tests of the package leave a goroutine or two that begin or end
+	// when they like. A wait that owns one would leave a hundred.
+	if after := runtime.NumGoroutine(); after > baseline+int(ws.waits.Load()/10) {
 		t.Fatalf("goroutines grew from %d to %d across %d waits", baseline, after, ws.waits.Load())
 	}
 	// End the stream and wait for the handler to exit before the deferred

@@ -19,7 +19,7 @@ import (
 
 var (
 	// approvesHooks matches a command that changes what a person approved.
-	approvesHooks = lazyregexp.New(`\b(hooks|mcp)['"\\\s]+(approve|deny|revoke)\b|\bplugin['"\\\s]+configure\b`)
+	approvesHooks = lazyregexp.New(`\b(hooks|mcp)['"\\\s]+(approve|deny|revoke)\b|\bplugin['"\\\s]+configure\b|\bonlybash\b.*\s['"]?--?plugin-url\b`)
 	// trustsFolder matches a command that trusts a folder, or has OnlyBash write
 	// its settings.local.json, which stays trusted then (config.keepTrust).
 	trustsFolder = lazyregexp.New(`\bonlybash(\.exe)?['"]?(['"\\\s]+-\S+)*['"\\\s]+(trust\b|config['"\\\s]+(set|unset|add-provider)\b.*\blocal\b|mcp['"\\\s]+add(-json)?\b)`)
@@ -85,10 +85,15 @@ func personsCommand(args []string) bool {
 			return next == "configure"
 		case "config":
 			return slices.Contains([]string{"set", "unset", "add-provider"}, next) && strings.Contains(strings.ToLower(strings.Join(args, " ")), "local")
+		case "auto-mode":
+			return next == "reset"
 		case "rm":
 			return has("--on-host", "-on-host")
 		}
 		return false
+	}
+	if has("--plugin-url", "-plugin-url") { // its digest is a yes to the plugin
+		return true
 	}
 	// The first word may be the value of an option before the command.
 	return len(words) > 0 && is(words) || len(words) > 1 && strings.HasPrefix(args[0], "-") && is(words[1:])

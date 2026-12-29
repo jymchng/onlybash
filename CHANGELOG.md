@@ -11,6 +11,168 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.213] - 2026-12-29
+
+### Added
+
+- **`--restricted`** (`ONLYBASH_RESTRICTED=1`) holds a conversation to a short list of tools inside the working folders, for work on files that you do not trust. Commands only with the sandbox, and only when `--tools` names them. It does not confine what a command may read. (card #515)
+- `--plugin-url` takes a plugin from an address for one conversation. You see what is in it and are asked; the yes holds for exactly these files. (card #515)
+- Plugins may bring MCP servers as bundles (`.mcpb`, `.dxt`). (card #515)
+- **Hooks of the type `agent`**: a subagent looks into the matter with tools before it says yes or no. Tried with a stand-in model only. (card #515)
+- `customHeadersHelper`: a command from your own settings gives the headers for the model's requests, for a gateway with short-lived tokens. (card #518)
+- `/help` begins with how to stop, go back, see the cost and find a conversation, and scrolls in a small window. (card #510)
+- German: the answers of small commands and screen reader mode. (card #496)
+
+### Changed
+
+- **A remote MCP server that is lost is tried again for up to a day**, at most five minutes apart; `/mcp` shows it, and disabling the server stops it. (card #520)
+- `onlybash plugin update` shows plugins with hooks once more for your approval, as OnlyBash now runs a kind of hook that it left out before. Until then they go on as you approved them. (card #515)
+
+### Fixed
+
+- A refused call to an MCP server no longer ends the other calls to it. (card #520)
+- `onlybash --continue` in a folder without a conversation says how to find those of other folders. (card #510)
+- After `go install ...@latest` the program knows its version. (card #510)
+
+### What scripts will notice
+
+- **`onlybash -p` waits for background commands** that its conversation started, for up to 30 minutes, 10 with one prompt as text, and answers again with their outcome. `-p "start the dev server"` used to end at once and leave the server running. (card #520)
+- A managed hook that gave no answer is a warning on stderr. (card #520)
+- `system/init` names the built-in commands that work with `-p`; a failed `result` has `api_error_status`; `permission_denials` has those of subagents too. (card #520)
+
+## [0.8.212] - 2026-12-29
+
+### Security
+
+- Auto mode no longer takes a program for the project's own when the call fetches it from another place. (card #517)
+- `PreToolUse` hooks on `Edit` and `Write` hear of a link's target. With such hooks, a command that names more than 50 files is refused. (card #517)
+- Goal-max keeps your flags and mode when a program of the agent wrote to the conversation. (card #517)
+- `/import claude` shows all permission rules of a repository that would go into your own file, not only the first five. (card #517)
+- `onlybash status` and the lists of goal-max show no control characters from titles and commands. (card #517)
+
+### Added
+
+- `ONLYBASH_MCP_ALLOWLIST_ENV=1` gives MCP servers only the basic variables and their own `env`, instead of all variables of your terminal. (card #517)
+- German: goals, goal-max, `/rewind`, `/export`, `/diff`, `/theme`, `/sandbox`, `/effort`, `/copy`, `/btw`, the transcript and more. (card #496)
+- `/workflows` shows an agent's tool calls and its list. `/skill-doctor` names plugins none of whose skills ran in the last 30 days. (card #520)
+
+### Changed
+
+- **`/plan` leaves the permission mode alone** in a window of 110 columns or more, where the plan stands beside the conversation, as in Claude Code: the agent is asked for a plan first and may do meanwhile what the mode allows. `Shift+Tab` turns on plan mode, in which nothing is changed. In a narrower window `/plan` turns it on as before. (card #520)
+
+### Fixed
+
+- **`onlybash attach` no longer crashes at its start**, as it did since v0.8.209. `onlybash agents` had the same fault in it. (card #508)
+- A conversation could look idle for a moment between the end of a turn and the messages that waited for it. (card #520)
+- A slow git no longer leaves the status line empty. (card #520)
+- A turn waits for a skill that runs apart (`context: fork`) while an earlier use of it still works. (card #520)
+
+### What scripts will notice
+
+- An `Idempotency-Key` that was used for another text, agent or conversation is refused with 409. (card #517)
+
+## [0.8.211] - 2026-12-29
+
+### Security
+
+- **On Windows without Git for Windows**, a permission rule could take a line for one command where `cmd.exe` ran two. Rules now read a line as `cmd.exe` does. (card #516)
+
+### Added
+
+- **Without Git for Windows, OnlyBash says so** at the start and in `onlybash doctor`, with what to install. docs/windows.md says how to install and remove OnlyBash there, which shell runs what, and what does not work. Every change is now walked through on a real Windows in CI. (card #516)
+- An agent's file takes `autoCompactWindow` and `experimental.cacheTtl`. (card #515)
+
+### Changed
+
+- A mouse wheel that is turned fast goes up to three times as far. `wheelScrollAccelerationEnabled: false` turns that off. (card #515)
+- The README begins with one command and answers what one asks first: stop, go back, cost, continue, another model. (card #510)
+
+### Fixed
+
+- On Windows, commands no longer run in `C:\Windows` when the project is in a network folder and Git is not installed: they are refused, with the reason. (card #516)
+- `/copy` keeps umlauts and other characters on Windows and in WSL, and files with Windows line ends keep them when the agent edits with `sed`. (card #516)
+- **A schedule for one time waits for its provider.** If the provider is away when it is due, it is tried again for a day, unless its run had already used a tool. On Windows schedules follow a new time zone without a restart. (card #516)
+- A new conversation no longer starts with an embedding, speech or image model because the provider lists it first. (card #510)
+- A message to a session on another computer, from the agent or with `onlybash msg`, is sent again when its answer is lost, and counts once. (card #508)
+
+## [0.8.210] - 2026-12-29
+
+### Security
+
+- `onlybash config get`, `mcp list`, `mcp get` and messages about failing MCP servers no longer show headers, tokens or other credentials. `onlybash purge` also deletes the debug logs that tell of a deleted conversation, and a key in the first prompt no longer becomes the conversation's name. SECURITY.md says where each of your keys is kept and sent, and the guide what to do when a secret got into a conversation. (card #511)
+- A stricter permission mode, not only plan mode, holds at once for subagents already at work. A message to a session at work on another computer joins its turn only when that session's mode is no looser than the sender's. (card #511)
+- On Windows, commands, hooks and MCP servers end with their daemon, and ctrl+c ends all that a command started. (card #516)
+- Sandbox: when another program replaces a protected file while a command runs, the conversation says that its cover is gone. The guide has a table of what is confined and what is not; hooks are not. (card #512)
+
+### Added
+
+- **The plan stands beside the conversation** in a window of 110 columns or more, and takes comments on its lines, which go to the agent as one answer. `→` opens it in a narrower one, `ctrl+g` changes it in your editor. (card #509)
+- **`/insights`** writes a report on how you work with OnlyBash, and **`/team-onboarding`** a guide for others in this project. Both ask first and say what goes to the model: shortened prompts and counts, no answers, output or files. (card #515)
+- `/run-skill-generator` gets the app to run in a clean copy and writes down what worked. (card #515)
+- German: the agents hub, background work, workflows, `/resume`, MCP, plugins, skills, hooks, memory and the model picker. (card #496)
+- `defaultShell` chooses what runs `!` commands; `showThinkingSummaries` shows a summary of an Anthropic model's thinking with ctrl+o. (card #515)
+- Skills and commands may have names in any alphabet, such as `/prüfen`. (card #509)
+- `MessageDisplay` hooks change how an answer looks, in the terminal, with `-p` and in the browser UI. The model and the transcript keep the original. (card #512)
+- `Notification` hooks hear of a sign-in (`auth_success`, `auth_storage_failure`). (card #509)
+
+### Changed
+
+- A lost connection to a remote MCP server is made again in the background, up to five times. (card #509)
+- **The first question, "How do you want to sign in?", offers what is there:** a local Ollama or LM Studio that runs, the keys in your environment, and a list of all other providers. A key that the provider refuses is asked for again instead of being stored. (card #510)
+- The installer names an older `onlybash` that would be started instead of the new one, says before the download when the folder cannot be written, and ends with one thing to do. (card #510)
+- On Windows without Git's Bash, `!` uses PowerShell instead of cmd.exe. (card #515)
+
+### Fixed
+
+- On Windows, commands of the agent no longer open windows of their own. (card #516)
+- In a conversation on another computer, an MCP sign-in no longer signs in here: the question names the command to run there. A pasted picture and a dropped file say that they are on this computer. (card #508)
+- The model hears which tools of an MCP server it does not get, so that it can say why. (card #509)
+- On Windows, settings and other files are read again when another process is just replacing them. A second summary made at the same moment no longer drops messages. (card #512)
+- "Commands run without the sandbox" is said once, not twice. (card #512)
+
+## [0.8.209] - 2026-12-29
+
+### Security
+
+- What a host, an MCP server, a provider, a marketplace, a page or a hook sends has a limit, so that none can fill this computer's memory. The guide lists them. (card #508)
+- When the daemon is killed, its commands end with it (macOS, Linux). They went on before, with nobody who could stop them. The conversation says which background commands and workflows were lost. (card #505)
+
+### Added
+
+- **`/import claude` and `onlybash import claude`** bring over settings, permission rules, hooks, MCP servers, keys and memory from Claude Code. Hooks and servers wait for your approval, and what does not come over is named with the reason. (card #504)
+- **`onlybash status`** lists what runs and what waits in all projects: questions, turns, goals, goal-max, background commands, workflows and schedules, with the command that goes on with each. (card #505)
+- **Browser UI:** "Changes" shows the files that a conversation changed, with their diff; files that may hold secrets are only named. Pictures can go with a message, drawn anew first, so the place where they were taken is not sent. A new conversation can begin in a folder where you had one in a terminal, in manual mode or a narrower one; off until `webUINewConversations: true`. A phone vibrates shortly when a question waits and the page is open. (card #507)
+- A program that runs `onlybash -p` with stream-json input and `--permission-prompts host` gets permission prompts and the agent's questions, answers them, and can interrupt a turn. No answer in ten minutes means no. docs/programs.md says what programs can read and what may change in which version, with examples in Python and TypeScript. (card #506)
+- `onlybash auto-mode` shows the rules of auto mode, has the model review yours, and goes back to the built-in ones. (card #503)
+- `onlybash purge --all`, and `onlybash purge` without a folder lists the projects to pick from. (card #504)
+- `/scroll-speed` sets how far the mouse wheel goes, and `/plan open` opens the last plan. (cards #503, #504)
+- `onlybash doctor` says of each other computer whether it answers, its version and what to do. (card #508)
+- `ONLYBASH_DB_CONNECTIONS`: how many connections a server opens to PostgreSQL, 16 unless set. All servers together must fit into the database's `max_connections`. (card #500)
+
+### Changed
+
+- **Goal-max waits for a provider that is away** and says until when, instead of spending its attempts within seconds; also after a restart. A refused key, no credit or a missing model pauses it with the provider's words. `/goal` tries again by itself after 30 seconds, 2 and 5 minutes. (card #505)
+- A changed `keybindings.json` counts at the next key. `modelSettings.MODEL.autoCompactWindow` counts, and `/autocompact` saves the window for the model in use. (card #504)
+- Hooks on `Edit` and `Write` run for the files that a command changed, too; before a command they are asked about the files it names, and can refuse it. (card #504)
+- The first words of an answer appear without waiting for the next batch. (card #499)
+
+### Fixed
+
+- A `/goal` whose terminal was closed or killed goes on in the terminal that opens the conversation next. A goal-max question that was open when the daemon stopped is asked again. (card #505)
+- An outage of the provider no longer pauses a schedule for good, and schedules follow the computer's time zone and a clock that is set back (macOS, Linux). (card #505)
+- When the way to another computer breaks, a prompt or an answer is sent again until it arrives and counts once. The same holds for `spawn_session` and `send_message`, and for a prompt to a server. (cards #498, #500)
+- `onlybash -p` with JSON output ends with a whole result line also after half a line, a line that is too long, or a start that failed. A turn no longer goes on when its reader has gone. (card #506)
+- Sandbox: a command no longer fails when one of the protected files is replaced as it starts. (card #503)
+- `/restart` finds a new version behind a link, and `onlybash config set env.NAME` takes numbers. (card #503)
+- A task's event stream says how the task ended before it closes, and the daemon no longer keeps every checkpoint in memory. (card #500)
+
+### What scripts will notice
+
+- The last line of a turn on the screen has `· done 18:05`. `InstructionsLoaded` hooks also run after a compaction, with `load_reason: compact`. (card #504)
+- Every message of `-p` with stream-json has a `result`; a line that is not JSON ends the run with one and exit code 1; when the reader closes stdout, the turn stops (exit code 141 on Linux). The turn of an `onlybash -p` that was killed ends after a minute. (card #506)
+- Tasks in the API and in `--json` output have `idempotency_key` when the request brought one. (card #500)
+- `purge` without a folder asks in a terminal; without one it is a usage error as before. (card #504)
+
 ## [0.8.208] - 2026-12-29
 
 ### Security

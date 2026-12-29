@@ -113,6 +113,7 @@ type Client struct {
 	strict    bool // http is the caller's: its limit is no default
 	reconnect func(ctx context.Context) (string, error)
 	terminal  string
+	limit     AnswerLimit // of what a host sends, zero for the server here
 
 	insideTurn bool
 }
@@ -294,12 +295,12 @@ func (c *Client) doOnce(ctx context.Context, method, path, key string, raw []byt
 		return nil
 	}
 	if read, ok := out.(func(io.Reader) error); ok {
-		if err := read(resp.Body); err != nil {
+		if err := read(c.answer(resp.Body)); err != nil {
 			return errs.Errorf("decode %s %s: %w", method, path, err)
 		}
 		return nil
 	}
-	if err := json.NewDecoder(resp.Body).Decode(out); err != nil && !errors.Is(err, io.EOF) {
+	if err := json.NewDecoder(c.answer(resp.Body)).Decode(out); err != nil && !errors.Is(err, io.EOF) {
 		return errs.Errorf("decode %s %s: %w", method, path, err)
 	}
 	return nil
@@ -321,18 +322,28 @@ func decodeError(resp *http.Response) error {
 	e := &APIError{Status: resp.StatusCode}
 	if envelope.Error.Code != "" {
 		e.Code = envelope.Error.Code
-		e.Message = envelope.Error.Message
+		e.Message = shortMessage(envelope.Error.Message)
 		e.RequestID = envelope.Error.RequestID
 		e.RetryAfterMS = envelope.Error.RetryAfterMS
 		e.Usage = envelope.Error.Usage
 	} else {
 		e.Code = http.StatusText(resp.StatusCode)
-		e.Message = strings.TrimSpace(string(body))
+		e.Message = shortMessage(strings.TrimSpace(string(body)))
 		if e.Message == "" {
 			e.Message = http.StatusText(resp.StatusCode)
 		}
 	}
 	return e
+}
+
+// shortMessage bounds what a server says about an error: it goes into logs,
+// into the records of sessions and to the model.
+func shortMessage(s string) string {
+	const most = 8 << 10
+	if len(s) <= most {
+		return s
+	}
+	return strings.ToValidUTF8(s[:most], "") + "…"
 }
 
 func query(values map[string]string) string {

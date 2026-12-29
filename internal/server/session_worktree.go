@@ -235,7 +235,7 @@ func (s *sessionTrees) moveTo(ctx context.Context, dir string, wt *core.SessionW
 	}
 	flag := taskFlag(&next)
 	conversation, _ := conversationPath(ctx, e.srv.Store, s.session.ID, s.task)
-	ex, network, err := e.executorFor(ctx, s.agent, dir, permissionModeWith(e, &next, s.session, perms), s.cfg.ExtraDirs, sandboxDirs(&next), flag, e.asksPerson(ctx, conversation, s.task, s.session))
+	ex, network, err := e.executorFor(ctx, s.agent, dir, permissionModeWith(e, &next, s.session, perms), s.cfg.ExtraDirs, sandboxDirs(&next), flag, e.asksPerson(ctx, conversation, s.task, s.session), restricted(&next) && runtime.NamesTool(next.Metadata["tools"], "bash"))
 	if err != nil {
 		return nil, err
 	}

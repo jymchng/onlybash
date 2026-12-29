@@ -430,10 +430,13 @@ func (c *Client) AnswerQuestions(ctx context.Context, id string, answers map[str
 // AnswerPlan answers the question about a plan (exit_plan_mode): plan is the
 // plan as the person changed it, "" for unchanged, and clear says that the
 // caller carries it out in a new conversation.
-func (c *Client) AnswerPlan(ctx context.Context, id, question, answer, plan string, clear bool) error {
+func (c *Client) AnswerPlan(ctx context.Context, id, question, answer, plan string, comments []core.PlanComment, clear bool) error {
 	in := map[string]any{"answers": map[string]string{question: answer}, "by": "user"}
 	if plan != "" { // an older daemon refuses the fields
 		in["plan"] = plan
+	}
+	if len(comments) > 0 {
+		in["plan_comments"] = comments
 	}
 	if clear {
 		in["clear_context"] = true
@@ -557,11 +560,12 @@ func (c *Client) PostMessage(ctx context.Context, sessionID, taskID, id, text st
 
 // PostFromAgent is PostMessage for a text that another agent or a script
 // wrote: it authorizes nothing. from is the message_from of the turn it starts
-// when the running one does not read it.
+// when the running one does not read it. With the same id it can be sent again
+// to a server that has the capability messages.once.
 //
 //go:noinline
-func (c *Client) PostFromAgent(ctx context.Context, sessionID, taskID, from, text string) (bool, error) {
-	return c.post(ctx, "/v1/sessions/"+sessionID+"/messages?from_agent=true&from="+url.QueryEscape(from)+"&task_id="+url.QueryEscape(taskID), map[string]any{"id": "", "text": text})
+func (c *Client) PostFromAgent(ctx context.Context, sessionID, taskID, id, from, text string) (bool, error) {
+	return c.post(ctx, "/v1/sessions/"+sessionID+"/messages?from_agent=true&from="+url.QueryEscape(from)+"&task_id="+url.QueryEscape(taskID), map[string]any{"id": id, "text": text})
 }
 
 // PostTyped is PostMessage for a text that a person typed, with the "@file"
@@ -763,8 +767,8 @@ func (c *Client) CopyTranscript(ctx context.Context, from, to string, entries []
 	if err != nil {
 		return err
 	}
-	if len(src.SkillHooks)+len(src.SkillFolders) > 0 {
-		body["images_from"] = from // its skills and their hooks go on in the copy
+	if len(src.SkillHooks)+len(src.SkillFolders) > 0 || src.Restricted {
+		body["images_from"] = from // its skills, their hooks and --restricted go on in the copy
 	}
 	return c.PutTranscript(ctx, to, body)
 }
@@ -903,6 +907,7 @@ func (c *Client) SessionHook(ctx context.Context, sessionID, event, kind, messag
 type SkillList struct {
 	Skills   []skills.Skill `json:"skills"`
 	Problems []string       `json:"problems,omitempty"`
+	Locked   bool           `json:"locked,omitempty"` // they come from plugins only
 	Uses     *skills.Uses   `json:"uses,omitempty"`
 }
 
@@ -1040,10 +1045,15 @@ func (c *Client) CleanupPlan(ctx context.Context) (*core.CleanupPlan, error) {
 	return &out, c.do(ctx, "GET", "/v1/cleanup", nil, &out)
 }
 
-// PurgePlan lists what is kept about the project in the folder path.
+// PurgePlan lists what is kept about the project in the folder path, or about
+// core.EveryProject.
 func (c *Client) PurgePlan(ctx context.Context, path string) (*core.PurgePlan, error) {
 	var out core.PurgePlan
-	return &out, c.do(ctx, "GET", "/v1/purge?path="+url.QueryEscape(path), nil, &out)
+	query := "path=" + url.QueryEscape(path)
+	if path == core.EveryProject {
+		query = "all=1"
+	}
+	return &out, c.do(ctx, "GET", "/v1/purge?"+query, nil, &out)
 }
 
 // Purge deletes items, by the ids of a PurgePlan, however long it takes.
@@ -1053,7 +1063,11 @@ func (c *Client) Purge(ctx context.Context, path string, items []string) (*core.
 	slow := *c
 	slow.http = &hc
 	var out core.PurgePlan
-	return &out, slow.do(ctx, "POST", "/v1/purge", map[string]any{"path": path, "items": items}, &out)
+	in := map[string]any{"path": path, "items": items}
+	if path == core.EveryProject {
+		in = map[string]any{"all": true, "items": items}
+	}
+	return &out, slow.do(ctx, "POST", "/v1/purge", in, &out)
 }
 
 // SetSessionBackground keeps a session listed between tasks and optionally sets its title.

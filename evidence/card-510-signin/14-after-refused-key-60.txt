@@ -1,0 +1,20 @@
+$ onlybash
+API key for openai:
+Checking the key…
+✗ openai refused this key. Paste it again (ctrl+c to leave).
+API key for openai:
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -56,7 +56,7 @@ onlybash config add-provider gw --api anthropic --base-url http://localhost:4000
 #  added provider gw to ~/.onlybash/settings.json
 #  gw is now the active provider
 #  ✓ models: gpt-6-luna, openai/gpt-6-luna
-onlybash config set model gpt-6-luna   # optional: otherwise the first model listed
+onlybash config set model gpt-6-luna   # optional: otherwise the first chat model listed
 onlybash -p "say hello"
 ```
 
@@ -99,7 +99,7 @@ you want it to stay.
 
 ## ChatGPT sign-in
 
-The first `onlybash` in a terminal asks how to sign in: with a ChatGPT account, or with an API key of Anthropic, OpenAI or OpenRouter; **Another provider** lists them all. `Esc` leaves it, and a script gets the commands instead. The same from the shell: `onlybash auth login codex` signs in with your ChatGPT account. The legacy `chatgpt` login name remains an alias; stored credentials and the `chatgpt` provider setting are unchanged. Use `onlybash auth logout codex` to remove that credential.
+The first `onlybash` in a terminal asks how to sign in: with a ChatGPT account, or with an API key of Anthropic, OpenAI or OpenRouter. A model server that runs on this computer, such as Ollama, comes first and needs no sign-in; so do your keys when several variables have one. **Another provider** lists them all: type to find one. `Esc` leaves it, and a script gets the commands instead. A key typed in a terminal, here or after `onlybash auth login`, is tried at once: one that the provider refuses is asked for again and not stored. The same from the shell: `onlybash auth login codex` signs in with your ChatGPT account. The legacy `chatgpt` login name remains an alias; stored credentials and the `chatgpt` provider setting are unchanged. Use `onlybash auth logout codex` to remove that credential.
 
 ```sh
 onlybash auth login codex         # opens the browser (or a device code); the token goes to ~/.onlybash/auth.json
@@ -108,7 +108,8 @@ onlybash
 
 With no `provider` in the settings, OnlyBash uses `anthropic` if it has a key,
 else the only provider that `auth login` stored, else the only one whose key
-variable is set. When another one is chosen already, `auth login` prints the
+variable is set. With several of these, `onlybash` in a terminal asks which one counts
+and keeps the answer. When another one is chosen already, `auth login` prints the
 command that switches: `onlybash config set provider chatgpt`.
 
 The models offered depend on your plan; `/model` lists them.

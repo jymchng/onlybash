@@ -36,6 +36,7 @@ import (
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/core"
+	hostshell "github.com/jymchng/onlybash/internal/shell"
 )
 
 // Modes holds each session's permission mode and the "don't ask again"
@@ -229,10 +230,9 @@ const (
 func permissionMode(cfg *Config) core.PermissionMode {
 	m := basePermissionMode(cfg)
 	if isSubagent(cfg) {
-		// The person turned plan mode on: that is for all who work there now.
-		if now, _ := cfg.Modes.Get(planConversation(cfg)); now == core.PermPlan {
-			return now
-		}
+		// The person chose a stricter mode: that is for all who work there now.
+		now, _ := cfg.Modes.Get(planConversation(cfg))
+		m = core.NarrowPermissionMode(m, now)
 	}
 	if cfg.Session != nil && cfg.Modes.OverridesCeiling(cfg.Session.ID) {
 		return m
@@ -715,8 +715,8 @@ var readOnlyPrograms = map[string]bool{
 // known read-only program from outside the project (root), nothing is
 // redirected into a file, and no argument makes it do more (command_options.go).
 func readOnlyCommand(cmd, root string) bool {
-	parts := splitCommand(cmd) // ; and | in quotes are text
-	if len(parts) == 0 || changesVariable(cmd) {
+	parts := splitCommand(cmd)                                                        // ; and | in quotes are text
+	if len(parts) == 0 || changesVariable(cmd) || hostshell.IsCmd(hostshell.Path()) { // sort /O writes, and cmd.exe has such more
 		return false
 	}
 	for _, p := range parts {

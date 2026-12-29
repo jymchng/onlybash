@@ -30,7 +30,7 @@ See template.md for the format.
 
 | Field | |
 | --- | --- |
-| `name` | letters, digits, `-`, `_` and `.`; at most 64 |
+| `name` | letters and digits of any alphabet, `-`, `_` and `.`; at most 64 characters. A plugin's own name has `A-Z a-z 0-9` only |
 | `description`, `when_to_use` | what the model reads to decide, 1,536 characters together |
 | `argument-hint` | shown dim after `/release-notes ` when the name is complete |
 | `arguments` | names for `$version` and so on |
@@ -90,7 +90,8 @@ Research $ARGUMENTS in this project. Name the files.
   other name makes a new subagent with your conversation's settings; without the field it is
   `general-purpose`. [`Explore` and `Plan`](agents.md#built-in) are built in.
 - It works in the background and its answer comes back as a notification. With
-  `background: false`, with `-p` and in a subagent the turn waits for the answer instead.
+  `background: false`, with `-p`, in a subagent, and while an earlier use of the same skill
+  still works, the turn waits for the answer instead.
 - `effort`, `model`, `allowed-tools` and `disallowed-tools` of the skill are the subagent's, not the
   conversation's. The permission mode, the sandbox and the deny rules are the conversation's.
 - It works in the project folder, uncommitted changes included, unless the agent file
@@ -230,7 +231,7 @@ model has from the start does not change, so the provider's cache stays valid.
 - Not while the [sandbox](configuration.md#command-sandbox) is on, as in Claude Code: start in the
   folder itself then.
 - One result names at most 8,000 bytes of skills and says how many had no room.
-- `commands` folders below are not read. The `hooks` of such a skill run from your next
+- `commands` folders below are not read, as in Claude Code. The `hooks` of such a skill run from your next
   message on.
 - Files that a script opens by itself are not seen.
 
@@ -391,11 +392,12 @@ The line of every skill that the model may start is in every request. `/skill-do
 what each line costs and how often the skill ran, those that were never used first and the
 dearest of them at the top. In the terminal it is the Stats tab of `/plugin`; `Enter` leads to
 where the skill is turned off: `/skills`, or the page of its plugin. `onlybash -p /skill-doctor`
-prints the same as text, without asking a model.
+prints the same as text, without asking a model. Once the counting is 30 days old, the report also names the
+plugins none of whose skills ran in the last 30 days; one that has only hooks or servers is not judged.
 
 A use counts when you type `/name` or the model loads the skill, in every project and also
 with `-p`. The daemon keeps the numbers in `~/.onlybash/skill-uses.json`: the name of each
-skill, how often it ran, and the day the counting began. No prompt, argument or project is in
+skill, how often it ran, the day of the last time, and the day the counting began. No prompt, argument or project is in
 it, and it is not sent anywhere. Skills of the same name in two projects count together.
 Delete the file to start again. A shared server does not count.
 
@@ -495,6 +497,7 @@ left out whole, and you see which. A line `@other-file.md` is not replaced by th
 | `/simplify [pr\|branch\|commit\|range\|path]` | Clean up the change, with the targets of `/code-review`: four subagents look for things that exist already, needless parts, wasted work and code in the wrong place, then it makes the changes in the working tree. It looks for no bugs and does not commit |
 | `/verify [what to check]` | Build and start the app, do what the change is for and compare. Tests and type checks are no proof. The steps that worked go into `.claude/skills/verify/SKILL.md`; from then on that skill is your `/verify` |
 | `/run [what to do]` | Start the app, use it and say what happened |
+| `/run-skill-generator [what to know]` | Get the app to run in a clean copy of the repository and write what worked to `.claude/skills/run-NAME/SKILL.md`, with a script when starting takes more than a few commands. `/run`, `/verify` and other agents go by it from then on. It is not committed. Once for each project, and again when building or starting it changes |
 | `/batch <what to change>` | [A large change in parts](#batch), each by an agent in a worktree of its own |
 | `/fewer-permission-prompts` | Allow harmless commands and MCP tools that this project's last 50 conversations used more than once. OnlyBash makes the list, each rule for exactly the call that ran; the model picks those that only read. The rules go into `.onlybash/settings.local.json` |
 | `/update-config [request]` | Change a settings file as you say it in words |
@@ -509,6 +512,31 @@ left out whole, and you see which. A line `@other-file.md` is not replaced by th
   `verify`, then `AGENTS.md`, the README and the project's build files.
 - As above, only you can start them, a skill of your own with the name replaces
   one, `skillOverrides` switches one off, and `disableBundledSkills` all of them.
+
+### /insights and /team-onboarding
+
+| Command | What it does |
+| --- | --- |
+| `/insights` | Writes a report on how you work: which projects you work on, what you ask for, what got in the way and what may be worth a try |
+| `/team-onboarding [what to add]` | Has the agent write `ONBOARDING.md`, a guide that a new teammate pastes as their first message |
+
+Both go by the conversations of the last 30 days on this computer: `/insights` by those of
+all projects, `/team-onboarding` by those of this project only. The newest 200 with two prompts
+or more count, fewer when the model's context is small; the report then says "200 (412 total)".
+
+**You are asked before anything is sent**, with the model it goes to, how many conversations
+and about how many tokens. What goes there is up to five prompts of each conversation,
+shortened, and counts of tools, programs, commands, MCP servers and errors. The model's answers,
+the output of commands and files are not in it, and a prompt with a line that looks like a key
+or password is left out. Nothing goes anywhere else, and the tokens cost what they always do.
+With `-p` nobody can be asked: it says what it would send, and `onlybash -p "/insights yes"`
+does it. A command of the agent, another session and a subagent cannot start either.
+
+The report is `~/.onlybash/usage-data/report.html`, a page that loads nothing from elsewhere,
+with a copy for each run beside it. With `cleanupPeriodDays` set, old ones are deleted
+like [old conversations](configuration.md#deleting-old-conversations); else they stay. Read
+`ONBOARDING.md` before you pass it on: the model is told to leave out what is personal, and it can
+miss something. It is not committed.
 
 ### /batch
 
@@ -789,6 +817,8 @@ they do not take. So one odd tool does not stop the others, when tools are [sent
   of them. `enum` and `not` at the root become a sentence before the description. A provider on this computer
   (`http://localhost`, `127.0.0.1`) gets a tool that would be left out as the server wrote it.
 * `/mcp`, `onlybash mcp list` and `mcp get` name each such tool and the reason.
+* The model is told once which tools of a server it does not get, by name and without the server's own words, so that you can
+  ask it why one is missing. It hears of it again when that changes, such as with a model of another API.
 * Tools that are loaded on demand, the usual way, are not concerned: they work with the server's own schema.
 
 A tool without a name, or whose entry in the server's list cannot be read, is left out everywhere and named in the
@@ -904,7 +934,13 @@ The server finds the project's folder in `CLAUDE_PROJECT_DIR` and `ONLYBASH_PROJ
 `/mcp reconnect NAME` closes the connection and makes a new one; `/mcp reconnect all`
 tries those that are not connected. The first connection to a server by URL is tried up to
 three more times, with short waits, when it cannot be reached or answers with a 5xx, 408 or
-429. `/mcp disable NAME` switches a server off in this
+429. A connection to one that is lost later is made again in the background: up to five tries, the
+first after a second, each wait twice as long as the one before. Until then `/mcp` shows the server as
+starting, and the model is told so. After the fifth it shows `failed`. If the last failure can pass (the
+server cannot be reached, answers with a 5xx, 408 or 429, or does not answer in time), OnlyBash goes on
+trying for up to a day, at most five minutes apart; `/mcp` then shows `failed · retrying`, and the
+tools are back as soon as a try succeeds. Disabling the server stops the tries. An `sse` or `ws` server that ends its connection while nobody uses it is noticed at once;
+one over Streamable HTTP keeps no connection, so the next call finds out. `/mcp disable NAME` switches a server off in this
 project and `/mcp enable NAME` on again; both take `all`. They write
 `disabledMcpServers` in the project's `settings.local.json`, or for a project's own
 server take back the approval. `enable` does not approve one: use `/mcp approve NAME`,
@@ -1084,6 +1120,11 @@ refreshes on its own but cannot open a browser, so a fresh sign-in runs in your
 terminal or the TUI. Tokens are never logged, printed by `onlybash mcp get`, or
 shown by `/mcp`.
 
+In a conversation on another computer (`onlybash attach box:demo`) the servers
+are called from there, so the sign-in belongs there too. OnlyBash opens nothing
+here and names the command to run on that computer: `onlybash mcp login --paste
+NAME`.
+
 Optional fields under `auth`-adjacent `"oauth"`:
 
 | Field | For |
@@ -1161,12 +1202,13 @@ It finds the settings on macOS, Windows and WSL. Elsewhere, name the file:
 number (`files_1`). One with a space or another character in its name is left out, and the
 command says so.
 
-### Importing from Codex, Gemini CLI and Cursor
+### Importing from Claude Code, Codex, Gemini CLI and Cursor
 
 `/import`, or `onlybash import` in a shell, brings over what you set up for another agent:
 
 ```
-onlybash import                   # lists what all three have, then asks
+onlybash import                   # lists what all of them have, then asks
+onlybash import claude            # settings, hooks, servers and notes of Claude Code
 onlybash import codex --dry-run   # only lists
 onlybash import cursor --yes      # for a script
 ```
@@ -1183,7 +1225,8 @@ to run.
 | skills | skills, without hidden files and key files |
 | Cursor's rules | rules; one with only a description, or none, a skill |
 
-`~/.codex/AGENTS.md` and a project's `AGENTS.md` are read where they are. Your own things go to
+`~/.codex/AGENTS.md` and a project's `AGENTS.md` are read where they are. What of Claude Code
+comes over is [below](#coming-from-claude-code). Your own things go to
 `~/.onlybash`, those of the current folder to its `.onlybash`, `AGENTS.md` and `.mcp.json`.
 
 * **No key is copied or shown.** Each value of a server's `env` and headers becomes a variable,
@@ -1196,6 +1239,31 @@ to run.
   `all` and `--yes` leave it, and picking it asks once more.
 * What has no counterpart, such as a list of a server's tools, is named and left out. Look at
   that before you turn a server on.
+
+#### Coming from Claude Code
+
+Much needs no import: OnlyBash reads `CLAUDE.md`, rules, skills, commands, agents, output styles,
+themes, workflows and the agents' memory in `~/.claude` and in a project's `.claude`, and a
+project's `.mcp.json`, where they are, also when they change later. `onlybash import claude` brings
+over the rest. It changes nothing in `~/.claude` or `~/.claude.json`.
+
+| of Claude Code | here |
+| --- | --- |
+| `settings.json`, yours, the project's and `settings.local.json` | the settings that OnlyBash knows, in the file of the same name; those without effect are named |
+| permission rules and folders | added to yours; none of yours goes. A rule that may mean something else here is named |
+| a project's allow rules and other settings that [no repository can set](configuration.md#what-a-committed-file-may-set) | not marked: if you pick them they go to `.onlybash/settings.local.json`, your own file for this project |
+| `env` | under OnlyBash's names where these differ. What may be a key is named and not copied |
+| hooks | added to yours. **None runs until you approve them in `/hooks`.** The scripts stay where they are |
+| `statusLine`, `fileSuggestion`, `apiKeyHelper` | the same command, shown before you agree |
+| `model`, the mode `bypassPermissions` | not marked: pick them if you want them |
+| MCP servers in `~/.claude.json`, yours and those for this project only | off until `/mcp enable NAME`; a project's go to `.onlybash/settings.local.json` |
+| `keybindings.json` | a copy |
+| auto memory of this project | a copy, when OnlyBash has no notes about it yet |
+| plugins that were on | the commands that install them, to look at each |
+| approvals of a project's servers, trust in folders, the login, conversations | stay there. OnlyBash asks anew |
+
+A `settings.local.json` that came with the repository is left out. `CLAUDE_CONFIG_DIR` is where it
+looks when it is set.
 
 It copies once. A later change over there comes with the next import. The agent cannot run
 it for you, except with `--dry-run`.
@@ -1220,7 +1288,7 @@ A client that cannot set the folder needs a small script that changes to it firs
 * Your [hooks](configuration.md#hooks) for `Bash` run before and after each command, once you
   approved them, and can refuse or change it. When a hook asks, the command is refused. So it is
   when a hook for it cannot run: it is not approved, its script changed or is gone, it takes too
-  long, or it is a `prompt` or `mcp_tool` hook, as there is no model and no server here. The
+  long, or it is a `prompt`, `agent` or `mcp_tool` hook, as there is no model and no server here. The
   answer says which hook. Hooks for other events, such as `SessionStart`, do not run.
 * Nothing stays in the background.
 
@@ -1232,7 +1300,7 @@ run, and delegated subagents inherit the directory. A server started with
 `onlybash server` is shared, so it ignores `project_dir` and uses only the
 user-level skills and servers of the account it runs as. MCP connections stay
 open between runs and are restarted if their configuration changes; a server
-that failed is retried after 30 seconds.
+that failed is retried by the next run after 30 seconds.
 
 `GET /v1/skills` and `GET /v1/mcp` report what a run would get (see
 `docs/api.md`).

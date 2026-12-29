@@ -82,6 +82,12 @@ type SessionDiff struct {
 	Patch  string `json:"patch"`
 	Cut    bool   `json:"cut"`    // its last files are missing
 	Reason string `json:"reason"` // why there is none
+	// Sizes has the bytes of the binary files.
+	Sizes map[string]int64 `json:"sizes"`
+	// Withheld are the files that a Read rule is about.
+	Withheld []string `json:"withheld"`
+	// RulesAsked is missing from a daemon that does not know of Withheld.
+	RulesAsked bool `json:"rules_asked"`
 }
 
 // SessionDiff reads what a session changed, or with a task one turn.

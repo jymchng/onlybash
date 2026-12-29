@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jymchng/onlybash/internal/editdist"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // How the command menu matches what is typed, as Claude Code's documentation
@@ -138,5 +139,5 @@ func (m *model) noCommandMatches(width int) string {
 	if v := m.input.Value(); len(v) < 2 || v[0] != '/' || strings.ContainsAny(v, " \t") || len(m.pasteHead) > 0 {
 		return ""
 	}
-	return m.styles.dim.Render(truncate("  No commands match \""+m.menuFilter()+"\"", max(0, width-1))) + "\n"
+	return m.styles.dim.Render(truncate("  "+i18n.F("No commands match \"%s\"", m.menuFilter()), max(0, width-1))) + "\n"
 }

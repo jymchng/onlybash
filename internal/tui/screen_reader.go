@@ -162,7 +162,7 @@ func (r *readerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	r.m.scroll = 0
 	if isKey && key.Type != tea.KeyEnter && key.Type != tea.KeyBackspace && key.Type != tea.KeyUp && key.Type != tea.KeyDown {
 		if gone := deleted(line, r.m.input.Value()); len([]rune(gone)) > 1 {
-			o.say = append(o.say, "deleted: "+strings.TrimSpace(gone))
+			o.say = append(o.say, i18n.T("deleted: ")+strings.TrimSpace(gone))
 		}
 	}
 	o.show(r.m, isKey)
@@ -219,7 +219,7 @@ func (o *reader) show(m *model, byKey bool) {
 	if m.running != o.running {
 		if o.running = m.running; m.running {
 			marks = "\x1b]133;C\a"
-			lines = append(lines, "OnlyBash is working…")
+			lines = append(lines, i18n.T("OnlyBash is working…"))
 		} else {
 			marks, o.bell = "\x1b]133;D\a\x1b]133;A\a", true
 		}
@@ -326,7 +326,7 @@ func (o *reader) newExtras(m *model, byKey bool) []string {
 		m.height = readerHeight
 	default:
 		if m.question != nil {
-			t[0] = "A question is waiting:" + m.questionHint("")
+			t[0] = i18n.T("A question is waiting:") + m.questionHint("")
 		}
 		t[1] = m.todoBlock()
 		t[2] = m.stoppedLines(readerWidth)
@@ -356,7 +356,7 @@ func (o *reader) newExtras(m *model, byKey bool) []string {
 			t[8] = m.renderSearchPrompt(readerWidth) + "\n" + m.find.selLine + "\n"
 		}
 		if len(m.queued) > 0 {
-			t[9] = "queued: " + strings.Join(m.queued, "\nqueued: ") + "\n"
+			t[9] = i18n.T("queued: ") + strings.Join(m.queued, "\n"+i18n.T("queued: ")) + "\n"
 		}
 		if !m.exitArmed.IsZero() {
 			t[10] = m.exitHint() + "\n"
@@ -376,7 +376,7 @@ func (o *reader) newExtras(m *model, byKey bool) []string {
 		if asked {
 			break
 		} else if exact {
-			l = strings.Replace(l, "selected: ", "  ", 1) // its number is typed
+			l = strings.Replace(l, i18n.T("selected:")+" ", "  ", 1) // its number is typed
 			l = strings.ReplaceAll(l, "↑/↓ to navigate · ", "")
 			lines[i] = strings.TrimPrefix(l, "  ")
 		} else {
@@ -388,7 +388,7 @@ func (o *reader) newExtras(m *model, byKey bool) []string {
 	}
 	news := newLines(o.extras, lines, byKey)
 	if o.moved && (m.menuOpen || m.mentionOpen || m.shellAid.open()) {
-		news = slices.DeleteFunc(news, func(l string) bool { return !strings.Contains(l, "selected: ") })
+		news = slices.DeleteFunc(news, func(l string) bool { return !strings.Contains(l, i18n.T("selected:")+" ") })
 	}
 	o.extras, o.moved = lines, false
 	return news
@@ -406,7 +406,7 @@ func newLines(was, now []string, exact bool) []string {
 	had := map[string]bool{}
 	for _, l := range was {
 		had[key(l)] = true
-		had[key(strings.Replace(l, "selected: ", "", 1))] = true
+		had[key(strings.Replace(l, i18n.T("selected:")+" ", "", 1))] = true
 	}
 	var out []string
 	for _, l := range now {
@@ -429,8 +429,8 @@ func maskDigits(s string) string {
 
 // rowLabels are the signs at the start of a line and what is read for them.
 var rowLabels = []struct{ sign, label string }{
-	{"●", ""}, {"✻", ""}, {"⎿", ""}, {"✗", "error:"}, {"⚠", "warning:"},
-	{"■", "done:"}, {"▸", "in progress:"}, {"□", "to do:"},
+	{"●", ""}, {"✻", ""}, {"⎿", ""}, {"✗", i18n.Mark("error:")}, {"⚠", i18n.Mark("warning:")},
+	{"■", i18n.Mark("done:")}, {"▸", i18n.Mark("in progress:")}, {"□", i18n.Mark("to do:")},
 }
 
 // flatLines are the lines of a rendered text without colours, boxes and
@@ -438,9 +438,9 @@ var rowLabels = []struct{ sign, label string }{
 func flatLines(text string) []string {
 	text = strings.NewReplacer(clipMark, "", sideMark, " ").Replace(stripANSI(text))
 	// A prompt in the conversation, and the chosen row of a list.
-	arrow := "selected:"
+	arrow := i18n.T("selected:")
 	if strings.HasPrefix(text, "❯ ") {
-		arrow = "you:"
+		arrow = i18n.T("you:")
 	}
 	reply := strings.HasPrefix(text, replyLabel)
 	var out []string
@@ -468,7 +468,7 @@ func flatLines(text string) []string {
 		}
 		for _, r := range rowLabels {
 			if rest, ok := strings.CutPrefix(body, r.sign); ok {
-				body = strings.TrimSpace(r.label + " " + strings.TrimLeft(rest, " "))
+				body = strings.TrimSpace(i18n.Look(r.label) + " " + strings.TrimLeft(rest, " "))
 			}
 		}
 		if strings.TrimSpace(body) != "" {
@@ -527,15 +527,18 @@ func (o *reader) promptLine(m *model) (prefix, text string, before int) {
 		}
 		return end(fmt.Sprintf("Select with numbers 1 to %d%s, then Enter, or Escape to cancel: ", s.numbers(), yes), o.typed)
 	}
+	if m.planFull() && m.side.plan.typing {
+		return end("Your comment, then Enter: ", m.side.plan.draft)
+	}
 	if _, panel := m.openPanel(); panel || m.overlay != nil || m.histSearch != nil || m.find != nil && m.find.active {
-		return end("Arrow keys move, Enter chooses, Escape closes: ", "")
+		return end(i18n.T("Arrow keys move, Enter chooses, Escape closes: "), "")
 	}
 	prefix = "> "
 	if m.shellMode {
 		prefix = "! "
 	}
 	if n := len(m.pasteHead) + len(m.pasteTail); n > 0 {
-		prefix = fmt.Sprintf("line %d of %d %s", len(m.pasteHead)+1, n+1, prefix)
+		prefix = i18n.F("line %d of %d %s", len(m.pasteHead)+1, n+1, prefix)
 	}
 	value := []rune(m.input.Value())
 	at := min(m.input.Position(), len(value))
@@ -733,7 +736,7 @@ func flatTables(text string) string {
 
 // runScreenReader is Run's program in screen reader mode.
 func runScreenReader(ctx context.Context, m *model, file *os.File, opts []tea.ProgramOption) (*model, error) {
-	fmt.Fprintf(file, "[Screen Reader Mode: on via %s]\n", m.opts.ScreenReader)
+	fmt.Fprintln(file, i18n.F("[Screen Reader Mode: on via %s]", m.opts.ScreenReader))
 	p := tea.NewProgram(newReaderModel(m, file), append(opts, tea.WithContext(ctx), tea.WithOutput(&mutedFile{file}))...)
 	final, err := p.Run()
 	fm, _ := final.(*readerModel)
@@ -742,7 +745,7 @@ func runScreenReader(ctx context.Context, m *model, file *os.File, opts []tea.Pr
 		return nil, err
 	}
 	if cost := fm.m.sessCost; cost > 0 {
-		fmt.Fprintf(file, "Cost: %s\n", costText(cost, 0))
+		fmt.Fprintln(file, i18n.F("Cost: %s", costText(cost, 0)))
 	}
 	return fm.m, err
 }

@@ -12,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/schedule"
 )
 
@@ -29,7 +30,7 @@ type scheduleMsg struct {
 func (m *model) scheduleCommand(args string) tea.Cmd {
 	c, command := m.opts.Client, strings.TrimSpace("/schedule "+args)
 	if c == nil {
-		m.sessionReply(command, "Schedules need the daemon", true)
+		m.sessionReply(command, i18n.T("Schedules need the daemon"), true)
 		return nil
 	}
 	words, err := schedule.Split(args)
@@ -67,16 +68,16 @@ func (m *model) applySchedule(msg scheduleMsg) {
 	case msg.err != nil:
 		text, again := "", msg.command
 		if msg.saving {
-			text, again = "Not saved. ", "/schedule add …"
+			text, again = i18n.T("Not saved. "), "/schedule add …"
 		}
 		m.sessionReply(msg.command, text+m.errText(msg.err, again), true)
 	case msg.ask != nil:
 		m.confirmSchedule = msg.ask
 		m.sessionReply(msg.command, schedule.Card(msg.view)+schedule.Reboot+"\nSave this schedule? (y/n)", false)
 	case msg.view != nil:
-		m.history = append(m.history, m.styles.dim.Render("  Saved "+msg.view.ID+" · first run "+schedule.Next(msg.view.Schedule))+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render("  "+i18n.F("Saved %s · first run %s", msg.view.ID, schedule.Next(msg.view.Schedule)))+"\n\n")
 	case len(msg.list) == 0:
-		m.sessionReply(msg.command, "No schedules. Add one with /schedule add --daily 09:00 PROMPT", false)
+		m.sessionReply(msg.command, i18n.T("No schedules. Add one with /schedule add --daily 09:00 PROMPT"), false)
 	default:
 		lines := make([]string, 0, len(msg.list))
 		for _, v := range msg.list {
@@ -91,8 +92,8 @@ func (m *model) answerSchedule(text string) tea.Cmd {
 	in, c := *m.confirmSchedule, m.opts.Client
 	m.confirmSchedule = nil
 	m.addPrompt(text)
-	if a := strings.ToLower(strings.TrimSpace(text)); a != "y" && a != "yes" {
-		m.history = append(m.history, m.styles.dim.Render("  Not saved")+"\n\n")
+	if !saidYes(text) {
+		m.history = append(m.history, m.styles.dim.Render("  "+i18n.T("Not saved"))+"\n\n")
 		return nil
 	}
 	return func() tea.Msg {

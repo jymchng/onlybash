@@ -77,6 +77,7 @@ type Server struct {
 	// Declared is the entry as written, for review; Config is ready to start.
 	Declared mcp.ServerConfig
 	Config   mcp.ServerConfig
+	note     string // for review: more about it
 }
 
 // FullName is the server's name in OnlyBash, as in Claude Code: its tools are
@@ -153,6 +154,39 @@ type loadOptions struct {
 	// it the plugin is read for a review: nobody has answered yet, and a
 	// server that needs an answer is listed all the same.
 	values Values
+	// badBundles says why bundles could not be unpacked just now (bundle.go).
+	badBundles map[string]error
+}
+
+// readManifest reads plugin.json, and the marketplace entry beside it. where is
+// "" without a plugin.json.
+func readManifest(t *Tree, rawEntry json.RawMessage) (m, entry manifest, where string, err error) {
+	for _, f := range []string{claudeManifest, codexManifest, portableManifest} {
+		if !t.has(f) {
+			continue
+		}
+		data, err := t.read(f)
+		if err != nil {
+			return m, entry, "", err
+		}
+		if f == portableManifest && !bytes.Contains(data, []byte("agent-plugins.org")) {
+			continue // some other tool's plugin.json
+		}
+		if err := json.Unmarshal(data, &m); err != nil {
+			return m, entry, "", errs.Errorf("%s: %w", f, err)
+		}
+		where = f
+		break
+	}
+	if len(rawEntry) > 0 {
+		if err := json.Unmarshal(rawEntry, &entry); err != nil {
+			return m, entry, "", errs.Errorf("marketplace entry: %w", err)
+		}
+	}
+	if where == "" {
+		m = entry
+	}
+	return m, entry, where, nil
 }
 
 // load reads a plugin's components from its listed files. A part that is
@@ -161,33 +195,13 @@ func load(t *Tree, o loadOptions) (*Plugin, error) {
 	p := &Plugin{ID: o.id, Root: t.Root, Data: o.data}
 	l := &loader{t: t, p: p, project: o.projectDir, unseen: o.unseen, options: map[string]string{}, hidden: map[string]bool{}}
 
-	var m, entry manifest
-	where := ""
-	for _, f := range []string{claudeManifest, codexManifest, portableManifest} {
-		if !t.has(f) {
-			continue
-		}
-		data, err := t.read(f)
-		if err != nil {
-			return nil, err
-		}
-		if f == portableManifest && !bytes.Contains(data, []byte("agent-plugins.org")) {
-			continue // some other tool's plugin.json
-		}
-		if err := json.Unmarshal(data, &m); err != nil {
-			return nil, errs.Errorf("%s: %w", f, err)
-		}
-		where = f
-		break
-	}
-	if len(o.entry) > 0 {
-		if err := json.Unmarshal(o.entry, &entry); err != nil {
-			return nil, errs.Errorf("marketplace entry: %w", err)
-		}
+	m, entry, where, err := readManifest(t, o.entry)
+	if err != nil {
+		return nil, err
 	}
 	extra := []json.RawMessage{} // skills, commands, agents from the entry
 	if where == "" {
-		m, where = entry, "marketplace entry"
+		where = "marketplace entry"
 	} else {
 		adds := set(entry.Skills) || set(entry.Commands) || set(entry.Agents) || set(entry.Hooks)
 		if adds && entry.Strict != nil && !*entry.Strict {
@@ -221,8 +235,10 @@ func load(t *Tree, o loadOptions) (*Plugin, error) {
 	p.defaultOff = m.DefaultEnabled != nil && !*m.DefaultEnabled
 	l.vars = p.vars(o.projectDir)
 	p.Options = readOptions(m.UserConfig, l.problem)
+	l.review = o.values == nil
+	l.bundles(m.MCPServers, o.badBundles)
 	var values map[string]any
-	if l.review = o.values == nil; !l.review && len(p.Options) > 0 {
+	if !l.review && len(p.Options) > 0 {
 		id := o.id
 		if id == "" {
 			id = ID(p.Name, InlineMarketplace)
@@ -331,6 +347,8 @@ type loader struct {
 	hidden  map[string]bool // options with a sensitive value
 	unseen  bool
 	review  bool // see loadOptions.values
+	bundled []*bundle
+	started map[string]Server // where startBundle adds
 }
 
 //go:noinline
@@ -475,7 +493,7 @@ func (l *loader) skills(raw json.RawMessage, onlyExtra bool) {
 }
 
 func (l *loader) command(name string, s skills.PluginSkill) {
-	if !skills.ValidCommandName(name) {
+	if name = skills.NormalName(name); !skills.ValidCommandName(name) {
 		l.problem("command %q: invalid name", name)
 		return
 	}
@@ -591,6 +609,10 @@ func (l *loader) each(key, where string, raw json.RawMessage, fn func(file strin
 	case '"':
 		var s string
 		_ = json.Unmarshal(b, &s)
+		if key == "mcpServers" && isBundle(s) {
+			l.startBundle(l.started, s)
+			return
+		}
 		if !strings.HasSuffix(s, ".json") {
 			l.problem("%s: %q is not supported (want a .json file)", key, s)
 			return
@@ -639,6 +661,7 @@ func (l *loader) hooks(where string, raw json.RawMessage) {
 var leftoverRE = lazyregexp.New(`\$\{user_config\.([^}]*)\}`)
 
 func (l *loader) servers(out map[string]Server, raw json.RawMessage) {
+	l.started = out
 	l.each("mcpServers", "manifest", raw, func(file string, obj json.RawMessage) {
 		var wrapped struct {
 			MCPServers json.RawMessage `json:"mcpServers"`

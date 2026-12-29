@@ -6,7 +6,6 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -17,6 +16,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -35,6 +35,8 @@ type diffSide struct {
 	_       [0]func()
 	d       *diffPanel // nil: closed
 	file    *fileView  // a file in its place
+	plan    *planView  // a plan in the place of both (plan_panel.go)
+	askPlan bool       // the next prompt gets a plan first (plan_beside.go)
 	paths   map[string]pathHit
 	window  int  // the terminal's width
 	seq     int  // of the last read, the dialog's too
@@ -61,6 +63,7 @@ const (
 	sideNoise
 	sideBefore
 	sideAsk
+	sidePlanLine
 )
 
 type sideRow struct {
@@ -95,11 +98,16 @@ func (p *sidePage) spread(left, right string, do, at int) {
 	p.add(left+strings.Repeat(" ", max(1, p.width-ansi.StringWidth(left)-ansi.StringWidth(right)))+right, do, at)
 }
 
-func (s *diffSide) fits() bool { return (s.d != nil || s.file != nil) && s.window >= sideFits }
+func (s *diffSide) fits() bool { return s.any() && s.window >= sideFits }
+
+// any reports that there is something to show beside the conversation.
+func (s *diffSide) any() bool {
+	return s.d != nil || s.file != nil || s.plan != nil && s.plan.open && s.plan.roomy
+}
 
 // sideShown reports a panel beside the conversation.
 func (m *model) sideShown() bool {
-	return (m.side.d != nil || m.side.file != nil) && m.width < m.side.window
+	return m.side.any() && m.width < m.side.window
 }
 
 // screenWidth is the width of the whole window.
@@ -124,7 +132,11 @@ func (m *model) toggleSide() (tea.Cmd, bool) {
 	if s.window < sideFits || m.opts.ScreenReader != "" {
 		return nil, false
 	}
-	behind := s.file != nil && s.d != nil // the file goes, and the changes are there
+	plan := s.plan != nil && s.plan.open
+	behind := (s.file != nil || plan) && s.d != nil // the file goes, and the changes are there
+	if plan {
+		s.plan.open, s.plan.focus = false, false
+	}
 	if s.file = nil; behind {
 		return nil, true
 	}
@@ -144,7 +156,7 @@ func (m *model) toggleSide() (tea.Cmd, bool) {
 
 func (m *model) keepSide(how string) {
 	if err := keepDiffBase(diffPanelKept, how); err != nil {
-		m.say("Not kept for later conversations: " + err.Error())
+		m.say(i18n.T("Not kept for later conversations: ") + err.Error())
 	}
 }
 
@@ -223,7 +235,7 @@ func (m *model) sideRead(msg *diffReadMsg) tea.Cmd {
 	}
 	if msg.err == nil && len(msg.repos) == 0 {
 		s.d, s.shut = nil, true
-		m.sessionReply("/diff", notInGit, false)
+		m.sessionReply("/diff", i18n.Look(notInGit), false)
 		return m.fitWindow(s.window, m.height)
 	}
 	if s.tell {
@@ -370,15 +382,18 @@ func (m *model) sideMouse(msg tea.MouseMsg) (tea.Cmd, bool) {
 	if msg.Action != tea.MouseActionPress {
 		return nil, true
 	}
+	if m.planBeside() {
+		return m.planMouse(msg), true
+	}
 	if m.side.file != nil {
 		return m.fileMouse(msg), true
 	}
 	s, d, rows := m.side, m.side.d, m.sideRows()
 	switch msg.Button {
 	case tea.MouseButtonWheelUp:
-		d.scroll = max(0, d.scroll-scrollLines)
+		d.scroll = max(0, d.scroll-m.wheelLines())
 	case tea.MouseButtonWheelDown:
-		d.scroll = min(s.max, d.scroll+scrollLines)
+		d.scroll = min(s.max, d.scroll+m.wheelLines())
 	case tea.MouseButtonLeft:
 		if msg.Y < len(rows) {
 			return m.sideClick(rows[msg.Y], s.window-msg.X), true
@@ -453,7 +468,9 @@ func (m *model) beside(left string) string {
 // sideRows draws the panel: a row for each of the window.
 func (m *model) sideRows() []sideRow {
 	p := sidePage{width: max(1, m.side.window-m.width-2), height: max(0, m.height)}
-	if m.side.file != nil {
+	if m.planBeside() {
+		m.drawPlan(&p)
+	} else if m.side.file != nil {
 		m.drawFile(&p)
 	} else {
 		m.drawSide(&p)
@@ -468,18 +485,18 @@ func (m *model) drawSide(p *sidePage) {
 	dim, s, d := m.styles.dim, m.side, m.side.d
 	s.max, s.topMax = 0, 0
 	p.spread(m.diffTitle(d), "✕", sideClose, 0)
-	p.say(dim.Render("/diff to close · ctrl+x b to compare"))
+	p.say(dim.Render(i18n.T("/diff to close · ctrl+x b to compare")))
 	if len(d.repos) > 1 {
 		p.add(m.diffRepos(d), sideRepo, 0)
 	}
 	if d.focus == diffOnSource {
-		p.say(dim.Render("source · ↑/↓ and enter to choose"))
+		p.say(dim.Render(i18n.T("source · ↑/↓ and enter to choose")))
 		from, to := window(d.source, len(d.turns)+1, max(3, m.height/2))
 		for i := from; i < to; i++ {
 			p.add(m.turnRow(d, i), sideTurn, i)
 		}
 	} else if len(d.turns) > 0 {
-		p.add(dim.Render("source ")+d.turnName(d.turn)+dim.Render(" ▾"), sideSource, 0)
+		p.add(dim.Render(i18n.T("source "))+d.turnName(d.turn)+dim.Render(" ▾"), sideSource, 0)
 	}
 	if text := m.diffInstead(d); text != "" {
 		p.say("")
@@ -494,7 +511,7 @@ func (m *model) drawSide(p *sidePage) {
 	top := min(s.top, s.topMax)
 	counts := m.diffCounts(d)
 	if room < n {
-		counts += dim.Render(fmt.Sprintf("  %d-%d of %d · ctrl+↑/↓", top+1, top+room, n))
+		counts += dim.Render(i18n.F("  %d-%d of %d · ctrl+↑/↓", top+1, top+room, n))
 	}
 	p.say(counts)
 	for _, i := range s.list[top : top+room] {
@@ -509,7 +526,7 @@ func (m *model) drawSide(p *sidePage) {
 	}
 	p.say(dim.Render(strings.Repeat("─", p.width)))
 	if d.cut {
-		p.say(m.styles.yellow.Render(diffCutNote))
+		p.say(m.styles.yellow.Render(i18n.Look(diffCutNote)))
 	}
 	m.sideChanges(p)
 }

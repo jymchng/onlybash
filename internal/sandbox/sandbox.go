@@ -51,6 +51,11 @@ type ExecRequest struct {
 	// Bound ends the command with this process too, also when that is killed.
 	// It takes no Stdin and needs a POSIX shell. Local only.
 	Bound bool
+	// NotAfterUs ends the command when this process is killed, as Bound does.
+	// What the command leaves behind at its own end goes on. It has no effect
+	// where Bound cannot work, and beside Bound or Stdin. On Windows every
+	// command does so (Start).
+	NotAfterUs bool
 }
 
 // ExecResult is the outcome of a command.
@@ -98,4 +103,7 @@ type Policy struct {
 	SecretEnv []string // variables that hold a secret, whatever their name
 	HiddenEnv []string // variables that no command gets, whoever names them
 	Config    core.SandboxConfig
+	// Replaced hears of files that lost their cover while a confined command
+	// ran (uncovered.go).
+	Replaced func(paths []string)
 }

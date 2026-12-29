@@ -11,14 +11,15 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/plugins"
 )
 
 // The files that say what the person approved: hooks, MCP servers, folders,
-// and the browsers that are signed in to the browser UI. A change to one asks
+// plugins from an address, and the browsers that are signed in to the browser UI. A change to one asks
 // the person, whatever a rule, a hook, a skill, a mode or an earlier answer
 // says; only bypass mode does not ask.
 
-var approvalNames = []string{hooks.StoreFile, config.MCPApprovalsFile, config.FolderTrustFile, config.WebDevicesFile}
+var approvalNames = []string{hooks.StoreFile, config.MCPApprovalsFile, config.FolderTrustFile, config.WebDevicesFile, plugins.URLApprovalsFile}
 
 var (
 	// inWebFolder matches the folder with the browsers (config.WebFolder), or a wildcard that

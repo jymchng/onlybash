@@ -24,6 +24,8 @@ import (
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/gitpatch"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/snapshot"
 )
 
@@ -143,7 +145,7 @@ func diffRepositories(ctx context.Context, dir string, added []string) []string 
 func diffAgainst(ctx context.Context, root, base string) (commit, note string) {
 	head := diffGitLine(ctx, root, "rev-parse", "--verify", "--quiet", "HEAD")
 	if head == "" { // no commit yet: everything is new
-		return diffGitLine(ctx, root, "hash-object", "-t", "tree", "--stdin"), "no commits yet"
+		return diffGitLine(ctx, root, "hash-object", "-t", "tree", "--stdin"), i18n.T("no commits yet")
 	}
 	if base != diffBranch {
 		return head, ""
@@ -158,13 +160,13 @@ func diffAgainst(ctx context.Context, root, base string) (commit, note string) {
 		}
 	}
 	if from == "" {
-		return "", "No default branch found (origin's, main or master)."
+		return "", i18n.T("No default branch found (origin's, main or master).")
 	}
 	at := diffGitLine(ctx, root, "merge-base", from, "HEAD")
 	if at == "" {
-		return "", "This branch has no commit in common with " + from + "."
+		return "", i18n.F("This branch has no commit in common with %s.", from)
 	}
-	return at, "since it left " + from
+	return at, i18n.F("since it left %s", from)
 }
 
 // readRepository is the working tree of root against a base.
@@ -203,14 +205,14 @@ func readRepository(ctx context.Context, root, base string) (files []diffFile, n
 
 // newDiffFile is an untracked file as a patch shows it.
 func newDiffFile(root, name string) diffFile {
-	f := diffFile{path: name, state: "new", head: []string{"diff --git a/" + name + " b/" + name, "new file", "--- /dev/null", "+++ b/" + name}}
+	f := diffFile{path: name, state: i18n.Mark("new"), head: []string{"diff --git a/" + name + " b/" + name, "new file", "--- /dev/null", "+++ b/" + name}}
 	file := filepath.Join(root, filepath.FromSlash(name))
 	info, err := os.Lstat(file)
 	switch {
 	case err != nil || !info.Mode().IsRegular():
 		return f
 	case info.Size() > diffNewFile:
-		f.state = "new, too large to show"
+		f.state = i18n.Mark("new, too large to show")
 		return f
 	}
 	data, err := os.ReadFile(file)
@@ -218,7 +220,7 @@ func newDiffFile(root, name string) diffFile {
 		return f
 	}
 	if bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
-		f.state = "new, binary"
+		f.state = i18n.Mark("new, binary")
 		return f
 	}
 	if len(data) == 0 {
@@ -235,99 +237,13 @@ func newDiffFile(root, name string) diffFile {
 
 // parsePatch reads a git patch made with the prefixes a/ and b/.
 func parsePatch(patch string) []diffFile {
-	var files []diffFile
-	var f *diffFile
-	oldLeft, newLeft := 0, 0 // lines the hunk still has
-	for line := range strings.SplitSeq(strings.TrimSuffix(patch, "\n"), "\n") {
-		if oldLeft > 0 || newLeft > 0 {
-			f.lines = append(f.lines, line)
-			switch {
-			case strings.HasPrefix(line, "+"):
-				f.add++
-				newLeft--
-			case strings.HasPrefix(line, "-"):
-				f.del++
-				oldLeft--
-			case !strings.HasPrefix(line, `\`): // "\ No newline at end of file"
-				oldLeft, newLeft = oldLeft-1, newLeft-1
-			}
-			continue
-		}
-		if rest, ok := strings.CutPrefix(line, "diff --git "); ok {
-			files = append(files, diffFile{path: gitName(rest), head: []string{line}})
-			f = &files[len(files)-1]
-			continue
-		}
-		if f == nil {
-			continue
-		}
-		if strings.HasPrefix(line, "@@ ") {
-			oldLeft, newLeft = hunkSize(line)
-			f.lines = append(f.lines, line)
-			continue
-		}
-		if len(f.lines) > 0 {
-			f.lines = append(f.lines, line)
-			continue
-		}
-		f.head = append(f.head, line)
-		switch {
-		case strings.HasPrefix(line, "new file"):
-			f.state = "new"
-		case strings.HasPrefix(line, "deleted file"):
-			f.state = "deleted"
-		case strings.HasPrefix(line, "Binary files "):
-			f.state = strings.TrimPrefix(f.state+", binary", ", ")
-		case strings.HasPrefix(line, "rename from "):
-			f.was, f.state = unquoteGit(strings.TrimPrefix(line, "rename from ")), "renamed"
-		case strings.HasPrefix(line, "rename to "):
-			f.path = unquoteGit(strings.TrimPrefix(line, "rename to "))
-		case strings.HasPrefix(line, "+++ b/"), strings.HasPrefix(line, `+++ "b/`):
-			f.path = strings.TrimPrefix(unquoteGit(strings.TrimSuffix(strings.TrimPrefix(line, "+++ "), "\t")), "b/")
-		case strings.HasPrefix(line, "old mode "):
-			f.state = "mode"
-		}
+	read := gitpatch.Parse(patch)
+	files := make([]diffFile, len(read))
+	for i := range read {
+		f := &read[i]
+		files[i] = diffFile{path: f.Path, was: f.Was, state: f.State, add: f.Added, del: f.Removed, lines: f.Lines, head: f.Head}
 	}
 	return files
-}
-
-// hunkSize reads "@@ -a,b +c,d @@".
-func hunkSize(line string) (old, now int) {
-	f := strings.Fields(line)
-	if len(f) < 3 {
-		return 0, 0
-	}
-	count := func(s string) int {
-		_, n, ok := strings.Cut(s, ",")
-		if !ok {
-			return 1
-		}
-		i, _ := strconv.Atoi(n)
-		return i
-	}
-	return count(f[1]), count(f[2])
-}
-
-// gitName is the file of "a/name b/name", both the same.
-func gitName(s string) string {
-	if strings.HasPrefix(s, `"`) {
-		if q, err := strconv.QuotedPrefix(s); err == nil {
-			return strings.TrimPrefix(unquoteGit(q), "a/")
-		}
-	}
-	if n := len(s) / 2; len(s) > 5 {
-		return strings.TrimPrefix(s[:n], "a/")
-	}
-	return s
-}
-
-func unquoteGit(s string) string {
-	if strings.HasPrefix(s, `"`) {
-		if u, err := strconv.Unquote(s); err == nil {
-			return u
-		}
-	}
-	return s
 }
 
 // diffNoise reports a test or generated file, which the list folds away.

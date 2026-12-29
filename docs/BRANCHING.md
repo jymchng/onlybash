@@ -50,6 +50,10 @@ major (`v0.8.4` → `v1.0.0`) so a genuine break is never shipped silently as a
 patch. A `!` after the type (e.g. `feat!:`) is not treated as breaking; write
 the `BREAKING CHANGE:` footer explicitly when you mean it.
 
+What other programs read is a contract with rules of its own, whatever the number says:
+[What may change](programs.md#what-may-change). A change to one of the files named there
+goes into the changelog under `### What scripts will notice`, unless it only adds.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests.
@@ -57,8 +61,9 @@ Three jobs run at the same time: the checks with the benchmarks, the model gate
 and the e2e tests; the tests with `-race` and Postgres; and the binary's size
 with the cross-compile of the release targets. The `Verify` job then fails unless
 all three succeeded; wait for that one before merging. The release job on `main`
-waits for it too. A new part goes into the `needs` of `verify`. A fourth job runs
-the tests on Windows; `Verify` does not wait for it, so look at it yourself.
+waits for it too. A new part goes into the `needs` of `verify`. Two more jobs
+run the tests on Windows and [walk through the program there](#the-walk-on-windows);
+`Verify` does not wait for them, so look at them yourself.
 A push to `dev` is not tested again. Together they check:
 
 * `gofmt -l` must be empty.
@@ -101,6 +106,23 @@ with the other checks.
 `docs/`: commands, settings, API paths, and the flags the text names. CI runs it
 too. An example that cannot run without a network goes into its list `NOT_RUN`,
 with the reason.
+
+## The walk on Windows
+
+`test/windows` does on Windows what a person does: it opens `cmd` and PowerShell in a pseudo
+console (ConPTY), as Windows Terminal does, installs the program into a new home, types, and
+reads the screen. The model is a stand-in, and the newer version for `onlybash update` comes
+from the test itself. `TestDay` is a day of work, `TestNetworkFolderWithoutGit` a computer
+without Git, with the project on a share. CI runs it beside the other jobs, in under four
+minutes, and keeps every screen for a week as the artifact `windows-screens`, as text and with
+its colours (`.ansi`, for `cat`). **Look at them** after a change to what the screen shows: a
+test finds what it looks for, a person what is wrong.
+
+```sh
+go test -tags e2e -count=1 -v ./test/windows     # on Windows; elsewhere only its own terminal is tested
+```
+
+Everything a walk starts is in one job object and ends with it.
 
 ## The walk through the real program
 

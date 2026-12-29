@@ -28,6 +28,7 @@ var claudeCodeOnlyKeys = map[string]bool{}
 
 func init() {
 	for _, k := range strings.Fields(`advisorModel agentPushNotifEnabled allowAllClaudeAiMcps
+	allowMobileSimulatorToolsOutsideSandbox allowNestedModelAccessUnderForceLogin
 	allowClaudeInChromeWithManagedMcp allowedAdminConsoleOrgUUIDs allowedChannelPlugins
 	allowedProviders 
 	appendPlugins
@@ -35,7 +36,7 @@ func init() {
 	availableModelsMatch
 	browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled
 	crossSessionInbound
-	customHeadersHelper defaultShell defaultToAgentsView desktopMcpServersListScope
+	defaultToAgentsView desktopMcpServersListScope
 	desktopSessionCleanupPeriodDays dialogExpiry diffTool disableAgentView disableArtifact
 	disableBrowserExternalNavigation disableClaudeAiConnectors
 	disableCommandPluginSources disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills
@@ -46,20 +47,20 @@ func init() {
 	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate
 	forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
 	gatewayInternalNetworks
-	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor
+	includeGitInstructions inferenceIdpOidc inputNeededNotifEnabled isolatePeerMachines keybindingFlavor
 	leftArrowOpensAgents managedMcpServers managedSourcesBehavior
 	modelOverrides modelPicker otelHeadersHelper parentSettingsBehavior
 	permissionExplainerEnabled plansDirectory pluginSuggestionMarketplaces pluginTrustMessage
 	policyHelper precomputeCompactionEnabled prependPlugins
 	processWrapper prStatusFooterEnabled prUrlTemplate remote remoteControlAtStartup
 	requiredMaximumVersion
-	showThinkingSummaries skillListingBudgetFraction
+	skillListingBudgetFraction
 	skillListingMaxDescChars skipAutoPermissionPrompt skipDangerousModePermissionPrompt skipWebFetchPreflight
 	sshConfigs sshHostAllowlist sshHostCommands
 	subagentPromptCacheTtl switchModelsOnFlag
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
 	teammateMode tui
-	voice voiceEnabled wheelScrollAccelerationEnabled
+	voice voiceEnabled
 	wslInheritsWindowsSettings`) {
 		claudeCodeOnlyKeys[k] = true
 	}
@@ -167,11 +168,6 @@ func decodeAnew(data []byte, s *Settings) error {
 	s.Hooks, s.DisableAllHooks = hooks.Hooks, hooks.DisableAllHooks
 	s.AllowManagedHooksOnly, s.EnableHooks = hooks.AllowManagedHooksOnly, hooks.EnableHooks
 	s.AllowedHTTPHookURLs, s.HTTPHookAllowedEnvVars = hooks.AllowedHTTPHookURLs, hooks.HTTPHookAllowedEnvVars
-	for name, m := range s.ModelSettings {
-		if m.AutoCompactWindow != nil {
-			ignored = append(ignored, "modelSettings."+name+".autoCompactWindow")
-		}
-	}
 	sort.Strings(ignored)
 	s.Ignored, s.limits = ignored, limits
 	return nil

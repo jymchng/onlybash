@@ -111,7 +111,7 @@ type shell struct {
 	result   *sandbox.ExecResult
 	err      error
 	stopped  bool          // by kill
-	awaited  bool          // moved to the background at its limit: a run that nobody wakes later waits for it
+	awaited  bool          // a run that nobody wakes later waits for it: moved to the background at its limit, or started there in print mode
 	overdue  bool          // stopped at the time limit for background commands
 	script   *scriptRun    // of a workflow; nil for a command
 	call     *externalCall // of an MCP server's tool; nil for a command
@@ -130,6 +130,9 @@ type Shells struct {
 	agents map[string]int
 	// agentNames are those started as InBackground, by session.
 	agentNames map[string][]string
+	// skillForks are the skills that a subagent works on in the background,
+	// each after its session.
+	skillForks map[[2]string]bool
 	changed    chan struct{}
 	mu         sync.Mutex
 	shells     map[string]*shell
@@ -139,6 +142,7 @@ type Shells struct {
 	keep time.Duration
 	// inboxes hold what the user typed while a session's turn runs.
 	inboxes map[string][]*inbox
+	heard   []heardMessage // see remember
 	// onNotice hears of notices worth a turn (PRD-065); agentNotes counts
 	// those of notes that came from AgentEnded.
 	onNotice   func(sessionID string)
@@ -398,6 +402,7 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 		req.Timeout = backgroundLimit
 	}
 	req.Background = false
+	req.NotAfterUs = true // nobody could see or stop it
 	sh := &shell{
 		startedNo: no, began: time.Now(),
 		info: ShellInfo{ID: id, SessionID: sessionID, TaskID: taskID, ToolCallID: callID, Command: req.Command,
@@ -818,8 +823,9 @@ func (r *Shells) RunningAgents(sessionID string) int {
 	return r.agents[sessionID]
 }
 
-// Awaited counts what WaitAgents waits for: background agents, and commands
-// that went to the background at their time limit.
+// Awaited counts what WaitAgents waits for: background agents, commands that
+// went to the background at their time limit, and in print mode those that
+// started there.
 func (r *Shells) Awaited(sessionID string) int {
 	if r == nil {
 		return 0

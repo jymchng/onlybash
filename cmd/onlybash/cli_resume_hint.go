@@ -43,6 +43,9 @@ func sayHowToResume(w io.Writer, fs *flag.FlagSet, args []string, dir string, en
 			word = args[i : i+2]
 			i++
 		}
+		if name == "plugin-url" && strings.Contains(word[len(word)-1], "?") {
+			continue // what follows the "?" can be a key
+		}
 		if !slices.Contains(notRepeated, name) && goal.Lookup(name) == nil && (name != "server" || !inline || value != "") {
 			words = append(words, word...)
 		}

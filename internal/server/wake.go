@@ -247,7 +247,13 @@ func (t *turnGates) ended(sessionID, taskID string) {
 	if g.wakeTask == taskID {
 		g.wakeTask, g.lastWake = "", t.clock.Now()
 	}
+	t.tries++ // from the turn to what comes of it there is no moment with nothing pending
 	t.mu.Unlock()
+	defer func() {
+		t.mu.Lock()
+		t.tries--
+		t.mu.Unlock()
+	}()
 	if t.srv.teams.of(sessionID) != nil {
 		t.srv.executor.teammateOver(sessionID, taskID, true)
 		return
@@ -466,7 +472,7 @@ func (t *turnGates) countWake(sessionID string, task *core.Task) {
 }
 
 // wakeDropped are the keys of a client's task that belong to that one turn.
-var wakeDropped = []string{"message_from", core.MetaFromProgram, runtime.WorkflowKeywordKey, "new_session_id", core.MetaLate, core.MetaDescribe, core.MetaBrowser, core.MetaNamedFiles, core.MetaFileMentions, core.MetaPastedImages, core.MetaShellOutput, setupKey, setupOnlyKey,
+var wakeDropped = []string{"message_from", core.MetaFromProgram, runtime.WorkflowKeywordKey, runtime.PlanAskedKey, "new_session_id", core.MetaLate, core.MetaDescribe, core.MetaPromptHost, core.MetaEndUnread, core.MetaBrowser, core.MetaNamedFiles, core.MetaFileMentions, core.MetaPastedImages, core.MetaShellOutput, setupKey, setupOnlyKey,
 	core.MetaWorkflowRunID, core.MetaWorkflowPhase, core.MetaWorkflowAttempt, metaPhaseModel, metaModeCeiling,
 	metaAMPReplyMachine, metaAMPReplySession, metaAMPReplyAgent, metaAMPCorrelation, metaAMPDelivery}
 

@@ -49,7 +49,7 @@ const (
 // component: it becomes a path element, a settings key and part of a tool
 // name (where "__" separates server and tool).
 func ValidName(s string) bool {
-	return !strings.Contains(s, ":") && skills.ValidCommandName(s)
+	return !strings.Contains(s, ":") && skills.ValidCommandName(s) && !strings.ContainsFunc(s, func(r rune) bool { return r > unicode.MaxASCII })
 }
 
 // ID is a plugin's identity: "name@marketplace".

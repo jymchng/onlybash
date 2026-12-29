@@ -6,6 +6,28 @@ import (
 	"time"
 )
 
+// A plugin is named when none of its skills ran for a month.
+func TestIdlePlugins(t *testing.T) {
+	now := time.Now()
+	of := func(plugin, name string) Cost {
+		return Cost{Skill: Skill{Name: plugin + ":" + name, Plugin: plugin}}
+	}
+	costs := []Cost{of("never", "a"), of("busy", "a"), of("busy", "b"), of("old", "a"), of("unsure", "a"), {Skill: Skill{Name: "mine"}}}
+	uses := &Uses{Since: now.AddDate(0, -3, 0), Count: map[string]int{"unsure:a": 2}}
+	uses.Add("old:a", now.AddDate(0, 0, -40))
+	uses.Add("busy:b", now.AddDate(0, 0, -20))
+	if got := strings.Join(IdlePlugins(costs, uses, now), " "); got != "never old" {
+		t.Errorf("idle: %q", got)
+	}
+	if text := CostSummary(costs, uses); !strings.Contains(text, "Plugins with no skill used in the last 30 days: never, old.") {
+		t.Error(text)
+	}
+	uses.Since = now.AddDate(0, 0, -5)
+	if got := IdlePlugins(costs, uses, now); got != nil {
+		t.Errorf("after five days of counting: %v", got)
+	}
+}
+
 // Card #426: the unused skills that cost something first, the dearest of them
 // at the top, and each with the price of the line that the model really gets.
 func TestCostReport(t *testing.T) {

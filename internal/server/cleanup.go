@@ -437,6 +437,9 @@ func (s *Server) sweep(ctx context.Context, now time.Time, remove bool) *core.Cl
 	}
 	if d, serr := config.CleanupDays(); err == nil && serr == nil && d == out.Days {
 		out.Prompts, err = config.OldPrompts(out.Before, remove)
+		if remove {
+			config.DropReports(out.Before)
+		}
 	}
 	if err != nil {
 		out.Waiting = err.Error()

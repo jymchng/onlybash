@@ -18,14 +18,14 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jymchng/onlybash/internal/disk"
-	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // newTheme stands for "New custom theme…" in the list; no theme has the name.
 const newTheme = ""
 
 func (p *themePicker) addNew() {
-	p.names, p.rows = append(p.names, newTheme), append(p.rows, "New custom theme…")
+	p.names, p.rows = append(p.names, newTheme), append(p.rows, i18n.T("New custom theme…"))
 }
 
 type themeEditor struct {
@@ -61,7 +61,7 @@ func (e *themeEditor) base() string {
 func (m *model) editTheme(slug string) {
 	say := func(text string) { m.themes.edit = &themeEditor{slug: slug, problem: text} }
 	if strings.Contains(slug, ":") {
-		say("This theme belongs to a plugin and cannot be changed here.")
+		say(i18n.T("This theme belongs to a plugin and cannot be changed here."))
 		return
 	}
 	data, err := readTheme(slug)
@@ -106,9 +106,9 @@ func (m *model) createTheme(e *themeEditor) error {
 	slug := themeSlug(name)
 	switch {
 	case slug == "" || len(slug) > 60:
-		return errors.New("a name needs letters or digits, 60 at most")
+		return errors.New(i18n.T("a name needs letters or digits, 60 at most"))
 	case slices.ContainsFunc(themeFiles(), func(s string) bool { return strings.EqualFold(s, slug) }):
-		return errs.Errorf("there is a theme custom:%s already", slug)
+		return errors.New(i18n.F("there is a theme custom:%s already", slug))
 	}
 	e.slug, e.file = slug, map[string]any{"name": name, "overrides": map[string]any{}}
 	e.file["base"] = m.themes.was
@@ -208,7 +208,7 @@ func (m *model) typeInTheme(e *themeEditor, msg tea.KeyMsg) {
 		case strings.TrimSpace(e.text) == "":
 			delete(e.overrides(), themeTokens[e.sel-1].name)
 		case themeColour(e.text) == "":
-			e.problem = "Not a colour. " + colourForms
+			e.problem = i18n.T("Not a colour. ") + i18n.Look(colourForms)
 			return
 		default:
 			e.overrides()[themeTokens[e.sel-1].name] = strings.TrimSpace(e.text)
@@ -234,7 +234,7 @@ func (m *model) typeInTheme(e *themeEditor, msg tea.KeyMsg) {
 	}
 }
 
-const colourForms = "Write #rrggbb, rgb(r,g,b), ansi256(n) or ansi:name"
+var colourForms = i18n.Mark("Write #rrggbb, rgb(r,g,b), ansi256(n) or ansi:name")
 
 // closeThemeEditor goes back to the list, on the theme that was edited.
 func (m *model) closeThemeEditor() {
@@ -266,14 +266,14 @@ func (m *model) renderThemeEditor(width int) string {
 	}
 	switch {
 	case e.naming:
-		line("New custom theme\n")
-		line("Name: " + e.text + "█")
-		return end("enter to go on · esc to go back")
+		line(i18n.T("New custom theme") + "\n")
+		line(i18n.T("Name: ") + e.text + "█")
+		return end(i18n.T("enter to go on · esc to go back"))
 	case e.file == nil:
-		line("Theme custom:" + e.slug)
-		return end("enter or esc to go back")
+		line(i18n.T("Theme") + " custom:" + e.slug)
+		return end(i18n.T("enter or esc to go back"))
 	}
-	line("Theme custom:" + e.slug + "\n")
+	line(i18n.T("Theme") + " custom:" + e.slug + "\n")
 	row := func(i int, name, value, what string) {
 		text := name + strings.Repeat(" ", max(1, 23-len(name))) + value + strings.Repeat(" ", max(1, 20-lipgloss.Width(value))) + st.dim.Render(what)
 		if i == e.sel {
@@ -287,7 +287,7 @@ func (m *model) renderThemeEditor(width int) string {
 	first := max(0, min(e.sel-room/2, n-room))
 	for i := first; i < min(n, first+room); i++ {
 		if i == 0 {
-			row(0, "base", "‹ "+e.base()+" ›", "the colours it starts from")
+			row(0, "base", "‹ "+e.base()+" ›", i18n.T("the colours it starts from"))
 			continue
 		}
 		t := themeTokens[i-1]
@@ -298,23 +298,23 @@ func (m *model) renderThemeEditor(width int) string {
 		if value = cleanLine(value); themeColour(strings.TrimSuffix(value, "█")) != "" {
 			value = coloured(themeColour(strings.TrimSuffix(value, "█")), "").Render("■ ") + value
 		}
-		row(i, t.name, firstNonEmptyStr(value, "–"), t.what)
+		row(i, t.name, firstNonEmptyStr(value, "–"), i18n.Look(t.what))
 	}
 	b.WriteString("\n")
-	for _, s := range []string{st.accent.Render("❯ your prompt") + "  " + st.goal.Render("a question") + "  " + st.cyan.Render("a path") + "  " + st.dim.Render("a hint"),
-		st.green.Render("✓ done") + "  " + st.red.Render("✗ failed") + "  " + st.yellow.Render("⚠ careful"),
-		st.behindDiff("+", st.green.Render("+ added line")) + "  " + st.behindDiff("-", st.red.Render("- removed line"))} {
+	for _, s := range []string{st.accent.Render("❯ "+i18n.T("your prompt")) + "  " + st.goal.Render(i18n.T("a question")) + "  " + st.cyan.Render(i18n.T("a path")) + "  " + st.dim.Render(i18n.T("a hint")),
+		st.green.Render("✓ "+i18n.T("done")) + "  " + st.red.Render("✗ "+i18n.T("failed")) + "  " + st.yellow.Render("⚠ "+i18n.T("careful")),
+		st.behindDiff("+", st.green.Render("+ "+i18n.T("added line"))) + "  " + st.behindDiff("-", st.red.Render("- "+i18n.T("removed line")))} {
 		line(s)
 	}
 	switch {
 	case e.typing:
 		b.WriteString("\n")
-		line(st.dim.Render(colourForms))
-		return end("enter to keep · esc to leave it")
+		line(st.dim.Render(i18n.Look(colourForms)))
+		return end(i18n.T("enter to keep · esc to leave it"))
 	case e.sel == 0:
-		return end("←/→ to choose · ↑/↓ to move · esc to go back")
+		return end(i18n.T("←/→ to choose · ↑/↓ to move · esc to go back"))
 	}
-	return end("enter to set the colour · backspace to remove it · ↑/↓ to move · esc to go back")
+	return end(i18n.T("enter to set the colour · backspace to remove it · ↑/↓ to move · esc to go back"))
 }
 
 // themeWatch looks at the file of the theme in use.

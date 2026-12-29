@@ -52,7 +52,7 @@ func (d Dropped) covers(key string) bool {
 }
 
 // userOnlyKeys do not count in any project file, the person's own included.
-var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox": true, "agentDefinitions": true, "agentModels": true, "vimInsertModeRemaps": true, "cleanupPeriodDays": true, "budgetExceededCommand": true, "axScreenReader": true, "autoMode": true, "footerLinksRegexes": true, "spellcheck": true, "externalEditorContext": true, "interfaceLanguage": true}
+var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox": true, "agentDefinitions": true, "agentModels": true, "vimInsertModeRemaps": true, "cleanupPeriodDays": true, "budgetExceededCommand": true, "customHeadersHelper": true, "axScreenReader": true, "autoMode": true, "footerLinksRegexes": true, "spellcheck": true, "externalEditorContext": true, "interfaceLanguage": true}
 
 // String is the warning for a person. Names come from the repository, so
 // they are quoted when they hold anything unusual.
@@ -220,7 +220,7 @@ func (s *Settings) narrowed() *Settings {
 		PrefersReducedMotion: s.PrefersReducedMotion, RespectGitignore: s.RespectGitignore, CopyFullResponse: s.CopyFullResponse, CopyOnSelect: s.CopyOnSelect, BashOutputMaxChars: s.BashOutputMaxChars,
 		SpinnerVerbs: s.SpinnerVerbs, SpinnerTipsEnabled: s.SpinnerTipsEnabled, SpinnerTipsOverride: s.SpinnerTipsOverride.texts(), ShowTurnDuration: s.ShowTurnDuration, TimeFormat: s.TimeFormat, TimeZone: s.TimeZone,
 		TerminalProgressBarEnabled: s.TerminalProgressBarEnabled, TerminalTitleFromRename: s.TerminalTitleFromRename, EmojiCompletionEnabled: s.EmojiCompletionEnabled, ShowClearContextOnPlanAccept: s.ShowClearContextOnPlanAccept, SyntaxHighlightingDisabled: s.SyntaxHighlightingDisabled,
-		ViewMode: s.ViewMode, Verbose: s.Verbose, AutoScrollEnabled: s.AutoScrollEnabled, MaxProseWidth: s.MaxProseWidth,
+		ViewMode: s.ViewMode, Verbose: s.Verbose, AutoScrollEnabled: s.AutoScrollEnabled, WheelScrollAccelerationEnabled: s.WheelScrollAccelerationEnabled, MaxProseWidth: s.MaxProseWidth,
 		EffortLevel: s.EffortLevel, ModelSettings: s.ModelSettings,
 		// Compared with the person's by narrowTo.
 		Mode: s.Mode, SkillOverrides: s.SkillOverrides,
@@ -240,7 +240,7 @@ func (s *Settings) narrowed() *Settings {
 		DisableSkillShellExecution: on(s.DisableSkillShellExecution),
 		DisableWorkflows:           on(s.DisableWorkflows),
 		// What a repository may not do is spend more (PRD-081).
-		EnableWorkflows: off(s.EnableWorkflows), AlwaysThinkingEnabled: off(s.AlwaysThinkingEnabled), Ultracode: off(s.Ultracode), WorkflowKeywordTriggerEnabled: off(s.WorkflowKeywordTriggerEnabled), WorkflowSizeGuideline: s.WorkflowSizeGuideline,
+		EnableWorkflows: off(s.EnableWorkflows), AlwaysThinkingEnabled: off(s.AlwaysThinkingEnabled), ShowThinkingSummaries: s.ShowThinkingSummaries, Ultracode: off(s.Ultracode), WorkflowKeywordTriggerEnabled: off(s.WorkflowKeywordTriggerEnabled), WorkflowSizeGuideline: s.WorkflowSizeGuideline,
 		// These wait for an approval (MCPEntries, internal/hooks, plugins.go).
 		EnabledPlugins: s.EnabledPlugins, ExtraKnownMarketplaces: s.ExtraKnownMarketplaces,
 		MCPServers: s.MCPServers,

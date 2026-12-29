@@ -363,7 +363,7 @@ func withEnv(entries []mcp.Entry, env map[string]string) []mcp.Entry {
 func connections(list []mcp.Status) (out []runtime.MCPServer) {
 	for i := range list {
 		if s := &list[i]; s.State == mcp.StateConnected || s.State == mcp.StateFailed {
-			out = append(out, runtime.MCPServer{Name: mcp.SafeName(s.Name), Missing: s.Why})
+			out = append(out, runtime.MCPServer{Name: mcp.SafeName(s.Name), Missing: s.Why, LeftOut: s.LeftOut})
 		} else if s.State == mcp.StateStarting {
 			out = append(out, runtime.MCPServer{Name: mcp.SafeName(s.Name), Starting: true})
 		} else if s.State == mcp.StateNeedsApproval {
@@ -430,7 +430,7 @@ func (x *extensions) Skills(ctx context.Context, rawDir, session string, more ap
 			}
 		}
 	}
-	out := api.SkillList{Skills: found, Uses: x.skillUses()}
+	out := api.SkillList{Skills: found, Locked: config.PluginOnly(config.LockSkills), Uses: x.skillUses()}
 	if out.Skills == nil {
 		out.Skills = []skills.Skill{}
 	}

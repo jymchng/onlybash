@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,18 +24,21 @@ import (
 //	cache/<marketplace>/<name>/<hash>/   approved copies
 //	data/<id>/                           ${CLAUDE_PLUGIN_DATA}
 //	options.json                         sensitive option values (0600)
+//	urls/<hash>/                         what --plugin-url unpacked (url.go)
 //	staging/                             fetched, not approved yet
 type Store struct {
 	Root string
 	// Policy says from where may be fetched; nil for everywhere.
 	Policy func() (*SourcePolicy, error)
+	// Transport fetches what --plugin-url names; nil for the usual one.
+	Transport http.RoundTripper
 }
 
 // HookVersion counts the times OnlyBash learned to run more hooks
 // (internal/hooks, Handler.version), and 17 its monitors and programs.
 const (
-	HookVersion     = 17
-	hookKinds       = 16 // the newest that is about hooks
+	HookVersion     = 19
+	hookKinds       = 19 // the newest that is about hooks
 	programsVersion = 17
 )
 
@@ -358,13 +362,19 @@ func (s Store) stage(ctx context.Context, st *State, id string, src Source, entr
 	if err != nil {
 		return nil, err
 	}
+	badBundles, again := unpackBundles(ctx, t, entry)
+	if again {
+		if t, err = ScanDir(ctx, dir); err != nil {
+			return nil, err
+		}
+	}
 	t.Skipped = skipped
 	name := id
 	if name == "" { // the folder's or repository's name, if the manifest has none
 		base := strings.TrimSuffix(filepath.Base(filepath.ToSlash(strings.ReplaceAll(src.Location, ":", "/"))), ".git")
 		name = ID(base, DirectMarketplace)
 	}
-	p, err := load(t, loadOptions{id: name, data: DataDir(s.Root, name), entry: entry})
+	p, err := load(t, loadOptions{id: name, data: DataDir(s.Root, name), entry: entry, badBundles: badBundles})
 	if err != nil {
 		return nil, err
 	}

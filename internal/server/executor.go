@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -417,6 +418,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		return
 	}
 
+	if err := e.restrict(ctx, task, session); err != nil {
+		e.fail(ctx, task, err)
+		e.report(out, "", err)
+		return
+	}
 	if depth == 0 {
 		e.enterStored(ctx, task, session)
 		s.turns.began(session.ID, task) // a first turn had no session yet
@@ -599,7 +605,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// subagent or teammate session resolves to the session that spawned it,
 	// also when its turn was sent from the agents hub.
 	conversation, below := conversationPath(ctx, s.Store, session.ID, task)
-	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task), e.asksPerson(ctx, conversation, task, session))
+	onlyFiles := restricted(task) && !runtime.NamesTool(task.Metadata["tools"], "bash") // it starts no command
+	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task), e.asksPerson(ctx, conversation, task, session), restricted(task) && !onlyFiles)
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -682,11 +689,13 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		TranscriptPath: filepath.Join(ws, "memory", "transcript.json"),
 		Unsaved:        s.transcripts,
 		Conversations:  e.conversations(task),
+		Past:           e.past(task),
 		// Read per run so /autocompact applies from the next turn.
-		AutoCompactTokens: config.AutoCompactThreshold(flag),
+		AutoCompactTokens: config.AutoCompactWindow(agent.Model, flag),
 		CompactWarm:       config.CompactWarm(flag),
 		CompactKeepTokens: config.CompactKeepTokens(flag),
 		NoThinking:        config.ThinkingOff(settingsDir(task), ruleSources(task), flag),
+		ThinkingSummary:   (task.Metadata[InteractiveKey] == "true" || task.Metadata[PromptUserKey] == "true") && config.ThinkingSummaries(settingsDir(task), ruleSources(task), flag),
 		FallbackModels:    fallbackModels(task),
 		NoWeb:             !on.WebTools,
 		ProviderSearch:    config.ProviderSearch(flag),
@@ -694,7 +703,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		PromptCache:       promptCachePolicy(flag),
 		Prompt:            task.Input,
 		Execution:         task.Execution,
-		Events:            s.withModelUsage(task, tally, func(m string) int { return s.providers.contextWindow(context.WithoutCancel(ctx), agent.Provider, m) }, e.eventSink(ctx, task, session, hold)),
+		Events: s.withModelUsage(task, tally, func(m string) (window, output int) {
+			return s.providers.contextWindow(context.WithoutCancel(ctx), agent.Provider, m), runtime.OutputLimit(provider, m, config.MaxOutputTokens(flag))
+		}, e.eventSink(ctx, task, session, hold)),
 		Skills:            runSkills,
 		NoSkillCommands:   !on.SkillCommands,
 		Ask:               e.askUser(task, session, depth),
@@ -808,6 +819,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
 	cfg.ShellOutput = shellOutput(task)
 	applyPermissionSettings(&cfg, perms)
+	applyRestricted(&cfg, task)
 	cfg.Judge = e.autoJudge(ctx, task, judgeAs, perms, conversation, below)
 	if task.Metadata[promptsKey] == "none" && !cfg.NoPrompts {
 		refusePrompts(&cfg, "--permission-prompts none refuses")
@@ -1225,6 +1237,7 @@ func (e *Executor) ensureSession(ctx context.Context, task *core.Task, agent *co
 		Version:      1,
 		CreatedAt:    now,
 		UpdatedAt:    now,
+		Restricted:   restricted(task),
 	}
 	sess.Endpoint.Subject = core.SubjectFor(sess.ID)
 	if err := e.srv.Store.CreateSession(ctx, sess); err != nil {
@@ -1371,7 +1384,7 @@ func (e *Executor) reportUnenforced(ctx context.Context, task *core.Task, sessio
 // counts; the permission mode, --bare and
 // --setting-sources do not change that. ask answers for hosts that the
 // settings do not name, and for paths that they close.
-func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs, chosenIn []string, flag *config.Settings, ask asked) (sandbox.Executor, bool, error) {
+func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs, chosenIn []string, flag *config.Settings, ask asked, restricted bool) (sandbox.Executor, bool, error) {
 	sb := agent.Sandbox
 	policy := sandboxPolicyFor(agent, workdir, mode)
 	policy.Network = policy.Network || e.srv.Config.SandboxNet
@@ -1387,10 +1400,23 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	name := firstNonEmpty(sb.Executor, e.srv.Config.Executor)
 	switch name {
 	case "docker":
+		if restricted {
+			_, network, err := config.RestrictedSandbox(flag)
+			if err != nil {
+				return nil, false, err
+			}
+			policy.Network = network
+		}
 		ex, err := sandbox.NewDocker(policy)
 		return ex, policy.Network, err
 	case "none":
+		if restricted {
+			return nil, false, errors.New("nothing was run: --restricted lets bash run only in the command sandbox, and the executor is none")
+		}
 		return sandbox.NewNoop(), policy.Network, nil
+	}
+	if restricted {
+		return e.restrictedExecutor(ctx, policy, extraDirs, flag)
 	}
 	st, err := config.SandboxSettingIn(chosenIn, flag)
 	if err != nil {
@@ -1408,13 +1434,14 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	if policy.Hosts != nil {
 		policy.Network = false // not as a whole
 	}
+	policy.Replaced = ask.lost
 	dataDir, err := e.srv.DataDir()
 	if err != nil {
 		return nil, false, err
 	}
 	ex, err := ConfinedExecutor(ctx, st, policy, extraDirs, dataDir, e.srv.sandboxProber)
 	if errors.Is(err, sandbox.ErrMissing) && st.MayBeMissing() {
-		if problem := "Commands run without the sandbox: " + sandbox.Reason(err) + ". To have them refused instead, set sandbox.failIfUnavailable"; ask.open != nil {
+		if problem := sandbox.Unconfined + sandbox.Reason(err) + ". To have them refused instead, set sandbox.failIfUnavailable"; ask.open != nil {
 			ask.open(problem)
 		} else {
 			slog.Warn(problem)
@@ -1532,7 +1559,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		Running:           s.shells.StillRunning(session.ID),
 		Folder:            projectWorkdir(last),
 		KeepTokens:        config.CompactKeepTokens(flag),
-		AutoCompactTokens: config.CompactAt(config.AutoCompactThreshold(flag), s.providers.contextWindow(ctx, providerName, modelName)),
+		AutoCompactTokens: config.CompactAt(config.AutoCompactWindow(modelName, flag), s.providers.contextWindow(ctx, providerName, modelName)),
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},
 	})
 	if err != nil {
@@ -1576,6 +1603,9 @@ func (e *Executor) CheckGoal(ctx context.Context, sessionID, goal string) (*runt
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
 	res, err := runtime.CheckGoal(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, goal)
+	if model.Passes(model.Failure(err)) {
+		return nil, api.NewError(http.StatusBadGateway, core.CodeProviderAway, err.Error())
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -1669,7 +1699,7 @@ func (e *Executor) askUser(task *core.Task, session *core.Session, depth int) ru
 	if task.Metadata[forkKey] != "" && task.Metadata[PromptUserKey] == "true" {
 		return e.questionAsker(task, session) // it has the conversation's tools
 	}
-	if depth > 0 || task.Metadata[InteractiveKey] != "true" {
+	if depth > 0 || task.Metadata[InteractiveKey] != "true" && task.Metadata[core.MetaPromptHost] != "true" {
 		return nil
 	}
 	return e.questionAsker(task, session)
@@ -1690,6 +1720,7 @@ func (e *Executor) permissionAsk(task *core.Task, session *core.Session, depth i
 // and blocks until they are answered or declined.
 func (e *Executor) questionAsker(task *core.Task, session *core.Session) runtime.AskFunc {
 	return func(ctx context.Context, questions []core.Question) (map[string]string, error) {
+		questions[0].ToolUseID = runtime.CallID(ctx)
 		apr := &core.Approval{
 			ID:          core.NewID(core.PrefixApproval),
 			TaskID:      task.ID,

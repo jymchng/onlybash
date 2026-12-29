@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/ctlsock"
@@ -219,13 +220,33 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 			running = t
 		}
 	}
-	if running != nil {
+	rs, err := c.GetSession(ctx, mirror.Remote.SessionID)
+	if err != nil {
+		return nil, errs.Errorf("message %s: %w", r.Name, err)
+	}
+	limit := limitThere(m.modeNow(ctx), rs.EffectiveMode)
+	// A turn that is running keeps its mode. In a looser one than the sender's,
+	// or one that is not known, the message gets a turn of its own after it.
+	if running != nil && limit == "" {
 		if err := hub.asks(ctx, mirror.ID, m.session.ID, running.ID); err != nil {
 			return nil, errs.Errorf("message %s: %w", r.Name, err)
 		}
-		queued, err := c.PostFromAgent(ctx, mirror.Remote.SessionID, running.ID, machine+":"+m.session.ID, text)
+		queued, id := false, core.NewID("msg_")
+		post := func(ctx context.Context, c *client.Client) (err error) {
+			queued, err = c.PostFromAgent(ctx, mirror.Remote.SessionID, running.ID, id, machine+":"+m.session.ID, text)
+			return err
+		}
+		once := contains(chk.Capabilities, api.CapabilityMessagesOnce)
+		if once {
+			err = hub.untilAnswered(ctx, host, post)
+		} else {
+			err = post(ctx, c)
+		}
 		if !queued && !unreachable(err) { // else it may have arrived
 			hub.unjoin(ctx, mirror.ID, m.session.ID, running.ID)
+		}
+		if !once && client.Unanswered(err) { // not sent again: the host would take it twice
+			err = mayHaveArrived(err, host)
 		}
 		if err != nil {
 			return nil, errs.Errorf("message %s: %w", r.Name, err)
@@ -238,10 +259,6 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 	} else if err := hub.asks(ctx, mirror.ID, m.session.ID, ""); err != nil {
 		return nil, errs.Errorf("message %s: %w", r.Name, err)
 	}
-	rs, err := c.GetSession(ctx, mirror.Remote.SessionID)
-	if err != nil {
-		return nil, errs.Errorf("message %s: %w", r.Name, err)
-	}
 	meta := map[string]string{"message_from": machine + ":" + m.session.ID, InteractiveKey: "true", runtime.UnattendedKey: "true"}
 	if backTo != "" {
 		meta[readsMessagesKey] = "true"
@@ -249,14 +266,15 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 	if dir := mirror.Remote.ProjectDir; dir != "" {
 		meta[ProjectDirKey] = dir
 	}
-	switch mode := m.modeNow(ctx); mode {
-	case core.PermAuto, core.PermBypass:
-	case core.PermDontAsk:
-		meta[metaModeCeiling] = string(core.PermManual)
-	default: // which mode the session has there is not known here
-		meta[metaModeCeiling] = string(mode)
+	if limit != "" {
+		meta[metaModeCeiling] = string(limit)
 	}
-	ref, err := c.SubmitTask(ctx, rs.AgentID, client.TaskSubmit{Input: text, SessionID: rs.ID, Metadata: meta}, "msg:"+randomHex(8))
+	var ref *client.TaskRef
+	key := "msg:" + randomHex(8)
+	err = hub.untilAnswered(ctx, host, func(ctx context.Context, c *client.Client) (err error) {
+		ref, err = c.SubmitTask(ctx, rs.AgentID, client.TaskSubmit{Input: text, SessionID: rs.ID, Metadata: meta}, key)
+		return err
+	})
 	if err != nil {
 		return nil, errs.Errorf("message %s: %w", r.Name, err)
 	}
@@ -309,6 +327,9 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 	}
 	if r.mirror != nil {
 		return m.sendRemote(ctx, r, message)
+	}
+	if err := m.exec.noMessages(ctx, r.SessionID); err != nil {
+		return nil, err
 	}
 	text := runtime.MessageText(m.senderName(ctx), m.session.ID, message)
 	d := &runtime.Delivery{To: r.Name, SessionID: r.SessionID}

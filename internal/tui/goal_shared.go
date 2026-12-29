@@ -23,6 +23,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // newClientID names this terminal as a goal's driver.
@@ -127,7 +128,7 @@ func (m *model) applyGoalSynced(msg goalSyncedMsg) {
 	if !msg.cleared {
 		return
 	}
-	note := m.styles.dim.Render(wrapPrompt("◎ Goal cleared from another terminal: "+g.cond, flowWidth)) + "\n\n"
+	note := m.styles.dim.Render(wrapPrompt("◎ "+i18n.T("Goal cleared from another terminal: ")+g.cond, flowWidth)) + "\n\n"
 	switch g {
 	case m.goal:
 		m.history = append(m.history, note)
@@ -238,15 +239,15 @@ func (m *model) viewGoalCommand(args string, reply func(string) string) tea.Cmd 
 	e := m.viewedEntry()
 	sid := m.viewedSessionID()
 	command := strings.TrimSuffix(RenderUserTurn(&m.opts, wrapPrompt("/goal "+args, flowWidth)), "\n")
-	if args == "clear" || args == "off" || args == "stop" {
+	if goalClears(args) {
 		m.goalViewNote(command)
 		local, remote := m.shownGoal()
 		switch {
 		case local != nil:
-			m.goalViewNote(reply("Goal cleared: " + local.cond))
+			m.goalViewNote(reply(i18n.T("Goal cleared: ") + local.cond))
 			m.viewDrive = nil // syncGoals removes the stored copy
 		case remote != nil:
-			m.goalViewNote(reply("Goal cleared: " + remote.Condition))
+			m.goalViewNote(reply(i18n.T("Goal cleared: ") + remote.Condition))
 			m.viewRemote = nil
 			c := m.opts.Client
 			if c == nil {
@@ -261,12 +262,12 @@ func (m *model) viewGoalCommand(args string, reply func(string) string) tea.Cmd 
 				return nil
 			}
 		default:
-			m.goalViewNote(reply("No goal set"))
+			m.goalViewNote(reply(i18n.T("No goal set")))
 		}
 		return nil
 	}
 	if e == nil || sid == "" || m.findEntry(e.TaskID) >= 0 {
-		m.goalViewNote(reply("A goal runs on a conversation: set it in main, or open this session from the agents hub (←)."))
+		m.goalViewNote(reply(i18n.T("A goal runs on a conversation: set it in main, or open this session from the agents hub (←).")))
 		return nil
 	}
 	if m.viewDrive != nil && m.viewDrive.session != sid {
@@ -277,7 +278,7 @@ func (m *model) viewGoalCommand(args string, reply func(string) string) tea.Cmd 
 	// "✔ Goal achieved" / "not met" lines do not carry over.
 	m.viewNotes = nil
 	m.goalViewNote(command)
-	m.goalViewNote(reply("Goal set: " + args))
+	m.goalViewNote(reply(i18n.T("Goal set: ") + args))
 	g := &goalState{cond: args, set: time.Now(), session: sid}
 	m.viewDrive = g
 	if e.live() {
@@ -303,7 +304,7 @@ func (m *model) advanceViewGoal(tasks []replayTask) tea.Cmd {
 	g.tokens += turnTokens(last.Events)
 	if last.State != core.TaskCompleted {
 		g.paused = true
-		m.goalViewNote(m.styles.dim.Render("∷ Goal paused · the turn "+string(last.State)+" · send a message to resume") + "\n\n")
+		m.goalViewNote(m.styles.dim.Render("∷ "+i18n.F("Goal paused · the turn %s · send a message to resume", stateWord(string(last.State)))) + "\n\n")
 		return nil
 	}
 	c := m.opts.Client
@@ -329,12 +330,12 @@ func (m *model) applyViewGoalCheck(msg goalCheckedMsg) tea.Cmd {
 	g.checking = false
 	switch {
 	case msg.cleared:
-		m.goalViewNote(m.styles.dim.Render(wrapPrompt("◎ Goal cleared from another terminal: "+g.cond, flowWidth)) + "\n\n")
+		m.goalViewNote(m.styles.dim.Render(wrapPrompt("◎ "+i18n.T("Goal cleared from another terminal: ")+g.cond, flowWidth)) + "\n\n")
 		m.forgetGoal(true)
 		return nil
 	case msg.err != nil:
 		g.paused = true
-		m.goalViewNote(m.errorLine("The goal is paused: it could not be checked. " + m.errText(msg.err, "send a message.")))
+		m.goalViewNote(m.errorLine(i18n.T("The goal is paused: it could not be checked. ") + m.errText(msg.err, i18n.T("send a message."))))
 		return nil
 	}
 	g.tokens += msg.res.Tokens
@@ -343,7 +344,7 @@ func (m *model) applyViewGoalCheck(msg goalCheckedMsg) tea.Cmd {
 		m.viewDrive = nil
 		return nil
 	}
-	m.goalViewNote(m.styles.dim.Render("◎ Goal not met yet: "+msg.res.Reason) + "\n\n")
+	m.goalViewNote(m.styles.dim.Render("◎ "+i18n.T("Goal not met yet: ")+msg.res.Reason) + "\n\n")
 	e := m.viewedEntry()
 	if e == nil || e.SessionID != g.session {
 		g.paused = true

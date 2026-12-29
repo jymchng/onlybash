@@ -55,6 +55,9 @@ type Request struct {
 	Response   any
 	Error      string
 	DurationMS int64
+	// ByCommand marks an edit or write that a command does or did: hooks that
+	// are on bash too hear of the command, not of this.
+	ByCommand bool
 
 	Prompt      string // UserPromptSubmit
 	StopActive  bool   // Stop, SubagentStop
@@ -80,6 +83,8 @@ type Request struct {
 
 	// Ask sends a prompt hook's question to a model, "" for the run's own.
 	Ask func(ctx context.Context, model, prompt string) (string, error)
+	// Agent has a subagent of the run answer an agent hook's question.
+	Agent func(ctx context.Context, model, prompt string) (string, error)
 	// CallTool calls a tool of a connected MCP server.
 	CallTool func(ctx context.Context, server, tool string, args json.RawMessage) (text string, isError bool, err error)
 	Message  string // Notification
@@ -134,6 +139,9 @@ type Outcome struct {
 	// its decline.
 	Action  string
 	Content map[string]any
+	// Display takes the place of a MessageDisplay hook's text on the screen; nil
+	// leaves it.
+	Display *string
 }
 
 // Emit records an event of the run (hook.started, hook.finished,
@@ -183,8 +191,8 @@ type job struct {
 }
 
 // jobs are the approved handlers an event concerns, in file order. For a
-// session event, tool is the Kind.
-func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
+// session event, tool is the Kind. byCommand is Request.ByCommand.
+func (r *Runner) jobs(event, tool string, input json.RawMessage, byCommand bool) []job {
 	var out []job
 	seen := map[string]bool{}
 	for i := range r.set.Sources {
@@ -196,7 +204,7 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 			if h.Event != event || !r.runsNow(src, at) || h.State == StateUnsupported || h.State == StateUnapproved || h.State == StateInvalid && !h.failsClosed() {
 				continue
 			}
-			if toolEvent(event) && !r.about(h, tool, input) {
+			if toolEvent(event) && (!r.about(h, tool, input) || byCommand && !h.onFiles(tool)) {
 				continue
 			}
 			unnamed := tool == "" && (event == PreModelSwitch || event == PostModelSwitch)
@@ -206,7 +214,7 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 			// Identical hooks run once.
 			// Plugins share command lines that name different files.
 			key := string(encode([]any{src.Plugin, h.State, h.URL, h.headers, h.EnvVars, h.Async, h.Command, h.Shell, h.hasArgs, h.Args, h.timeout(), h.OnFailure,
-				h.Server, h.Tool, h.Input, h.Prompt, h.Model, h.ContinueOnBlock, h.AsyncRewake}))
+				h.Type, h.Server, h.Tool, h.Input, h.Prompt, h.Model, h.ContinueOnBlock, h.AsyncRewake}))
 			if seen[key] {
 				continue
 			}
@@ -240,7 +248,7 @@ func limitSessionEnd(jobs []job) {
 
 // Matches reports whether any hook concerns the event.
 func (r *Runner) Matches(event, tool string, input json.RawMessage) bool {
-	return len(r.jobs(event, tool, input)) > 0 || r.Alone && event == PreToolUse && r.heldBack(tool, input) != ""
+	return len(r.jobs(event, tool, input, false)) > 0 || r.Alone && event == PreToolUse && r.heldBack(tool, input) != ""
 }
 
 // result is one hook's answer.
@@ -262,6 +270,7 @@ type result struct {
 	worktree string
 	action   string
 	content  map[string]any
+	display  *string
 }
 
 // Run runs the event's hooks, at most eight at once, and combines them:
@@ -276,7 +285,7 @@ func (r *Runner) Run(ctx context.Context, req Request, emit Emit) Outcome {
 			return Outcome{Decision: Block, Reason: "a hook for this command cannot run here: " + why}
 		}
 	}
-	jobs := r.jobs(req.Event, about, req.Input)
+	jobs := r.jobs(req.Event, about, req.Input, req.ByCommand)
 	if len(jobs) == 0 {
 		return Outcome{}
 	}
@@ -333,6 +342,9 @@ func combine(results []result) Outcome {
 		}
 		if res.action != "" {
 			out.Action, out.Content = res.action, res.content
+		}
+		if res.display != nil {
+			out.Display = res.display
 		}
 	}
 	if rewriter >= 0 {
@@ -483,17 +495,24 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		}
 		return result{failed: fmt.Sprintf("the hook %q %s", h.name(), what)}
 	}
+	missed := func(what string) result { // there is no answer that counts
+		res := fail(what)
+		if j.src.Scope == config.ScopeManaged && res.decision != Block {
+			emit("hook.missed", map[string]any{"event": h.Event, "source": j.src.Label(), "name": termtext.Printable(h.name()), "why": termtext.Printable(what)})
+		}
+		return res
+	}
 	noAnswer := func(what string) result { // it did not run, or not to its end
 		if r.Alone && h.Event == PreToolUse {
 			return result{decision: Block, reason: fmt.Sprintf("the %s hook %q %s", h.Event, h.name(), what)}
 		}
-		return fail(what)
+		return missed(what)
 	}
 	// What went wrong with a session event's hook is said to the person: no
 	// tool call or prompt shows it.
 	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact || h.Event == SubagentStart || h.Event == PostModelSwitch || h.Event == FileChanged || h.Event == ConfigChange || h.Event == CwdChanged || h.Event == DirectoryAdded
 	broke := "could not be started"
-	away := h.Type == typeHTTP || h.Type == typeMCP || h.Type == typePrompt
+	away := h.Type == typeHTTP || h.Type == typeMCP || h.judged()
 	if away { // the person cannot see that a server is away
 		told, broke = !silent(h.Event) && h.Event != PreSkillShellCommand, "got no usable answer"
 	}
@@ -517,7 +536,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		d := base()
 		d["outcome"], d["error"] = "invalid", h.Problem
 		emit("hook.finished", d)
-		return fail("is not valid (" + h.Problem + ")")
+		return missed("is not valid (" + h.Problem + ")")
 	}
 	if !r.stillPinned(j) {
 		r.mu.Lock()
@@ -527,7 +546,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		if first {
 			emit("hooks.withheld", map[string]any{"file": j.src.Label(), "count": 1, "reason": string(StatusChanged), "command": termtext.Printable(h.Line())})
 		}
-		return fail("was withheld because a script it runs changed since it was approved")
+		return missed("was withheld because a script it runs changed since it was approved")
 	}
 	if ctx.Err() != nil {
 		return result{decision: Block, reason: "the run was cancelled"}
@@ -568,6 +587,10 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	case typePrompt:
 		run = func(ctx context.Context, j job, stdin string) (*sandbox.ExecResult, error) {
 			return ask(ctx, j, stdin, req.Ask)
+		}
+	case typeAgent:
+		run = func(ctx context.Context, j job, stdin string) (*sandbox.ExecResult, error) {
+			return investigate(ctx, j, stdin, req.Agent)
 		}
 	}
 	res, err := run(ctx, j, stdin)
@@ -617,7 +640,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		return noAnswer(fmt.Sprintf("took longer than %s", j.limit))
 	}
 	d["exit_code"] = res.ExitCode
-	if h.Type != typePrompt && (h.Event != WorktreeCreate || h.Type == typeHTTP) {
+	if !h.judged() && (h.Event != WorktreeCreate || h.Type == typeHTTP) {
 		if seq := sequenceIn(res.Stdout); seq != "" {
 			d["terminal_sequence"] = seq
 		}
@@ -647,6 +670,10 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	switch code {
 	case 0:
 	case 2:
+		if h.Event == MessageDisplay { // nothing to block, and the text stays as it is
+			finish("error")
+			return result{}
+		}
 		if sessionEvent(h.Event) && h.Event != PreCompact || h.Event == PermissionDenied { // nothing to block
 			tell("failed (exit code 2)", res)
 			heard(said)
@@ -678,7 +705,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		return result{}
 	}
 	ans, err := answer{}, error(nil)
-	if h.Type == typePrompt {
+	if h.judged() {
 		ans.result, err = readVerdict(h, res.Stdout)
 	} else {
 		ans, err = readAnswer(h.Event, req.Tool, res.Stdout)
@@ -687,7 +714,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		d["error"] = err.Error()
 		tell("printed JSON that cannot be used ("+err.Error()+")", nil)
 		finish("bad_output")
-		return fail("answered with JSON that cannot be used")
+		return missed("answered with JSON that cannot be used")
 	}
 	r.ranWell(j)
 	heard(ans)
@@ -719,12 +746,12 @@ func (h Handler) name() string {
 		return h.URL
 	case typeMCP:
 		return h.Server + "/" + h.Tool
-	case typePrompt:
+	case typePrompt, typeAgent:
 		line := []rune(strings.Join(strings.Fields(h.Prompt), " "))
 		if len(line) > 80 {
 			line = append(line[:79], '…')
 		}
-		return "prompt: " + string(line)
+		return h.Type + ": " + string(line)
 	}
 	return h.Command
 }
@@ -981,6 +1008,8 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	case Elicitation, ElicitationResult:
 		take(specific, "action", &a.action)
 		take(specific, "content", &a.content)
+	case MessageDisplay:
+		take(specific, "displayContent", &a.display)
 	}
 	if firstErr != nil {
 		return a, firstErr
@@ -998,7 +1027,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	switch decision {
 	case "":
 	case "block":
-		if event != SessionStart && event != SubagentStart && event != PermissionDenied && event != PostModelSwitch && event != FileChanged && event != CwdChanged && event != WorktreeCreate && event != DirectoryAdded { // nothing to block
+		if event != SessionStart && event != SubagentStart && event != PermissionDenied && event != PostModelSwitch && event != FileChanged && event != CwdChanged && event != WorktreeCreate && event != DirectoryAdded && event != MessageDisplay { // nothing to block
 			set(Block, reason)
 		}
 	case "approve": // Claude Code's older name for allow

@@ -717,7 +717,7 @@ func measure(t *testing.T, version string, tool bool, turns int) {
 		fmt.Printf("  model lists asked for: %d\n", m.lists.Load())
 	}
 	if got := float64(after.Allocs-before.Allocs) / n; *flagMaxAlloc > 0 && got > float64(*flagMaxAlloc) {
-		t.Errorf("a turn allocates %.0f times, more than %d", got, *flagMaxAlloc)
+		t.Errorf("a turn allocates %.0f times, more than %d; %s", got, *flagMaxAlloc, d.allocators())
 	}
 	if got := float64(after.Written-before.Written) / n / 1024; *flagMaxBytes > 0 && got > float64(*flagMaxBytes) {
 		t.Errorf("the daemon writes %.0f kB for a turn, more than %d", got, *flagMaxBytes)

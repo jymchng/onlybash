@@ -233,7 +233,8 @@ func TestHTTPHookFields(t *testing.T) {
 		`"type":"prompt","prompt":"x"`:                                "",
 		`"type":"prompt"`:                                             StateInvalid,
 		`"type":"prompt","prompt":"x","async":true`:                   StateUnsupported,
-		`"type":"agent","prompt":"x"`:                                 StateUnsupported,
+		`"type":"agent","prompt":"x"`:                                 "",
+		`"type":"agent"`:                                              StateInvalid,
 		`"type":"mcp_tool","server":"x"`:                              StateInvalid,
 		`"type":"mcp_tool","server":"x","tool":"y"`:                   "",
 		`"type":"mcp_tool","server":"x","tool":"y","input":[1]`:       StateInvalid,
@@ -249,7 +250,7 @@ func TestHTTPHookFields(t *testing.T) {
 // them, and the file's other hooks go on.
 func TestOlderApprovalDoesNotCoverNewKinds(t *testing.T) {
 	for kind, fields := range map[string]string{"http": `"type":"http","url":"http://127.0.0.1:1/"`, "async": `"type":"command","command":"true","async":true`,
-		"mcp_tool": `"type":"mcp_tool","server":"s","tool":"t"`, "prompt": `"type":"prompt","prompt":"x"`, "asyncRewake": `"type":"command","command":"true","asyncRewake":true`} {
+		"mcp_tool": `"type":"mcp_tool","server":"s","tool":"t"`, "prompt": `"type":"prompt","prompt":"x"`, "agent": `"type":"agent","prompt":"x"`, "asyncRewake": `"type":"command","command":"true","asyncRewake":true`} {
 		t.Run(kind, func(t *testing.T) {
 			w := newWorld(t)
 			hooks := `{"PreToolUse":[{"hooks":[{"type":"command","command":"true"},{` + fields + `}]}]}`

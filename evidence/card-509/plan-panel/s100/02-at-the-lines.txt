@@ -1,0 +1,30 @@
+Plan
+↑/↓ choose a line, type a comment · tab to answer · ctrl+g to edit
+
+❯ 1 # Mend the parser
+  2
+  3 1. Read `parse.go` and list where it stops at an empty line
+  4 2. Change `next()` so that it goes on
+  5 3. Add a test for a file with two empty lines in a row, one at the start and one at the end
+  6 4. Run the tests
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  A question is waiting · close this to answer

@@ -25,25 +25,30 @@ type forwarder struct {
 	ctx  context.Context
 	stop context.CancelFunc
 	c    *client.Client
+	host *hostControl // their questions go to it
 	emit func(line map[string]any)
 	text bool // --forward-subagent-text
 	mu   sync.Mutex
 	seen map[string]bool
 	wg   sync.WaitGroup
+	// denied are the refused calls; told, whether each gets a line.
+	denied []denial
+	told   bool
 }
 
-func newForwarder(ctx context.Context, c *client.Client, text bool, emit func(map[string]any)) *forwarder {
+func newForwarder(ctx context.Context, o *Options, emit func(map[string]any)) *forwarder {
 	ctx, stop := context.WithCancel(ctx)
-	return &forwarder{ctx: ctx, stop: stop, c: c, emit: emit, text: text, seen: map[string]bool{}}
+	return &forwarder{ctx: ctx, stop: stop, c: o.Client, host: o.lineOut().host, emit: emit, text: o.ForwardSubagents, told: o.PermissionPromptTool == "", seen: map[string]bool{}}
 }
 
-// see follows the subagent that ev starts, if it starts one.
-func (f *forwarder) see(ev *core.Event) {
+// see follows the subagent that ev starts, if it starts one; quiet, only for
+// its questions and what it was refused.
+func (f *forwarder) see(ev *core.Event, quiet bool) {
 	if f == nil || ev.Type != "subagent.started" {
 		return
 	}
 	str := func(k string) string { s, _ := ev.Data[k].(string); return s }
-	id, call, model := str("child_task_id"), str("tool_call_id"), str("model")
+	id, agent, call, model := str("child_task_id"), str("agent_id"), str("tool_call_id"), str("model")
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if id == "" || f.seen[id] {
@@ -53,13 +58,16 @@ func (f *forwarder) see(ev *core.Event) {
 	f.wg.Add(1)
 	go func() {
 		defer f.wg.Done()
-		f.follow(id, call, model)
+		f.follow(id, agent, call, model, quiet)
 	}()
 }
 
-func (f *forwarder) follow(id, call, model string) {
+func (f *forwarder) follow(id, agent, call, model string, quiet bool) {
 	var session string
 	line := func(role string, block map[string]any) {
+		if quiet {
+			return
+		}
 		m := messageLine(session, role, model, block)
 		if call != "" {
 			m["parent_tool_use_id"] = call
@@ -71,6 +79,7 @@ func (f *forwarder) follow(id, call, model string) {
 		line("user", map[string]any{"type": "text", "text": t.Input})
 	}
 	var text strings.Builder
+	calls := map[string]denial{}
 	turn := 0.0
 	flush := func() {
 		if text.Len() > 0 && f.text {
@@ -85,9 +94,8 @@ func (f *forwarder) follow(id, call, model string) {
 				return
 			}
 			seq = max(seq, ev.Seq)
-			if f.text {
-				f.see(ev)
-			}
+			f.host.see(ev, call)
+			f.see(ev, !f.text)
 			switch ev.Type {
 			case "model.delta":
 				if t, _ := ev.Data["turn"].(float64); t > turn {
@@ -100,9 +108,15 @@ func (f *forwarder) follow(id, call, model string) {
 				text.Reset()
 			case "tool.start":
 				flush()
-				_, block := toolUse(ev)
+				use, block := toolUse(ev)
+				calls[use.ID] = use
 				line("assistant", block)
 			case "tool.end":
+				id, _ := ev.Data["tool_call_id"].(string)
+				if why, refused := ev.Data["refused"].(string); refused && calls[id].ID != "" {
+					f.refuse(calls[id], why, session, agent, ev.Data["refused_by_hook"] == true)
+				}
+				delete(calls, id)
 				line("user", toolResult(ev))
 			case "task.completed", "task.failed", "task.cancelled":
 				if out, _ := ev.Data["output"].(string); text.Len() == 0 && turn == 0 {
@@ -116,6 +130,37 @@ func (f *forwarder) follow(id, call, model string) {
 			return
 		}
 	}
+}
+
+// refuse keeps a refused call for the result and reports it, as printJSON does
+// for the conversation's own.
+func (f *forwarder) refuse(c denial, why, session, agent string, byHook bool) {
+	f.mu.Lock()
+	f.denied = append(f.denied, c)
+	f.mu.Unlock()
+	if byHook || !f.told {
+		return
+	}
+	line := deniedLine(c, why)
+	line["type"], line["session_id"] = "system", session
+	if agent != "" {
+		line["agent_id"] = agent
+	}
+	f.emit(line)
+}
+
+// refused are the calls that subagents were refused.
+func (f *forwarder) refused() []denial {
+	if f == nil {
+		return nil
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.denied
+}
+
+func deniedLine(c denial, why string) map[string]any {
+	return map[string]any{"subtype": "permission_denied", "tool_name": c.Tool, "tool_use_id": c.ID, "message": why}
 }
 
 // close waits for the subagents that ended to be printed to the end.
@@ -146,6 +191,9 @@ func toolResult(ev *core.Event) map[string]any {
 	content, _ := ev.Data["summary"].(string)
 	if p, _ := ev.Data["output"].(string); p != "" {
 		content = p
+	}
+	if why, _ := ev.Data["refused"].(string); why != "" {
+		content = why // as the model reads it
 	}
 	return map[string]any{"type": "tool_result", "tool_use_id": ev.Data["tool_call_id"], "content": content, "is_error": isErr}
 }

@@ -6,13 +6,13 @@ package tui
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // autocompactStops are the slider positions; 0 is "auto" (no saved
@@ -33,8 +33,8 @@ type autocompactSheet struct {
 func (m *model) openAutocompactSheet() {
 	enabled, _, env := config.AutoCompactSettings()
 	tokens := 0 // auto unless a threshold is saved
-	if st, err := config.LoadSettings(); err == nil {
-		tokens = st.AutoCompactTokens
+	if n := config.AutoCompactWindow(m.opts.Model); enabled && !env && n != config.DefaultAutoCompactTokens {
+		tokens = n
 	}
 	s := &autocompactSheet{enabled: enabled, tokens: tokens, envOverride: env}
 	// Start on the saved stop, or the nearest one for a custom value.
@@ -65,43 +65,39 @@ func (m *model) handleAutocompactKey(msg tea.KeyMsg) tea.Cmd {
 		s.sel = len(autocompactStops) - 1
 	case tea.KeyEsc:
 		m.autocompact = nil
-		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf(
-			"  ⎿  Auto-compact window for %s unchanged: %s", m.modelLabel(), autocompactSummary(s.enabled, s.tokens)))+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render("  ⎿  "+i18n.F(
+			"Auto-compact window for %s unchanged: %s", m.modelLabel(), autocompactSummary(s.enabled, s.tokens)))+"\n\n")
 	case tea.KeyEnter:
 		tokens := autocompactStops[s.sel]
-		value := ""
-		if tokens > 0 {
-			value = strconv.Itoa(tokens)
-		}
-		err := config.SetSetting("autoCompactTokens", value) // "" removes it: auto
+		err := config.SaveAutoCompactWindow(m.opts.Model, tokens)
 		if err == nil {
 			// Choosing a window means wanting compaction.
 			err = config.SetSetting("autoCompact", "true")
 		}
 		if err != nil {
-			s.status = "Not saved. " + m.errText(err, "press enter.")
+			s.status = i18n.T("Not saved. ") + m.errText(err, i18n.T("press enter."))
 			return nil
 		}
 		m.autocompact = nil
-		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf(
-			"  ⎿  Auto-compact window for %s set to %s", m.modelLabel(), autocompactSummary(true, tokens)))+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render("  ⎿  "+i18n.F(
+			"Auto-compact window for %s set to %s", m.modelLabel(), autocompactSummary(true, tokens)))+"\n\n")
 	}
 	return nil
 }
 
 // modelLabel names the session's model for the sheet's messages.
-func (m *model) modelLabel() string { return firstNonEmptyStr(m.opts.Model, "this model") }
+func (m *model) modelLabel() string { return firstNonEmptyStr(m.opts.Model, i18n.T("this model")) }
 
 // autocompactSummary describes a setting: "400k tokens (default)",
 // "300k tokens", or "off".
 func autocompactSummary(enabled bool, tokens int) string {
 	if !enabled {
-		return "off"
+		return i18n.T("off")
 	}
 	if tokens <= 0 {
-		return windowLabel(config.DefaultAutoCompactTokens) + " tokens (default)"
+		return i18n.F("%s tokens (default)", windowLabel(config.DefaultAutoCompactTokens))
 	}
-	return windowLabel(tokens) + " tokens"
+	return i18n.F("%s tokens", windowLabel(tokens))
 }
 
 // windowLabel writes a window size the way the reference does: 100k, 1m.
@@ -150,27 +146,27 @@ func (m *model) renderAutocompactSheet(width int) string {
 
 	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n")
-	b.WriteString("  " + st.bold.Render("Auto-compact window") + "\n")
-	b.WriteString(indent(st.dim.Render(wrap(fmt.Sprintf("Current setting for %s: %s",
+	b.WriteString("  " + st.bold.Render(i18n.T("Auto-compact window")) + "\n")
+	b.WriteString(indent(st.dim.Render(wrap(i18n.F("Current setting for %s: %s",
 		m.modelLabel(), autocompactSummary(s.enabled, s.tokens))))))
 	b.WriteString("\n")
-	b.WriteString(indent(wrap("Auto-compact summarises the conversation as its context nears this size, so the next turn starts from the summary instead of the full history.")))
+	b.WriteString(indent(wrap(i18n.T("Auto-compact summarises the conversation as its context nears this size, so the next turn starts from the summary instead of the full history."))))
 	b.WriteString("\n")
-	b.WriteString(indent(wrap(fmt.Sprintf("The auto setting uses OnlyBash's default of %s tokens and is %s. You can override it below.",
-		windowLabel(config.DefaultAutoCompactTokens), st.bold.Render("recommended")))))
+	b.WriteString(indent(wrap(i18n.F("The auto setting uses OnlyBash's default of %s tokens and is %s. You can override it below.",
+		windowLabel(config.DefaultAutoCompactTokens), st.bold.Render(i18n.T("recommended"))))))
 	if !s.enabled {
-		b.WriteString(indent(st.yellow.Render(wrap("Auto-compact is off; applying a window turns it on."))))
+		b.WriteString(indent(st.yellow.Render(wrap(i18n.T("Auto-compact is off; applying a window turns it on.")))))
 	}
 	if s.envOverride {
-		b.WriteString(indent(st.yellow.Render(wrap("ONLYBASH_AUTOCOMPACT_TOKENS is set and overrides this setting."))))
+		b.WriteString(indent(st.yellow.Render(wrap(i18n.T("ONLYBASH_AUTOCOMPACT_TOKENS is set and overrides this setting.")))))
 	}
 	b.WriteString("\n")
 
 	value := "auto"
 	if v := autocompactStops[s.sel]; v > 0 {
-		value = windowLabel(v) + " tokens"
+		value = i18n.F("%s tokens", windowLabel(v))
 	}
-	b.WriteString("  Window: " + pick.Render(value) + "\n")
+	b.WriteString("  " + i18n.T("Window: ") + pick.Render(value) + "\n")
 
 	// The track: ▲ under the second cell of the selected label. In a narrow
 	// window it goes on in a second row.
@@ -202,6 +198,6 @@ func (m *model) renderAutocompactSheet(width int) string {
 	if s.status != "" {
 		b.WriteString(errorRows(st, s.status, width))
 	}
-	b.WriteString("  " + st.dim.Render("←/→ to adjust · enter to apply · esc to cancel") + "\n")
+	b.WriteString("  " + st.dim.Render(i18n.T("←/→ to adjust · enter to apply · esc to cancel")) + "\n")
 	return b.String()
 }

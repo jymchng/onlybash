@@ -85,6 +85,7 @@ func TestBrowserUI(t *testing.T) {
 
 	// Nothing runs before the second tap.
 	made := filepath.Join(w.project, "made")
+	chrome.Eval[any](page, `(navigator.vibrate = () => { window.felt = (window.felt || 0) + 1; return true; }, null)`)
 	p.say("run: touch made")
 	yes()
 	page.Sees("Let it run?")
@@ -93,11 +94,53 @@ func TestBrowserUI(t *testing.T) {
 		t.Error("it ran after the first tap")
 	}
 	page.Press("Yes")
+	if n := chrome.Eval[int](page, `window.felt || 0`); n != 1 {
+		t.Errorf("the phone vibrated %d times for one question", n)
+	}
 	p.wait("The command is done.")
 	if _, err := os.Stat(made); err != nil {
 		t.Error(err)
 	}
 	p.waitStill()
+
+	// What it changed.
+	p.say("run: echo KEY=sesame > .env; echo hello > made")
+	yes()
+	page.Sees("Let it run?")
+	page.Press("Yes")
+	page.Gone("Let it run?")
+	p.waitStill()
+	chrome.Eval[any](page, `(document.querySelector('#main a.side').click(), null)`)
+	page.Sees("2 files changed, 1 line added, 0 lines removed.")
+	page.Sees("May hold secrets")
+	page.Press("made")
+	page.Sees("+hello")
+	page.Shot("changes")
+	if strings.Contains(chrome.Eval[string](page, "document.body.innerText"), "sesame") {
+		t.Error("the page shows what is in .env")
+	}
+	chrome.Eval[any](page, `(document.querySelector('#main a.back').click(), null)`)
+	page.Until("the conversation again", `document.querySelector('textarea')`)
+
+	// A picture goes to the model, and does not stay behind.
+	chrome.Eval[any](page, `(async () => {
+		const c = document.createElement('canvas'), all = new DataTransfer(), input = document.querySelector('form.line input[type=file]');
+		c.width = 800; c.height = 600;
+		const g = c.getContext('2d'); g.fillStyle = 'teal'; g.fillRect(0, 0, 800, 600);
+		all.items.add(new File([await new Promise((done) => c.toBlob(done, 'image/jpeg'))], 'IMG_0001.jpg', { type: 'image/jpeg' }));
+		input.files = all.files;
+		input.dispatchEvent(new Event('change'));
+		return null;
+	})()`)
+	page.Until("the picture", `document.querySelector('.foot .pictures li')`)
+	say("look at this")
+	page.Sees("I see 1 of them.")
+	page.Shot("picture")
+	p.wait("I see 1 of them.")
+	p.waitStill()
+	if left, _ := os.ReadDir(filepath.Join(w.dir, "home", ".onlybash", "pasted")); len(left) > 0 {
+		t.Errorf("%d pictures were left behind", len(left))
+	}
 
 	// A question of the agent.
 	p.say("ask: Which color?")
@@ -113,7 +156,7 @@ func TestBrowserUI(t *testing.T) {
 	p.wait("accept edits on")
 	time.Sleep(time.Second) // the terminal has told the daemon
 	say("run: touch in-accept-edits")
-	page.Until("no question in accept edits", `(document.body.innerText.match(/The command is done/g) || []).length > 1`)
+	page.Until("no question in accept edits", `(document.body.innerText.match(/The command is done/g) || []).length > 2`)
 	if _, err := os.Stat(filepath.Join(w.project, "in-accept-edits")); err != nil {
 		t.Error(err)
 	}
@@ -163,6 +206,33 @@ func TestBrowserUI(t *testing.T) {
 	page.Sees("You said: after it came back")
 	if n := times("after it came back"); n != 1 {
 		t.Errorf("a message after the restart is there %d times", n)
+	}
+
+	// A new conversation: only once the person allowed it, and it asks.
+	chrome.Eval[any](page, `(location.hash = '#/new', null)`)
+	page.Sees("set webUINewConversations to true")
+	settings := filepath.Join(w.dir, "home", ".onlybash", "settings.json")
+	now, err := os.ReadFile(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.write(settings, strings.Replace(string(now), "{", `{"webUINewConversations":true,`, 1))
+	chrome.Eval[any](page, `(location.hash = '#/', null)`)
+	chrome.Eval[any](page, `(setTimeout(() => { location.hash = '#/new'; }, 100), null)`)
+	page.Sees("It begins in manual mode")
+	page.Shot("new")
+	chrome.Eval[any](page, `(document.querySelector('#first').value = 'run: touch begun-by-phone', document.querySelector('.new form').requestSubmit(), null)`)
+	page.Until("the new conversation", `location.hash.startsWith('#/c/')`)
+	page.Sees("Do you want to proceed?")
+	if _, err := os.Stat(filepath.Join(w.project, "begun-by-phone")); err == nil {
+		t.Error("the new conversation did not ask")
+	}
+	yes()
+	page.Sees("Let it run?")
+	page.Press("Yes")
+	page.Sees("The command is done.")
+	if _, err := os.Stat(filepath.Join(w.project, "begun-by-phone")); err != nil {
+		t.Error(err)
 	}
 
 	// Signed out from the terminal.

@@ -13,6 +13,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -481,7 +482,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Fork != nil {
 		prompt = forkNote + prompt
 	}
-	prompt += unknownCommandNote(&cfg)
+	prompt = withPlanNote(&cfg, prompt+unknownCommandNote(&cfg))
 	if taskFlag(&cfg, WorkflowKeywordKey) && e.startsWorkflows(&cfg) {
 		prompt += keywordNote
 	}
@@ -673,7 +674,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			system = e.systemPrompt(&cfg, st, now())
 		}
 		req := e.turnRequest(&cfg, st, system)
-		deltas := newDeltaStream(e, &cfg, st.turn)
+		deltas := newDeltaStream(runCtx, e, &cfg, st.turn)
 		resp, sentAt, err := e.askModel(modelCtx, st, &req, deltas)
 		if err != nil {
 			// The person saw what came of the answer, so the model knows it
@@ -935,7 +936,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				Timestamp:  now(),
 
 				Instructions: out.instructions,
-				Changes:      shownChanges(out.changes),
+				Changes:      shownChanges(&cfg, out.changes),
 			})
 			if batched {
 				batch = append(batch, hooks.BatchCall(call.Name, call.ID, callInput(call), payload))
@@ -981,7 +982,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		for _, call := range resp.Message.ToolCalls {
 			if p := parallel[call.ID]; p != nil {
 				<-p.done
-				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: p.payload, ToolCallID: call.ID, Name: call.Name, Images: p.out.images, Timestamp: now(), Instructions: p.out.instructions, Changes: shownChanges(p.out.changes)})
+				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: p.payload, ToolCallID: call.ID, Name: call.Name, Images: p.out.images, Timestamp: now(), Instructions: p.out.instructions, Changes: shownChanges(&cfg, p.out.changes)})
 			}
 		}
 		if st.deferred != nil && stopErr == nil {
@@ -1239,7 +1240,7 @@ func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) [
 	if st.notes == nil {
 		st.notes = loadTurnNotes(turnNotesPath(st.tr))
 	}
-	servers := st.notes.servers(st.tr, len(msgs)-1, cfg.MCPServers)
+	servers := st.notes.servers(st.tr, len(msgs)-1, cfg)
 	if ownPrompt(cfg) {
 		if servers != "" {
 			servers = "<system-reminder>\n" + servers + "</system-reminder>"
@@ -1400,10 +1401,22 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 
 // failRun records a terminal failure: checkpoint, task transition, event.
 func (e *EngineImpl) failRun(st *runState, err error, state string) {
+	if (state == "budget_exceeded" || state == "max_turns") && waitsForCommands(st.cfg) {
+		st.cfg.Shells.stopCommands(st.cfg.Session.ID)
+	}
 	_ = e.checkpoint(context.WithoutCancel(context.Background()), st, state)
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
 	data := endPayload(st, "error", err.Error())
 	data["reason"] = failReason(st, err)
+	if kind := model.Failure(err); kind != "" {
+		data["failure"] = kind
+	}
+	if _, details := model.FailureKind(err); details != "" { // "529 …"
+		status, _, _ := strings.Cut(details, " ")
+		if n, bad := strconv.Atoi(status); bad == nil && n >= 400 {
+			data["status"] = n
+		}
+	}
 	if st.partial != "" {
 		data["partial_output"] = st.partial
 	}
@@ -1888,8 +1901,13 @@ func outputCap(cfg *Config, fallback int) int {
 	if n <= 0 {
 		n = fallback
 	}
-	if v, ok := outputCaps.Load(capKey(cfg.Provider, agentModel(cfg))); ok && (n <= 0 || v.(int) < n) {
-		n = v.(int)
+	return OutputLimit(cfg.Provider, agentModel(cfg), n)
+}
+
+// OutputLimit is n, or the lower limit that the model reported.
+func OutputLimit(p model.Provider, modelName string, n int) int {
+	if v, ok := outputCaps.Load(capKey(p, modelName)); ok && (n <= 0 || v.(int) < n) {
+		return v.(int)
 	}
 	return n
 }
@@ -2062,7 +2080,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	}
 	e.emit(cfg, "tool.start", startData)
 	watch := e.stopwatch(cfg)
-	ctx, comments := withComments(ctx)
+	ctx, comments := withComments(context.WithValue(ctx, callIDKey{}, call.ID))
 	byHook := refused != nil
 	ctx, out := e.decidedCall(ctx, cfg, &call, refused, func(ctx context.Context) toolResult { return safeDispatch(ctx, cfg, st, call) })
 	took := watch().Milliseconds()
@@ -2129,7 +2147,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	if comment != "" {
 		endData["comment"] = comment
 	}
-	if shown := shownChanges(out.changes); shown != nil {
+	if shown := shownChanges(cfg, out.changes); shown != nil {
 		endData["changes"] = shown
 	}
 	add := e.scopedFor(ctx, cfg, st, call, out)
@@ -2142,6 +2160,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	}
 	e.emit(cfg, "tool.end", endData)
 	more, output := e.postToolUse(ctx, cfg, st, call, &out, took)
+	more = append(more, e.afterFiles(ctx, cfg, st, &call, &out)...)
 	if output != nil {
 		after := strings.TrimPrefix(payload, strings.TrimSuffix(own, "}"))
 		payload = strings.TrimSuffix(capToolPayload(replacedOutput(output), most), "}") + after

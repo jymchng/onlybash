@@ -406,6 +406,10 @@ func (in *inbox) submit(ctx context.Context, m *core.Message, hosted string) {
 		return
 	}
 	e := in.srv.executor
+	if err := e.noMessages(ctx, sess.ID); err != nil {
+		fail("restricted", err)
+		return
+	}
 	if why := in.srv.cannotRun(); why != "" {
 		fail("no_provider", errors.New("this machine has no model provider that is ready: "+why))
 		return
@@ -418,6 +422,25 @@ func (in *inbox) submit(ctx context.Context, m *core.Message, hosted string) {
 		}
 	}
 	fromRef := "fabric:" + m.Source.MachineID + ":" + firstNonEmpty(m.Source.SessionID, m.Source.AgentID)
+	r := &recipient{Recipient: runtime.Recipient{Name: firstNonEmpty(sess.Title, sess.ID), SessionID: sess.ID, State: "idle"}, agentID: sess.AgentID}
+	if len(turns) > 0 {
+		r.last = turns[len(turns)-1]
+		r.agentID = r.last.AgentID
+	}
+	meta := replyMeta(m)
+	if sender, ok := core.ParsePermissionMode(payloadString(m.Payload, "mode")); ok && sender != "" { // an agent's: see sendFabric
+		if running != "" {
+			r.State = "busy"
+		}
+		limit, err := e.senderCeiling(ctx, sender, r)
+		if err != nil {
+			fail("mode", err)
+			return
+		}
+		if limit != "" {
+			meta[metaModeCeiling] = string(limit)
+		}
+	}
 	if running != "" {
 		if in.srv.shells == nil {
 			fail("busy", errors.New("the session is busy and messages cannot be queued"))
@@ -428,12 +451,7 @@ func (in *inbox) submit(ctx context.Context, m *core.Message, hosted string) {
 		in.reply(ctx, m, from, core.MsgTaskAccepted, map[string]any{"status": "queued", "session_id": sess.ID})
 		return
 	}
-	r := &recipient{Recipient: runtime.Recipient{Name: firstNonEmpty(sess.Title, sess.ID), SessionID: sess.ID}, agentID: sess.AgentID}
-	if len(turns) > 0 {
-		r.last = turns[len(turns)-1]
-		r.agentID = r.last.AgentID
-	}
-	id, err := e.startMessageTurnMeta(ctx, r, text, fromRef, replyMeta(m))
+	id, err := e.startMessageTurnMeta(ctx, r, text, fromRef, meta)
 	if err != nil {
 		fail("start_failed", err)
 		return

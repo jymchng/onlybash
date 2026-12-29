@@ -1,5 +1,18 @@
 # OnlyBash documentation
 
+New here? [Install it and start](../README.md#install), then:
+
+| You ask | Answer |
+| --- | --- |
+| How do I sign in, or use a local model? | [Sign in](config-guide.md#chatgpt-sign-in), [Ollama and LM Studio](guides/questions-answered.md#how-do-i-use-my-local-models-ollama-lm-studio) |
+| The first start fails. What now? | [What to do](guides/questions-answered.md#the-first-start-fails-what-do-i-do) |
+| Why does it ask whether I trust the repository? | [Trust](guides/questions-answered.md#repository-trust) |
+| How do I undo what it changed? | [Undo](guides/questions-answered.md#how-do-i-undo-the-files-a-turn-changed) |
+| What did it cost? | [Spending](guides/questions-answered.md#spending) |
+| Where is my conversation? | `onlybash --resume` lists those of this folder |
+
+## All documents
+
 | Document | Read it when |
 | --- | --- |
 | [Quick start](../README.md#quick-start) | You want to start a conversation or pipe input to a model. |
@@ -11,6 +24,7 @@
 | [account.md](account.md) | You want to sign in with Google or GitHub, or use OnlyBash in CI. |
 | [network.md](network.md) | You are behind a company proxy, or your company has its own certificates. |
 | [monitoring.md](monitoring.md) | You want usage and cost of a team in your own OpenTelemetry collector. |
+| [programs.md](programs.md) | You are writing a program, an editor plugin or a CI job that runs OnlyBash. |
 | [reference.md](reference.md) | You want the list of every command, slash command and tool. |
 | [workflows.md](workflows.md) | You want a script to start many agents and combine their answers. |
 | [tui.md](tui.md) | You want to resume a session, follow a goal or navigate the agents hub. |
@@ -30,6 +44,7 @@
 | [api.md](api.md) | You are calling or changing the HTTP Agent API. |
 | [protocol.md](protocol.md) | You are touching the AMP envelope, routing or delivery semantics. |
 | [control-socket.md](control-socket.md) | You want another program to write to a running session. |
+| [windows.md](windows.md) | You use OnlyBash on Windows. |
 | [OPERATIONS.md](OPERATIONS.md) | You are running OnlyBash and something is wrong. |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | You are packaging or scaling OnlyBash. |
 | [EXTENDING.md](EXTENDING.md) | You are adding a tool, provider, transport or executor. |

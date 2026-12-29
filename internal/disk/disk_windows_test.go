@@ -3,6 +3,7 @@ package disk
 import (
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -49,6 +50,40 @@ func TestFileInUse(t *testing.T) {
 	held(3 * time.Second)
 	start := time.Now()
 	if err := Replace(path, []byte("new"), 0o600); err == nil || time.Since(start) > 2500*time.Millisecond {
+		t.Errorf("%v after %s", err, time.Since(start))
+	}
+	time.Sleep(3*time.Second - time.Since(start) + 100*time.Millisecond)
+}
+
+// A file is read at the moment another program replaces it.
+func TestReadWhileShut(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte("rules"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	name, err := syscall.UTF16PtrFromString(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shut := func(after time.Duration) {
+		var h syscall.Handle
+		err := Patiently(func() (err error) { // a virus scanner may look at the file
+			h, err = syscall.CreateFile(name, syscall.GENERIC_WRITE, 0, nil, syscall.OPEN_EXISTING, 0, 0)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.AfterFunc(after, func() { _ = syscall.CloseHandle(h) })
+	}
+	shut(300 * time.Millisecond)
+	if b, err := ReadRegular(path, 100); err != nil || string(b) != "rules" {
+		t.Errorf("%q %v", b, err)
+	}
+	// One that stays shut is an error, soon.
+	shut(3 * time.Second)
+	start := time.Now()
+	if _, err := ReadRegular(path, 100); err == nil || time.Since(start) > 2500*time.Millisecond {
 		t.Errorf("%v after %s", err, time.Since(start))
 	}
 	time.Sleep(3*time.Second - time.Since(start) + 100*time.Millisecond)

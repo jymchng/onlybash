@@ -4,26 +4,28 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // themeTokens are the colours a theme's file can set, with Claude Code's names
 // and in the order of its documentation. The last of them are moreTokens.
 var themeTokens = []struct{ name, what string }{
-	{"claude", "the accent: spinner, your prompts' mark"},
-	{"inverseText", "text on the accent"},
-	{"inactive", "hints, times and other quiet text"},
-	{"suggestion", "what is marked in lists, paths and code"},
-	{"permission", "goals and questions"},
-	{"success", "what went well, added lines"},
-	{"error", "errors, removed lines"},
-	{"warning", "warnings, auto mode"},
-	{"userMessageBackground", "behind your messages"},
-	{"promptBorder", "the lines around the prompt"},
-	{"planMode", "plan mode in the footer"},
-	{"autoAccept", "accept edits in the footer"},
-	{"bashBorder", "the lines around a ! command"},
-	{"diffAdded", "behind added lines"},
-	{"diffRemoved", "behind removed lines"},
+	{"claude", i18n.Mark("the accent: spinner, your prompts' mark")},
+	{"inverseText", i18n.Mark("text on the accent")},
+	{"inactive", i18n.Mark("hints, times and other quiet text")},
+	{"suggestion", i18n.Mark("what is marked in lists, paths and code")},
+	{"permission", i18n.Mark("goals and questions")},
+	{"success", i18n.Mark("what went well, added lines")},
+	{"error", i18n.Mark("errors, removed lines")},
+	{"warning", i18n.Mark("warnings, auto mode")},
+	{"userMessageBackground", i18n.Mark("behind your messages")},
+	{"promptBorder", i18n.Mark("the lines around the prompt")},
+	{"planMode", i18n.Mark("plan mode in the footer")},
+	{"autoAccept", i18n.Mark("accept edits in the footer")},
+	{"bashBorder", i18n.Mark("the lines around a ! command")},
+	{"diffAdded", i18n.Mark("behind added lines")},
+	{"diffRemoved", i18n.Mark("behind removed lines")},
 }
 
 // moreTokens have no colour of their own in the built-in themes.

@@ -13,7 +13,9 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 const (
@@ -27,25 +29,25 @@ func (m *model) debugCommand(args string) tea.Cmd {
 	problem := strings.TrimSpace(args)
 	command := strings.TrimSpace("/debug " + problem)
 	if m.running {
-		m.sessionReply(command, "Wait for the turn to finish.", true)
+		m.sessionReply(command, i18n.T("Wait for the turn to finish."), true)
 		return nil
 	}
 	if m.opts.Client == nil {
-		m.sessionReply(command, "No server to ask.", true)
+		m.sessionReply(command, i18n.T("No server to ask."), true)
 		return nil
 	}
 	started := false
 	if m.opts.DebugLog == "" && m.opts.OpenDebug != nil {
 		path, err := m.opts.OpenDebug()
 		if err != nil {
-			m.sessionReply(command, "The debug log cannot be written. "+m.errText(err, command), true)
+			m.sessionReply(command, i18n.T("The debug log cannot be written. ")+m.errText(err, command), true)
 			return nil
 		}
 		m.opts.DebugLog, started = path, true
 	}
-	text := "Debug log: " + m.opts.DebugLog
+	text := i18n.T("Debug log: ") + m.opts.DebugLog
 	if started {
-		text = "Debug logging is on from here: " + m.opts.DebugLog + ". When the problem comes again, /debug shows more."
+		text = i18n.F("Debug logging is on from here: %s. When the problem comes again, /debug shows more.", m.opts.DebugLog)
 	}
 	m.sessionReply(command, text, false)
 	m.startTurn()
@@ -153,22 +155,20 @@ func namesOne(line string, ids []string) bool {
 	return false
 }
 
-// logSecrets find what does not leave a log: headers, values with a secret's
-// name, and what looks like a key wherever it stands.
+// logSecrets find what does not leave a log besides keys (termtext.HideKeys):
+// headers, and values with a secret's name.
 var logSecrets = []struct {
 	re   *lazyregexp.Regexp
 	with string
 }{
-	{lazyregexp.New(`-----BEGIN [A-Z ]*PRIVATE KEY-----.*`), `(hidden)`},
 	{lazyregexp.New(`(?i)(\\?"[a-z_-]*headers\\?"\s*:\s*)\{[^}]*\}?`), `${1}(hidden)`},
 	{lazyregexp.New(`(?i)\b((?:proxy-)?authorization|(?:set-)?cookie)(\\?["']?\s*[:=]\s*).*`), `${1}${2}(hidden)`},
 	{lazyregexp.New(`(?i)\b(bearer|basic)\s+[a-z0-9._~+/=-]{8,}`), `${1} (hidden)`},
 	{lazyregexp.New(`(?i)([a-z0-9_.-]*(?:api[_-]?key|token|secret|passw(?:or)?d|passphrase|credentials?|private[_-]?key))(\\?["']?\s*[:=]\s*)(\\?"[^"]*"?|'[^']*'?|[^\s,;&}\])]+)`), `${1}${2}(hidden)`},
-	{lazyregexp.New(`\b(?:sk|pk|rk|ghp|gho|ghu|ghs|ghr|github_pat|glpat|xox[abeoprs]|AIza|AKIA|ASIA|eyJ)[-_A-Za-z0-9.]{12,}`), `(hidden)`},
-	{lazyregexp.New(`://[^/\s@"]+@`), `://(hidden)@`},
 }
 
 func redactLog(line string) string {
+	line = termtext.HideKeys(line)
 	for _, s := range logSecrets {
 		line = s.re.ReplaceAllString(line, s.with)
 	}

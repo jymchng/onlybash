@@ -158,6 +158,60 @@ func (p *purger) wantLeft(want map[string]bool) {
 	}
 }
 
+// Card #504: every project at once, also what no folder is known of any more.
+func TestPurgeEveryProject(t *testing.T) {
+	p := newPurger(t)
+	p.session("ses_nowhere", day, nil)
+	p.must(os.MkdirAll(filepath.Join(p.home, "tasks", "ses_nowhere"), 0o700))
+	home, project := files(t, p.home), files(t, p.base)
+	ctx := context.Background()
+	plan, err := p.Purge(ctx, core.EveryProject, nil)
+	p.must(err)
+	kinds, dirs := map[string]int{}, map[string]bool{}
+	for _, x := range plan.Items {
+		kinds[x.Kind]++
+		dirs[x.Dir] = true
+		if x.Problem != "" {
+			t.Errorf("%+v", x)
+		}
+	}
+	if fmt.Sprint(kinds) != "map[conversation:7 hooks:1 memory:4 prompts:1 trust:1]" || plan.Path != core.EveryProject {
+		t.Fatalf("%v %+v", kinds, plan)
+	}
+	if !dirs[p.project] || !dirs[filepath.Join(p.base, "my_app")] {
+		t.Errorf("folders %v", dirs)
+	}
+	same(t, "listing", home, files(t, p.home))
+	done, err := p.Purge(ctx, core.EveryProject, itemIDs(plan.Items))
+	p.must(err)
+	for _, x := range done.Items {
+		if x.Problem != "" {
+			t.Errorf("%+v", x)
+		}
+	}
+	p.wantLeft(map[string]bool{"ses_a": false, "ses_b": false, "ses_sub": false, "ses_kid": false, "ses_like": false, "ses_like2": false, "ses_nowhere": false})
+	same(t, "the projects", project, files(t, p.base))
+	if left, _ := os.ReadDir(filepath.Join(p.home, "projects")); len(left) != 0 {
+		t.Errorf("notes are left: %v", left)
+	}
+	if b, err := os.ReadFile(config.HistoryPath()); err != nil || strings.Contains(string(b), "typed") {
+		t.Errorf("%v\n%s", err, b)
+	}
+}
+
+func TestPurgeEveryProjectWaitsForWhatRuns(t *testing.T) {
+	p := newPurger(t)
+	p.task("ses_a", core.TaskRunning)
+	plan, err := p.Purge(context.Background(), core.EveryProject, nil)
+	p.must(err)
+	if len(plan.Running) == 0 {
+		t.Fatalf("%+v", plan)
+	}
+	if _, err := p.Purge(context.Background(), core.EveryProject, itemIDs(plan.Items)); !refusedPurge(err) || !p.has("ses_like") {
+		t.Errorf("%v", err)
+	}
+}
+
 func TestPurgeListsAndDeletesOneProject(t *testing.T) {
 	p := newPurger(t)
 	home, project := files(t, p.home), files(t, p.base)
@@ -537,5 +591,25 @@ func TestPurgeRoute(t *testing.T) {
 	done, err := c.Purge(ctx, p.project, []string{"ses_a"})
 	if err != nil || len(done.Items) != 1 || p.has("ses_a") || !p.has("ses_b") {
 		t.Fatalf("%v %+v", err, done)
+	}
+}
+
+// The logs of --debug hold what was said: those that tell of a deleted
+// conversation go with it.
+func TestPurgeDebugLogs(t *testing.T) {
+	p := newPurger(t)
+	dir := filepath.Join(p.home, "debug")
+	p.must(os.MkdirAll(dir, 0o700))
+	for name, text := range map[string]string{
+		"1.log": strings.Repeat("x", 70<<10) + "\n" + `{"session_id":"ses_a","text":"said"}`,
+		"2.log": "GET /v1/sessions/ses_kid → 200\n",
+		"3.log": `{"session_id":"ses_like"} ses_abc`,
+	} {
+		p.must(os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600))
+	}
+	p.all()
+	left, _ := os.ReadDir(dir)
+	if len(left) != 1 || left[0].Name() != "3.log" {
+		t.Errorf("left: %v", left)
 	}
 }

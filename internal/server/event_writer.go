@@ -200,6 +200,13 @@ func (w *eventWriter) FlushTask(taskID string) error {
 	return <-ch
 }
 
+// pending reports whether events of the task wait to be stored.
+func (w *eventWriter) pending(taskID string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.settled[taskID] < w.queued[taskID]
+}
+
 // Close drains every queued event and stops the writer. It is idempotent.
 func (w *eventWriter) Close() error {
 	w.mu.Lock()

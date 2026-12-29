@@ -282,6 +282,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetTaskExecutor(exec.Run)
 	apiSrv.SetTaskCanceller(exec.Cancel)
 	apiSrv.Interrupted = exec.Interrupted
+	apiSrv.EventsPending = func(id string) bool { return exec.active(id) || exec.events.pending(id) }
 	apiSrv.StopUnstored = exec.stopUnstored
 	s.closers = append(s.closers, func() error { exec.stopsEnd(); return nil })
 	apiSrv.SetModelSwitchHooks(exec)
@@ -304,6 +305,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetModelCatalog(s.providers.Catalog)
 	apiSrv.SetDefaultModel(s.providers.defaultModel)
 	apiSrv.SetPersonCheck(notAPerson)
+	apiSrv.SetEffectiveMode(s.executor.ownMode)
 	reg := opts.Remote
 	if reg == nil {
 		reg = remote.FromSettings()
@@ -411,6 +413,9 @@ func (s *Server) IdleFor() time.Duration {
 		return 0
 	}
 	if s.turns.pending() > 0 || (s.shells != nil && (s.shells.Watched() > 0 || len(s.shells.RunningScripts()) > 0)) {
+		return 0
+	}
+	if s.workflows != nil && s.workflows.Waiting() > 0 {
 		return 0
 	}
 	if s.HasSchedules() {

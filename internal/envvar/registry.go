@@ -45,6 +45,8 @@ const (
 	DisableMouseClicks = "ONLYBASH_DISABLE_MOUSE_CLICKS"
 	// HorizontalScroll set to 0 wraps the cells of wide tables.
 	HorizontalScroll = "ONLYBASH_HORIZONTAL_SCROLL"
+	// ScrollSpeed is how many lines a notch of the wheel moves (/scroll-speed).
+	ScrollSpeed = "ONLYBASH_SCROLL_SPEED"
 )
 
 // DisableCron turns /loop and reminders off.
@@ -79,6 +81,27 @@ func WithoutTelemetry(environ []string) []string {
 // TitleModel is the model that makes titles of conversations, or "none". A
 // project's settings cannot set it.
 const TitleModel = "ONLYBASH_TITLE_MODEL"
+
+// MCPAllowlistEnv starts stdio MCP servers without the person's environment.
+const MCPAllowlistEnv = "ONLYBASH_MCP_ALLOWLIST_ENV"
+
+// plainNames are the variables that every program needs, and none holds a key.
+var plainNames = []string{"PATH", "HOME", "USER", "LOGNAME", "SHELL", "TERM", "LANG", "LANGUAGE", "TZ", "TMPDIR", "TMP", "TEMP",
+	"SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "USERNAME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA",
+	"PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "PROCESSOR_ARCHITECTURE"}
+
+// ForMCP is the part of environ that a stdio MCP server gets: all but the
+// telemetry's, as with Claude Code, or little with MCPAllowlistEnv.
+func ForMCP(environ []string) []string {
+	if !Truthy(MCPAllowlistEnv) {
+		return WithoutTelemetry(environ)
+	}
+	return slices.DeleteFunc(environ, func(kv string) bool {
+		name, _, _ := strings.Cut(kv, "=")
+		name = strings.ToUpper(name)
+		return !slices.Contains(plainNames, name) && !strings.HasPrefix(name, "LC_")
+	})
+}
 
 // DisableShip turns /ship and /steward off.
 const DisableShip = "ONLYBASH_DISABLE_SHIP"
@@ -125,6 +148,9 @@ const SyntaxHighlight = "ONLYBASH_SYNTAX_HIGHLIGHT"
 
 // SafeMode starts without the person's own additions, as --safe-mode.
 const SafeMode = "ONLYBASH_SAFE_MODE"
+
+// Restricted is --restricted for who cannot pass the flag. It only switches it on.
+const Restricted = "ONLYBASH_RESTRICTED"
 
 // ForwardSubagents is --forward-subagent-text for who cannot pass the flag.
 const ForwardSubagents = "ONLYBASH_FORWARD_SUBAGENT_TEXT"
@@ -179,6 +205,7 @@ var Vars = []Var{
 	{"ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "anthropic provider: the model that \"opus\" means in an agent or skill file"},
 	{"ANTHROPIC_DEFAULT_FABLE_MODEL", "ANTHROPIC_DEFAULT_FABLE_MODEL", "anthropic provider: the model that \"fable\" means in an agent or skill file"},
 	{ForwardSubagents, "CLAUDE_CODE_FORWARD_SUBAGENT_TEXT", "`1` prints the messages of subagents with `-p --output-format stream-json`, as `--forward-subagent-text`"},
+	{Restricted, "CLAUDE_CODE_RESTRICTED", "`1` starts a restricted conversation, as `--restricted`; no value switches the flag off"},
 	{SafeMode, "CLAUDE_CODE_SAFE_MODE", "`1` starts in safe mode, as `--safe-mode` (not with `--bg`)"},
 	{EffortLevel, "CLAUDE_CODE_EFFORT_LEVEL", "reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings"},
 	{MaxThinkingTokens, "MAX_THINKING_TOKENS", "`0`: the model answers without thinking, where it can ([Reasoning effort](configuration.md#reasoning-effort)); a positive number turns thinking on, whatever `alwaysThinkingEnabled` says. The number itself does nothing: the effort level says how much"},
@@ -193,6 +220,7 @@ var Vars = []Var{
 	{TitleModel, "", "full id of the model of the conversation's provider that makes [titles](tui.md#titles) of conversations; `none` sends no request and takes the first words of the prompt (default: the newest Claude Haiku that the provider lists, for conversations with a Claude model only; not from a project's settings)"},
 	{DisableMouse, "CLAUDE_CODE_DISABLE_MOUSE", "`1` leaves the mouse to the terminal, with its own selection; `PgUp` and `PgDn` scroll"},
 	{DisableMouseClicks, "CLAUDE_CODE_DISABLE_MOUSE_CLICKS", "`1` takes only the mouse wheel: no clicks and no selecting"},
+	{ScrollSpeed, "CLAUDE_CODE_SCROLL_SPEED", "how many lines a notch of the mouse wheel moves (default 3): any number above 0 up to 20, such as `0.5` where the terminal sends many notches; `/scroll-speed` sets it"},
 	{HorizontalScroll, "", "`0` makes [wide tables](tui.md#wide-tables) fit the window; else they go sideways with the mouse. Claude Code's changelog names `CLAUDE_CODE_HORIZONTAL_SCROLL`"},
 	{DisableShip, "CLAUDE_CODE_DISABLE_SHIP", "set to 1 to turn off /ship and /steward; a watch that runs ends"},
 	{DisableCron, "CLAUDE_CODE_DISABLE_CRON", "set to 1 to turn off /loop and the tool reminder; reminders that are set do not come"},
@@ -216,6 +244,7 @@ var Vars = []Var{
 	{"ONLYBASH_ENABLE_GATEWAY_MODEL_DISCOVERY", "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY", "turn on discoverModels for the active provider: /model lists <baseUrl>/models"},
 	{"ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS", "CLAUDE_CODE_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS", "timeout of a <baseUrl>/models request in ms (default 4000)"},
 	{"ONLYBASH_API_KEY_HELPER_TTL_MS", "CLAUDE_CODE_API_KEY_HELPER_TTL_MS", "how long an apiKeyHelper result is reused, in ms (default 300000)"},
+	{"ONLYBASH_CUSTOM_HEADERS_HELPER_TTL_MS", "CLAUDE_CODE_CUSTOM_HEADERS_HELPER_TTL_MS", "how long the headers of customHeadersHelper are used, in ms (default 300000)"},
 	{"HTTP_PROXY", "HTTP_PROXY", "proxy for requests to http:// addresses, and to https:// ones when HTTPS_PROXY is not set (docs/network.md)"},
 	{"HTTPS_PROXY", "HTTPS_PROXY", "proxy for requests to https:// addresses: http://HOST:PORT or http://USER:PASSWORD@HOST:PORT; lower case works too"},
 	{"NO_PROXY", "NO_PROXY", "hosts that are reached without the proxy, separated by commas or spaces; * for all"},
@@ -251,7 +280,9 @@ var Vars = []Var{
 	{"ONLYBASH_DISABLE_BACKGROUND_TASKS", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "bash never runs in the background, nor does an MCP call; a command is stopped at its timeout"},
 	{"ONLYBASH_BASH_EDIT_DIFF", "CLAUDE_CODE_BASH_EDIT_DIFF", "show which files a command changed, in every permission mode (1) or in none (0); goes before `bashEditDiffEnabled`"},
 	{"ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS", "CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS", "a command of the main conversation goes on in the background after this time, in ms, if that is before its timeout (at least 2000; default: at its timeout)"},
+	{MCPAllowlistEnv, "CLAUDE_CODE_MCP_ALLOWLIST_ENV", "`1`: MCP servers on this computer get only `PATH`, `HOME`, the language and the like, and their own `env`, and not the whole environment"},
 	{"ONLYBASH_MCP_AUTO_BACKGROUND_MS", "CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS", "a call to an MCP server goes on in the background after this time, in ms (default 120000; 0: never)"},
+	{"ONLYBASH_PERMISSION_PROMPT_TIMEOUT_MS", "", "-p --permission-prompts host: how long a permission question waits for the answer of the program that runs OnlyBash, in ms, before it is refused (default 600000; 0: no limit)"},
 	{"ONLYBASH_PRINT_BG_WAIT_CEILING_MS", "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS", "-p: how long the run waits for subagents and workflows after its latest answer, in ms, before it stops them (default 600000; 0: no limit)"},
 	{"ONLYBASH_DISABLE_WEB_FETCH", "CLAUDE_CODE_DISABLE_WEB_FETCH", "no web_fetch tool"},
 	{"ONLYBASH_DISABLE_WORKFLOWS", "CLAUDE_CODE_DISABLE_WORKFLOWS", "no workflow scripts (settings disableWorkflows)"},
@@ -470,7 +501,6 @@ var notApplicable = map[string]string{
 	"CLAUDE_AUTO_BACKGROUND_TASKS":               "commands move to the background with ctrl+b or run_in_background",
 	"CLAUDE_CODE_BG_TASKS":                       "background shells are reported in the footer",
 	"CLAUDE_CODE_ATTRIBUTION":                    "OnlyBash adds no attribution headers",
-	"CLAUDE_CODE_CUSTOM_HEADERS_HELPER":          "headers are static (providers.NAME.headers)",
 	"CLAUDE_CODE_PROXY_RESOLVES_HOSTS":           "Go's proxy support resolves through the proxy already",
 	"CLAUDE_CODE_PROPAGATE_TRACEPARENT":          "no tracing",
 	"CLAUDE_CODE_PROVIDER_MANAGED":               "use managed-settings.json",
@@ -484,7 +514,6 @@ var notApplicable = map[string]string{
 	"CLAUDE_CODE_WARN_":                          "no resource warnings",
 	"CLAUDE_CODE_YOU_SHOULD_KNOW":                "Claude Code mods",
 	"CLAUDE_CODE_SIMPLE":                         "OnlyBash has one system prompt",
-	"CLAUDE_CODE_RESTRICTED":                     "no restricted mode (use permissions)",
 	"CLAUDE_CODE_SCRIPT_CAPS":                    "no script caps",
 	"CLAUDE_CODE_SEND_FEEDBACK":                  "no feedback drafts",
 	"CLAUDE_CODE_STRICT_INLINE":                  "dangerous removals always ask (docs/configuration.md)",
@@ -499,7 +528,6 @@ var notApplicable = map[string]string{
 	"CLAUDE_CODE_NO_FLICKER":                     "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_PACKAGE_MANAGER":                "update with onlybash update",
 	"CLAUDE_CODE_PERFORCE":                       "no Perforce mode",
-	"CLAUDE_CODE_SCROLL_SPEED":                   "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_TMUX_TRUECOLOR":                 "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_USER_DIALOG":                    "dialogs wait for the user",
 	"CLAUDE_CODE_ALT_SCREEN":                     "terminal behaviour of Claude Code's own UI",

@@ -20,7 +20,8 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   Linux kernel (namespaces, Landlock, seccomp; PRD-060): writes only to the
   workspace, added folders and `/tmp`, connections only to hosts you allow, and no access
   to OnlyBash's keys or to `~/.ssh`, `~/.aws` and other usual places of logins. If the sandbox cannot be enforced the run fails and no
-  command starts, except on a computer that has no sandbox (macOS, Windows, some Linux systems) with
+  command starts, except on a computer that has no sandbox (macOS, Windows, [some Linux
+  systems](docs/configuration.md#where-the-sandbox-works)) with
   `failIfUnavailable: false`, which `"enabled": true` implies: there commands run open, and the
   conversation says so.
   `failIfUnavailable: true` refuses them there too. It is off by default. See "Command sandbox" in
@@ -100,6 +101,32 @@ it was stored with; another entry of the same name does not get it. It is sent o
 https or to this machine only, and no redirect is followed. A sign-in is used only for
 the server it was made with.
 
+### Where your keys are kept and sent
+
+Checked in CI with a marked value in each place, and a search through all that OnlyBash
+writes, sends and shows (`TestSecretsStayWhereTheyBelong`):
+
+| Secret | Kept in | Sent to |
+| --- | --- | --- |
+| Provider key: in the settings, a variable, `apiKeyHelper`, `onlybash auth login` | where you put it; the last one in `~/.onlybash/auth.json`; what a helper prints, only in memory | that provider |
+| MCP server: headers, `env`, a key in its address | your settings | that server |
+| MCP sign-in (OAuth) | `~/.onlybash/mcp-auth.json` | that server; the refresh token to its sign-in server |
+| Plugin option marked `sensitive` | `~/.onlybash/plugins/options.json` | the plugin's own servers and hooks |
+| Your OnlyBash account | `~/.onlybash/auth.json` | `onlybash.uvwx.ai`, to renew it |
+| Token of a remote host; headers of the telemetry collector | where you put it | that host; the collector |
+| What `--mcp-config` and `--settings` say | the list of turns, `~/.onlybash/daemon/state.json` or your PostgreSQL, until the conversation is deleted | that server; for `env`, the hooks, MCP servers and commands of the conversation |
+| Variables of the terminal | nowhere | every MCP server, unless `ONLYBASH_MCP_ALLOWLIST_ENV=1`; [commands without those that look like a secret](docs/configuration.md#what-commands-see-of-your-environment) |
+
+Error messages, `config get`, `mcp list` and `mcp get`, `doctor`, the logs, crash logs and the API
+do not have them. The files are readable by you alone. Three things to know:
+
+* **What you type, and what a command prints, is the conversation.** It goes to the model
+  provider and to your hooks, and stays in `~/.onlybash` until you
+  [take it out](docs/configuration.md#a-secret-got-into-a-conversation).
+* [File snapshots](docs/configuration.md#file-snapshots) hold copies of the project's
+  files that git does not ignore, a `.env` too.
+* An MCP server, a hook or a plugin can print or pass on what it was given.
+
 ### What holds in every run
 
 With `--bare`, with any `--setting-sources`, in subagents and in schedules, the
@@ -168,13 +195,16 @@ file; this is about a daemon that is already running.
   protected. A command can change the config of a submodule, or make a new
   repository and add it to the index; a plain `git status` of the outer
   repository then runs what that config says.
+* In the sandbox, a protected file in a folder where commands write loses its cover for the rest of
+  that command when a program outside replaces it meanwhile. The conversation says so. Protect the
+  folder where that matters (`protectGit: "all"`, `denyWrite` with a folder).
 * In the sandbox, files are readable
   unless listed in `denyRead` or among the [logins hidden by
   default](docs/configuration.md#hidden-logins). Those of npm, the GitHub CLI, git over
   HTTPS, Docker and Kubernetes are not among them. A secret in a file directly in the home
   folder is covered only as the file it was when the command started
-  ([close the folder, not the file](docs/configuration.md#hidden-logins)). The daemon, MCP servers, and commands you type
-  yourself are not confined.
+  ([close the folder, not the file](docs/configuration.md#hidden-logins)). The daemon, MCP servers, hooks and commands you type
+  yourself are not confined ([the whole list](docs/configuration.md#what-is-confined)).
 * The check for dangerous removals reads the command's text and can miss one: a
   script file, `find -delete`, another program that deletes, a variable set
   elsewhere. It catches mistakes, not an attacker. In bypass mode it is the only

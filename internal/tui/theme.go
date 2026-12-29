@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"strings"
 	"sync/atomic"
 
@@ -9,6 +8,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // palette is a theme's colours for the styles buildThemedStyles builds.
@@ -27,14 +27,14 @@ type themeEntry struct {
 // Daltonized themes swap red and green for orange and blue; ANSI themes
 // use the terminal's own 16 colours. The contrast themes are OnlyBash's own.
 var themes = []themeEntry{
-	{"dark", "Dark mode", palette{"75", "205", "245", "37", "42", "214", "203", "236", "16"}},
-	{"light", "Light mode", palette{"25", "126", "242", "23", "28", "130", "160", "254", "231"}},
-	{"dark-daltonized", "Dark mode (colorblind-friendly)", palette{"75", "205", "245", "37", "39", "220", "208", "236", "16"}},
-	{"light-daltonized", "Light mode (colorblind-friendly)", palette{"25", "126", "242", "23", "25", "58", "130", "254", "231"}},
-	{"dark-contrast", "Dark mode (high contrast)", palette{"117", "219", "252", "123", "120", "226", "210", "236", "16"}},
-	{"light-contrast", "Light mode (high contrast)", palette{"18", "90", "238", "23", "22", "58", "124", "255", "231"}},
-	{"dark-ansi", "Dark mode (ANSI colors only)", palette{"12", "13", "8", "6", "2", "3", "1", "0", "0"}},
-	{"light-ansi", "Light mode (ANSI colors only)", palette{"4", "5", "8", "6", "2", "3", "1", "7", "0"}},
+	{"dark", i18n.Mark("Dark mode"), palette{"75", "205", "245", "37", "42", "214", "203", "236", "16"}},
+	{"light", i18n.Mark("Light mode"), palette{"25", "126", "242", "23", "28", "130", "160", "254", "231"}},
+	{"dark-daltonized", i18n.Mark("Dark mode (colorblind-friendly)"), palette{"75", "205", "245", "37", "39", "220", "208", "236", "16"}},
+	{"light-daltonized", i18n.Mark("Light mode (colorblind-friendly)"), palette{"25", "126", "242", "23", "25", "58", "130", "254", "231"}},
+	{"dark-contrast", i18n.Mark("Dark mode (high contrast)"), palette{"117", "219", "252", "123", "120", "226", "210", "236", "16"}},
+	{"light-contrast", i18n.Mark("Light mode (high contrast)"), palette{"18", "90", "238", "23", "22", "58", "124", "255", "231"}},
+	{"dark-ansi", i18n.Mark("Dark mode (ANSI colors only)"), palette{"12", "13", "8", "6", "2", "3", "1", "0", "0"}},
+	{"light-ansi", i18n.Mark("Light mode (ANSI colors only)"), palette{"4", "5", "8", "6", "2", "3", "1", "7", "0"}},
 }
 
 // themeChoice is a theme as it was chosen: by its name, "auto", or
@@ -149,16 +149,16 @@ func (m *model) themeCommand(args string) tea.Cmd {
 			return nil
 		}
 		list, row := "\n  "+strings.Join(p.rows, "\n  "), "\n  "+p.rows[p.sel]
-		m.sessionReply(command, "Themes (choose one with /theme <name>):"+strings.Replace(list, row, "\n✔ "+row[3:], 1), false)
+		m.sessionReply(command, i18n.T("Themes (choose one with /theme <name>):")+strings.Replace(list, row, "\n✔ "+row[3:], 1), false)
 		return nil
 	}
 	if !m.showTheme(name) {
-		m.sessionReply(command, fmt.Sprintf("Unknown theme %q. /theme lists them.", name), true)
+		m.sessionReply(command, i18n.F("Unknown theme %q. /theme lists them.", name), true)
 		return nil
 	}
-	text := "Theme set to " + name + "."
+	text := i18n.F("Theme set to %s.", name)
 	if err := saveTheme(name); err != nil {
-		text += " Not saved. " + m.errText(err, command)
+		text += i18n.T(" Not saved. ") + m.errText(err, command)
 	}
 	m.sessionReply(command, text, false)
 	return tea.Batch(m.askBackground(), m.followTheme())
