@@ -99,3 +99,24 @@ func TestParseAddress(t *testing.T) {
 		}
 	}
 }
+
+// A socket path has a limit: with a long temporary folder the sockets are
+// elsewhere, on Windows, too, where they were not made at all.
+func TestSocketDir(t *testing.T) {
+	long := filepath.Join("C:", strings.Repeat("d", 70), "Temp")
+	for _, c := range []struct {
+		temp, short string
+		uid         int
+		want        string
+	}{
+		{"/tmp", "/tmp", 1000, filepath.Join("/tmp", "onlybash-socks-1000")},
+		{long, "/tmp", 1000, filepath.Join("/tmp", "onlybash-socks-1000")},
+		{"Temp", "home", -1, filepath.Join("Temp", "onlybash-socks--1")},
+		{long, "home", -1, filepath.Join("home", ".obs")},
+		{long, long + "/longer/than/that/one/is/already", -1, filepath.Join(long, "onlybash-socks--1")},
+	} {
+		if got := socketDir(c.temp, c.short, c.uid); got != c.want {
+			t.Errorf("%s: %s, want %s", c.temp, got, c.want)
+		}
+	}
+}

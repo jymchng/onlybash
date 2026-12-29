@@ -220,7 +220,7 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 		return a.sendCloud(ctx, modelName, payload, st)
 	}
 	client := streamClientOr(a.cfg.HTTPClient)
-	resp, gaveUp, err := doWithRetry(ctx, client, func() (*http.Request, error) {
+	resp, gaveUp, err := doWithRetry(ctx, modelName, client, func() (*http.Request, error) {
 		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
 		if err != nil {
 			return nil, errs.Errorf("anthropic: build request: %w", err)

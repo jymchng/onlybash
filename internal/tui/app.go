@@ -331,7 +331,7 @@ type model struct {
 	pluginsSeen    *seenPlugins       // for /reload-plugins; nil: not read
 	skillList      []skills.Skill     // this project's skills (extensions.go)
 	skillsAt       string             // the skill that /skills opens on (skill_doctor.go)
-	toldReplaced   map[string]bool    // builtins whose replacement by the project was said (runSkill)
+	toldOnce       map[string]bool    // builtins that the project replaces (runSkill), warnings of agents (agentWarnings)
 	skillCmds      []slashCommand     // their slash-menu rows
 	mcpStatus      []mcp.Status       // MCP servers, as last fetched
 	shellCancel    context.CancelFunc // stops it
@@ -401,6 +401,7 @@ type model struct {
 	serverWakes       bool // the server starts those turns itself (PRD-065)
 	agentWake         bool // a background agent finished: tell the main agent
 	polling           bool // an agentPollMsg tick is scheduled
+	loadLate          bool // see loadAgain
 	loading           bool // a tree fetch is in flight
 	hubLoading        bool // a hub fetch is in flight (one at a time)
 	expandTools       bool
@@ -958,7 +959,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				return m, cmd
 			}
 		}
-		if p, ok := m.openPanel(); ok {
+		if p, ok := m.openPanel(); ok && !m.typedPastRewind(msg) {
 			if m.strayInPanel(msg) {
 				return m, nil
 			}
@@ -1639,6 +1640,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case notifyTickMsg:
 		// Reconciliation on the push path: refresh what is visible, slowly.
 		if !m.needsPolling() {
+			m.polling = false // the next turn starts it again
 			return m, nil
 		}
 		cmds := []tea.Cmd{notifyPollTick(), m.loadSubagents(), m.loadHub(true)}
@@ -1743,7 +1745,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.mergeSubagents(msg.entries)
 		}
 		m.openAgentQuestion()
-		return m, m.wakeForAgents()
+		return m, tea.Batch(m.wakeForAgents(), loadAgain(m))
 
 	case agentPollMsg:
 		if !m.needsPolling() {
@@ -2780,7 +2782,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 				m.agentRows = map[string]*agentRow{}
 			}
 			desc := toolPreviewN(name, ev.Data, 200)
-			m.agentRows[callID] = &agentRow{CallID: callID, Description: desc, Started: time.Now()}
+			m.agentRows[callID] = &agentRow{CallID: callID, Turn: m.taskID, Description: desc, Started: time.Now()}
 			m.history = append(m.history, agentRowMarker(callID))
 			break
 		}
@@ -2858,6 +2860,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case "subagent.started", "subagent.finished":
 		m.applyAgentRowEvent(ev)
 		m.applySubagentEvent(ev)
+		agentWarnings(m, ev)
 		cmds := []tea.Cmd{m.readEvent(), m.ensurePolling(), m.wakeForAgents()}
 		if n, _ := ev.Data["blocked"].(float64); n > 0 {
 			if m.agentBlocked = true; !m.running {
@@ -2895,6 +2898,10 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case "monitor.started":
 		m.monitorStarted(ev)
 		cmds = append(cmds, m.pollShells())
+	case "channel.started":
+		m.channelStarted(ev)
+	case "channel.message":
+		m.addNotice(noticeRow(&m.opts, core.Notice{Text: str(ev.Data["text"])}) + "\n")
 	case "hooks.withheld", "hook.finished", "skill.command":
 		m.hooksOf = ""
 		m.applyHookEvent(ev)

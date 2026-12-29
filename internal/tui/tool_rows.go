@@ -195,6 +195,7 @@ func RenderToolBlock(o *Options, summary string, detail, errs []string, more int
 // agentRow is the live state of one ● Agent(...) row.
 type agentRow struct {
 	CallID      string
+	Turn        string // the task that called it
 	Description string
 	ChildTaskID string
 	Background  bool

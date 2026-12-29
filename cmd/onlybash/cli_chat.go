@@ -81,6 +81,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	var systemPrompt, appendSystemPrompt, fallbackModel, jsonSchema, newSessionID, effort string
 	var maxTurns int
 	var allowedTools, disallowedTools toolRuleList
+	var channels channelList
 	var addDirs dirList
 	var pluginDirs pluginList
 	var pluginURLs urlList
@@ -138,6 +139,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		fs.Var(&toolsFlag, "tools", `built-in tools to offer: "" for none, "default" for all, or names (e.g. "Bash,Edit,Read")`)
 		fs.Var(&pluginDirs, "plugin-dir", "load a plugin from this folder or .zip archive, or those in a folder of plugins, for this conversation, without installing it (repeatable; for plugin development)")
 		fs.Var(&pluginURLs, "plugin-url", "fetch a plugin's .zip archive from an https address for this conversation; you are shown what is in it and asked first (repeatable; #sha256=DIGEST after it answers for you)")
+		fs.Var(&channels, "channels", "MCP servers that may send messages into this conversation: plugin:NAME@MARKETPLACE or server:NAME, several with spaces (repeatable; research preview in Claude Code)")
 		fs.Var(&addDirs, "add-dir", "another folder the file tools may use (repeatable)")
 		for _, n := range []string{"allowed-tools", "allowedTools"} {
 			fs.Var(&allowedTools, n, "permission rules allowed without asking, e.g. \"Bash(git *) Edit\"")
@@ -275,6 +277,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	if problem = given.check(printResult, outputFormat); problem != nil {
 		return fail(stderr, problem)
+	}
+	if len(channels) > 0 && (printResult || background || given.safe || given.restricted) {
+		return fail(stderr, errors.New("--channels needs a conversation in this terminal, without -p, --bg, --safe-mode and --restricted"))
 	}
 	agents, agentNotes, problem := agentsFlag(agentsArg, printResult)
 	if problem != nil {
@@ -1045,6 +1050,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	if command != "agents" {
 		from := tui.RuleSources{Dir: ws, Setting: settingSources, Bare: bare, Remote: elsewhere(cf, c), Deny: disallowedTools}
 		lines := tui.DeadRuleLines(tui.DeadRules(from))
+		if name := config.CacheOffBy(); name != "" && !from.Remote {
+			lines = append(lines, "Prompt caching is off ("+name+"), so every turn pays for the whole conversation anew. To turn it on, take the variable away and run onlybash restart")
+		}
 		if st, err := config.LoadSettings(); err == nil && !from.Remote && st.Sandbox.On() && st.Sandbox.FailIfUnavailable != nil && st.Executor != "docker" {
 			if err := trySandbox(ctx, st); err != nil && !st.Sandbox.MayBeMissing() {
 				return fail(stderr, err)
@@ -1224,6 +1232,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		FallbackModel:        fallbackModel,
 		AddDirs:              addDirs,
 		PluginDirs:           pluginDirs,
+		Channels:             strings.Join(channels, " "),
 		Tools:                toolsFlag.metadata(),
 		Effort:               effort,
 		Ultracode:            ultracode,

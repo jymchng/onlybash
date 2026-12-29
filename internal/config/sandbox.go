@@ -32,7 +32,13 @@ type SandboxSettings struct {
 	// FailIfUnavailable: true stops the start where there is no sandbox,
 	// false lets commands run without one. Unset, no command runs there.
 	FailIfUnavailable *bool `json:"failIfUnavailable,omitempty"`
-	implied           bool  // nobody wrote this false ("enabled" stands for it), or the mode "off"
+	// ExcludedCommands run outside the sandbox, with the usual permissions:
+	// patterns as in Bash(…). AllowManagedExcludedCommandsOnly, read in the
+	// managed settings alone, leaves only theirs.
+	ExcludedCommands                 []string `json:"excludedCommands,omitempty"`
+	AllowManagedExcludedCommandsOnly bool     `json:"allowManagedExcludedCommandsOnly,omitempty"`
+
+	implied bool // nobody wrote this false ("enabled" stands for it), or the mode "off"
 	// Filesystem adds paths, absolute or starting with ~/.
 	Filesystem SandboxFilesystem `json:"filesystem,omitzero"`
 	// Credentials is Claude Code's key of that name.
@@ -181,6 +187,11 @@ func (s *SandboxSettings) under(m *SandboxSettings) *SandboxSettings {
 		}
 	}
 	out.requiredBy(s, m)
+	out.ExcludedCommands = m.ExcludedCommands
+	// An administrator who lets nothing leave means these too.
+	if !m.AllowManagedExcludedCommandsOnly && (m.AllowUnsandboxed == nil || *m.AllowUnsandboxed) {
+		out.ExcludedCommands = appendNew(slices.Clone(s.ExcludedCommands), m.ExcludedCommands...)
+	}
 	stricter(&out.AllowUnsandboxed, m.AllowUnsandboxed)
 	stricter(&out.AutoAllow, m.AutoAllow)
 	if len(m.Filesystem.AllowWrite) > 0 {

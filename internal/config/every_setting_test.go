@@ -18,7 +18,7 @@ var settingSamples = map[string][]string{
 	"repeatCallNotice": {`[3]`}, "requiredMinimumVersion": {`"0.0.1"`}, "backgroundWakeLimit": {`1`, `1000`}, "defaultSessionBudgetUsd": {`1`, `1000`},
 	"skillOverrides": {`{"x":"off"}`, `{"x":"on"}`}, "sandbox": {`{"mode":"off"}`, `{"enabled":true}`}, "remoteHosts": {`{"x":{"url":"https://x.example"}}`},
 	"footerLinksRegexes": {`[{"pattern":"x","url":"https://x.example"}]`}, "statusLine": {`{"type":"command","command":"x"}`}, "fileSuggestion": {`{"type":"command","command":"x"}`},
-	"allowedMcpServers": {`[{"serverName":"x"}]`}, "deniedMcpServers": {`[{"serverName":"x"}]`}, "enabledPlugins": {`{"a@b":true}`},
+	"allowedChannelPlugins": {`[{"marketplace":"x","plugin":"y"}]`}, "allowedMcpServers": {`[{"serverName":"x"}]`}, "deniedMcpServers": {`[{"serverName":"x"}]`}, "enabledPlugins": {`{"a@b":true}`},
 	"extraKnownMarketplaces": {`{"b":{"source":{"source":"github","repo":"o/r"}}}`}, "strictKnownMarketplaces": {`[{"source":"github","repo":"o/r"}]`}, "blockedMarketplaces": {`[{"source":"github","repo":"o/r"}]`},
 	"hooks": {`{"Stop":[{"hooks":[{"type":"command","command":"x"}]}]}`}, "allowedHttpHookUrls": {`["x"]`}, "httpHookAllowedEnvVars": {`["x"]`}, "disableAllHooks": {`true`}, "allowManagedHooksOnly": {`true`}, "enableHooks": {`true`},
 	"vimInsertModeRemaps": {`{"jj":"<Esc>"}`}, "modelSettings": {`{"m":{"effortLevel":"high"}}`}, "autoMode": {`{"allow":["x"]}`}, "worktree": {`{"baseRef":"head"}`, `{"symlinkDirectories":["x"]}`},

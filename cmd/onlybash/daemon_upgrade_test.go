@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -104,5 +105,37 @@ func TestUpdateLeavesAWorkingDaemonAlone(t *testing.T) {
 		if s := out.String(); handovers.Load() != 1 || errs.Len() > 0 || !strings.Contains(s, "stays on v0.0.1 while "+want) || strings.Contains(s, "switches to v0.0.2 afterwards") != (n == 0) || strings.Contains(s, "the next start of onlybash after that switches it to v0.0.2") != (n > 0) {
 			t.Errorf("%d handovers, %q %q", handovers.Load(), s, errs.String())
 		}
+	}
+}
+
+// Card #508: a computer that is only used over SSH kept the daemon of the old
+// version for as long as another one was connected: `daemon ensure`, which an
+// SSH connection runs, did not ask it to make way.
+func TestEnsureAsksAnOldDaemonToMakeWay(t *testing.T) {
+	var handovers atomic.Int32
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/runtime/handover" {
+			handovers.Add(1)
+		}
+		fmt.Fprint(w, `{"version":"v0.0.1","running_tasks":1,"background_shells":0,"capabilities":["handover.open"]}`)
+	}))
+	defer ts.Close()
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	t.Setenv(sandbox.InCommand, "")
+	mgr := daemon.Manager{Home: home, Version: version}
+	if err := mgr.WriteLock(daemon.Lock{PID: os.Getpid(), Version: "v0.0.1", URL: ts.URL}); err != nil {
+		t.Fatal(err)
+	}
+	var out, errs bytes.Buffer
+	if code := runDaemonCmd([]string{"ensure", "--json"}, &out, &errs); code != exitOK {
+		t.Fatalf("code %d: %s", code, errs.String())
+	}
+	var lock struct{ URL, Version string }
+	if err := json.Unmarshal(out.Bytes(), &lock); err != nil || lock.URL != ts.URL || lock.Version != "v0.0.1" {
+		t.Errorf("the answer is read by a program: %q %v", out.String(), err)
+	}
+	if handovers.Load() != 1 || !strings.Contains(errs.String(), "will switch when idle") {
+		t.Errorf("%d handovers, %q", handovers.Load(), errs.String())
 	}
 }

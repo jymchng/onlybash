@@ -1,0 +1,25 @@
+── install
+ls: .local/bin: No such file or directory
+no onlybash there
+Added remote host gpu to /home/me/.onlybash/settings.json
+  check it: onlybash remote test gpu
+exit 0
+  ssh       ok     gpu
+  install   ok     onlybash v0.8.901
+  onlybash  ok     v0.8.901 (api 1)
+  daemon    ok     http://127.0.0.1:38339 (pid 89, v0.8.901)
+  key       ok     read over ssh, kept in memory
+  tunnel    ok     /home/me/.onlybash/ssh/gpu.sock → /home/dev/.onlybash/daemon/api.sock
+  handshake ok     ready · 0123456789ab
+✓ gpu: ready
+  version v0.8.901 · machine 0123456789ab · api 1 · sessions, spawn, events.stream, messages, notices, bundles, messages.back, messages.once, settings, agents, main_agent, session_wake, handover.open
+  token: ssh
+  provider: standin, ready
+remote test with the installation: 4.7 s
+onlybash v0.8.901 (commit none, built unknown)
+https://onlybash.uvwx.ai/install.sh
+https://github.com/jymchng/onlybash/releases/download/v0.8.901/onlybash_0.8.901_linux_amd64.tar.gz
+https://github.com/jymchng/onlybash/releases/download/v0.8.901/checksums.txt
+.
+..
+onlybash

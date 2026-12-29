@@ -35,6 +35,7 @@ func (r *Shells) QueueMessage(sessionID string, m *SessionMessage) {
 		r.messages = map[string][]*SessionMessage{}
 	}
 	r.messages[sessionID] = append(r.messages[sessionID], m)
+	r.wakeWaiting()
 }
 
 // NextMessage is the session's oldest message that no turn has read, or nil.

@@ -80,6 +80,6 @@ behind a `&` or `|`, quoted or not. In a folder of the network (`\\server\share`
 | Schedules | yes, also after the computer's time zone changed |
 | The [sandbox](configuration.md#where-the-sandbox-works) | **no.** Commands can read, write and reach all that you can. Permission rules and questions hold; `"executor": "docker"` confines commands, with Docker Desktop |
 | [SSH hosts](configuration.md#remote-hosts) of `onlybash remote` | no: Windows' `ssh` has no shared connections. A host with a `url` works |
-| Hooks with `args` | no: write one line in `command` |
+| Hooks with `args` | with the bash of Git for Windows; an argument that begins with `/` is taken for a path, as always in that shell |
 
 When something is wrong, `onlybash doctor` names the shell, the folders and what to do.

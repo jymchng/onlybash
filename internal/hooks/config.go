@@ -7,7 +7,6 @@ import (
 	"maps"
 	"math"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -460,8 +459,8 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		set(StateUnsupported, "PowerShell is not installed: it needs pwsh on the PATH")
 	case sh != "" && sh != "bash" && sh != powerShell:
 		set(StateUnsupported, "shell %q is not available", sh)
-	case h.hasArgs && runtime.GOOS == "windows":
-		set(StateUnsupported, "args does not work on Windows")
+	case h.hasArgs && h.Type == "command" && !shell.IsPosix(shell.Path()):
+		set(StateUnsupported, "args needs the bash of Git for Windows, which is not installed")
 	}
 	if h.Type == "" {
 		set(StateInvalid, "type is missing (use \"command\")")

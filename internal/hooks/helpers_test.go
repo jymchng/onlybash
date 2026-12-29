@@ -22,6 +22,12 @@ func newWorld(t *testing.T) world {
 	if runtime.GOOS == "windows" {
 		t.Skip("the test hooks are shell scripts")
 	}
+	return anyWorld(t)
+}
+
+// anyWorld is newWorld for hooks that are no scripts.
+func anyWorld(t *testing.T) world {
+	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("ONLYBASH_HOME", filepath.Join(home, ".onlybash"))
