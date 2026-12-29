@@ -205,7 +205,7 @@ mark { background: none; color: var(--accent); font-weight: 600; }
 .state .words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .todos { font: .85rem/1.6 var(--mono); padding-top: 6px; }
 .todos summary { cursor: pointer; color: var(--dim); min-height: 28px; }
-.todos ul { list-style: none; max-height: 25dvh; overflow-y: auto; }
+.todos ul { list-style: none; max-height: 25dvh; overflow-y: auto; overflow-wrap: anywhere; }
 .beside { border-top: 1px solid var(--line); padding: 2px 16px 4px; }
 .beside + .foot { border-top: 0; }
 .planned { font: .85rem/1.6 var(--mono); padding-top: 6px; }
