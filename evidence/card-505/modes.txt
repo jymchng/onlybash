@@ -1,0 +1,5 @@
+goal-max with the last branch, after some 12 seconds of each (scripts/modes.sh)
+nonsense  paused provider_away  implement not begun, attempt 1  "answers, but not as an openai API. If that is your network's sign-in page …"
+429       paused rate_limited   attempt 1  "accepts no more requests for now (HTTP 429)"
+500       paused provider_away  attempt 1  "has a problem of its own (HTTP 500)"
+All three: "goes on by itself at …", a minute later.

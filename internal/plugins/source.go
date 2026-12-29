@@ -2,7 +2,6 @@ package plugins
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -255,7 +254,7 @@ func (g git) command(ctx context.Context, args ...string) *exec.Cmd {
 }
 
 func (g git) run(ctx context.Context, args ...string) (string, error) {
-	var out, errb bytes.Buffer
+	out, errb := gitOut{}, gitOut{}
 	cmd := g.command(ctx, args...)
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {

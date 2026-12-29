@@ -25,6 +25,7 @@ type forwarder struct {
 	ctx  context.Context
 	stop context.CancelFunc
 	c    *client.Client
+	host *hostControl // their questions go to it
 	emit func(line map[string]any)
 	text bool // --forward-subagent-text
 	mu   sync.Mutex
@@ -32,13 +33,14 @@ type forwarder struct {
 	wg   sync.WaitGroup
 }
 
-func newForwarder(ctx context.Context, c *client.Client, text bool, emit func(map[string]any)) *forwarder {
+func newForwarder(ctx context.Context, o *Options, emit func(map[string]any)) *forwarder {
 	ctx, stop := context.WithCancel(ctx)
-	return &forwarder{ctx: ctx, stop: stop, c: c, emit: emit, text: text, seen: map[string]bool{}}
+	return &forwarder{ctx: ctx, stop: stop, c: o.Client, host: o.lineOut().host, emit: emit, text: o.ForwardSubagents, seen: map[string]bool{}}
 }
 
-// see follows the subagent that ev starts, if it starts one.
-func (f *forwarder) see(ev *core.Event) {
+// see follows the subagent that ev starts, if it starts one; quiet, only for
+// its questions.
+func (f *forwarder) see(ev *core.Event, quiet bool) {
 	if f == nil || ev.Type != "subagent.started" {
 		return
 	}
@@ -53,13 +55,16 @@ func (f *forwarder) see(ev *core.Event) {
 	f.wg.Add(1)
 	go func() {
 		defer f.wg.Done()
-		f.follow(id, call, model)
+		f.follow(id, call, model, quiet)
 	}()
 }
 
-func (f *forwarder) follow(id, call, model string) {
+func (f *forwarder) follow(id, call, model string, quiet bool) {
 	var session string
 	line := func(role string, block map[string]any) {
+		if quiet {
+			return
+		}
 		m := messageLine(session, role, model, block)
 		if call != "" {
 			m["parent_tool_use_id"] = call
@@ -85,8 +90,9 @@ func (f *forwarder) follow(id, call, model string) {
 				return
 			}
 			seq = max(seq, ev.Seq)
-			if f.text {
-				f.see(ev)
+			f.host.see(ev, call)
+			if f.text || f.host.asks() {
+				f.see(ev, !f.text)
 			}
 			switch ev.Type {
 			case "model.delta":
@@ -146,6 +152,9 @@ func toolResult(ev *core.Event) map[string]any {
 	content, _ := ev.Data["summary"].(string)
 	if p, _ := ev.Data["output"].(string); p != "" {
 		content = p
+	}
+	if why, _ := ev.Data["refused"].(string); why != "" {
+		content = why // as the model reads it
 	}
 	return map[string]any{"type": "tool_result", "tool_use_id": ev.Data["tool_call_id"], "content": content, "is_error": isErr}
 }

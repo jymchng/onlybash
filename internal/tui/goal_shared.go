@@ -238,7 +238,7 @@ func (m *model) viewGoalCommand(args string, reply func(string) string) tea.Cmd 
 	e := m.viewedEntry()
 	sid := m.viewedSessionID()
 	command := strings.TrimSuffix(RenderUserTurn(&m.opts, wrapPrompt("/goal "+args, flowWidth)), "\n")
-	if args == "clear" || args == "off" || args == "stop" {
+	if goalClears(args) {
 		m.goalViewNote(command)
 		local, remote := m.shownGoal()
 		switch {

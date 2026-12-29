@@ -386,7 +386,7 @@ func (m *model) panelContexts() (names string, field bool) {
 		return "ModelPicker Select Global", true
 	case m.skillsPanel != nil:
 		return "Settings Select Global", m.skillsPanel.searching
-	case m.info != nil && m.info.effort != nil:
+	case m.info != nil && (m.info.effort != nil || m.info.speed != nil):
 		return "EffortSlider Select Global", false
 	case m.info != nil && m.info.help:
 		return "Help Tabs Select Global", false
@@ -488,6 +488,7 @@ func (m *model) keybindingsCommand() {
 			created = disk.Replace(path, []byte(keybindingsTemplate), 0o600) == nil
 		}
 	}
+	m.aside.keys.changed()
 	f, err := readKeybindings()
 	if err != nil {
 		m.sessionReply("/keybindings", m.errText(err, "/keybindings"), true)
@@ -512,6 +513,6 @@ func (m *model) keybindingsCommand() {
 	for _, c := range []string{"Global", "Chat", "Autocomplete", "HistorySearch", "DiffPanel"} {
 		b.WriteString("\n" + c + ": " + strings.Join(slices.Sorted(maps.Keys(claudeActions[c])), ", "))
 	}
-	b.WriteString("\nIn dialogs, with their keys:\n" + dialogActions + "\nAlso command:NAME, and null to unbind. The form is Claude Code's: {\"bindings\": [{\"context\": \"Chat\", \"bindings\": {\"ctrl+e\": \"chat:externalEditor\"}}]}. Run /keybindings again after editing.")
+	b.WriteString("\nIn dialogs, with their keys:\n" + dialogActions + "\nAlso command:NAME, and null to unbind. The form is Claude Code's: {\"bindings\": [{\"context\": \"Chat\", \"bindings\": {\"ctrl+e\": \"chat:externalEditor\"}}]}. A change counts at the next key.")
 	m.sessionReply("/keybindings", b.String(), false)
 }

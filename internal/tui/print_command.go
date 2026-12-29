@@ -2,7 +2,6 @@ package tui
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -277,7 +276,7 @@ func printConfig(o *Options, args string) (string, error) {
 }
 
 // printSaid writes a command's answer in the format of the run.
-func printSaid(o *Options, said string, failure error) error {
+func printSaid(ctx context.Context, o *Options, said string, failure error) error {
 	out := termtext.Terminal(o.Out)
 	if o.OutputFormat != "json" && o.OutputFormat != "stream-json" {
 		if failure == nil {
@@ -285,16 +284,13 @@ func printSaid(o *Options, said string, failure error) error {
 		}
 		return failure
 	}
-	enc := json.NewEncoder(out)
-	enc.SetEscapeHTML(false)
 	line := resultLine("success", said, o.SessionID, nil)
 	line["terminal_reason"] = "completed"
 	if failure != nil {
-		line = resultLine("error_during_execution", failure.Error(), o.SessionID, nil)
-		line["errors"] = []string{failure.Error()}
+		line = failedLine("error_during_execution", failure.Error(), o.SessionID)
 	}
 	if o.OutputFormat == "stream-json" {
-		if err := enc.Encode(initLine(o, o.SessionID, nil)); err != nil {
+		if err := o.lineOut().write(ctx, initLine(o, o.SessionID, nil)); err != nil {
 			return err
 		}
 		if o.replay != nil {
@@ -302,12 +298,12 @@ func printSaid(o *Options, said string, failure error) error {
 			for k, v := range o.replay {
 				again[k] = v
 			}
-			if err := enc.Encode(again); err != nil {
+			if err := o.lineOut().write(ctx, again); err != nil {
 				return err
 			}
 		}
 	}
-	if err := enc.Encode(line); err != nil {
+	if err := o.lineOut().write(ctx, line); err != nil {
 		return err
 	}
 	if failure != nil {

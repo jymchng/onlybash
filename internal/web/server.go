@@ -31,22 +31,29 @@ type Options struct {
 	// Allowed says why the server may not run (the setting disableWebUI). It is
 	// asked again while it runs. Optional.
 	Allowed func() error
+	// MayStart says why browsers may not begin conversations; without it they
+	// may not. It is asked at each request.
+	MayStart func() error
 }
 
 // Server is the browser UI's server.
 type Server struct {
-	o       Options
-	api     *client.Client
-	cookie  string
-	mux     *http.ServeMux
-	streams streams
-	news    news
-	sending sending
-	entered entered
-	bad     *rate         // sign-ins with a wrong code, by address
-	strange *rate         // requests without a session, by address
-	busy    *rate         // requests of a device
-	every   time.Duration // watchEvery, when it was made
+	o          Options
+	api        *client.Client
+	cookie     string
+	mux        *http.ServeMux
+	streams    streams
+	news       news
+	sending    sending
+	entered    entered
+	pictures   pictures
+	bad        *rate         // sign-ins with a wrong code, by address
+	strange    *rate         // requests without a session, by address
+	busy       *rate         // requests of a device
+	begins     *rate         // conversations that a device began
+	differs    chan struct{} // one reads changes at a time
+	differWait time.Duration
+	every      time.Duration // watchEvery, when it was made
 }
 
 // requestTime bounds one request to the daemon.
@@ -55,8 +62,10 @@ const requestTime = 30 * time.Second
 // New builds the server. o.Reach must have passed Check.
 func New(o Options) *Server {
 	_, port, _ := net.SplitHostPort(o.Reach.Addr)
-	s := &Server{o: o, api: o.API, cookie: "onlybash_web_" + port, mux: http.NewServeMux(), every: watchEvery,
-		bad: newRate(10), strange: newRate(120), busy: newRate(1200)}
+	s := &Server{o: o, api: o.API, cookie: "onlybash_web_" + port, mux: http.NewServeMux(), every: watchEvery, differs: make(chan struct{}, 1), differWait: 5 * time.Second,
+		bad: newRate(10), strange: newRate(120), busy: newRate(1200), begins: newRate(5)}
+	s.begins.per = 10 * time.Minute
+	s.pictures = pictures{kept: map[string]*picture{}, busy: map[string]bool{}, slots: make(chan struct{}, picturesAtOnce), life: pictureLife}
 	s.news.first = make(chan struct{}, 1)
 	s.routes()
 	return s
@@ -69,11 +78,15 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /web/sign-in", s.signIn)
 
 	s.handle("GET /web/me", nil, func(w http.ResponseWriter, r *http.Request) error {
-		answer(w, http.StatusOK, map[string]string{"device": deviceOf(r).Name, "version": s.o.Version})
+		answer(w, http.StatusOK, map[string]any{"device": deviceOf(r).Name, "version": s.o.Version, "new_conversations": s.mayStart() == nil})
 		return nil
 	})
 	s.handle("POST /web/sign-out", nil, s.signOut)
 	s.handle("POST /web/sessions/{id}/send", nil, s.send)
+	s.handle("GET /web/folders", nil, s.folders)
+	s.handle("POST /web/conversations", nil, s.begin)
+	s.handle("POST "+picturesPath, nil, s.addPicture)
+	s.handle("GET /web/sessions/{id}/changes", []string{"path"}, s.changes)
 
 	page := []string{"limit", "after", "order"}
 	s.handle("GET /v1/sessions", page, s.sessions)
@@ -82,7 +95,7 @@ func (s *Server) routes() {
 	s.handle("GET /v1/tasks", append(page, "session_id", "state", "roots", "latest_per_session"), s.tasks)
 	s.handle("GET /v1/tasks/{id}", nil, s.task)
 	s.handle("GET /v1/tasks/{id}/events/stream", []string{"after_seq"}, s.taskStream)
-	s.handle("GET /v1/events/stream", []string{"session_id"}, s.changes)
+	s.handle("GET /v1/events/stream", []string{"session_id"}, s.notices)
 	s.handle("GET /v1/approvals", []string{"state", "task_id", "session_id"}, s.approvals)
 
 	s.handle("POST /v1/tasks/{id}/cancel", nil, s.cancel)
@@ -146,7 +159,11 @@ func (s *Server) handle(pattern string, params []string, h handler) {
 		ctx := context.WithValue(r.Context(), deviceKey{}, d)
 		if !stream {
 			var cancel context.CancelFunc
-			ctx, cancel = context.WithTimeout(ctx, requestTime)
+			limit := requestTime
+			if r.URL.Path == picturesPath {
+				limit += pictureTime
+			}
+			ctx, cancel = context.WithTimeout(ctx, limit)
 			defer cancel()
 		}
 		if err := h(w, r.WithContext(ctx)); err != nil {
@@ -177,8 +194,8 @@ func address(r *http.Request) string {
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctl := http.NewResponseController(w)
-	_ = ctl.SetWriteDeadline(time.Now().Add(2 * requestTime)) // a stream sets its own
-	if r.ContentLength != 0 {                                 // a body that never ends holds nothing up
+	_ = ctl.SetWriteDeadline(time.Now().Add(pictureTime + requestTime)) // a stream sets its own
+	if r.ContentLength != 0 {                                           // a body that never ends holds nothing up
 		_ = ctl.SetReadDeadline(time.Now().Add(requestTime))
 	}
 	h := w.Header()
@@ -207,6 +224,7 @@ func (s *Server) Serve(ctx context.Context, l net.Listener) error {
 	}
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
+	defer s.pictures.drop(func(_ string, x *picture) bool { return !x.taken })
 	srv := &http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16 << 10,
 		TLSConfig: s.o.TLS, BaseContext: func(net.Listener) context.Context { return ctx },
 		ErrorLog: slog.NewLogLogger(slog.Default().Handler(), slog.LevelDebug)}
@@ -248,6 +266,7 @@ func (s *Server) watch(ctx context.Context, stop context.CancelCauseFunc) {
 		case <-t.C:
 		}
 		s.streams.check(s.o.Devices.signedIn)
+		s.pictures.check(s.o.Devices.signedIn)
 		if s.o.Allowed != nil && n%10 == 0 {
 			if err := s.o.Allowed(); err != nil {
 				stop(err)
@@ -304,6 +323,7 @@ func (s *Server) signOut(w http.ResponseWriter, r *http.Request) error {
 		return refuse(http.StatusInternalServerError, "internal", "This browser is still signed in: the list of signed-in browsers could not be changed.")
 	}
 	s.streams.check(s.o.Devices.signedIn)
+	s.pictures.check(s.o.Devices.signedIn)
 	http.SetCookie(w, s.newCookie("", -1))
 	answer(w, http.StatusNoContent, nil)
 	return nil
