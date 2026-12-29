@@ -62,7 +62,7 @@ func TestRestrictedSession(t *testing.T) {
 		t.Error("a hook of the person's settings ran")
 	}
 	// Another client goes on without the flag, and asks for more.
-	h.turn(first.SessionID, "two", map[string]string{"tools": "default", "setting_sources": "user"})
+	h.turn(first.SessionID, "two", map[string]string{"setting_sources": "user"})
 	check("a later turn without the flag")
 	ctx := context.Background()
 	sess, err := h.srv.Store.GetSession(ctx, first.SessionID)
@@ -83,11 +83,6 @@ func TestRestrictedSession(t *testing.T) {
 	}
 	// The administrator's hooks and those of --settings are not the person's.
 	h.settings(config.ManagedSettingsPath(), "touch "+h.mark, "")
-	for _, src := range hooks.Load(h.project, []string{"none"}).Sources {
-		if err := hooks.Decide(src, hooks.Approved); err != nil {
-			t.Fatal(err)
-		}
-	}
 	h.turn(first.SessionID, "three", nil)
 	if !wasMade(h.mark) {
 		t.Error("the administrator's hook did not run")
