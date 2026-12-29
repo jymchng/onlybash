@@ -126,6 +126,9 @@ const SyntaxHighlight = "ONLYBASH_SYNTAX_HIGHLIGHT"
 // SafeMode starts without the person's own additions, as --safe-mode.
 const SafeMode = "ONLYBASH_SAFE_MODE"
 
+// Restricted is --restricted for who cannot pass the flag. It only switches it on.
+const Restricted = "ONLYBASH_RESTRICTED"
+
 // ForwardSubagents is --forward-subagent-text for who cannot pass the flag.
 const ForwardSubagents = "ONLYBASH_FORWARD_SUBAGENT_TEXT"
 
@@ -179,6 +182,7 @@ var Vars = []Var{
 	{"ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "anthropic provider: the model that \"opus\" means in an agent or skill file"},
 	{"ANTHROPIC_DEFAULT_FABLE_MODEL", "ANTHROPIC_DEFAULT_FABLE_MODEL", "anthropic provider: the model that \"fable\" means in an agent or skill file"},
 	{ForwardSubagents, "CLAUDE_CODE_FORWARD_SUBAGENT_TEXT", "`1` prints the messages of subagents with `-p --output-format stream-json`, as `--forward-subagent-text`"},
+	{Restricted, "CLAUDE_CODE_RESTRICTED", "`1` starts a restricted conversation, as `--restricted`; no value switches the flag off"},
 	{SafeMode, "CLAUDE_CODE_SAFE_MODE", "`1` starts in safe mode, as `--safe-mode` (not with `--bg`)"},
 	{EffortLevel, "CLAUDE_CODE_EFFORT_LEVEL", "reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings"},
 	{MaxThinkingTokens, "MAX_THINKING_TOKENS", "`0`: the model answers without thinking, where it can ([Reasoning effort](configuration.md#reasoning-effort)); a positive number turns thinking on, whatever `alwaysThinkingEnabled` says. The number itself does nothing: the effort level says how much"},
@@ -483,7 +487,6 @@ var notApplicable = map[string]string{
 	"CLAUDE_CODE_WARN_":                          "no resource warnings",
 	"CLAUDE_CODE_YOU_SHOULD_KNOW":                "Claude Code mods",
 	"CLAUDE_CODE_SIMPLE":                         "OnlyBash has one system prompt",
-	"CLAUDE_CODE_RESTRICTED":                     "no restricted mode (use permissions)",
 	"CLAUDE_CODE_SCRIPT_CAPS":                    "no script caps",
 	"CLAUDE_CODE_SEND_FEEDBACK":                  "no feedback drafts",
 	"CLAUDE_CODE_STRICT_INLINE":                  "dangerous removals always ask (docs/configuration.md)",

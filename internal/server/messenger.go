@@ -310,6 +310,9 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 	if r.mirror != nil {
 		return m.sendRemote(ctx, r, message)
 	}
+	if err := m.exec.noMessages(ctx, r.SessionID); err != nil {
+		return nil, err
+	}
 	text := runtime.MessageText(m.senderName(ctx), m.session.ID, message)
 	d := &runtime.Delivery{To: r.Name, SessionID: r.SessionID}
 	var extra map[string]string

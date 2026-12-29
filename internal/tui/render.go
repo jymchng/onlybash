@@ -170,6 +170,7 @@ type Options struct {
 	Bare                 bool // --bare: minimal mode
 	RequireHooks         bool // --require-hooks: fail unless every configured hook can run
 	MentionIgnored       bool // respectGitignore: false
+	Restricted           bool // --restricted
 	SafeMode             bool // --safe-mode: the person's own additions stay off
 	SetupOnly            bool // --init-only: run the hooks, then end
 	NoPrompt             bool // -p without a prompt: a SessionStart hook supplies it

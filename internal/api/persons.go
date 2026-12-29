@@ -166,3 +166,12 @@ func (s *Server) onlyPerson(next http.HandlerFunc) http.HandlerFunc {
 		next(w, r)
 	}
 }
+
+// takesNoMessages refuses what an agent or its program sends to a restricted
+// conversation (--restricted).
+func (s *Server) takesNoMessages(ctx context.Context, id string) error {
+	if sess, err := s.deps.Store.GetSession(ctx, id); err == nil && sess.Restricted {
+		return errUnprocessable("this conversation is restricted (--restricted): it takes no messages from others")
+	}
+	return nil
+}

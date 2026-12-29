@@ -118,6 +118,9 @@ func taskMetadata(o *Options) map[string]string {
 	if o.SkipMountedRm {
 		md["skip_mounted_rm"] = "true"
 	}
+	if o.Restricted {
+		md[runtime.RestrictedKey] = "true"
+	}
 	if o.SafeMode {
 		md["safe_mode"] = "true"
 	}

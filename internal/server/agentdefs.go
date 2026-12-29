@@ -147,7 +147,7 @@ func (d *delegator) define(ctx context.Context, child *core.Agent, file *agentde
 		name: file.Name, path: file.Path, disallowed: file.DisallowedTools, effort: file.Effort,
 		isolation: file.Isolation, warnings: slices.Clone(file.Warnings),
 	}
-	tools, readOnly, warnings, err := agentTools(file, d.exec.engineOpts.FileTools)
+	tools, readOnly, warnings, err := agentTools(file, d.exec.engineOpts.FileTools || restricted(d.task))
 	if err != nil {
 		return nil, errs.Errorf("agent %s (%s): %w", file.Name, file.Path, err)
 	}

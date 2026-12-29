@@ -263,6 +263,13 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		statusLine = managedStatusLine()
 		suggestFiles = config.ManagedOnly().FileSuggestion
 	}
+	if given.restricted = given.restricted || envvar.Truthy(envvar.Restricted); given.restricted {
+		if given.safe || len(pluginDirs) > 0 {
+			return usageError(stderr, "%s: --restricted works with neither --safe-mode nor --plugin-dir", command)
+		}
+		bare, strictMCP, settingSources, statusLine = true, true, ",", managedStatusLine()
+		suggestFiles = config.ManagedOnly().FileSuggestion
+	}
 	if problem = given.check(printResult, outputFormat); problem != nil {
 		return fail(stderr, problem)
 	}
@@ -273,6 +280,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	agentNotes = append(agentNotes, toolNote(toolsFlag.metadata())...)
 	if given.safe {
 		agentNotes = append(agentNotes, safeModeNote)
+	}
+	if given.restricted && !printResult {
+		agentNotes = append(agentNotes, restrictedNote)
 	}
 	if printResult || background {
 		for _, n := range agentNotes {
@@ -479,6 +489,12 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			perm = core.PermManual // these settings do not offer it
 		}
 	}
+	if given.restricted {
+		if perm, err = restrictedMode(perm, *skipPerms || flagVisited(fs, "permission-mode"), flagSettings); err != nil {
+			return fail(stderr, err)
+		}
+		noBypass = true
+	}
 	if noBypass && perm == core.PermBypass {
 		return usageError(stderr, "chat: bypassPermissions is disabled by the settings (permissions.disableBypassPermissionsMode)")
 	}
@@ -578,7 +594,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		}
 	}
 
-	if flagTask != "" || agents != "" {
+	if flagTask != "" || agents != "" || given.restricted {
 		info, err := c.RuntimeInfo(ctx)
 		if err != nil {
 			return fail(stderr, err)
@@ -591,6 +607,8 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			}
 		case agents != "" && !slices.Contains(info.Capabilities, api.CapabilityAgents):
 			option = "--agents"
+		case given.restricted && !slices.Contains(info.Capabilities, api.CapabilityRestricted):
+			option = "--restricted"
 		}
 		if option != "" {
 			return fail(stderr, errors.New(option+" needs a newer OnlyBash server than the one that is running: upgrade it, or restart it with: onlybash restart"))
@@ -1076,7 +1094,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			run.AddDirs, run.PluginDirs, run.FallbackModel = addDirs, pluginDirs, fallbackModel
 			run.SystemPrompt, run.AppendSystemPrompt, run.Agents = systemPrompt, appendSystemPrompt, agents
 			run.MainAgent = mainAgent
-			run.SafeMode = given.safe
+			run.SafeMode, run.Restricted = given.safe, given.restricted
 			run.Screen = screen
 			run.NoThinking, _ = screen.ThinkingNow()
 			md := tui.TaskMetadata(run)

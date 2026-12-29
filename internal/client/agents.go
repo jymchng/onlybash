@@ -786,8 +786,8 @@ func (c *Client) CopyTranscript(ctx context.Context, from, to string, entries []
 	if err != nil {
 		return err
 	}
-	if len(src.SkillHooks)+len(src.SkillFolders) > 0 {
-		body["images_from"] = from // its skills and their hooks go on in the copy
+	if len(src.SkillHooks)+len(src.SkillFolders) > 0 || src.Restricted {
+		body["images_from"] = from // its skills, their hooks and --restricted go on in the copy
 	}
 	return c.PutTranscript(ctx, to, body)
 }
