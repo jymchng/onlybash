@@ -1,0 +1,30 @@
+⚠ --plugin-url: https://localhost:PORT/other.zip: the
+server answered 404 Not Found; going on without this plugin.
+Hello from the stand-in. You said: hi
+EXIT 0
+onlybash: --plugin-url: nothing was started: nobody has
+approved the plugin from https://localhost:PORT/hello.zip
+with this content, and there is no terminal to ask on. Start
+onlybash with it once in a terminal, or put the archive's
+digest from its publisher after the address: #sha256=DIGEST
+EXIT 1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

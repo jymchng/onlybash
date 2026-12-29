@@ -13,6 +13,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // StopSession ends a session's work and takes it off the background list. Its
@@ -86,7 +87,7 @@ func (m *model) stopCommand() tea.Cmd {
 		id, title, viewed = e.SessionID, e.Name, true
 	}
 	if id == "" || c == nil {
-		m.sessionReply("/stop", "Nothing to stop yet. /exit leaves.", true)
+		m.sessionReply("/stop", i18n.T("Nothing to stop yet. /exit leaves."), true)
 		return nil
 	}
 	return func() tea.Msg {
@@ -108,7 +109,7 @@ func (m *model) stopCommand() tea.Cmd {
 // for the shell.
 func (m *model) applyStopped(msg *stoppedMsg) tea.Cmd {
 	if msg.err != nil {
-		m.sessionReply("/stop", "Not stopped. "+m.errText(msg.err, "/stop"), true)
+		m.sessionReply("/stop", i18n.T("Not stopped. ")+m.errText(msg.err, "/stop"), true)
 		return nil
 	}
 	m.closeStream()
@@ -125,7 +126,7 @@ func (m *model) backgroundPrompt(prompt string) tea.Cmd {
 	command := "/background " + prompt
 	c, id, title := m.opts.Client, m.sessionID, m.opts.SessionTitle
 	if c == nil {
-		m.sessionReply(command, "No server to send it to.", true)
+		m.sessionReply(command, i18n.T("No server to send it to."), true)
 		return nil
 	}
 	execution, meta := m.opts.turnExecution(), startMetadata(taskMetadata(&m.opts), m.startSource)

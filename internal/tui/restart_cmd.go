@@ -12,10 +12,11 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/mcp"
 )
 
-const updatedNote = "OnlyBash's program file has changed · /restart goes on with the new one"
+var updatedNote = i18n.Mark("OnlyBash's program file has changed · /restart goes on with the new one")
 
 func (m *model) restartCommand() tea.Cmd {
 	say := func(text string) tea.Cmd {
@@ -27,18 +28,20 @@ func (m *model) restartCommand() tea.Cmd {
 	case err != nil:
 		return say(m.errText(err, "/restart"))
 	case m.opts.RemoteServer:
-		return say("This session runs on another server. Leave with /exit and open it again.")
+		return say(i18n.T("This session runs on another server. Leave with /exit and open it again."))
 	case m.viewedEntry() != nil:
-		return say("/restart is for the conversation this terminal was started with; esc returns to it.")
+		return say(i18n.T("/restart is for the conversation this terminal was started with; esc returns to it."))
 	case m.opts.NewProgram == nil:
-		return say("/restart needs OnlyBash's own terminal client.")
+		return say(i18n.T("/restart needs OnlyBash's own terminal client."))
 	case m.flow.active():
-		return say("goal-max is at work. Let it finish, or cancel it first.")
+		return say(i18n.T("goal-max is at work. Let it finish, or cancel it first."))
 	}
 	if m.opts.NewProgram() && (len(m.queued) > 0 || m.stashedDraft != nil) {
 		// The new version is another process: what is only here would be lost.
-		return say("Not restarted: " + map[bool]string{true: "messages wait to be sent", false: "a text is stashed (ctrl+s)"}[len(m.queued) > 0] +
-			", and the new version would not have them.")
+		if len(m.queued) > 0 {
+			return say(i18n.T("Not restarted: messages wait to be sent, and the new version would not have them."))
+		}
+		return say(i18n.T("Not restarted: a text is stashed (ctrl+s), and the new version would not have it."))
 	}
 	m.leaveFor(&MovedError{Dir: cwd, Restart: true})
 	return tea.Quit
@@ -76,7 +79,7 @@ func (m *model) keepNotice(was *model) {
 	}
 	if m.opts.NewProgram != nil && was.running && !m.running && !m.noted.updated && m.opts.NewProgram() {
 		m.noted.updated = true
-		m.toast, m.toastUntil = updatedNote, time.Now().Add(8*time.Second)
+		m.toast, m.toastUntil = i18n.Look(updatedNote), time.Now().Add(8*time.Second)
 	}
 	if m.toast == "" || m.toast == was.toast && m.toastUntil.Equal(was.toastUntil) {
 		return
@@ -93,7 +96,7 @@ func (m *model) keepNotice(was *model) {
 func (m *model) notificationsCommand() {
 	var now []string
 	if m.opts.NewProgram != nil && m.opts.NewProgram() {
-		now = append(now, updatedNote)
+		now = append(now, i18n.Look(updatedNote))
 	}
 	if m.opts.Warning != "" {
 		now = append(now, strings.Split(m.opts.Warning, "\n\n")...)
@@ -101,11 +104,11 @@ func (m *model) notificationsCommand() {
 	for _, s := range m.mcpStatus {
 		switch {
 		case s.State == mcp.StateNeedsApproval:
-			now = append(now, "MCP server "+shownText(s.Name)+" waits for your approval · /mcp")
+			now = append(now, i18n.F("MCP server %s waits for your approval · /mcp", shownText(s.Name)))
 		case s.State == mcp.StateFailed && s.OAuth && !s.SignedIn:
-			now = append(now, "MCP server "+shownText(s.Name)+" needs you to sign in · /mcp")
+			now = append(now, i18n.F("MCP server %s needs you to sign in · /mcp", shownText(s.Name)))
 		case s.State == mcp.StateFailed:
-			now = append(now, "MCP server "+shownText(s.Name)+" failed: "+previewOneLine(s.Error)+" · /mcp")
+			now = append(now, i18n.F("MCP server %s failed: %s · /mcp", shownText(s.Name), previewOneLine(s.Error)))
 		}
 	}
 	var out []string
@@ -118,7 +121,7 @@ func (m *model) notificationsCommand() {
 		}
 	}
 	if len(out) == 0 {
-		out = []string{"No notifications in this session."}
+		out = []string{i18n.T("No notifications in this session.")}
 	}
 	m.sessionReply("/notifications", strings.Join(out, "\n"), false)
 }

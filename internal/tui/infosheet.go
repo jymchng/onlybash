@@ -145,7 +145,7 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		s.tab = (s.tab + 1) % len(s.tabs)
 		s.scroll = 0
 	case "down":
-		if s.help {
+		if s.help && s.tab > 0 {
 			s.scroll = min(s.scroll+1, max(0, len(m.helpCommands())-1))
 		} else {
 			s.scroll++
@@ -265,7 +265,7 @@ func (m *model) renderInfoSheet(width int) string {
 			}
 		}
 		if s.speed != nil {
-			hint = speedSliderHint
+			hint = i18n.Look(speedSliderHint)
 		}
 		if s.export != nil {
 			hint = s.export.hint()

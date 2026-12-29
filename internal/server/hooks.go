@@ -60,7 +60,7 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 			return nil, nil, nil, errors.New("hooks are required, but this server runs none (only the per-user daemon does)")
 		}
 		return nil, nil, nil, nil
-	case task.Metadata["bare"] == "true":
+	case task.Metadata["bare"] == "true" && !restricted(task):
 		if require {
 			return nil, nil, nil, errors.New("hooks are required, but none run with --bare")
 		}
@@ -83,6 +83,9 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 	}
 	if depth > 0 {
 		set.Subagent()
+	}
+	if task.Metadata[hookAgentKey] == "true" {
+		set.ForHookAgent()
 	}
 	owner := e.conversation(ctx, task, session)
 	withheld := func(src *hooks.Source) {

@@ -3,13 +3,13 @@ package tui
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"sort"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -118,7 +118,7 @@ func toolResultParts(entries []map[string]any) []contextPart {
 			id, _ := e["tool_call_id"].(string)
 			text, _ := e["content"].(string)
 			name, _ := e["name"].(string)
-			out = append(out, contextPart{termtext.Printable(firstNonEmptyStr(calls[id], name, "a tool")), runtime.EstimateTokens(len(text))})
+			out = append(out, contextPart{termtext.Printable(firstNonEmptyStr(calls[id], name, i18n.T("a tool"))), runtime.EstimateTokens(len(text))})
 		}
 	}
 	largestFirst(out)
@@ -127,39 +127,39 @@ func toolResultParts(entries []map[string]any) []contextPart {
 
 func (f *contextFacts) text(used, limit int, all bool) string {
 	var b textBuilder
-	size := func(n int) string { return humanTokens(int64(n)) + " tokens" }
+	size := func(n int) string { return i18n.F("%s tokens", humanTokens(int64(n))) }
 	if all {
 		if len(f.files) > 0 {
-			b.WriteString("\n\nInstruction files")
+			b.WriteString("\n\n" + i18n.T("Instruction files"))
 			for _, p := range f.files {
 				b.WriteString("\n" + termtext.Printable(homeShort(p.name)) + " · " + size(p.tokens))
 			}
 		}
 		if len(f.servers) > 0 {
-			about := "MCP servers with tools in every request"
+			about := i18n.T("MCP servers with tools in every request")
 			if f.named {
-				about = "MCP servers, their tools loaded when one is needed"
+				about = i18n.T("MCP servers, their tools loaded when one is needed")
 			}
 			b.WriteString("\n\n" + about + " · " + size(f.mcp))
 			for _, p := range f.servers {
-				b.WriteString("\n" + termtext.Printable(p.name) + " · " + plural(p.tokens, "tool", "tools"))
+				b.WriteString("\n" + termtext.Printable(p.name) + " · " + i18n.N(p.tokens, "%d tool", "%d tools"))
 			}
 		}
 		if len(f.results) > 0 {
-			b.WriteString("\n\nLargest tool results")
+			b.WriteString("\n\n" + i18n.T("Largest tool results"))
 			for _, p := range f.results[:min(len(f.results), shownResults)] {
 				b.WriteString("\n" + p.name + " · " + size(p.tokens))
 			}
 		}
 	}
 	if advice := f.advice(used, limit); len(advice) > 0 {
-		b.WriteString("\n\nWhat would help")
+		b.WriteString("\n\n" + i18n.T("What would help"))
 		for _, a := range advice {
 			b.WriteString("\n• " + a)
 		}
 	}
 	if !all {
-		b.WriteString("\n\n/context all lists every part")
+		b.WriteString("\n\n" + i18n.T("/context all lists every part"))
 	}
 	return b.String()
 }
@@ -167,18 +167,18 @@ func (f *contextFacts) text(used, limit int, all bool) string {
 // advice names what to do about the parts that take much of the limit.
 func (f *contextFacts) advice(used, limit int) (out []string) {
 	large := func(n int) bool { return n*100 >= limit*adviceShare }
-	size := func(n int) string { return humanTokens(int64(n)) + " tokens" }
+	size := func(n int) string { return i18n.F("%s tokens", humanTokens(int64(n))) }
 	if used*100 >= limit*adviceFull {
-		out = append(out, "Little room is left: /compact FOCUS keeps what matters, /clear starts a new task without the old one")
+		out = append(out, i18n.T("Little room is left: /compact FOCUS keeps what matters, /clear starts a new task without the old one"))
 	}
 	if len(f.results) > 0 && large(f.results[0].tokens) {
-		out = append(out, "The result of "+f.results[0].name+" takes "+size(f.results[0].tokens)+": /compact drops it. Next time ask for less, as with grep or tail, or have a subagent look")
+		out = append(out, i18n.F("The result of %s takes %s: /compact drops it. Next time ask for less, as with grep or tail, or have a subagent look", f.results[0].name, size(f.results[0].tokens)))
 	}
 	if len(f.files) > 0 && large(f.files[0].tokens) {
-		out = append(out, termtext.Printable(homeShort(f.files[0].name))+" takes "+size(f.files[0].tokens)+" of every request: keep it below "+fmt.Sprint(fileLineLimit)+" lines, and move what only some files need into a rule with paths")
+		out = append(out, i18n.F("%s takes %s of every request: keep it below %d lines, and move what only some files need into a rule with paths", termtext.Printable(homeShort(f.files[0].name)), size(f.files[0].tokens), fileLineLimit))
 	}
 	if len(f.servers) > 0 && large(f.mcp) {
-		out = append(out, "The tools of MCP servers take "+size(f.mcp)+" of every request, most tools: "+termtext.Printable(f.servers[0].name)+". Set \"toolLoading\": \"on-demand\" for it, or switch it off in /mcp")
+		out = append(out, i18n.F("The tools of MCP servers take %s of every request, most tools: %s. Set \"toolLoading\": \"on-demand\" for it, or switch it off in /mcp", size(f.mcp), termtext.Printable(f.servers[0].name)))
 	}
 	return out
 }
@@ -195,5 +195,5 @@ func NotesOverLimit(dir string) string {
 	if err != nil || !over {
 		return ""
 	}
-	return "The index of auto memory, MEMORY.md, is too long: " + problem + ". Shorten it in /memory, or ask the agent to."
+	return i18n.F("The index of auto memory, MEMORY.md, is too long: %s. Shorten it in /memory, or ask the agent to.", problem)
 }

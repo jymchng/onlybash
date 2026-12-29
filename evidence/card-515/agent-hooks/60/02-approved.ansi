@@ -1,0 +1,34 @@
+/work/home/.onlybash/settings.jso
+n
+Status: needs approval
+
+1. PreToolUse on Bash
+   starts a subagent on the conversation's model, at your co
+st, with the event's data: HOOK CHECK: does main.go have a t
+est? $ARGUMENTS
+   it may read, and use without asking what your allow rules
+ allow
+   timeout: 60s
+
+Hooks run outside the sandbox with your rights. Files these
+scripts load
+in turn are not checked.
+Hash: sha256:afa3af85d4b7461a1eebda0bd02ae9b03476f8bb978456b
+b764591bd3411da1b
+
+Let these hooks run? [y/N] y
+Approved. They run from the next turn on.
+
+
+
+
+
+
+
+
+
+
+
+
+
+

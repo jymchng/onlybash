@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.250
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work…
+
+  1 user hook needs approval · /hooks
+
+❯ run: go build ./...
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+· Orbiting…
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · esc to interrupt · ← for agents · ↓ to…
+  ● main
+  ◯ general-purpose  Check for the PreToolUse hook       1s
+

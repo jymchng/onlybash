@@ -1,10 +1,9 @@
 package tui
 
 import (
-	"fmt"
-
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/importing"
 )
 
@@ -25,10 +24,6 @@ func (m *model) offerImport() {
 		if n == 0 {
 			continue
 		}
-		things := "1 thing"
-		if n > 1 {
-			things = fmt.Sprintf("%d things", n)
-		}
-		m.history = append(m.history, m.styles.dim.Render(ansi.Wrap(fmt.Sprintf("  ⎿  %s set up for %s can come along: /import %s", things, from[1], from[0]), flowWidth, ""))+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render(ansi.Wrap("  ⎿  "+i18n.N(n, "%d thing set up for %s can come along: /import %s", "%d things set up for %s can come along: /import %s", from[1], from[0]), flowWidth, ""))+"\n\n")
 	}
 }

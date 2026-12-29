@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -499,15 +500,15 @@ func (m *model) keybindingsCommand() {
 	m.keymap = f.keys
 	var b textBuilder
 	if created {
-		b.WriteString("Created " + path + ".")
+		b.WriteString(i18n.F("Created %s.", path))
 	} else {
-		b.WriteString("Keybindings: " + path + " (reloaded).")
+		b.WriteString(i18n.F("Keybindings: %s (reloaded).", path))
 	}
 	for _, r := range f.rows {
 		b.WriteString("\n  " + r)
 	}
 	if len(f.not) > 0 {
-		b.WriteString("\nWithout effect:")
+		b.WriteString("\n" + i18n.T("Without effect:"))
 		for _, n := range f.not {
 			b.WriteString("\n  " + n)
 		}
@@ -515,6 +516,6 @@ func (m *model) keybindingsCommand() {
 	for _, c := range []string{"Global", "Chat", "Autocomplete", "HistorySearch", "DiffPanel"} {
 		b.WriteString("\n" + c + ": " + strings.Join(slices.Sorted(maps.Keys(claudeActions[c])), ", "))
 	}
-	b.WriteString("\nIn dialogs, with their keys:\n" + dialogActions + "\nAlso command:NAME, and null to unbind. The form is Claude Code's: {\"bindings\": [{\"context\": \"Chat\", \"bindings\": {\"ctrl+e\": \"chat:externalEditor\"}}]}. A change counts at the next key.")
+	b.WriteString("\n" + i18n.T("In dialogs, with their keys:") + "\n" + dialogActions + "\n" + i18n.F("Also command:NAME, and null to unbind. The form is Claude Code's: %s. A change counts at the next key.", `{"bindings": [{"context": "Chat", "bindings": {"ctrl+e": "chat:externalEditor"}}]}`))
 	m.sessionReply("/keybindings", b.String(), false)
 }

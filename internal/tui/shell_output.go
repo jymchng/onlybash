@@ -13,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // shellPost is an output for the model, until a turn has read it.
@@ -39,7 +40,7 @@ func (msg shellNotKeptMsg) say(m *model) string {
 }
 
 func notKept(n int) string {
-	return "The output of " + plural(n, "command", "commands") + " did not get into the conversation you left. "
+	return i18n.N(n, "The output of %d command did not get into the conversation you left. ", "The output of %d commands did not get into the conversation you left. ")
 }
 
 // holdWaiting has the next prompt or turn carry what no turn has read.
