@@ -9,12 +9,12 @@ package store
 // under ~/.onlybash/sessions; this keeps the records that point at them.
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -188,7 +188,9 @@ func OpenMemoryFileWithSessionLogs(path, sessionsRoot string, deltaBytes int) (*
 		return nil, openErr
 	}
 	m.logs = NewSessionLogs(sessionsRoot, deltaBytes)
-	if err := m.hydrateSessionLogs(); err != nil {
+	// The first start that counts spending adds up what is in the events.
+	_, statErr := os.Stat(filepath.Join(filepath.Dir(path), SpendingFile))
+	if err := m.hydrateSessionLogs(statErr != nil); err != nil {
 		if len(m.events) > 0 {
 			m.logs = nil // not moved: they stay in the state file until the next start
 		}
@@ -202,20 +204,92 @@ func OpenMemoryFileWithSessionLogs(path, sessionsRoot string, deltaBytes int) (*
 }
 
 // hydrateSessionLogs merges the snapshot's events into the per-session logs
-// (migration and de-duplication) and rebuilds the live event set from them.
-func (m *Memory) hydrateSessionLogs() error {
-	all, err := m.logs.LoadAll()
-	if err != nil {
+// (migration and de-duplication) and rebuilds the live event set from them. The
+// events of finished tasks stay where they are, unless all is set: read at once,
+// those of all conversations were most of what a daemon ever held (card #530).
+func (m *Memory) hydrateSessionLogs(all bool) error {
+	if err := m.migrateEvents(); err != nil {
 		return err
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.initLocked()
+	var events []*core.Event
+	seqs, first, frames, unloaded := map[string]int64{}, map[string]int64{}, map[string]int{}, map[string][]string{}
+	err := m.logs.eachLine(func(log string, line []byte) {
+		// Nothing else of an event that stays there is looked at.
+		var head struct {
+			TaskID string `json:"task_id"`
+			Seq    int64  `json:"seq"`
+			Type   string `json:"type"`
+		}
+		if json.Unmarshal(line, &head) != nil {
+			return // damaged tail from a crash
+		}
+		id := head.TaskID
+		if id != "" {
+			// A crash between an event write and the next snapshot save can leave the
+			// log ahead of the saved event_seq; never hand out a sequence twice.
+			seqs[id] = max(seqs[id], head.Seq)
+			if first[id] == 0 || head.Seq < first[id] {
+				first[id] = head.Seq
+			}
+		}
+		if t := m.tasks[id]; !all && t != nil && t.State.Terminal() {
+			if !slices.Contains(unloaded[id], log) {
+				unloaded[id] = append(unloaded[id], log)
+			}
+			return
+		}
+		var e core.Event
+		if json.Unmarshal(line, &e) != nil {
+			return
+		}
+		if id != "" && core.EventIsStreamFrame(&e) {
+			frames[id] += eventLineLen(&e)
+		}
+		// The commands ended with the process that ran them.
+		if !isOutputEvent(&e) {
+			events = append(events, &e)
+		}
+	})
+	if err != nil {
+		return err
+	}
+	sort.SliceStable(events, func(i, j int) bool {
+		if events[i].TaskID != events[j].TaskID {
+			return events[i].TaskID < events[j].TaskID
+		}
+		return events[i].Seq < events[j].Seq
+	})
+	for id, seq := range seqs {
+		m.eventSeq[id] = max(m.eventSeq[id], seq)
+	}
+	m.events, m.firstSeq, m.streamBytes, m.unloaded = events, first, frames, unloaded
+	m.rebuildIndexesLocked()
+	m.saved = "" // the snapshot no longer carries events: write it back
+	return nil
+}
+
+// migrateEvents writes the events of a state file from before the session logs
+// into those, except the ones that are there.
+func (m *Memory) migrateEvents() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.events) == 0 {
+		return nil
+	}
 	seen := make(map[string]bool)
-	for _, evs := range all {
-		for _, e := range evs {
+	err := m.logs.eachLine(func(_ string, line []byte) {
+		var e struct {
+			ID string `json:"event_id"`
+		}
+		if json.Unmarshal(line, &e) == nil {
 			seen[e.ID] = true
 		}
+	})
+	if err != nil {
+		return err
 	}
 	migrate := map[string][]*core.Event{}
 	for _, e := range m.events {
@@ -227,51 +301,12 @@ func (m *Memory) hydrateSessionLogs() error {
 	}
 	if len(migrate) > 0 {
 		m.migrating = true // until Flush has written them all
-		for sid, evs := range migrate {
-			if err := m.logs.AppendAll(sid, evs); err != nil {
-				return err
-			}
-		}
-		if all, err = m.logs.LoadAll(); err != nil {
+	}
+	for sid, evs := range migrate {
+		if err := m.logs.AppendAll(sid, evs); err != nil {
 			return err
 		}
 	}
-	m.events = m.events[:0]
-	for _, evs := range all {
-		m.events = append(m.events, evs...)
-	}
-	sort.SliceStable(m.events, func(i, j int) bool {
-		if m.events[i].TaskID != m.events[j].TaskID {
-			return m.events[i].TaskID < m.events[j].TaskID
-		}
-		return m.events[i].Seq < m.events[j].Seq
-	})
-	m.rebuildIndexesLocked()
-	// A crash between an event write and the next snapshot save can leave the
-	// log ahead of the saved event_seq; never hand out a sequence twice.
-	for _, e := range m.events {
-		if e.TaskID != "" && e.Seq > m.eventSeq[e.TaskID] {
-			m.eventSeq[e.TaskID] = e.Seq
-		}
-	}
-	m.firstSeq = make(map[string]int64)
-	m.streamBytes = make(map[string]int)
-	for _, e := range m.events {
-		if e.TaskID == "" {
-			continue
-		}
-		if m.firstSeq[e.TaskID] == 0 || e.Seq < m.firstSeq[e.TaskID] {
-			m.firstSeq[e.TaskID] = e.Seq
-		}
-		if core.EventIsStreamFrame(e) {
-			m.streamBytes[e.TaskID] += eventLineLen(e)
-		}
-	}
-	// The commands ended with the process that ran them. This comes after
-	// their sequences were read.
-	m.events = slices.DeleteFunc(m.events, isOutputEvent)
-	m.rebuildIndexesLocked()
-	m.saved = "" // the snapshot no longer carries events: write it back
 	return nil
 }
 
@@ -488,8 +523,9 @@ func (m *Memory) saveState() error {
 		sessions = append(sessions, s)
 	}
 	tasks := make([]*core.Task, 0, len(m.tasks))
+	away := make([]awayTask, 0, len(m.tasks))
 	for _, t := range m.tasks {
-		tasks = append(tasks, t)
+		tasks, away = append(tasks, t), append(away, m.texts.away[t.ID])
 		terminal[t.ID] = t.State.Terminal()
 	}
 	events := make([]*core.Event, 0, len(m.events))
@@ -565,154 +601,156 @@ func (m *Memory) saveState() error {
 		if journal {
 			next[key] = encoded{rec: v}
 			change.records[kindNames[key.kind]] = append(change.records[kindNames[key.kind]], raw)
-			return nil, nil
+			return raw, nil
 		}
 		next[key] = encoded{v, raw}
 		return raw, nil
 	}
-	buf := bytes.NewBuffer(m.encBuf[:0])
-	buf.WriteString(`{"version":1,"saved_at":`)
 	savedAt, err := m.journal.stamp()
 	if err != nil {
 		return err
 	}
-	buf.Write(savedAt)
-	if m.journal.left != "" {
-		buf.WriteString(`,"folded":` + m.journal.left)
-	}
-	buf.WriteString(`,"fields":"` + m.unknown.mark() + `"`)
-	writeArray := func(name string, raws []json.RawMessage) {
-		if journal {
-			return
-		}
-		buf.WriteString(`,"`)
-		buf.WriteString(name)
-		buf.WriteString(`":[`)
-		for i, raw := range raws {
-			if i > 0 {
-				buf.WriteByte(',')
-			}
-			buf.Write(raw)
-		}
-		buf.WriteByte(']')
-	}
-	raws := make([]json.RawMessage, 0, max(len(agents), len(sessions), len(tasks), len(events), len(artifacts), len(checkpoints), len(runs)))
-	for _, a := range agents {
-		raw, e := enc(encKey{'a', a.ID}, a)
-		if e != nil {
-			return e
-		}
-		raws = append(raws, raw)
-	}
-	writeArray("agents", raws)
-	raws = raws[:0]
-	for _, se := range sessions {
-		raw, e := enc(encKey{'s', se.ID}, se)
-		if e != nil {
-			return e
-		}
-		raws = append(raws, raw)
-	}
-	writeArray("sessions", raws)
-	raws = raws[:0]
-	for _, t := range tasks {
-		raw, e := enc(encKey{'t', t.ID}, t)
-		if e != nil {
-			return e
-		}
-		raws = append(raws, raw)
-	}
-	writeArray("tasks", raws)
-	raws = raws[:0]
-	for _, e := range events {
-		raw, e2 := enc(encKey{'e', e.ID}, e)
-		if e2 != nil {
-			return e2
-		}
-		raws = append(raws, raw)
-	}
-	writeArray("events", raws)
-	buf.WriteString(`,"event_seq":`)
+	var out *stateOut
 	if !journal {
-		seqJSON, err := json.Marshal(eventSeq)
-		if err != nil {
+		if out, err = newStateOut(m.path); err != nil {
 			return err
 		}
-		buf.Write(seqJSON)
-	}
-	raws = raws[:0]
-	for _, a := range artifacts {
-		raw, e := enc(encKey{'f', a.ID}, a)
-		if e != nil {
-			return e
+		defer out.drop()
+		out.text(`{"version":1,"saved_at":` + string(savedAt))
+		if m.journal.left != "" {
+			out.text(`,"folded":` + m.journal.left)
 		}
-		raws = append(raws, raw)
+		out.text(`,"fields":"` + m.unknown.mark() + `"`)
 	}
-	writeArray("artifacts", raws)
-	raws = raws[:0]
-	for _, c := range checkpoints {
-		raw, e := enc(encKey{'c', c.ID}, c)
-		if e != nil {
-			return e
-		}
-		raws = append(raws, raw)
-	}
-	writeArray("checkpoints", raws)
-	if len(runs) > 0 {
-		raws = raws[:0]
-		for _, r := range runs {
-			raw, e := enc(encKey{'w', r.ID}, r)
-			if e != nil {
-				return e
+	// each saves a list of records. In a file that will have a journal their
+	// encodings are of no use once they are written.
+	each := func(name string, n int, one func(i int) (json.RawMessage, error), key func(i int) encKey, at func(int, recordPlace)) error {
+		if journal {
+			for i := range n {
+				if _, err := one(i); err != nil {
+					return err
+				}
 			}
-			raws = append(raws, raw)
+			return nil
 		}
-		writeArray("workflow_runs", raws)
+		return out.list(name, n, func(i int) (json.RawMessage, error) {
+			raw, err := one(i)
+			if k := key(i); m.logs != nil && out.n >= int64(journalFrom) && !m.journal.closing {
+				next[k] = encoded{rec: next[k].rec}
+			}
+			return raw, err
+		}, at)
 	}
-	if len(schedules) > 0 {
-		raws = raws[:0]
-		for _, s := range schedules {
-			raw, e := json.Marshal(s)
-			if e == nil {
-				raw, e = m.unknown.into(encKey{'h', s.ID}, raw)
+	var wrote []savedTask // the tasks whose records this save writes, or copies
+	ofTask := func(i int) (json.RawMessage, error) {
+		t := tasks[i]
+		if a := away[i]; a.short == t { // it is not whole in memory
+			if journal {
+				return nil, nil // and has not changed
 			}
-			if e != nil {
-				return e
+			next[encKey{'t', t.ID}] = encoded{rec: t}
+			raw, _, err := m.texts.raw(a)
+			if errors.Is(err, errTextGone) {
+				slog.Error("the texts of a finished task are lost", "task_id", t.ID, "err", err)
+				if raw, err = json.Marshal(t); err == nil {
+					raw, err = m.unknown.into(encKey{'t', t.ID}, raw)
+				}
 			}
-			raws = append(raws, raw)
+			return raw, err
 		}
-		writeArray("schedules", raws)
+		raw, err := enc(encKey{'t', t.ID}, t)
+		if journal && raw != nil {
+			wrote = append(wrote, savedTask{task: t})
+		}
+		return raw, err
 	}
-	buf.Write(m.unknown.appendLists(nil))
-	buf.WriteByte('}')
-	data := buf.Bytes()
-	m.encBuf = data
+	for _, list := range []struct {
+		name string
+		n    int
+		one  func(i int) (json.RawMessage, error)
+		key  func(i int) encKey
+		at   func(int, recordPlace)
+	}{
+		{"agents", len(agents), func(i int) (json.RawMessage, error) { return enc(encKey{'a', agents[i].ID}, agents[i]) },
+			func(i int) encKey { return encKey{'a', agents[i].ID} }, nil},
+		{"sessions", len(sessions), func(i int) (json.RawMessage, error) { return enc(encKey{'s', sessions[i].ID}, sessions[i]) },
+			func(i int) encKey { return encKey{'s', sessions[i].ID} }, nil},
+		{"tasks", len(tasks), ofTask, func(i int) encKey { return encKey{'t', tasks[i].ID} },
+			func(i int, p recordPlace) { wrote = append(wrote, savedTask{tasks[i], p}) }},
+		{"events", len(events), func(i int) (json.RawMessage, error) { return enc(encKey{'e', events[i].ID}, events[i]) },
+			func(i int) encKey { return encKey{'e', events[i].ID} }, nil},
+		{"artifacts", len(artifacts), func(i int) (json.RawMessage, error) { return enc(encKey{'f', artifacts[i].ID}, artifacts[i]) },
+			func(i int) encKey { return encKey{'f', artifacts[i].ID} }, nil},
+		{"checkpoints", len(checkpoints), func(i int) (json.RawMessage, error) { return enc(encKey{'c', checkpoints[i].ID}, checkpoints[i]) },
+			func(i int) encKey { return encKey{'c', checkpoints[i].ID} }, nil},
+		{"workflow_runs", len(runs), func(i int) (json.RawMessage, error) { return enc(encKey{'w', runs[i].ID}, runs[i]) },
+			func(i int) encKey { return encKey{'w', runs[i].ID} }, nil},
+	} {
+		if list.name == "workflow_runs" && list.n == 0 {
+			continue
+		}
+		if err := each(list.name, list.n, list.one, list.key, list.at); err != nil {
+			return err
+		}
+	}
 	m.encodeCache = next
 	if journal {
-		m.encBuf = nil
 		if len(cache) > len(agents)+len(sessions)+len(tasks)+len(artifacts)+len(checkpoints)+len(runs) {
 			change.findGone(cache, agents, sessions, tasks, artifacts, checkpoints, runs)
 		}
 		// What a person deletes must not stay in the file.
-		if len(change.gone["sessions"])+len(change.gone["tasks"]) > 0 || m.addToJournal(change, eventSeq, schedules) != nil {
+		fold := len(change.gone["sessions"])+len(change.gone["tasks"]) > 0
+		if !fold {
+			wrote, err = m.addToJournal(change, wrote, eventSeq, schedules)
+		}
+		if fold || err != nil {
 			m.journal.base = "" // the whole file, which says what is wrong if anything is
 			return m.saveState()
 		}
+		m.putAway(wrote)
 	} else {
+		seqJSON, err := json.Marshal(eventSeq)
+		if err != nil {
+			return err
+		}
+		out.text(`,"event_seq":`)
+		_, _ = out.Write(seqJSON)
+		if len(schedules) > 0 {
+			all, err := m.scheduleBytes(schedules)
+			if err != nil {
+				return err
+			}
+			out.text(`,"schedules":`)
+			_, _ = out.Write(all)
+		}
+		_, _ = out.Write(m.unknown.appendLists(nil))
+		out.text("}")
 		clear(cache) // lets go of the records replaced or deleted since
 		m.encodeSpare = cache
-		begins := m.logs != nil && len(data) >= journalFrom && !m.journal.closing
-		if _, err := writeWhole(m.path, data, begins); err != nil {
+		begins := m.logs != nil && out.n >= int64(journalFrom) && !m.journal.closing
+		_, err = out.done(begins, func(put func() error) error {
+			// Nobody reads a text while the files change under their names.
+			m.texts.files.Lock()
+			defer m.texts.files.Unlock()
+			m.texts.shut()
+			if err := put(); err != nil {
+				return err
+			}
+			m.placesAre(wrote)
+			return nil
+		})
+		if err != nil {
 			return err
 		}
 		if _, err := os.Lstat(journalPath(m.path)); errors.Is(err, fs.ErrNotExist) {
 			m.journal.left = ""
 		}
-		if begins && m.startJournal(savedAt, len(data), eventSeq, schedules) {
-			m.encodeSpare, m.encBuf = nil, nil
+		if begins && m.startJournal(savedAt, out.n, eventSeq, schedules) {
+			m.encodeSpare = nil
 			for key, e := range m.encodeCache {
 				m.encodeCache[key] = encoded{rec: e.rec}
 			}
+			m.putAway(wrote)
 		}
 	}
 	m.mu.Lock()

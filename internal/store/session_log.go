@@ -437,6 +437,15 @@ func (f *sessionLog) eventsLocked() ([]*core.Event, error) {
 	if len(f.pending) == 0 {
 		return readEventFile(f.path)
 	}
+	data, err := f.withPendingLocked()
+	if err != nil {
+		return nil, err
+	}
+	return readEvents(bytes.NewReader(data))
+}
+
+// withPendingLocked is what the file will be once all of it is written.
+func (f *sessionLog) withPendingLocked() ([]byte, error) {
 	data, err := os.ReadFile(f.path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
@@ -447,49 +456,62 @@ func (f *sessionLog) eventsLocked() ([]*core.Event, error) {
 	if n := len(data); n > 0 && data[n-1] != '\n' {
 		data = append(data, '\n')
 	}
-	return readEvents(bytes.NewReader(append(data, joined(f.pending)...)))
+	return append(data, joined(f.pending)...), nil
 }
 
-// LoadAll returns every session's retained events, keyed by session id.
-func (l *SessionLogs) LoadAll() (map[string][]*core.Event, error) {
-	out := map[string][]*core.Event{}
+// eachLine gives every line of every session's log, one after the other: all of
+// them do not fit in memory. A line is only valid during the call.
+func (l *SessionLogs) eachLine(f func(session string, line []byte)) error {
 	entries, err := os.ReadDir(l.Root)
 	if errors.Is(err, fs.ErrNotExist) {
-		return out, nil
+		entries, err = nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return err
+	}
+	unwritten := map[string][]byte{} // what the disk has not taken yet
+	l.mu.Lock()
+	for id, log := range l.files {
+		log.mu.Lock()
+		if len(log.pending) > 0 {
+			unwritten[id], err = log.withPendingLocked()
+		}
+		log.mu.Unlock()
+		if err != nil {
+			break
+		}
+	}
+	l.mu.Unlock()
+	if err != nil {
+		return err
 	}
 	for _, e := range entries {
-		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") { // on its way out
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") || unwritten[e.Name()] != nil { // on its way out, or below
 			continue
 		}
 		path, err := l.Path(e.Name())
 		if err != nil {
 			continue
 		}
-		if _, err := os.Stat(path); err != nil {
-			continue
-		}
-		evs, err := readEventFile(path)
+		file, err := os.Open(path)
 		if err != nil {
-			return nil, err
+			if _, serr := os.Stat(path); serr != nil {
+				continue
+			}
+			return err
 		}
-		out[e.Name()] = evs
-	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	for id, f := range l.files {
-		f.mu.Lock()
-		if len(f.pending) > 0 {
-			out[id], err = f.eventsLocked()
-		}
-		f.mu.Unlock()
+		err = eventLines(file, func(line []byte) { f(e.Name(), line) })
+		file.Close()
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return out, nil
+	for id, data := range unwritten {
+		if err := eventLines(bytes.NewReader(data), func(line []byte) { f(id, line) }); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // FirstSeq is the oldest retained sequence for a task, 0 when it has no
@@ -591,23 +613,27 @@ func readEventFile(path string) ([]*core.Event, error) {
 
 func readEvents(f io.Reader) ([]*core.Event, error) {
 	var out []*core.Event
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64<<10), 16<<20)
-	for sc.Scan() {
-		line := sc.Bytes()
-		if len(strings.TrimSpace(string(line))) == 0 {
-			continue
-		}
+	err := eventLines(f, func(line []byte) {
 		var ev core.Event
-		if err := json.Unmarshal(line, &ev); err != nil {
-			continue // damaged tail from a crash
+		if json.Unmarshal(line, &ev) == nil { // else the damaged tail from a crash
+			out = append(out, &ev)
 		}
-		out = append(out, &ev)
-	}
-	if err := sc.Err(); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+func eventLines(f io.Reader, one func(line []byte)) error {
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 64<<10), 16<<20)
+	for sc.Scan() {
+		if line := bytes.TrimSpace(sc.Bytes()); len(line) > 0 {
+			one(line)
+		}
+	}
+	return sc.Err()
 }
 
 func eventLineLen(ev *core.Event) int {
