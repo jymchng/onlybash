@@ -164,6 +164,9 @@ func taskMetadata(o *Options) map[string]string {
 	if len(o.PluginDirs) > 0 {
 		md["plugin_dirs"] = strings.Join(o.PluginDirs, "\n")
 	}
+	if len(o.Channels) > 0 {
+		md["channels"] = strings.Join(o.Channels, "\n")
+	}
 	if o.DisableSlashCommands {
 		md["disable_skills"] = "true"
 	}

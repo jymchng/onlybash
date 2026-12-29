@@ -67,6 +67,7 @@ func (s *Settings) managedOnly() (keys []string) {
 		{"strictPluginOnlyCustomization", len(s.StrictPluginOnlyCustomization) > 0 && restricts(s.StrictPluginOnlyCustomization)},
 		{"allowManagedMcpServersOnly", s.AllowManagedMcpServersOnly}, {"allowManagedPermissionRulesOnly", s.AllowManagedPermissionRulesOnly},
 		{"strictKnownMarketplaces", s.StrictKnownMarketplaces != nil}, {"blockedMarketplaces", len(s.BlockedMarketplaces) > 0},
+		{"channelsEnabled", s.ChannelsEnabled != nil && !*s.ChannelsEnabled}, {"allowedChannelPlugins", s.AllowedChannelPlugins != nil},
 		{managedDomainsKey, s.Sandbox != nil && s.Sandbox.Network.AllowManagedDomainsOnly},
 	} {
 		if k.set {

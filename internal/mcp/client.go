@@ -175,6 +175,8 @@ type Client struct {
 	leftOut  []string                  // tools of the last list, each with the reason
 	links    map[string]chan struct{}  // being opened, closed when finished
 	roots    []string
+	// listeners get the messages of a channel (channel.go).
+	listeners map[string]func(ChannelMessage)
 }
 
 // Connect starts or dials a server and performs the initialize handshake.

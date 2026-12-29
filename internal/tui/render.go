@@ -66,6 +66,7 @@ type Options struct {
 	Tools                         string   // --tools: "" all, "none", or the built-in tools to offer
 	Effort                        string   // --effort, or /effort: reasoning effort for each turn
 	MCPConfig                     string   // --mcp-config: JSON object of extra MCP servers
+	Channels                      []string // --channels: MCP servers that may send messages into the conversation
 	PluginDirs                    []string // --plugin-dir: absolute plugin folders for this conversation
 	FileSuggestion                string   // the command of fileSuggestion
 	Announcements                 []string // companyAnnouncements

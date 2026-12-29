@@ -90,6 +90,18 @@ func SessionNotice(kind, name, outcome, detail string) Notice {
 	return Notice{Text: fmt.Sprintf("Session %q finished: %s", name, outcome), Detail: clipNotice(detail)}
 }
 
+// ChannelNotice is the row for a message that came through a channel.
+func ChannelNotice(server string, meta map[string]string, text string) Notice {
+	from := server
+	for _, k := range []string{"user", "sender", "from"} {
+		if meta[k] != "" {
+			from += " · " + clipNotice(meta[k])
+			break
+		}
+	}
+	return Notice{Text: "← " + from + ": " + clipNotice(text)}
+}
+
 // NoticeFrom is the row for a notice that is only text: its first line, and
 // the rest under it.
 func NoticeFrom(text string) Notice {

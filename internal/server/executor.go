@@ -75,6 +75,7 @@ type Executor struct {
 	endDue, ended map[string]*sessionEnd
 	// See model_switch.go.
 	watches     map[string]*hookWatch // by session
+	channels    channels
 	monitorsMu  sync.Mutex
 	monitors    map[string]map[string]string // by session: a monitor's key to its shell (monitors.go)
 	watching    sync.WaitGroup
@@ -559,6 +560,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			runSkills = reminderSkills(runSkills)
 		}
 		live, connected = liveServers(servers), connections(servers)
+		if depth == 0 {
+			e.listenTurn(ctx, task, session, servers)
+		}
 		if custom && task.Metadata[core.MetaReminder] == "" {
 			skillsAgain = func(ctx context.Context) []skills.Skill {
 				found, _, _, _ := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
@@ -567,6 +571,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		}
 		again = func(ctx context.Context) runtime.MCPNow {
 			_, tools, servers, arrived := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
+			if depth == 0 {
+				e.listenTurn(ctx, task, session, servers)
+			}
 			return runtime.MCPNow{Tools: tools, Live: liveServers(servers), Servers: connections(servers), Arrived: arrived}
 		}
 		if task.Metadata[core.MetaDescribe] == "true" {

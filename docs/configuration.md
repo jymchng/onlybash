@@ -2909,6 +2909,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `allowedMcpServers`, `deniedMcpServers`, `allowManagedMcpServersOnly` | the same, except for a list of allowed servers in a repository: [Which servers may start](skills-and-mcp.md#which-servers-may-start) |
 | `strictKnownMarketplaces` (or `allowedMarketplaces`), `blockedMarketplaces` | the same, in the managed settings only; they hold for a plugin installed from an address or folder too: [plugins.md](plugins.md#what-an-administrator-allows) |
 | `deniedModels`, `requiredMinimumVersion` | the same, in the managed settings only. The version is OnlyBash's: an older one does not start a conversation, `onlybash update` still works |
+| `channelsEnabled`, `allowedChannelPlugins` | in the managed settings only: `false` turns [channels](skills-and-mcp.md#channels) off, and a list allows only those plugins and no `server:`. Unset, a person may use any; Claude Code has a list of its own |
 | `strictPluginOnlyCustomization` | the same, in the managed settings only: [Only what plugins bring](#only-what-plugins-bring) |
 | `disableBundledSkills` | the same: none of the [skills that come with OnlyBash](skills-and-mcp.md#bundled-code-review-and-security-review) |
 | `sandbox.enabled`, `sandbox.failIfUnavailable` | the same ([Command sandbox](#command-sandbox)) |

@@ -82,6 +82,9 @@ settings:
   allowManagedHooksOnly
   allowManagedMcpServersOnly
   allowManagedPermissionRulesOnly
+  allowedChannelPlugins[]
+  allowedChannelPlugins[]..marketplace
+  allowedChannelPlugins[]..plugin
   allowedHttpHookUrls
   allowedMcpServers[]
   allowedMcpServers[]..serverCommand[]
@@ -130,6 +133,7 @@ settings:
   blockedMarketplaces[]..source
   blockedMarketplaces[]..url
   budgetExceededCommand
+  channelsEnabled
   claudeMd
   claudeMdExcludes[]
   claudeMdExcludes[].

@@ -422,6 +422,10 @@ type Settings struct {
 	// StrictPluginOnlyCustomization is true or a list of skills, agents, hooks
 	// and mcp: see PluginOnly. Managed settings only.
 	StrictPluginOnlyCustomization json.RawMessage `json:"strictPluginOnlyCustomization,omitempty"`
+	// ChannelsEnabled false turns --channels off, AllowedChannelPlugins are the
+	// only ones it may name: see ChannelRefused. Managed settings only.
+	ChannelsEnabled       *bool            `json:"channelsEnabled,omitempty"`
+	AllowedChannelPlugins *[]ChannelPlugin `json:"allowedChannelPlugins,omitempty"`
 	// DisableBundledSkills turns the skills that come with OnlyBash off.
 	DisableBundledSkills bool `json:"disableBundledSkills,omitempty"`
 	// FallbackModel lists models of the same provider to go on with, in
