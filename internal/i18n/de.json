@@ -183,9 +183,17 @@
     "other": "%d erwartete Neuaufbauten (Zusammenfassen)"
   },
   "%d failed": "%d fehlgeschlagen",
+  "%d features": {
+    "one": "%d Neuerung",
+    "other": "%d Neuerungen"
+  },
   "%d files": {
     "one": "%d Datei",
     "other": "%d Dateien"
+  },
+  "%d fixes": {
+    "one": "%d Korrektur",
+    "other": "%d Korrekturen"
   },
   "%d goals": {
     "one": "%d Ziel",
@@ -237,6 +245,10 @@
     "one": "%d Option fehlt: enter, dann Optionen einstellen",
     "other": "%d Optionen fehlen: enter, dann Optionen einstellen"
   },
+  "%d other changes": {
+    "one": "%d andere Änderung",
+    "other": "%d andere Änderungen"
+  },
   "%d plugins": {
     "one": "%d Plugin",
     "other": "%d Plugins"
@@ -272,6 +284,10 @@
   "%d schedules still start prompts in the earlier conversation; onlybash schedule list shows them.": {
     "one": "%d Zeitplan startet weiter Eingaben in der früheren Unterhaltung; onlybash schedule list zeigt ihn.",
     "other": "%d Zeitpläne starten weiter Eingaben in der früheren Unterhaltung; onlybash schedule list zeigt sie."
+  },
+  "%d security fixes": {
+    "one": "%d Korrektur zur Sicherheit",
+    "other": "%d Korrekturen zur Sicherheit"
   },
   "%d servers": {
     "one": "%d Server",
@@ -629,6 +645,7 @@
   "Created": "Angelegt",
   "Created %s.": "%s angelegt.",
   "Crunching": "Rechne",
+  "Current": "jetzt",
   "Current plan:": "Jetziger Plan:",
   "Current setting for %s: %s": "Jetzt für %s: %s",
   "Current streak": "Aktuelle Serie",
@@ -674,7 +691,7 @@
   "Effort": "Effort",
   "Effort is already %s": "Effort ist schon %s",
   "Effort is set by %s": "Effort ist durch %s festgelegt",
-  "Effort: ": "Aufwand: ",
+  "Effort: ": "Effort: ",
   "Effort: %s for this session": "Effort: %s für diese Sitzung",
   "Enable": "Einschalten",
   "Enable plugin": "Plugin einschalten",
@@ -881,8 +898,8 @@
   "Network": "Netzwerk",
   "Never mind": "Doch nicht",
   "New conversation, with an empty context. The earlier one is kept; to go back to it:": "Neue Unterhaltung, mit leerem Kontext. Die frühere bleibt erhalten; zurück zu ihr:",
-  "New custom theme": "Neues eigenes Theme",
-  "New custom theme…": "Neues eigenes Theme…",
+  "New custom theme": "Neues eigenes Farbschema",
+  "New custom theme…": "Neues eigenes Farbschema…",
   "New sessions: %s · %s": "Neue Sitzungen: %s · %s",
   "No MCP server is called %s.": "Es gibt keinen MCP-Server namens %s.",
   "No MCP servers. Add one: onlybash mcp add NAME -- COMMAND, or a .mcp.json in the project.": "Keine MCP-Server. Hinzufügen: onlybash mcp add NAME -- BEFEHL, oder eine .mcp.json im Projekt.",
@@ -1328,9 +1345,9 @@
   "The turn has read it already": "Die Runde hat sie schon gelesen",
   "The whole result is not there yet": "Das ganze Ergebnis ist noch nicht da",
   "Theme": "Farbschema",
-  "Theme set to %s.": "Theme ist jetzt %s.",
+  "Theme set to %s.": "Farbschema ist jetzt %s.",
   "Themes": "Farbschemas",
-  "Themes (choose one with /theme <name>):": "Themes (Auswahl mit /theme <Name>):",
+  "Themes (choose one with /theme <name>):": "Farbschemas (Auswahl mit /theme <Name>):",
   "There is more that has no effect. To see it all: onlybash config check": "Noch mehr ist ohne Wirkung. Alles zeigt: onlybash config check",
   "There is no conversation %s any more. /resume lists the others.": "Die Unterhaltung %s gibt es nicht mehr. /resume zeigt die anderen.",
   "There is no conversation to give along yet": "Es gibt noch keine Unterhaltung zum Mitgeben",
@@ -1369,7 +1386,7 @@
   "This session runs on another server. Leave with /exit and open it again.": "Diese Sitzung läuft auf einem anderen Server. Verlass sie mit /exit und öffne sie neu.",
   "This session's server has settings of its own: change them there.": "Der Server dieser Sitzung hat eigene Einstellungen: Ändere sie dort.",
   "This session: ": "Diese Sitzung: ",
-  "This theme belongs to a plugin and cannot be changed here.": "Dieses Theme gehört zu einem Plugin und ist hier nicht änderbar.",
+  "This theme belongs to a plugin and cannot be changed here.": "Dieses Farbschema gehört zu einem Plugin und ist hier nicht änderbar.",
   "Thought for %s": "Nachgedacht: %s",
   "Tip: Press esc to interrupt the current turn": "Tipp: esc unterbricht die laufende Runde",
   "Tip: Press shift+tab to cycle permission modes": "Tipp: shift+tab wechselt den Modus",
@@ -1407,7 +1424,7 @@
   "Unknown color %s. Choose one of: %s, default.": "Unbekannte Farbe %s. Möglich sind: %s, default.",
   "Unknown command: %s": "Unbekannter Befehl: %s",
   "Unknown command: %s. Did you mean %s?": "Unbekannter Befehl: %s. Meintest du %s?",
-  "Unknown theme %q. /theme lists them.": "Unbekanntes Theme %q. /theme zeigt alle.",
+  "Unknown theme %q. /theme lists them.": "Unbekanntes Farbschema %q. /theme zeigt alle.",
   "Update marketplace": "Marktplatz aktualisieren",
   "Update now": "Jetzt aktualisieren",
   "Updated": "Stand",
@@ -1815,6 +1832,7 @@
   "since the first day": "seit dem ersten Tag",
   "skip": "überspringen",
   "skipped": "übersprungen",
+  "source": "Quelle",
   "source ": "Quelle ",
   "source · ↑/↓ and enter to choose": "Quelle · ↑/↓ und enter wählt",
   "space back": "Leertaste zurück",
@@ -1858,7 +1876,7 @@
   "the turn ended before %s was called": "die Runde endete vor dem Aufruf von %s",
   "the turn ran out before %s was called": "die Runde reichte nicht bis zum Aufruf von %s",
   "the turn was cut off, so who changed it is not known": "die Runde brach ab, darum ist unbekannt, wer es war",
-  "there is a theme custom:%s already": "es gibt schon ein Theme custom:%s",
+  "there is a theme custom:%s already": "es gibt schon ein Farbschema custom:%s",
   "there is no folder ": "es gibt keinen Ordner ",
   "there is no sandbox on this computer: ": "auf diesem Rechner gibt es keine Sandbox: ",
   "this conversation": "diese Unterhaltung",

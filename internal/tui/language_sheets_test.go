@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/changelog"
 	"github.com/jymchng/onlybash/internal/i18n"
 )
 
@@ -63,6 +64,15 @@ func TestGermanSheets(t *testing.T) {
 	show("/copy", m.renderInfoSheet)
 	m.info = &infoSheet{tabs: []string{"Changelog"}, log: &changelogView{query: "nothing has this"}}
 	show("/changelog", m.renderInfoSheet)
+	for _, n := range []int{1, 2} {
+		r := changelog.Release{}
+		for _, name := range []string{"Added", "Fixed", "Security", "Changed"} {
+			r.Sections = append(r.Sections, changelog.Section{Name: name, Items: make([]string, n)})
+		}
+		if got := releaseSummary(r); got != map[int]string{1: "1 Neuerung, 1 Korrektur, 1 Korrektur zur Sicherheit, 1 andere Änderung", 2: "2 Neuerungen, 2 Korrekturen, 2 Korrekturen zur Sicherheit, 2 andere Änderungen"}[n] {
+			t.Errorf("%q", got)
+		}
+	}
 	m.aside.asked = []*sideExchange{{question: "Why?", answer: "So."}, {question: "And now?"}}
 	for at := range m.aside.asked {
 		m.openSide()

@@ -545,7 +545,7 @@ func (d *diffPanel) hint() string {
 
 func (d *diffPanel) turnName(i int) string {
 	if i < 0 || i >= len(d.turns) {
-		return "Current"
+		return i18n.T("Current")
 	}
 	return fmt.Sprintf("T%d %s", i+1, termtext.Printable(d.turns[i].text))
 }
@@ -561,10 +561,10 @@ func (m *model) turnRow(d *diffPanel, i int) string {
 func (m *model) renderDiffSource(line func(string)) {
 	st, d := m.styles, m.diff
 	if d.focus != diffOnSource {
-		line(st.dim.Render("source ") + d.turnName(d.turn))
+		line(st.dim.Render(i18n.T("source ")) + d.turnName(d.turn))
 		return
 	}
-	line(st.dim.Render("source"))
+	line(st.dim.Render(i18n.T("source")))
 	from, to := window(d.source, len(d.turns)+1, m.diffRoom())
 	for i := from; i < to; i++ {
 		line(st.hit(hitEnter, i, i == d.source) + m.turnRow(d, i))
