@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -91,10 +92,18 @@ func (e *EngineImpl) askTool(cfg *Config) tool {
 			if err != nil {
 				return errorResult("asking the user failed: %v", err)
 			}
+			byProgram := answers[core.ProgramAnswer] != ""
+			if byProgram {
+				answers = maps.Clone(answers)
+				delete(answers, core.ProgramAnswer)
+			}
 			agreed := cfg.batchAnswered(answers)
 			res := newResult()
 			res.Data["answers"] = answers
 			res.Data["content"] = AnswerText(args.Questions, answers)
+			if byProgram {
+				return res
+			}
 			cfg.Modes.hear(cfg.Judge, "(Answers to the agent's questions; the questions and choices are the agent's words.) "+AnswerText(args.Questions, answers)+agreed)
 			return res
 		},
