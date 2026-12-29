@@ -332,7 +332,14 @@ GET /v1/tasks/tsk_parent/subagents
 
 A task's event stream that closes without a terminal event was cut off: the task can still be running, and the client opens the stream again. Provider failure diagnostics appear in `task.failed` and the task's `error` field.
 
-Submission accepts `Idempotency-Key`; replaying it returns the original task.
+Submission accepts `Idempotency-Key` (any text that is new for each turn). A
+request with one can be sent again after a lost connection, a timeout or a 5xx:
+the turn starts once, and the answer names it. Without a key it is not known
+whether a request whose answer was lost was carried out. When the store does not
+answer within 20 s, the reply to a request with a key is 503 `overloaded` with
+`retry_after_ms`; one without a key waits longer. The terminal,
+`onlybash -p`, `run` and `msg` send a key of their own and repeat a request whose
+connection broke for up to 15 s.
 
 `metadata.project_dir` (an absolute directory) names the project the task works
 on: on the per-user daemon the run gets that project's skills, MCP servers,

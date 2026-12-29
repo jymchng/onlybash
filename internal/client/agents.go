@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
-	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -199,28 +198,6 @@ type TaskRef struct {
 	// FromProgram says that the daemon took the caller for a program that it
 	// started itself, so the prompt does not count as the person's.
 	FromProgram bool `json:"from_program"`
-}
-
-// SubmitTask submits a task. An empty idempotency key disables replay
-// protection.
-func (c *Client) SubmitTask(ctx context.Context, agentID string, in TaskSubmit, idempotencyKey string) (*TaskRef, error) {
-	path := agentPath(agentID) + "/tasks"
-	var out TaskRef
-	if idempotencyKey == "" {
-		if err := c.do(ctx, "POST", path, in, &out); err != nil {
-			return nil, err
-		}
-		return &out, nil
-	}
-	req, err := c.newJSONRequest(ctx, "POST", path, in)
-	if err != nil {
-		return nil, err
-	}
-	calls.SetHeader(req.Header, "Idempotency-Key", idempotencyKey)
-	if err := c.send(req, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
 }
 
 // GetTask fetches a task.
