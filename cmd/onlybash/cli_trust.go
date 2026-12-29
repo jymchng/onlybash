@@ -14,6 +14,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/startedby"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -340,6 +341,9 @@ func mayStart(dir string, background bool, in io.Reader, w io.Writer) (ok bool, 
 func mayStartIn(dir string, background bool, in *person, w io.Writer) (ok bool, done func()) {
 	done = func() {}
 	q, err := config.AskAboutFolder(dir)
+	if in != nil && err == nil && q != nil && !q.Trusted && !q.Refused && startedby.Agent() {
+		in = nil // its answer would stay for good
+	}
 	switch {
 	case q == nil:
 		return true, done // an error is reported with the settings

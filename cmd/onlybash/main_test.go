@@ -6,6 +6,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/startedby"
 	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
@@ -29,6 +30,7 @@ func TestMain(m *testing.M) {
 	_ = os.Setenv("ONLYBASH_HOME", dir)
 	// The tests act as a person, also when an agent runs them.
 	_ = os.Unsetenv(sandbox.InCommand)
+	startedby.Limited = func() bool { return false }
 	// The tests start in this repository, where --bg needs its trust.
 	if q, err := config.AskAboutFolder("."); err == nil && q != nil {
 		if err := q.Answer(true); err != nil {
