@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/startedby"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -68,7 +69,8 @@ func purge(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	case asJSON && !yes && !dry:
 		return usageError(stderr, "--json needs --dry-run or --yes")
 	}
-	if !dry && inAgentsCommand() {
+	if !dry && startedby.Agent() {
+		defer hintRestart(stderr)
 		return fail(stderr, errs.Errorf("nothing is deleted: run this yourself in a terminal of your own. In a command that OnlyBash runs, purge only lists (--dry-run)"))
 	}
 	path, shown := core.EveryProject, "every project"

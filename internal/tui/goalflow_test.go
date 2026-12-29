@@ -18,6 +18,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	llm "github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/server"
+	"github.com/jymchng/onlybash/test/lab"
 )
 
 func flowEv(typ string, data map[string]any) *core.Event {
@@ -326,8 +327,8 @@ func TestFlowAgainstServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ts := httptest.NewServer(srv.Handler())
-	t.Cleanup(func() { _ = srv.Close(); ts.CloseClientConnections(); ts.Close() })
+	ts := lab.Serve(t, srv.Handler())
+	t.Cleanup(func() { _ = srv.Close() })
 	c := client.New(ts.URL)
 	ag := gateAgent(t, c, "main", "fake-1", "fake")
 	m := gateTUI(t, c, ag, t.TempDir())

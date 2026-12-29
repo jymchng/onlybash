@@ -150,7 +150,7 @@ func (p *Postgres) CreateSchedule(ctx context.Context, s *core.Schedule) error {
 	if err := checkSchedule(s); err != nil {
 		return err
 	}
-	data, err := json.Marshal(s)
+	data, err := jsonText(s)
 	if err != nil {
 		return errs.Errorf("create schedule: encode: %w", err)
 	}
@@ -204,7 +204,7 @@ func (p *Postgres) UpdateSchedule(ctx context.Context, s *core.Schedule, expecte
 	if err := checkScheduleVersion(s, expected); err != nil {
 		return err
 	}
-	data, err := json.Marshal(s)
+	data, err := jsonText(s)
 	if err != nil {
 		return errs.Errorf("update schedule: encode: %w", err)
 	}

@@ -1,0 +1,20 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: standin-…
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   1 awaiting input
+
+  Enter/→ to open · type a task to start a session · esc to…
+
+  Needs input
+❯ ✔ review  hello                                         0s
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────
+  standin-1 · enter to open · space to reply · ctrl+x to
+  stop/remove · ? for shortcuts
+

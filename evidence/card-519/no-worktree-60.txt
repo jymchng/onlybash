@@ -1,0 +1,28 @@
+⚠ one: it works in /home/me/repo
+  like the conversation, because git could not make a
+  worktree for it: Permission denied
+
+Thought for 2s, ran 1 shell command, ran 1 agent
+
+● started
+
+✻ Brewed for 2s · done 11:11 · 300 tokens · $0.03
+
+● Agent "read one" finished · 5s
+
+Thought for 0s
+
+● Heard: <task-notification>
+  Background agent "read one" (one) finished. Its answer:
+  one done
+
+  This subagent had no worktree of its own: it works in
+  /home/me/repo like the
+  conversation
+
+✻ Pondered for 0s · done 11:11 · 100 tokens · $0.01
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+

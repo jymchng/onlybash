@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/startedby"
 )
 
 // The daemon finds out by itself who is connected: a program that it started,
@@ -65,7 +66,7 @@ func TestPeerOrigin(t *testing.T) {
 // A daemon that another one started keeps the limit it has.
 func TestMarkedLimits(t *testing.T) {
 	for most, want := range map[uint64]bool{819200: false, 819199: true, 1<<64 - 1: false, 1<<64 - 2: true, 1<<64 - 3: false} {
-		if got := marked(most); got != want {
+		if got := startedby.LimitOfDaemon(most); got != want {
 			t.Errorf("%d: %v", most, got)
 		}
 	}

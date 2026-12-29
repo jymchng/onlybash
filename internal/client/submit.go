@@ -31,7 +31,7 @@ func (c *Client) SubmitTask(ctx context.Context, agentID string, in TaskSubmit, 
 	}
 	var out TaskRef
 	arrived, end := false, time.Now().Add(submitAgainFor)
-	traced := httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { arrived = true }})
+	traced := httptrace.WithClientTrace(context.WithValue(ctx, promptKey{}, true), &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { arrived = true }})
 	for wait := 100 * time.Millisecond; ; wait = min(2*wait, 2*time.Second) {
 		err := c.doKeyed(traced, "POST", agentPath(agentID)+"/tasks", key, in, &out)
 		var refused *APIError

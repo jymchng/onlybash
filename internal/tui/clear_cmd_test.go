@@ -19,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	llm "github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/server"
+	"github.com/jymchng/onlybash/test/lab"
 )
 
 // clearTurn submits text as the terminal would, waits for the end of the task
@@ -66,8 +67,8 @@ func TestClearStartsAnEmptyContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ts := httptest.NewServer(srv.Handler())
-	t.Cleanup(func() { _ = srv.Close(); ts.CloseClientConnections(); ts.Close() })
+	ts := lab.Serve(t, srv.Handler())
+	t.Cleanup(func() { _ = srv.Close() })
 	c := client.New(ts.URL)
 	wire := func() string {
 		reqs := script.Requests()

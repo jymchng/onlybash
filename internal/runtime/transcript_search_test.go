@@ -65,6 +65,32 @@ func TestTranscriptSearch(t *testing.T) {
 	}
 }
 
+// A search for what a person sees finds nothing that a run added to a prompt.
+func TestTranscriptSearchSeen(t *testing.T) {
+	t.Parallel()
+	const file = `{"entries":[
+		{"role":"user","content":"<system-reminder>oldhidden</system-reminder>"},
+		{"role":"user","content":"typed old\n\n<mentioned-files>\na.txt\n\nmentionhidden\n</mentioned-files>"},
+		{"role":"user","content":"typed new\n\nnewhidden","shown":{"text":"typed new"}},
+		{"role":"user","content":"noticehidden","shown":{}},
+		{"role":"assistant","content":"answered"}]}`
+	path := filepath.Join(t.TempDir(), "transcript.json")
+	if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for phrase, want := range map[string]string{"oldhidden": "", "mentionhidden": "", "newhidden": "", "noticehidden": "", "typed old": "typed old", "typed new": "typed new", "answered": "answered"} {
+		s := NewTranscriptSearch(phrase)
+		s.Seen = true
+		m, err := s.File(context.Background(), path)
+		if err != nil || (m == nil) != (want == "") || m != nil && m.Text != want {
+			t.Errorf("%s: %+v %v", phrase, m, err)
+		}
+		if m, _, _ := searchText(t, phrase, file); m == nil {
+			t.Errorf("%s: a terminal's search does not find it any more", phrase)
+		}
+	}
+}
+
 func TestTranscriptSearchEscapes(t *testing.T) {
 	t.Parallel()
 	for _, file := range []string{
