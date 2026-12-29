@@ -209,7 +209,7 @@ func (a *Anthropic) completeStream(ctx context.Context, req Request, h StreamHan
 		return nil, errs.Errorf("anthropic: encode request: %w", err)
 	}
 	url := a.cfg.anthropicURL("messages")
-	st := &streamState{h: h, keepReasoning: a.cfg.Reasoning.Replay == ReplayThinking}
+	st := &streamState{h: h, keepReasoning: a.cfg.Reasoning.Replay == ReplayThinking || req.ThinkingSummary}
 	return retryTransient(ctx, st, func() (*Response, error) { return a.send(ctx, body.Model, url, payload, st) })
 }
 
@@ -272,7 +272,11 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 // response converts a reply from modelName and attaches its reasoning.
 func (a *Anthropic) response(in *anthropicResponse, modelName string) *Response {
 	out := fromAnthropicResponse(in)
-	if len(in.blocks) > 0 && !(in.StopReason == "max_tokens" && unsigned(in.blocks)) {
+	if a.cfg.Reasoning.Replay != ReplayThinking {
+		if s := thinkingText(in.blocks); s != "" {
+			out.Message.Reasoning = &Reasoning{Summary: s, Provider: a.cfg.Name, Model: modelName}
+		}
+	} else if len(in.blocks) > 0 && !(in.StopReason == "max_tokens" && unsigned(in.blocks)) {
 		out.Message.Reasoning = nativeReasoning(in.blocks, out.Message, a.cfg.Name, modelName)
 	}
 	return out
@@ -298,6 +302,9 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 		if req.Effort == "xhigh" || req.Effort == "max" {
 			req.Effort = "high" // more is refused without thinking
 		}
+	}
+	if req.ThinkingSummary && out.Thinking == nil && claudeThinks(modelName) {
+		out.Thinking = map[string]any{"type": "adaptive", "display": "summarized"}
 	}
 	if e := TakenEffort(WireAnthropic, nil, modelName, req.Effort); e != "" {
 		out.OutputConfig = map[string]any{"effort": e}

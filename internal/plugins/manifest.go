@@ -493,7 +493,7 @@ func (l *loader) skills(raw json.RawMessage, onlyExtra bool) {
 }
 
 func (l *loader) command(name string, s skills.PluginSkill) {
-	if !skills.ValidCommandName(name) {
+	if name = skills.NormalName(name); !skills.ValidCommandName(name) {
 		l.problem("command %q: invalid name", name)
 		return
 	}

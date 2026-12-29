@@ -30,7 +30,7 @@ See template.md for the format.
 
 | Field | |
 | --- | --- |
-| `name` | letters, digits, `-`, `_` and `.`; at most 64 |
+| `name` | letters and digits of any alphabet, `-`, `_` and `.`; at most 64 characters. A plugin's own name has `A-Z a-z 0-9` only |
 | `description`, `when_to_use` | what the model reads to decide, 1,536 characters together |
 | `argument-hint` | shown dim after `/release-notes ` when the name is complete |
 | `arguments` | names for `$version` and so on |
@@ -495,6 +495,7 @@ left out whole, and you see which. A line `@other-file.md` is not replaced by th
 | `/simplify [pr\|branch\|commit\|range\|path]` | Clean up the change, with the targets of `/code-review`: four subagents look for things that exist already, needless parts, wasted work and code in the wrong place, then it makes the changes in the working tree. It looks for no bugs and does not commit |
 | `/verify [what to check]` | Build and start the app, do what the change is for and compare. Tests and type checks are no proof. The steps that worked go into `.claude/skills/verify/SKILL.md`; from then on that skill is your `/verify` |
 | `/run [what to do]` | Start the app, use it and say what happened |
+| `/run-skill-generator [what to know]` | Get the app to run in a clean copy of the repository and write what worked to `.claude/skills/run-NAME/SKILL.md`, with a script when starting takes more than a few commands. `/run`, `/verify` and other agents go by it from then on. It is not committed. Once for each project, and again when building or starting it changes |
 | `/batch <what to change>` | [A large change in parts](#batch), each by an agent in a worktree of its own |
 | `/fewer-permission-prompts` | Allow harmless commands and MCP tools that this project's last 50 conversations used more than once. OnlyBash makes the list, each rule for exactly the call that ran; the model picks those that only read. The rules go into `.onlybash/settings.local.json` |
 | `/update-config [request]` | Change a settings file as you say it in words |
@@ -509,6 +510,31 @@ left out whole, and you see which. A line `@other-file.md` is not replaced by th
   `verify`, then `AGENTS.md`, the README and the project's build files.
 - As above, only you can start them, a skill of your own with the name replaces
   one, `skillOverrides` switches one off, and `disableBundledSkills` all of them.
+
+### /insights and /team-onboarding
+
+| Command | What it does |
+| --- | --- |
+| `/insights` | Writes a report on how you work: which projects you work on, what you ask for, what got in the way and what may be worth a try |
+| `/team-onboarding [what to add]` | Has the agent write `ONBOARDING.md`, a guide that a new teammate pastes as their first message |
+
+Both go by the conversations of the last 30 days on this computer: `/insights` by those of
+all projects, `/team-onboarding` by those of this project only. The newest 200 with two prompts
+or more count, fewer when the model's context is small; the report then says "200 (412 total)".
+
+**You are asked before anything is sent**, with the model it goes to, how many conversations
+and about how many tokens. What goes there is up to five prompts of each conversation,
+shortened, and counts of tools, programs, commands, MCP servers and errors. The model's answers,
+the output of commands and files are not in it, and a prompt with a line that looks like a key
+or password is left out. Nothing goes anywhere else, and the tokens cost what they always do.
+With `-p` nobody can be asked: it says what it would send, and `onlybash -p "/insights yes"`
+does it. A command of the agent, another session and a subagent cannot start either.
+
+The report is `~/.onlybash/usage-data/report.html`, a page that loads nothing from elsewhere,
+with a copy for each run beside it. With `cleanupPeriodDays` set, old ones are deleted
+like [old conversations](configuration.md#deleting-old-conversations); else they stay. Read
+`ONBOARDING.md` before you pass it on: the model is told to leave out what is personal, and it can
+miss something. It is not committed.
 
 ### /batch
 
@@ -789,6 +815,8 @@ they do not take. So one odd tool does not stop the others, when tools are [sent
   of them. `enum` and `not` at the root become a sentence before the description. A provider on this computer
   (`http://localhost`, `127.0.0.1`) gets a tool that would be left out as the server wrote it.
 * `/mcp`, `onlybash mcp list` and `mcp get` name each such tool and the reason.
+* The model is told once which tools of a server it does not get, by name and without the server's own words, so that you can
+  ask it why one is missing. It hears of it again when that changes, such as with a model of another API.
 * Tools that are loaded on demand, the usual way, are not concerned: they work with the server's own schema.
 
 A tool without a name, or whose entry in the server's list cannot be read, is left out everywhere and named in the
@@ -904,7 +932,9 @@ The server finds the project's folder in `CLAUDE_PROJECT_DIR` and `ONLYBASH_PROJ
 `/mcp reconnect NAME` closes the connection and makes a new one; `/mcp reconnect all`
 tries those that are not connected. The first connection to a server by URL is tried up to
 three more times, with short waits, when it cannot be reached or answers with a 5xx, 408 or
-429. `/mcp disable NAME` switches a server off in this
+429. A connection to one that is lost later is made again in the background: up to five tries, the
+first after a second, each wait twice as long as the one before. Until then `/mcp` shows the server as
+starting, and the model is told so. `/mcp disable NAME` switches a server off in this
 project and `/mcp enable NAME` on again; both take `all`. They write
 `disabledMcpServers` in the project's `settings.local.json`, or for a project's own
 server take back the approval. `enable` does not approve one: use `/mcp approve NAME`,
@@ -1084,6 +1114,11 @@ refreshes on its own but cannot open a browser, so a fresh sign-in runs in your
 terminal or the TUI. Tokens are never logged, printed by `onlybash mcp get`, or
 shown by `/mcp`.
 
+In a conversation on another computer (`onlybash attach box:demo`) the servers
+are called from there, so the sign-in belongs there too. OnlyBash opens nothing
+here and names the command to run on that computer: `onlybash mcp login --paste
+NAME`.
+
 Optional fields under `auth`-adjacent `"oauth"`:
 
 | Field | For |
@@ -1259,7 +1294,7 @@ run, and delegated subagents inherit the directory. A server started with
 `onlybash server` is shared, so it ignores `project_dir` and uses only the
 user-level skills and servers of the account it runs as. MCP connections stay
 open between runs and are restarted if their configuration changes; a server
-that failed is retried after 30 seconds.
+that failed is retried by the next run after 30 seconds.
 
 `GET /v1/skills` and `GET /v1/mcp` report what a run would get (see
 `docs/api.md`).

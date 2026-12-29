@@ -49,9 +49,11 @@ type Status struct {
 	Tools []string `json:"tools,omitempty"`
 	// ToolProblems says why a model does not get some tools.
 	ToolProblems []string `json:"tool_problems,omitempty"`
-	Server       string   `json:"server_info,omitempty"`
-	Protocol     string   `json:"protocol,omitempty"` // the MCP revision spoken with it
-	Source       string   `json:"source,omitempty"`
+	// LeftOut are the tools that no model gets, by their names.
+	LeftOut  []string `json:"-"`
+	Server   string   `json:"server_info,omitempty"`
+	Protocol string   `json:"protocol,omitempty"` // the MCP revision spoken with it
+	Source   string   `json:"source,omitempty"`
 	// HeadersHelper and Cwd are as configured.
 	HeadersHelper string `json:"headers_helper,omitempty"`
 	Cwd           string `json:"cwd,omitempty"`
@@ -119,7 +121,8 @@ type Manager struct {
 	mu    sync.Mutex
 	conns map[string]*conn
 	late  map[string]bool // see Soon
-	over  bool            // closed
+	back  map[string]*comeback
+	over  bool // closed
 	// signIns are the questions to sign in, by the server's name.
 	signIns map[string]*signIn
 }
@@ -234,12 +237,17 @@ func (m *Manager) tools(ctx context.Context, entries []Entry, dir string, late f
 				statuses[i].State, statuses[i].Error, statuses[i].Why = StateFailed, "the connection was closed", "the connection was closed"
 				return
 			}
-			live.lost = func(ctx context.Context, err error) { m.lost(ctx, key, c, err) }
+			live.lost = func(ctx context.Context, err error) { m.lost(ctx, &e, dir, key, c, err) }
 			statuses[i].Skills, statuses[i].SkillProblems = live.offeredSkills(&e), live.problems
 			statuses[i].Live, statuses[i].Prompts = &live, live.Prompts
 			for _, r := range live.Resources {
 				if Mentionable(r.URI) {
 					statuses[i].Resources = append(statuses[i].Resources, r)
+				}
+			}
+			for _, p := range leftOut {
+				if name, _, ok := strings.Cut(p, ": "); ok { // else it has none
+					statuses[i].LeftOut = append(statuses[i].LeftOut, SafeName(name))
 				}
 			}
 			for _, p := range append(slices.Clone(leftOut), toolProblems(&e, tools)...) {
@@ -348,6 +356,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	}
 	cfg, err := e.withHelper(cctx, cfg, dir, m.home())
 	if err != nil {
+		err = newGiven(cfg).from(err)
 		c.err, c.failedAt = err, time.Now()
 		return nil, key, err
 	}
@@ -357,7 +366,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	}
 	cfg.Env = projectEnv(cfg.Env, dir)
 	client, err := ConnectWithToken(cctx, cfg, e.workdir(dir), m.ClientVersion, token)
-	for wait := firstWait; wait <= 4*firstWait && passing(err) && pause(cctx, wait); wait *= 2 {
+	for wait := firstWait; wait <= 4*firstWait && ctx.Value(oneTryKey{}) == nil && passing(err) && pause(cctx, wait); wait *= 2 {
 		client, err = ConnectWithToken(cctx, cfg, e.workdir(dir), m.ClientVersion, token)
 	}
 	if err == nil {
@@ -425,12 +434,14 @@ func (m *Manager) reread(ctx context.Context, e *Entry, c *conn) error {
 	return nil
 }
 
-// lost forgets a connection that failed, so that the next use makes another.
-func (m *Manager) lost(ctx context.Context, key string, c *conn, err error) {
+// lost forgets a connection that failed, so that the next use makes another,
+// or the tries in the background.
+func (m *Manager) lost(ctx context.Context, e *Entry, dir, key string, c *conn, err error) {
 	var rpc *rpcError
 	var fault faultError
 	if err != nil && !errors.As(err, &fault) && (!errors.As(err, &rpc) || rpc.Code == codeVersion) && ctx.Err() == nil {
 		m.drop(key, c)
+		m.comeBack(ctx, e, dir, key)
 	}
 }
 
@@ -451,6 +462,7 @@ func (m *Manager) forget(e *Entry, dir string, failed bool) {
 	cfg.Disabled = false
 	cfg, _ = cfg.Expanded(m.lookup)
 	key := e.key(cfg, dir)
+	m.stopComeback(key)
 	m.mu.Lock()
 	c := m.conns[key]
 	m.mu.Unlock()
@@ -497,6 +509,9 @@ func (m *Manager) Close() error {
 	m.mu.Lock()
 	conns := m.conns
 	m.conns, m.over = nil, true
+	for _, b := range m.back {
+		b.stop()
+	}
 	m.mu.Unlock()
 	var wg sync.WaitGroup
 	for _, c := range conns {

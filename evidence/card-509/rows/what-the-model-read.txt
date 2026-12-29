@@ -1,0 +1,1 @@
+told: Tools of MCP server orders that you do not get, because the server describes them in a way that your API does not accept: export_orders. If the user asks for one, say so; /mcp shows the reason.

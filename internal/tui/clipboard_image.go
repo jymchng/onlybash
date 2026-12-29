@@ -250,7 +250,7 @@ func (m *model) pasteClipboard() tea.Cmd {
 	m.toast, m.toastUntil = i18n.T("Pasting…"), time.Now().Add(clipboardWait)
 	rs := []rune(m.input.Value())
 	before := string(rs[:min(m.input.Position(), len(rs))])
-	sys, remote := systemClipboard, m.opts.RemoteServer
+	sys, place := systemClipboard, m.signInPlace()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), clipboardWait)
 		defer cancel()
@@ -258,8 +258,8 @@ func (m *model) pasteClipboard() tea.Cmd {
 		if msg.picture, msg.why = sys.picture(ctx); msg.picture != nil {
 			if err := runtime.CheckImage(msg.picture); err != nil {
 				msg.picture, msg.why = nil, i18n.F("The picture cannot be sent: %s.", err)
-			} else if remote {
-				msg.picture, msg.why = nil, i18n.T("A picture can be pasted only when OnlyBash's daemon runs on this computer. Copy it there and paste its full path.")
+			} else if place != "" {
+				msg.picture, msg.why = nil, i18n.F("A picture cannot be pasted for %s. Copy the file there and give its full path in the prompt.", place)
 			}
 			return msg
 		}

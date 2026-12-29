@@ -75,6 +75,20 @@ func forOpenAI(tools []ToolSchema, baseURL string) []ToolSchema {
 	return out
 }
 
+// LeavesOut reports whether p would send its model a request without t, since
+// its API takes no schema of it.
+func LeavesOut(p Provider, t *ToolSchema) bool {
+	switch p := p.(type) {
+	case *Anthropic:
+		return t.Strict != nil && t.Strict.Refused
+	case *OpenAI:
+		return t.OpenAI != nil && t.OpenAI.Refused && !OnThisComputer(p.cfg.BaseURL)
+	case *Codex:
+		return t.OpenAI != nil && t.OpenAI.Refused && !OnThisComputer(p.cfg.BaseURL)
+	}
+	return false
+}
+
 // StrictTool is a tool for an API that checks the schemas.
 type StrictTool struct {
 	Description string
@@ -125,6 +139,9 @@ type Request struct {
 	// NoThinking asks for a reply without thinking, where the model and the
 	// settings (reasoning.off) allow it.
 	NoThinking bool
+	// ThinkingSummary asks for a summary of the thinking, where a model that
+	// always thinks leaves its text out. It changes nothing else.
+	ThinkingSummary bool
 	// HasFallback says that another model takes over when this one is not
 	// available: a silent provider is then not asked again.
 	HasFallback bool

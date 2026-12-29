@@ -1,0 +1,5 @@
+{"index":0,"final":false,"delta":"**Two** steps:\n\n"}
+{"index":1,"final":false,"delta":"1. Build with `make`.\n"}
+{"index":2,"final":false,"delta":"2. Run the *tests*.\n\n"}
+{"index":3,"final":false,"delta":"The token is tok-12345.\n"}
+{"index":4,"final":true,"delta":"That is all."}

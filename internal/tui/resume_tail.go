@@ -7,13 +7,13 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"time"
 	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // ResumeTail is how many of the newest entries a resume draws first.
@@ -31,7 +31,7 @@ func ResumeEntries(ctx context.Context, c *client.Client, sessionID string) (ent
 
 // earlierRow stands for the entries not drawn yet.
 func earlierRow(st *styles, n int) string {
-	return st.dim.Render(fmt.Sprintf("  … %s (scroll up to load)", plural(n, "earlier message", "earlier messages"))) + "\n\n"
+	return st.dim.Render(i18n.N(n, "  … %d earlier message (scroll up to load)", "  … %d earlier messages (scroll up to load)")) + "\n\n"
 }
 
 // EarlierWindow is how many earlier entries one scroll near the top loads.
@@ -141,7 +141,7 @@ func (m *model) applyEarlier(msg earlierLoadedMsg) tea.Cmd {
 	e.busy = false
 	if msg.err != nil {
 		m.earlierAt, m.earlier = 0, nil
-		m.history[at] = m.styles.dim.Render("  … earlier messages could not be loaded") + "\n\n"
+		m.history[at] = m.styles.dim.Render(i18n.T("  … earlier messages could not be loaded")) + "\n\n"
 		return m.resumeSearch(e)
 	}
 	anchor := -1

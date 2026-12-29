@@ -31,13 +31,18 @@ func (m *Manager) Patience(someoneWaits bool) time.Duration {
 // when it began to start, holds nothing up. Its state is StateStarting, and one
 // that was once so late is not waited for again until it has been there. arrived
 // reports whether one of them has connected or failed since; it is nil when
-// none is late.
+// none is late. A lost server that is tried again in the background is late too.
 func (m *Manager) Soon(ctx context.Context, entries []Entry, dir string, wait time.Duration) (_ []BoundTool, _ []Status, arrived func() bool) {
 	late, waits := map[int]chan struct{}{}, map[int]time.Time{} // until when
+	keys := map[int]string{}
 	for i, e := range entries {
 		cfg, _ := e.Config.Expanded(m.lookup)
 		key := e.key(cfg, dir)
-		if e.Blocked != "" || e.Config.Disabled || e.NeedsApproval || e.Agent != "" || m.settled(key) {
+		if e.Blocked != "" || e.Config.Disabled || e.NeedsApproval || e.Agent != "" {
+			continue
+		}
+		keys[i] = key
+		if m.settled(key) {
 			continue
 		}
 		if !m.wasLate(key) {
@@ -67,6 +72,11 @@ func (m *Manager) Soon(ctx context.Context, entries []Entry, dir string, wait ti
 				cfg, _ := entries[i].Config.Expanded(m.lookup)
 				m.setLate(entries[i].key(cfg, dir), true)
 			}
+		}
+	}
+	for i, key := range keys {
+		if done := m.returning(key); done != nil && late[i] == nil {
+			late[i] = done
 		}
 	}
 	if len(late) > 0 {

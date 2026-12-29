@@ -382,7 +382,7 @@ func (m *messenger) sendFabric(ctx context.Context, r *recipient, message string
 		Source:          core.Party{SessionID: m.session.ID, AgentID: m.session.AgentID, MachineID: srv.Fabric.MachineID()},
 		Destination:     core.Party{SessionID: mirror.Remote.SessionID, MachineID: mirror.Remote.Host},
 		Type:            core.MsgTaskSubmit,
-		Payload:         map[string]any{"prompt": text},
+		Payload:         map[string]any{"prompt": text, "mode": string(m.modeNow(ctx))}, // the turn there gets no looser one
 		Delivery:        core.Delivery{Mode: fabricDeliveryMode(srv)},
 		Timestamp:       core.Now(),
 	}

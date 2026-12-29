@@ -1,0 +1,302 @@
+=== en · /tasks
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier
+     one is kept; to go back to it:
+     /resume ses_my84rotyc4a30ac4e85ce430
+
+❯ run: sleep 70
+
+● I run it.
+
+● Bash(sleep 70)
+  ⎿  Running in the background (↓ to manage)
+Thought for 3s, ran 1 shell command
+
+● The command said: {"background":true,"message":"Command
+  was manually backgrounded by user with ID: sh_13958_2. You
+  will be told when it ends, so do not poll it; carry on, or
+  end your turn. Read its output with shell_ou
+
+✻ Pondered for 3s · 0 tokens · 1 shell still running
+────────────────────────────────────────────────────────────
+  Background
+  1 shell
+
+  ❯ ● sleep 70                      shell · running · 10s
+      Earlier in this session (0)
+
+  ↑/↓ to navigate · x to stop · enter to view · esc to close
+
+=== en · /tasks, the page of a command
+     /resume ses_my84rotyc4a30ac4e85ce430
+
+❯ run: sleep 70
+
+● I run it.
+
+● Bash(sleep 70)
+  ⎿  Running in the background (↓ to manage)
+Thought for 3s, ran 1 shell command
+
+● The command said: {"background":true,"message":"Command
+  was manually backgrounded by user with ID: sh_13958_2. You
+  will be told when it ends, so do not poll it; carry on, or
+  end your turn. Read its output with shell_ou
+
+✻ Pondered for 3s · 0 tokens · 1 shell still running
+────────────────────────────────────────────────────────────
+  sleep 70
+  shell
+
+  Status:   running
+  Runtime:  12s
+  Command:  sleep 70
+
+  Output
+  No output yet
+
+  ← to go back · x to stop · enter/space to close · esc to
+  close
+
+=== en · /workflows
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier
+     one is kept; to go back to it:
+     /resume ses_my84rotyc4a30ac4e85ce430
+
+❯ run: sleep 70
+
+● I run it.
+
+● Bash(sleep 70)
+  ⎿  Running in the background (↓ to manage)
+Thought for 3s, ran 1 shell command
+
+● The command said: {"background":true,"message":"Command
+  was manually backgrounded by user with ID: sh_13958_2. You
+  will be told when it ends, so do not poll it; carry on, or
+  end your turn. Read its output with shell_ou
+
+✻ Pondered for 3s · 0 tokens · 1 shell still running
+────────────────────────────────────────────────────────────
+  Workflows
+
+  None ran in this conversation yet. Ask for one…
+
+  esc to close
+
+=== en · /resume
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier
+     one is kept; to go back to it:
+     /resume ses_my84rotyc4a30ac4e85ce430
+
+❯ run: sleep 70
+
+● I run it.
+
+● Bash(sleep 70)
+  ⎿  Running in the background (↓ to manage)
+Thought for 3s, ran 1 shell command
+
+● The command said: {"background":true,"message":"Command
+  was manually backgrounded by user with ID: sh_13958_2. You
+  will be told when it ends, so do not poll it; carry on, or
+  end your turn. Read its output with shell_ou
+
+✻ Pondered for 3s · 0 tokens · 1 shell still running
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+Resume conversation · this project (/var/tmp/ob-round/w496…
+Search: ▏
+
+❯ run: echo one · just now · 1 KB
+
+↑/↓ select · enter resume · esc cancel · space preview
+ctrl+r rename · ctrl+a all projects · ctrl+e archive
+ctrl+s show archived
+
+=== en · left: the agents hub
+  Your session moved to the background · enter/→ to open · …
+
+  Needs input
+❯ ✻ run: sleep 70  run: sleep 70                          4s
+
+  Completed
+  ✔ run: echo one  run: echo one                          0s
+
+────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────
+  standin-1 · enter to open · space to reply · ctrl+x to
+  stop/remove · ? for shortcuts
+
+=== en · the hub, ?
+  Your session moved to the background · enter/→ to open · …
+
+  Needs input
+❯ ✻ run: sleep 70  run: sleep 70                          4s
+
+  Completed
+  ✔ run: echo one  run: echo one                          0s
+
+────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────
+  ctrl+r to rename          ctrl+s to switch views    ctrl+t
+  to pin to top
+  ctrl+f to find            ctrl+j to add a line
+  alt+1…9 to open
+  alt+↑/↓ to jump groups    ctrl+x to stop/remove     ? to
+  close
+
+=== de · /tasks
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier
+     one is kept; to go back to it:
+     /resume ses_my84sj8re96162147672618f
+
+❯ run: sleep 70
+
+● I run it.
+
+● Bash(sleep 70)
+  ⎿  Läuft im Hintergrund (↓ verwaltet)
+Nachgedacht: 3s, 1 Befehl ausgeführt
+
+● The command said: {"background":true,"message":"Command
+  was manually backgrounded by user with ID: sh_13997_2. You
+  will be told when it ends, so do not poll it; carry on, or
+  end your turn. Read its output with shell_ou
+
+✻ Durchdacht · 3s · 0 Token · 1 Shell noch aktiv
+────────────────────────────────────────────────────────────
+  Hintergrund
+  1 Shell
+
+  ❯ ● sleep 70                        shell · läuft · 10s
+      Früher in dieser Sitzung (0)
+
+  ↑/↓ bewegt · x beendet · enter zeigt · esc schließt
+
+=== de · /tasks, the page of a command
+     one is kept; to go back to it:
+     /resume ses_my84sj8re96162147672618f
+
+❯ run: sleep 70
+
+● I run it.
+
+● Bash(sleep 70)
+  ⎿  Läuft im Hintergrund (↓ verwaltet)
+Nachgedacht: 3s, 1 Befehl ausgeführt
+
+● The command said: {"background":true,"message":"Command
+  was manually backgrounded by user with ID: sh_13997_2. You
+  will be told when it ends, so do not poll it; carry on, or
+  end your turn. Read its output with shell_ou
+
+✻ Durchdacht · 3s · 0 Token · 1 Shell noch aktiv
+────────────────────────────────────────────────────────────
+  sleep 70
+  shell
+
+  Status:    läuft
+  Laufzeit:  12s
+  Befehl:    sleep 70
+
+  Ausgabe
+  Noch keine Ausgabe
+
+  ← geht zurück · x beendet · enter/Leertaste/esc schließt
+
+=== de · /workflows
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier
+     one is kept; to go back to it:
+     /resume ses_my84sj8re96162147672618f
+
+❯ run: sleep 70
+
+● I run it.
+
+● Bash(sleep 70)
+  ⎿  Läuft im Hintergrund (↓ verwaltet)
+Nachgedacht: 3s, 1 Befehl ausgeführt
+
+● The command said: {"background":true,"message":"Command
+  was manually backgrounded by user with ID: sh_13997_2. You
+  will be told when it ends, so do not poll it; carry on, or
+  end your turn. Read its output with shell_ou
+
+✻ Durchdacht · 3s · 0 Token · 1 Shell noch aktiv
+────────────────────────────────────────────────────────────
+  Workflows
+
+  Hier lief noch keiner. Bitte um einen, oder ti…
+
+  esc schließt
+
+=== de · /resume
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier
+     one is kept; to go back to it:
+     /resume ses_my84sj8re96162147672618f
+
+❯ run: sleep 70
+
+● I run it.
+
+● Bash(sleep 70)
+  ⎿  Läuft im Hintergrund (↓ verwaltet)
+Nachgedacht: 3s, 1 Befehl ausgeführt
+
+● The command said: {"background":true,"message":"Command
+  was manually backgrounded by user with ID: sh_13997_2. You
+  will be told when it ends, so do not poll it; carry on, or
+  end your turn. Read its output with shell_ou
+
+✻ Durchdacht · 3s · 0 Token · 1 Shell noch aktiv
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+Unterhaltung fortsetzen · dieses Projekt (/var/tmp/ob-roun…
+Suche: ▏
+
+❯ run: echo one · gerade eben · 1 KB
+
+↑/↓ wählt · enter setzt fort · esc bricht ab
+Leertaste Vorschau · ctrl+r benennt um
+ctrl+a alle Projekte · ctrl+e archiviert
+ctrl+s mit archivierten
+
+=== de · left: the agents hub
+  Deine Sitzung ist im Hintergrund · enter/→ öffnet · esc g…
+
+  Braucht dich
+❯ ✻ run: sleep 70  run: sleep 70                          3s
+
+  Fertig
+  ✔ run: echo one  run: echo one                          1s
+
+────────────────────────────────────────────────────────────
+❯ Beschreibe eine Aufgabe für eine neue Sitzung
+────────────────────────────────────────────────────────────
+  standin-1 · enter öffnet · Leertaste antwortet · ctrl+x
+  beendet/entfernt · ? Tastenkürzel
+
+=== de · the hub, ?
+  Deine Sitzung ist im Hintergrund · enter/→ öffnet · esc g…
+
+  Braucht dich
+❯ ✻ run: sleep 70  run: sleep 70                          3s
+
+  Fertig
+  ✔ run: echo one  run: echo one                          1s
+
+────────────────────────────────────────────────────────────
+❯ Beschreibe eine Aufgabe für eine neue Sitzung
+────────────────────────────────────────────────────────────
+  ctrl+r benennt um         ctrl+s andere Ansicht     ctrl+t
+  heftet oben an
+  ctrl+f sucht              ctrl+j neue Zeile
+  alt+1…9 öffnet
+  alt+↑/↓ wechselt Gruppe   ctrl+x beendet/entfernt   ?
+  schließt
