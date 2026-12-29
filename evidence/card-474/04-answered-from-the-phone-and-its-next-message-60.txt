@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-474/d/proj
+
+❯ run: touch made
+
+● Bash(touch made)
+  ⎿  (No output)
+Thought for 2s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":99,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Brewed for 2s · 240 tokens
+
+❯ hello from my phone
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello from my phone
+
+✻ Pondered for 0s · 120 tokens
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

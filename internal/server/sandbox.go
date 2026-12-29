@@ -41,6 +41,9 @@ func ConfinedExecutor(ctx context.Context, st *config.SandboxSettings, policy sa
 	if dataDir, err = filepath.Abs(dataDir); err != nil {
 		return nil, errs.Errorf("sandbox: %w", err)
 	}
+	if st.Network.Closed() && policy.Hosts == nil {
+		policy.Network = false // hosts cannot be told apart here, so none is open
+	}
 	if policy.Workspace, err = filepath.Abs(policy.Workspace); err != nil {
 		return nil, errs.Errorf("sandbox: %w", err)
 	}
@@ -130,6 +133,7 @@ func SandboxInfo(ex sandbox.Executor, dirs []string, flag ...*config.Settings) *
 		info.Closed = append(info.Closed, config.ClosedPath{Path: p.Path, Write: p.Write, Project: p.Lenient, Reason: p.Reason, File: p.File, Session: p.Session})
 	}
 	if st, err := config.SandboxSettingIn(dirs, flag...); err == nil && st.On() {
+		info.HostsClosed = st.Network.ClosedBy()
 		info.AllowUnsandboxed = st.UnsandboxedAllowed()
 		info.AutoAllow = st.AutoAllowed() && want.Backend != sandbox.BackendLandlock
 	}

@@ -82,7 +82,7 @@ Cards and names such as P19 are explained under
 | `/init` | partly | writes `AGENTS.md`, not `CLAUDE.md`; no interactive form; does not offer `/import` |
 | `/insights` | missing | `/usage` has the spending; P24 |
 | `/keybindings` | same | [Keybindings](tui.md#keybindings) (`internal/tui/keybindings_test.go`) |
-| `/list-agents`, `/peers` | same | `internal/tui/list_agents.go` (`internal/tui/small_cmds_test.go`) |
+| `/list-agents`, `/peers` | same | conversations that ended are listed too, since the daemon can go on with them; `internal/tui/list_agents.go` (`internal/tui/small_cmds_test.go`) |
 | `/login`, `/logout` | partly | for the OnlyBash account ([account.md](account.md)); a model provider is `onlybash auth login` in a shell. `/logout` does not leave the program |
 | `/loop`, `/proactive` | partly | with an interval, at the model's own pace, or without a prompt (`loop.md` or the built-in one); not with `-p`, which says so. `/schedule add` is for prompts that run in a new session |
 | `/mcp` | same | `enable` does not approve a project's server: `/mcp approve` does (`internal/tui/mcp_panel_test.go`) |
@@ -99,7 +99,7 @@ Cards and names such as P19 are explained under
 | `/rename` | same | without a name it is made from the first prompt, not by a model (`internal/tui/session_cmds_test.go`) |
 | `/restart` | missing | `/restart-daemon` is something else ([Updating](configuration.md#updating)) |
 | `/resume`, `/continue` | partly | the picker with all its keys: preview, name, all projects, worktrees, branch, archive ([The keys of the picker](tui.md#the-keys-of-the-picker), `internal/tui/resume_look_test.go`). A name is looked up in all worktrees of the repository (`internal/tui/resume_names_test.go`); `/resume NAME` opens the list when two have it, where Claude Code reports an error. Conversations that added this folder with `/add-dir` are not listed; those of `-p` are |
-| `/rewind`, `/undo`, `/checkpoint` | same | conversation, files or both, also what `bash` changed; summarize from or up to a prompt; it also goes back before a summary (`internal/runtime/whole_test.go`); the prompts in a list to choose from, and `/rewind n` goes to the menu for one at once (`internal/tui/rewind_list.go`, `rewind_menu.go`) |
+| `/rewind`, `/undo`, `/checkpoint` | partly | the permission mode always stays; in Claude Code a prompt that was sent in plan mode turns that on again; conversation, files or both, also what `bash` changed; summarize from or up to a prompt; it also goes back before a summary (`internal/runtime/whole_test.go`); the prompts in a list to choose from, and `/rewind n` goes to the menu for one at once (`internal/tui/rewind_list.go`, `rewind_menu.go`) |
 | `/run`, `/verify` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings); the model cannot start them (`internal/runtime/bundled_test.go`) |
 | `/run-skill-generator` | missing | `/verify` writes down the steps that worked |
 | `/sandbox` | partly | the three modes, kept for the project but in your own folder, and only stricter than the settings (`internal/config/sandbox_choice.go`); a missing sandbox is named in the panel, not on a Dependencies tab; no Overrides and Config tabs |
@@ -194,7 +194,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `auto-mode` | missing | the settings are in `onlybash config` |
 | `daemon` | partly | `status`, `stop` and `logs` (`cmd/onlybash/cli_complete_test.go`); no `run` in the foreground, nor `stop --keep-workers`: a stopped daemon ends its sessions' turns, and `onlybash respawn` goes on with one; also `onlybash restart` |
 | `doctor` | partly | see `/doctor` |
-| `gateway`, `remote-control`, `self-hosted-…`, `ultrareview` | not for OnlyBash | Anthropic's services |
+| `gateway`, `remote-control`, `self-hosted-…`, `ultrareview` | not for OnlyBash | Anthropic's services. To read and answer from a phone without one: [`onlybash web`](web.md) |
 | `import` | same | see `/import` (`cmd/onlybash/cli_import_test.go`) |
 | `install` | missing | `update`, or the install script |
 | `mcp add`, `add-json`, `get`, `list`, `remove`, `login`, `logout` | same | also `approve` (`cmd/onlybash/cli_mcp_test.go`) |
@@ -308,8 +308,9 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `disableAutoMode` at the top level | same | as inside `permissions` (`internal/config/claudecode.go`, `internal/config/limits_test.go`) |
 | `sandbox` | on purpose | a form of its own with `mode`, off by default (**defaults**); Claude Code's `{"enabled": true}` turns it on too, from your own or the managed settings, and its keys are translated (`internal/config/limits.go`) |
 | `sandbox.filesystem.allowRead`, `sandbox.credentials.preset` | same | the same list of logins is hidden, on Linux; the agent's file tools do not read them either; not from a project (`internal/sandbox/logins.go`, `internal/sandbox/policy_test.go`) |
-| `sandbox.network.allowedDomains`, `deniedDomains` | partly | the same entries, on Linux, from your own and the managed settings; through a proxy for HTTP and HTTPS, not for SSH; a host that is not listed is refused and offered after the turn, not asked about while the command waits, in every mode, `bypassPermissions` too; `WebFetch(domain:…)` rules do not count for commands (`internal/sandbox/hosts.go`) |
-| `sandbox.network.strictAllowlist`, `allowManagedDomainsOnly` and the others of `network` | missing | named at the start |
+| `sandbox.network.allowedDomains`, `deniedDomains` | partly | the same entries, on Linux, from your own and the managed settings; through a proxy for HTTP and HTTPS, not for SSH; a host that is not listed is refused and offered after the turn, not asked about while the command waits, in every mode, `bypassPermissions` too; `WebFetch(domain:…)` rules do not count for commands, except [the managed ones](configuration.md#only-listed-hosts) (`internal/sandbox/hosts.go`) |
+| `sandbox.network.strictAllowlist`, `allowManagedDomainsOnly` | partly | the same sources and the same refusal without a question ([Only listed hosts](configuration.md#only-listed-hosts)); `WebFetch(domain:…)` rules count for the second key only; where there is no sandbox, commands do not run instead of running with every host open, unless `failIfUnavailable` is `false` (`internal/config/hosts.go`, `internal/server/sandbox_hosts.go`) |
+| the other keys of `sandbox.network` | missing | named at the start |
 | `sandbox.credentials.files`, `envVars` | missing | named at the start; `denyRead` hides a file with its folder ([limits](configuration.md#hidden-logins)), and variables that hold a secret are taken out of every command's environment (`internal/sandbox/env.go`) |
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl`, `fileCheckpointingEnabled` | same | read under OnlyBash's names (`internal/config/claudecode.go`, `internal/config/claudecode_test.go`) |
 | `modelSettings`, `maxEffortLevel` | partly | no `autoCompactWindow`; the limit is `internal/server/restrict_test.go` |

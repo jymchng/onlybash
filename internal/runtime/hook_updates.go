@@ -140,7 +140,7 @@ func (e *EngineImpl) hookRuleUpdate(cfg *Config, u *hooks.Update) (said []string
 		if !updateTool.MatchString(r.Tool) || len([]rune(rule)) > maxSavedRule || visibleCommand(rule) != rule || strings.ContainsAny(rule, "\n\r") {
 			return refuse("a rule for " + truncateRunes(visibleCommand(r.Tool), 40) + " cannot be read")
 		}
-		if u.Behavior == "allow" && u.Type != "removeRules" && (touchesApprovals(rule) || strings.HasPrefix(rule, "BashUnsandboxed")) {
+		if u.Behavior == "allow" && u.Type != "removeRules" && (saysApprovals(rule) || strings.HasPrefix(rule, "BashUnsandboxed")) {
 			return refuse("only you can allow " + rule)
 		}
 		rules = append(rules, rule)

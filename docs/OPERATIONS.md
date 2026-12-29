@@ -293,6 +293,12 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS sessions_agent_idx ON sessions (agent_id
 CREATE INDEX CONCURRENTLY IF NOT EXISTS tasks_project_dir_idx ON tasks (project_dir text_pattern_ops);
 ```
 
+**Events on the way to a client.** The server that runs a task hands the events
+it has stored to the clients of that task itself; PostgreSQL is not asked for
+them. For a task that another server on the same database runs, and for one that
+no server runs yet, it looks into the database after 250 ms and then less often,
+at most a second apart, so there an event can arrive a second later.
+
 **Event sequence migration (PRD-030).** On Postgres, `(task_id, seq)` is now
 unique. The first start of a new server against an existing database runs a
 one-time migration inside a transaction: it deletes historical duplicate
