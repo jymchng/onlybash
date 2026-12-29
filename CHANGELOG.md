@@ -15,6 +15,7 @@ the GitHub release notes.
 
 ### Security
 
+- **A program of the agent that hides from the daemon does not pass for you any more.** Since v0.8.206 it could not approve or loosen anything openly, but one built to hide still could, on Linux. A sender on this computer that cannot be made out is now refused while anything the agent started runs. Over a hand-made SSH tunnel, forward the socket `~/.onlybash/daemon/api.sock` in place of the port; hosts added with `onlybash remote add` do it by themselves once both sides have this version. (card #497)
 - What a host, a schedule or a message brings in is shown first and approved once, never "for later". (card #497)
 - A message from the agent cannot reach a session with a looser permission mode without your approval, and subagents already at work follow a switch to plan mode. (card #497)
 - A conversation in `dontAsk` mode keeps it when it is continued with `-p --resume`; it went on in auto mode before. (card #501)
