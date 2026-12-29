@@ -18,7 +18,7 @@ func TestResumeHint(t *testing.T) {
 	for _, n := range []string{"resume", "c", "strict-mcp-config", "dangerously-skip-permissions"} {
 		fs.BoolVar(&b, n, false, "")
 	}
-	for _, n := range []string{"model", "token", "settings", "add-dir", "server", "n", "effort", "goal-max"} {
+	for _, n := range []string{"model", "token", "settings", "add-dir", "server", "n", "effort", "goal-max", "plugin-url"} {
 		fs.StringVar(&s, n, "", "")
 	}
 	fs.Var(&d, "debug", "")
