@@ -45,6 +45,9 @@ func (w *waitingNote) see(o *Options, ev *core.Event) {
 		if i := slices.Index(w.ids, str("child_task_id")); i >= 0 {
 			w.ids, w.names = slices.Delete(w.ids, i, i+1), slices.Delete(w.names, i, i+1)
 		}
+	case "hook.missed":
+		out := errOut(o)
+		fmt.Fprintln(out, termtext.Fold(out, fmt.Sprintf("Warning: your administrator's %s hook %q %s. The run goes on without it.", str("event"), str("name"), str("why"))))
 	case "run.waited":
 		names, ms := anyStrings(ev.Data["stopped"]), int64(0)
 		if f, ok := ev.Data["after_ms"].(float64); ok {

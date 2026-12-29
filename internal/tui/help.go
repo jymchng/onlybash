@@ -92,8 +92,11 @@ func (m *model) renderHelpSheet(width int) string {
 	commands := m.helpCommands()
 	switch {
 	case s.tab == 0:
-		b.WriteString("  " + wrapPrompt(i18n.T("OnlyBash works in your project and runs commands with your permission."), width) + "\n\n  " + st.bold.Render(i18n.T("Shortcuts")) + "\n")
-		b.WriteString(m.shortcutGuide(width))
+		page, scrolls := m.helpGeneral(width)
+		b.WriteString(page)
+		if scrolls {
+			hint = i18n.T("↑/↓ to navigate · ") + hint
+		}
 	case len(commands) == 0:
 		b.WriteString("  " + i18n.T("No custom commands yet") + "\n  " + wrapPrompt(i18n.T("Add a SKILL.md file in .onlybash/skills/<name>/"), width) + "\n")
 	default:

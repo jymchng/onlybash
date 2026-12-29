@@ -1,0 +1,30 @@
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /hom…
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Help   General   Commands   Custom commands
+
+  Find an old conversation  /resume or onlybash --continue
+  Be asked more, or less    shift+tab
+
+  Shortcuts
+  ! for shell mode
+  / for commands
+  ctrl+f to search
+  ctrl+r to search history
+  ctrl+g to edit in $EDITOR
+  ctrl+v to paste images
+  ← for agents
+  shift+tab to cycle modes
+  ctrl+s to stash prompt
+  ctrl+o for the transcript
+  ctrl+x a to view latest agent
+  ctrl+x f to open a path
+  ctrl+x d to dismiss a blocked note
+  ctrl+t to toggle tasks
+  alt+p or /model for models
+  alt+t or /config for thinking
+  ↓ 7 more
+
+  For more help: https://github.com/jymchng/onlybash/tree/m…
+
+  ↑/↓ to navigate · ←/→ to switch · esc to close
+

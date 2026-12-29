@@ -214,6 +214,11 @@ func requestTimeout() time.Duration {
 //go:noinline
 func clientOr(c *http.Client) *http.Client {
 	if c != nil {
+		if _, ok := c.Transport.(*headed); ok { // the default one in all else
+			out := *c
+			out.Timeout = defaultHTTPClient().Timeout
+			return &out
+		}
 		return c
 	}
 	return defaultHTTPClient()

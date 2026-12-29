@@ -1,0 +1,30 @@
+plugin:tools:db  plugin  python3 /work/home/.onlybash/plugins/cache/local/tools/b25da07c35f7cc
+23/servers/db.mcpb.unpacked/server/main.py --folder /work/proj  ✔ connected · 1 tool
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

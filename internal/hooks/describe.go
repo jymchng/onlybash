@@ -88,6 +88,13 @@ func DescribeIn(src Source, say func(string) string) []string {
 			if h.ContinueOnBlock {
 				add("   after a no the agent goes on, with the reason")
 			}
+		case h.Type == typeAgent:
+			with := say("the conversation's model")
+			if h.Model != "" {
+				with = termtext.Printable(h.Model)
+			}
+			add("   starts a subagent on %s, at your cost, with the event's data: %s", with, termtext.Printable(h.Prompt))
+			add("   it may read, and use without asking what your allow rules allow")
 		case h.Command != "":
 			add("   runs: %s", termtext.Printable(h.Line()))
 		}

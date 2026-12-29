@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 )
 
@@ -31,6 +32,7 @@ type shellLimits struct {
 	early      time.Duration // it moves after this time already; 0: does not
 	moved      time.Duration // how long it may go on there; 0: no limit
 	started    time.Duration // the same for one that starts in the background
+	awaited    bool          // the run waits for one that starts in the background
 }
 
 // movesAtLimit reports whether a command goes on in the background when its
@@ -51,6 +53,7 @@ func limitsFor(cfg *Config, foreground, asked time.Duration) shellLimits {
 	if d, ok := envvar.Millis(autoBackgroundKey); ok && d > 0 && !child {
 		lim.early = max(d, autoBackgroundMin)
 	}
+	lim.awaited = waitsForCommands(cfg)
 	attended := cfg.Task.Metadata["interactive"] == "true" || cfg.Task.Metadata["prompt_user"] == "true"
 	def, most := backgroundLimits(cfg)
 	if !attended {
@@ -62,6 +65,35 @@ func limitsFor(cfg *Config, foreground, asked time.Duration) shellLimits {
 		lim.moved = min(max(def, asked-foreground), most)
 	}
 	return lim
+}
+
+// waitsForCommands reports a print-mode run, which as in Claude Code waits for
+// the background commands of its own conversation until they end. A scheduled
+// task, which the daemon runs, does not.
+func waitsForCommands(cfg *Config) bool {
+	return cfg.Shells != nil && cfg.Session != nil && taskFlag(cfg, "await_background_agents") && !isSubagent(cfg) && cfg.Fork == nil && cfg.Task.Metadata[core.MetaSchedule] == ""
+}
+
+// awaitStarted has the run wait for a command that started in the background.
+func (r *Shells) awaitStarted(sh *shell) {
+	r.mu.Lock()
+	sh.awaited = true
+	r.mu.Unlock()
+}
+
+// stopCommands stops the background commands that a run waits for.
+func (r *Shells) stopCommands(sessionID string) {
+	r.mu.Lock()
+	var ids []string
+	for id, sh := range r.shells {
+		if sh.awaited && sh.info.SessionID == sessionID && sh.info.State == ShellRunning {
+			ids = append(ids, id)
+		}
+	}
+	r.mu.Unlock()
+	for _, id := range ids {
+		r.Kill(id)
+	}
 }
 
 // backgroundLimits are the usual and the longest time limit of a background

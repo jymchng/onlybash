@@ -81,6 +81,8 @@ var hookPageTexts = []string{
 	i18n.Mark("the conversation's model"),
 	i18n.Mark("   asks %s, at your cost, with the event's data: %s"),
 	i18n.Mark("   after a no the agent goes on, with the reason"),
+	i18n.Mark("   starts a subagent on %s, at your cost, with the event's data: %s"),
+	i18n.Mark("   it may read, and use without asking what your allow rules allow"),
 	i18n.Mark("   runs: %s"),
 	i18n.Mark("   in the background; with exit code 2 the agent is told what it printed"),
 	i18n.Mark("   in the background; the agent reads what its JSON says with the next request"),
@@ -122,6 +124,8 @@ var pluginPageChrome = []string{
 var pluginPageTexts = []string{
 	i18n.Mark("Problem: %s"),
 	i18n.Mark("MCP server %s: %s"),
+	i18n.Mark("from the bundle %s"),
+	i18n.Mark("; the secret %s stands in its command line, where other programs on this computer can read it"),
 	i18n.Mark("runs %s"),
 	i18n.Mark("connects to %s"),
 	i18n.Mark(" in %s"),

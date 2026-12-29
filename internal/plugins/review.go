@@ -25,7 +25,15 @@ func asIs(text string) string { return text }
 func (p *Plugin) runs(say func(string) string) []string {
 	var out []string
 	for _, s := range p.Servers {
-		out = append(out, fmt.Sprintf(say("MCP server %s: %s"), Clean(s.Name), serverLine(s.Declared, say)))
+		line := fmt.Sprintf(say("MCP server %s: %s"), Clean(s.Name), serverLine(s.Declared, say))
+		if s.bundle != "" {
+			line += " (" + fmt.Sprintf(say("from the bundle %s"), Clean(s.bundle))
+			for _, key := range s.exposed {
+				line += fmt.Sprintf(say("; the secret %s stands in its command line, where other programs on this computer can read it"), Clean(key))
+			}
+			line += ")"
+		}
+		out = append(out, line)
 	}
 	for _, l := range p.languages {
 		out = append(out, say(l))

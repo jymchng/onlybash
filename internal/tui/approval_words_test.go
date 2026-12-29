@@ -29,6 +29,7 @@ func hookPages() map[string]hooks.Source {
 				{Event: "PostToolUse", Type: "mcp_tool", Server: "docs", Tool: "note", Input: json.RawMessage(`{"a":1}`)},
 				{Event: "Stop", Type: "prompt", Prompt: "Is it done?", ContinueOnBlock: true},
 				{Event: "Stop", Type: "prompt", Prompt: "Is it good?", Model: "small"},
+				{Event: "Stop", Type: "agent", Prompt: "Look at the tests"},
 			}},
 		"2 a skill": {Scope: "project", Kind: hooks.KindSkill, Name: "deploy", File: "deploy/SKILL.md", Path: "/p/deploy/SKILL.md", Status: hooks.StatusUnapproved, ApprovalHash: "sha256:1",
 			Handlers: []hooks.Handler{{Event: "PreToolUse", Type: "command", Command: "./a", Once: true}}},
@@ -133,6 +134,10 @@ func TestApprovalSentences(t *testing.T) {
 			src, err := os.ReadFile(filepath.Join("..", filepath.FromSlash(file)))
 			if err != nil {
 				t.Fatal(err)
+			}
+			// Words put in a variable or joined to others pass by say.
+			for _, bare := range regexp.MustCompile(`(?:with|from|on|line) (?:\+|:)?= "[^"%]*[a-z]{2}[^"]*"`).FindAll(src, -1) {
+				t.Errorf("%s: %s is not said", file, bare)
 			}
 			for _, found := range regexp.MustCompile(find).FindAllSubmatch(src, -1) {
 				s, err := strconv.Unquote(`"` + string(found[1]) + `"`)

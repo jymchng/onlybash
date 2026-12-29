@@ -1,0 +1,6 @@
+wait_for "trust this folder"; sleep 2; t send-keys Down; sleep 1; t send-keys Enter; wait_for "⏵⏵"; sleep 1
+t send-keys "/rename shop talk" Enter; sleep 1; t send-keys "hello there" Enter; wait_for "You said"; see "renamed and answer"
+for c in /permissions /skills /tasks /hooks /mcp /memory /goal /recap /list-agents /statusline /output-style /color; do t send-keys -l -- "$c"; sleep .5; t send-keys Enter; sleep 1.5; see "$c"; t send-keys Escape; sleep .8; t send-keys Escape; sleep .8; done
+t send-keys Escape; sleep .8; t send-keys -l "/copy"; sleep .5; t send-keys Enter; sleep 1; see "/copy"; t send-keys Escape; sleep .8
+t send-keys Escape; sleep .1; t send-keys Escape; sleep 1; see "rewind list"; t send-keys -l "/diff"; sleep .5; see "typed over the rewind list"; t send-keys C-u
+t send-keys "/btw what is this"; sleep .3; t send-keys Enter; sleep 3; see "/btw"; t send-keys Escape; sleep .8; t send-keys BTab; sleep .8; see "shift tab"
