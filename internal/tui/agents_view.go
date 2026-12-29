@@ -188,14 +188,14 @@ func (m *model) viewTail() string {
 // agentViewOrigin is the agent view's first line: where the conversation
 // came from.
 func (m *model) agentViewOrigin(e subagentEntry) string {
-	origin := "› From main"
+	origin := i18n.T("› From main")
 	if e.Model != "" {
 		origin += " · " + termtext.Printable(e.Model)
 	}
 	if e.TaskID == "" || m.opts.AgentHub || e.HubSession {
 		// Opened from the agents hub: the session is the conversation,
 		// it did not come from a main one.
-		origin = "› Session " + e.SessionID
+		origin = i18n.F("› Session %s", e.SessionID)
 	}
 	return clipTo(m.styles.dim.Render(origin), m.contentWidth()) + "\n"
 }
@@ -222,10 +222,10 @@ func (m *model) agentViewBody(width int) string {
 	}
 	switch {
 	case v == nil || (v.loading && len(v.entries) == 0 && v.err == nil):
-		b.WriteString(st.dim.Render("  Loading transcript…") + "\n")
+		b.WriteString(st.dim.Render(i18n.T("  Loading transcript…")) + "\n")
 	case v.err != nil && len(v.entries) == 0:
-		b.WriteString(errorRows(st, "✗ Could not read this conversation. "+m.errText(v.err, ""), width) +
-			st.dim.Render("  It is read again until it works · esc to leave") + "\n")
+		b.WriteString(errorRows(st, "✗ "+i18n.T("Could not read this conversation. ")+m.errText(v.err, ""), width) +
+			st.dim.Render(i18n.T("  It is read again until it works · esc to leave")) + "\n")
 	}
 	if v != nil {
 		b.WriteString(v.transcriptBody(&m.opts, st, flowWidth))
@@ -234,20 +234,20 @@ func (m *model) agentViewBody(width int) string {
 		glyph := m.spinnerGlyph()
 		meta := shortDuration(e.elapsed(time.Now()))
 		if e.Tokens > 0 {
-			meta += " · ↓ " + humanTokens(e.Tokens) + " tokens"
+			meta += " · ↓ " + i18n.F("%s tokens", humanTokens(e.Tokens))
 		}
-		b.WriteString("\n" + st.accent.Render(glyph) + st.dim.Render(" Working… ("+meta+")") + "\n")
+		b.WriteString("\n" + st.accent.Render(glyph) + st.dim.Render(i18n.F(" Working… (%s)", meta)) + "\n")
 		if e.Activity != "" {
 			b.WriteString(st.dim.Render("  ⎿  "+e.Activity) + "\n")
 		}
 	} else if e.State == core.TaskFailed {
 		reason := previewOneLine(e.Error)
 		if reason == "" {
-			reason = "no reason recorded (onlybash logs " + firstNonEmptyStr(e.SessionID, e.TaskID) + ")"
+			reason = i18n.F("no reason recorded (onlybash logs %s)", firstNonEmptyStr(e.SessionID, e.TaskID))
 		}
-		b.WriteString("\n" + st.red.Render("✗ Failed: "+reason) + "\n")
+		b.WriteString("\n" + st.red.Render("✗ "+i18n.T("Failed: ")+reason) + "\n")
 	} else if e.State == core.TaskCancelled {
-		b.WriteString("\n" + st.yellow.Render("■ Stopped") + "\n")
+		b.WriteString("\n" + st.yellow.Render("■ "+i18n.T("Stopped")) + "\n")
 	}
 	b.WriteString(m.viewNoteText())
 	return layoutText(b.String(), width)
@@ -489,7 +489,7 @@ func transcriptToolResult(name, content string) (summary string, detail, errs []
 		}
 	case "bash":
 		if _, ok := obj["shell_id"]; ok {
-			return "Running in the background (↓ to manage)", nil, nil, 0, false
+			return shellStarted, nil, nil, 0, false
 		}
 		out, errOut := lines(str(obj["stdout"])), lines(str(obj["stderr"]))
 		code, _ := obj["exit_code"].(float64)
@@ -521,7 +521,7 @@ func transcriptToolResult(name, content string) (summary string, detail, errs []
 		return "Updated " + str(obj["path"]), nil, nil, 0, false
 	case "agent", "task", "delegate":
 		if obj["status"] == "dispatched" {
-			return "Backgrounded agent (↓ to manage · ctrl+x a to view)", nil, nil, 0, false
+			return agentStarted, nil, nil, 0, false
 		}
 	case "killshell", "kill_shell":
 		if s := str(obj["message"]); s != "" {
