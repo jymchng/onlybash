@@ -122,6 +122,30 @@ func TestNewTaskIsSavedSoon(t *testing.T) {
 	}
 }
 
+// What was deleted is out of the file soon, not with the next regular save: a
+// run with --no-session-persistence leaves nothing behind.
+func TestDeletedSessionLeavesTheFile(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "state.json")
+	m, _ := OpenMemoryFile(path)
+	must(t, m.CreateSession(ctx, &core.Session{ID: "ses_a", Version: 1}))
+	must(t, m.CreateTask(ctx, &core.Task{ID: "tsk_a", SessionID: "ses_a", Input: "a secret", State: core.TaskCompleted, Version: 1}))
+	must(t, m.Save())
+	m.StartAutosave(ctx, time.Hour, nil)
+	if _, err := m.PurgeSession(ctx, "ses_a"); err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if b, _ := os.ReadFile(path); !strings.Contains(string(b), "a secret") {
+			return
+		}
+		if time.Now().After(end) {
+			t.Fatal("the file still has the prompt")
+		}
+	}
+}
+
 // A damaged file stops the start and stays as it is, until the person sets it
 // aside. That works for a damaged file only.
 func TestMemoryFileDamaged(t *testing.T) {
@@ -145,7 +169,7 @@ func TestMemoryFileDamaged(t *testing.T) {
 	if m, err := OpenMemoryFile(path); m == nil || err != nil {
 		t.Fatalf("after it: %v", err)
 	}
-	for _, data := range []string{`{"version":1}`, `{"version":2}`} {
+	for _, data := range []string{`{"version":1}`, `{"version":2}`, `{"version":3}`} {
 		must(t, os.WriteFile(path, []byte(data), 0o600))
 		if _, err := SetDamagedAside(path); err == nil {
 			t.Errorf("%s was set aside", data)
@@ -171,7 +195,7 @@ func TestMemoryFileNotForThisVersion(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	newer := filepath.Join(dir, "newer.json")
-	const data = `{"version":2,"saved_at":"2027-01-02T03:04:05Z","sessions":{"ses_a":{}},"tasks":[]}`
+	const data = `{"version":3,"saved_at":"2027-01-02T03:04:05Z","sessions":{"ses_a":{}},"tasks":[]}`
 	must(t, os.WriteFile(newer, []byte(data), 0o600))
 	unreadable := filepath.Join(dir, "unreadable.json") // a folder: reading it fails
 	must(t, os.Mkdir(unreadable, 0o700))

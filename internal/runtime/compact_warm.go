@@ -27,7 +27,7 @@ func (e *EngineImpl) turnRequest(cfg *Config, st *runState, system string) model
 		// and a provider client is shared by every agent on it.
 		Model:       agentModel(cfg),
 		System:      system,
-		Messages:    e.requestMessages(cfg, st, e.now(cfg)),
+		Messages:    st.withFirst(e.requestMessages(cfg, st, e.now(cfg))),
 		Tools:       st.tools.schemas(),
 		MaxTokens:   outputCap(cfg, e.maxTokensPerTurn),
 		Temperature: e.temperature,
@@ -50,7 +50,7 @@ func (e *EngineImpl) warmRequest(st *runState, trigger CompactTrigger) *model.Re
 		return nil
 	}
 	system := e.systemPrompt(cfg, st, now)
-	if limit := effectiveMaxInputBytes(st.exec); limit > 0 && len(system) > limit {
+	if limit := effectiveMaxInputBytes(st.exec); limit > 0 && len(system)+len(st.first) > limit {
 		return nil // the turn prunes its transcript first
 	}
 	req := e.turnRequest(cfg, st, system)

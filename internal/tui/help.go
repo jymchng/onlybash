@@ -7,7 +7,17 @@ import (
 )
 
 func (m *model) shortcutGuide(width int) string {
-	return m.keyGrid(width, []string{"! for shell mode", "/ for commands", "ctrl+f to search", "ctrl+r to search history", "ctrl+g to edit in $EDITOR", "ctrl+v to paste images", "← for agents", "shift+tab to cycle modes", "ctrl+s to stash prompt", "ctrl+o for the transcript", "ctrl+x a to view latest agent", "ctrl+x f to open a path", "ctrl+t to toggle tasks", "alt+p or /model for models", "alt+t or /config for thinking", "shift+↑/↓ or /effort for effort", "ctrl+_ to undo", "esc esc to clear or /rewind", "esc to interrupt", "ctrl+x ctrl+s to send queued input", "ctrl+x enter to send after the turn", "? to toggle shortcuts"})
+	return m.keyGrid(width, []string{"! for shell mode", "/ for commands", "ctrl+f to search", "ctrl+r to search history", "ctrl+g to edit in $EDITOR", "ctrl+v to paste images", "← for agents", "shift+tab to cycle modes", "ctrl+s to stash prompt", "ctrl+o for the transcript", "ctrl+x a to view latest agent", "ctrl+x f to open a path", "ctrl+x d to dismiss a blocked note", "ctrl+t to toggle tasks", "alt+p or /model for models", "alt+t or /config for thinking", "shift+↑/↓ or /effort for effort", "ctrl+_ to undo", "esc esc to clear or /rewind", "esc to interrupt", "ctrl+x ctrl+s to send queued input", "ctrl+x enter to send after the turn", "? to toggle shortcuts"})
+}
+
+// shortened keeps the first rows of a list in a low window: the prompt that it
+// stands under must stay in view.
+func shortened(list string, rows int, st *styles) string {
+	lines := strings.SplitAfter(strings.TrimSuffix(list, "\n"), "\n")
+	if rows = max(1, rows); len(lines) <= rows {
+		return list
+	}
+	return strings.Join(lines[:rows-1], "") + st.dim.Render("  … all of them: /help") + "\n"
 }
 
 // keyGrid lists keys in as many columns as fit.

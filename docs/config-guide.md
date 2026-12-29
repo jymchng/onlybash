@@ -99,7 +99,7 @@ you want it to stay.
 
 ## ChatGPT sign-in
 
-`onlybash auth login codex` signs in with your ChatGPT account. The legacy `chatgpt` login name remains an alias; stored credentials and the `chatgpt` provider setting are unchanged. Use `onlybash auth logout codex` to remove that credential.
+The first `onlybash` in a terminal asks how to sign in: with a ChatGPT account, or with an API key of Anthropic, OpenAI or OpenRouter; **Another provider** lists them all. `Esc` leaves it, and a script gets the commands instead. The same from the shell: `onlybash auth login codex` signs in with your ChatGPT account. The legacy `chatgpt` login name remains an alias; stored credentials and the `chatgpt` provider setting are unchanged. Use `onlybash auth logout codex` to remove that credential.
 
 ```sh
 onlybash auth login codex         # opens the browser (or a device code); the token goes to ~/.onlybash/auth.json
@@ -305,7 +305,7 @@ and the key.
 | You see | Do |
 |---|---|
 | `provider "x" is not ready` (a launch warning, not a blocker) | `onlybash config check`: it says what is missing (key, base URL). Or pick another provider with `/model`. |
-| `No model provider is set up` | `onlybash auth login codex` (ChatGPT) or `onlybash auth login anthropic` (an API key). |
+| `No model provider is set up` | `onlybash auth login codex` (ChatGPT) or `onlybash auth login anthropic` (an API key). In a terminal, `onlybash` asks instead. |
 | `… got no API key` though you have just set it | `onlybash restart` from the shell that has the variable: the daemon reads variables when it starts. A key stored with `auth login` counts at once.  |
 | `provider "x" is not defined in …` | Define it in the file the message names (`onlybash config add-provider x …`), or pick another with `/model`. The next turn uses it. |
 | `x takes no effort level for …` | Nothing: the request went without it. [To never send one](configuration.md#reasoning). |

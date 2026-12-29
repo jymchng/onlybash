@@ -16,6 +16,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/term"
+	"github.com/muesli/termenv"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
@@ -26,6 +27,7 @@ import (
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
+	_ "github.com/jymchng/onlybash/internal/quietterm/restore" // no command asks the terminal anything as it starts
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -267,7 +269,7 @@ type model struct {
 	undo          []draftState // ctrl+_
 	kills         []string     // deleted text, for ctrl+y and alt+y
 	yankAt        int
-	stopped       *core.AutoBlock // offered above the input after such a turn
+	stopped       *stoppedBlock // offered above the input after such a turn
 	stopRequested map[string]bool
 	files         []string
 	repos         []string       // git repositories @ can mention (workspace, children, add-dirs)
@@ -2744,7 +2746,8 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		if i, ok := m.actIndex[callID]; ok && !failed {
 			cmds = append(cmds, m.prAfter(m.toolActs[i].Command))
 		} else if ok {
-			m.toolActs[i].Failed = true
+			no := summary == runtime.StoppedSummary || summary == runtime.DeclinedSummary
+			m.toolActs[i].Declined, m.toolActs[i].Failed = no, !no
 			if strings.Contains(summary, "Auto mode blocked this action") {
 				m.turnBlocked = true
 				m.toast, m.toastUntil = m.toolActs[i].Name+" blocked by auto mode · /permissions"+blockRule(summary), time.Now().Add(8*time.Second)
@@ -2914,7 +2917,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.closeStream()
 		m.flushAnswer()
 		if strings.TrimSpace(msg) == "" {
-			msg = "Task failed without an error message; inspect the task events for details."
+			msg = "The turn failed and gave no reason. Send your message again; onlybash logs may say more."
 		}
 		m.notify.turnEnd = turnFailed
 		m.history = append(m.history, m.errorLine(msg))
@@ -3028,9 +3031,10 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 			elapsed = time.Duration(ms) * time.Millisecond
 		}
 	}
+	declined := output == runtime.DeclinedOutput // the line under the call has asked already
 	if output == "" {
 		output = "task completed"
-	} else {
+	} else if !declined {
 		m.answers = append(m.answers, output) // for /copy
 		m.findFooterLinks(output)
 	}
@@ -3054,9 +3058,12 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 		}
 		summary += fmt.Sprintf("%d/%d todos", done, total)
 	}
+	said := ""
+	if !declined {
+		said = RenderAssistant(&m.opts, output, flowWidth)
+	}
 	m.history = append(m.history,
-		RenderStatusSummary(&m.opts, "Thought", elapsed, summary)+
-			RenderAssistant(&m.opts, output, flowWidth)+
+		RenderStatusSummary(&m.opts, "Thought", elapsed, summary)+said+
 			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, m.stillRunning(), m.runningRuns(), m.runningCalls()))
 }
 
@@ -3084,14 +3091,19 @@ func (m *model) contentWidth() int {
 	return m.width
 }
 
-// flowCells is what the conversation is laid out for: joinBit asks for more.
+// flowCells is what the conversation is laid out for: joinBit and slideBit ask
+// for more.
 //
 //go:noinline
 func (m *model) flowCells() int {
-	if m.joins {
-		return m.contentWidth() | joinBit
+	width := m.contentWidth()
+	if m.slides() {
+		width |= slideBit
 	}
-	return m.contentWidth()
+	if m.joins {
+		width |= joinBit
+	}
+	return width
 }
 
 // defaultPlaceholder is the prompt placeholder on the main conversation.
@@ -3230,9 +3242,9 @@ func (m *model) layout() (string, []footerSpan) {
 				edited, input.Prompt = "", "" // the glyph is on the first line
 			}
 			if !m.vimSelecting() && (input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) && hint == "") {
-				inputRows = []string{input.View()}
+				inputRows = []string{m.withCaret(input)}
 			} else {
-				inputRows, cursorRow = wrapInput(input.Value(), input.Position(), edited, input.Width, input.Focused(), m.plain, m.styles)
+				inputRows, cursorRow = wrapInput(input.Value(), input.Position(), edited, input.Width, input.Focused(), m.noCaret(), m.styles)
 				if m.vimSelecting() {
 					inputRows, cursorRow = m.vimWrap(edited, input.Width)
 				}
@@ -3310,7 +3322,7 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		if !m.exitArmed.IsZero() {
 			if m.detachArmed {
-				fs.Hint = m.styles.yellow.Render("Press Ctrl-C again to detach (the session keeps running) · esc to interrupt")
+				fs.Hint = m.styles.yellow.Render("ctrl+c again to detach (the session keeps running) · esc to interrupt")
 			} else {
 				fs.Hint = m.styles.yellow.Render(m.exitHint())
 			}
@@ -3324,7 +3336,7 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		title = termtext.Printable(title)
 		if m.showHelp {
-			fs.Shortcuts = m.shortcutGuide(width)
+			fs.Shortcuts = shortened(m.shortcutGuide(width), m.height-8, m.styles)
 		}
 		frame := renderInputFrame(&m.opts, inputRows, width, fs, title)
 		frameStart := strings.Count(bottom.String(), "\n")
@@ -3440,7 +3452,7 @@ func (m *model) bodyView(avail int, _ string) string {
 	}
 	start, end := viewRange(len(lines), avail, m.scroll)
 	shown := lines[start:end]
-	shown = m.highlightSelection(m.highlightSearch(shown, start), start)
+	shown = m.slideLines(shown, m.highlightSelection(m.highlightSearch(shown, start), start))
 	visible := strings.Join(m.scrolledRows(lines, shown, start), "\n")
 	if n := len(shown); n < avail {
 		visible += strings.Repeat("\n", avail-n)
@@ -3457,6 +3469,10 @@ func (m *model) liveView() string {
 	// The reference draws the spinner at column 0 with the tip hung under a
 	// ⎿ connector: "✽ Pondering…" / "  ⎿  Tip: …".
 	status := m.verb + "…" + m.workingStatus(time.Since(m.started))
+	if m.compacting && !m.running && m.verb != "Compacting conversation" { // a turn that ran meanwhile had words of its own
+		m.started, m.verb, m.outChars = m.commandStart, "Compacting conversation", 0
+		status = m.verb + "…" + m.workingStatus(time.Since(m.started))
+	}
 	tip := m.tip
 	if line := m.retryLine(time.Now()); line != "" {
 		tip = line
@@ -3509,7 +3525,9 @@ func Run(ctx context.Context, opts Options) error {
 	var programOpts []tea.ProgramOption
 	opts.Plain = opts.Plain || opts.ScreenReader != ""
 	if themeName() == "auto" { // asked before the program had the terminal
-		lightTerminal.Store(!lipgloss.HasDarkBackground())
+		dark := termenv.HasDarkBackground()
+		lipgloss.SetHasDarkBackground(dark)
+		lightTerminal.Store(!dark)
 		SetTheme("auto")
 	}
 	// Keep escape sequences (mouse reports) whole across reads: a split
@@ -3569,6 +3587,7 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	if fm != nil {
 		keepShellOnExit(ctx, fm, hungUp.Load())
+		leavePostedOnExit(ctx, fm, hungUp.Load())
 		endOnExit(ctx, fm, signalled.Load() || err != nil, hungUp.Load())
 	}
 	if fm != nil && err == nil && fm.backgrounded != nil {
@@ -3621,7 +3640,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 		}
 		text = strings.TrimSpace(text)
 		if text == "" {
-			fmt.Fprintln(out, "(interactive input unavailable; pipe a task on stdin)")
+			fmt.Fprintln(out, "(this is no terminal, so nothing can be typed here; give the task on stdin or as an argument: onlybash -p TASK)")
 			return nil
 		}
 		fmt.Fprint(out, RenderUserTurn(opts, text))
@@ -3667,6 +3686,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 	var names []string
 	var withheld withheldNote
 	var waiting waitingNote
+	var given givenAnswer
 	var live *LiveOutput
 	if opts.PrintResult && opts.Verbose {
 		live = NewLiveOutput(opts.Err)
@@ -3674,16 +3694,20 @@ func runPlain(ctx context.Context, opts *Options) error {
 	for {
 		ev, serr, done := readStream(stream)
 		if done {
+			if text := given.left(ctx); text != "" && opts.PrintResult {
+				fmt.Fprintln(out, text)
+			}
 			if serr != nil {
 				return serr
 			}
 			if opts.PrintResult {
-				return errs.Errorf("task stream closed before completion")
+				return errs.Errorf("the connection to the daemon ended before the turn did. The turn may still run: onlybash agents shows it")
 			}
 			return nil
 		}
 		withheld.see(opts, ev)
 		waiting.see(opts, ev)
+		given.see(ev)
 		live.See(ev)
 		if sessionID == "" {
 			sessionID = ev.SessionID

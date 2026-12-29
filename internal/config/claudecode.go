@@ -59,7 +59,7 @@ func init() {
 	strictPluginOnlyCustomization subagentPromptCacheTtl switchModelsOnFlag
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
 	teammateMode tui
-	useAutoModeDuringPlan voice voiceEnabled wheelScrollAccelerationEnabled
+	voice voiceEnabled wheelScrollAccelerationEnabled
 	wslInheritsWindowsSettings`) {
 		claudeCodeOnlyKeys[k] = true
 	}
@@ -86,9 +86,10 @@ func decodeSettings(data []byte, s *Settings) error {
 	return unknownKeysError(s.unknown)
 }
 
-// decodeKnown is decodeSettings, except that unknown keys are listed in
-// s.unknown and the rest of the file is read.
-func decodeKnown(data []byte, s *Settings) error {
+// decodeAnew is decodeSettings, except that unknown keys are listed in
+// s.unknown and the rest of the file is read. decodeKnown (decode_once.go)
+// remembers what it said.
+func decodeAnew(data []byte, s *Settings) error {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
 		var syntax *json.SyntaxError
@@ -105,10 +106,10 @@ func decodeKnown(data []byte, s *Settings) error {
 		return err
 	}
 	var ignored, limits []string
-	theirs := false // the sandbox object is Claude Code's
+	theirs, implied := false, false // the sandbox object is Claude Code's; see ownSandbox
 	if v, ok := raw["sandbox"]; ok && !hasSandboxMode(v) {
-		if own := ownSandbox(v); own != nil {
-			raw["sandbox"], theirs = own, true
+		if own, may := ownSandbox(v); own != nil {
+			raw["sandbox"], theirs, implied = own, true, may
 		}
 	}
 	for k, v := range raw {
@@ -140,6 +141,7 @@ func decodeKnown(data []byte, s *Settings) error {
 	}
 	s.unknown = append(unknown, unknownKeys(clean, reflect.TypeFor[Settings](), "")...)
 	if theirs && s.Sandbox != nil {
+		s.Sandbox.implied = implied
 		limits = append(limits, s.Sandbox.fit()...)
 		s.unknown = slices.DeleteFunc(s.unknown, func(k unknownKey) bool {
 			not := strings.HasPrefix(k.path, "sandbox.")

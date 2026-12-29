@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	goruntime "runtime"
 	"slices"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/netenv"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/tui"
 )
 
@@ -142,6 +144,11 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		if e.Reason != "" {
 			fmt.Fprintf(stdout, "  Reason: %s\n", e.Reason)
 		}
+	}
+
+	issues = append(issues, printWeb(context.Background(), stdout)...)
+	for _, kept := range store.KeptJournals(filepath.Join(mgr.Home, "daemon", "state.json")) {
+		issues = append(issues, "a journal that belonged to another list of conversations is kept as "+kept+": the last changes before that may be missing. When you miss nothing, delete it")
 	}
 
 	executor := firstNonEmptyStr(os.Getenv("ONLYBASH_EXECUTOR"), st.Executor)

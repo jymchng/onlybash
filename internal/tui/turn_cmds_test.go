@@ -204,7 +204,8 @@ func TestStatusLine(t *testing.T) {
 	o.Model = "m-1"
 	m := newModel(o)
 	m.width = 100
-	cmd := m.statusLineCommand(`python3 -c "import json,sys; print('model=' + json.load(sys.stdin)['model']['id']); print('second')"`)
+	// The shell alone: Windows can take longer to start a Python than a status line has.
+	cmd := m.statusLineCommand(`read -r in; case $in in *'"model":{'*'"id":"m-1"'*) echo model=m-1;; *) echo "$in";; esac; echo second`)
 	if cmd == nil || len(saved) != 1 {
 		t.Fatal("not set")
 	}
@@ -300,7 +301,7 @@ func TestInterruptAsksWhatNext(t *testing.T) {
 	m := newModel(plainOpts())
 	m.running = true
 	m.interrupt()
-	if out := stripANSI(strings.Join(m.history, "")); !strings.Contains(out, "■ Interrupted, what should the Agent do?") {
+	if out := stripANSI(strings.Join(m.history, "")); !strings.Contains(out, "■ Interrupted · What should OnlyBash do instead?") {
 		t.Fatalf("interrupt marker:\n%s", out)
 	}
 }

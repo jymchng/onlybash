@@ -46,7 +46,7 @@ func (e *EngineImpl) enterPlanModeTool(cfg *Config) tool {
 				cfg.Modes.planned(cfg.Session.ID, was)
 			}
 			e.setPermissionMode(cfg, core.PermPlan)
-			return toolResult{Data: map[string]any{"mode": string(core.PermPlan), "message": "Plan mode is on: nothing that changes files or state will run. Read and research, ask the user what is unclear, then present the plan with exit_plan_mode."}}
+			return toolResult{Data: map[string]any{"mode": string(core.PermPlan), "message": "Plan mode is on: nothing that changes files or state will run; tests and builds may, when they are allowed. Read and research, ask the user what is unclear, then present the plan with exit_plan_mode."}}
 		},
 	}
 }
@@ -99,8 +99,8 @@ func (e *EngineImpl) exitPlanModeTool(cfg *Config) tool {
 				Question: "Here is OnlyBash's plan:\n\n" + strings.TrimSpace(args.Plan) + "\n\nWould you like to proceed?",
 				Options: []core.QuestionOption{
 					{Label: yes, Description: does},
-					{Label: planManual, Description: "Leave plan mode; each edit asks first"},
-					{Label: planKeep, Description: "Stay in plan mode"},
+					{Label: planManual, Description: "Leave plan mode; each edit asks first", Scope: core.ScopeOnce},
+					{Label: planKeep, Description: "Stay in plan mode", Scope: core.ScopeNo},
 				},
 			}
 			answers, err := cfg.Ask(ctx, []core.Question{q})
@@ -164,4 +164,4 @@ func planIn(message string) string {
 }
 
 // planReminder tells the model it is in plan mode.
-const planReminder = "<system-reminder>\nPlan mode is on. The user wants you to research and plan, not to act: do not edit files or run commands that change anything (such tool calls are refused). Read code, search, and ask questions as needed. When your plan is ready, present it with exit_plan_mode; if the task needs no changes, just answer.\n</system-reminder>"
+const planReminder = "<system-reminder>\nPlan mode is on. The user wants you to research and plan, not to act: do not edit files or run commands that change anything (such tool calls are refused; tests and builds that tell you something for the plan may run, when they are allowed). Read code, search, and ask questions as needed. When your plan is ready, present it with exit_plan_mode; if the task needs no changes, just answer.\n</system-reminder>"

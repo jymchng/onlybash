@@ -709,13 +709,14 @@ func (p *mdInline) rows(pens *mdPens, width int) (rows []string) {
 
 // mdLayout draws an answer and keeps its finished lines.
 type mdLayout struct {
-	text  string
-	open  bool // more text can come
-	width int
-	mark  string // what the first line starts with
-	pens  *mdPens
-	lines []string
-	kept  int // lines[:kept] are finished
+	text   string
+	open   bool // more text can come
+	width  int
+	slides bool   // tables may be wider: slideBit
+	mark   string // what the first line starts with
+	pens   *mdPens
+	lines  []string
+	kept   int // lines[:kept] are finished
 
 	pos     int // the source line being drawn starts there
 	rows    int // and its rows in lines
@@ -738,7 +739,8 @@ type mdLayout struct {
 }
 
 // appendTo draws text and appends its lines to dst. spaced puts a blank line
-// before the first where spaceBlocks does. open says that more text can come.
+// before the first where spaceBlocks does. open says that more text can come; it
+// gets that line always, else it would jump down when it is whole.
 // With plain styles it only breaks the lines.
 func (a *mdLayout) appendTo(dst []string, text string, width int, mark string, st *styles, spaced, open bool) []string {
 	pens := pensOf(st)
@@ -748,10 +750,11 @@ func (a *mdLayout) appendTo(dst []string, text string, width int, mark string, s
 	if width&joinBit != 0 {
 		marked := *pens
 		marked.joins, pens = true, &marked
-		width &^= joinBit
 	}
-	if width = max(1, width); !a.open || a.width != width || a.pens != pens || !strings.HasPrefix(text, a.text) {
-		*a = mdLayout{width: width, mark: mark, pens: pens, blank: true, nextBlank: true}
+	slides := width&slideBit != 0
+	width &^= widthBits
+	if width = max(1, width); !a.open || a.width != width || a.slides != slides || a.pens != pens || !strings.HasPrefix(text, a.text) {
+		*a = mdLayout{width: width, slides: slides, mark: mark, pens: pens, blank: true, nextBlank: true}
 	}
 	a.text, a.open = text, open
 	for a.pos <= len(text) {
@@ -773,7 +776,7 @@ func (a *mdLayout) appendTo(dst []string, text string, width int, mark string, s
 	if len(a.lines) == 0 {
 		a.add("")
 	}
-	if spaced && len(dst) > 0 && needsGap(dst[len(dst)-1], a.lines[0]) {
+	if (spaced || open) && len(dst) > 0 && needsGap(dst[len(dst)-1], a.lines[0]) {
 		dst = push(dst, "")
 	}
 	dst = push(dst, a.lines...)
@@ -917,11 +920,8 @@ func (a *mdLayout) draw(line string, next int, whole bool) int {
 	switch {
 	case c == '|' && short && (!whole || wait):
 		return a.hold() // it may be a table
-	case (c == '`' || c == '~') && short && runLen(bare, 0) >= 3:
-		r := runLen(bare, 0)
-		if c == '`' && strings.IndexByte(bare[r:], '`') >= 0 {
-			break
-		}
+	case short && fenceLen(bare) > 0:
+		r := fenceLen(bare)
 		if !whole {
 			return a.hold()
 		}
@@ -1032,6 +1032,8 @@ type mdTable struct {
 	least   []int    // the narrowest column that is still easy to read
 	cols    []int    // the columns as drawn, nil for "Header: value" rows
 	wrapped bool     // a cell takes more than one row
+	slides  bool     // it may keep its width and go sideways
+	mark    string   // what its lines say when it does, see table_slide.go
 }
 
 // mdCells splits a table's row into n cells, 0 for as many as there are.
@@ -1051,6 +1053,18 @@ func mdCells(s string, n int) []string {
 	return cells
 }
 
+// fenceLen is how many marks open a code block with this line, 0 for none.
+func fenceLen(bare string) int {
+	if bare == "" || bare[0] != '`' && bare[0] != '~' {
+		return 0
+	}
+	r := runLen(bare, 0)
+	if r < 3 || bare[0] == '`' && strings.IndexByte(bare[r:], '`') >= 0 {
+		return 0
+	}
+	return r
+}
+
 // startTable starts a table when the line after line is its "|---|---|". wait
 // says that this cannot be told yet.
 func (a *mdLayout) startTable(line string, next int) (to int, wait bool) {
@@ -1060,6 +1074,9 @@ func (a *mdLayout) startTable(line string, next int) (to int, wait bool) {
 	under, to, whole := a.lineAt(next, next)
 	if len(under) > mdLine || !mdOnly(under, "-:|> \t\r") {
 		return 0, false
+	}
+	if _, at := mdQuotes(line, math.MaxInt); fenceLen(strings.TrimLeft(line[at:], " \t")) > 0 {
+		return 0, false // a code block, with a "|" in its first line
 	}
 	if !whole {
 		return 0, true
@@ -1074,7 +1091,7 @@ func (a *mdLayout) startTable(line string, next int) (to int, wait bool) {
 	bare := strings.TrimLeft(line[at:], " \t")
 	bars, wide := a.bars(depth)
 	indent := min(len(line)-at-len(bare), a.width/3)
-	t := &mdTable{piped: bare[0] == '|', depth: depth, bars: bars + blanks(indent), width: max(1, a.width-wide-indent),
+	t := &mdTable{slides: a.slides, piped: bare[0] == '|', depth: depth, bars: bars + blanks(indent), width: max(1, a.width-wide-indent),
 		head: head, marks: marks, wide: make([]int, len(head)), least: make([]int, len(head))}
 	for _, m := range marks {
 		if !mdOnly(m, ":-") || mdOnly(m, ":") {
@@ -1105,7 +1122,8 @@ func (t *mdTable) measure(pens *mdPens, cells []string) (changed bool) {
 }
 
 // fit shares the width out: the narrow columns get what they need, the wide
-// ones the rest in equal parts. It reports whether anything changed.
+// ones the rest in equal parts. Where that leaves
+// too little the table goes sideways instead. It reports whether anything changed.
 func (t *mdTable) fit() bool {
 	room := t.width - 3*len(t.head) - 1
 	var cols []int
@@ -1127,9 +1145,10 @@ func (t *mdTable) fit() bool {
 	for i := range cols {
 		wrapped = wrapped || cols[i] < t.wide[i]
 	}
-	same := slices.Equal(cols, t.cols) && wrapped == t.wrapped
-	t.cols, t.wrapped = cols, wrapped
-	return !same
+	was, wasWrapped, mark := t.cols, t.wrapped, t.mark
+	t.cols, t.wrapped, t.mark = cols, wrapped, ""
+	t.slide()
+	return !slices.Equal(was, t.cols) || wasWrapped != t.wrapped || mark != t.mark
 }
 
 // tableRule is a line of the table's frame.
@@ -1143,7 +1162,7 @@ func (a *mdLayout) tableRule(left, cross, right string) string {
 		}
 		left += strings.Repeat("─", w+2)
 	}
-	return t.bars + a.pens.dim(left+right)
+	return t.mark + t.bars + a.pens.dim(left+right)
 }
 
 // tableRow takes a row in, "" for the header alone, and draws it, or
@@ -1188,7 +1207,7 @@ func (a *mdLayout) tableCells(cells []string, attr mdAttr) {
 	}
 	bar := a.pens.dim("│")
 	for y := range high {
-		line := t.bars + bar
+		line := t.mark + t.bars + bar
 		for i, col := range parts {
 			c := ""
 			if y < len(col) {

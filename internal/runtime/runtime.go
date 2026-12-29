@@ -170,6 +170,12 @@ type Config struct {
 	Writing string
 	// BashOutput is the setting bashOutputMaxChars; 0: the budget of any tool.
 	BashOutput int
+	// NoAutoInPlan has the person asked about commands in plan mode, not auto
+	// mode's judge (the setting useAutoModeDuringPlan).
+	NoAutoInPlan bool
+	// OnlyReads is set for an agent made to only read, whatever the mode of
+	// its conversation.
+	OnlyReads bool
 	// FileChanges looks at the project's files before a command and returns
 	// what to call after it, or nil. Optional. BashEditDiff is the setting
 	// bashEditDiffEnabled: nil is only in auto mode and bypass mode.
@@ -241,6 +247,10 @@ type Config struct {
 	// background (run_in_background, or ctrl+b through the API) and offers
 	// shell_output and kill_shell. Nil: bash runs and waits.
 	Shells *Shells
+	// Unread, when set, takes a message that the turn did not read and that no
+	// client sends again: it gets a turn of its own. Nil: it stays in the
+	// conversation, unanswered.
+	Unread func(*UserMessage)
 	// ProviderSearch has web_search ask the model provider, where its API can
 	// search (setting webSearch).
 	ProviderSearch bool

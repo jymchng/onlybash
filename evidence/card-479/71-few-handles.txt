@@ -1,0 +1,32 @@
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-479/w-fd/repo
+
+❯ hello one
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+❯ run: for i in 1 2 3; do echo $i; done; ls | head
+
+● I run it.
+
+● Bash(for i in 1 2 3; do echo $i; done; ls | head)
+  ⎿  1
+     2
+     3
+
+● The command said:
+  {"duration_ms":91,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"1\n2\n3\n
+  ","timed_out":false}
+               This conversation is open in 3 other terminals too; they can't see each other's work
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

@@ -24,7 +24,8 @@ type Memory struct {
 	sessions map[string]*core.Session
 	tasks    map[string]*core.Task
 	events   []*core.Event
-	// newTask wakes the autosave (nil without one).
+	// newTask wakes the autosave (nil without one): a new task, or a session
+	// that is gone.
 	newTask chan struct{}
 	// interrupted holds the tasks that restore found running, until
 	// FinishInterrupted.
@@ -93,6 +94,7 @@ type Memory struct {
 	encodeSpare map[encKey]encoded
 	encBuf      []byte
 	encodes     int
+	journal     stateJournal // state_journal.go
 }
 
 // Compile-time assertion that Memory satisfies the full Store interface.
@@ -281,6 +283,16 @@ func (m *Memory) Close() error {
 		m.saved = "" // save even what the fingerprint cannot see
 		m.mu.Unlock()
 		err = m.Save() // keep the sessions for the next daemon
+		m.save.Lock()
+		again := m.journal.base != ""
+		m.journal.base, m.journal.closing = "", true
+		m.save.Unlock()
+		if err == nil && again { // one file, which older versions read too
+			m.mu.Lock()
+			m.saved = ""
+			m.mu.Unlock()
+			err = m.Save()
+		}
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -573,6 +585,7 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 	if !found && len(tasks) == 0 {
 		return nil, errs.Errorf("session %s: %w", id, ErrNotFound)
 	}
+	defer m.saveSoon() // what was deleted does not stay in the file
 	removed := make([]string, 0, len(sessions))
 	for sid := range sessions {
 		s, ok := m.sessions[sid]
@@ -741,11 +754,16 @@ func (m *Memory) CreateTask(ctx context.Context, t *core.Task) error {
 	}
 	m.tasks[t.ID] = cloneTask(t)
 	m.indexTaskLocked(m.tasks[t.ID])
+	m.saveSoon()
+	return nil
+}
+
+// saveSoon wakes the autosave.
+func (m *Memory) saveSoon() {
 	select {
 	case m.newTask <- struct{}{}:
 	default:
 	}
-	return nil
 }
 
 // GetTask returns a deep copy of a task or ErrNotFound.
@@ -1448,6 +1466,9 @@ func (m *Memory) DecideApproval(ctx context.Context, id, decision, by string, at
 	if !ok {
 		return errs.Errorf("approval %s: %w", id, ErrNotFound)
 	}
+	if a.State != core.ApprovalPending {
+		return errDecided(a)
+	}
 	next := cloneApproval(a)
 	next.State = decision
 	next.DecidedBy = by
@@ -1467,6 +1488,9 @@ func (m *Memory) AnswerApproval(ctx context.Context, id string, answers map[stri
 	a, ok := m.approvals[id]
 	if !ok {
 		return errs.Errorf("approval %s: %w", id, ErrNotFound)
+	}
+	if a.State != core.ApprovalPending {
+		return errDecided(a)
 	}
 	next := cloneApproval(a)
 	next.State = core.ApprovalApproved

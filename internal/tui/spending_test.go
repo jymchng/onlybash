@@ -81,7 +81,7 @@ func TestUsageSheetSpending(t *testing.T) {
 	sees("Adding up…")
 	finish(cmd)
 	sees("All conversations, the last 7 days", "Nothing was spent.", "d today")
-	if asked != "/v1/spending?days=7" {
+	if asked != "/v1/spending?days=7&activity=1" {
 		t.Error(asked)
 	}
 
@@ -114,7 +114,7 @@ func TestUsageSheetSpending(t *testing.T) {
 	status = http.StatusNotFound
 	finish(press(rune1('r')))
 	sees("onlybash restart")
-	if asked != "/v1/spending?days=30" {
+	if asked != "/v1/spending?days=30&activity=1" {
 		t.Error("reload asks for the days shown:", asked)
 	}
 }

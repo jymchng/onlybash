@@ -36,3 +36,13 @@ func TestEndedStaysEnded(t *testing.T) {
 		t.Errorf("alive again %d times after its end", back)
 	}
 }
+
+func TestOverIn(t *testing.T) {
+	for stat, want := range map[string]bool{
+		"7 (sh) Z 1 7": true, "7 (sh) X 1 7": true, "7 (a) X b) S 1 7": false, "7 (sh) R 1 7": false, "": false,
+	} {
+		if overIn([]byte(stat)) != want {
+			t.Errorf("%q: %t", stat, !want)
+		}
+	}
+}

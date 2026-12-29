@@ -231,7 +231,8 @@ func (s *Settings) narrowed() *Settings {
 		AcceptRemoteSpawn: off(s.AcceptRemoteSpawn), SandboxNetwork: off(s.SandboxNetwork), LocalModelDetection: off(s.LocalModelDetection), AutoMemoryEnabled: off(s.AutoMemoryEnabled),
 		EnableAllProjectMcpServers: off(s.EnableAllProjectMcpServers), DisabledMcpjsonServers: s.DisabledMcpjsonServers, DisabledMcpServers: s.DisabledMcpServers,
 		PromptSuggestionEnabled: off(s.PromptSuggestionEnabled), AwaySummaryEnabled: off(s.AwaySummaryEnabled), AutoContinueAtUsageLimit: off(s.AutoContinueAtUsageLimit),
-		IdleCompaction: off(s.IdleCompaction), // it is a request
+		UseAutoModeDuringPlan: off(s.UseAutoModeDuringPlan),
+		IdleCompaction:        off(s.IdleCompaction), // it is a request
 		// A "!" command that is answered costs a turn.
 		RespondToBashCommands:      off(s.RespondToBashCommands),
 		BashEditDiffEnabled:        off(s.BashEditDiffEnabled),

@@ -63,7 +63,7 @@ func pullRequestRows(ctx context.Context, c *client.Client, rows []*core.Task, p
 // them when it is nil.
 func pickConversation(ctx context.Context, c *client.Client, ws string, latest, printing bool, args []string, pr *pullrequest.Ref, out io.Writer) (_ *core.Session, _ []map[string]any, earlier int, _ error) {
 	var id string
-	if len(args) == 1 && strings.HasPrefix(args[0], "ses_") {
+	if len(args) == 1 && (strings.HasPrefix(args[0], "ses_") || uuidPattern.MatchString(args[0])) { // --session-id takes UUIDs
 		id = args[0]
 	} else {
 		var err error
@@ -236,6 +236,7 @@ type conversationPicker struct {
 
 	archived map[string]bool
 	trees    bool // list those of all worktrees
+	closed   bool // a row was chosen, or none
 
 	client        *client.Client // searches the messages (PRD-077)
 	dir           string
@@ -283,15 +284,19 @@ func (p *conversationPicker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	p.query = p.picker().Query()
 	switch action {
 	case tui.ResumeChosen:
-		p.chosen = p.picker().Selected()
+		p.chosen, p.closed = p.picker().Selected(), true
 		return p, tea.Quit
 	case tui.ResumeClosed:
+		p.closed = true
 		return p, tea.Quit
 	}
 	return p, cmd
 }
 
 func (p *conversationPicker) View() string {
+	if p.closed { // the last frame stays in the terminal
+		return ""
+	}
 	return termtext.Filter(p.picker().View(p.width, p.height))
 }
 

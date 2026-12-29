@@ -389,9 +389,13 @@ type Session struct {
 	// PullRequests are the addresses of those the conversation opened or
 	// worked on with gh or glab, the latest last. --from-pr finds it by them.
 	PullRequests []string `json:"pull_requests,omitempty"`
-	// CopyOf is the session that /fork copied this one from: /tasks there
-	// lists it.
+	// CopyOf is the session this one was copied from, by /fork, /branch or
+	// --fork-session.
 	CopyOf string `json:"copy_of,omitempty"`
+	// Branched is set when the person went on in the copy (/branch,
+	// --fork-session). Without it the copy is /fork's: it works beside the
+	// original, whose /tasks lists it.
+	Branched bool `json:"branched,omitempty"`
 	// Archived hides the session in the list of --resume and from --continue,
 	// until a message is sent to it. It is deleted for its age like any other.
 	Archived bool `json:"archived,omitempty"`
@@ -695,7 +699,17 @@ type QuestionOption struct {
 	Comment bool `json:"comment,omitempty"`
 	// Selected says that a question with several answers starts with this one.
 	Selected bool `json:"selected,omitempty"`
+	// Scope says how far a choice goes: ScopeOnce or ScopeNo. It is empty when
+	// the choice holds for longer, or when nobody said; a browser is not
+	// offered such a one.
+	Scope string `json:"scope,omitempty"`
 }
+
+// Values of QuestionOption.Scope.
+const (
+	ScopeOnce = "once" // allows this one action
+	ScopeNo   = "no"   // refuses
+)
 
 // CommentAnswer is the key of Approval.Answers with the comment the person
 // gave with the answer to a permission prompt.

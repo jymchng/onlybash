@@ -364,8 +364,8 @@ func (e *Executor) execute(ctx context.Context, task *core.Task, agent *core.Age
 // child runs so both go through one state machine.
 func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *core.Agent, depth int, out chan<- runOutcome) {
 	s := e.srv
-	started := core.Now()
-	if depth > 0 { // Run holds the lease of a top-level task
+	started := time.Now() // measures also when the clock is set
+	if depth > 0 {        // Run holds the lease of a top-level task
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithCancel(ctx)
 		defer cancel()
@@ -670,6 +670,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Provider:       provider,
 		Executor:       executor,
 		Shells:         s.shells,
+		Unread:         func(m *runtime.UserMessage) { e.unread(session.ID, m) },
 		Crashes:        s.crashes,
 		PricingFor:     s.pricesOf(ctx, agent.Provider),
 		Spent:          spent,
@@ -723,7 +724,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		MCPCommands:       s.ext.typedHere(task),
 		Checkpoints:       &checkpointAdapter{st: s.Store},
 		Approvals:         e.approvalGate(task),
-		Clock:             core.Now,
+		OnlyReads:         task.Metadata[onlyReadsKey] == "true",
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
 		Network:           network,
 		NetworkOff:        !network && config.SandboxNetworkOff(taskFlag(task)),
@@ -779,6 +780,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		cfg.ReviewChoices = filepath.Join(config.Home(), "review.json")
 		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
 		cfg.Writing, cfg.BashOutput = config.WritingInstructions(dir, depth > 0, flag), config.BashOutputLimit(dir, flag)
+		cfg.NoAutoInPlan = !config.AutoModeDuringPlan(dir, flag)
 		if cfg.BashEditDiff = config.BashEditDiff(dir, flag); config.FileSnapshotsEnabled(dir, flag) {
 			cfg.FileChanges = s.snapshots.Watch
 		}
@@ -1761,7 +1763,9 @@ func waitForAnswers(ctx context.Context, st store.Store, modes *runtime.Modes, i
 			if a.State != core.ApprovalPending {
 				continue // answered at the last moment
 			}
-			if err := st.DecideApproval(ctx, id, core.ApprovalExpired, "timeout", core.Now()); err != nil {
+			if err := st.DecideApproval(ctx, id, core.ApprovalExpired, "timeout", core.Now()); errors.Is(err, store.ErrConflict) {
+				continue // answered at the last moment
+			} else if err != nil {
 				return nil, err
 			}
 			return nil, runtime.ErrNoAnswer

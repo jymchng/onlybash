@@ -383,11 +383,11 @@ func (m *model) hasTail() bool {
 }
 
 // appendTail appends the post-history blocks to body exactly as
-// conversationBody always has.
+// conversationBody always has, a blank line before a streamed answer.
 func (m *model) appendTail(body string) string {
 	body = m.appendLive(body)
 	if m.running && m.answer != "" {
-		body += m.streamedAnswer()
+		body = spaceJoin(body, m.streamedAnswer())
 	}
 	return m.appendQueue(body)
 }
@@ -461,6 +461,7 @@ func (m *model) conversationLines() (lines []string, ok bool) {
 
 // withTail returns flat followed by the lines of the running command, the
 // streamed answer, the queue and extra; spaced puts them through spaceBlocks.
+// The answer always gets its blank line: it would jump down when it is whole.
 // Nothing looks further back than the last two lines, so a frame does not
 // read the history. The result may use flat's spare capacity: it holds until
 // the next call.
@@ -481,10 +482,13 @@ func (m *model) withTail(flat []string, endsNL, spaced bool, extra string) []str
 	if m.running && m.answer != "" {
 		if width := m.flowCells() - len(answerIndent); width > 0 && (nl || len(lines) == 0) {
 			st := newStyles(m.opts.Plain || m.opts.ScreenReader != "")
+			if m.transcript != nil {
+				width &^= slideBit
+			}
 			lines, nl = rc.answer.appendTo(lines, m.answer, width, answerMark(&m.opts), st, spaced, true), true
 		} else {
 			lines, nl = extendLines(lines, nl, func(end string) string {
-				return join(end, m.streamedAnswer())
+				return spaceJoin(end, m.streamedAnswer())
 			})
 		}
 	} else {

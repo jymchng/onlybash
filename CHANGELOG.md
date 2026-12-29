@@ -11,6 +11,74 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.205] - 2026-12-28
+
+### Security
+- **Changes to what you approved always ask you**, except in bypass mode: hooks, MCP servers, trusted folders and the browsers that are signed in. Allow rules, hooks, skills, `acceptEdits`, auto mode and earlier answers no longer let them through; before, a broad allow rule such as `Bash` did. (card #484)
+- `onlybash hooks approve`, `onlybash trust` and the other commands that only you may give now also refuse in hooks and MCP servers. (card #485)
+- SECURITY.md says what counts as your yes and what does not, with the limits that remain. (card #485)
+
+### Added
+- **OnlyBash in the browser: `onlybash web`** (issue #50). Off until you start it; each device signs in once with a one-time address, and any address but this machine's needs TLS. Read conversations live, send, stop and answer questions, also on a phone; it goes on after a lost connection. `onlybash web link` and `web devices`, the setting `disableWebUI`, a line in `onlybash doctor`. (card #484)
+- **Only listed hosts:** `sandbox.network.strictAllowlist` and, in managed settings, `allowManagedDomainsOnly` close every host that is not listed, without a question. Without a sandbox no command runs then, unless `failIfUnavailable: false` is written. (card #488)
+- The first start with no model provider asks how to sign in and goes on into the conversation; esc leaves. (card #486)
+- API: `scope` for control keys; `?stays=true` and `&from=` on `POST /v1/sessions/{id}/messages`, and `POST /v1/sessions/{id}/messages/leave`. (cards #484, #486)
+
+### Fixed
+- **A message that arrives while a permission question is open is no longer lost after a "no"**: it starts the next turn. The same holds for another agent's message, for `/background PROMPT` and for what was typed in a terminal that has left. (card #486)
+- Two clients that answer the same question at once: the first counts, the second is told so. (card #484)
+- A "no" asks once what to do instead, and counts as declined, not failed. (card #486)
+- A damaged PNG is refused with the reason, and a picture that the provider cannot process is taken out so that the turn goes on. (card #490)
+- `--no-session-persistence` and deleting a conversation clear its text from the state file at once. (card #490)
+- A workflow run can be paused or resumed while it is still starting or being taken over. (card #490)
+- `/list-agents` (`/peers`) shows what was asked last for conversations without a name. (card #490)
+- A code block whose first line holds `|` is no longer drawn as a table, and a streamed answer no longer jumps down a line when it is whole. (cards #480, #486)
+- The prompt keeps its cursor with `NO_COLOR`, `?` leaves it in view in a low window, and compaction keeps its name on the working line. (card #486)
+- Clients that watch a task no longer ask PostgreSQL for each event. (card #481)
+
+## [0.8.204] - 2026-12-28
+
+### Added
+- **Plan mode can run tests, builds and other commands that are not known to change files.** Auto mode's judge looks at them, and at the recipe or script behind `make X` or `npm run X`; without auto mode, or with `useAutoModeDuringPlan: false`, you are asked. Edits, `git commit`, `rm`, installs and the like stay refused, and an earlier "don't ask again" for a program that runs any code does not count. Files made by a test or a build can still appear. (card #487)
+- `/stats` shows your active days, streaks, the most active day and the models you use most. (card #488)
+- Wide tables go sideways with the mouse; `ONLYBASH_HORIZONTAL_SCROLL=0` wraps their cells as before. (card #488)
+- `onlybash daemon status`, `stop` and `logs`. `--resume` takes the UUID of `--session-id`. (card #477)
+
+### Changed
+- **An answer that the output limit, a content filter or a refusal cut short ends the turn with an error that says what to do**, also with `-p`; before, it counted as a success. (card #477)
+- **The daemon no longer writes every conversation at each new turn.** Once the list is larger than 1 MiB, only what changed is saved. OnlyBash v0.8.165 and later refuse the list of a newer daemon that was killed, instead of losing its last changes: start and stop the newer version once to go back. (card #481)
+
+### Fixed
+- **Only one daemon works in a home folder.** One that is slow to answer is waited for, up to 20 seconds; before, it got a second one beside it, and conversations could vanish from the list. A deleted or damaged `daemon.lock` or `control.key` comes back by itself. (card #479)
+- `/compact` waits the five minutes it means to, not one. (card #486)
+- A command over 128 KiB, such as a long file written with a heredoc, runs on Linux. (card #477)
+- What an asynchronous `SessionStart` hook says reaches the model once. (card #490)
+- `↑` takes a queued command back alone; `--disable-slash-commands` runs no skill at the start of a prompt; `onlybash -p` that is stopped while it waits for background work prints the answer it has. (card #477)
+
+## [0.8.203] - 2026-12-28
+
+### Added
+- **`--exclude-dynamic-system-prompt-sections`** puts what belongs to you, the folder and the computer into the first message, so that the runs of many people share one system prompt and the provider's cache of it. (card #488)
+- `/skills` lists the bundled skills in a closed group at the end, where you can switch them like your own. (card #487)
+- `/proactive` is another name of `/loop`, and `Ctrl+X D` takes the note about a blocked command away. (card #487)
+
+### Changed
+- **`onlybash stop` and `restart` refuse while conversations could not be saved**, as with a full disk, and say what to do; before, those conversations were gone. `--force` does it all the same. `onlybash status` has a line `unsaved`. (card #479)
+- Many conversations that start together wait less for each other. (card #481)
+- No command asks the terminal for its colours as it starts; on a terminal that never answers, each command took five seconds. (card #488)
+
+### Fixed
+- **A conversation whose file was damaged, as by a power cut, opens again.** What can be read stays, prompts and answers come from the list of turns, and the damaged file is kept beside it. (card #479)
+- **An `onlybash` of another version that the agent or a hook runs inside a turn** no longer waits for a daemon that itself waits for that turn, up to 30 minutes; since v0.8.139. (card #485)
+- `/subtask` works directly after `/branch` and `--fork-session`. (card #487)
+- The screen stays whole with odd characters, tabs in the output of commands and very small windows, and the keys answer sooner after the window of a very long conversation changed its size. (card #480)
+- A click on odd text on the screen can no longer count as a click on an open question. (card #480)
+- A clock that is set during a turn, as when a laptop wakes up, no longer uses up the turn's time limit. (card #479)
+- Schedules go on when the computer gets another name; they were neither listed nor run, without a word. A home copied to a second computer runs its schedules there too. (card #489)
+- Several servers that start at once on one PostgreSQL database all start. (card #489)
+- `onlybash update` and the installer say what went wrong and what to do, and that nothing was changed. The installer works as root in a container without root rights. (card #489)
+- `/rewind` says in a sentence why files cannot be put back, and a damaged list of snapshots no longer stops new ones. (card #479)
+
 ## [0.8.202] - 2026-12-28
 
 ### Added

@@ -19,6 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/crash"
@@ -161,6 +162,10 @@ func (e *EngineImpl) waitIfPaused(ctx context.Context) error {
 
 // runState holds per-run collaborators so the engine itself stays stateless.
 type runState struct {
+	// moved: what belongs to the person goes into the first message, as
+	// first has it (moved_sections.go).
+	moved bool
+	first string
 	// endedByTool names the turn tool whose success ended the run.
 	endedByTool string
 	// stopReason is why the model's last reply ended.
@@ -247,6 +252,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	now := func() time.Time { return e.now(&cfg) }
 	startedAt, watch := now(), e.stopwatch(&cfg)
 	cfg.useHookRules()
+	defer cfg.leftBehind()
 
 	// A pause requested before Run begins holds the first turn until Resume,
 	// and a Cancel requested before the run starts is honoured by the loop
@@ -265,11 +271,14 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 	callerCtx := ctx
 	runCtx, cancel := context.WithCancel(ctx)
-	var deadline time.Time
 	if exec.MaxRuntimeSec > 0 {
-		deadline = startedAt.Add(time.Duration(exec.MaxRuntimeSec) * time.Second)
+		limit := time.Duration(exec.MaxRuntimeSec) * time.Second
 		var deadlineCancel context.CancelFunc
-		runCtx, deadlineCancel = context.WithDeadline(runCtx, deadline)
+		if cfg.Clock != nil {
+			runCtx, deadlineCancel = context.WithDeadline(runCtx, startedAt.Add(limit))
+		} else { // holds when the computer's clock is set
+			runCtx, deadlineCancel = context.WithTimeout(runCtx, limit)
+		}
 		defer deadlineCancel()
 	}
 	e.setRunCancel(cancel)
@@ -297,10 +306,12 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		callerCtx: callerCtx,
 		gitRepo:   inGitRepo(ws.Workspace),
 	}
+	st.meter.watch = watch
 	cfg.meter = st.meter
 	cfg.Ask, cfg.PermissionAsk = timed(cfg.Telemetry, cfg.Ask), timed(cfg.Telemetry, cfg.PermissionAsk)
 	cfg.Telemetry.Working()
 	defer cfg.Telemetry.Waiting()
+	st.openMoved()
 	styleNotice := st.openStyle()
 	if len(cfg.ShellOutput) > 0 {
 		// Saved at once: a turn that ends before its prompt keeps them too.
@@ -322,7 +333,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		instructions = loadInstructions(runCtx, &cfg)
 		st.memory = instructions
-		limit := memoryPromptLimit(&cfg, exec, e.baseSystemPrompt(&cfg, st, now()))
+		prompt, moved := e.baseSystemPrompt(&cfg, st, now())
+		limit := memoryPromptLimit(&cfg, exec, prompt+moved)
 		st.instructions = placeInstructions(&cfg, instructions, limit, ws.Workspace)
 		for _, f := range instructions {
 			if f.Why == "" {
@@ -367,7 +379,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			start += hookBlock(hookNotes(st.ws, hooks.PostModelSwitch, cfg.SwitchTexts(runCtx)))
 		}
 		if berr := e.interruption(runCtx, st); berr != nil {
-			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
 		if cfg.SetupOnly {
 			return e.answerAlone(st, "")
@@ -395,6 +407,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {
 		// The mode the client sent with this turn is the session's mode.
 		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
+		if taskFlag(&cfg, DontAskPlanKey) {
+			cfg.Modes.PlanWithoutQuestions(cfg.Session.ID)
+		}
 	}
 	if cfg.Reply != "" || cfg.SetupOnly {
 		return e.answerAlone(st, cfg.Reply)
@@ -416,19 +431,19 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	var prompt string
 	if cfg.resumesCall {
 		prompt = hookAdd
-	} else if args, ok := invokedLoop(&cfg); ok {
+	} else if name, args, ok := invokedLoop(&cfg); ok {
 		if !st.tools.has("reminder") {
-			return e.answerAlone(st, "/loop does not work here. It needs a conversation that stays open, and the tool reminder, which ONLYBASH_DISABLE_CRON or a deny rule takes away.")
+			return e.answerAlone(st, "/"+name+" does not work here. It needs a conversation that stays open, and the tool reminder, which ONLYBASH_DISABLE_CRON or a deny rule takes away.")
 		}
-		prompt = skills.CommandMarks(skills.Loop, strings.TrimSpace(args)) + loopPrompt(&cfg, ws.Workspace, args) + hookAdd
+		prompt = skills.CommandMarks(name, strings.TrimSpace(args)) + loopPrompt(&cfg, ws.Workspace, args) + hookAdd
 	} else if name, args, ok := invokedBundled(&cfg); ok {
 		text, said, err := e.bundledPrompt(runCtx, &cfg, ws.Workspace, name, args)
 		if berr := e.interruption(runCtx, st); berr != nil {
-			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
 		if err != nil {
 			e.failRun(st, err, "failed")
-			return &Result{Elapsed: now().Sub(startedAt)}, err
+			return &Result{Elapsed: watch()}, err
 		}
 		if said != "" {
 			return e.answerAlone(st, said)
@@ -447,11 +462,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	} else {
 		text, err := e.userPrompt(runCtx, &cfg, ws, st.tools)
 		if berr := e.interruption(runCtx, st); berr != nil {
-			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
 		if err != nil {
 			e.failRun(st, err, "failed")
-			return &Result{Elapsed: now().Sub(startedAt)}, err
+			return &Result{Elapsed: watch()}, err
 		}
 		prompt = e.preloaded(runCtx, &cfg, ws, st.tools) + text + hookAdd
 	}
@@ -478,7 +493,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Shells != nil && cfg.Session != nil {
 		// Background shells that ended since the last turn, as Claude Code
 		// tells the model.
-		if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, true); len(n.texts) > 0 {
+		if n := cfg.Shells.nextNotices(cfg.Session.ID, taskID, tr.Entries); len(n.texts) > 0 {
 			prompt = noticeMessage(n.texts) + "\n\n" + prompt
 			shown.Notices = n.rows
 		}
@@ -519,11 +534,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if cfg.Shells != nil && cfg.Session != nil {
 			// Unread messages go back to the client, which sends them as
 			// the next turn (a finished run has none: see CloseInbox).
-			for _, m := range cfg.Shells.DropInbox(cfg.Session.ID, taskID) {
-				if m.Keep {
-					tr.Append(TranscriptEntry{Role: model.RoleUser, Content: m.Text, Timestamp: now()})
-				}
-			}
+			e.unread(&cfg, st, cfg.Shells.DropInbox(cfg.Session.ID, taskID))
 		}
 		if serr := tr.saveIfChanged(); serr != nil && err == nil {
 			err = errs.Errorf("runtime: save transcript: %w", serr)
@@ -650,7 +661,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 		}
 		system := e.systemPrompt(&cfg, st, now())
-		if cap := effectiveMaxInputBytes(exec); cap > 0 && len(system) > cap {
+		if cap := effectiveMaxInputBytes(exec); cap > 0 && len(system)+len(st.first) > cap {
 			// Emergency guard for tiny contexts; the model normally prunes its
 			// own memory via the transcript tool.
 			_ = tr.Prune(cap / 2)
@@ -734,7 +745,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if n := int(promptAndReply(resp.Usage)); n > 0 {
 			st.contextTokens = n
 		} else {
-			st.contextTokens = EstimateTokens(len(req.System) + tr.Size() + tr.ImageBytes() + len(resp.Message.Content))
+			st.contextTokens = EstimateTokens(len(req.System) + len(st.first) + tr.Size() + tr.ImageBytes() + len(resp.Message.Content))
 		}
 		toolBytes, mcpBytes := st.tools.schemaBytes()
 		// The runtime's breakdown is the request as sent: system prompt,
@@ -742,7 +753,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		usage := map[string]any{
 			"context_tokens":     st.contextTokens,
 			"autocompact_tokens": cfg.AutoCompactTokens,
-			"breakdown":          contextBreakdown(len(req.System), tr.MessageBytes()+tr.ImageBytes(), toolBytes, mcpBytes),
+			"breakdown":          contextBreakdown(len(req.System)+len(st.first), tr.MessageBytes()+tr.ImageBytes(), toolBytes, mcpBytes),
 			// This request's prompt accounting, so clients can show how much
 			// of the prompt was read from the provider's cache (PRD-044).
 			"input_tokens":       resp.Usage.InputTokens,
@@ -766,10 +777,13 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		e.emit(&cfg, "context.usage", usage)
 
-		text := resp.Message.Content
+		text, short := answerCutShort(&cfg, st, resp)
 		// Streamed text was emitted as it arrived; finish sends what is
 		// left (all of it for a provider that does not stream).
 		deltas.finish(text)
+		if short != nil {
+			return finalize(e.endCutShort(runCtx, &cfg, st, short, text, replied, now()))
+		}
 
 		assistant := TranscriptEntry{
 			Role:      model.RoleAssistant,
@@ -971,13 +985,14 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// Background shells or agents that ended while this run worked are
 		// reported before the next model call, not only next run.
 		if stopErr == nil && !finished && hookStop != planMoved && cfg.Shells != nil && cfg.Session != nil {
-			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, true); len(n.texts) > 0 {
+			if n := cfg.Shells.nextNotices(cfg.Session.ID, taskID, tr.Entries); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 			}
 			// Messages the user typed meanwhile: at the tool boundary, as
-			// Claude Code.
-			if msgs := cfg.Shells.TakeUserMessages(cfg.Session.ID, taskID); len(msgs) > 0 {
-				if e.deliverUserMessages(runCtx, &cfg, st, msgs) {
+			// Claude Code. A turn that a "no" ends leaves them for the next
+			// one: here nobody would answer them.
+			if !stopTurn {
+				if msgs := cfg.Shells.TakeUserMessages(cfg.Session.ID, taskID); len(msgs) > 0 && e.deliverUserMessages(runCtx, &cfg, st, msgs) {
 					st.repeat.reset()
 				}
 			}
@@ -991,7 +1006,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// The user said no to a permission prompt: stop and let them
 			// say what to do instead, as Claude Code does.
 			finished = true
-			result.Output = "Stopped: you declined a permission prompt. What should OnlyBash do instead?"
+			result.Output = DeclinedOutput
 			source := "user"
 			if hookStop != "" {
 				source, result.Output = "system", hookStop
@@ -1084,10 +1099,21 @@ func (e *EngineImpl) openRun(cfg *Config, exec core.ExecutionConfig, now time.Ti
 	return ws, tr, nil
 }
 
-// baseSystemPrompt describes the environment and remaining budget.
-func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) string {
+// ownPrompt reports a system prompt that replaces the built one
+// (--system-prompt, or an agent's).
+func ownPrompt(cfg *Config) bool {
+	return cfg.Task != nil && strings.TrimSpace(cfg.Task.Metadata["system_prompt"]) != ""
+}
+
+// baseSystemPrompt describes the environment and remaining budget. moved is
+// what goes into the first message instead, "" without the flag for it.
+func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) (prompt, moved string) {
+	var apart *calls.Builder
+	if st.moved {
+		apart = &calls.Builder{}
+	}
 	session, socket, transcript, artifacts := cfg.seenAs(st.ws, st.tr)
-	prompt := BuildSystemPrompt(PromptContext{
+	prompt = BuildSystemPrompt(PromptContext{
 		Mode:           st.exec.Mode,
 		WorkspaceRoot:  st.ws.Workspace,
 		SessionID:      session,
@@ -1109,7 +1135,15 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 		Todos:          st.ws.Todos(),
 		OmitVolatile:   true,
 		Style:          &st.style,
+		Moved:          apart,
 	})
+	personal := func(text string) {
+		if apart != nil {
+			apart.WriteString(text)
+		} else {
+			prompt += text
+		}
+	}
 	if cfg.Task != nil {
 		// Claude Code's --system-prompt replaces the built prompt and
 		// --append-system-prompt adds to it (task metadata, set by the CLI).
@@ -1120,7 +1154,7 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 			prompt += "\nThe user wants the result in a set format: when the task is done, call " + structuredToolName + " with the result as its parameters. That call ends the run.\n"
 		}
 		if cfg.Writing != "" {
-			prompt += "\n## Language and attribution\n" + cfg.Writing + "\n"
+			personal("\n## Language and attribution\n" + cfg.Writing + "\n")
 		}
 		if ap := strings.TrimSpace(cfg.Task.Metadata["append_system_prompt"]); ap != "" {
 			prompt += "\n" + ap + "\n"
@@ -1132,12 +1166,15 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 		}
 	}
 	if cfg.OwnTree != "" {
-		prompt += "\n" + cfg.OwnTree + "\n"
+		personal("\n" + cfg.OwnTree + "\n")
 	}
 	if cfg.Agent != nil && cfg.Agent.SystemPrompt != "" {
 		prompt = cfg.Agent.SystemPrompt + "\n\n" + prompt
 	}
-	return prompt
+	if apart != nil {
+		moved = apart.String()
+	}
+	return prompt, moved
 }
 
 // inGitRepo reports whether dir is inside a git work tree.
@@ -1188,7 +1225,7 @@ func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) [
 		st.notes = loadTurnNotes(turnNotesPath(st.tr))
 	}
 	servers := st.notes.servers(st.tr, len(msgs)-1, cfg.MCPServers)
-	if cfg.Task != nil && strings.TrimSpace(cfg.Task.Metadata["system_prompt"]) != "" {
+	if ownPrompt(cfg) {
 		if servers != "" {
 			servers = "<system-reminder>\n" + servers + "</system-reminder>"
 		}
@@ -1217,10 +1254,15 @@ func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) [
 }
 
 func (e *EngineImpl) systemPrompt(cfg *Config, st *runState, now time.Time) string {
-	prompt := e.baseSystemPrompt(cfg, st, now)
-	limit := memoryPromptLimit(cfg, st.exec, prompt)
+	prompt, moved := e.baseSystemPrompt(cfg, st, now)
+	limit := memoryPromptLimit(cfg, st.exec, prompt+moved)
 	instructions := truncateBytes(st.instructions, limit)
-	return prompt + instructions + autoMemoryPrompt(cfg.AutoMemory, limit-len(instructions))
+	instructions += autoMemoryPrompt(cfg.AutoMemory, limit-len(instructions))
+	if st.moved {
+		st.first = moved + instructions
+		return prompt
+	}
+	return prompt + instructions
 }
 
 func executorName(cfg *Config) string {
@@ -1393,13 +1435,13 @@ func (e *EngineImpl) answerAlone(st *runState, text string) (*Result, error) {
 	_ = e.checkpoint(context.WithoutCancel(st.callerCtx), st, "completed")
 	e.transitionTask(cfg, core.TaskCompleted, text, "")
 	e.emit(cfg, "task.completed", completionPayload(st, text))
-	return &Result{Output: text, Elapsed: st.clock().Sub(st.startedAt)}, nil
+	return &Result{Output: text, Elapsed: st.watch()}, nil
 }
 
 // budgetBreach reports an exhausted budget before a turn starts.
 func budgetBreach(m *BudgetMeter, now time.Time) error {
 	snap := m.Snapshot(now)
-	tokens, _, runtime := snap.Remaining(now)
+	tokens, _, runtime := m.Remaining(now)
 	var breaches []string
 	if snap.MaxTokens > 0 && tokens <= 0 {
 		breaches = append(breaches, fmt.Sprintf("tokens exhausted (%d)", tokens))
@@ -1492,15 +1534,22 @@ func (e *EngineImpl) transitionTask(cfg *Config, next core.TaskState, output, er
 	}
 }
 
+// What a "no" to a permission prompt leaves: the line under the call, and the
+// output of the turn that it ended.
+const (
+	StoppedSummary = "Interrupted · What should OnlyBash do instead?"
+	DeclinedOutput = "Stopped: you declined a permission prompt. What should OnlyBash do instead?"
+)
+
 // resultSummary renders a one-line outcome for a tool call, mirroring the
 // reference's "Wrote 1 line to z.md" / "Read 1 file" result lines.
 func resultSummary(tool string, out toolResult) string {
 	if out.stop && out.hookStop == "" {
 		// The user said no at a permission prompt, as Claude Code shows it.
-		return "Interrupted · What should OnlyBash do instead?"
+		return StoppedSummary
 	}
 	if declinedFor(out) != "" {
-		return declinedSummary
+		return DeclinedSummary
 	}
 	if out.IsError {
 		if msg, ok := out.Data["error"].(string); ok && msg != "" {
@@ -1599,7 +1648,7 @@ func resultSummary(tool string, out toolResult) string {
 		// Mirrors the reference: a background spawn reports
 		// "Backgrounded agent (↓ to manage …)"; a waited-on child reports Done.
 		if status, _ := out.Data["status"].(string); status == "dispatched" {
-			return "Backgrounded agent (↓ to manage · ctrl+o to view)"
+			return "Backgrounded agent (↓ to manage · ctrl+x a to view)"
 		}
 		return "Done"
 	case "ask_user_question":
@@ -1901,11 +1950,11 @@ func shellPreview(tool string, out toolResult) map[string]any {
 	}
 	more := 0
 	room := shellPreviewLines
-	if len(so) > room {
+	if len(so) > room+1 { // the row that says "+1 line" has room for the line
 		more += len(so) - room
 		so = so[:room]
 	}
-	room -= len(so)
+	room = max(0, room-len(so))
 	if room < 2 && len(se) > 0 {
 		room = 2 // always show the start of an error
 	}

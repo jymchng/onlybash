@@ -64,6 +64,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_TITLE_MODEL` | (OnlyBash's own) | full id of the model of the conversation's provider that makes [titles](tui.md#titles) of conversations; `none` sends no request and takes the first words of the prompt (default: the newest Claude Haiku that the provider lists, for conversations with a Claude model only; not from a project's settings) |
 | `ONLYBASH_DISABLE_MOUSE` | `CLAUDE_CODE_DISABLE_MOUSE` | `1` leaves the mouse to the terminal, with its own selection; `PgUp` and `PgDn` scroll |
 | `ONLYBASH_DISABLE_MOUSE_CLICKS` | `CLAUDE_CODE_DISABLE_MOUSE_CLICKS` | `1` takes only the mouse wheel: no clicks and no selecting |
+| `ONLYBASH_HORIZONTAL_SCROLL` | (OnlyBash's own) | `0` makes [wide tables](tui.md#wide-tables) fit the window; else they go sideways with the mouse. Claude Code's changelog names `CLAUDE_CODE_HORIZONTAL_SCROLL` |
 | `ONLYBASH_DISABLE_SHIP` | `CLAUDE_CODE_DISABLE_SHIP` | set to 1 to turn off /ship and /steward; a watch that runs ends |
 | `ONLYBASH_DISABLE_CRON` | `CLAUDE_CODE_DISABLE_CRON` | set to 1 to turn off /loop and the tool reminder; reminders that are set do not come |
 | `ONLYBASH_DISABLE_GOAL_FLOW` | (OnlyBash's own) | set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable) |
@@ -113,7 +114,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_ENV_FILE` | `CLAUDE_ENV_FILE` | shell script sourced before each bash command |
 | `ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` | `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` | in bypass mode, remove the home folder, the disk or the working folder without asking (only from the environment onlybash is started in, never a settings file) |
 | `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT` | `CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT` | do not ask before removing a mounted drive or a folder at its top (only from the environment onlybash is started in, never a settings file) |
-| `ONLYBASH_IN_COMMAND` | (OnlyBash's own) | set by OnlyBash for the agent's commands: an onlybash started there takes no hooks and env from --settings |
+| `ONLYBASH_IN_COMMAND` | (OnlyBash's own) | set by OnlyBash for the agent's commands, hooks and MCP servers: an onlybash started there takes no hooks and env from --settings, and approves nothing |
 | `ONLYBASH_DISABLE_BACKGROUND_TASKS` | `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` | bash never runs in the background, nor does an MCP call; a command is stopped at its timeout |
 | `ONLYBASH_BASH_EDIT_DIFF` | `CLAUDE_CODE_BASH_EDIT_DIFF` | show which files a command changed, in every permission mode (1) or in none (0); goes before `bashEditDiffEnabled` |
 | `ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS` | `CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS` | a command of the main conversation goes on in the background after this time, in ms, if that is before its timeout (at least 2000; default: at its timeout) |

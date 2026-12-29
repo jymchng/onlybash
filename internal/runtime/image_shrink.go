@@ -47,6 +47,8 @@ func tooLarge(data []byte, ref ImageRef, over error) error {
 		return errs.Errorf("%s, and only PNG and JPEG images are made smaller here; %s", why, smallerCopy)
 	case len(data) > MaxPictureBytes || decodedBytes(data, ref) > maxDecodedBytes:
 		return errs.Errorf("the image is too large to be made smaller here (%d×%d, %s); %s", ref.Width, ref.Height, humanBytes(ref.Bytes), smallerCopy)
+	case damaged(data, ref):
+		return over
 	}
 	return nil
 }

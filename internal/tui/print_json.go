@@ -186,26 +186,32 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 
 	var withheld withheldNote
 	var waiting waitingNote
+	var given givenAnswer
 	for {
 		ev, serr, done := readStream(stream)
 		if done {
+			var data map[string]any
+			if text := given.left(ctx); text != "" {
+				data = map[string]any{"partial_output": text}
+			}
 			if serr != nil {
-				return "", result(true, "error_during_execution", serr.Error(), nil)
+				return "", result(true, "error_during_execution", serr.Error(), data)
 			}
 			if lost := (*lostOutput)(nil); errors.As(context.Cause(ctx), &lost) {
 				return "", lost
 			}
-			why := "task stream closed before completion"
+			why := "the connection to the daemon ended before the turn did. The turn may still run: onlybash agents shows it"
 			if ctx.Err() != nil {
 				why = "Interrupted"
 			}
-			return "", result(true, "error_during_execution", why, nil)
+			return "", result(true, "error_during_execution", why, data)
 		}
 		if sessionID == "" && ev.SessionID != "" {
 			sessionID = ev.SessionID
 		}
 		withheld.see(opts, ev)
 		waiting.see(opts, ev)
+		given.see(ev)
 		if ev.Type == "subagent.started" {
 			flush()
 		}

@@ -1,0 +1,112 @@
+The command said: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_out":false}
+The first paragraph is whole. It has two sentences.
+
+✓ daemon stopped
+daemon.log
+sessions/ses_my7ct5ew91a147c75a0c705d/memory/transcript.json
+sessions/ses_my7ct5ew91a147c75a0c705d/memory/turn-context.json
+sessions/ses_my7ct5ew91a147c75a0c705d/snapshots.json
+sessions/ses_my7ct5ew91a147c75a0c705d/events.jsonl
+settings.json
+daemon/spending.jsonl
+daemon/control.key
+daemon/state.json
+daemon/stderr
+=== sessions/ses_my7ct5ew91a147c75a0c705d/memory/transcript.json empty
+onlybash: invalid_request: transcript is not valid JSON (status 400)
+=== sessions/ses_my7ct5ew91a147c75a0c705d/memory/transcript.json half
+onlybash: invalid_request: transcript is not valid JSON (status 400)
+=== sessions/ses_my7ct5ew91a147c75a0c705d/memory/turn-context.json empty
+The first paragraph is whole. It has two sentences.
+
+The second paragraph is whole as well.
+
+The end. This was request 1.
+roles=u/a/t/a/u/a/u last='third words'
+=== sessions/ses_my7ct5ew91a147c75a0c705d/memory/turn-context.json half
+The first paragraph is whole. It has two sentences.
+
+The second paragraph is whole as well.
+
+The end. This was request 2.
+roles=u/a/t/a/u/a/u last='third words'
+=== sessions/ses_my7ct5ew91a147c75a0c705d/snapshots.json empty
+The first paragraph is whole. It has two sentences.
+
+The second paragraph is whole as well.
+
+The end. This was request 3.
+roles=u/a/t/a/u/a/u last='third words'
+{"time":"2026-12-28T14:10:05.504386309Z","level":"WARN","msg":"snapshot before turn","task_id":"tsk_my7ctid876bd9636d54d7b5c","err":"read snapshot records: unexpected end of JSON input"}
+=== sessions/ses_my7ct5ew91a147c75a0c705d/snapshots.json half
+The first paragraph is whole. It has two sentences.
+
+The second paragraph is whole as well.
+
+The end. This was request 4.
+roles=u/a/t/a/u/a/u last='third words'
+{"time":"2026-12-28T14:10:09.198670681Z","level":"WARN","msg":"snapshot before turn","task_id":"tsk_my7ctkzkd69da024a1030123","err":"read snapshot records: unexpected end of JSON input"}
+=== sessions/ses_my7ct5ew91a147c75a0c705d/events.jsonl empty
+The first paragraph is whole. It has two sentences.
+
+The second paragraph is whole as well.
+
+The end. This was request 5.
+roles=u/a/t/a/u/a/u last='third words'
+=== sessions/ses_my7ct5ew91a147c75a0c705d/events.jsonl half
+The first paragraph is whole. It has two sentences.
+
+The second paragraph is whole as well.
+
+The end. This was request 6.
+roles=u/a/t/a/u/a/u last='third words'
+=== daemon/spending.jsonl empty
+The first paragraph is whole. It has two sentences.
+
+The second paragraph is whole as well.
+
+The end. This was request 7.
+roles=u/a/t/a/u/a/u last='third words'
+=== daemon/spending.jsonl half
+The first paragraph is whole. It has two sentences.
+
+The second paragraph is whole as well.
+
+The end. This was request 8.
+roles=u/a/t/a/u/a/u last='third words'
+=== daemon/control.key empty
+The first paragraph is whole. It has two sentences.
+
+The second paragraph is whole as well.
+
+The end. This was request 9.
+roles=u/a/t/a/u/a/u last='third words'
+=== daemon/control.key half
+The first paragraph is whole. It has two sentences.
+
+The second paragraph is whole as well.
+
+The end. This was request 10.
+roles=u/a/t/a/u/a/u last='third words'
+=== daemon/state.json empty
+onlybash: the OnlyBash daemon did not start: session state: the list of conversations, /data/workspace/wt/tmp-479/w-files/ob/daemon/state.json, is damaged (unexpected end of JSON input); nothing was changed. To go on without it run `onlybash daemon new-state`: it keeps this file under another name and starts with an empty list. Log: /data/workspace/wt/tmp-479/w-files/ob/daemon.log
+=== daemon/state.json half
+onlybash: the OnlyBash daemon did not start: session state: the list of conversations, /data/workspace/wt/tmp-479/w-files/ob/daemon/state.json, is damaged (unexpected end of JSON input); nothing was changed. To go on without it run `onlybash daemon new-state`: it keeps this file under another name and starts with an empty list. Log: /data/workspace/wt/tmp-479/w-files/ob/daemon.log
+=== daemon/stderr empty
+The first paragraph is whole. It has two sentences.
+
+The second paragraph is whole as well.
+
+The end. This was request 11.
+roles=u/a/t/a/u/a/u last='third words'
+=== daemon/stderr half
+The first paragraph is whole. It has two sentences.
+
+The second paragraph is whole as well.
+
+The end. This was request 12.
+roles=u/a/t/a/u/a/u last='third words'
+=== settings.json empty
+onlybash: settings /data/workspace/wt/tmp-479/w-files/ob/settings.json: unexpected end of JSON input (line 1) (`onlybash config check` shows every problem in the settings files)
+=== settings.json half
+onlybash: settings /data/workspace/wt/tmp-479/w-files/ob/settings.json: unexpected end of JSON input (line 1) (`onlybash config check` shows every problem in the settings files)

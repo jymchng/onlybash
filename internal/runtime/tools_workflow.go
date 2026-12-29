@@ -350,6 +350,9 @@ func (e *EngineImpl) permitWorkflow(ctx context.Context, cfg *Config, w saved.Wo
 	}
 	q := core.Question{Kind: core.QuestionPermission, Header: "Run a workflow", Action: ActionWorkflow, Question: detail,
 		Options: []core.QuestionOption{{Label: "Yes, run it"}}}
+	if mode != core.PermAuto || saved.AutoAllowed() {
+		q.Options[0].Scope = core.ScopeOnce // else it allows workflows in auto mode from now on
+	}
 	again := ""
 	if w.Known() && cfg.WorkflowsIn != "" && !ruled {
 		again = "Yes, and don't ask again for " + w.Name + " in " + cfg.WorkflowsIn
@@ -359,7 +362,7 @@ func (e *EngineImpl) permitWorkflow(ctx context.Context, cfg *Config, w saved.Wo
 		}
 		q.Options = append(q.Options, o)
 	}
-	q.Options = append(q.Options, core.QuestionOption{Label: "No, and tell OnlyBash what to do differently (esc)"})
+	q.Options = append(q.Options, core.QuestionOption{Label: "No, and tell OnlyBash what to do differently (esc)", Scope: core.ScopeNo})
 	answer, comment, err := askPermission(ctx, ask, q)
 	switch {
 	case errors.Is(err, ErrDeclined):
@@ -455,7 +458,7 @@ func (m *BudgetMeter) addScript(usd float64, tokens int64) error {
 		return limitReached([]string{fmt.Sprintf("tokens %d/%d", all, m.exec.MaxTokens)})
 	case limit > 0 && used >= limit:
 		return limitReached([]string{m.usedUp(used, limit)})
-	case m.exec.MaxRuntimeSec > 0 && time.Since(m.startedAt) >= time.Duration(m.exec.MaxRuntimeSec)*time.Second:
+	case m.exec.MaxRuntimeSec > 0 && m.elapsed(time.Now()) >= time.Duration(m.exec.MaxRuntimeSec)*time.Second:
 		return limitReached([]string{fmt.Sprintf("runtime %ds", m.exec.MaxRuntimeSec)})
 	}
 	m.warn(used, limit)

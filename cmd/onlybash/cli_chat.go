@@ -512,7 +512,16 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				}
 				return exitError
 			}
-			return fail(stderr, errors.New(problem))
+			if f, ok := termtext.File(stdout); !cfg.NoSignIn() || printResult || cf.json || !ok || !onTerminal(stdout) || !terminalFile(os.Stdin) || !canAskOnScreen(f) {
+				return fail(stderr, errors.New(problem))
+			} else if code, done := firstSignIn(os.Stdin, f, stdout, stderr); code < 0 {
+				return fail(stderr, errors.New(problem))
+			} else if !done {
+				return code
+			}
+			if cfg, err = config.Load(); err != nil {
+				return fail(stderr, err)
+			}
 		}
 		if !cfg.Configured(cfg.Provider) {
 			// A warning, not a blocker: the TUI may still be used to pick
@@ -807,7 +816,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			}
 		}
 		if !background && activeTask != "" && (cf.json || printResult) {
-			return fail(stderr, errs.Errorf("session %s has an active task", sessionID))
+			return fail(stderr, errs.Errorf("session %s is still working. Wait for it, stop it with onlybash stop %s, or go on in a copy with --fork-session", sessionID, sessionID))
 		}
 	}
 	mainAgent := ""
@@ -935,7 +944,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			return usageError(stderr, "--session-id starts a new conversation: it cannot be used with --continue, --resume, attach, --name or --bg")
 		}
 		if _, err := c.GetSession(ctx, newSessionID); err == nil {
-			return fail(stderr, errs.Errorf("session ID %s is already in use", newSessionID))
+			return fail(stderr, errs.Errorf("session ID %s is already in use. To go on with that conversation: onlybash --resume %s", newSessionID, newSessionID))
 		}
 		sessionID = newSessionID
 	}
@@ -982,6 +991,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			if err := c.CopyTranscript(ctx, sessionID, created.ID, entries); err != nil {
 				return fail(stderr, errs.Errorf("fork %s: %w", sessionID, err))
 			}
+		}
+		if forkSession && !copied {
+			_ = c.MarkBranch(ctx, created.ID, sessionID, perm) // for /subtask before its first turn; an older daemon refuses it
 		}
 		sessionID, activeTask = created.ID, ""
 	}
@@ -1251,6 +1263,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	if cf.server == "" {
 		// /restart-daemon (PRD-052): restart, then the client rebinds.
 		opts.RestartDaemon = func(ctx context.Context) error {
+			if err := refuseUnsaved(ctx, "restart", unsavedWait); err != nil {
+				return err
+			}
 			_, err := daemonManager().Restart(ctx, "onlybash")
 			return err
 		}
