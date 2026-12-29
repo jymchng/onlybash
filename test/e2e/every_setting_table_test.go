@@ -114,6 +114,20 @@ var printed = []start{
 		},
 	},
 	{
+		name:   "safe mode",
+		files:  notes,
+		env:    []string{"ONLYBASH_SAFE_MODE=1"},
+		run:    [][]string{{"-p", "hello"}},
+		probes: []probe{asksNot("variable ONLYBASH_SAFE_MODE", "ultramarine")},
+	},
+	{
+		name:   "restricted",
+		files:  notes,
+		env:    []string{"ONLYBASH_RESTRICTED=1"},
+		run:    [][]string{{"-p", long}},
+		probes: []probe{asksNot("variable ONLYBASH_RESTRICTED", "\n700\n")},
+	},
+	{
 		name:  "variables",
 		files: notes,
 		env: []string{"ONLYBASH_MAX_OUTPUT_TOKENS=4321", `ONLYBASH_EXTRA_BODY={"walk_extra":"quince"}`, "ONLYBASH_EFFORT_LEVEL=medium", "ONLYBASH_DISABLE_WEB_FETCH=1",

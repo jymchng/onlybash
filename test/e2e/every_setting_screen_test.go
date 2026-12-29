@@ -10,10 +10,11 @@ import (
 )
 
 // opened are the starts in a terminal. steps types what makes the settings
-// show, and calls look at each screen that counts.
+// show, and calls look at each screen that counts, or glance where the screen
+// does not come to rest.
 var opened = []struct {
 	start
-	steps func(p *terminal, look func())
+	steps func(p *terminal, glance, look func())
 }{
 	{
 		start: start{
@@ -44,12 +45,14 @@ var opened = []struct {
 				{"setting terminalTitleFromRename", func(s *seen) bool { return !strings.Contains(s.screen, "title: ✓ greenhouse") }},
 			},
 		},
-		steps: func(p *terminal, look func()) {
+		steps: func(p *terminal, glance, look func()) {
 			look()
 			p.say("slow 25 FERN-12")
 			p.wait("word3")
-			look()
-			p.wait("word25")
+			for i := 0; i < 100 && !strings.Contains(p.screen(), "word25"); i++ { // what is there only while the turn runs
+				glance()
+				time.Sleep(200 * time.Millisecond)
+			}
 			p.waitStill()
 			look()
 			p.say("say FERN-12")
@@ -96,7 +99,7 @@ var opened = []struct {
 				{"variable ONLYBASH_DISABLE_MOUSE", func(s *seen) bool { return strings.Contains(s.screen, "mouse: 0") }},
 			},
 		},
-		steps: func(p *terminal, look func()) {
+		steps: func(p *terminal, _, look func()) {
 			look()
 			p.say("run: seq 100 110")
 			p.waitStill()
@@ -137,7 +140,8 @@ func TestEverySettingShows(t *testing.T) {
 				}
 				p := w.open(100, args...)
 				p.until("it does not open", func(screen string) bool { return regexp.MustCompile(`(?m)^❯ `).MatchString(screen) })
-				g.steps(p, func() {
+				glance := func() { s.screen += p.screen() + "\n" }
+				g.steps(p, glance, func() {
 					s.screen += p.settled() + "\n" + p.mustTmux("display-message", "-p", "-t", p.name, "title: #{pane_title}\nmouse: #{mouse_any_flag}\n")
 					s.colours += p.mustTmux("capture-pane", "-pe", "-t", p.name)
 				})
