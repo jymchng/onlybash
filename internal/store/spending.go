@@ -121,7 +121,7 @@ func (b *spendingBook) open(path string, earlier func() []core.Spending) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.path = path
-	data, err := os.ReadFile(path)
+	data, err := disk.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		for _, s := range earlier() {
 			b.addLocked(s)

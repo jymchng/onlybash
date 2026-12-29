@@ -249,7 +249,7 @@ func loadImage(dir string, ref ImageRef) (data []byte, kind string, ok bool) {
 	if err != nil || !fi.Mode().IsRegular() || fi.Size() != int64(ref.Bytes) || fi.Size() > MaxImageBytes {
 		return nil, "", false
 	}
-	if data, err = os.ReadFile(path); err != nil {
+	if data, err = disk.ReadFile(path); err != nil {
 		return nil, "", false
 	}
 	var got ImageRef

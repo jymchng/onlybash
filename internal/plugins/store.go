@@ -105,7 +105,7 @@ func (s Store) statePath() string { return filepath.Join(s.Root, "installed.json
 // cannot be understood approves nothing and is an error.
 func (s Store) State() (*State, error) {
 	st := &State{Version: stateVersion, Marketplaces: map[string]MarketplaceRecord{}, Plugins: map[string]Record{}}
-	data, err := os.ReadFile(s.statePath())
+	data, err := disk.ReadFile(s.statePath())
 	if errors.Is(err, fs.ErrNotExist) {
 		return st, nil
 	}

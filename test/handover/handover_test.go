@@ -28,6 +28,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/daemon"
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 var (
@@ -98,7 +99,8 @@ func (w *walk) install(from string) {
 	w.t.Helper()
 	w.installed++
 	if w.installed > 1 {
-		if err := os.Rename(w.exe, fmt.Sprintf("%s.old%d", w.exe, w.installed)); err != nil {
+		// Not at once: a program that has just ended may still be looked at.
+		if err := disk.Rename(w.exe, fmt.Sprintf("%s.old%d", w.exe, w.installed)); err != nil {
 			w.t.Fatal(err)
 		}
 	}
