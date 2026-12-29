@@ -13,7 +13,15 @@ A server that already answers 2048 requests, holds 4096 event streams open or
 runs 2048 turns refuses the next one at once, before any effect, with
 `503 {"error":{"code":"overloaded","retry_after_ms":1000}}` and `Retry-After`.
 The same request can be sent again; the `onlybash` client does so for up to
-30 s. `/healthz` and `/v1/runtime/…` are always answered.
+30 s, and a prompt from a command such as `onlybash -p` for up to 5 minutes. `/healthz` and `/v1/runtime/…` are
+always answered.
+
+A prompt is refused in the same way, with `Retry-After: 2`, when the server is
+behind: 16 or more prompts wait for their turn to start, one of them for longer
+than 5 s. Turns that run go on. With an `Idempotency-Key` it is safe to send a
+prompt again after any `5xx` or a broken connection. If the server had taken it
+after all and it is never sent again, its task is `CANCELLED`: the server looks
+every hour for such tasks that are older than 15 minutes.
 
 ## List queries
 
