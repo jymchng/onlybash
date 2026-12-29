@@ -36,7 +36,7 @@ func (e *Executor) sessionStart(ctx context.Context, task *core.Task, session *c
 	case runtime.StartStartup, runtime.StartResume, runtime.StartClear, runtime.StartFork:
 		return src
 	}
-	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: session.ID})
+	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: session.ID, NoTexts: true})
 	if err != nil {
 		slog.Warn("look for the session's first turn", "task_id", task.ID, "err", err)
 		return ""
@@ -52,7 +52,7 @@ func (e *Executor) sessionStart(ctx context.Context, task *core.Task, session *c
 // movedFrom is the folder of the session's turn before this one, "" when that
 // is workdir too, or not known.
 func (e *Executor) movedFrom(ctx context.Context, task *core.Task, session *core.Session, workdir string) string {
-	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: session.ID})
+	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: session.ID, NoTexts: true})
 	if err != nil {
 		slog.Warn("look for the session's last folder", "task_id", task.ID, "err", err)
 		return ""
@@ -287,7 +287,7 @@ func (e *Executor) sessionBusy(ctx context.Context, sessionID string) bool {
 			return true
 		}
 	}
-	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: sessionID})
+	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: sessionID, NoTexts: true})
 	if err != nil {
 		return false
 	}

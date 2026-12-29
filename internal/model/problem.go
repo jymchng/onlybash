@@ -176,8 +176,12 @@ func statusProblem(cfg ProviderConfig, model, url string, status int, body []byt
 	lower := strings.ToLower(msg)
 	h := fmt.Sprintf(" (HTTP %d)", status)
 	switch {
-	case status == http.StatusTooManyRequests:
+	case status == http.StatusTooManyRequests && !overRate.MatchString(msg):
 		p.kind = ErrRateLimited
+	case status == http.StatusTooManyRequests:
+		p.kind = ErrContextOverflow
+		p.What = "The conversation has more tokens than " + who + " takes from you in a minute" + h
+		return p
 	case status == http.StatusRequestEntityTooLarge, status == http.StatusBadRequest && isContextOverflow(string(body)):
 		p.kind = ErrContextOverflow
 		p.What = "The conversation is too long for the model" + h

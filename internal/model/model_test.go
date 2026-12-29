@@ -515,6 +515,8 @@ func TestIsContextOverflow(t *testing.T) {
 		{"Please reduce the length of the messages or completion.", true},
 		{"prompt too long; exceeded max context length by 5 tokens", true},
 		// Summarising the conversation would not help.
+		{"Too many tokens, please wait before trying again.", false},
+		{"Too many tokens per day, please wait before trying again.", false},
 		{"max_tokens: 100000 > 64000, which is the maximum allowed number of output tokens", false},
 		{"Invalid 'prompt_cache_key': string too long. Expected a string with maximum length 64.", false},
 	}

@@ -1,0 +1,40 @@
+● Session "demo" finished: completed
+  ⎿  Hello from the stand-in. You said: turn 5 of its own
+Thought for 0s
+
+● Hello from the stand-in. You said: (Another session has
+  news; see the task notification above.)
+
+✻ Noodled for 0s · done 13:47 · 120 tokens
+
+● Session "demo" finished: completed
+  ⎿  Hello from the stand-in. You said: turn 6 of its own
+
+● Session "demo" finished: completed
+  ⎿  Hello from the stand-in. You said: turn 7 of its own
+
+● Session "demo" finished: completed
+  ⎿  Hello from the stand-in. You said: turn 8 of its own
+
+● Session "demo" finished: completed
+  ⎿  Hello from the stand-in. You said: turn 9 of its own
+Thought for 0s
+
+● Hello from the stand-in. You said: (Another session has
+  news; see the task notification above.)
+
+✻ Brewed for 0s · done 13:47 · 120 tokens
+
+● Session "demo" goes on by itself: 51 turns
+  ⎿  Hello from the stand-in. You said: turn 60 of its own
+Thought for 0s
+
+● Hello from the stand-in. You said: (Another session has
+  news; see the task notification above.)
+
+✻ Marinating for 0s · done 13:48 · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"maps"
 	"sync"
 	"time"
 
@@ -16,31 +15,37 @@ import (
 // database answered in time when hundreds ran (card #514).
 type leaseKeeper struct {
 	mu   sync.Mutex
-	held map[string]string // the task, by owner
+	held map[string]heldLease // by owner
 	on   bool
 }
 
-// keep renews owner's lease of a task until drop.
-func (k *leaseKeeper) keep(st store.TaskLeaseStore, task, owner string, ttl time.Duration) (drop func()) {
+type heldLease struct {
+	task string
+	lost func() // stops the run
+}
+
+// keep renews owner's lease of a task until drop. lost is called when the task is
+// not this run's any more.
+func (k *leaseKeeper) keep(st store.TaskLeaseStore, task, owner string, ttl time.Duration, lost func()) (drop func()) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if k.held == nil {
-		k.held = map[string]string{}
+		k.held = map[string]heldLease{}
 	}
-	k.held[owner] = task
+	k.held[owner] = heldLease{task, lost}
 	if !k.on {
 		k.on = true
 		go k.renew(st, ttl)
 	}
-	return func() { k.forget(owner) }
+	return func() { _, _ = k.forget(owner) }
 }
 
-func (k *leaseKeeper) forget(owners ...string) {
+func (k *leaseKeeper) forget(owner string) (lease heldLease, held bool) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	for _, o := range owners {
-		delete(k.held, o)
-	}
+	lease, held = k.held[owner]
+	delete(k.held, owner)
+	return lease, held
 }
 
 // renew runs until there is nothing to renew. A lease taken just after a round
@@ -51,7 +56,10 @@ func (k *leaseKeeper) renew(st store.TaskLeaseStore, ttl time.Duration) {
 	defer t.Stop()
 	for range t.C {
 		k.mu.Lock()
-		held := maps.Clone(k.held)
+		held := make(map[string]string, len(k.held))
+		for owner, l := range k.held {
+			held[owner] = l.task
+		}
 		if len(held) == 0 {
 			k.on = false
 			k.mu.Unlock()
@@ -61,15 +69,40 @@ func (k *leaseKeeper) renew(st store.TaskLeaseStore, ttl time.Duration) {
 		// Bounded, so a hung connection does not use up the lease.
 		ctx, done := context.WithTimeout(context.Background(), every)
 		lost, err := renewLeases(ctx, st, held, ttl)
+		var gone []string
+		for _, owner := range lost {
+			if !k.again(ctx, st, held[owner], owner, ttl) {
+				gone = append(gone, owner)
+			}
+		}
 		done()
 		if err != nil {
 			slog.Warn("renew the leases of the tasks that run", "tasks", len(held), "err", err)
 		}
-		for _, owner := range lost { // another server has it, or it was deleted
-			slog.Warn("a task's lease is lost", "task_id", held[owner])
+		for _, owner := range gone { // another server has it, or it was deleted
+			if l, held := k.forget(owner); held {
+				slog.Warn("a turn is stopped here: its task is another server's now, or gone", "task_id", l.task)
+				l.lost()
+			}
 		}
-		k.forget(lost...)
 	}
+}
+
+// again takes a lease back that is nobody's: a database that took over from
+// another one may lack the last seconds. It reports whether the run may go on.
+func (k *leaseKeeper) again(ctx context.Context, st store.TaskLeaseStore, task, owner string, ttl time.Duration) bool {
+	if err := st.ClaimTask(ctx, task, owner, ttl); err != nil {
+		return !errors.Is(err, store.ErrConflict) && !errors.Is(err, store.ErrNotFound) // else the next round tells
+	}
+	t, err := st.(store.TaskStore).GetTask(ctx, task)
+	k.mu.Lock()
+	_, held := k.held[owner]
+	k.mu.Unlock()
+	if held && (err != nil || !t.State.Terminal()) {
+		return true
+	}
+	_ = st.ReleaseTask(ctx, task, owner) // the run, or the task, has ended meanwhile
+	return !held
 }
 
 func renewLeases(ctx context.Context, st store.TaskLeaseStore, held map[string]string, ttl time.Duration) (lost []string, err error) {

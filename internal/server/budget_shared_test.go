@@ -251,3 +251,50 @@ func TestBudgetEndsASubagentAtOnce(t *testing.T) {
 		t.Errorf("the one in a command: %v, all ended after %s", slept, took)
 	}
 }
+
+// Sixteen agents ask at once near the end of a budget: what goes out fits, but
+// for the last reply, and the budget is used to its end.
+func TestBudgetOfManyAtOnce(t *testing.T) {
+	const reply, limit = 1.0, 20.5
+	src := `export const meta = {name: 'w', description: 'd'}
+await parallel(Array.from({length: 60}, () => () => agent('AGENT')))`
+	for name, call := range map[string]func(n int64) *model.Response{
+		"a workflow": func(n int64) *model.Response {
+			if n == 1 {
+				return callsTool("workflow", fmt.Sprintf(`{"script":%q}`, src))
+			}
+			return nil
+		},
+		"subagents": func(n int64) *model.Response {
+			if n > 1 {
+				return nil
+			}
+			r := &model.Response{Message: model.Message{Role: model.RoleAssistant}}
+			for range 30 {
+				r.Message.ToolCalls = append(r.Message.ToolCalls, callsTool("task", `{"agent_id":"agt_test","input":"AGENT"}`).Message.ToolCalls...)
+			}
+			return r
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var asked atomic.Int64
+			srv := budgetServer(t, nil, fmt.Sprintf(`,"defaultSessionBudgetUsd":%g`, limit), func(model.Request) *model.Response {
+				n := asked.Add(1)
+				if n > 1 {
+					time.Sleep(50 * time.Millisecond) // so that they are under way together
+				}
+				return call(n)
+			})
+			budgetTurn(t, srv, 1, 0, core.ExecutionConfig{PermissionMode: core.PermBypass})
+			for end := time.Now().Add(20 * time.Second); len(srv.shells.RunningScripts()) > 0 && time.Now().Before(end); {
+				time.Sleep(10 * time.Millisecond)
+			}
+			allEnded(t, srv)
+			// One more when an agent's end began another turn of the main
+			// conversation: that does not know what is under way here.
+			if n := asked.Load(); float64(n)*reply < limit || float64(n)*reply > limit+2*reply {
+				t.Errorf("%d replies of $%g under a limit of $%g", n, reply, limit)
+			}
+		})
+	}
+}

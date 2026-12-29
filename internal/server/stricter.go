@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -19,14 +20,14 @@ import (
 // person can have gone on with it under stricter flags since the subagent was
 // made. It is called before anything is read from the task's settings.
 func (e *Executor) limitsOf(ctx context.Context, task *core.Task, session *core.Session) error {
-	if task.ParentTaskID == "" {
-		return nil
+	var now map[string]string
+	err := error(nil)
+	switch main := e.conversation(ctx, task, session); {
+	case main != session.ID:
+		now, err = e.presentFlags(ctx, main)
+	case session.Opened != nil && (!typedByPerson(task) || task.Metadata[core.MetaBrowser] != ""):
+		now, err = e.openedFlags(ctx, session, task.ID)
 	}
-	main := e.conversation(ctx, task, session)
-	if main == session.ID {
-		return nil
-	}
-	now, err := e.presentFlags(ctx, main)
 	if err != nil {
 		return errs.Errorf("nothing was run: it could not be read what the conversation may do now: %w", err)
 	}
@@ -49,17 +50,90 @@ func (e *Executor) presentFlags(ctx context.Context, sessionID string) (map[stri
 		return nil, err
 	}
 	last := clientTask(tasks)
+	var flags map[string]string
+	if last != nil {
+		flags = last.Metadata
+	}
 	if e.srv.workflows != nil {
 		for _, run := range e.srv.workflows.List(sessionID) {
 			if !run.State.Terminal() && startedSince(run, last) {
-				return run.Settings, nil
+				flags = run.Settings
+				break
 			}
 		}
 	}
-	if last == nil {
+	s, err := e.srv.Store.GetSession(ctx, sessionID)
+	if errors.Is(err, store.ErrNotFound) || err == nil && !openedSince(s, last) {
+		return flags, nil
+	} else if err != nil {
+		return nil, err
+	}
+	out := maps.Clone(flags)
+	if out == nil {
+		out = map[string]string{}
+	}
+	return out, stricter(out, s.Opened.Metadata)
+}
+
+// openedFlags are the flags with which a terminal opened the conversation
+// after its last prompt; except is a task that does not count.
+func (e *Executor) openedFlags(ctx context.Context, session *core.Session, except string) (map[string]string, error) {
+	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: session.ID, Roots: true})
+	if err != nil {
+		return nil, err
+	}
+	tasks = slices.DeleteFunc(slices.Clone(tasks), func(t *core.Task) bool { return t.ID == except })
+	if !openedSince(session, clientTask(tasks)) {
 		return nil, nil
 	}
-	return last.Metadata, nil
+	return session.Opened.Metadata, nil
+}
+
+// openedSince reports whether a terminal opened s with flags of its own after
+// the prompt last.
+func openedSince(s *core.Session, last *core.Task) bool {
+	return s.Opened != nil && (last == nil || s.Opened.At.After(last.CreatedAt))
+}
+
+// openedKeys are the flags that take something away.
+var openedKeys = []string{flagKey, "disallowed_tools", "tools", "setting_sources", "strict_mcp_config", "bare", "disable_skills",
+	safeModeKey, RequireHooksKey, promptsKey, runtime.RestrictedKey}
+
+// Opened implements api.Extensions. Flags that came before and still hold are
+// kept beside the new ones.
+func (x *extensions) Opened(ctx context.Context, sessionID string, flags map[string]string) error {
+	e := x.exec
+	next := map[string]string{}
+	for _, k := range openedKeys {
+		if v := flags[k]; v != "" {
+			next[k] = v
+		}
+	}
+	if len(next) == 0 {
+		return nil
+	}
+	if next["strict_mcp_config"] == "true" && flags["mcp_config"] != "" {
+		next["mcp_config"] = flags["mcp_config"]
+	}
+	s, err := e.srv.Store.GetSession(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	before, err := e.openedFlags(ctx, s, "")
+	if err != nil {
+		return err
+	}
+	if before != nil {
+		both := maps.Clone(before)
+		if err := stricter(both, next); err != nil {
+			return err
+		}
+		next = both
+	}
+	if !e.changeSession(ctx, sessionID, func(s *core.Session) { s.Opened = &core.SessionOpened{At: core.Now(), Metadata: next} }) {
+		return errs.Errorf("the flags of this conversation could not be saved")
+	}
+	return nil
 }
 
 // startedSince reports whether run has flags of its own that are newer than
