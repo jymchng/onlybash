@@ -1,6 +1,6 @@
 // Package importing brings over what a person set up for another coding agent
-// (/import, onlybash import): instructions, MCP servers, commands, agents and
-// skills. Four rules hold for all of it. No login is copied or shown: its name
+// (/import, onlybash import): settings, instructions, MCP servers, commands,
+// agents and skills. Four rules hold for all of it. No login is copied or shown: its name
 // is. What is there stays, unless the person says so about it. A server starts
 // only once the person turned it on or approved it. And what comes from a
 // project's files goes to the project's files, never to the person's own.
@@ -34,15 +34,16 @@ import (
 	"github.com/jymchng/onlybash/internal/frontmatter"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // Usage are the words after /import and onlybash import.
-const Usage = "[codex|gemini|cursor] [--dry-run] [--yes]"
+const Usage = "[claude|codex|gemini|cursor] [--dry-run] [--yes]"
 
 // Sources are the agents whose files are known, from their public
 // documentation; see research/claude-code-gaps/import.md.
-var Sources = []string{"codex", "gemini", "cursor"}
+var Sources = []string{"claude", "codex", "gemini", "cursor"}
 
 // packed is import.js without its comments. After a change:
 // go generate ./internal/importing
@@ -63,12 +64,21 @@ type Place struct {
 	// Project is the folder with the project's files.
 	Project string
 	Env     func(string) string
+	// Repo is the main checkout of the project, and Notes OnlyBash's folder
+	// with what it learned about it; "" when there is none.
+	Repo, Notes string
 }
 
 // Here is the place of this process, for a project.
 func Here(project string) *Place {
 	home, _ := os.UserHomeDir()
-	return &Place{Home: home, Own: config.Home(), Project: project, Env: os.Getenv}
+	p := &Place{Home: home, Own: config.Home(), Project: project, Env: os.Getenv}
+	if _, notes, err := config.ProjectMemory(project); err == nil && notes != nil {
+		if root, _ := memory.Project(project); root != "" {
+			p.Repo, p.Notes = config.NotesProject(root), notes.Dir
+		}
+	}
+	return p
 }
 
 // Item is one thing that can be brought over.
@@ -82,6 +92,7 @@ type Item struct {
 	// is there under this name stays.
 	Done, Kept string
 	Replaces   bool // something else is there under this name
+	Unsure     bool // only for who picks it
 
 	Project bool
 	Text    string
@@ -91,6 +102,9 @@ type Item struct {
 		Run        bool
 	}
 	Server *mcp.ServerConfig
+	Local  bool // the server is the person's own, for this project
+	// Settings are values for the settings file To.
+	Settings []config.SettingEdit
 }
 
 // Found is what a look at the other agents' files gives.
@@ -151,7 +165,8 @@ func (p *Place) script(sources any) (goja.Value, error) {
 	if err != nil {
 		return nil, err
 	}
-	place := map[string]string{"home": p.Home, "own": p.Own, "project": p.Project, "codex": p.Env("CODEX_HOME"), "gemini": p.Env("GEMINI_CLI_HOME")}
+	place := map[string]string{"home": p.Home, "own": p.Own, "project": p.Project, "codex": p.Env("CODEX_HOME"), "gemini": p.Env("GEMINI_CLI_HOME"),
+		"claude": p.Env("CLAUDE_CONFIG_DIR"), "repo": p.Repo, "notes": p.Notes}
 	if inside(p.Home, p.Project) && inside(p.Project, p.Home) {
 		place["project"] = "" // nothing in the home folder is a project's
 	}
@@ -183,6 +198,11 @@ func (p *Place) host(what, name string, arg goja.Value) any {
 		return path.Join(name, arg.String())
 	case "check":
 		return check(name, arg.String())
+	case "setting", "project", "rule", "env", "own", "claude":
+		if s := claudes(what, name, arg.String()); s != "" {
+			return s
+		}
+		return nil
 	}
 	meta, body, err := frontmatter.Split(name)
 	if err != nil {
@@ -290,6 +310,9 @@ func inside(top, path string) bool {
 
 // there reports whether something that is not this item is in its place.
 func (p *Place) there(it *Item) bool {
+	if it.Settings != nil {
+		return false // config.ApplySettings looks
+	}
 	if it.Server == nil {
 		_, err := os.Lstat(it.To)
 		return err == nil && it.Append == ""
@@ -312,10 +335,14 @@ func (p *Place) Apply(it *Item, replace bool) error {
 		return errs.Errorf("it is there already and was not replaced")
 	case it.Server != nil:
 		scope := mcp.ScopeUser
-		if it.Project {
+		if it.Local {
+			scope = mcp.ScopeLocal
+		} else if it.Project {
 			scope = mcp.ScopeProject
 		}
 		return config.SetMCPServer(scope, p.Project, it.Name, it.Server)
+	case it.Settings != nil:
+		return config.ApplySettings(it.To, it.Settings, replace)
 	case it.Append != "":
 		before, err := os.ReadFile(it.To)
 		if err != nil && !os.IsNotExist(err) {
@@ -364,21 +391,30 @@ func (p *Place) write(it *Item, to string, data []byte, run bool) error {
 // each that replaces another, and says what became of all.
 func (f *Found) Import(on func(*Item) bool) (text string, ok bool) {
 	ok = true
+	later := ""
 	for _, it := range f.Items {
 		line := it.Kept
 		if on(it) {
 			line = it.Done
+			for _, e := range it.Settings {
+				if later == "" {
+					later = "\nSome of these settings count only from the next start of OnlyBash."
+				}
+				if e.Key[0] == "env" {
+					later = "\nSome of these settings count only after: onlybash restart"
+				}
+			}
 			if err := f.place.Apply(it, it.Replaces); err != nil {
 				ok, line = false, "Not imported: "+termtext.Printable(it.Title+": "+err.Error())+"\n"
 			}
 		}
 		text += line
 	}
-	return strings.TrimSpace(text), ok
+	return strings.TrimSpace(text + later), ok
 }
 
-// New says yes to each item that replaces nothing.
-func New(it *Item) bool { return !it.Replaces }
+// New says yes to each item that replaces nothing and needs no thought.
+func New(it *Item) bool { return !it.Replaces && !it.Unsure }
 
 // Listing answers /import where nobody can choose.
 func Listing(project, args string) string {

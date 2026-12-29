@@ -1,0 +1,403 @@
+== PreToolUse with everything that is not always there
+{
+  "agent_id": "agt_1",
+  "agent_type": "Explore",
+  "context_window": {
+    "context_window_size": 200000
+  },
+  "cwd": "/work",
+  "effort": {
+    "level": "high"
+  },
+  "hook_event_name": "PreToolUse",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "scratchpad_dir": "/work/scratch",
+  "session_id": "ses_1",
+  "tool_input": {
+    "command": "ls",
+    "timeout": 5000
+  },
+  "tool_name": "Bash",
+  "tool_use_id": "call_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== PreToolUse read
+{
+  "cwd": "/work",
+  "hook_event_name": "PreToolUse",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "tool_input": {
+    "file_path": "a.txt",
+    "limit": 3,
+    "offset": 2
+  },
+  "tool_name": "Read",
+  "tool_use_id": "call_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== PreToolUse write
+{
+  "cwd": "/work",
+  "hook_event_name": "PreToolUse",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "tool_input": {
+    "content": "x",
+    "file_path": "a.txt"
+  },
+  "tool_name": "Write",
+  "tool_use_id": "call_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== PreToolUse edit
+{
+  "cwd": "/work",
+  "hook_event_name": "PreToolUse",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "tool_input": {
+    "file_path": "a.txt",
+    "new_string": "y",
+    "old_string": "x",
+    "replace_all": true
+  },
+  "tool_name": "Edit",
+  "tool_use_id": "call_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== PreToolUse glob
+{
+  "cwd": "/work",
+  "hook_event_name": "PreToolUse",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "tool_input": {
+    "pattern": "*.go"
+  },
+  "tool_name": "glob",
+  "tool_use_id": "call_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== PreToolUse grep
+{
+  "cwd": "/work",
+  "hook_event_name": "PreToolUse",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "tool_input": {
+    "path": ".",
+    "pattern": "x"
+  },
+  "tool_name": "grep",
+  "tool_use_id": "call_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== PreToolUse web_fetch
+{
+  "cwd": "/work",
+  "hook_event_name": "PreToolUse",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "tool_input": {
+    "prompt": "what",
+    "url": "https://example.com"
+  },
+  "tool_name": "WebFetch",
+  "tool_use_id": "call_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== PreToolUse task
+{
+  "cwd": "/work",
+  "hook_event_name": "PreToolUse",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "tool_input": {
+    "description": "look",
+    "prompt": "look around",
+    "subagent_type": "Explore"
+  },
+  "tool_name": "Task",
+  "tool_use_id": "call_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== PreToolUse mcp__files__list
+{
+  "cwd": "/work",
+  "hook_event_name": "PreToolUse",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "tool_input": {
+    "dir": "."
+  },
+  "tool_name": "mcp__files__list",
+  "tool_use_id": "call_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== PostToolUse
+{
+  "cwd": "/work",
+  "duration_ms": 7,
+  "error": "ERROR",
+  "hook_event_name": "PostToolUse",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "tool_input": {
+    "command": "ls"
+  },
+  "tool_name": "Bash",
+  "tool_response": {
+    "stdout": "a.txt"
+  },
+  "tool_use_id": "call_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== PostToolUseFailure
+{
+  "cwd": "/work",
+  "duration_ms": 7,
+  "error": "ERROR",
+  "hook_event_name": "PostToolUseFailure",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "tool_input": {
+    "command": "ls"
+  },
+  "tool_name": "Bash",
+  "tool_response": {
+    "stdout": "a.txt"
+  },
+  "tool_use_id": "call_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== PermissionRequest
+{
+  "cwd": "/work",
+  "hook_event_name": "PermissionRequest",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "tool_input": {
+    "command": "ls"
+  },
+  "tool_name": "Bash",
+  "tool_use_id": "call_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== PermissionDenied
+{
+  "cwd": "/work",
+  "hook_event_name": "PermissionDenied",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "reason": "REASON",
+  "session_id": "ses_1",
+  "tool_input": {
+    "command": "ls"
+  },
+  "tool_name": "Bash",
+  "tool_use_id": "call_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== UserPromptSubmit
+{
+  "cwd": "/work",
+  "hook_event_name": "UserPromptSubmit",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt": "PROMPT",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "session_title": "TITLE",
+  "transcript_path": "/work/t.jsonl"
+}
+== UserPromptExpansion
+{
+  "cwd": "/work",
+  "hook_event_name": "UserPromptExpansion",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt": "PROMPT",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== PreCompact
+{
+  "custom_instructions": "INSTRUCTIONS",
+  "cwd": "/work",
+  "hook_event_name": "PreCompact",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "transcript_path": "/work/t.jsonl",
+  "trigger": "KIND"
+}
+== PostCompact
+{
+  "compact_summary": "SUMMARY",
+  "cwd": "/work",
+  "hook_event_name": "PostCompact",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "transcript_path": "/work/t.jsonl",
+  "trigger": "KIND"
+}
+== InstructionsLoaded
+{
+  "cwd": "/work",
+  "hook_event_name": "InstructionsLoaded",
+  "load_reason": "KIND",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== ConfigChange
+{
+  "cwd": "/work",
+  "hook_event_name": "ConfigChange",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "source": "KIND",
+  "transcript_path": "/work/t.jsonl"
+}
+== DirectoryAdded
+{
+  "cwd": "/work",
+  "hook_event_name": "DirectoryAdded",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "source": "KIND",
+  "transcript_path": "/work/t.jsonl"
+}
+== Interrupt
+{
+  "cwd": "/work",
+  "hook_event_name": "Interrupt",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "reason": "REASON",
+  "session_id": "ses_1",
+  "source": "KIND",
+  "transcript_path": "/work/t.jsonl"
+}
+== Stop
+{
+  "cwd": "/work",
+  "hook_event_name": "Stop",
+  "last_assistant_message": "LAST",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "stop_hook_active": true,
+  "transcript_path": "/work/t.jsonl"
+}
+== SubagentStop
+{
+  "cwd": "/work",
+  "hook_event_name": "SubagentStop",
+  "last_assistant_message": "LAST",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "stop_hook_active": true,
+  "transcript_path": "/work/t.jsonl"
+}
+== Setup
+{
+  "cwd": "/work",
+  "hook_event_name": "Setup",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "transcript_path": "/work/t.jsonl",
+  "trigger": "KIND"
+}
+== SessionStart
+{
+  "context_tokens": 1000,
+  "cwd": "/work",
+  "hook_event_name": "SessionStart",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "seconds_since_last_response": 60,
+  "session_id": "ses_1",
+  "session_title": "TITLE",
+  "source": "KIND",
+  "transcript_path": "/work/t.jsonl"
+}
+== SessionEnd
+{
+  "cwd": "/work",
+  "hook_event_name": "SessionEnd",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "reason": "KIND",
+  "session_id": "ses_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== StopFailure
+{
+  "cwd": "/work",
+  "error": "KIND",
+  "error_details": "ERROR",
+  "hook_event_name": "StopFailure",
+  "last_assistant_message": "LAST",
+  "model": "big-1",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "transcript_path": "/work/t.jsonl"
+}
+== Notification
+{
+  "cwd": "/work",
+  "hook_event_name": "Notification",
+  "message": "MESSAGE",
+  "model": "big-1",
+  "notification_type": "KIND",
+  "permission_mode": "default",
+  "prompt_id": "tsk_1",
+  "session_id": "ses_1",
+  "transcript_path": "/work/t.jsonl"
+}

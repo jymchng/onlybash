@@ -43,7 +43,7 @@ func TestRunWithoutChecksIsUnchanged(t *testing.T) {
 			return
 		}
 		v, err := f.After(completed("t"))
-		fmt.Fprintf(&b, "verdict %+v %v\n", v, err)
+		fmt.Fprintf(&b, "verdict {Done:%v Fail:%s Pause:%s Ask:%+v} %v\n", v.Done, v.Fail, v.Pause, v.Ask, err)
 	}
 	impl := map[string]any{"summary": "did it", "files": []string{"a.go"}}
 	do("finalize_goals", map[string]any{"goals": []any{"first", map[string]any{"text": "second"}, "third"}})

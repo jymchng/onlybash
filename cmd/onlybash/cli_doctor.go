@@ -147,6 +147,7 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	}
 
 	issues = append(issues, printWeb(context.Background(), stdout)...)
+	issues = append(issues, printHosts(context.Background(), stdout)...)
 	for _, kept := range store.KeptJournals(filepath.Join(mgr.Home, "daemon", "state.json")) {
 		issues = append(issues, "a journal that belonged to another list of conversations is kept as "+kept+": the last changes before that may be missing. When you miss nothing, delete it")
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/snapshot"
 )
@@ -51,12 +52,8 @@ func (cfg *Config) watchChanges(ctx context.Context, command, dir string) func(c
 	if cfg.FileChanges == nil {
 		return nil
 	}
-	if on := cfg.BashEditDiff; on != nil && !*on {
+	if !cfg.showsChanges() && !fileHooks(cfg, hooks.PostToolUse) {
 		return nil
-	} else if on == nil {
-		if mode := effectiveMode(cfg); mode != core.PermAuto && mode != core.PermBypass {
-			return nil
-		}
 	}
 	if readOnlyCommand(command, dir) {
 		return nil
@@ -67,9 +64,27 @@ func (cfg *Config) watchChanges(ctx context.Context, command, dir string) func(c
 	return cfg.FileChanges(ctx, dir)
 }
 
+// showsChanges reports whether the person sees what a command changed.
+func (cfg *Config) showsChanges() bool {
+	if on := cfg.BashEditDiff; on != nil {
+		return *on
+	}
+	mode := effectiveMode(cfg)
+	return mode == core.PermAuto || mode == core.PermBypass
+}
+
+// changesFor is what hooks on Bash hear of the changes: they were looked at
+// for hooks on Edit, too.
+func (r *toolResult) changesFor(cfg *Config) *snapshot.Changes {
+	if !cfg.showsChanges() {
+		return nil
+	}
+	return r.changes
+}
+
 // shownChanges is c for the person; nil when there is nothing to see.
-func shownChanges(c *snapshot.Changes) *FileChanges {
-	if c == nil || len(c.Files) == 0 {
+func shownChanges(cfg *Config, c *snapshot.Changes) *FileChanges {
+	if c == nil || !cfg.showsChanges() || len(c.Files) == 0 {
 		return nil
 	}
 	out := &FileChanges{More: c.More, Shared: c.Shared}

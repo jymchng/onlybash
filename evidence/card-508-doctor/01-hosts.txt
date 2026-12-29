@@ -1,0 +1,11 @@
+Other computers
+- build: ready, v0.8.207, answered in 112ms
+- gpu: unauthorized (unauthorized: the host refused the token)
+- laptop: unreachable (no answer within 10s)
+  Is it switched on and in the network? `onlybash remote test laptop` shows each step
+- old: unreachable (connection refused)
+  Is it switched on and in the network? `onlybash remote test old` shows each step
+
+2 issue(s) found:
+- the host gpu: unauthorized: the host refused the token. Give it the right token: `onlybash remote login gpu`
+- No model provider is set up. Sign in with ChatGPT: onlybash auth login codex · or store an API key: onlybash auth login anthropic · or see all providers: onlybash config providers

@@ -67,7 +67,7 @@ func TestAutocompactSheetApplyAndCancel(t *testing.T) {
 	if m.autocompact != nil {
 		t.Fatal("enter should close the sheet")
 	}
-	if n := config.AutoCompactThreshold(); n != 300_000 {
+	if n := config.AutoCompactWindow("claude-sonnet-5-5"); n != 300_000 {
 		t.Fatalf("saved %d", n)
 	}
 	if h := strings.Join(m.history, ""); !strings.Contains(h, "⎿  Auto-compact window for claude-sonnet-5-5 set to 300k tokens") {
@@ -80,7 +80,7 @@ func TestAutocompactSheetApplyAndCancel(t *testing.T) {
 		t.Fatalf("reopened at %d", m.autocompact.sel)
 	}
 	m = press(t, m, tea.KeyRight, tea.KeyEsc)
-	if config.AutoCompactThreshold() != 300_000 {
+	if config.AutoCompactWindow("claude-sonnet-5-5") != 300_000 {
 		t.Fatal("esc changed the setting")
 	}
 	if h := strings.Join(m.history, ""); !strings.Contains(h, "unchanged: 300k tokens") {
@@ -96,7 +96,7 @@ func TestAutocompactSheetApplyAndCancel(t *testing.T) {
 		t.Fatal("off state not explained")
 	}
 	m = press(t, m, tea.KeyHome, tea.KeyEnter)
-	if n := config.AutoCompactThreshold(); n != config.DefaultAutoCompactTokens {
+	if n := config.AutoCompactWindow("claude-sonnet-5-5"); n != config.DefaultAutoCompactTokens {
 		t.Fatalf("auto: %d", n)
 	}
 }

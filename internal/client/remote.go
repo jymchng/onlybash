@@ -97,7 +97,7 @@ func (c *Client) UploadBundle(ctx context.Context, r io.Reader, size int64) (str
 	var out struct {
 		BundleID string `json:"bundle_id"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+	if err := json.NewDecoder(c.answer(resp.Body)).Decode(&out); err != nil {
 		return "", errs.Errorf("decode bundle answer: %w", err)
 	}
 	return out.BundleID, nil
@@ -109,6 +109,13 @@ func (c *Client) UploadBundle(ctx context.Context, r io.Reader, size int64) (str
 func (c *Client) Rebase(prefix string) *Client {
 	cp := *c
 	cp.prefix = strings.TrimRight(c.prefix, "/") + prefix
+	return &cp
+}
+
+// OnThisComputer is the client of the daemon that c reaches its host through.
+func (c *Client) OnThisComputer() *Client {
+	cp := *c
+	cp.prefix, _, _ = strings.Cut(c.prefix, "/v1/remote/hosts/")
 	return &cp
 }
 

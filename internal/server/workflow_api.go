@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/core"
@@ -66,7 +67,14 @@ func (e *workflowEvents) onChange(run *core.WorkflowRun, event string) {
 	case "workflow.gave_up":
 		evs = append(evs, goalflow.Event{Type: event, Data: map[string]any{"phase": run.Phase, "reason": goalflow.Outcome(c)["fail_reason"], "asked": true}})
 	case "workflow.paused", "workflow.resumed", "workflow.cancelled":
-		evs = append(evs, goalflow.Event{Type: event, Data: map[string]any{"reason": run.PauseReason, "phase": run.Phase}})
+		d := map[string]any{"reason": run.PauseReason, "phase": run.Phase}
+		if run.PauseDetail != "" {
+			d["detail"] = run.PauseDetail
+		}
+		if run.ResumeAt != nil {
+			d["resume_at"] = run.ResumeAt.UTC().Format(time.RFC3339)
+		}
+		evs = append(evs, goalflow.Event{Type: event, Data: d})
 	}
 	if len(evs) == 0 {
 		return

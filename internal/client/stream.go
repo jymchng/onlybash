@@ -59,7 +59,7 @@ func (c *Client) send(req *http.Request, out any) error {
 		_, _ = io.Copy(io.Discard, resp.Body)
 		return nil
 	}
-	if err := json.NewDecoder(resp.Body).Decode(out); err != nil && err != io.EOF {
+	if err := json.NewDecoder(c.answer(resp.Body)).Decode(out); err != nil && err != io.EOF {
 		return errs.Errorf("decode %s %s: %w", req.Method, req.URL.Path, err)
 	}
 	return nil

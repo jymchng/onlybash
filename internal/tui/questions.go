@@ -380,11 +380,7 @@ func (m *model) submitAnswers() tea.Cmd {
 	if q := &s.questions[0]; asksSignIn(q) && s.answer(0) == core.AnswerSignIn {
 		return m.signInForCall(q, id, answers)
 	}
-	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		return questionAnsweredMsg{err: c.AnswerQuestions(ctx, id, answers, comment)}
-	}
+	return m.sendAnswer(false, func(ctx context.Context) error { return c.AnswerQuestions(ctx, id, answers, comment) })
 }
 
 var openLinkWith = openInBrowser // tests replace it
@@ -414,11 +410,7 @@ func (m *model) declineQuestions() tea.Cmd {
 		if c == nil {
 			return nil
 		}
-		return func() tea.Msg {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			return questionAnsweredMsg{declined: true, err: c.DecideApproval(ctx, id, core.ApprovalDenied, "user")}
-		}
+		return m.sendAnswer(true, func(ctx context.Context) error { return c.DecideApproval(ctx, id, core.ApprovalDenied, "user") })
 	}
 	if taskID == "" {
 		taskID = m.taskID

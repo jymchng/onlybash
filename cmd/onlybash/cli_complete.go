@@ -56,6 +56,7 @@ var commandFlags = map[string][]string{
 	"web":         {"--addr", "--cert", "--key", "--behind-proxy"},
 	"cleanup":     {"--dry-run", "--json"},
 	"import":      {"--dry-run", "--yes"},
+	"auto-mode":   {"--label", "--yes"},
 	"purge":       {"--dry-run", "--yes", "--interactive", "--json"},
 }
 
