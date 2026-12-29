@@ -84,6 +84,7 @@ func TestBeginWithModelAndEffort(t *testing.T) {
 		t.Fatalf("%+v, %v", s, err)
 	}
 	l.web.unused(context.Background(), s.ID, context.DeadlineExceeded)
+	l.web.unused(context.Background(), s.ID, &client.APIError{Status: 502})
 	if _, err := l.api.GetSession(context.Background(), s.ID); err != nil {
 		t.Errorf("a conversation that may have begun was deleted: %v", err)
 	}

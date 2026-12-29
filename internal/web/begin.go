@@ -254,7 +254,7 @@ func (s *Server) sessionWith(ctx context.Context, p *place, name string) (string
 // begin. After another error it may have begun.
 func (s *Server) unused(ctx context.Context, session string, err error) {
 	var no *client.APIError
-	if session != "" && errors.As(err, &no) {
+	if session != "" && errors.As(err, &no) && no.Status < http.StatusInternalServerError {
 		_ = s.api.DeleteSession(context.WithoutCancel(ctx), session)
 	}
 }
