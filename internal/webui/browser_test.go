@@ -51,7 +51,7 @@ func TestAlwaysSaysThatItLoads(t *testing.T) {
 		p := b.Phone()
 		p.Go(address + "#code=standin-code")
 		p.Within(time.Second, slow+": a word within a second", `document.body && /loading|Signing in|Connecting/.test(document.body.innerText) && performance.getEntriesByName('first-contentful-paint').length`)
-		if slow != "/app.css" && slow != "/boot.js" {
+		if slow == "/app.js" || slow == "/web/sign-in" {
 			p.Within(8*time.Second, slow+": that it takes long", `/takes longer|has not answered/.test(document.body.innerText)`)
 			p.Shot("slow")
 		}
