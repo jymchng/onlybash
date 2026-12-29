@@ -50,7 +50,8 @@ func TestAlwaysSaysThatItLoads(t *testing.T) {
 		t.Cleanup(come) // before the server's, which waits for its answers
 		p := b.Phone()
 		p.Go(address + "#code=standin-code")
-		p.Within(time.Second, slow+": a word within a second", `document.body && /loading|Signing in|Connecting/.test(document.body.innerText) && performance.getEntriesByName('first-contentful-paint').length`)
+		// Or the list already, when the slow file is not needed for it.
+		p.Within(time.Second, slow+": a word within a second", `document.body && /loading|Signing in|Connecting|Retry logic/.test(document.body.innerText) && performance.getEntriesByName('first-contentful-paint').length`)
 		if slow == "/app.js" || slow == "/web/sign-in" {
 			p.Within(8*time.Second, slow+": that it takes long", `/takes longer|has not answered/.test(document.body.innerText)`)
 			p.Shot("slow")
