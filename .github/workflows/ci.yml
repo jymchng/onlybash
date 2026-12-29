@@ -107,6 +107,7 @@ jobs:
       - name: e2e tests
         env:
           ONLYBASH_TEST_REQUIRE_TMUX: "1"
+          ONLYBASH_TEST_REQUIRE_CHROME: "1" # the runner's own
         run: go test -race -count=1 -tags e2e ./test/e2e/...
 
       # People update several times a day, while they work (card #501).
@@ -150,6 +151,7 @@ jobs:
       - name: unit + integration tests
         env:
           ONLYBASH_TEST_REQUIRE_SANDBOX: "1"
+          ONLYBASH_TEST_REQUIRE_CHROME: "1" # the runner's own
           ONLYBASH_TEST_DB_URL: postgres://postgres:onlybash@127.0.0.1:5432/postgres?sslmode=disable
         run: go test -race -count=1 ./...
 

@@ -596,7 +596,7 @@ export class Talk {
     u.fate.replaceChildren('Sending…');
     this.sending++;
     try {
-      const { task_id: task, queued } = await api.send(this.id, u.text, id);
+      const { task_id: task, queued } = await api.send(this.id, u.text, id, u.tried);
       if (this.gone) return;
       if (queued) {
         if (this.unread.has(id)) {
@@ -610,6 +610,7 @@ export class Talk {
       }
     } catch (err) {
       if (this.gone) { drafts.set(this.id, u.text); return; }
+      u.tried = true;
       u.node.classList.add('lost');
       // With the same id it is sent once, even when only the answer was lost.
       u.fate.replaceChildren(el('span', { class: 'wrong' }, 'Not sent. ' + err.message), button('Send again', () => this.deliver(id, u)), this.takeBack(id, u));
