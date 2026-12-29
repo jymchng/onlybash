@@ -147,6 +147,8 @@ func longDay(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case strings.Contains(last, "stream-please"):
 		words = 100
+	case strings.Contains(last, "background-please"):
+		msg = call("bash", map[string]any{"command": "while sleep 5; do date; done", "description": "Watch", "run_in_background": true})
 	case len(in.Tools) == 0 || strings.Contains(last, "detailed summary of the conversation") || after >= 4:
 		finish = "stop"
 		msg = map[string]any{"role": "assistant", "content": "## Result\n\n| File | Lines | Said |\n| --- | --- | --- |\n" +
@@ -338,4 +340,34 @@ func TestTerminalOverASlowLine(t *testing.T) {
 	n := c.sent - from
 	c.mu.Unlock()
 	fmt.Printf("%-22s whole after %.1f s, of which the model takes 10  %d bytes\n", "an answer comes", time.Since(begin).Seconds(), n)
+}
+
+// TestTerminalAtRest is what the terminal app uses while nobody types: alone,
+// with a background shell, and with the agents' screen open on 50 sessions.
+func TestTerminalAtRest(t *testing.T) {
+	d := newScreenDay(t)
+	defer d.stopAll()
+	c := d.start(0)
+	wait := time.Duration(number("MEMDAY_IDLE_SECONDS", 60)) * time.Second
+	time.Sleep(6 * time.Second)
+	c.rest("at rest", "alone", wait)
+	c.after("background-please", 100*time.Millisecond)
+	c.after("\r", 3*time.Second)
+	time.Sleep(5 * time.Second)
+	c.rest("at rest", "a background shell", wait)
+	for i := range 50 {
+		cmd := exec.Command(d.bin, "--bg", "-n", fmt.Sprintf("session %d", i), fmt.Sprintf("a question turn-9-%d", i))
+		cmd.Dir, cmd.Env = filepath.Join(d.dir, "project-0"), d.env
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+	}
+	time.Sleep(60 * time.Second) // they come to their end
+	c.rest("at rest", "50 sessions, hub shut", wait)
+	c.after("\x1b[D", 3*time.Second)
+	c.wait("session 4", 10*time.Second)
+	c.many("at rest", "a key in the hub", slices.Repeat([]string{"\x1b[B"}, 20)...)
+	time.Sleep(5 * time.Second)
+	c.rest("at rest", "50 sessions, hub open", wait)
+	c.d.report("at rest", "client", c.pid)
 }
