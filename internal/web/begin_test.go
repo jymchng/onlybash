@@ -80,7 +80,7 @@ func TestBeginConversation(t *testing.T) {
 
 	real, _ := filepath.EvalSymlinks(l.dir)
 	got, _ := b.places()
-	if len(got) != 1 || got[0].Folder != visible(real) || got[0].Mode != "manual" || !slices.Equal(got[0].Left, []string{"--restricted", "--disallowedTools", "--allowedTools"}) {
+	if len(got) != 1 || got[0].Folder != visible(real) || got[0].Mode != "manual" || !slices.Equal(got[0].Left, []string{"--restricted", "--disallowedTools", "--allowedTools", "--setting-sources", "--strict-mcp-config", "--bare", "--disable-slash-commands"}) {
 		t.Fatalf("%+v", got)
 	}
 	st, body := b.begin(got[0].Like, "begin-0001", "a new one")
