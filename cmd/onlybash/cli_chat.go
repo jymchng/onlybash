@@ -401,6 +401,11 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		debugLog = path
 		fmt.Fprintf(stderr, "Debug log: %s\n", path)
 	}
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "setting-sources" && strings.TrimSpace(settingSources) == "" {
+			settingSources = "," // none of them, as Claude Code; unset is all
+		}
+	})
 	if settingSources != "" {
 		for _, s := range strings.Split(settingSources, ",") {
 			switch strings.TrimSpace(s) {

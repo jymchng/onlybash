@@ -5,10 +5,11 @@ package tui
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 const keysLookEvery = time.Second
@@ -42,13 +43,13 @@ func (m *model) freshKeys() {
 	}
 	f, err := readKeybindings()
 	if err != nil {
-		m.say("The keys stay as they were: " + m.errText(err, "/keybindings"))
+		m.say(i18n.T("The keys stay as they were: ") + m.errText(err, "/keybindings"))
 		return
 	}
 	m.keymap = f.keys
-	text := "keybindings.json changed and counts now"
+	text := i18n.T("keybindings.json changed and counts now")
 	if n := len(f.not); n > 0 {
-		text = fmt.Sprintf("%s; %d without effect: /keybindings", text, n)
+		text = i18n.F("%s; %d without effect: /keybindings", text, n)
 	}
 	m.say(text)
 }

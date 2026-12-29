@@ -78,9 +78,9 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 	exec := ag.Execution
 	md := map[string]string{}
 	run, runErr := s.workflows.Get(meta[core.MetaWorkflowRunID])
-	if err := runErr; err == nil && last == nil {
-		// A session whose first turn is the run: the starting client's
-		// settings stand in for a typed prompt's.
+	// The start is the person's newest word until they type a prompt.
+	started := runErr == nil && startedSince(run, last)
+	if started {
 		for _, k := range carriedKeys {
 			if v := run.Settings[k]; v != "" {
 				md[k] = v
@@ -91,9 +91,11 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 		if last.Execution.Mode != "" {
 			exec = last.Execution
 		}
-		for _, k := range carriedKeys {
-			if v := last.Metadata[k]; v != "" {
-				md[k] = v
+		if !started {
+			for _, k := range carriedKeys {
+				if v := last.Metadata[k]; v != "" {
+					md[k] = v
+				}
 			}
 		}
 	}

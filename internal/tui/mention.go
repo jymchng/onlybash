@@ -120,7 +120,7 @@ func (m *model) mentionTargets(filter string) []mention {
 			desc += " · " + stateWord(srv.State)
 		}
 		if len(srv.Tools) > 0 {
-			desc += " · " + plural(len(srv.Tools), "tool", "tools")
+			desc += " · " + i18n.N(len(srv.Tools), "%d tool", "%d tools")
 		}
 		out = append(out, mention{Token: token, Description: desc, Kind: "mcp"})
 	}

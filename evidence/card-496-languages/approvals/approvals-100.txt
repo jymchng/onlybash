@@ -1,0 +1,197 @@
+=== en · /hooks, enter: the page of a file
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 project MCP server needs approval · /mcp
+
+  1 project hook needs approval · /hooks
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Hooks in .onlybash/settings.json
+
+  /var/tmp/ob-round/w496/home/shapes/.onlybash/settings.json
+  Status: needs approval
+
+  1. PreToolUse on Bash
+     runs: echo checked
+
+  Hooks run outside the sandbox with your rights. Files these scripts load
+  in turn are not checked.
+  Hash: sha256:31bb9d0e3041c861ee39c2d38fb5cfdc9a8eade7ecc8ead290706766d1b1f8cb
+
+    Approve
+    Deny
+  ❯ Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+
+=== en · approved
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 project MCP server needs approval · /mcp
+
+  1 project hook needs approval · /hooks
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Hooks
+
+  ❯ ✔ .onlybash/settings.json   1 hook · approved
+
+  ↑/↓ to navigate · enter to view · esc to close
+
+=== en · /plugin install ./demo
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 project MCP server needs approval · /mcp
+
+  1 project hook needs approval · /hooks
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Install this plugin?
+
+  demo@local
+  From /var/tmp/ob-round/w496/home/shapes/demo
+  Content sha256:a10f5ef427bffbb031900d5eed130030ad1f902d411aeba3b77c21302830b432
+
+  A small plugin
+
+  It starts nothing by itself: no MCP servers, hooks or monitors.
+
+  Commands: /demo:go
+  2 files, 1 KiB
+
+  ⚠ Make sure you trust a plugin before you install it: it runs with your rights.
+
+  ❯ Install for you (user scope)
+    Install for all collaborators on this repository (project scope)
+    Install for you, in this repo only (local scope)
+    Back to plugin list
+
+  ↑/↓ to navigate · enter to select · esc to go back
+
+=== en · enter: installed
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 project MCP server needs approval · /mcp
+
+  1 project hook needs approval · /hooks
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Discover   Installed   Marketplaces   Errors   Stats
+
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ ⌕ Search…                                                                                    │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  ❯ demo · local · ✔ enabled
+      A small plugin
+
+  ✔ Installed demo@local. It is active from your next message.
+
+  space to toggle · enter for details · tab for the next tab · esc to close
+
+=== de · /hooks, enter: the page of a file
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 MCP-Server des Projekts braucht Erlaubnis · /mcp
+
+  1 Hook des Projekts braucht Erlaubnis · /hooks
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Hooks in .onlybash/settings.json
+
+  /var/tmp/ob-round/w496/home/shapes/.onlybash/settings.json
+  Status: braucht Erlaubnis
+
+  1. PreToolUse bei Bash
+     führt aus: echo checked
+
+  Hooks laufen außerhalb der Sandbox mit deinen Rechten. Dateien, die
+  diese Skripte ihrerseits laden, werden nicht geprüft.
+  Hash: sha256:31bb9d0e3041c861ee39c2d38fb5cfdc9a8eade7ecc8ead290706766d1b1f8cb
+
+    Erlauben
+    Ablehnen
+  ❯ Zurück
+
+  ↑/↓ bewegt · enter wählt · esc geht zurück
+
+=== de · approved
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 MCP-Server des Projekts braucht Erlaubnis · /mcp
+
+  1 Hook des Projekts braucht Erlaubnis · /hooks
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Hooks
+
+  ❯ ✔ .onlybash/settings.json   1 Hook · erlaubt
+
+  ↑/↓ bewegt · enter zeigt · esc schließt
+
+=== de · /plugin install ./demo
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 MCP-Server des Projekts braucht Erlaubnis · /mcp
+
+  1 Hook des Projekts braucht Erlaubnis · /hooks
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Dieses Plugin installieren?
+
+  demo@local
+  Aus /var/tmp/ob-round/w496/home/shapes/demo
+  Inhalt sha256:a10f5ef427bffbb031900d5eed130030ad1f902d411aeba3b77c21302830b432
+
+  A small plugin
+
+  Es startet nichts von selbst: keine MCP-Server, Hooks oder Monitore.
+
+  Befehle: /demo:go
+  2 Dateien, 1 KiB
+
+  ⚠ Installiere nur Plugins, denen du vertraust: Sie laufen mit deinen Rechten.
+
+  ❯ Für dich installieren (überall)
+    Für alle in diesem Repository installieren (Projekt)
+    Für dich installieren, nur in diesem Repository (lokal)
+    Zurück zur Liste
+
+  ↑/↓ bewegt · enter wählt · esc geht zurück
+
+=== de · enter: installed
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 MCP-Server des Projekts braucht Erlaubnis · /mcp
+
+  1 Hook des Projekts braucht Erlaubnis · /hooks
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Finden   Vorhanden   Marktplätze   Fehler   Statistik
+
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ ⌕ Suchen…                                                                                    │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  ❯ demo · local · ✔ an
+      A small plugin
+
+  ✔ demo@local installiert. Es gilt ab deiner nächsten Nachricht.
+
+  Leertaste schaltet · enter zeigt mehr · tab wechselt · esc schließt

@@ -61,7 +61,7 @@ func (m *model) waitForLimit(ev *core.Event, now time.Time) tea.Cmd {
 		return nil // the person cancelled the wait for this one
 	}
 	if m.aside.limits.runs >= limitRepeats {
-		m.history = append(m.history, m.noticeLine("Automatic continue stopped after repeated rate limits. Send a message to go on."))
+		m.history = append(m.history, m.noticeLine(i18n.T("Automatic continue stopped after repeated rate limits. Send a message to go on.")))
 		return m.limitHook("disabled", "OnlyBash does not continue after repeated rate limits")
 	}
 	m.aside.limits.wait = &limitWait{ends: ends, seen: now.Round(0), turn: m.turn, session: m.sessionID, goal: m.goal != nil && !m.goal.paused}
@@ -105,7 +105,7 @@ func (m *model) lookAtLimit(w *limitWait, now time.Time) tea.Cmd {
 }
 
 func (m *model) goOnAfterLimit(w *limitWait) tea.Cmd {
-	m.history = append(m.history, m.noticeLine("Rate limit ended · Continuing automatically"))
+	m.history = append(m.history, m.noticeLine(i18n.T("Rate limit ended · Continuing automatically")))
 	if w.goal && m.goal != nil {
 		m.goal.paused = false
 	}
@@ -132,7 +132,7 @@ func (m *model) leaveLimit() bool {
 		return false
 	}
 	m.aside.limits.wait, m.aside.limits.left = nil, w.ends
-	m.history = append(m.history, m.styles.dim.Render("  Automatic continue cancelled. Send a message to go on.")+"\n\n")
+	m.history = append(m.history, m.styles.dim.Render("  "+i18n.T("Automatic continue cancelled. Send a message to go on."))+"\n\n")
 	return true
 }
 

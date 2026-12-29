@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/mentions"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -101,9 +102,9 @@ func shownOf(entry map[string]any) core.Shown {
 	content, _ := entry["content"].(string)
 	if entry["task_id"] == nil && entry["shown"] == nil && runtime.IsSummary(content) {
 		_, summary, _ := strings.Cut(content, "Summary:\n")
-		title := "Summary of earlier messages (they were compacted)"
+		title := i18n.T("Summary of earlier messages (they were compacted)")
 		if runtime.IsPartSummary(content) {
-			title = "Summarized conversation"
+			title = i18n.T("Summarized conversation")
 		}
 		return core.Shown{Notices: []core.Notice{{Text: title, Detail: summary}}}
 	}
