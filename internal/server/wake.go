@@ -247,7 +247,13 @@ func (t *turnGates) ended(sessionID, taskID string) {
 	if g.wakeTask == taskID {
 		g.wakeTask, g.lastWake = "", t.clock.Now()
 	}
+	t.tries++ // from the turn to what comes of it there is no moment with nothing pending
 	t.mu.Unlock()
+	defer func() {
+		t.mu.Lock()
+		t.tries--
+		t.mu.Unlock()
+	}()
 	if t.srv.teams.of(sessionID) != nil {
 		t.srv.executor.teammateOver(sessionID, taskID, true)
 		return
