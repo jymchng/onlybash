@@ -75,6 +75,7 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			}
 			var readOnly bool
 			var refused *toolResult
+			outside := args.Unsandboxed || cfg.excluded(args.Command)
 			if args.Unsandboxed {
 				why := cleanJustification(args.Justification)
 				if why == "" {
@@ -84,6 +85,8 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 					return errorResult("justification must be at most %d characters, got %d", maxJustification, n)
 				}
 				refused = e.permitUnsandboxed(ctx, cfg, args.Command, why)
+			} else if outside {
+				refused = e.permitExcluded(ctx, cfg, args.Command, ws)
 			} else {
 				readOnly, refused = e.permitCommand(ctx, cfg, args.Command, networkAllowed(cfg), ws)
 			}
@@ -92,7 +95,7 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			}
 			req := e.commandRequest(cfg, ws, args.Command, timeout)
 			req.Background = (args.Background || args.RunInBackground) && !envvar.Truthy("ONLYBASH_DISABLE_BACKGROUND_TASKS")
-			req.Unsandboxed = args.Unsandboxed // approved above
+			req.Unsandboxed = outside // approved above
 			req.ReadOnly = readOnly
 			watch := cfg.watchFiles(args.Command)
 			var changes func(context.Context) *snapshot.Changes

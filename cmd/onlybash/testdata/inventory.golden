@@ -368,6 +368,7 @@ settings:
   respondToBashCommands
   sandbox.$comment[]
   sandbox.$comment[].
+  sandbox.allowManagedExcludedCommandsOnly
   sandbox.allowUnsandboxed
   sandbox.autoAllow
   sandbox.backend
@@ -378,6 +379,8 @@ settings:
   sandbox.credentials.files[]..mode
   sandbox.credentials.files[]..path
   sandbox.credentials.preset
+  sandbox.excludedCommands[]
+  sandbox.excludedCommands[].
   sandbox.failIfUnavailable
   sandbox.filesystem.allowRead[]
   sandbox.filesystem.allowRead[].
