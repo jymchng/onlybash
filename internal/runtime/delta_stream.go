@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"context"
 	"strings"
 	"sync"
 	"time"
@@ -30,10 +31,14 @@ type deltaStream struct {
 	sent  strings.Builder // emitted for the current attempt
 	best  string          // the longest text of an attempt that was withdrawn
 	timer *time.Timer
+
+	display *messageDisplay // nil without MessageDisplay hooks
 }
 
-func newDeltaStream(e *EngineImpl, cfg *Config, turn int) *deltaStream {
-	return &deltaStream{e: e, cfg: cfg, turn: turn}
+func newDeltaStream(ctx context.Context, e *EngineImpl, cfg *Config, turn int) *deltaStream {
+	d := &deltaStream{e: e, cfg: cfg, turn: turn}
+	d.display = e.newMessageDisplay(ctx, d)
+	return d
 }
 
 // handler is what the provider calls as text arrives.
@@ -47,6 +52,10 @@ func (d *deltaStream) text(s string) {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.display != nil {
+		d.display.textLocked(s)
+		return
+	}
 	d.buf.WriteString(s)
 	if d.buf.Len() >= deltaFlushBytes {
 		d.flushLocked()
@@ -90,6 +99,16 @@ func (d *deltaStream) flush() {
 func (d *deltaStream) restart() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	d.restartLocked()
+}
+
+func (d *deltaStream) restartLocked() {
+	if d.display != nil {
+		if len(d.display.got) > len(d.best) {
+			d.best = d.display.got
+		}
+		d.display.forgetLocked()
+	}
 	if d.timer != nil {
 		d.timer.Stop()
 		d.timer = nil
@@ -108,6 +127,16 @@ func (d *deltaStream) restart() {
 // the text on the screen, or an earlier attempt's that said more, which is
 // emitted again.
 func (d *deltaStream) kept() string {
+	if d.display != nil {
+		d.mu.Lock()
+		text := d.display.got
+		if len(d.best) > len(text) {
+			text = d.best
+		}
+		d.mu.Unlock()
+		d.display.finish(text)
+		return text
+	}
 	d.flush()
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -127,6 +156,10 @@ func (d *deltaStream) kept() string {
 // the stream was a prefix, and otherwise a restart and the whole text (a
 // provider that did not stream gets its text in 96-byte events, as before).
 func (d *deltaStream) finish(final string) {
+	if d.display != nil {
+		d.display.finish(final)
+		return
+	}
 	d.mu.Lock()
 	d.flushLocked()
 	sent := d.sent.String()

@@ -134,6 +134,9 @@ type Outcome struct {
 	// its decline.
 	Action  string
 	Content map[string]any
+	// Display takes the place of a MessageDisplay hook's text on the screen; nil
+	// leaves it.
+	Display *string
 }
 
 // Emit records an event of the run (hook.started, hook.finished,
@@ -262,6 +265,7 @@ type result struct {
 	worktree string
 	action   string
 	content  map[string]any
+	display  *string
 }
 
 // Run runs the event's hooks, at most eight at once, and combines them:
@@ -333,6 +337,9 @@ func combine(results []result) Outcome {
 		}
 		if res.action != "" {
 			out.Action, out.Content = res.action, res.content
+		}
+		if res.display != nil {
+			out.Display = res.display
 		}
 	}
 	if rewriter >= 0 {
@@ -647,6 +654,10 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	switch code {
 	case 0:
 	case 2:
+		if h.Event == MessageDisplay { // nothing to block, and the text stays as it is
+			finish("error")
+			return result{}
+		}
 		if sessionEvent(h.Event) && h.Event != PreCompact || h.Event == PermissionDenied { // nothing to block
 			tell("failed (exit code 2)", res)
 			heard(said)
@@ -981,6 +992,8 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	case Elicitation, ElicitationResult:
 		take(specific, "action", &a.action)
 		take(specific, "content", &a.content)
+	case MessageDisplay:
+		take(specific, "displayContent", &a.display)
 	}
 	if firstErr != nil {
 		return a, firstErr
@@ -998,7 +1011,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	switch decision {
 	case "":
 	case "block":
-		if event != SessionStart && event != SubagentStart && event != PermissionDenied && event != PostModelSwitch && event != FileChanged && event != CwdChanged && event != WorktreeCreate && event != DirectoryAdded { // nothing to block
+		if event != SessionStart && event != SubagentStart && event != PermissionDenied && event != PostModelSwitch && event != FileChanged && event != CwdChanged && event != WorktreeCreate && event != DirectoryAdded && event != MessageDisplay { // nothing to block
 			set(Block, reason)
 		}
 	case "approve": // Claude Code's older name for allow

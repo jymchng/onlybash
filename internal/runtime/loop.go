@@ -673,7 +673,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			system = e.systemPrompt(&cfg, st, now())
 		}
 		req := e.turnRequest(&cfg, st, system)
-		deltas := newDeltaStream(e, &cfg, st.turn)
+		deltas := newDeltaStream(runCtx, e, &cfg, st.turn)
 		resp, sentAt, err := e.askModel(modelCtx, st, &req, deltas)
 		if err != nil {
 			// The person saw what came of the answer, so the model knows it

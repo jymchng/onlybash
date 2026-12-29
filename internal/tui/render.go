@@ -1116,7 +1116,7 @@ func RenderEvent(o *Options, ev *core.Event) string {
 	case "tool.end":
 		return ""
 	case "model.delta":
-		text, _ := ev.Data["text"].(string)
+		text, _ := ShownDelta(ev)
 		return text
 	case "task.completed":
 		return st.green.Render("✓ completed") + "\n"
