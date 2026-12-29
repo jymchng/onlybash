@@ -105,6 +105,9 @@ func TestRequestsUnchangedWithoutReasoning(t *testing.T) {
 			}
 		}
 		for i, b := range tr.bodies {
+			if name == "gemini" { // newer than the file: TestGeminiSignatures
+				b = []byte(strings.ReplaceAll(string(b), `,"extra_content":{"google":{"thought_signature":"skip_thought_signature_validator"}}`, ""))
+			}
 			fmt.Fprintf(&got, "%s %d %s\n", name, i, b)
 		}
 	}
