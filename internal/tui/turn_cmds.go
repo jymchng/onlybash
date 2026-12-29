@@ -105,11 +105,14 @@ func (m *model) copyCommand(args string) tea.Cmd {
 	return nil
 }
 
+// windowsClipboard writes to the clipboard of Windows. Tests replace it.
+var windowsClipboard = clipboard.WriteAll
+
 // copyToClipboard writes text with the first system clipboard tool found,
 // and always with OSC 52. It names the tool used, if any.
 func copyToClipboard(text string) string {
 	via := ""
-	if goruntime.GOOS == "windows" && clipboard.WriteAll(text) == nil {
+	if goruntime.GOOS == "windows" && windowsClipboard(text) == nil {
 		osc52(text)
 		return " (Windows)"
 	}

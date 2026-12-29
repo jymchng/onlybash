@@ -17,8 +17,8 @@ What the walk found, and what it shows now:
 | a command there, in a folder of the network | it ran in `C:\Windows` (`before-powershell-02-…`) | it does not run, and the reason stands there (`powershell-02-…`, `-03-…`) |
 | the same folder by its drive letter | worked | `powershell-04-…` |
 | `sed -i` on a file with Windows line ends | "first line\r\n" became "first line\n" | the model is told of `sed -b -i`; the file keeps them |
-| `/copy` with umlauts | `clip.exe` reads UTF-8 as the old code page | `TestCopyKeepsUmlauts`; also what `/copy` sends in WSL |
-| the computer's time zone went from UTC to Tokyo, the daemon ran on | the next 09:00 stayed that of UTC | `screens/zone-01-…` and `zone-02-…`: today, then tomorrow, as it was 15:00 there |
+| `/copy` with umlauts | `clip.exe` got UTF-8 and reads the old code page (known, not photographed) | `TestCopyKeepsUmlauts`; also what `/copy` sends in WSL |
+| the computer's time zone went from UTC to Tokyo, the daemon ran on | the next 09:00 stayed that of UTC until a restart (as the documentation said; not photographed) | `screens/zone-01-…` and `zone-02-…`: today, then tomorrow, as it was 15:00 there |
 
 What worked at once: the first start with its two questions, a home and a project with spaces
 and umlauts, OnlyBash's folder on another drive, paths over 260 characters, `/diff`, `/rewind`
