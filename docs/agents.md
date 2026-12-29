@@ -276,6 +276,9 @@ of memory or less. Subagents of subagents count too. Over the limit a new one is
 with `Concurrent subagent limit reached`, and the model can start it when another has finished.
 `ONLYBASH_MAX_CONCURRENT_SUBAGENTS` sets another number; run `onlybash restart` after a change.
 
+When the provider limits the rate, they wait together: one asks again when the wait is over, and the others
+follow in turn, those that have waited longest first.
+
 `/subtask`, a skill that runs in a subagent and a finished subagent that goes on count, but are
 never refused. The agents of [workflows](workflows.md), which have a limit of their own, and
 [teammates](#agent-teams) do not count.
