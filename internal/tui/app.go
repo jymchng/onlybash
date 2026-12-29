@@ -38,7 +38,7 @@ var modeOrder = []core.AutonomyMode{core.ModeGuided, core.ModeAdaptive, core.Mod
 
 type (
 	// turnStartedMsg carries the task id returned by submission.
-	turnStartedMsg struct{ taskID string }
+	turnStartedMsg struct{ taskID, program string } // see client.TaskRef.TakenForProgram
 	// streamOpenedMsg carries an open SSE stream.
 	streamOpenedMsg struct {
 		stream *client.EventStream
@@ -1536,6 +1536,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case turnStartedMsg:
 		m.shellAid.sent()
+		m.takenForProgram(msg.program)
 		m.taskID, m.aside.limits.task = msg.taskID, msg.taskID
 		if m.startedAs = m.startSource; m.startedAs == "" {
 			m.startedAs = "startup"
@@ -2566,7 +2567,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 			unmake()
 			return turnErrMsg{err: err}
 		}
-		return turnStartedMsg{taskID: ref.TaskID}
+		return turnStartedMsg{taskID: ref.TaskID, program: ref.TakenForProgram()}
 	}
 }
 

@@ -59,3 +59,12 @@ func TestPeerOrigin(t *testing.T) {
 		t.Errorf("no such connection: %q", got)
 	}
 }
+
+// A daemon that another one started keeps the limit it has.
+func TestMarkedLimits(t *testing.T) {
+	for most, want := range map[uint64]bool{819200: false, 819199: true, 1<<64 - 1: false, 1<<64 - 2: true, 1<<64 - 3: false} {
+		if got := marked(most); got != want {
+			t.Errorf("%d: %v", most, got)
+		}
+	}
+}

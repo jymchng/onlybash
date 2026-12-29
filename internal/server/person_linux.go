@@ -48,30 +48,33 @@ func peerOrigin(client, server string, self int) string {
 // ownLimit is one more than the hard limit that MarkDescendants set, or 0.
 var ownLimit atomic.Uint64
 
-// limitEnv tells a daemon that this one starts which limit that was: it keeps
-// it, and still knows the programs that this one's agents left running.
-const limitEnv = "ONLYBASH_DAEMON_LIMIT"
-
 // MarkDescendants takes one byte from the hard limit of this process for
 // message queues, which OnlyBash does not use. Every process below it inherits
 // that, whatever it does to its environment and to its parents, and without
 // special rights none can raise it again. The programs of the person are not
 // below the daemon and have the limit it was started with. It is for the
-// per-user daemon, once.
+// per-user daemon, once. One that was started below another daemon, as by
+// /restart-daemon, has the limit already and keeps it, so it still knows the
+// programs that the other one's agents left running: limits are whole
+// kilobytes, or none.
 func MarkDescendants() {
 	var l unix.Rlimit
 	if err := unix.Getrlimit(unix.RLIMIT_MSGQUEUE, &l); err != nil || l.Max == 0 {
 		return
 	}
-	if os.Getenv(limitEnv) != strconv.FormatUint(l.Max, 10) {
+	if !marked(l.Max) {
 		l.Max--
 		l.Cur = min(l.Cur, l.Max)
 		if err := unix.Setrlimit(unix.RLIMIT_MSGQUEUE, &l); err != nil {
 			return
 		}
-		_ = os.Setenv(limitEnv, strconv.FormatUint(l.Max, 10))
 	}
 	ownLimit.Store(l.Max + 1)
+}
+
+// marked reports whether a limit is one that MarkDescendants set.
+func marked(most uint64) bool {
+	return most == unix.RLIM_INFINITY-1 || most != unix.RLIM_INFINITY && (most+1)%1024 == 0
 }
 
 // hardLimit reads that limit of a process, the highest number when it cannot.

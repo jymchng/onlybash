@@ -137,3 +137,10 @@ func (e *BackgroundedError) Notice() string {
 	}
 	return fmt.Sprintf("Session %s is in the background. Reopen it with: onlybash attach %s", label, e.SessionID)
 }
+
+// takenForProgram shows client.TaskRef.TakenForProgram at the first prompt.
+func (m *model) takenForProgram(text string) {
+	if text != "" && !m.used {
+		m.history = append(m.history, m.styles.red.Render(ansi.Wrap("⚠ "+text, flowWidth, "/"))+"\n\n")
+	}
+}

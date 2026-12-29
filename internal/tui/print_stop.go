@@ -29,7 +29,13 @@ func submitPrinted(ctx context.Context, o *Options, t client.TaskSubmit) (*clien
 	send, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	defer cancel()
 	defer context.AfterFunc(ctx, func() { time.AfterFunc(stopWait, cancel) })()
-	return o.Client.SubmitTask(send, o.AgentID, t, "")
+	ref, err := o.Client.SubmitTask(send, o.AgentID, t, "")
+	if err == nil {
+		if text := ref.TakenForProgram(); text != "" {
+			fmt.Fprintln(errOut(o), "onlybash: "+text)
+		}
+	}
+	return ref, err
 }
 
 // stopPrinted ends the turns of a print-mode command that was itself stopped,
