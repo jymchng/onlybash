@@ -133,6 +133,7 @@ onlybash task list --json (exit code 0)
   .tasks[].execution.mode                  text
   .tasks[].execution.permission_mode       text
   .tasks[].finished_at                     text
+  .tasks[].idempotency_key                 text
   .tasks[].input                           text
   .tasks[].metadata                        object
   .tasks[].result                          text
@@ -154,6 +155,7 @@ onlybash task get TASK --json (exit code 0)
   .execution.mode                          text
   .execution.permission_mode               text
   .finished_at                             text
+  .idempotency_key                         text
   .input                                   text
   .metadata                                object
   .result                                  text
@@ -183,6 +185,7 @@ onlybash task watch TASK --json (exit code 0)
   [].execution.mode                        text
   [].execution.permission_mode             text
   [].finished_at                           text
+  [].idempotency_key                       text
   [].input                                 text
   [].metadata                              object
   [].result                                text
