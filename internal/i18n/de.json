@@ -117,8 +117,6 @@
   " · ←/→ to adjust": " · ←/→ ändert",
   " · → to open": " · → klappt auf",
   "! for shell mode": "! für den Shell-Modus",
-  "$%.2f + price unknown": "$%.2f + Preis unbekannt",
-  "$%.2f for each conversation · setting defaultSessionBudgetUsd": "$%.2f je Unterhaltung · Einstellung defaultSessionBudgetUsd",
   "%[1]s refused the token. Give it the right one: onlybash remote login %[1]s": "%[1]s hat das Token abgelehnt. Gib das richtige an: onlybash remote login %[1]s",
   "%d MCP calls": {
     "one": "%d MCP-Aufruf",
