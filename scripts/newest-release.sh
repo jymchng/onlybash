@@ -18,7 +18,8 @@ for tag in $(gh release list -R "$repo" -L 5 --exclude-drafts --exclude-pre-rele
 	[ -f "$dir/$tag/$file" ] && [ -f "$dir/$tag/checksums.txt" ] || continue
 	(cd "$dir/$tag" && grep " $file\$" checksums.txt | sha256sum -c - >&2)
 	if [ "$ext" = zip ]; then
-		unzip -q "$dir/$tag/$file" "$exe" -d "$dir/$tag"
+		# Windows' own tar reads zip files; Git's shell has no unzip.
+		"$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$dir/$tag/$file" -C "$dir/$tag" "$exe"
 	else
 		tar -xzf "$dir/$tag/$file" -C "$dir/$tag" "$exe"
 	fi
