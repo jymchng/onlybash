@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -107,6 +108,9 @@ func TestAProgramDoesNotDecideForThePerson(t *testing.T) {
 		rec := doReq(t, h, "POST", "/v1/agents/agt_"+sid+"/tasks", map[string]any{"input": "go on", "session_id": sid, "execution": map[string]string{"mode": "autonomous", "permission_mode": "bypassPermissions"}}, nil)
 		if rec.Code != http.StatusAccepted {
 			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		if !strings.Contains(rec.Body.String(), `"from_program":true`) {
+			t.Errorf("the answer does not say it: %s", rec.Body)
 		}
 		tasks, _ := mem.ListTasks(ctx, store.TaskFilter{SessionID: sid})
 		for _, k := range tasks {

@@ -14,9 +14,11 @@ import (
 // forwardEnd bounds the wait for the last events of subagents that ended.
 const forwardEnd = 3 * time.Second
 
-// forwarder prints what subagents say and do, for --forward-subagent-text:
-// messages like the conversation's own, whose parent_tool_use_id names the
-// call that started the subagent.
+// forwarder prints what subagents do: messages like the conversation's own,
+// whose parent_tool_use_id names the call that started the subagent. As in
+// Claude Code these are the task and the tool calls of the agent's own
+// subagents, and with --forward-subagent-text also what they say, at every
+// depth.
 type forwarder struct {
 	_ [0]func()
 
@@ -25,6 +27,7 @@ type forwarder struct {
 	c    *client.Client
 	host *hostControl // their questions go to it
 	emit func(line map[string]any)
+	text bool // --forward-subagent-text
 	mu   sync.Mutex
 	seen map[string]bool
 	wg   sync.WaitGroup
@@ -32,14 +35,12 @@ type forwarder struct {
 
 func newForwarder(ctx context.Context, o *Options, emit func(map[string]any)) *forwarder {
 	ctx, stop := context.WithCancel(ctx)
-	if !o.ForwardSubagents {
-		emit = func(map[string]any) {}
-	}
-	return &forwarder{ctx: ctx, stop: stop, c: o.Client, host: o.lineOut().host, emit: emit, seen: map[string]bool{}}
+	return &forwarder{ctx: ctx, stop: stop, c: o.Client, host: o.lineOut().host, emit: emit, text: o.ForwardSubagents, seen: map[string]bool{}}
 }
 
-// see follows the subagent that ev starts, if it starts one.
-func (f *forwarder) see(ev *core.Event) {
+// see follows the subagent that ev starts, if it starts one; quiet, only for
+// its questions.
+func (f *forwarder) see(ev *core.Event, quiet bool) {
 	if f == nil || ev.Type != "subagent.started" {
 		return
 	}
@@ -54,13 +55,16 @@ func (f *forwarder) see(ev *core.Event) {
 	f.wg.Add(1)
 	go func() {
 		defer f.wg.Done()
-		f.follow(id, call, model)
+		f.follow(id, call, model, quiet)
 	}()
 }
 
-func (f *forwarder) follow(id, call, model string) {
+func (f *forwarder) follow(id, call, model string, quiet bool) {
 	var session string
 	line := func(role string, block map[string]any) {
+		if quiet {
+			return
+		}
 		m := messageLine(session, role, model, block)
 		if call != "" {
 			m["parent_tool_use_id"] = call
@@ -74,10 +78,10 @@ func (f *forwarder) follow(id, call, model string) {
 	var text strings.Builder
 	turn := 0.0
 	flush := func() {
-		if text.Len() > 0 {
+		if text.Len() > 0 && f.text {
 			line("assistant", map[string]any{"type": "text", "text": text.String()})
-			text.Reset()
 		}
+		text.Reset()
 	}
 	var seq int64
 	for done := false; !done && f.ctx.Err() == nil; {
@@ -86,8 +90,10 @@ func (f *forwarder) follow(id, call, model string) {
 				return
 			}
 			seq = max(seq, ev.Seq)
-			f.see(ev)
 			f.host.see(ev, call)
+			if f.text || f.host.asks() {
+				f.see(ev, !f.text)
+			}
 			switch ev.Type {
 			case "model.delta":
 				if t, _ := ev.Data["turn"].(float64); t > turn {

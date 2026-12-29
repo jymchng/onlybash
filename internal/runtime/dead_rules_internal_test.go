@@ -25,6 +25,10 @@ func reaches(list, rule string) bool {
 			}
 		}
 	}
+	// A session is asked about by the tool's name, never by a detail.
+	if got, _ := r.decide(spawnToolName, "", "/p"); got != ruleNone && !strings.Contains(rule, "(") {
+		return true
+	}
 	for tool, details := range calls {
 		for _, d := range details {
 			if got, _ := r.decide(tool, d, "/p"); got != ruleNone {

@@ -30,10 +30,9 @@ func init() {
 	for _, k := range strings.Fields(`advisorModel agentPushNotifEnabled allowAllClaudeAiMcps
 	allowClaudeInChromeWithManagedMcp allowedAdminConsoleOrgUUIDs allowedChannelPlugins
 	allowedProviders 
-	alwaysThinkingEnabled appendPlugins
+	appendPlugins
 	attributionProject attributionProjectPolicy autoConnectIde autoInstallIdeExtension
-	autoUpdatesChannel availableModelsMatch
-	awsAuthRefresh awsCredentialExport
+	availableModelsMatch
 	browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled
 	crossSessionInbound
 	customHeadersHelper defaultShell defaultToAgentsView desktopMcpServersListScope
@@ -42,13 +41,13 @@ func init() {
 	disableCommandPluginSources disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills
 	disableMobileSimulatorTools disableRemoteControl disableRemotePreviewScripts disableSideloadFlags
 	disableWindowsBashCommandSplit
-	enableArtifact enableWorkflows enforceAnthropicSignIn
+	enableArtifact enforceAnthropicSignIn
 	enforceAvailableModels fastMode
 	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate
 	forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
-	gatewayInternalNetworks gcpAuthRefresh
+	gatewayInternalNetworks
 	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor
-	leftArrowOpensAgents managedMcpServers managedSourcesBehavior minimumVersion
+	leftArrowOpensAgents managedMcpServers managedSourcesBehavior
 	modelOverrides modelPicker otelHeadersHelper parentSettingsBehavior
 	permissionExplainerEnabled plansDirectory pluginSuggestionMarketplaces pluginTrustMessage
 	policyHelper precomputeCompactionEnabled prependPlugins
@@ -56,8 +55,8 @@ func init() {
 	requiredMaximumVersion
 	showThinkingSummaries skillListingBudgetFraction
 	skillListingMaxDescChars skipAutoPermissionPrompt skipDangerousModePermissionPrompt skipWebFetchPreflight
-	spellcheck sshConfigs sshHostAllowlist sshHostCommands
-	strictPluginOnlyCustomization subagentPromptCacheTtl switchModelsOnFlag
+	sshConfigs sshHostAllowlist sshHostCommands
+	subagentPromptCacheTtl switchModelsOnFlag
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
 	teammateMode tui
 	voice voiceEnabled wheelScrollAccelerationEnabled
@@ -194,34 +193,26 @@ func (s *Settings) applyEnvLayer() {
 		// Sent as "Authorization: Bearer <token>", in place of x-api-key.
 		a.APIKey, a.AuthHeader = "Bearer "+v, "Authorization"
 	}
-	setHeader := func(name, value string) {
-		if a.Headers == nil {
-			a.Headers = map[string]string{}
-		}
-		a.Headers[name] = value
+	headers := customHeaders()
+	for name, value := range headers {
+		a.setHeader(name, value)
 	}
-	for _, line := range strings.Split(envvar.Get("ANTHROPIC_CUSTOM_HEADERS"), "\n") {
-		if name, value, ok := strings.Cut(line, ":"); ok && strings.TrimSpace(name) != "" {
-			setHeader(strings.TrimSpace(name), strings.TrimSpace(value))
-		}
-	}
-	if v := envvar.Get("ANTHROPIC_BETAS"); v != "" {
-		setHeader("anthropic-beta", v)
-	}
-	if _, v := envvar.First("ANTHROPIC_MODEL"); v != "" || s.Model == "" && a.Model == "" {
+	_, modelName := envvar.First("ANTHROPIC_MODEL")
+	if v := modelName; v != "" || s.Model == "" && a.Model == "" {
 		if v == "" { // counts when nothing else chose a model
 			if _, v = envvar.First("ANTHROPIC_DEFAULT_MODEL"); slices.Contains([]string{"default", "inherit", "opusplan", "haiku"}, strings.ToLower(v)) {
 				v = ""
 			}
 		}
 		a.Model = v
-		if key, _, ok := s.LookupProvider(firstNonEmpty(s.Provider, "anthropic")); v != "" && ok && key == "anthropic" {
+		if key, _, ok := s.LookupProvider(firstNonEmpty(s.Provider, hostedByEnv(), "anthropic")); v != "" && ok && key == "anthropic" {
 			s.Model = v
 		}
 	}
 	if a.API != "" {
 		s.Providers["anthropic"] = a
 	}
+	s.applyCloudEnv(headers, modelName)
 	// A gateway's /models fills the model list (Claude Code's
 	// CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY).
 	if envvar.Truthy("ONLYBASH_ENABLE_GATEWAY_MODEL_DISCOVERY") {

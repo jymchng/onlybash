@@ -14,6 +14,7 @@ type themePicker struct {
 	rows  []string // name and label
 	sel   int
 	was   string
+	edit  *themeEditor // open on a theme of your own
 }
 
 func (p *themePicker) add(name, label string) {
@@ -54,7 +55,15 @@ func (m *model) showTheme(name string) bool {
 
 func (m *model) handleThemeKey(msg tea.KeyMsg) tea.Cmd {
 	p := m.themes
+	if p.edit != nil {
+		return m.handleThemeEditKey(msg)
+	}
 	switch msg.String() {
+	case "ctrl+e":
+		if slug, ok := strings.CutPrefix(p.names[p.sel], "custom:"); ok {
+			m.editTheme(slug)
+		}
+		return nil
 	case "up":
 		p.sel = max(0, p.sel-1)
 	case "down":
@@ -66,6 +75,11 @@ func (m *model) handleThemeKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		return m.configSet("syntaxHighlightingDisabled=" + off)
 	case "enter":
+		if p.names[p.sel] == newTheme {
+			m.showTheme(p.was) // the new one starts from it
+			p.edit = &themeEditor{naming: true}
+			return nil
+		}
 		m.themes = nil
 		return m.themeCommand(p.names[p.sel])
 	case "esc", "ctrl+c":
@@ -78,6 +92,9 @@ func (m *model) handleThemeKey(msg tea.KeyMsg) tea.Cmd {
 }
 
 func (m *model) renderThemePicker(width int) string {
+	if m.themes.edit != nil {
+		return m.renderThemeEditor(width)
+	}
 	p, text := m.themes, "\n  Syntax highlighting on · ctrl+t to switch it"
 	if codeOff.Load() {
 		text = "\n  Syntax highlighting off · ctrl+t to switch it"
@@ -96,6 +113,12 @@ func (m *model) renderThemePicker(width int) string {
 		room--
 	}
 	line(text)
-	line("↑/↓ to look · enter to keep · esc to cancel")
+	keys := "↑/↓ to look · enter to keep · esc to cancel"
+	if strings.HasPrefix(p.names[p.sel], "custom:") {
+		keys = "↑/↓ to look · enter to keep · ctrl+e to edit · esc to cancel"
+	} else if p.names[p.sel] == newTheme {
+		keys = "enter to name it · esc to cancel"
+	}
+	line(keys)
 	return b.String()
 }

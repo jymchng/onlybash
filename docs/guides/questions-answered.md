@@ -113,9 +113,10 @@ exit.
 
 * **A turn running when the daemon stopped** comes back failed, with the
   reason. Resume the conversation to carry on.
-* **A damaged state file** stays as it is and the daemon does not start. To go
-  on without it, run `onlybash daemon new-state`: the file is kept under
-  another name and the list of conversations starts empty.
+* **A damaged state file** is rebuilt at the next start, from what can be read
+  of it, from its last good copy and from the conversations' own folders.
+  OnlyBash says once what came back and what did not. The damaged file is kept.
+  Schedules come back paused, and no conversation comes back in the bypass mode.
 * **A damaged conversation** is mended when you open it, and a line in it says so.
   Prompts and answers come back; commands and their results may be missing.
 * **A full disk**: what cannot be saved goes on in memory, and `onlybash stop` and

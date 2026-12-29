@@ -150,3 +150,11 @@ test('a late answer hides no question', async () => {
   assert.deepEqual([...store.asks.keys()], ['new']);
   assert.equal(store.asksOf('s').length, 1);
 });
+
+test('a turn whose commands run open says so', async () => {
+  globalThis.CSS ||= { supports: () => false };
+  const { Talk } = await import('../dist/talk.js');
+  const said = [], to = { known: 5, news: (text, state) => said.push([text, state]) };
+  for (const at of [1, 9]) Talk.prototype.event.call(to, { type: 'settings.switches_off', at: new Date(at).toISOString(), data: { message: 'Commands run without the sandbox' } });
+  assert.deepEqual(said, [['Commands run without the sandbox', 'warn']]);
+});

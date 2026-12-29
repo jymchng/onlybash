@@ -33,7 +33,7 @@ onlybash -p "Say hello" --output-format json | jq -r 'if .is_error then "failed:
 | --- | --- | --- |
 | `-p` text | [Command-line options](reference.md) | the answer alone on stdout; everything else is on stderr |
 | `--output-format json` | [What a script reads](reference.md#what-a-script-reads-from--p) | the same names; `total_cost_usd` is `null` when a price is not known; a failed result has `result` as well as `errors`; an API error has the subtype `error_during_execution` where Claude Code has `success` with `is_error`. **`is_error` is right in both** |
-| `--output-format stream-json` | the same place | `system/init` has `onlybash_version`; what subagents do comes only with `--forward-subagent-text`; tools have OnlyBash's names (`bash`, not `Bash`) |
+| `--output-format stream-json` | the same place | `system/init` has `onlybash_version`; what subagents say comes only with `--forward-subagent-text`, their calls always; tools have OnlyBash's names (`bash`, not `Bash`) |
 | `--input-format stream-json` | [What a script sends](reference.md#what-a-script-sends-to--p) | text and pictures; `shouldQuery` and `priority` of a message have no effect |
 | Questions and interrupts | [Questions to the program](reference.md#questions-to-the-program-and-interrupts) | the names of the Agent SDK; the lines themselves are OnlyBash's own. Only with `--permission-prompts host`; a call runs as it is or not at all, and no answer is kept for later |
 | `--permission-prompt-tool` | [Options](reference.md) | `updatedInput` has no effect; the input has `command`, `file_path`, `url` or `detail` only |

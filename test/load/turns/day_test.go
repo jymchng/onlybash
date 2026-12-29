@@ -1,0 +1,68 @@
+//go:build load && linux
+
+package turns
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+)
+
+var (
+	flagDay   = flag.Int("load.day", 0, "turns of TestDay, in ten parts")
+	flagDayAt = flag.Int("load.day.at", 16, "conversations that take turns at once in TestDay")
+)
+
+// TestDay runs a day's turns one after the other, without a pause, and shows
+// after each tenth what one turn costs and what the daemon holds: neither may
+// grow with the turns before it.
+func TestDay(t *testing.T) {
+	if *flagDay == 0 {
+		t.Skip("-load.day says how many turns")
+	}
+	m := newStandin(t, false, 3, time.Millisecond)
+	d := startDaemon(t, m)
+	var agent struct {
+		ID string `json:"id"`
+	}
+	if err := d.call("POST", d.API+"/v1/agents", map[string]any{"name": "day", "model": "standin-1"}, &agent); err != nil {
+		t.Fatal(err)
+	}
+	fmt.Println("| turns | seconds | CPU per turn | written per turn | live memory | RSS | goroutines | files | state file |")
+	fmt.Println("|" + "---|---|---|---|---|---|---|---|---|")
+	step := *flagDay / 10
+	last := d.stats(true)
+	for part := range 10 {
+		began := time.Now()
+		var wg sync.WaitGroup
+		for i := range *flagDayAt {
+			wg.Go(func() {
+				// A conversation of ten turns, then a new one.
+				var s *session
+				for n := range step / *flagDayAt {
+					if n%10 == 0 {
+						s = &session{d: d, m: m, agent: agent.ID, name: fmt.Sprintf("text-%d-%d-%d", part, i, n)}
+					}
+					if _, err := s.turn(); err != nil {
+						t.Error(err)
+						return
+					}
+				}
+			})
+		}
+		wg.Wait()
+		took := time.Since(began)
+		now, n := d.stats(true), float64(step / *flagDayAt * *flagDayAt)
+		size := int64(0)
+		if fi, err := os.Stat(filepath.Join(d.home, ".onlybash", "daemon", "state.json")); err == nil {
+			size = fi.Size()
+		}
+		fmt.Printf("| %d | %.0f | %.2f ms | %.0f kB | %.1f MB | %.0f MB | %d | %d | %.1f MB |\n", (part+1)*step, took.Seconds(), (now.CPU-last.CPU)*1000/n,
+			float64(now.Written-last.Written)/n/1024, float64(now.HeapLive)/(1<<20), float64(d.memory())/(1<<20), now.Goroutines, d.files(), float64(size)/(1<<20))
+		last = now
+	}
+}
