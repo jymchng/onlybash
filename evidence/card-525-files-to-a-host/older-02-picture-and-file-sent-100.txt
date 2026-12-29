@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/x/there/proj
+
+❯ hello from here
+
+● Hello from the stand-in. You said: hello from here
+
+❯ What is in the picture?
+
+Thought for 0s
+
+● Hello from the stand-in. You said: What is in the picture?
+
+✻ Brewed for 0s · done 13:44 · 120 tokens
+
+❯ '/tmp/x/proj/plan (new).txt' what does it say?
+
+⚠ /tmp/x/proj/plan (new).txt was not sent: it is on this computer, and the
+  agent looks for this path on gpu. Copy it there first.
+
+Thought for 0s
+
+● Hello from the stand-in. You said: orkspace/wt/tmp-525/w/proj/plan (new).txt' what does it say?
+
+✻ Pondered for 0s · done 13:44 · 120 tokens
+
+───────────────────────────────────────────────────────────────────────────────────────── gpu:demo ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

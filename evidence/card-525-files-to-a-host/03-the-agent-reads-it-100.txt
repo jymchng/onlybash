@@ -1,0 +1,40 @@
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/x/there/proj
+
+❯ hello from here
+
+● Hello from the stand-in. You said: hello from here
+
+❯ [Image #1]What is in the picture?
+
+Thought for 0s
+
+● Hello from the stand-in. You said: [Image #1]What is in the picture?
+
+✻ Brewed for 0s · done 13:43 · 120 tokens
+
+❯ '/tmp/x/proj/plan (new).txt' what does it say?
+
+Thought for 0s
+
+● Hello from the stand-in. You said: 8d5c72958685473576b2976225/plan (new).txt' what does it say?
+
+✻ Pondered for 0s · done 13:43 · 120 tokens
+
+❯ run: cat /tmp/x/there/.onlybash/received/*/plan*
+
+● Bash(cat /tmp/x/there/.onlybash/received/*/plan*)
+  ⎿  The plan is to ship on Friday.
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":3,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"The plan
+  is to ship on Friday.\n","timed_out":false}
+
+✻ Noodled for 0s · done 13:43 · 240 tokens
+───────────────────────────────────────────────────────────────────────────────────────── gpu:demo ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
