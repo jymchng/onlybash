@@ -920,7 +920,7 @@ onlybash auth logout openrouter
 ```
 
 `auth status` ends with exit code 0 when the provider in use has what it needs, else with 1, and
-nothing is asked of the provider. Its JSON has `loggedIn`, `authMethod` (`none`, `oauth`, `api_key` or
+nothing is asked of the provider. Its JSON has `loggedIn`, `authMethod` (`none`, also for a provider that needs no key, `oauth`, `api_key` or
 `api_key_helper`), `provider`, `problem` (what is missing), `configDirectory` and the list `providers`; with
 `--text` it is the table.
 
