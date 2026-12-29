@@ -48,7 +48,7 @@ func (m *model) checkInbox() tea.Cmd {
 			// A turn a message started is shown while it runs, and also when
 			// it ended between two polls (a quick answer): its stream
 			// replays. Older ones (before this terminal opened) are history.
-			if !known[t.ID] && (t.Metadata["message_from"] != "" || t.Metadata[core.MetaBrowser] != "" || t.Metadata[core.MetaWake] != "" || t.Metadata[core.MetaLate] != "" || t.Metadata[core.MetaWorkflowRunID] != "") && (!t.State.Terminal() || t.CreatedAt.After(since)) {
+			if !known[t.ID] && (t.Metadata["message_from"] != "" || t.Metadata[core.MetaFromProgram] != "" || t.Metadata[core.MetaBrowser] != "" || t.Metadata[core.MetaWake] != "" || t.Metadata[core.MetaLate] != "" || t.Metadata[core.MetaWorkflowRunID] != "") && (!t.State.Terminal() || t.CreatedAt.After(since)) {
 				return inboxMsg{task: t}
 			}
 		}

@@ -20,19 +20,19 @@ import (
 const judgeModel = "claude-sonnet-5"
 
 // typedByPerson reports whether a person wrote the task's input: not the
-// daemon, another agent, a schedule or a workflow.
+// daemon, another agent, a program that one started, a schedule or a workflow.
 //
 //go:noinline
 func typedByPerson(t *core.Task) bool {
 	md := t.Metadata
-	return t.ParentTaskID == "" && !daemonTurn(t) && md["message_from"] == "" && md[core.MetaWorkflowRunID] == "" &&
+	return t.ParentTaskID == "" && !daemonTurn(t) && md["message_from"] == "" && md[core.MetaFromProgram] == "" && md[core.MetaWorkflowRunID] == "" &&
 		md[SpawnedBySessionKey] == "" && md["spawned_by_host"] == "" && md["delegated"] != "true"
 }
 
 // typedSubtask reports whether the task is a /subtask with the person's words:
 // they typed it, though it runs as a subagent.
 func typedSubtask(t *core.Task) bool {
-	return t.ParentTaskID != "" && t.Metadata[forkKey] != "" && !daemonTurn(t) && t.Metadata["message_from"] == ""
+	return t.ParentTaskID != "" && t.Metadata[forkKey] != "" && !daemonTurn(t) && t.Metadata["message_from"] == "" && t.Metadata[core.MetaFromProgram] == ""
 }
 
 // shipAsks tells the judge what the person asked for with /ship or /steward.

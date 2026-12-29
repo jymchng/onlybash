@@ -34,6 +34,8 @@ type delegator struct {
 	parent *core.Task // a copy: a subagent can outlive the parent's run
 	depth  int
 	fork   bool // the child has a copy of the conversation (/subtask)
+	// program: no person sent the /subtask, but a program that an agent started.
+	program bool
 }
 
 func (e *Executor) delegatorFor(task *core.Task, depth int) *delegator {
@@ -122,6 +124,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	meta := map[string]string{}
 	if d.fork {
 		meta = forkMetadata(d.parent)
+		if d.program {
+			meta[core.MetaFromProgram] = "true"
+		}
 	}
 	meta["delegated"] = "true"
 	if dir := d.parent.Metadata[ProjectDirKey]; dir != "" {

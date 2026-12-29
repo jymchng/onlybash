@@ -43,7 +43,7 @@ func (s *Server) postSubtask(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, &apiError{Status: http.StatusServiceUnavailable, Code: "unavailable", Message: "subtasks are not available on this server"})
 		return
 	}
-	sub, err := s.Subtask(r.Context(), id, in.Task, in.Description)
+	sub, err := s.Subtask(r.Context(), id, in.Task, in.Description, s.fromProgram(r))
 	if errors.Is(err, ErrNoConversation) {
 		err = errConflict(err.Error())
 	}
