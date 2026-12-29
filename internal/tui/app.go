@@ -352,7 +352,6 @@ type model struct {
 	reminders       *reminderState // as last read, never changed
 	// histSearch is the open ctrl+r search (PRD-051).
 	histSearch *historySearch
-	typed      *typedHistory // typed_history.go
 	// vim is vim mode, nil while it is off (vim_prompt.go).
 	vim *vimPrompt
 	// mentionCache holds the last @ filter's file rows (PRD-050).
@@ -545,6 +544,7 @@ func (m *model) setUp(o *Options) {
 			m.startTurn()
 		}
 	}
+	m.noted = &noticeLog{}
 	if o.AgentHub {
 		m.overlay = &overlayState{hubPreferences: m.hubPreferences}
 	}
@@ -776,6 +776,7 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	if list := m.syncShellPaths(); list != nil {
 		cmd = tea.Batch(cmd, list)
 	}
+	m.keepNotice(was)
 	m.noteAway()
 	m.typedDue()
 	m.keepSelection()

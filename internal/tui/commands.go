@@ -66,6 +66,11 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		return tea.Batch(m.fetchControlSocket(), m.loadSpending(0, false))
 	case "/stop":
 		return m.stopCommand()
+	case "/restart":
+		return m.restartCommand()
+	case "/notifications":
+		m.notificationsCommand()
+		return nil
 	case "/cd":
 		return m.cdCommand(args)
 	case "/sandbox":

@@ -71,6 +71,8 @@ var slashCommands = []slashCommand{
 	{Name: "/doctor", Description: "Check the Installation and Settings", Hint: "[fix|prompt-audit [path]]"},
 	{Name: "/import", Description: "Bring Over Your Setup From Codex, Gemini CLI or Cursor", Hint: importing.Usage},
 	{Name: "/schedule", Description: "List Scheduled Prompts, or Add One (/schedule add …)"},
+	{Name: "/restart", Description: "Start OnlyBash Again on This Conversation, With an Installed Update (also /update)", Aliases: []string{"/update"}},
+	{Name: "/notifications", Description: "List What Waits for You and What This Window Said in Passing"},
 	{Name: "/restart-daemon", Description: "Restart the Background Daemon on This Build"},
 	{Name: "/color", Description: "Set the Prompt Bar Colour for This Session", Hint: "[red|blue|green|yellow|purple|orange|pink|cyan|default]"},
 	{Name: "/changelog", Description: "See What Changed in Each Release (also /release-notes)", Aliases: []string{"/release-notes"}},

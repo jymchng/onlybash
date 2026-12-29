@@ -44,7 +44,7 @@ var immediateCommands = map[string]bool{
 	"/output-style": true,
 	"/diff":         true, "/copy": true, "/btw": true,
 	"/autocompact": true, "/rename": true, "/export": true,
-	"/quit": true, "/exit": true,
+	"/quit": true, "/exit": true, "/notifications": true,
 	// /search only moves the viewport's search, never the conversation.
 	"/search": true,
 	"/stats":  true, "/list-agents": true, "/stop": true,
