@@ -27,7 +27,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash session export [--all] [--force] ID\|NAME [FILE]` | Save a stored conversation: Markdown in a `.md` file, else plain text; on stdout without a file. Long tool inputs and results are shortened unless `--all`; a file that is there is kept unless `--force` | [tui.md](tui.md#exporting-a-conversation) |
 | `onlybash login [--no-browser]`, `logout` | Sign in to your OnlyBash account with Google or GitHub, and out | [account.md](account.md) |
 | `onlybash setup-token [--no-browser]` | Print a login token for scripts and CI, for `ONLYBASH_LOGIN_TOKEN` | [account.md](account.md) |
-| `onlybash auth`, `auth login PROVIDER`, `auth logout PROVIDER` | Credentials of model providers; `login codex` signs in with OAuth | [configuration.md](configuration.md) |
+| `onlybash auth`, `auth status [--text]`, `auth login PROVIDER`, `auth logout PROVIDER` | Credentials of model providers; `login codex` signs in with OAuth | [configuration.md](configuration.md) |
 | `onlybash config`, `config init\|providers\|add-provider\|get\|set\|unset\|check\|env\|path` | Settings, the starter file, providers and environment variables; `check` validates every file | [configuration.md](configuration.md#editing-from-the-command-line) |
 | `onlybash sandbox [--mode M] -- CMD…` | Run one command as an agent's command runs in the command sandbox; returns its exit code | [configuration.md](configuration.md#command-sandbox) |
 | `onlybash mcp list\|get\|status\|add\|add-json\|add-from-claude-desktop\|serve\|remove\|approve\|deny\|login\|logout` | MCP servers, as `claude mcp` | [skills-and-mcp.md](skills-and-mcp.md) |

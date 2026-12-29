@@ -190,7 +190,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | --- | --- | --- |
 | `agents`, `agents --json` | same | run |
 | `attach`, `logs`, `rm` | same | `logs` without a name shows the daemon's log (run) |
-| `auth login`, `logout`, `status` | partly | for any provider; `status` prints a table, not JSON (run) |
+| `auth login`, `logout`, `status` | partly | for any provider; `status` has the fields `loggedIn`, `authMethod` and `configDirectory` and the exit code as there, without those of a claude.ai account (`cmd/onlybash/auth_status_test.go`) |
 | `auto-mode` | missing | the settings are in `onlybash config` |
 | `daemon` | partly | `status`, `stop` and `logs` (`cmd/onlybash/cli_complete_test.go`); no `run` in the foreground, nor `stop --keep-workers`: a stopped daemon ends its sessions' turns, and `onlybash respawn` goes on with one; also `onlybash restart` |
 | `doctor` | partly | see `/doctor` |
