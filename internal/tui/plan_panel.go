@@ -377,7 +377,7 @@ func (m *model) drawPlan(p *sidePage) {
 	if !m.planBeside() {
 		close = ""
 	}
-	p.spread(st.bold.Render("Plan")+st.dim.Render(v.state()), close, sideClose, 0)
+	p.spread(st.bold.Render(i18n.T("Plan"))+st.dim.Render(v.state()), close, sideClose, 0)
 	for l := range strings.SplitSeq(ansi.Wordwrap(m.planKeys(v), p.width, ""), "\n") {
 		p.say(st.dim.Render(l))
 	}

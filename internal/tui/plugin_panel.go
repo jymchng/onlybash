@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/plugins"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/startedby"
 )
 
 type pluginSheet struct {
@@ -327,6 +328,10 @@ func (m *model) pluginApprove(s *pluginSheet, scope string) tea.Cmd {
 		s.goTab(tabInstalled)
 		s.busy = i18n.T("Installing…")
 		return m.pluginAction(s, func(ctx context.Context) (string, error) {
+			if startedby.Agent() {
+				g.Discard()
+				return "", startedby.Refusal()
+			}
 			if scope == "" {
 				one := g.Plugins[0]
 				if err := config.UpdatePlugin(ctx, one); err != nil {

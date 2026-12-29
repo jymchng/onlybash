@@ -8,9 +8,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/startedby"
 )
 
 // The daemon knows a program below it also when the program took the mark out
@@ -67,6 +70,9 @@ func TestDaemonKnowsWhatItStarted(t *testing.T) {
 		return
 	case "left":
 		time.Sleep(500 * time.Millisecond) // its parent ends
+		if runtime.GOOS == "linux" && !startedby.Limited() {
+			t.Fatal("it does not see by itself what started it")
+		}
 		ask(url + "/left")
 		return
 	}

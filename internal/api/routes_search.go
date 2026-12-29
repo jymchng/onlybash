@@ -29,6 +29,7 @@ func (s *Server) searchSessions(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Query      string   `json:"query"`
 		SessionIDs []string `json:"session_ids"`
+		Seen       bool     `json:"seen"` // as runtime.TranscriptSearch has it
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
 		respondError(w, r, err)
@@ -62,6 +63,7 @@ func (s *Server) searchSessions(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	search := runtime.NewTranscriptSearch(in.Query)
+	search.Seen = in.Seen
 	pr, _ := pullrequest.Parse(in.Query)
 	told := time.Now()
 	for i, id := range in.SessionIDs {

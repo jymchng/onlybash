@@ -124,6 +124,9 @@ func TestOutputCapFromError(t *testing.T) {
 			t.Errorf("%q: got %d %v, want %d", msg, n, ok, want)
 		}
 	}
+	if n, ok := OutputCapFromError(errors.New("x refused the request (HTTP 400). x says: max_tokens is too large"), 128000); ok {
+		t.Errorf("the status is no limit: %d", n)
+	}
 	if _, ok := OutputCapFromError(errors.New("rate limited: retry in 30s"), 128000); ok {
 		t.Error("unrelated error parsed as a cap")
 	}
