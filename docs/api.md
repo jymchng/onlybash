@@ -162,7 +162,7 @@ Without `reachable` and `detected`, nobody has looked yet or detection is off. W
 found is kept for 3 minutes. `?detect=now` looks again, `?detect=off` does not
 look and leaves the two out; any other value is an HTTP 400 (`detect_invalid`).
 `no_vision` lists the provider's models known to take no images: its list says
-so, or one refused an image since the daemon started; most lists say nothing.
+so, or one said it when it refused an image in the last hour; most lists say nothing.
 `no_tools` lists the models that take no tools, as OpenRouter's and Mistral's
 lists say.
 The settings' `availableModels` filters every list (exact ids, or prefixes
@@ -908,7 +908,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `run.waiting`, `run.waited`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `permission.unsaved`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `run.waiting`, `run.waited`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `model.learned`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `permission.unsaved`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn), `sandbox.path_closed` (`path`),
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -1064,6 +1064,12 @@ the conversation's.
 `model.effort_off` (`turn`, `provider`, `model`, `effort`) says the provider
 refused the request because of its effort level and was asked again without
 one; once per provider and model while the daemon runs.
+
+`model.learned` (`turn`, `kind`, `provider`, `model`) says what a refusal of the
+provider said about the model, once a day for each thing: `output_limit` (`limit`
+tokens in one reply), `no_images`, `no_temperature`, `other_api` (`api` names it),
+each with `until`, the time after which it is tried again; and `credit_limit`
+(`limit` tokens are paid for), for this request only.
 
 `model.reasoning_off` (`turn`, `missing`) says the provider needs its earlier
 reasoning back and `missing` assistant messages have none (they were written
