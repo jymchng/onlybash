@@ -59,7 +59,8 @@ func TestBoundDaemon(t *testing.T) {
 	if dir == "" {
 		t.Skip("run by another test")
 	}
-	_, _ = NewLocal(Policy{Workspace: dir}).Exec(context.Background(), ExecRequest{Command: boundLines, Bound: true, Timeout: time.Minute, Output: io.Discard})
+	last := os.Getenv(boundIn+"_LAST") != ""
+	_, _ = NewLocal(Policy{Workspace: dir}).Exec(context.Background(), ExecRequest{Command: boundLines, Bound: !last, NotAfterUs: last, Timeout: time.Minute, Output: io.Discard})
 }
 
 func await(t *testing.T, what string, there func() bool) {
@@ -95,9 +96,16 @@ func runs(pid int) bool {
 }
 
 func TestBoundCommandEndsWithItsDaemon(t *testing.T) {
+	t.Run("bound", func(t *testing.T) { endsWithItsDaemon(t) })
+	t.Run("last", func(t *testing.T) { endsWithItsDaemon(t, boundIn+"_LAST=1") })
+}
+
+// Every command of the model: before, one went on after a daemon that was
+// killed, and nobody could see or stop it.
+func endsWithItsDaemon(t *testing.T, env ...string) {
 	dir := t.TempDir()
 	daemon := exec.Command(os.Args[0], "-test.run=^TestBoundDaemon$")
-	daemon.Env = append(os.Environ(), boundIn+"="+dir)
+	daemon.Env = append(append(os.Environ(), boundIn+"="+dir), env...)
 	if err := daemon.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -137,4 +145,21 @@ func TestBoundCommandEnds(t *testing.T) {
 	<-done
 	gone(t, "the command", main)
 	gone(t, "its child", child)
+}
+
+// Otherwise nothing changes for a command: what it leaves behind goes on, its
+// wait ends, and it reads nothing.
+func TestNotAfterUsChangesNothingElse(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	res, err := NewLocal(Policy{Workspace: dir}).Exec(context.Background(), ExecRequest{Command: "jobs; sleep 0.1 & wait; cat; sleep 300 >/dev/null 2>&1 & echo $! > child; echo out; exit 3", NotAfterUs: true, Timeout: 30 * time.Second})
+	if err != nil || res.ExitCode != 3 || res.TimedOut || res.Stdout != "out\n" || res.Stderr != "" {
+		t.Fatalf("%+v %v", res, err)
+	}
+	child := pidIn(t, filepath.Join(dir, "child"))
+	defer func() { _ = syscall.Kill(child, syscall.SIGKILL) }()
+	time.Sleep(300 * time.Millisecond)
+	if !runs(child) {
+		t.Error("what it left behind was killed")
+	}
 }

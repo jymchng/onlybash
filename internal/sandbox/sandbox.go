@@ -51,6 +51,10 @@ type ExecRequest struct {
 	// Bound ends the command with this process too, also when that is killed.
 	// It takes no Stdin and needs a POSIX shell. Local only.
 	Bound bool
+	// NotAfterUs ends the command when this process is killed, as Bound does.
+	// What the command leaves behind at its own end goes on. It has no effect
+	// where Bound cannot work, on Windows, and beside Bound or Stdin.
+	NotAfterUs bool
 }
 
 // ExecResult is the outcome of a command.

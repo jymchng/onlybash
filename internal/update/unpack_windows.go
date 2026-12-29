@@ -3,7 +3,6 @@ package update
 import (
 	"archive/zip"
 	"bytes"
-	"io"
 	"path/filepath"
 )
 
@@ -22,7 +21,7 @@ func unpack(archive []byte) ([]byte, error) {
 				return nil, err
 			}
 			defer func() { _ = rc.Close() }()
-			return io.ReadAll(rc)
+			return readProgram(rc)
 		}
 	}
 	return nil, errNoBinary

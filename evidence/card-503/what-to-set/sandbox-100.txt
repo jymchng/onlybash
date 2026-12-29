@@ -1,0 +1,34 @@
+  /proc/self/exe: operation not permitted). To allow it in this container, start the container with
+  a seccomp profile that lets it make user namespaces and mount in them. To have them refused
+  instead, set sandbox.failIfUnavailable
+
+● Bash(echo hello)
+  ⎿  hello
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":76,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"hello\n",
+  "timed_out":false}
+
+✻ Brewed for 0s · 0 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Sandbox
+
+  Commands in the sandbox can write in the project folder only, and have no network unless
+    sandboxNetwork is on.
+
+  There is no sandbox on this computer: this system does not allow unprivileged user namespaces
+    (fork/exec /proc/self/exe: operation not permitted). To allow it in this container, start the
+    container with a seccomp profile that lets it make user namespaces and mount in them
+
+    1. Sandbox commands, with auto-allow
+  ❯ 2. Sandbox commands, with regular permissions ✓
+    3. No sandbox
+
+  Always on here, asked for by /home/demo/.onlybash/settings.json. What you choose can only add to
+    it.
+
+  Kept for this project, in your OnlyBash folder
+
+  ↑/↓ to select · enter to choose · esc to cancel
+

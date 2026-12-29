@@ -20,7 +20,8 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   Linux kernel (namespaces, Landlock, seccomp; PRD-060): writes only to the
   workspace, added folders and `/tmp`, connections only to hosts you allow, and no access
   to OnlyBash's keys or to `~/.ssh`, `~/.aws` and other usual places of logins. If the sandbox cannot be enforced the run fails and no
-  command starts, except on a computer that has no sandbox (macOS, Windows, some Linux systems) with
+  command starts, except on a computer that has no sandbox (macOS, Windows, [some Linux
+  systems](docs/configuration.md#where-the-sandbox-works)) with
   `failIfUnavailable: false`, which `"enabled": true` implies: there commands run open, and the
   conversation says so.
   `failIfUnavailable: true` refuses them there too. It is off by default. See "Command sandbox" in

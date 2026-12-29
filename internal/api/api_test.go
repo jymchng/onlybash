@@ -401,8 +401,8 @@ func TestSSEStream(t *testing.T) {
 	if ct := rec.Header().Get("Content-Type"); ct != "text/event-stream" {
 		t.Fatalf("content type %q", ct)
 	}
-	if n := bytes.Count(rec.Body.Bytes(), []byte("data: ")); n != 2 {
-		t.Fatalf("want 2 frames got %d: %q", n, rec.Body.String())
+	if n := bytes.Count(rec.Body.Bytes(), []byte("data: ")); n != 3 { // the two, and how the task ended
+		t.Fatalf("want 3 frames got %d: %q", n, rec.Body.String())
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"errors"
 	"sort"
 	"sync"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -51,6 +52,10 @@ type PhaseOutcome struct {
 	// Person: the task was the person's own prompt that ran with the
 	// phase's tools (between phases or while paused), not a phase task.
 	Person bool
+	// Failure is why the provider gave no answer (model.Failure), RetryAt when
+	// it said that its limit ends.
+	Failure string
+	RetryAt time.Time
 }
 
 // Cancelled reports whether the task was cancelled.
@@ -64,6 +69,11 @@ type Verdict struct {
 	Fail string
 	// Pause, when set, pauses the run with this reason.
 	Pause string
+	// Detail is what the provider said, for a pause that it caused. Wait: the
+	// run goes on by itself, at the time After if that is known.
+	Detail string
+	Wait   bool
+	After  time.Time
 	// Ask, when set, is a question for the person (the give-up question,
 	// PRD-023); their answer goes to Instance.Decide.
 	Ask *core.Question

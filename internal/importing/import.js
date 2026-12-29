@@ -1,4 +1,4 @@
-// What Codex, Gemini CLI and Cursor keep, as things of OnlyBash. importing.go
+// What Claude Code, Codex, Gemini CLI and Cursor keep, as things of OnlyBash. importing.go
 // gives this script the files it asks for and does all the writing.
 (function (host, place, sources) {
   'use strict'
@@ -271,9 +271,12 @@
     }
     it.project = project
     it.replaces = state === 'there'
-    it.title = shown(name + (it.replaces ? ' (another one is there)' : ''))
+    // Three files can have the same setting.
+    const whose = it.kind !== 'setting' || !project ? '' : it.to.endsWith('.local.json') ? ' (this project, only you)' : ' (this project)'
+    it.title = shown(name + whose + (it.replaces ? ' (another one is there)' : ''))
     it.done = shown('Imported ' + name + ' → ' + short(it.to)) + '\n' + (it.after || []).map(l => '  ' + shown(l) + '\n').join('')
-    it.kept = it.replaces ? shown(name) + ' is there already and stays. To replace it, pick it in the list of: onlybash import\n' : ''
+    const pick = ' and stays. To replace it, pick it in the list of: onlybash import\n'
+    it.kept = it.replaces ? shown(name) + ' is there already' + pick : it.unsure ? shown(name) + ' was left out: pick it by its number, or mark it in /import\n' : ''
     it.lines = [short(it.from) + ' → ' + short(it.to) + (it.append ? ' (at its end)' : ''), ...it.notes || []].map(shown).join('\n')
     items.push(it)
   }
@@ -376,10 +379,10 @@
     return out
   }
   // known is the state of a server: see state.
-  function known(name, c) {
+  function known(name, c, local) {
     const bad = host('check', name, JSON.stringify(c))
     if (bad) return '-' + bad
-    const path = project ? top + '/.mcp.json' : own + '/settings.json'
+    const path = local || (project ? top + '/.mcp.json' : own + '/settings.json')
     const s = host('read', path, project)
     if (s === undefined) return ''
     if (s[0] === '-') return s
@@ -395,7 +398,7 @@
   // servers offers those of a configuration. ref rewrites references to
   // variables as OnlyBash has them, ${NAME}; plain is the type of an address
   // without one.
-  function servers(from, all, off, plain, ref) {
+  function servers(from, all, off, plain, ref, claudes, local) {
     const text = v => typeof v === 'string' ? ref(v) : ''
     for (const name of Object.keys(all || {}).sort()) {
       const m = all[name] || {}
@@ -403,19 +406,189 @@
         headers: { ...pairs(m.headers, ref), ...pairs(m.http_headers, ref), ...pairs(m.env_http_headers, v => '${' + v + '}') } }
       if (typeof m.bearer_token_env_var === 'string') c.headers.Authorization = 'Bearer ${' + m.bearer_token_env_var + '}'
       if (c.url) c.type = m.httpUrl ? 'http' : m.type === 'sse' || m.type === 'http' ? m.type : plain
-      if (!project) c.disabled = true
+      if (!project || local) c.disabled = true
       const names = clean(name, c)
-      const notes = ['off until you look at it and turn it on: /mcp ' + (project ? 'approve ' : 'enable ') + name]
+      const notes = ['off until you look at it and turn it on: /mcp ' + (project && !local ? 'approve ' : 'enable ') + name]
       if (names.length) notes.push('values not copied; set them as environment variables: ' + names.join(', '))
-      const extra = Object.keys(m).filter(k => !KNOWS.includes(k)).sort()
+      const alike = claudes ? ['timeout', 'alwaysLoad'].filter(k => m[k] !== undefined) : []
+      for (const k of alike) c[k] = m[k]
+      const extra = Object.keys(m).filter(k => !KNOWS.includes(k) && !alike.includes(k)).sort()
       if (extra.length) notes.push(SKIP + extra.join(', '))
       if (off.includes(name) || m.enabled === false || m.disabled === true) notes.push('it was turned off there')
-      offer({ kind: 'MCP server', name, from: from + ', ' + name, to: project ? top + '/.mcp.json' : own + '/settings.json', server: c,
-        notes: [c.url || [c.command, ...c.args].join(' '), ...notes], after: notes }, known(name, c))
+      offer({ kind: 'MCP server', name, from: from + ', ' + name, to: local || (project ? top + '/.mcp.json' : own + '/settings.json'), server: c, local: !!local,
+        notes: [c.url || [c.command, ...c.args].join(' '), ...notes], after: notes }, known(name, c, local))
     }
   }
 
-  // --- The three
+  // --- Claude Code
+
+  // What of a settings file is not taken over, and why.
+  const NOT = {
+    __proto__: null,
+    $schema: '',
+    enabledPlugins: '', extraKnownMarketplaces: '', // see plugins
+    enableAllProjectMcpServers: 'a project\'s servers need your approval here: /mcp',
+    enabledMcpjsonServers: 'a project\'s servers need your approval here: /mcp',
+    autoMemoryDirectory: 'it names a folder of Claude Code\'s notes',
+    pluginConfigs: 'plugins are set up here anew: /plugin',
+  }
+  const COMMANDS = { __proto__: null, statusLine: 'runs in your shell all the time', fileSuggestion: 'runs in your shell when you type @', apiKeyHelper: 'runs in your shell and prints your key' }
+
+  const own_ = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x)
+  const at = (m, path) => path.reduce((m, k) => m && typeof m === 'object' ? m[k] : undefined, m)
+  // has reports whether all of more is in have already: see config.merged.
+  const has = (have, more) => Array.isArray(more) ? Array.isArray(have) && more.every(v => have.some(h => own_(h) === own_(v)))
+    : more && typeof more === 'object' ? !!have && Object.keys(more).every(k => has(have[k], more[k])) : have !== undefined
+
+  // settings offers what a settings file has: lists are added to, plain values
+  // are one item together, and each that would replace another is one by itself.
+  // local is set for a file that a repository brings along: the person's own
+  // for this project, where what no repository can set goes, if they want it.
+  function settings(from, to, all, local) {
+    const shared = json(to), mine = local && json(local), plain = [], unused = []
+    const goes = e => local && host('project', e.key[0], JSON.stringify(e.key.slice(1).reduceRight((v, k) => ({ [k]: v }), e.value))) || ''
+    // one is an item for some keys. merge: what is there stays.
+    const one = (name, edits, more) => {
+      const other = goes(edits[0]), have = other ? mine : shared
+      if (other === 'user') return left.push(short(from) + ', ' + name + ': counts in your own settings only, not for one project')
+      if (other) {
+        name += ' of the repository'
+        more = { ...more, unsure: true, notes: [...more.notes, 'not marked: a repository cannot set this, so it would go to your own file for this project'] }
+      }
+      const line = keyLine(edits.map(e => JSON.stringify(e.value)).join('\n'))
+      if (line) return left.push(short(from) + ', ' + name + ': has what looks like a key. Set it yourself: onlybash config set')
+      const changes = edits.filter(e => !(e.merge ? has(at(have, e.key), e.value) : own_(at(have, e.key)) === own_(e.value)))
+      const there = changes.some(e => !e.merge && at(have, e.key) !== undefined)
+      offer({ kind: 'setting', name, from, to: other ? local : to, settings: edits, ...more }, !changes.length ? 'same' : there ? 'there' : '')
+    }
+    const simple = (key, value, name, notes) => {
+      const edit = { key, value }
+      at(shared, key) === undefined && !notes && !goes(edit) ? plain.push([name, edit]) : one(name, [edit], { notes: notes || [JSON.stringify(value)] })
+    }
+    for (const k of Object.keys(all).sort()) {
+      let v = all[k]
+      if (v === null) continue
+      if (k in NOT) { if (NOT[k]) left.push(short(from) + ', ' + k + ': ' + NOT[k]); continue }
+      if (k === 'env') { env(v); continue }
+      if (k === 'permissions' && typeof v === 'object') { permissions(v); continue }
+      const works = host('setting', k, JSON.stringify(v)) || ''
+      if (works === '~') { unused.push(k); continue }
+      if (works[0] === '~') {
+        const [names, rest] = works.slice(1).split('\n')
+        unused.push(names)
+        v = JSON.parse(rest)
+      }
+      else if (works) { left.push(short(from) + ', ' + k + ': ' + works.slice(1)); continue }
+      if (k === 'hooks') {
+        const n = Object.values(v).reduce((n, groups) => n + (Array.isArray(groups) ? groups : []).reduce((n, g) => n + words((g || {}).hooks).length, 0), 0)
+        const note = 'none runs until you look at them and approve them: /hooks'
+        one('hooks', [{ key: ['hooks'], value: v, merge: true }], { notes: [n + ' on ' + Object.keys(v).join(', '), note, 'scripts stay where they are'], after: [note] })
+      } else if (k in COMMANDS) {
+        const c = typeof v === 'string' ? v : String((v || {}).command || '')
+        simple([k], v, k, [c, COMMANDS[k]])
+      } else if (k === 'model') {
+        const to = typeof v === 'string' ? v.replace(/\[1m\]$/, '') : v
+        one(k, [{ key: [k], value: to }], { unsure: true, notes: [String(to) + (to === v ? '' : ' (without [1m]: the size of the window comes from the provider)'), 'not marked: it needs a provider that has it'] })
+      } else simple([k], v, k)
+    }
+    if (plain.length) one(plain.map(([n]) => n).join(', '), plain.map(([, e]) => e), { notes: plain.map(([n, e]) => n + ' = ' + JSON.stringify(e.value).slice(0, 200)) })
+    if (unused.length) left.push(short(from) + ', without effect here: ' + unused.join(', '))
+
+    function permissions(p) {
+      const lists = ['allow', 'ask', 'deny', 'additionalDirectories']
+      for (const k of Object.keys(p).sort()) {
+        const v = p[k], name = 'permissions.' + k
+        if (lists.includes(k) && Array.isArray(v)) {
+          if (!v.length) continue
+          const hints = k === 'additionalDirectories' ? [] : v.map(r => host('rule', k, String(r))).filter(Boolean)
+          one(name, [{ key: ['permissions', k], value: v, merge: true }], { notes: [v.slice(0, 5).join(', ') + (v.length > 5 ? ' and ' + (v.length - 5) + ' more' : ''), ...hints.slice(0, 5)] })
+          continue
+        }
+        const works = host('setting', 'permissions', JSON.stringify({ [k]: v })) || ''
+        if (works[0] === '~') unused.push(name)
+        else if (works) left.push(short(from) + ', ' + name + ': ' + works.slice(1))
+        else if (k === 'defaultMode' && v === 'bypassPermissions') one(name, [{ key: ['permissions', k], value: v }], { unsure: true, notes: ['not marked: nothing asks you any more'] })
+        else simple(['permissions', k], v, name)
+      }
+    }
+
+    function env(m) {
+      const none = [], keys = []
+      for (const name of Object.keys(m || {}).sort()) {
+        const v = String(m[name]), to = host('env', name)
+        if (to === '-') none.push(name)
+        else if (v && !v.startsWith('$') && (NAMED.test(name) && !/^[A-Z_]*(?:MAX|DISABLE|ENABLE)[A-Z_]*$/.test(name) || PLAIN_KNOWN.test(v) || random(v))) keys.push(name)
+        else simple(['env', to], v, to === name ? 'env.' + name : 'env.' + to + ' (there ' + name + ')')
+      }
+      if (keys.length) left.push(short(from) + ', env: ' + keys.join(', ') + (keys[1] ? ' may be keys and were not copied. Set them in' : ' may be a key and was not copied. Set it in') + ' your shell, or with: onlybash config set env.NAME')
+      if (none.length) left.push(short(from) + ', env: ' + none.join(', ') + ' of Claude Code: no counterpart here')
+    }
+  }
+
+  function claude() {
+    const usual = place.home + '/.claude', home = place.claude || usual
+    const dir = project ? top + '/.claude' : home
+    const state = JSON.parse(host('claude', place.claude ? home + '/.claude.json' : place.home + '/.claude.json', place.project || '') || '{}')
+    if (state.bad) { if (!project) left.push('~/.claude.json: ' + state.bad) }
+    const file = json(dir + '/settings.json')
+    if (!project) {
+      settings(dir + '/settings.json', own + '/settings.json', { ...state.global, ...file })
+      servers('~/.claude.json', state.servers, [], 'http', s => s, true)
+      const keys = read(dir + '/keybindings.json')
+      if (keys) add({ kind: 'key bindings', name: 'keybindings.json', from: dir + '/keybindings.json', to: own + '/keybindings.json', text: keys,
+        notes: ['/keybindings says which of them do nothing here'] }, [['keybindings.json', keys]])
+      // These are read where they are, but only in the usual folder.
+      const there = ['CLAUDE.md', 'rules', 'skills', 'commands', 'agents', 'output-styles', 'themes', 'workflows', 'agent-memory']
+        .filter(n => n === 'CLAUDE.md' ? host('read', home + '/' + n, false) : list(home + '/' + n).some(([f]) => f[0] !== '.'))
+      if (there.length && home === usual) asIs.push(...there.map(n => '~/.claude/' + n))
+      else if (there.length) left.push(short(home) + ': ' + there.join(', ') + ' are read from ~/.claude only. Link or copy them there')
+      if (list(home).length) left.push('Claude Code\'s login: sign in here with onlybash auth login anthropic')
+    } else {
+      settings(dir + '/settings.json', top + '/.onlybash/settings.json', file, top + '/.onlybash/settings.local.json')
+      const path = dir + '/settings.local.json', mine = json(path)
+      if (Object.keys(mine).length) {
+        const why = host('own', path)
+        why ? leave(path, why) : settings(path, top + '/.onlybash/settings.local.json', mine)
+      }
+      servers('~/.claude.json, this project', state.local, [], 'http', s => s, true, top + '/.onlybash/settings.local.json')
+      for (const n of ['CLAUDE.md', 'CLAUDE.local.md', '.mcp.json']) readAsIs(top + '/' + n)
+      for (const n of ['CLAUDE.md', 'rules', 'skills', 'commands', 'agents', 'output-styles', 'workflows', 'agent-memory']) {
+        if (n === 'CLAUDE.md' ? host('read', dir + '/' + n, true) : list(dir + '/' + n).length) asIs.push('.claude/' + n)
+      }
+      notes(home)
+    }
+    plugins(dir + '/settings.json', file)
+  }
+
+  // notes offers what Claude Code learned about the project, as long as
+  // OnlyBash has learned nothing.
+  function notes(home) {
+    if (!place.notes || !place.repo) return
+    const name = place.repo.replace(/[^A-Za-z0-9]/g, '-'), dir = home + '/projects/' + name + '/memory'
+    const was = project
+    project = false // they are the person's
+    try {
+      const all = files(dir, '.md')
+      if (name.length > 200 || !all.length) return
+      if (list(place.notes).length) return leave(dir, 'OnlyBash has notes about this project already, in ' + short(place.notes))
+      add({ kind: 'notes', name: 'about this project', from: dir, to: place.notes, files: all.map(n => ({ name: n, from: dir + '/' + n, run: false })),
+        notes: [all.length + ' files that Claude Code wrote for itself; the agent reads them from now on (/memory)'] }, all.map(n => [n, (host('read', dir + '/' + n, false) || '+').slice(1)]))
+    } finally {
+      project = was
+    }
+  }
+
+  // plugins names those that were on: installing asks about each.
+  function plugins(from, all) {
+    const on = Object.keys(all.enabledPlugins || {}).filter(k => all.enabledPlugins[k]).sort()
+    if (!on.length) return
+    const markets = all.extraKnownMarketplaces || {}
+    const add = Object.keys(markets).sort().map(k => (markets[k] || {}).source || {}).map(s => s.repo || s.url || s.path).filter(s => typeof s === 'string' && !keyLine(s) && !/\/\/[^/]*@/.test(s))
+    left.push(short(from) + ', plugins: each is installed here anew, after you looked at it: ' +
+      [...add.map(s => '/plugin marketplace add ' + s), ...on.map(p => '/plugin install ' + p)].join(' · '))
+  }
+
+  // --- The others
 
   function codex() {
     const usual = top + '/.codex'
@@ -570,7 +743,7 @@
     own = project ? top + '/.onlybash' : place.own
     for (const s of sources) {
       try {
-        ({ codex, gemini, cursor })[s]()
+        ({ claude, codex, gemini, cursor })[s]()
       } catch (e) {
         left.push(s + ': its files are not as expected; some may be missing here')
       }

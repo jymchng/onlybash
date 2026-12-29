@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"maps"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -176,9 +175,7 @@ func OpenPostgres(ctx context.Context, dsn string) (*Postgres, error) {
 	if err != nil {
 		return nil, errs.Errorf("store: open postgres: %w", err)
 	}
-	db.SetMaxOpenConns(max(4, runtime.NumCPU()))
-	db.SetMaxIdleConns(4)
-	db.SetConnMaxLifetime(30 * time.Minute)
+	setPool(db)
 	if err := db.PingContext(ctx); err != nil {
 		db.Close()
 		return nil, errs.Errorf("store: ping postgres: %w", err)
