@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/store"
 )
 
 // ownDatabase is a database of the test's own, which a copy of it can replace.
@@ -156,5 +157,109 @@ func TestACopyThatIsBehindTakesOverPostgres(t *testing.T) {
 		if got := waitTask(t, s.w.srv, next); got.State != core.TaskCompleted {
 			t.Errorf("server %d, the next turn: %s %q", i, got.State, got.Error)
 		}
+	}
+}
+
+// Server A writes a conversation and server B then tightens it, stops its turn and
+// deletes another one, all in the seconds that the copy lacks. It ends as B left it,
+// whichever of them sees the copy first (card #530).
+func TestTheLastChangeCountsWhoeverRepeatsFirstPostgres(t *testing.T) {
+	for _, first := range []string{"A", "B"} {
+		t.Run(first+" first", func(t *testing.T) {
+			db := newOwnDatabase(t)
+			a, la := lineTo(t, db.url)
+			b, lb := lineTo(t, db.url)
+			ctx := context.Background()
+			ok := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			now := core.Now()
+			for _, id := range []string{"ses_1", "ses_2"} {
+				ok(a.CreateSession(ctx, &core.Session{ID: id, Title: "manual", CreatedAt: now, Version: 1}))
+			}
+			_, err := b.GetSession(ctx, "ses_1") // B knows the first database
+			ok(err)
+			la.cut(true)
+			lb.cut(true)
+			db.copyNow()
+			la.cut(false)
+			lb.cut(false)
+
+			change := func(st *store.Postgres, id, title string, version int64) {
+				t.Helper()
+				ok(st.UpdateSession(ctx, &core.Session{ID: id, Title: title, CreatedAt: now, Version: version + 1}, version))
+			}
+			event := func(st *store.Postgres, kind string) {
+				t.Helper()
+				ok(st.AppendEvent(ctx, &core.Event{TaskID: "tsk_1", SessionID: "ses_1", Type: kind, At: now}))
+			}
+			change(a, "ses_1", "bypass", 1)
+			ok(a.CreateSession(ctx, &core.Session{ID: "ses_gone", CreatedAt: now, Version: 1}))
+			ok(a.CreateTask(ctx, &core.Task{ID: "tsk_1", SessionID: "ses_1", State: core.TaskRunning, CreatedAt: now, Version: 1}))
+			event(a, "one")
+			event(a, "two")
+			change(b, "ses_1", "manual again", 2)
+			ok(b.CompareAndSwapTask(ctx, &core.Task{ID: "tsk_1", SessionID: "ses_1", State: core.TaskCancelled, CreatedAt: now, Version: 2}, core.TaskRunning, 1))
+			event(b, "task.cancelled")
+			_, err = b.PurgeSession(ctx, "ses_gone")
+			ok(err)
+
+			la.cut(true)
+			lb.cut(true)
+			db.failOver()
+			look := openPostgresAt(t, db.url)
+			sees := func(st *store.Postgres, l *line) {
+				t.Helper()
+				l.cut(false)
+				for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+					if _, err := st.GetSession(ctx, "ses_1"); err == nil {
+						return
+					} else if time.Now().After(end) {
+						t.Fatal(err)
+					}
+				}
+			}
+			if first == "A" {
+				sees(a, la)
+				time.Sleep(time.Second)
+				sees(b, lb)
+			} else {
+				sees(b, lb)
+				time.Sleep(time.Second)
+				sees(a, la)
+			}
+			var last string
+			for end := time.Now().Add(8 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+				s, err := look.GetSession(ctx, "ses_1")
+				ok(err)
+				task, err := look.GetTask(ctx, "tsk_1")
+				ok(err)
+				_, gone := look.GetSession(ctx, "ses_gone")
+				events, err := look.ListEvents(ctx, "tsk_1", 0, 0)
+				ok(err)
+				last = s.Title + ", " + string(task.State)
+				if gone == nil {
+					last += ", the deleted one is back"
+				}
+				for _, e := range events {
+					last += ", " + e.Type
+				}
+				if last == "manual again, CANCELLED, one, two, task.cancelled" {
+					break
+				}
+				if time.Now().After(end) {
+					t.Fatalf("it ended as: %s", last)
+				}
+			}
+			// And it stays so, and what is changed now counts.
+			change(a, "ses_1", "a new change", 3)
+			time.Sleep(4 * time.Second)
+			if s, err := look.GetSession(ctx, "ses_1"); err != nil || s.Title != "a new change" {
+				t.Errorf("later: %+v %v", s, err)
+			}
+		})
 	}
 }
