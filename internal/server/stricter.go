@@ -156,6 +156,12 @@ func (x *extensions) Opened(ctx context.Context, sessionID string, flags map[str
 	if !e.changeSession(ctx, sessionID, func(s *core.Session) { s.Opened = &core.SessionOpened{At: core.Now(), Metadata: next} }) {
 		return errs.Errorf("the flags of this conversation could not be saved")
 	}
+	// What a terminal that is gone left running can be what the flags leave
+	// out. The next prompt starts what may run.
+	if slices.ContainsFunc([]string{flagKey, "setting_sources", "bare", safeModeKey, runtime.RestrictedKey}, func(k string) bool { return next[k] != "" }) {
+		e.unwatch(sessionID)
+		e.endMonitors(sessionID, nil)
+	}
 	return nil
 }
 
