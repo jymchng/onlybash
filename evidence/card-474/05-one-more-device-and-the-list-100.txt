@@ -1,0 +1,30 @@
+$ onlybash web link; onlybash web devices
+Sign in with this address. It works once, for five minutes:
+
+  http://127.0.0.1:23275/#code=(ONE-TIME-CODE)
+
+y5wqevwa  Firefox on Android       signed in 2026-12-28 14:53, last used 2026-12-28 14:53
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

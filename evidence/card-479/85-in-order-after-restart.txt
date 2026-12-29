@@ -1,0 +1,32 @@
+  {"duration_ms":6002,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"slept\n
+  ","timed_out":false}
+
+❯ after both
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+❯ in the future
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+❯ in the past again
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+               This conversation is open in 2 other terminals too; they can't see each other's work
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+
