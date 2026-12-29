@@ -89,7 +89,7 @@ func newLab(t *testing.T, fn script) *lab {
 	}))
 	t.Cleanup(hs.Close)
 	now := core.Now()
-	if err := d.Store.CreateAgent(context.Background(), &core.Agent{ID: "agt_w", Name: "main", Model: "fake-1", Provider: "fake", Runtime: core.RuntimeFreehand,
+	if err := d.Store.CreateAgent(context.Background(), &core.Agent{ID: "agt_w", Name: "main", Labels: map[string]string{"auto": "true", "auto_kind": "cli"}, Model: "fake-1", Provider: "fake", Runtime: core.RuntimeFreehand,
 		Execution: core.DefaultExecutionConfig(), Version: 1, CreatedAt: now, UpdatedAt: now}); err != nil {
 		t.Fatal(err)
 	}

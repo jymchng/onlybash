@@ -120,7 +120,7 @@ Cards and names such as P19 are explained under
 | `/focus` | same | [The focus view](tui.md#the-focus-view), `internal/tui/focus_test.go`; the lines are counted from the file snapshots |
 | `/theme` | partly | [Themes](tui.md#themes): `auto`, files, a new one or a change with a live preview (`internal/tui/theme_editor_test.go`), a changed file counts at once; 15 of the tokens, the others colour what is not here or are ignored; the list shows the marked one, `Ctrl+T` switches the colours of code; two themes with high contrast are ours |
 | `/tui` | on purpose | it chooses between two renderers; OnlyBash always uses the whole screen, and plain lines with `axScreenReader` |
-| `/scroll-speed` | missing | the wheel moves by a fixed number of lines |
+| `/scroll-speed` | partly | the slider, tried with the wheel while it is open, or a number after the command ([tui.md](tui.md#scroll-speed), `internal/tui/scroll_speed_test.go`); the number is lines a notch, and turning the wheel fast does not speed it up |
 | `/update-config` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) (`internal/runtime/bundled_test.go`) |
 | `/usage`, `/cost` | same | with spending per day, project, model of each provider, and conversation; the line about the cache names no cause of a miss (`internal/tui/cache_count_test.go`). Claude Code's plan limits, shares per skill or MCP server, and recommendations are missing |
 | `/voice` | not for OnlyBash | it needs a claude.ai account: Anthropic's service turns speech into text |
@@ -144,7 +144,7 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--append-system-prompt-file`, `--system-prompt-file` | same | `cmd/onlybash/prompt_files_test.go` |
 | `--append-subagent-system-prompt`, `…-file` | same | `internal/server/run_flags_test.go` |
 | `--exclude-dynamic-system-prompt-sections` | same | the instruction files move too (`internal/runtime/moved_sections.go`) |
-| `--system-prompt-snapshot` | missing | |
+| `--system-prompt-snapshot` | missing | OnlyBash builds the system prompt anew for every turn, as Claude Code with `off` |
 | `--allowedTools`, `--disallowedTools` | same | a rule that can match nothing is named (`TestCLIDeadRules`) (run) |
 | `--allow-dangerously-skip-permissions`, `--dangerously-skip-permissions`, `--permission-mode` | same | an unknown mode is refused (run) |
 | `--autocompact` | partly | the managed settings go before it; `auto` is 400,000 tokens, or the model's window if that is smaller; less than 100,000 is accepted |
@@ -169,7 +169,8 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--mcp-config`, `--strict-mcp-config` | same | `internal/server/worktree_test.go` and run |
 | `--model` | partly | any provider's model; one that `availableModels` leaves out is replaced and that is said (run); the aliases, but not `[1m]` behind them ([Short names](configuration.md#short-names-opus-best-opusplan)) |
 | `--permission-prompt-tool` | same | `internal/runtime/permissions_test.go` |
-| `--permission-prompts` | same | `internal/server/run_flags_test.go` |
+| `--permission-prompts` | partly | `none` (`internal/server/run_flags_test.go`); `host`, given with stream-json input, asks the program that runs OnlyBash. Without the flag nobody is asked, as a program that does not know of the questions would leave them open; an answer cannot change the input or save a rule, and after 10 minutes without one the call is refused ([Questions to the program](reference.md#questions-to-the-program-and-interrupts), `cmd/onlybash/driven_host_test.go`) |
+| `interrupt` of the Agent SDK | partly | a `control_request` line, whose form is OnlyBash's own because the public documents do not show it; the other requests (model, permission mode) are answered with an error: `/model` works as a message (`cmd/onlybash/driven_host_test.go`) |
 | `--plugin-dir` | same | a folder, a `.zip` or a folder of plugins ([Plugins](plugins.md#from-a-folder), `internal/plugins/session_dir_test.go`); its hooks, monitors and programs do not run, as nobody approved them |
 | `--plugin-url` | missing | |
 | `--restricted` | missing | |
@@ -192,7 +193,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `agents`, `agents --json` | same | run |
 | `attach`, `logs`, `rm` | same | `logs` without a name shows the daemon's log (run) |
 | `auth login`, `logout`, `status` | partly | for any provider; `status` has the fields `loggedIn`, `authMethod` and `configDirectory` and the exit code as there, without those of a claude.ai account (`cmd/onlybash/auth_status_test.go`) |
-| `auto-mode` | missing | the settings are in `onlybash config` |
+| `auto-mode` | same | `defaults`, `config`, `critique` and `reset`; the built-in rules are in our own words, and a command of the agent cannot reset (`cmd/onlybash/cli_auto_mode_test.go`, [Auto mode](configuration.md#auto-mode)) |
 | `daemon` | partly | `status`, `stop` and `logs` (`cmd/onlybash/cli_complete_test.go`); no `run` in the foreground, nor `stop --keep-workers`: a stopped daemon ends its sessions' turns, and `onlybash respawn` goes on with one; also `onlybash restart` |
 | `doctor` | partly | see `/doctor` |
 | `gateway`, `remote-control`, `self-hosted-…`, `ultrareview` | not for OnlyBash | Anthropic's services. To read and answer from a phone without one: [`onlybash web`](web.md) |
@@ -202,7 +203,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `mcp add-from-claude-desktop` | same | numbers instead of a dialog; also on Windows, or with a file you name ([Importing](skills-and-mcp.md#importing-servers-from-claude-desktop), `cmd/onlybash/cli_mcp_import_test.go`) |
 | `mcp serve` | on purpose | one tool, `bash`, as the model has no other for files; no commands in the background ([OnlyBash as a server](skills-and-mcp.md#onlybash-as-an-mcp-server), `internal/server/mcp_skills_test.go`) |
 | `plugin …` | partly | also `validate` (run); see [Plugins](#plugins) |
-| `purge` | partly | `onlybash purge PATH`, with `--dry-run`, `--yes` and `--interactive`; no `--all` and no list to pick a project from; see [Deleting what is kept about a project](configuration.md#deleting-what-is-kept-about-a-project) |
+| `purge` | same | `onlybash purge [PATH]`, with `--dry-run`, `--yes`, `--interactive` and `--all`; the list to pick a project from takes a number (`cmd/onlybash/cli_purge_test.go`, `internal/server/purge_test.go`); see [Deleting what is kept about a project](configuration.md#deleting-what-is-kept-about-a-project) |
 | `respawn` | same | sessions run in the daemon: a new binary needs `onlybash restart` first (`cmd/onlybash/cli_respawn_test.go`) |
 | `setup-token` | same | for the OnlyBash account ([Scripts and CI](account.md#scripts-and-ci)) (`cmd/onlybash/cli_login_test.go`) |
 | `stop` | partly | without an id it stops the daemon |
@@ -244,8 +245,8 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 
 | Event | Status | Difference, and proof |
 | --- | --- | --- |
-| `PreToolUse` | partly | a matcher `Edit` or `Write` never fires, as there is no such tool; it is named with that reason (`internal/hooks/config.go`) |
-| `PostToolUse`, `PostToolUseFailure` | partly | no `classifierContext` (`internal/runtime/more_hooks_test.go`, `internal/runtime/hook_fields_test.go`) |
+| `PreToolUse` | partly | on `Edit` or `Write` it is asked about the files that a command names, with their path only; what a script changes is not known before ([Hooks on Edit and Write](configuration.md#hooks-on-edit-and-write), `internal/runtime/file_hooks_test.go`) |
+| `PostToolUse`, `PostToolUseFailure` | partly | on `Edit` or `Write` it runs for each file that a command changed, as far as snapshots see them (`internal/runtime/file_hooks_test.go`); no `classifierContext` (`internal/runtime/more_hooks_test.go`, `internal/runtime/hook_fields_test.go`) |
 | `PermissionRequest` | on purpose | cannot allow what an ask rule sends to you; `updatedPermissions` cannot write `projectSettings`, turn on bypass mode, take `deny` and `ask` rules out of a file or add folders (`internal/runtime/hook_updates_test.go`) |
 | `PreCompact` | same | `internal/hooks/run_test.go` |
 | `UserPromptSubmit` | same | `internal/hooks/run_test.go`, `internal/hooks/updates_test.go`; the message about a blocked prompt never has the prompt |
@@ -364,7 +365,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `tui` | not applicable | it chooses between two renderers; OnlyBash has the full-screen one, and plain lines with `axScreenReader` |
 | `spellcheck` | same | the checker runs for new words only and ends again, so a word added to its dictionary counts from the next one on; when nothing can be checked the line above the prompt says why, once ([Spelling](tui.md#spelling), `internal/spell/spell_test.go`, `internal/tui/spellcheck_test.go`) |
 | `voice`, `voiceEnabled` | not for OnlyBash | see `/voice` |
-| `wheelScrollAccelerationEnabled` and other matters of the screen | missing | see `/scroll-speed` |
+| `wheelScrollAccelerationEnabled` and other matters of the screen | missing | the wheel has one speed, set by `/scroll-speed` |
 | `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. `symlinkDirectories` and `sparsePaths` are the same, but only folders that git ignores are linked (`internal/worktree/folders_test.go`). `bgIsolation: "none"` holds for copies made with `/fork` (`internal/server/own_tree_test.go`); a session of `--bg` works in the folder it is started in |
 | `.worktreeinclude` | same | `internal/worktree/base_test.go` |
 | `ultracode`, `workflowKeywordTriggerEnabled`, `workflowSizeGuideline` | same | a repository may only switch the first two off; [workflows.md](workflows.md#ultracode) (`internal/tui/ultracode_test.go`) |
@@ -563,7 +564,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `text` | same | (run) |
 | commands as the prompt | same | `/model`, `/effort`, `/rename`, `/mcp`, `/config`, `/output-style`, `/compact`; `/color` is refused, as nothing shows it; `/effort` is saved ([Slash commands](reference.md#slash-commands), `cmd/onlybash/print_command_test.go`) |
 | `system/init` | partly | `tools`, `mcp_servers`, `plugins` and the others for a script (run); `slash_commands` without the built-in commands; `onlybash_version` in place of `claude_code_version`; no `apiKeySource`; [What a script reads](reference.md#what-a-script-reads-from--p) |
-| `assistant` and `user` lines | partly | a subagent's task and tool calls, its text only with `--forward-subagent-text`, without its thinking |
+| `assistant` and `user` lines | partly | a `tool_result` has one line about the answer, not the answer; a subagent's task and tool calls, its text only with `--forward-subagent-text`, without its thinking |
 | `result` | partly | with `permission_denials`, `modelUsage`, cache tokens and the reason it ended (run); `contextWindow` when it is known, no `maxOutputTokens`; the message of an error is in `errors`, and in `result` too (`internal/tui/print_lines_test.go`) |
 | `total_cost_usd` | on purpose | `null` when the price is not known, as a number would be wrong (run) |
 | `system/compact_boundary` | same | also `post_tokens` (`internal/tui/print_lines_test.go`) |
@@ -572,7 +573,9 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | "Waiting for API response · will retry in …" | same | after 20 s without data, as `Waiting for the provider`; Claude Code waits 45 s on other routes than Anthropic's (`internal/model/silence_test.go`, `internal/tui/silent_test.go`) |
 | "No response from API" | same | a silent provider is asked once more, for `-p` too; a stall in the middle of the text as well, where Claude Code ends the turn. The first wait is 5 minutes on every route (Claude Code: 3 on Anthropic's) and the second as long (Claude Code: 10). `CLAUDE_CODE_RETRY_WATCHDOG`, which goes on asking, is missing (`internal/model/silent_retry_test.go`) |
 | an answer that breaks off | differs | Claude Code keeps the blocks that were whole, runs their calls and does not ask again. OnlyBash asks again (up to 4 times), because no call runs before the answer is whole; when that fails it keeps the longest part and says that it may be incomplete, also when the conversation is opened again or exported (`internal/model/broken_stream_test.go`, `internal/runtime/broken_answer_test.go`). A subagent and `-p` do not go on by themselves from the part |
-| `stream-json` input | same | `internal/tui/stream_input.go` (`cmd/onlybash/cli_goalflow_test.go` and run) |
+| `stream-json` input | same | text and pictures; a message that cannot be sent has a `result` that says why; after a line that is no JSON the run ends ([What a script sends](reference.md#what-a-script-sends-to--p), `cmd/onlybash/driven_test.go` and run) |
+| a run that cannot start | same | JSON output is one `result` with `is_error`; a wrong flag is on stderr alone (`cmd/onlybash/driven_test.go`) |
+| the subtype of an API error | differs | `error_during_execution`; Claude Code has `success` with `is_error`. `is_error` is right in both, and scripts for OnlyBash read the subtype |
 | background work at the end | partly | shells that still run are named in `background_shells`; `earlier_results`, the line on stderr and the end after 10 minutes are the same (`internal/runtime/loop_test.go`, `internal/runtime/print_wait_test.go`, `internal/tui/print_waiting_test.go`) |
 
 ## Gaps in order of use

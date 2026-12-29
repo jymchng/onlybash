@@ -25,7 +25,7 @@ func TestNewProgram(t *testing.T) {
 		}
 		return fi
 	}
-	p := programFile{path, put("one")}
+	p := programFile{path: path, info: put("one")}
 	if p.changed() {
 		t.Error("the same file is no update")
 	}
@@ -38,6 +38,47 @@ func TestNewProgram(t *testing.T) {
 	}
 	if newProgram() {
 		t.Error("nobody updated this test")
+	}
+}
+
+// An installer that keeps each version in a folder of its own moves the link.
+func TestNewProgramBehindALink(t *testing.T) {
+	dir := t.TempDir()
+	for _, v := range []string{"1", "2"} {
+		if err := os.MkdirAll(filepath.Join(dir, v), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, v, "onlybash.exe"), []byte("version "+v), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, link := filepath.Join(dir, "1", "onlybash.exe"), filepath.Join(dir, "link.exe")
+	if err := os.Symlink(first, link); err != nil {
+		t.Skip("no links here: ", err)
+	}
+	info, err := os.Stat(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := linkTo(first, info); got != "" && got != first {
+		t.Errorf("no link: %q", got)
+	}
+	p := programFile{path: first, link: linkTo(link, info), info: info}
+	if p.link != link || p.changed() {
+		t.Fatalf("%+v", p)
+	}
+	if err := os.Remove(link); err != nil || p.changed() {
+		t.Error("a link that is gone is no update", err)
+	}
+	second := filepath.Join(dir, "2", "onlybash.exe")
+	if err := os.Symlink(second, link); err != nil {
+		t.Fatal(err)
+	}
+	if !p.changed() || p.now() != link {
+		t.Error("the new version is not seen")
+	}
+	if other := linkTo(link, info); other != "" {
+		t.Errorf("a link to another program counts: %q", other)
 	}
 }
 

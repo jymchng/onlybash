@@ -188,10 +188,14 @@ func (l *Live) Prompt(ctx context.Context, p *Prompt, words string) (string, err
 // whether it wants more.
 func (c *Client) listAll(ctx context.Context, method, key string, add func(json.RawMessage) (bool, error)) error {
 	params := map[string]any{}
+	size := 0
 	for page := 0; page < 100; page++ {
 		var res map[string]json.RawMessage
 		if err := c.call(ctx, method, params, &res); err != nil {
 			return err
+		}
+		if size += len(res[key]); size > maxList {
+			return errs.Errorf("%s: the server's list is larger than %d MB", method, maxList>>20)
 		}
 		var items []json.RawMessage
 		if raw := res[key]; len(raw) > 0 {

@@ -14,7 +14,10 @@ import (
 const supported = false
 
 // guard follows one confined command's start.
-type guard struct{ proxy *proxy }
+type guard struct {
+	plan  *Plan
+	proxy *proxy
+}
 
 func attach(*exec.Cmd, []string, *Plan, Hosts) (*guard, error) { return nil, errUnsupported() }
 func (*guard) started() error                                  { return errUnsupported() }

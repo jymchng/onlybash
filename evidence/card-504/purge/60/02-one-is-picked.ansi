@@ -1,0 +1,21 @@
+Projects with conversations on this computer:
+   1  2026-12-29  /tmp/demo/other/web
+ (1 conversation)
+   2  2026-12-29  /tmp/demo/proj  (1 c
+onversation)
+Which one? Its number shows what goes, before anything is de
+leted; Enter for none: 1
+Purge plan for /tmp/demo/other/web:
+
+Conversations, with snapshots, logs and task lists: 1
+  2026-12-29  ses_my84kygzbbdf37c75ee9d33c  look at the page
+s
+
+Stays:
+  The project's own files.
+  What was spent (onlybash usage).
+  OnlyBash's logs and pasted images, which are not kept by p
+roject.
+
+Delete 1 item for /tmp/demo/other/web
+from this computer? This can't be undone. [y/N]

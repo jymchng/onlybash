@@ -4,16 +4,17 @@ import { button, el, inPage } from './dom.js';
 import { stateWords } from './entries.js';
 import { age, count, folder, oneLine } from './text.js';
 import { when } from './store.js';
+import { words } from './words.js';
 
 export const titleOf = (row) => oneLine(row?.session?.title || row?.task?.input, 160) || 'Untitled conversation';
 
 export class List {
-  constructor(node, store, signOut) {
+  constructor(node, store, signOut, mayBegin) {
     this.node = node;
     this.store = store;
     this.links = new Map();
     this.current = '';
-    this.head = el('header', {}, el('h1', {}, 'OnlyBash'), button('Sign out', signOut, 'plain'));
+    this.head = el('header', {}, el('h1', {}, 'OnlyBash'), mayBegin && inPage('/new', { class: 'side', 'aria-label': words.newTitle }, words.new), button('Sign out', signOut, 'plain'));
     this.body = el('div', { on: { keydown: (e) => this.key(e) } });
     node.replaceChildren(this.head, this.body);
     this.draw = this.draw.bind(this);

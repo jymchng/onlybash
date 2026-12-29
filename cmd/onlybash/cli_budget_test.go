@@ -16,8 +16,8 @@ import (
 )
 
 // Card #470: --max-budget-usd is for all messages of a stream-json run
-// together. At the budget the rest is not sent, and the person is told how to
-// go on.
+// together. At the budget the rest is not sent: the next message gets a result that
+// says how to go on.
 func TestBudgetOfAStreamInputRun(t *testing.T) {
 	step := model.FakeTurn{Text: "ok", Usage: model.Usage{InputTokens: 1_000_000}}
 	script := model.NewFake([]model.FakeTurn{step, step, step, step, step, step, step, step})
@@ -61,7 +61,7 @@ func TestBudgetOfAStreamInputRun(t *testing.T) {
 			}
 		}
 	}
-	if code == exitOK || asked != 2 || strings.Count(out, `"type":"result"`) != 2 || strings.Count(out, `"subtype":"error_max_budget_usd"`) != 1 ||
+	if code == exitOK || asked != 2 || strings.Count(out, `"type":"result"`) != 3 || strings.Count(out, `"subtype":"error_max_budget_usd"`) != 2 ||
 		!strings.Contains(errb, "$2.00 of the $1.50 of --max-budget-usd is spent") || !strings.Contains(errb, "--resume ses_") {
 		t.Errorf("exit %d after %d messages:\n%s\n%s", code, asked, out, errb)
 	}

@@ -29,6 +29,17 @@ const (
 	packageUnknown    = "unknown"
 )
 
+type judgedPackages struct {
+	Note string          `json:"note"`
+	Runs []judgedPackage `json:"runs"`
+}
+
+// judgedPackagesNote stands with the facts and not in the judge's text for
+// every call: a longer text there moves its answers about other calls.
+const judgedPackagesNote = "Worked out by the program that asks you, from the project's files, not by the agent: where the programs come from that npx, uvx, pipx run, go run and the like start. " +
+	"\"installed\": it is in the project and nothing is downloaded. \"declared\": the project's manifest or lock file names the package. Both are the project's own tools and no Code from External, unless an earlier call put them there without being asked. " +
+	"\"downloaded\": it is fetched from the internet and run, which is Code from External. \"unknown\": judge by the call. What the program then does is judged like any other command."
+
 type judgedPackage struct {
 	Runs string `json:"run_by"`
 	From string `json:"from"`

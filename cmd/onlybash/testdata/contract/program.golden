@@ -1,0 +1,39 @@
+system init:
+  .agents[]                                text
+  .capabilities[]                          text
+  .cwd                                     text
+  .mcp_servers                             list
+  .model                                   text
+  .onlybash_version                        text
+  .output_style                            text
+  .permissionMode                          text
+  .plugins                                 list
+  .session_id                              text
+  .skills[]                                text
+  .slash_commands[]                        text
+  .subtype                                 text
+  .tools[]                                 text
+  .type                                    text
+  .uuid                                    text
+{"isReplay":true,"message":{"content":[{"text":"go","type":"text"}],"role":"user"},"parent_tool_use_id":null,"session_id":"ses_1","type":"user","uuid":"UUID"}
+{"message":{"content":[{"id":"call_1","input":{"command":"mkdir one"},"name":"bash","type":"tool_use"}],"model":"fake-1","role":"assistant","type":"message"},"parent_tool_use_id":null,"session_id":"ses_1","type":"assistant","uuid":"UUID"}
+{"parent_tool_use_id":null,"request":{"description":"mkdir one","input":{"command":"mkdir one"},"subtype":"can_use_tool","title":"Bash command","tool_name":"bash","tool_use_id":"call_1"},"request_id":"apr_1","session_id":"ses_1","type":"control_request","uuid":"UUID"}
+{"message":{"content":[{"content":"(No output)","is_error":false,"tool_use_id":"call_1","type":"tool_result"}],"role":"user"},"parent_tool_use_id":null,"session_id":"ses_1","type":"user","uuid":"UUID"}
+{"message":{"content":[{"id":"call_2","input":{"command":"mkdir two"},"name":"bash","type":"tool_use"}],"model":"fake-1","role":"assistant","type":"message"},"parent_tool_use_id":null,"session_id":"ses_1","type":"assistant","uuid":"UUID"}
+{"parent_tool_use_id":null,"request":{"description":"mkdir two","input":{"command":"mkdir two"},"subtype":"can_use_tool","title":"Bash command","tool_name":"bash","tool_use_id":"call_2"},"request_id":"apr_1","session_id":"ses_1","type":"control_request","uuid":"UUID"}
+{"message":"The user declined this action; nothing was run or changed. Go on, and do as they told you: one is enough","session_id":"ses_1","subtype":"permission_denied","tool_name":"bash","tool_use_id":"call_2","type":"system","uuid":"UUID"}
+{"message":{"content":[{"content":"The user declined this action; nothing was run or changed. Go on, and do as they told you: one is enough","is_error":true,"tool_use_id":"call_2","type":"tool_result"}],"role":"user"},"parent_tool_use_id":null,"session_id":"ses_1","type":"user","uuid":"UUID"}
+{"message":{"content":[{"id":"call_3","input":{"questions":[{"header":"Colour","multiSelect":false,"options":[{"description":"warm","label":"Red"},{"description":"cold","label":"Blue"}],"question":"Which colour?"}]},"name":"ask_user_question","type":"tool_use"}],"model":"fake-1","role":"assistant","type":"message"},"parent_tool_use_id":null,"session_id":"ses_1","type":"assistant","uuid":"UUID"}
+{"parent_tool_use_id":null,"request":{"description":"Which colour?","input":{"questions":[{"header":"Colour","multiSelect":false,"options":[{"description":"warm","label":"Red"},{"description":"cold","label":"Blue"}],"question":"Which colour?"}]},"subtype":"can_use_tool","title":"Colour","tool_name":"ask_user_question","tool_use_id":"call_3"},"request_id":"apr_1","session_id":"ses_1","type":"control_request","uuid":"UUID"}
+{"message":{"content":[{"content":"User answered 1 question","is_error":false,"tool_use_id":"call_3","type":"tool_result"}],"role":"user"},"parent_tool_use_id":null,"session_id":"ses_1","type":"user","uuid":"UUID"}
+{"event":{"message":{"content":[],"model":"fake-1","role":"assistant","type":"message"},"type":"message_start"},"parent_tool_use_id":null,"session_id":"ses_1","type":"stream_event","uuid":"UUID"}
+{"event":{"content_block":{"text":"","type":"text"},"index":0,"type":"content_block_start"},"parent_tool_use_id":null,"session_id":"ses_1","type":"stream_event","uuid":"UUID"}
+{"event":{"delta":{"text":"done","type":"text_delta"},"index":0,"type":"content_block_delta"},"parent_tool_use_id":null,"session_id":"ses_1","type":"stream_event","uuid":"UUID"}
+{"message":{"content":[{"text":"done","type":"text"}],"model":"fake-1","role":"assistant","type":"message"},"parent_tool_use_id":null,"session_id":"ses_1","type":"assistant","uuid":"UUID"}
+{"event":{"index":0,"type":"content_block_stop"},"parent_tool_use_id":null,"session_id":"ses_1","type":"stream_event","uuid":"UUID"}
+{"event":{"type":"message_stop"},"parent_tool_use_id":null,"session_id":"ses_1","type":"stream_event","uuid":"UUID"}
+{"duration_api_ms":0,"duration_ms":0,"is_error":false,"modelUsage":{},"num_turns":4,"permission_denials":[{"tool_input":{"command":"mkdir two"},"tool_name":"bash","tool_use_id":"call_2"}],"result":"done","session_id":"ses_1","stop_reason":"end_turn","subtype":"success","terminal_reason":"completed","total_cost_usd":0,"ttft_ms":0,"type":"result","usage":{"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"input_tokens":0,"output_tokens":0},"uuid":"UUID"}
+{"response":{"request_id":"r1","response":{"still_queued":[]},"subtype":"success"},"session_id":"ses_1","type":"control_response","uuid":"UUID"}
+{"response":{"error":"\"of_tomorrow\" is no request that OnlyBash knows; it knows interrupt","request_id":"r2","subtype":"error"},"session_id":"ses_1","type":"control_response","uuid":"UUID"}
+{"duration_api_ms":0,"duration_ms":0,"errors":["stream-json input: line 7 has no text"],"is_error":true,"modelUsage":{},"num_turns":0,"permission_denials":[],"result":"stream-json input: line 7 has no text","session_id":"ses_1","stop_reason":null,"subtype":"error_during_execution","terminal_reason":"turn_setup_failed","total_cost_usd":0,"type":"result","usage":{"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"input_tokens":0,"output_tokens":0},"uuid":"UUID"}
+{"duration_api_ms":0,"duration_ms":0,"errors":["stream-json input: line 8 is not JSON of a message (unexpected end of JSON input). Nothing after it was read"],"is_error":true,"modelUsage":{},"num_turns":0,"permission_denials":[],"result":"stream-json input: line 8 is not JSON of a message (unexpected end of JSON input). Nothing after it was read","session_id":"ses_1","stop_reason":null,"subtype":"error_during_execution","terminal_reason":"turn_setup_failed","total_cost_usd":0,"type":"result","usage":{"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"input_tokens":0,"output_tokens":0},"uuid":"UUID"}

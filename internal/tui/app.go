@@ -39,7 +39,10 @@ var modeOrder = []core.AutonomyMode{core.ModeGuided, core.ModeAdaptive, core.Mod
 
 type (
 	// turnStartedMsg carries the task id returned by submission.
-	turnStartedMsg struct{ taskID, program string } // see client.TaskRef.TakenForProgram
+	turnStartedMsg struct {
+		taskID, program string // see client.TaskRef.TakenForProgram
+		sent            int    // on another computer: 1 + the turn that sent it
+	}
 	// streamOpenedMsg carries an open SSE stream.
 	streamOpenedMsg struct {
 		stream *client.EventStream
@@ -1086,7 +1089,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
 				m.menuOpen, m.mentionOpen = false, false
-			} else if m.leaveLimit() {
+			} else if m.leaveLimit() || m.leaveGoalRetry() {
 				return m, nil
 			}
 			return m, m.confirmExit(false)
@@ -1203,7 +1206,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				// after it, as when main's turn is interrupted.
 				return m, m.interrupt()
 			}
-			if m.leaveLimit() {
+			if m.leaveLimit() || m.leaveGoalRetry() {
 				return m, nil
 			}
 			if cmd, done := m.endLoop(); done {
@@ -1440,7 +1443,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	case goalRemoteMsg:
 		m.applyRemoteGoal(msg)
-		return m, nil
+		return m, m.offerGoal()
+	case takeGoalMsg:
+		return m, m.takeGoal(msg)
+	case goalRetryMsg:
+		return m, m.applyGoalRetry(msg)
 
 	case serverWakesMsg:
 		m.serverWakes = msg.on
@@ -1507,7 +1514,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.takeFocusDiff(msg)
 		return m, nil
 
+	case answerSilentMsg:
+		return m, m.answerSilent(msg)
+
 	case questionAnsweredMsg:
+		m.answerArrived()
 		if msg.err != nil {
 			m.planMove = nil
 			m.history = append(m.history, m.errorLine("Your answer did not arrive. "+m.errText(msg.err, "")))
@@ -1550,7 +1561,15 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.shellAid.listed(msg)
 		return m, nil
 
+	case hostSilentMsg:
+		return m, m.hostSilent(msg)
+
 	case turnStartedMsg:
+		if cmd, late := m.startedLate(msg); late {
+			return m, cmd
+		}
+		m.clearReconnect()
+		m.reconnects, m.aside.wait = 0, nil
 		m.shellAid.sent()
 		m.takenForProgram(msg.program)
 		m.taskID, m.aside.limits.task = msg.taskID, msg.taskID
@@ -1605,7 +1624,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case viewersGoneMsg:
 		m.applyViewersGone(msg)
-		return m, nil
+		return m, m.fetchGoal(m.sessionID)
 
 	case notifyReconnectMsg:
 		return m, m.openNotes()
@@ -1682,7 +1701,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		m.stream = msg.stream
 		m.cancel = msg.cancel
-		m.reconnects = 0
+		m.reconnects, m.aside.wait = 0, nil
 		m.clearReconnect()
 		return m, m.readEvent()
 
@@ -2441,7 +2460,7 @@ func (m *model) interrupt() tea.Cmd {
 	m.stream = nil
 	m.cancel = nil
 	m.clearReconnect()
-	taskID, c := m.taskID, m.opts.Client
+	taskID := m.taskID
 	m.dropQuestion(taskID)
 	// What is on screen stays: the text so far, or the command's output.
 	m.flushAnswer()
@@ -2457,6 +2476,13 @@ func (m *model) interrupt() tea.Cmd {
 	m.interrupts++
 	m.pauseGoal()
 	m.history = append(m.history, stoppedMark(&m.opts))
+	m.leaveHostWait()
+	return m.interruptTask(taskID)
+}
+
+// interruptTask cancels a turn on the server.
+func (m *model) interruptTask(taskID string) tea.Cmd {
+	c := m.opts.Client
 	if taskID == "" || c == nil {
 		return nil
 	}
@@ -2539,7 +2565,8 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 	}
 	m.shellAid.send(metadata)
 	metadata, ending := startMetadata(metadata, m.startSource), m.ending
-	return func() tea.Msg {
+	key := m.submitKey()
+	return m.sendToHost(func() tea.Msg {
 		if c == nil {
 			return turnErrMsg{err: errs.Errorf("no API client configured")}
 		}
@@ -2579,26 +2606,29 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 			SessionID: sessionID,
 			// The project's skills and MCP servers (see extensions.go).
 			Metadata: metadata,
-		}, "")
+		}, key)
 		if err != nil {
 			undo()
 			unmake()
 			return turnErrMsg{err: err}
 		}
 		return turnStartedMsg{taskID: ref.TaskID, program: ref.TakenForProgram()}
-	}
+	})
 }
 
 // openStream opens the SSE stream for a task.
 //
 //go:noinline
 func (m *model) openStream(taskID string) tea.Cmd {
-	c := m.opts.Client
+	c, onHost := m.opts.Client, m.host() != ""
 	return func() tea.Msg {
 		ctx, cancel := context.WithCancel(context.Background())
 		s, err := c.StreamEvents(ctx, taskID)
 		if err != nil {
 			cancel()
+			if onHost && client.Unanswered(err) { // the turn runs there
+				return streamReconnectFailedMsg{err: err, taskID: taskID}
+			}
 			return turnErrMsg{err: err}
 		}
 		return streamOpenedMsg{stream: s, cancel: cancel, taskID: taskID}
@@ -2656,18 +2686,24 @@ func readStream(s *client.EventStream) (*core.Event, error, bool) {
 	return nil, nil, true
 }
 
-// fetchResult retrieves the final task result after a terminal event.
+// fetchResult is the task's answer after a terminal event: the event's own, or
+// one that is asked for.
 func (m *model) fetchResult(ev *core.Event) tea.Cmd {
 	c := m.opts.Client
 	taskID := m.taskID
 	return func() tea.Msg {
+		if ev != nil {
+			if out, _ := ev.Data["output"].(string); out != "" {
+				return resultMsg{res: &client.TaskResult{Output: out}, final: ev}
+			}
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		res, err := c.Result(ctx, taskID)
 		if err != nil && ev != nil {
-			// The completion event carries the answer: a daemon that sent
-			// it before saving the state refuses the result (409, task not
-			// finished), and that is no reason to show the turn as failed.
+			// A daemon that sent the event before saving the state refuses
+			// the result (409, task not finished): no reason to show the turn
+			// as failed.
 			if out, ok := ev.Data["output"].(string); ok {
 				return resultMsg{res: &client.TaskResult{Output: out}, final: ev}
 			}
@@ -2941,8 +2977,12 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.notify.turnEnd = turnFailed
 		m.history = append(m.history, m.errorLine(msg))
 		wait := m.waitForLimit(ev, time.Now())
-		m.pauseGoalAfterFailure(msg)
-		return m, tea.Batch(wait, m.readEvent())
+		failure, _ := ev.Data["failure"].(string)
+		retry, waits := m.retryGoal(failure, false)
+		if !waits {
+			m.pauseGoalAfterFailure(msg)
+		}
+		return m, tea.Batch(wait, retry, m.readEvent())
 	case "task.cancelled":
 		m.pauseGoal()
 		m.flushNotices()
@@ -3684,11 +3724,14 @@ func runPlain(ctx context.Context, opts *Options) error {
 	}
 	if opts.PrintResult {
 		if said, ours, err := printCommand(ctx, opts, &text); ours {
-			return printSaid(opts, said, err)
+			return printSaid(ctx, opts, said, err)
 		}
 	}
-	ctx, opts.outputLost = context.WithCancelCause(ctx)
-	defer opts.outputLost(nil)
+	ctx, done := opts.untilUnread(ctx)
+	defer done()
+	if opts.PrintResult && strings.HasSuffix(opts.OutputFormat, "json") {
+		watchOutput(ctx, opts)
+	}
 	execution := opts.turnExecution()
 	md := taskMetadata(opts)
 	if words := ArgumentMentions(opts.PromptArgument, opts.Workspace, opts.AddDirs, opts.PrintResult); words != "" {
@@ -3701,7 +3744,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 		Metadata:  startMetadata(md, opts.SessionStart),
 	})
 	if err != nil {
-		return err
+		return notSent(ctx, opts, "error_during_execution", err)
 	}
 	defer endPrinted(ctx, opts, opts.SessionID, ref.TaskID)
 	stream, stop := followStream(ctx, opts.Client, ref.TaskID)
