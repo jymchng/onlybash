@@ -889,16 +889,21 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// Several subagent calls in one turn run at once, as Claude Code
 		// runs parallel Agent calls; everything else runs in order. Results
 		// are recorded in call order either way.
-		parallel := e.startParallel(runCtx, &cfg, st, resp.Message.ToolCalls)
+		parallel := e.startParallel(runCtx, &cfg, st, untilQuestion(resp.Message.ToolCalls))
 		if parallel == nil {
 			parallel = map[string]*pendingCall{}
 		}
 		var batch []map[string]any // for the PostToolBatch hooks
 		batched := cfg.Hooks != nil && len(resp.Message.ToolCalls) > 0 && cfg.Hooks.Matches(hooks.PostToolBatch, "", nil)
 		endedAt, doneAt := -1, -1 // the call that ended the turn, or gave the result
+		asked := false            // a person heard a question of this reply
 		for i, call := range resp.Message.ToolCalls {
 			var out toolResult
 			var payload string
+			if asked && call.Name != askTool {
+				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: afterQuestionResult(), ToolCallID: call.ID, Name: call.Name, Timestamp: now()})
+				continue
+			}
 			if parallel[call.ID] == nil {
 				// Read-only calls next to each other run together (PRD-047).
 				if berr := e.interruption(runCtx, st); berr != nil {
@@ -918,6 +923,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				}
 				out, payload = e.runToolCall(runCtx, &cfg, st, call)
 			}
+			asked = asked || out.asked
 			if out.IsError {
 				toolErrored = true
 			}

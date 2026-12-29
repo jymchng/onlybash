@@ -52,6 +52,7 @@ the turn starts is not bound by it; use a deny rule in the settings for that.
 - `arguments` is a list or names between blanks. `$issue` is then the argument at
   that place, and nothing when there is none; `\$issue` stays as it is.
 - Quotes keep words together: `/release-notes "2.0 beta" main` makes `$0` `2.0 beta`.
+- A number behind one or two capitals, such as `US$1` or `ID$1`, stays as it is; `ID$ARGUMENTS[1]` puts the argument there.
   `$ARGUMENTS` is always the whole text as typed.
 - `model` counts for the turn in which you type `/name`; the conversation keeps its
   own, and a line says which one the turn uses. It takes a model id from `/model`, a

@@ -53,6 +53,17 @@ func changesLabel(p *client.RewindPrompt) string {
 	return "no code changes"
 }
 
+// typedPastRewind closes the list when the person goes on writing. The letter
+// goes to the prompt at once: sent again as a message it came after those
+// typed behind it, and /diff became diff/.
+func (m *model) typedPastRewind(msg tea.KeyMsg) bool {
+	if m.rewindPanel == nil || m.rewindPanel.list == nil || msg.Type != tea.KeyRunes || msg.Alt {
+		return false
+	}
+	m.rewindPanel = nil
+	return true
+}
+
 func (m *model) handleRewindListKey(msg tea.KeyMsg) tea.Cmd {
 	s, page := m.rewindPanel, m.rewindListRows()
 	last := s.list.count() - 1
@@ -82,11 +93,6 @@ func (m *model) handleRewindListKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		sel := strconv.Itoa(n)
 		return m.rewindStep(m.openRewindMenu("/rewind "+sel, sel))
-	default:
-		if msg.Type == tea.KeyRunes && !msg.Alt {
-			m.rewindPanel = nil
-			return func() tea.Msg { return msg }
-		}
 	}
 	s.sel = min(max(0, s.sel), last)
 	return nil

@@ -83,3 +83,41 @@ func TestAskUserQuestionDeclinedAndAbsent(t *testing.T) {
 		t.Fatal("offered without anyone to ask")
 	}
 }
+
+// Card #518: what was planned in the same reply after a question is not run,
+// not even an agent that would start at once. Calls before it are.
+func TestNothingRunsOnAnUnheardAnswer(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		ask  func(context.Context, []core.Question) (map[string]string, error)
+		args map[string]any
+		ran  int
+	}{
+		"answered": {func(_ context.Context, qs []core.Question) (map[string]string, error) {
+			return map[string]string{qs[0].Question: "Keep"}, nil
+		}, askArgs("Old files", "Delete", "Keep"), 1},
+		"declined":       {func(context.Context, []core.Question) (map[string]string, error) { return nil, runtime.ErrDeclined }, askArgs("Old files", "Delete", "Keep"), 1},
+		"not a question": {nil, askArgs("Way too long header", "A", "B"), 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			tr := newTestRun(t,
+				toolTurn(call("c1", "bash", map[string]any{"command": "ls"}), call("c2", "ask_user_question", c.args), call("c3", "bash", map[string]any{"command": "rm old"})),
+				textTurn("ok", model.Usage{InputTokens: 10, OutputTokens: 2}),
+			)
+			if tr.cfg.Ask = c.ask; c.ask == nil {
+				tr.cfg.Ask = func(context.Context, []core.Question) (map[string]string, error) { return nil, nil }
+			}
+			if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
+				t.Fatal(err)
+			}
+			if ran(tr) != c.ran {
+				t.Errorf("%d commands ran, want %d", ran(tr), c.ran)
+			}
+			res := toolResults(tr.script.requests[1])
+			if len(res) != 3 || strings.Contains(res[2], "same reply as a question") != (c.ran == 1) {
+				t.Errorf("results %q", res)
+			}
+		})
+	}
+}
