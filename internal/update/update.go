@@ -271,8 +271,16 @@ func replace(exe string, bin []byte) error {
 // run too, in a terminal that is open since then; its name is not free.
 func asideName(exe string) string {
 	old := exe + ".old"
-	_ = os.Remove(old)
-	return old
+	left, _ := filepath.Glob(old + "*")
+	for _, p := range left {
+		_ = os.Remove(p) // one that runs stays
+	}
+	for n := 2; ; n++ {
+		if _, err := os.Lstat(old); err != nil {
+			return old
+		}
+		old = fmt.Sprintf("%s.old%d", exe, n)
+	}
 }
 
 func replaceAs(exe string, bin []byte, aside bool) error {
