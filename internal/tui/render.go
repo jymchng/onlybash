@@ -159,10 +159,12 @@ type Options struct {
 	headerDir string
 
 	// Side by side, so that eight take the room of one (TestModelCopySize).
-	PrintResult          bool
-	Verbose              bool // with PrintResult and text output: running commands' new output lines on Err
-	NewSession           bool // SessionID names a session to create (--session-id)
-	PartialMessages      bool // stream-json: also print text deltas (--include-partial-messages)
+	PrintResult     bool
+	Verbose         bool // with PrintResult and text output: running commands' new output lines on Err
+	NewSession      bool // SessionID names a session to create (--session-id)
+	PartialMessages bool // stream-json: also print text deltas (--include-partial-messages)
+	// SaidUnconfined: the start has said that commands run without the sandbox.
+	SaidUnconfined       bool
 	NoPersistence        bool // --no-session-persistence: the daemon deletes the session after the run
 	DisableSlashCommands bool // --disable-slash-commands: no commands or skills
 	StrictMCPConfig      bool // --strict-mcp-config: only the MCPConfig servers

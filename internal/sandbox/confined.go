@@ -282,6 +282,10 @@ type missing struct{ error }
 
 func (m missing) Unwrap() error { return m.error }
 
+// Unconfined begins what a person is told when commands run although there is
+// no sandbox.
+const Unconfined = "Commands run without the sandbox: "
+
 // Reason is why there is no sandbox, without the advice that err has too.
 func Reason(err error) string {
 	if m := (missing{}); errors.As(err, &m) {

@@ -1004,6 +1004,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		}
 		sessionID, activeTask = created.ID, ""
 	}
+	saidUnconfined := false
 	if command != "agents" {
 		from := tui.RuleSources{Dir: ws, Setting: settingSources, Bare: bare, Remote: cf.server != "", Deny: disallowedTools}
 		lines := tui.DeadRuleLines(tui.DeadRules(from))
@@ -1013,7 +1014,8 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			} else if err != nil && !errors.Is(err, sandbox.ErrMissing) {
 				lines = append(lines, "Commands are refused until the sandbox starts. "+err.Error())
 			} else if err != nil {
-				lines = append(lines, "Commands run without the sandbox: "+sandbox.Reason(err)+". To stop the start instead: sandbox.failIfUnavailable")
+				lines = append(lines, sandbox.Unconfined+sandbox.Reason(err)+". To stop the start instead: sandbox.failIfUnavailable")
+				saidUnconfined = true
 			}
 		}
 		for _, l := range lines {
@@ -1218,6 +1220,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		StrictMCPConfig:      strictMCP,
 		NoPersistence:        noPersistence && printResult,
 		PartialMessages:      partialMessages,
+		SaidUnconfined:       saidUnconfined,
 		ReplayUserMessages:   replayUser,
 		NewSession:           newSessionID != "",
 		JSONSchema:           jsonSchema,

@@ -167,13 +167,16 @@ file; this is about a daemon that is already running.
   protected. A command can change the config of a submodule, or make a new
   repository and add it to the index; a plain `git status` of the outer
   repository then runs what that config says.
+* In the sandbox, a protected file in a folder where commands write loses its cover for the rest of
+  that command when a program outside replaces it meanwhile. The conversation says so. Protect the
+  folder where that matters (`protectGit: "all"`, `denyWrite` with a folder).
 * In the sandbox, files are readable
   unless listed in `denyRead` or among the [logins hidden by
   default](docs/configuration.md#hidden-logins). Those of npm, the GitHub CLI, git over
   HTTPS, Docker and Kubernetes are not among them. A secret in a file directly in the home
   folder is covered only as the file it was when the command started
-  ([close the folder, not the file](docs/configuration.md#hidden-logins)). The daemon, MCP servers, and commands you type
-  yourself are not confined.
+  ([close the folder, not the file](docs/configuration.md#hidden-logins)). The daemon, MCP servers, hooks and commands you type
+  yourself are not confined ([the whole list](docs/configuration.md#what-is-confined)).
 * The check for dangerous removals reads the command's text and can miss one: a
   script file, `find -delete`, another program that deletes, a variable set
   elsewhere. It catches mistakes, not an attacker. In bypass mode it is the only
