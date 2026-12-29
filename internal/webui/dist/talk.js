@@ -2,12 +2,14 @@
 // write in. Entries come in windows of 200, the newest first. They stand in
 // parts, and one out of sight costs the browser nothing (.part in app.css).
 
+import { chosenEffort, effortSent } from './about.js';
 import * as api from './api.js';
 import { button, el, inPage } from './dom.js';
 import { fromEntries, stateWords, toolAbout, toolEnded, toolName, working } from './entries.js';
 import { titleOf } from './list.js';
 import { markdown, settled } from './markdown.js';
 import { Pictures, giveBack, sendAnew, thumbs, upload } from './pictures.js';
+import { Plan } from './plan.js';
 import { question } from './question.js';
 import { count, folder, oneLine, plainOutput, printable, took } from './text.js';
 import { words } from './words.js';
@@ -20,6 +22,9 @@ const drafts = {
   get(id) { try { return sessionStorage.getItem('draft ' + id) || ''; } catch { return ''; } },
   set(id, text) { try { text ? sessionStorage.setItem('draft ' + id, text) : sessionStorage.removeItem('draft ' + id); } catch { /* it stays in the line */ } },
 };
+
+// draftFor puts a text into a conversation's line, before what is there.
+export const draftFor = (id, text) => drafts.set(id, [text, drafts.get(id)].filter(Boolean).join('\n'));
 
 export class Talk {
   constructor(main, store, id, { lost, say, title }) {
@@ -46,6 +51,7 @@ export class Talk {
   close() {
     this.gone = true;
     this.endStream?.();
+    this.plan.close();
     clearInterval(this.clock);
     cancelAnimationFrame(this.frame);
     for (const c of this.cards.values()) c.close();
@@ -68,7 +74,7 @@ export class Talk {
     this.words = el('span', { class: 'words' });
     this.stopButton = button('Stop', () => this.stop());
     this.state = el('div', { class: 'state', hidden: true }, el('span', { class: 'dot' }), this.words, this.stopButton);
-    this.todos = el('details', { class: 'todos', hidden: true });
+    this.plan = new Plan(this.id);
     this.field = el('textarea', { id: 'line', rows: 1, dir: 'auto', 'aria-label': 'Message', placeholder: 'Write a message', enterkeyhint: 'enter' });
     this.field.value = drafts.get(this.id);
     this.pictures = new Pictures(this.id, { changed: () => this.grow(), problem: (text) => { this.news(text, 'failed'); this.say(text, true); } });
@@ -85,10 +91,11 @@ export class Talk {
         this.send();
       }
     });
-    this.foot = el('div', { class: 'foot' }, this.down, this.todos, this.asks, this.state, this.pictures.row, this.line, this.cannot);
+    this.foot = el('div', { class: 'foot' }, this.down, this.asks, this.state, this.pictures.row, this.line, this.cannot);
     this.main.replaceChildren(
-      el('header', { class: 'top' }, inPage('/', { class: 'back', 'aria-label': 'All conversations' }, '←'), el('div', { class: 'names' }, this.name, this.under), inPage(`/c/${encodeURIComponent(this.id)}/changes`, { class: 'side' }, words.changes)),
-      this.scroll, this.foot);
+      el('header', { class: 'top' }, inPage('/', { class: 'back', 'aria-label': 'All conversations' }, '←'), el('div', { class: 'names' }, this.name, this.under), inPage(`/c/${encodeURIComponent(this.id)}/changes`, { class: 'side' }, words.changes),
+        inPage(`/c/${encodeURIComponent(this.id)}/about`, { class: 'side more', 'aria-label': words.about_, title: words.about_ }, el('span', { 'aria-hidden': 'true' }, '⋯'))),
+      this.scroll, this.plan.node, this.foot);
     this.drawTop();
     this.grow();
   }
@@ -113,8 +120,8 @@ export class Talk {
   }
 
   drawTop() {
-    const row = this.store.rows.get(this.id), s = this.session || row?.session, task = row?.task;
-    const title = titleOf({ session: row?.session?.title ? row.session : s, task: this.firstTask || task });
+    const row = this.store.rows.get(this.id), s = this.session || row?.session, task = row?.task || this.newest;
+    const title = titleOf({ session: row?.session?.title ? row.session : s, task });
     if (this.name.textContent !== title) this.name.textContent = title;
     this.title = title;
     const waits = this.store.asksOf(this.id).length > 0;
@@ -147,11 +154,13 @@ export class Talk {
     }
     if (this.gone || turn !== this.turn) return;
     this.session = session;
+    this.newest = task; // the list may not have read this conversation
     this.calls = new Map(); // call id → its row
     this.results = new Map(); // results whose call is in an older window
     this.answer = this.group = null;
     this.drew = false;
     this.finish(null);
+    this.plan.turn();
     this.offset = page.offset || 0;
     const kept = [...this.unread.values()].map((u) => u.node);
     const last = page.entries.at(-1);
@@ -177,6 +186,7 @@ export class Talk {
       this.seen = task.task_id;
     }
     this.drawAsks();
+    this.plan.read();
     this.toEnd();
   }
 
@@ -385,6 +395,7 @@ export class Talk {
     // An answer that the transcript has already is not to come once more.
     this.wrote = drawn && !!this.now.lastElementChild?.classList.contains('answer');
     if (!drawn && task.input) this.append(this.you(task.input));
+    this.plan.turn();
     this.status('Working');
     clearInterval(this.clock);
     this.clock = setInterval(() => this.status(), 1000);
@@ -411,7 +422,8 @@ export class Talk {
     this.endAnswer();
     this.closeGroup();
     if (words) {
-      this.todos.hidden = true;
+      this.plan.turn();
+      this.plan.read();
       for (const [id, u] of this.unread) if (u.queued) this.notRead(id, u);
       this.sendWaiting();
       this.say(words);
@@ -464,6 +476,7 @@ export class Talk {
       case 'tool.end': {
         const row = this.calls.get(d.tool_call_id), bottom = this.atEnd();
         if (row && !row.result) row.end(toolEnded(d));
+        if (d.tool === 'exit_plan_mode') this.plan.read();
         this.follow(bottom);
         this.status('Working');
         return;
@@ -472,7 +485,7 @@ export class Talk {
         this.read(d, e);
         return;
       case 'todo.updated':
-        this.drawTodos(d);
+        this.plan.news(d.todos);
         return;
       case 'model.retry':
         this.status(`The model did not answer, trying again (${Number(d.attempt) || 1} of ${Number(d.max_attempts) || 1})`);
@@ -552,17 +565,6 @@ export class Talk {
     this.follow(bottom);
   }
 
-  drawTodos(d) {
-    const list = Array.isArray(d.todos) ? d.todos : [];
-    this.todos.hidden = !list.length;
-    const mark = { completed: ['☑', 'done'], in_progress: ['▸', 'now'] };
-    this.todos.replaceChildren(el('summary', {}, `Tasks: ${list.filter((t) => t.status === 'completed').length} of ${list.length} done`),
-      el('ul', {}, list.map((t) => {
-        const [sign, word] = mark[t.status] || ['☐', 'open'];
-        return el('li', { class: t.status === 'completed' ? 'completed' : '' }, el('span', { 'aria-hidden': 'true' }, sign + ' '), el('span', { class: 'unseen' }, word + ': '), printable(t.content));
-      })));
-  }
-
   async stop() {
     if (!this.running || this.stopButton.getAttribute('aria-disabled')) return;
     this.stopButton.setAttribute('aria-disabled', 'true');
@@ -609,8 +611,10 @@ export class Talk {
     }
     u.fate.replaceChildren('Sending…');
     this.sending++;
+    const effort = chosenEffort(this.id);
     try {
-      const { task_id: task, queued } = await api.send(this.id, u.text, id, u.tried, await upload(u.pictures));
+      const { task_id: task, queued } = await api.send(this.id, u.text, id, u.tried, await upload(u.pictures), effort);
+      if (!queued) effortSent(this.id, effort);
       if (this.gone) return;
       if (queued) {
         if (this.unread.has(id)) {
@@ -630,6 +634,7 @@ export class Talk {
         if (!this.running) setTimeout(() => this.sendWaiting(), 2000);
         return;
       }
+      if (err.code === 'effort_fixed') effortSent(this.id, effort);
       if (err.code === 'picture_gone') sendAnew(u.pictures);
       u.tried = true;
       u.node.classList.add('lost');
