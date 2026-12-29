@@ -14,7 +14,7 @@ import (
 )
 
 // Only for test/memday (build tag memday; no release has it): on SIGUSR1 the
-// process collects its garbage and writes its heap numbers and profile to
+// process collects its garbage and writes its heap numbers, profile and goroutines to
 // ONLYBASH_MEMDAY_DIR.
 func init() {
 	dir := os.Getenv("ONLYBASH_MEMDAY_DIR")
@@ -33,6 +33,10 @@ func init() {
 			base := filepath.Join(dir, strconv.Itoa(os.Getpid()))
 			if f, err := os.Create(base + ".pprof"); err == nil {
 				_ = pprof.Lookup("heap").WriteTo(f, 0)
+				_ = f.Close()
+			}
+			if f, err := os.Create(base + ".goroutines"); err == nil {
+				_ = pprof.Lookup("goroutine").WriteTo(f, 1)
 				_ = f.Close()
 			}
 			b, _ := json.Marshal(map[string]uint64{

@@ -2,7 +2,11 @@ package runtime
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -94,5 +98,43 @@ func TestWhatARefusalTeaches(t *testing.T) {
 		if got := fmt.Sprint(told); got != c.told {
 			t.Errorf("%s: told %s, want %s", c.says[0], got, c.told)
 		}
+	}
+}
+
+// Two gateways can serve a model of the same name with different limits, and
+// the person knows them by the names in the settings.
+func TestALimitIsOfOneGateway(t *testing.T) {
+	refuses := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			MaxTokens int `json:"max_tokens"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		if req.MaxTokens > 16384 {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"type":"error","error":{"type":"invalid_request_error","message":"max_tokens: 128000 > 16384, which is the maximum allowed number of output tokens for shared"}}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn"}`)
+	}))
+	defer refuses.Close()
+	gateway := func(name, url string) model.Provider {
+		p, err := model.NewFromConfig(model.ProviderConfig{Name: name, Wire: model.WireAnthropic, BaseURL: url, Model: "shared", KeyOptional: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	small, large := gateway("small-gw", refuses.URL), gateway("large-gw", "https://large.example")
+	told := ""
+	ctx := model.WithLessonTeller(context.Background(), func(l model.Lesson) { told = l.Provider })
+	req := model.Request{Model: "shared", MaxTokens: 128000, Messages: []model.Message{{Role: model.RoleUser, Content: "hi"}}}
+	if _, err := completeCapped(ctx, small, &req, nil); err != nil {
+		t.Fatal(err)
+	}
+	if a, b := OutputLimit(small, "shared", 128000), OutputLimit(large, "shared", 128000); a != 16384 || b != 128000 {
+		t.Errorf("limits %d and %d, want 16384 and 128000", a, b)
+	}
+	if told != "small-gw" {
+		t.Errorf("told of %q", told)
 	}
 }

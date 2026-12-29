@@ -33,6 +33,14 @@ func (s *standIn) everyday(w http.ResponseWriter, route, id string, body obj) bo
 		}
 		s.find(s.sessions, "session_id", id)["model"] = body["model"]
 		reply(w, 200, obj{"model": body["model"], "messages": []string{"The hook has seen it."}})
+	case "POST /web/sessions/ID/files":
+		files := []string{}
+		for _, f := range []string{"internal/", "internal/upload.go", "internal/upload_test.go", "my notes.txt", "README.md", hostile} {
+			if strings.Contains(strings.ToLower(f), strings.ToLower(body["query"].(string))) {
+				files = append(files, f)
+			}
+		}
+		reply(w, 200, obj{"files": files})
 	case "GET /web/sessions/ID/plan":
 		out := obj{"todos": []obj{}}
 		if id == "ses_done" {

@@ -140,7 +140,11 @@ func (m *model) subtaskCommand(args string) tea.Cmd {
 	}
 	c, id := m.opts.Client, m.sessionID
 	out := subtaskMsg{command: "/subtask " + task, title: titleFromPrompt(task), conv: id}
+	opened := m.tellOpened()
 	return func() tea.Msg {
+		if opened != nil { // it runs with the flags of a prompt, and there may be none yet
+			opened()
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		out.sub, out.err = c.Subtask(ctx, id, task, out.title)

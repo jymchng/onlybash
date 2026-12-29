@@ -1,0 +1,3 @@
+$ onlybash -p notes\ over\ oldsse 
+It says: {"content":"buy milk (read over sse)","ok":true,"server":"oldsse"}
+exit 0 after 1 s

@@ -62,7 +62,7 @@ func (m *messenger) Recipients(ctx context.Context) ([]runtime.Recipient, error)
 
 func (m *messenger) recipients(ctx context.Context) ([]*recipient, error) {
 	st := m.exec.srv.Store
-	tasks, err := st.ListTasks(ctx, store.TaskFilter{})
+	tasks, err := st.ListTasks(ctx, store.TaskFilter{NoTexts: true})
 	if err != nil {
 		return nil, err
 	}

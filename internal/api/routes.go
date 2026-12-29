@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime/debug"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -16,7 +17,7 @@ import (
 // newServer builds the route table. It is extended by routes_*.go files.
 func newServer(deps Deps) *Server {
 	s := &Server{deps: deps, notes: newNotificationHub(),
-		load: load{maxRequests: defaultMaxRequests, maxStreams: defaultMaxStreams, maxTurns: defaultMaxTurns}}
+		began: time.Now(), load: load{maxRequests: defaultMaxRequests, maxStreams: defaultMaxStreams, maxTurns: defaultMaxTurns}}
 
 	r := chi.NewRouter()
 	r.Use(s.recoverer)

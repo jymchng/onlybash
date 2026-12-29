@@ -1158,6 +1158,8 @@ func RenderEvent(o *Options, ev *core.Event) string {
 			return st.yellow.Render("⚠ "+said) + "\n"
 		}
 		return st.dim.Render("✻ "+said) + "\n"
+	case "hook.missed":
+		return st.yellow.Render("⚠ "+HookMissed(ev.Data)) + "\n"
 	case "model.effort_off":
 		return st.yellow.Render("⚠ "+EffortOff(ev.Data)) + "\n"
 	case "model.learned":

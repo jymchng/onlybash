@@ -1,7 +1,7 @@
 # German, read as a second reader
 
-All 2452 texts of `internal/i18n/de.json` were read from top to bottom against
-the English ones. 134 changed, by the reason for it:
+All 2472 texts of `internal/i18n/de.json` were read from top to bottom against
+the English ones. 138 changed, by the reason for it:
 
 ## Befehlszeile, Exitcode: one word each
 
@@ -193,6 +193,10 @@ now:     Verbindung gescheitert
 English: Model request failed
 before:  Anfrage an das Modell fehlgeschlagen
 now:     Anfrage an das Modell gescheitert
+
+English: PreToolUse hook failed: %s
+before:  PreToolUse-Hook fehlgeschlagen: %s
+now:     PreToolUse-Hook gescheitert: %s
 
 English: failed · retrying
 before:  fehlgeschlagen · neuer Versuch läuft
@@ -645,4 +649,20 @@ now:     ↑/↓ bewegt · enter klappt auf
 English: ↑/↓ to select · enter to view
 before:  ↑/↓ wählt · enter zeigt
 now:     ↑/↓ bewegt · enter zeigt
+```
+
+## shorter, so that the footer fits 60 columns; the same word in all three
+
+```text
+English: Backgrounded agent (↓ to manage · ctrl+x a to view)
+before:  Agent im Hintergrund (↓ verwaltet · ctrl+x a zeigt ihn)
+now:     Agent im Hintergrund (↓ öffnet · ctrl+x a zeigt ihn)
+
+English: Running in the background (↓ to manage)
+before:  Läuft im Hintergrund (↓ verwaltet)
+now:     Läuft im Hintergrund (↓ öffnet)
+
+English: ↓ to manage
+before:  ↓ verwalten
+now:     ↓ öffnet
 ```

@@ -1,0 +1,4 @@
+$ onlybash -p hello 
+⚠ standin says that standin-1 writes at most 16.4k tokens in one reply. OnlyBash asks for no more until 14:28, then it tries again.
+Hello from the stand-in.
+exit 0 after 2 s
