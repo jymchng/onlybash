@@ -118,6 +118,9 @@ type Settings struct {
 	// AlwaysThinkingEnabled false has the model answer without thinking, where
 	// it can (ThinkingOff).
 	AlwaysThinkingEnabled *bool `json:"alwaysThinkingEnabled,omitempty"`
+	// ShowThinkingSummaries asks Anthropic for a summary of what the model
+	// thinks, to read with ctrl+o. It costs nothing.
+	ShowThinkingSummaries *bool `json:"showThinkingSummaries,omitempty"`
 	// NotifySpawner is how a spawned session's finished turn reaches the
 	// session that spawned it, when that one is idle: "wake" (default: the
 	// daemon starts a turn, as BackgroundWake says), "queue" (it waits for
@@ -249,6 +252,9 @@ type Settings struct {
 	// RespondToBashCommands false: the output of a "!" command only joins the
 	// conversation, and the model reads it with the next prompt.
 	RespondToBashCommands *bool `json:"respondToBashCommands,omitempty"`
+	// DefaultShell runs the "!" commands: bash or powershell. Not from a
+	// repository: it changes what a typed line means.
+	DefaultShell string `json:"defaultShell,omitempty"`
 	// BashEditDiffEnabled shows which files a command changed, in every mode;
 	// nil is only in auto mode and bypass mode (BashEditDiff).
 	BashEditDiffEnabled *bool `json:"bashEditDiffEnabled,omitempty"`
@@ -916,6 +922,7 @@ func (s *Settings) merge(o *Settings) {
 	str(&s.EditorMode, o.EditorMode)
 	str(&s.AskUserQuestionTimeout, o.AskUserQuestionTimeout)
 	str(&s.ViewMode, o.ViewMode)
+	str(&s.DefaultShell, o.DefaultShell)
 	if o.MaxProseWidth != 0 {
 		s.MaxProseWidth = o.MaxProseWidth
 	}
@@ -1095,7 +1102,7 @@ func (s *Settings) merge(o *Settings) {
 		{&s.Verbose, &o.Verbose}, {&s.AutoScrollEnabled, &o.AutoScrollEnabled},
 		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.TerminalTitleFromRename, &o.TerminalTitleFromRename}, {&s.ShowNotificationPreviews, &o.ShowNotificationPreviews}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
 		{&s.PromptSuggestionEnabled, &o.PromptSuggestionEnabled}, {&s.AwaySummaryEnabled, &o.AwaySummaryEnabled},
-		{&s.AutoContinueAtUsageLimit, &o.AutoContinueAtUsageLimit}, {&s.EnableWorkflows, &o.EnableWorkflows}, {&s.AlwaysThinkingEnabled, &o.AlwaysThinkingEnabled},
+		{&s.AutoContinueAtUsageLimit, &o.AutoContinueAtUsageLimit}, {&s.EnableWorkflows, &o.EnableWorkflows}, {&s.AlwaysThinkingEnabled, &o.AlwaysThinkingEnabled}, {&s.ShowThinkingSummaries, &o.ShowThinkingSummaries},
 		{&s.Ultracode, &o.Ultracode}, {&s.WorkflowKeywordTriggerEnabled, &o.WorkflowKeywordTriggerEnabled},
 	} {
 		if *b[1] != nil {

@@ -135,6 +135,8 @@ type Config struct {
 	CompactWarm bool
 	// NoThinking is alwaysThinkingEnabled: false.
 	NoThinking bool
+	// ThinkingSummary is showThinkingSummaries, for a person who watches.
+	ThinkingSummary bool
 	// FallbackModels are tried in order when the model is not available.
 	FallbackModels []string
 	// CompactKeepTokens keeps about this many tokens of the newest messages

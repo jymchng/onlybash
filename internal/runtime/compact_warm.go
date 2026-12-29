@@ -34,6 +34,8 @@ func (e *EngineImpl) turnRequest(cfg *Config, st *runState, system string) model
 		Cache:       promptCache(cfg),
 		Effort:      taskEffort(cfg),
 		NoThinking:  noThinking(cfg),
+
+		ThinkingSummary: cfg.ThinkingSummary,
 	}
 }
 

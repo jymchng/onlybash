@@ -336,13 +336,13 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `plansDirectory` | not for OnlyBash | a plan is an answer, not a file |
 | `askUserQuestionTimeout` | same | [Questions that nobody answers](tui.md#questions-that-nobody-answers), `internal/tui/small_gaps_test.go` |
 | `minimumVersion`, `autoUpdatesChannel` | same | for `onlybash update`, since nothing updates by itself; `stable` is the newest release that is a week old; not from a repository; there is no row in `/config` ([Updating](configuration.md#updating), `internal/update/channel_test.go`) |
-| `defaultShell` | missing | `!` commands run in bash |
+| `defaultShell` | same | unset it is `$SHELL`, not Bash; there is no PowerShell tool to turn on first, and a repository's file does not count ([Screen settings](tui.md#screen-settings), `internal/tui/default_shell_test.go`) |
 | `bashOutputMaxChars` | same | failed commands included (`internal/runtime/tools_memory_test.go`) |
 | `taskOutputMaxChars` | not for OnlyBash | Claude Code took it out in 2.1.277 |
 | `autoMode` | same | a model judges ([Auto mode](configuration.md#what-auto-mode-blocks), `internal/server/auto_judge.go`); the agent is told your own entries and deny rules (`internal/runtime/own_rules.go`), and the judge that a file written as a whole loses nothing, or that one the agent never opened loses half of its words or more (`internal/runtime/auto_judge_edits.go`, `internal/config/auto_mode_test.go`) |
 | `useAutoModeDuringPlan` | same | [Plan mode](configuration.md#plan-mode), `internal/runtime/plan_commands_test.go` |
 | `alwaysThinkingEnabled` | same | also in `/config`; a repository can only turn thinking off (`internal/server/thinking_test.go`, `internal/tui/thinking_test.go`) |
-| `showThinkingSummaries` | missing | what a model thinks is shown when its provider sends it (`Ctrl+O`) |
+| `showThinkingSummaries` | same | in `Ctrl+O`; the conversation itself has no line for the thinking ([What Claude thinks](configuration.md#what-claude-thinks), `internal/model/thinking_summary_test.go`) |
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | same | the first is off by default, as in Claude Code with other providers; from a committed file only `false` counts (`internal/config/aside_test.go`) |
 | `autoContinueAtUsageLimit` | partly | with any provider that names the end of its limit, not only a subscription; no `/rate-limit-options` to start a wait by hand; `/model` ends the wait and does not go on by itself ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn), `internal/tui/limit_wait_test.go`) |
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled` | same | [Screen settings](tui.md#screen-settings), `internal/tui/screen_settings_test.go` |

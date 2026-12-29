@@ -697,6 +697,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		CompactWarm:       config.CompactWarm(flag),
 		CompactKeepTokens: config.CompactKeepTokens(flag),
 		NoThinking:        config.ThinkingOff(settingsDir(task), ruleSources(task), flag),
+		ThinkingSummary:   (task.Metadata[InteractiveKey] == "true" || task.Metadata[PromptUserKey] == "true") && config.ThinkingSummaries(settingsDir(task), ruleSources(task), flag),
 		FallbackModels:    fallbackModels(task),
 		NoWeb:             !on.WebTools,
 		ProviderSearch:    config.ProviderSearch(flag),

@@ -828,6 +828,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `autoContinueAtUsageLimit` | `false`: a turn that a rate limit stopped does [not go on by itself](#when-a-rate-limit-stops-the-turn) |
 | `syntaxHighlightingDisabled` | `true` draws code in answers and in [`/diff`](#the-changes-diff) without the colours of its language; added and removed lines keep theirs. `ONLYBASH_SYNTAX_HIGHLIGHT=false` in the environment does so in `/diff` only |
 | `respondToBashCommands` | `false`: a `!` command starts no answer; the model reads its output with your next prompt, see [Shell mode](#elements) |
+| `defaultShell` | `bash` or `powershell`: what runs your `!` commands. Where that one is not installed the other does. Unset it is `$SHELL`, on Windows the Bash of Git, else PowerShell. The model's own commands always run in Bash; a repository's file does not count |
 | `showClearContextOnPlanAccept` | `true`: a first answer to a [plan](#elements) carries it out in a new conversation |
 | `viewMode` | the view a conversation starts in: `default`, `verbose` (the tool calls are unfolded) or `focus`, see [The focus view](#the-focus-view). It goes before `verbose` and the last `/focus`; `--verbose` goes before it, once |
 | `verbose` | `true`: tool calls are shown one by one with their output, as if unfolded; long output is still cut, `Ctrl+O` has all of it |
@@ -937,8 +938,8 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 ### Transcript view
 
 `Ctrl+O` shows the conversation in full: each command and its whole output, the
-arguments of other tools, what the model thought where the provider sends it, and
-for each answer the time and the model. Answers are shown as the model wrote them,
+arguments of other tools, what the model thought where the provider sends it (for Claude see
+[showThinkingSummaries](configuration.md#what-claude-thinks)), and for each answer the time and the model. Answers are shown as the model wrote them,
 with their Markdown marks. It is read from the stored conversation
 and follows a turn that runs. Your draft and the place in the conversation stay.
 

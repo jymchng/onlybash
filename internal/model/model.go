@@ -125,6 +125,9 @@ type Request struct {
 	// NoThinking asks for a reply without thinking, where the model and the
 	// settings (reasoning.off) allow it.
 	NoThinking bool
+	// ThinkingSummary asks for a summary of the thinking, where a model that
+	// always thinks leaves its text out. It changes nothing else.
+	ThinkingSummary bool
 	// HasFallback says that another model takes over when this one is not
 	// available: a silent provider is then not asked again.
 	HasFallback bool
