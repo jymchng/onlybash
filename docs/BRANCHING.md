@@ -111,6 +111,10 @@ cannot: lines the terminal breaks inside a word, a screen that is wrong after a
 resize, a process that stays behind. They need Linux and tmux and are skipped
 without it; in CI, `ONLYBASH_TEST_REQUIRE_TMUX=1` makes that a failure.
 
+`TestBrowserUI` also starts `onlybash web` and opens it in the Chrome or Chromium that is installed (`CHROMIUM` names
+another), headless and without a new dependency (`test/chrome`). It is skipped without one; in CI,
+`ONLYBASH_TEST_REQUIRE_CHROME=1` makes that a failure. `ONLYBASH_TEST_SHOTS=FOLDER` keeps its pictures.
+
 ```sh
 go test -tags e2e -count=1 -v -run TestTerminal ./test/e2e
 # with a program that is built already, one case, ten times:

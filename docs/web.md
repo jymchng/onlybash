@@ -214,6 +214,7 @@ The page is plain HTML, CSS and JavaScript modules, without a build step and wit
 
 | File | What it does |
 | --- | --- |
+| `index.html`, `boot.js` | the page says that it loads before any script or style is there; `boot.js` starts the rest, and says what did not come |
 | `api.js` | the only one that knows the server's addresses; reads streams and comes back after a loss |
 | `store.js`, `list.js` | the conversations and what waits for you; the list |
 | `talk.js`, `entries.js`, `question.js` | one conversation; what entries and events say; the questions |
@@ -221,4 +222,6 @@ The page is plain HTML, CSS and JavaScript modules, without a build step and wit
 
 `go test ./internal/webui` checks the headers and the files (nothing inline, no other address, no way to make markup from a
 string, the contrast of the colours) and runs the modules' tests when `node` is installed. `testdata/walk.mjs` is a walk
-through the page in a browser, against the stand-in server of `standin_test.go`; it says how to start both.
+through the page in a browser, against the stand-in server of `standin_test.go`; it says how to start both. `browser_test.go`
+opens the page in the Chrome that is installed, with files that are slow or do not come; `TestBrowserUI` in `test/e2e` walks
+through it with the built program.
