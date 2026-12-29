@@ -6,20 +6,20 @@ package tui
 // long as it lasts, since neither terminal draws what the other one does.
 
 import (
-	"fmt"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // viewersGoneAfter is how long the others must stay away before the notice
 // goes: a terminal that reconnects takes 2 s.
 const viewersGoneAfter = 4 * time.Second
 
-const noLongerOpen = "No longer open in another terminal"
+func noLongerOpen() string { return i18n.T("No longer open in another terminal") }
 
 // viewersGoneMsg ends the notice, unless somebody came back (gen moved on).
 type viewersGoneMsg struct{ gen int }
@@ -51,7 +51,7 @@ func (m *model) followShown() tea.Cmd {
 func (m *model) setOthers(n int) {
 	m.others = n
 	m.othersGen++
-	if n > 0 && m.toast == noLongerOpen {
+	if n > 0 && m.toast == noLongerOpen() {
 		m.toast = ""
 	}
 }
@@ -78,7 +78,7 @@ func (m *model) applyViewersGone(msg viewersGoneMsg) {
 		return
 	}
 	m.setOthers(0)
-	m.toast, m.toastUntil = noLongerOpen, time.Now().Add(6*time.Second)
+	m.toast, m.toastUntil = noLongerOpen(), time.Now().Add(6*time.Second)
 }
 
 // othersNotice is the line's text, "" when no other terminal has the
@@ -87,13 +87,12 @@ func (m *model) othersNotice(width int) string {
 	if m.others == 0 {
 		return ""
 	}
-	where, who := "another terminal", "the two"
+	text, short := i18n.T("This conversation is open in another terminal too; the two can't see each other's work"), i18n.T("Open in another terminal too")
 	if m.others > 1 {
-		where, who = fmt.Sprintf("%d other terminals", m.others), "they"
+		text, short = i18n.F("This conversation is open in %d other terminals too; they can't see each other's work", m.others), i18n.F("Open in %d other terminals too", m.others)
 	}
-	text := "This conversation is open in " + where + " too; " + who + " can't see each other's work"
 	if ansi.StringWidth(text) >= width {
-		text = "Open in " + where + " too"
+		text = short
 	}
 	return ansi.Truncate(text, max(1, width-1), "…")
 }

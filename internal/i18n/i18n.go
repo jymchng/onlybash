@@ -8,6 +8,7 @@
 package i18n
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -56,12 +57,17 @@ func (t *Text) UnmarshalJSON(b []byte) error {
 	return json.Unmarshal(b, &t.One)
 }
 
-// MarshalJSON writes what UnmarshalJSON reads.
+// MarshalJSON writes what UnmarshalJSON reads, with < and > as they are.
 func (t Text) MarshalJSON() ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
 	if t.Forms != nil {
-		return json.Marshal(t.Forms)
+		err := enc.Encode(t.Forms)
+		return b.Bytes(), err
 	}
-	return json.Marshal(t.One)
+	err := enc.Encode(t.One)
+	return b.Bytes(), err
 }
 
 type catalogue struct {

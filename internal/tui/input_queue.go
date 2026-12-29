@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -24,7 +25,7 @@ func (m *model) enqueue(text string) {
 func (m *model) queuePlaceholder() {
 	m.input.Placeholder = defaultPlaceholder
 	if len(m.queued)+len(m.posted) > 0 {
-		m.input.Placeholder = "Press up to edit queued messages"
+		m.input.Placeholder = i18n.Mark("Press up to edit queued messages")
 	}
 }
 
@@ -85,7 +86,7 @@ func (m *model) sendQueuedNow() tea.Cmd {
 	bg := m.fgShell != ""
 	if bg {
 		m.fgShell = ""
-		m.toast, m.toastUntil = "command moved to the background", time.Now().Add(3*time.Second)
+		m.toast, m.toastUntil = i18n.T("command moved to the background"), time.Now().Add(3*time.Second)
 	}
 	cmd := func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)

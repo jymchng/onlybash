@@ -13,6 +13,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // rewoundMsg reports /rewind: the conversation now ends before prompt.
@@ -93,9 +94,9 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 		return nil
 	}
 	// Snapshots of a large folder take a while; the answer clears this.
-	m.toast, m.toastUntil = "Reading the prompts…", time.Now().Add(rewindTimeout)
+	m.toast, m.toastUntil = i18n.T("Reading the prompts…"), time.Now().Add(rewindTimeout)
 	if sel == "undo" || scope != "conversation" {
-		m.toast = "Comparing the files…"
+		m.toast = i18n.T("Comparing the files…")
 	}
 	if sel == "undo" {
 		return undoRestore(c, command, id, m.restoredIn)

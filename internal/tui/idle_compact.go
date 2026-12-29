@@ -7,7 +7,6 @@ package tui
 
 import (
 	"errors"
-	"fmt"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -15,6 +14,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 const (
@@ -93,7 +93,7 @@ func (m *model) compactedIdle(msg *compactDoneMsg) bool {
 	}
 	m.answered, m.aside.idle.left = nil, msg.res.TokensAfter
 	m.notify.turnEnd = turnStopped // no notice that something is done
-	m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf(
+	m.history = append(m.history, m.styles.dim.Render(i18n.F(
 		"✻ Compacted while idle, before the prompt cache expired · %s → %s tokens · /config idleCompaction=false turns this off",
 		humanTokens(int64(msg.res.TokensBefore)), humanTokens(int64(msg.res.TokensAfter))))+"\n\n")
 	for _, s := range msg.res.HookMessages {
