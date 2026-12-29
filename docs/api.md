@@ -522,7 +522,7 @@ prompt or workflow event.
 | Route | Does |
 | --- | --- |
 | `GET /v1/workflows` | Registered workflows: `name`, `description`, `phases` |
-| `POST /v1/sessions/{id}/workflows` | Start a run: `{"workflow":"goal_flow","intent":"…","goals":["…"],"skip_clarify":false,"settings":{…}}`; a goal is a string or `{"text","check":{"command","timeout_seconds"}}`; `Idempotency-Key` honoured; `409 workflow_run_active` when the session already has an active run |
+| `POST /v1/sessions/{id}/workflows` | Start a run: `{"workflow":"goal_flow","intent":"…","goals":["…"],"skip_clarify":false,"settings":{…}}`; `settings` are the flags that its phases run with, as the `metadata` of a prompt, and without them those of the last prompt count; a goal is a string or `{"text","check":{"command","timeout_seconds"}}`; `Idempotency-Key` honoured; `409 workflow_run_active` when the session already has an active run |
 | `GET /v1/sessions/{id}/workflows?state=running,paused` | The session's runs, newest first |
 | `GET /v1/workflow-runs?session_id=&state=` | Every session's runs, newest first (PRD-026; `onlybash goal-max list`) |
 | `GET /v1/workflow-runs/{run_id}` | The run record (above) |
