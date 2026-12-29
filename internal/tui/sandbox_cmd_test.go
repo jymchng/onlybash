@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 func TestSandboxCommand(t *testing.T) {
@@ -56,7 +57,12 @@ func TestSandboxCommand(t *testing.T) {
 	// Where there is none it is not turned on, or every command would fail.
 	missing = errors.New("bwrap was not found")
 	run("on")
-	if now() != "off" || !strings.Contains(said(), "bwrap was not found") {
+	if now() != "off" || !strings.Contains(said(), "did not start just now") || !strings.Contains(said(), "bwrap was not found") {
+		t.Errorf("%s: %s", now(), said())
+	}
+	missing = sandbox.ErrMissing
+	run("on")
+	if now() != "off" || !strings.Contains(said(), "there is no sandbox on this computer") {
 		t.Errorf("%s: %s", now(), said())
 	}
 	missing = nil

@@ -158,11 +158,10 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		backend := firstNonEmptyStr(st.Sandbox.Backend, sandbox.BackendAuto)
 		abi := sandbox.LandlockABI()
 		fmt.Fprintf(stdout, "- Backend: %s · Landlock ABI %d\n", backend, abi)
-		if err := trySandbox(context.Background(), st); err != nil {
-			fmt.Fprintln(stdout, "- Test: failed, so no command can run")
-			issues = append(issues, err.Error())
-		} else {
-			fmt.Fprintln(stdout, "- Test: commands are confined")
+		result, issue := sandboxTest(st, trySandbox(context.Background(), st))
+		fmt.Fprintln(stdout, "- Test: "+result)
+		if issue != "" {
+			issues = append(issues, issue)
 		}
 		if st.Sandbox.AutoAllowed() && backend == sandbox.BackendLandlock {
 			fmt.Fprintln(stdout, "- Limit: sandbox.autoAllow is ignored with the landlock backend, which does not protect .onlybash and .git/hooks")
