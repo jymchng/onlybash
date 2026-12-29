@@ -187,8 +187,8 @@ func (s *Server) setModel(w http.ResponseWriter, r *http.Request) error {
 			return refuse(http.StatusConflict, "confirm_required", visible(ask))
 		}
 		var no *client.APIError
-		if errors.As(err, &no) {
-			return refuse(no.Status, no.Code, visible(no.Message))
+		if errors.As(err, &no) { // a hook can have written it
+			no.Message = visible(no.Message)
 		}
 		if err != nil {
 			return err

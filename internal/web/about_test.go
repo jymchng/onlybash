@@ -3,10 +3,13 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -114,6 +117,52 @@ func TestModelAndEffort(t *testing.T) {
 	}
 	if st, out := post("model", map[string]any{"model": "fake-1"}); st != 403 || !strings.Contains(out, "not_from_browser") {
 		t.Errorf("%d %s", st, out)
+	}
+}
+
+// A switch goes to the daemon with the conversation's own provider. A hook's
+// question needs a yes, and a daemon that refuses this server signs no
+// browser out.
+func TestSwitchModel(t *testing.T) {
+	l := newLab(t, nil)
+	b := l.browser()
+	k := l.over(l.turn("hello", core.PermManual, nil).ID)
+	var got map[string]any
+	status, reply := 200, `{"session_id":"x","hook_messages":["seen\u202e"]}`
+	between := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/v1/models":
+			_, _ = w.Write([]byte(`{"provider":"other","providers":[{"name":"fake","models":["fake-1","fake-2"]},{"name":"other","models":["other-1"]}]}`))
+		case r.Method == http.MethodPatch:
+			got = nil
+			_ = json.NewDecoder(r.Body).Decode(&got)
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(reply))
+		default:
+			l.daemon.Handler().ServeHTTP(w, r)
+		}
+	}))
+	defer between.Close()
+	l.web.api = client.New(between.URL, client.WithToken(controlKey))
+	post := func(name string, confirmed bool) (int, string) {
+		return b.do("POST", "/web/sessions/"+k.SessionID+"/model", map[string]any{"model": name, "confirmed": confirmed}, nil)
+	}
+	if v := b.about(k.SessionID); v.Model != "fake-1" || v.Provider != "fake" || !slices.Equal(v.Models, []string{"fake-1", "fake-2"}) {
+		t.Errorf("%+v", v)
+	}
+	if st, out := post("other-1", true); st != 403 || got != nil {
+		t.Errorf("a model of another provider: %d %s %v", st, out, got)
+	}
+	if st, out := post("fake-2", false); st != 200 || !strings.Contains(out, `seen\\u202e`) || got["model"] != "fake-2" || got["provider"] != "fake" || got["source"] != "picker" || got["confirmed"] != false {
+		t.Errorf("%d %s %v", st, out, got)
+	}
+	status, reply = 409, `{"error":{"code":"model_switch_ask","message":"Sure?"}}`
+	if st, out := post("fake-2", false); st != 409 || !strings.Contains(out, "confirm_required") || !strings.Contains(out, "Sure?") {
+		t.Errorf("%d %s", st, out)
+	}
+	status, reply = 401, `{"error":{"code":"unauthorized","message":"no"}}`
+	if st, out := post("fake-2", true); st != 502 || got["confirmed"] != true {
+		t.Errorf("%d %s %v", st, out, got)
 	}
 }
 
