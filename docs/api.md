@@ -742,8 +742,12 @@ approvals, marked by the question's `kind`: `"permission"` (options `Yes`,
 The answer to a `"plan"` question may have `plan`, the plan as the person changed it,
 which is then the one approved or commented on, and, with the first option, `clear_context`:
 `{"answers":{…},"plan":"1. …","clear_context":true}`. `clear_context` ends the turn: the client
-starts a new session with the plan as its prompt. Both are `400` with other questions.
-`question.answered` has them as `answers[" plan"]` and `answers[" clear"]`.
+starts a new session with the plan as its prompt. `plan_comments` are the person's comments on
+lines of that plan, each with the line's number from 1 and its text:
+`{"answers":{…},"plan_comments":[{"line":2,"quote":"2. test it","text":"with the race detector"}]}`.
+They reach the model with any answer; with `No, keep planning` it revises the plan at once instead of
+waiting. All three are `400` with other questions. `question.answered` has them as
+`answers[" plan"]`, `answers[" clear"]` and `answers[" comments"]`, the last as the text the model reads.
 
 An option has `"scope"` when the runtime knows how far it goes: `"once"` allows this one
 action, `"no"` refuses it. Without it the choice lasts longer ("don't ask again", another
