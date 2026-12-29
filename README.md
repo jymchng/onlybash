@@ -64,6 +64,8 @@ infrastructure — the executor, the meter and approvals — not by prompting.
 curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
 ```
 
+Without `curl`: `wget -qO- https://onlybash.uvwx.ai/install.sh | sh`.
+
 The installer downloads the latest [release](https://github.com/jymchng/onlybash/releases)
 for your OS and architecture, verifies it against `checksums.txt`, and puts
 `onlybash` in `~/.local/bin`. Later: `onlybash update`. To remove it:
