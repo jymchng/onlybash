@@ -11,7 +11,7 @@ spirit. OnlyBash's protocol is open and documented here.
 
 | | |
 | --- | --- |
-| Folder | `$XDG_RUNTIME_DIR/onlybash/` when `XDG_RUNTIME_DIR` is set, otherwise `/tmp/onlybash-socks-<uid>/`; `ONLYBASH_SOCKET_DIR` overrides both |
+| Folder | `$XDG_RUNTIME_DIR/onlybash/` when `XDG_RUNTIME_DIR` is set, otherwise `/tmp/onlybash-socks-<uid>/`, on Windows `onlybash-socks--1` in the temporary folder, or `.obs` in your home folder when the path of that is too long for a socket; `ONLYBASH_SOCKET_DIR` overrides both |
 | Socket | `<folder>/<session-id>.sock`, written `uds:<path>` as an address |
 | Who | the per-user daemon opens one for each session it keeps (the 256 most recently updated), including background sessions; a session loses its socket when it is deleted, and all close when the daemon stops |
 | Access | folder `0700`, socket `0600`; on Linux the daemon also checks the peer's uid (`SO_PEERCRED`) and refuses another user |
