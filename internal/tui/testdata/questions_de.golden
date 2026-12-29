@@ -48,7 +48,7 @@
 === a file
   Edit file                                                                    |   Datei ändern
                                                                                |
-  Write src/a b.go                                                             |   src/a b.go schreiben
+  Write src/a b.go                                                             |   Schreiben: src/a b.go
                                                                                |
   Do you want to proceed?                                                      |   Möchtest du fortfahren?
                                                                                |
@@ -281,9 +281,9 @@
   Would you like to proceed?                                                   |   Möchtest du fortfahren?
                                                                                |
   ❯ 1. Yes, and auto-accept edits                                              |   ❯ 1. Ja, und Änderungen ohne Frage annehmen
-       Leave plan mode; file edits run without asking                          |        Planmodus verlassen; Dateien werden ohne Frage geändert
+       Leave plan mode; file edits run without asking                          |        Planmodus aus; Dateien werden ohne Frage geändert
     2. Yes, and manually approve edits                                         |     2. Ja, und jede Änderung selbst erlauben
-       Leave plan mode; each edit asks first                                   |        Planmodus verlassen; vor jeder Änderung wird gefragt
+       Leave plan mode; each edit asks first                                   |        Planmodus aus; vor jeder Änderung wird gefragt
     3. No, keep planning                                                       |     3. Nein, weiter planen
        Stay in plan mode                                                       |        Im Planmodus bleiben
     4. Type something else                                                     |     4. Etwas anderes eingeben
@@ -318,7 +318,7 @@
   ↑/↓ to navigate · enter to submit · esc to cancel                            |   ↑/↓ bewegt · enter wählt · esc bricht ab
 === a server's field
   MCP server pay asks                                                          |   MCP-Server pay fragt
-  Answers go to this server. Do not enter passwords.                           |   Antworten gehen an diesen Server. Gib keine Passwörter ein.
+  Answers go to this server. Do not enter passwords.                           |   Antworten gehen an den Server. Gib kein Passwort ein.
                                                                                |
   Which one?                                                                   |   Which one?
                                                                                |

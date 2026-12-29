@@ -205,13 +205,13 @@ func TestQuestionPhrasesAreSaid(t *testing.T) {
 		}
 	}
 	said := regexp.MustCompile("[\"`]\\s*\\+\\s*[\"`]").ReplaceAllString(src.String(), "")
-	said = strings.NewReplacer(`\"`, `"`, `\n`, "\n").Replace(said)
+	said = strings.NewReplacer(`\"`, `"`, `\n`, "\n", "%d", "%s", "%q", "%s").Replace(said)
 	all := append(phrases(proceed, everyCall, signInText, linkCareful, formFinish, fieldAbout, writesUnknown, "The agent says: "), phrases(writesWhy...)...)
 	for _, list := range [][]phrase{askedHeaders, askedLabels, workflowAgain, askedAbout, askedWhy, removals, askedWeb, askedEdit, askedTree, treeWork, askedBlocked, workflowLines, serverLabels, fieldLabels} {
 		all = append(all, list...)
 	}
 	for _, p := range all {
-		for _, part := range regexp.MustCompile(`%s| Do you want to allow it\?| It would write to |^on |[()]`).Split(p.format, -1) {
+		for _, part := range regexp.MustCompile(`%s| Do you want to allow it\?| It would write to |operation on|[()]|\. | kept| for | this session`).Split(p.format, -1) {
 			if part = strings.Trim(part, " .:,\n"); len(part) > 3 && !strings.Contains(said, part) {
 				t.Errorf("nobody says %q of %q", part, p.format)
 			}
