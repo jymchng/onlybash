@@ -18,6 +18,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"os"
@@ -28,6 +29,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -79,16 +81,23 @@ func TestTurns(t *testing.T) {
 type daemon struct {
 	t *testing.T
 	addresses
-	pid    int
-	home   string
-	client *http.Client
-	mu     sync.Mutex
-	sent   []time.Duration // from the storing of an event to a client that watches
-	late   sync.Once       // the stacks of a turn whose end came late are saved
+	pid     int
+	home    string
+	client  *http.Client
+	mu      sync.Mutex
+	sent    []time.Duration // from the storing of an event to a client that watches
+	refused atomic.Int64    // requests that were sent again
+	late    sync.Once       // the stacks of a turn whose end came late are saved
+	db      *database       // nil without -load.db
 }
 
 func startDaemon(t *testing.T, m *standin) *daemon {
 	d := &daemon{t: t, home: t.TempDir(), client: &http.Client{Transport: &http.Transport{MaxIdleConnsPerHost: 1000}}}
+	dsn := ""
+	if *flagDB != "" {
+		d.db = startDatabase(t, *flagDB)
+		dsn = d.db.URL
+	}
 	state := filepath.Join(d.home, ".onlybash")
 	write := func(name string, data []byte) string {
 		path := filepath.Join(state, name)
@@ -108,7 +117,7 @@ func startDaemon(t *testing.T, m *standin) *daemon {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(self)
-	cmd.Env = append(os.Environ(), daemonEnv+"=1", "HOME="+d.home, "ONLYBASH_HOME="+state, "SSL_CERT_FILE="+cert, "ONLYBASH_DB_URL="+*flagDB)
+	cmd.Env = append(os.Environ(), daemonEnv+"=1", "HOME="+d.home, "ONLYBASH_HOME="+state, "SSL_CERT_FILE="+cert, "ONLYBASH_DB_URL="+dsn, "OB_LOAD_DB="+*flagDB)
 	if *flagProfiles != "" {
 		cmd.Env = append(cmd.Env, "OB_LOAD_LOCKS=20")
 	}
@@ -134,6 +143,7 @@ func startDaemon(t *testing.T, m *standin) *daemon {
 		_ = cmd.Wait()
 		if t.Failed() {
 			raw, _ := os.ReadFile(log.Name())
+			d.saveStacks("failed-log", raw)
 			t.Logf("the end of the daemon's log:\n%s", raw[max(0, len(raw)-4000):])
 		}
 	})
@@ -145,8 +155,24 @@ func startDaemon(t *testing.T, m *standin) *daemon {
 	return d
 }
 
-// call sends one request and decodes the answer into out.
+var errRefused = errors.New("503 overloaded")
+
+// call sends one request and decodes the answer into out. As OnlyBash's client
+// it sends it again when the daemon has too much to do, and, with -load.db.cut,
+// when it failed: as people and scripts do.
 func (d *daemon) call(method, url string, in, out any) error {
+	key := core.NewID("req_")
+	for end := time.Now().Add(5 * time.Minute); ; {
+		err := d.callOnce(method, url, key, in, out)
+		if err == nil || !errors.Is(err, errRefused) && *flagDBCut == 0 || time.Now().After(end) {
+			return err
+		}
+		d.refused.Add(1)
+		time.Sleep(time.Second + rand.N(2*time.Second))
+	}
+}
+
+func (d *daemon) callOnce(method, url, key string, in, out any) error {
 	var body io.Reader
 	if in != nil {
 		raw, err := json.Marshal(in)
@@ -159,6 +185,9 @@ func (d *daemon) call(method, url string, in, out any) error {
 	if err != nil {
 		return err
 	}
+	if method == "POST" {
+		req.Header.Set("Idempotency-Key", key)
+	}
 	resp, err := d.client.Do(req)
 	if err != nil {
 		return err
@@ -167,6 +196,9 @@ func (d *daemon) call(method, url string, in, out any) error {
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return err
+	}
+	if resp.StatusCode == http.StatusServiceUnavailable && bytes.Contains(raw, []byte(`"overloaded"`)) {
+		return errRefused
 	}
 	if resp.StatusCode >= 300 {
 		return fmt.Errorf("%s %s: %s %s", method, url, resp.Status, raw)
@@ -327,7 +359,7 @@ func (s *session) turn() (added, error) {
 	}
 	var seen time.Time // the first text at the client
 	if *flagWatch {
-		if err := s.watch(ref.TaskID, &seen); err != nil {
+		if err := s.watch(ref.TaskID, &seen); err != nil && *flagDBCut == 0 {
 			return added{}, err
 		}
 	}
@@ -519,7 +551,7 @@ func measure(t *testing.T, version string, tool bool, turns int) {
 					a, err := s.turn()
 					mu.Lock()
 					if err != nil {
-						if failed++; failed < 4 {
+						if failed++; failed < 10 {
 							t.Error(err)
 						}
 					} else {
@@ -566,10 +598,22 @@ func measure(t *testing.T, version string, tool bool, turns int) {
 	}
 	d.sent = nil
 	reads := d.readers(*flagAPI)
+	d.db.traffic(0)
+	why := func() string { return "" }
+	if d.db != nil {
+		why = d.waits()
+	}
 	started := time.Now()
+	if *flagDBCut > 0 && d.db != nil {
+		half := time.Duration(*flagRounds**flagChunks) * *flagEvery / 2
+		time.AfterFunc(half, func() { d.db.setGone(true) })
+		time.AfterFunc(half+*flagDBCut, func() { d.db.setGone(false) })
+	}
 	round(*flagRounds)
 	took := time.Since(started)
-	fmt.Print(reads(), d.delivery())
+	fmt.Printf("  requests that were sent again: %d\n", d.refused.Load())
+	fmt.Print(reads(), d.delivery(), why())
+	d.databaseUsed(len(all), d.stats(false))
 	after := d.stats(false)
 	close(stop)
 	<-sampled

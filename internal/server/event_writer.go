@@ -31,6 +31,9 @@ const (
 	maxEventBatch = 512
 	// defaultEventTick is how long a partial batch may wait.
 	defaultEventTick = 10 * time.Millisecond
+	// closeWait is how long a server that stops waits for its last events to be
+	// stored when the database is away.
+	closeWait = 5 * time.Second
 )
 
 // eventWriterOptions tune an eventWriter; zero values use the defaults.
@@ -78,6 +81,11 @@ type eventWriter struct {
 	closed   bool
 	started  bool
 
+	// ctx ends some time after Close: until then a write waits for a database
+	// that is away.
+	ctx    context.Context
+	giveUp context.CancelFunc
+
 	wake chan struct{}
 	stop chan struct{}
 	done chan struct{}
@@ -93,7 +101,10 @@ func newEventWriter(st func() store.Store, opts eventWriterOptions) *eventWriter
 	if opts.tick <= 0 {
 		opts.tick = defaultEventTick
 	}
+	ctx, giveUp := context.WithCancel(store.Patient(context.Background()))
 	return &eventWriter{
+		ctx:      ctx,
+		giveUp:   giveUp,
 		st:       st,
 		opts:     opts,
 		queues:   make(map[string][]*pendingEvent),
@@ -207,7 +218,9 @@ func (w *eventWriter) Close() error {
 		close(w.stop)
 	}
 	w.mu.Unlock()
+	defer w.giveUp()
 	if started {
+		defer time.AfterFunc(closeWait, w.giveUp).Stop()
 		<-w.done
 	}
 	return nil
@@ -339,7 +352,7 @@ func (w *eventWriter) write(batch []*pendingEvent) {
 	for i, p := range batch {
 		events[i] = p.ev
 	}
-	err := appendEvents(context.Background(), w.st(), events)
+	err := appendEvents(w.ctx, w.st(), events)
 
 	type flushResult struct {
 		ch  chan error

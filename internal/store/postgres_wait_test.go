@@ -44,8 +44,8 @@ func TestEventTails(t *testing.T) {
 	ts.add("t", 0, ev(1, 2)) // nobody reads
 	tail := ts.enter("t")
 	look := func(after int64, limit int) string {
-		evs, known, _, _ := ts.after(tail, after, limit)
-		return fmt.Sprint(seqsOf(evs), known)
+		v := ts.after(tail, after, limit)
+		return fmt.Sprint(seqsOf(v.events), !v.ask)
 	}
 	for _, c := range []struct {
 		do    func()
@@ -233,7 +233,7 @@ func TestAppendEventsRoundTripsPostgres(t *testing.T) {
 		}
 		return len(queries.statements())
 	}
-	if one, many := statements(1), statements(90); many != one || one > 6 {
+	if one, many := statements(1), statements(90); many != one || one > 1 {
 		t.Errorf("%d statements for one task, %d for 90", one, many)
 	}
 }
