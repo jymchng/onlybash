@@ -8,7 +8,6 @@ package tui
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -17,8 +16,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/export"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // clipboardMax is the longest conversation sent to the clipboard.
@@ -50,7 +49,7 @@ func (m *model) exportCommand(args string) tea.Cmd {
 		name, all = strings.TrimSpace(rest), true
 	}
 	if m.sessionID == "" || m.opts.Client == nil {
-		m.sessionReply(command, "Nothing to export yet. Send a message first.", true)
+		m.sessionReply(command, i18n.T("Nothing to export yet. Send a message first."), true)
 		return nil
 	}
 	if name == "" {
@@ -62,7 +61,7 @@ func (m *model) exportCommand(args string) tea.Cmd {
 	}
 	path, err := exportPath(name)
 	if err != nil {
-		m.sessionReply(command, "Export failed: "+m.errText(err, "/export <file>"), true)
+		m.sessionReply(command, i18n.T("Export failed: ")+m.errText(err, "/export <file>"), true)
 		return nil
 	}
 	return m.exportTo(command, path, all, false)
@@ -75,7 +74,7 @@ func exportPath(name string) (string, error) {
 		name = name[1 : n-1]
 	}
 	if name == "" {
-		return "", errors.New("the file needs a name")
+		return "", errors.New(i18n.T("the file needs a name"))
 	}
 	if rest, ok := strings.CutPrefix(name, "~"); ok && (rest == "" || os.IsPathSeparator(rest[0])) {
 		home, err := os.UserHomeDir()
@@ -85,7 +84,7 @@ func exportPath(name string) (string, error) {
 		name = home + rest
 	}
 	if fi, err := os.Stat(name); err == nil && fi.IsDir() {
-		return "", errs.Errorf("%s is a folder; add a file name", name)
+		return "", errors.New(i18n.F("%s is a folder; add a file name", name))
 	}
 	if filepath.Ext(name) == "" {
 		name += ".txt"
@@ -100,7 +99,7 @@ func (m *model) exportOptions(all bool) export.Options {
 // unfinished says what an export during a turn may lack.
 func (m *model) unfinished() string {
 	if m.running {
-		return " The running turn is not complete in it."
+		return i18n.T(" The running turn is not complete in it.")
 	}
 	return ""
 }
@@ -115,22 +114,19 @@ func (m *model) exportTo(command, path string, all, replace bool) tea.Cmd {
 		})
 		switch {
 		case errors.Is(err, export.ErrExists):
-			return exportDoneMsg{command, path + " is already there and was not changed. Type /export to choose another name or replace it.", true}
+			return exportDoneMsg{command, i18n.F("%s is already there and was not changed. Type /export to choose another name or replace it.", path), true}
 		case err != nil:
-			return exportDoneMsg{command, "Export failed: " + say(err, "/export <file>"), true}
+			return exportDoneMsg{command, i18n.T("Export failed: ") + say(err, "/export <file>"), true}
 		}
-		return exportDoneMsg{command, fmt.Sprintf("Conversation exported to %s (%s).%s", path, export.Size(size), note), false}
+		return exportDoneMsg{command, i18n.F("Conversation exported to %s (%s).%s", path, export.Size(size), note), false}
 	}
 }
-
-// errTooLong stops an export the clipboard is not meant for.
-var errTooLong = errs.Errorf("it is longer than %s, too long for the clipboard; export it to a file", export.Size(clipboardMax))
 
 type limitedText struct{ textBuilder }
 
 func (b *limitedText) Write(p []byte) (int, error) {
 	if b.Len()+len(p) > clipboardMax {
-		return 0, errTooLong
+		return 0, errors.New(i18n.F("it is longer than %s, too long for the clipboard; export it to a file", export.Size(clipboardMax)))
 	}
 	return b.Builder.Write(p)
 }
@@ -141,13 +137,13 @@ func (m *model) exportToClipboard(command string, all bool) tea.Cmd {
 	return func() tea.Msg {
 		var b limitedText
 		if err := export.Conversation(context.Background(), c, &b, o); err != nil {
-			return exportDoneMsg{command, "Export failed: " + say(err, "/export <file>"), true}
+			return exportDoneMsg{command, i18n.T("Export failed: ") + say(err, "/export <file>"), true}
 		}
 		if via := copyToClipboard(b.String()); via != "" {
-			return exportDoneMsg{command, fmt.Sprintf("Conversation copied to the clipboard%s, %s.%s", via, export.Size(int64(b.Len())), note), false}
+			return exportDoneMsg{command, i18n.F("Conversation copied to the clipboard%s, %s.%s", via, export.Size(int64(b.Len())), note), false}
 		}
 		// Only the terminal can have taken it, and it does not answer.
-		return exportDoneMsg{command, fmt.Sprintf("Conversation sent to your terminal's clipboard, %s. Not every terminal accepts it: if pasting gives nothing, export to a file.%s", export.Size(int64(b.Len())), note), false}
+		return exportDoneMsg{command, i18n.F("Conversation sent to your terminal's clipboard, %s. Not every terminal accepts it: if pasting gives nothing, export to a file.%s", export.Size(int64(b.Len())), note), false}
 	}
 }
 
@@ -221,7 +217,7 @@ func (m *model) exportNamed() tea.Cmd {
 		return nil
 	}
 	if _, err := os.Stat(filepath.Dir(path)); err != nil {
-		v.problem = "there is no folder " + filepath.Dir(path)
+		v.problem = i18n.T("there is no folder ") + filepath.Dir(path)
 		return nil
 	}
 	v.path = path
@@ -248,17 +244,17 @@ func (m *model) exportTab(width int) []string {
 	wrap := func(s string) []string { return wrapText(s, max(20, width-4)) }
 	switch {
 	case v.replace:
-		return append(wrap(v.path), st.yellow.Render("This file is already there. Replace it?"))
+		return append(wrap(v.path), st.yellow.Render(i18n.T("This file is already there. Replace it?")))
 	case v.naming:
-		out := append([]string{"File name:"}, wrap(v.name+"▏")...)
+		out := append([]string{i18n.T("File name:")}, wrap(v.name+"▏")...)
 		if v.problem != "" {
 			for _, l := range wrap(v.problem) {
 				out = append(out, st.red.Render(l))
 			}
 		}
-		return append(append(out, ""), wrap("Markdown when it ends in .md, else plain text.")...)
+		return append(append(out, ""), wrap(i18n.T("Markdown when it ends in .md, else plain text."))...)
 	}
-	rows := []string{"1. Copy to the clipboard", "2. Save to a file"}
+	rows := []string{i18n.T("1. Copy to the clipboard"), i18n.T("2. Save to a file")}
 	chosen := 0
 	if v.file {
 		chosen = 1
@@ -271,9 +267,9 @@ func (m *model) exportTab(width int) []string {
 		}
 		rows[i] = st.hit(hitEnter, i, i == chosen) + rows[i]
 	}
-	long := "Long tool results: shortened"
+	long := i18n.T("Long tool results: shortened")
 	if v.all {
-		long = "Long tool results: whole"
+		long = i18n.T("Long tool results: whole")
 	}
 	return append(rows, "", st.dim.Render("  "+long))
 }
@@ -281,9 +277,9 @@ func (m *model) exportTab(width int) []string {
 func (v *exportView) hint() string {
 	switch {
 	case v.replace:
-		return "y to replace · n to change the name"
+		return i18n.T("y to replace · n to change the name")
 	case v.naming:
-		return "enter to save · ctrl+u to clear · esc to go back"
+		return i18n.T("enter to save · ctrl+u to clear · esc to go back")
 	}
-	return "enter to choose · a for long results · esc to close"
+	return i18n.T("enter to choose · a for long results · esc to close")
 }

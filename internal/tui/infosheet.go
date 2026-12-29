@@ -237,7 +237,7 @@ func (m *model) renderInfoSheet(width int) string {
 	if len(s.tabs) == 1 {
 		hint = i18n.T("esc to close")
 		if s.tabs[0] == "Goals" && m.flow != nil && m.flow.goals != nil {
-			hint = goalsHint
+			hint = i18n.Look(goalsHint)
 		}
 		if s.sandbox != nil {
 			hint = i18n.T("↑/↓ to select · enter to choose · esc to cancel")
