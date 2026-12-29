@@ -6,6 +6,7 @@ package tui
 // subagents and workflows count and deleted conversations too.
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strings"

@@ -6,7 +6,6 @@ package tui
 // too, so the next request reads everything again at the full price.
 
 import (
-	"fmt"
 	"path"
 	"strings"
 	"time"

@@ -5,7 +5,6 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"os"
 	"path/filepath"
