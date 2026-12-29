@@ -34,6 +34,8 @@ type provenance struct {
 
 	// planMove is the next prompt, taken from an approved plan (plan_question.go).
 	planMove *planMove
+
+	noted *noticeLog // what the line above the prompt said (restart_cmd.go)
 }
 
 // Windows and some terminals send a paste as single keys. Keys closer together

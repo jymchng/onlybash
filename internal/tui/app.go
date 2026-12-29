@@ -329,7 +329,6 @@ type model struct {
 	skillsAt       string             // the skill that /skills opens on (skill_doctor.go)
 	toldReplaced   map[string]bool    // builtins whose replacement by the project was said (runSkill)
 	skillCmds      []slashCommand     // their slash-menu rows
-	noted          *noticeLog         // what the line above the prompt said
 	mcpStatus      []mcp.Status       // MCP servers, as last fetched
 	shellCancel    context.CancelFunc // stops it
 	ctxPercent     int                // context used, as a share of the auto-compact threshold

@@ -71,7 +71,7 @@ const passedRows = 50
 // keepNotice remembers the line above the prompt when it is a new one, and
 // says after a turn that a new version is there.
 func (m *model) keepNotice(was *model) {
-	if m.noted == nil {
+	if m.provenance == nil || m.noted == nil {
 		return
 	}
 	if m.opts.NewProgram != nil && was.running && !m.running && !m.noted.updated && m.opts.NewProgram() {
