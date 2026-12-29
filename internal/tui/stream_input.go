@@ -76,7 +76,7 @@ func runStreamInput(ctx context.Context, opts *Options, in io.Reader) error {
 }
 
 // errBudgetSpent ends the run after its result is written.
-var errBudgetSpent = fmt.Errorf("--max-budget-usd is spent: %w", ErrPrintFailed)
+var errBudgetSpent = errs.Errorf("--max-budget-usd is spent: %w", ErrPrintFailed)
 
 // sendStreamed starts the turn of a message. Without one the message's result
 // is written: ErrPrintFailed after a failure, nil after a command's answer.
