@@ -2830,8 +2830,8 @@ does not trust, such as a test harness:
   sandbox:** you gave them. They are not held back by any of this.
 * `bypassPermissions` ends the start with a message.
 * With `bash`, commands run in the [sandbox](#command-sandbox) whatever the settings say, without the network
-  unless `sandboxNetwork` in the managed settings or in `--settings` is `true`, and none can ask to leave it. Where
-  there is no sandbox, nothing runs. **The sandbox confines what commands write. They can read
+  unless `sandboxNetwork` in the managed settings or in `--settings` is `true`. None can ask to leave it, and
+  `sandbox.excludedCommands` does not count, wherever it is set. Where there is no sandbox, nothing runs. **The sandbox confines what commands write. They can read
   what you can**, except for logins and what `denyRead` names.
 
 The conversation stays restricted: when it is resumed, also without the flag, in its copies
@@ -2964,6 +2964,7 @@ outside it, without the agent asking for that:
   path that is absolute or has `~`, `..` or a variable. A full path (`/usr/bin/docker`) needs an entry of its own.
 * The command goes through your permission rules and the permission mode like any other, and
   `autoAllow` does not count for it. A `deny` or `ask` rule for `BashUnsandboxed` that matches keeps it in the sandbox.
+* In a [restricted conversation](#restricted-conversations) the list does not count.
 * **It is no protection.** Such a command has all your rights, and may run files that the agent
   wrote before. Try `filesystem.allowWrite` and [hosts](#allowed-hosts) first, and keep an entry as narrow as the program allows.
 * It counts in your own settings, the managed ones and, where these turn no sandbox on, `--settings`; the lists are added up. Unlike in
