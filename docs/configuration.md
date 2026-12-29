@@ -2378,7 +2378,8 @@ Your own scripts and CI jobs are not affected.
 ## Command sandbox
 
 On Linux (amd64, arm64) the kernel can limit what each command of the `local`
-executor writes and reaches (PRD-060). It is off by default.
+executor writes and reaches (PRD-060). It is off by default, and
+[not on every computer](#where-the-sandbox-works): `onlybash doctor` tries it.
 
 ```jsonc
 "sandbox": {
@@ -2427,7 +2428,8 @@ executor writes and reaches (PRD-060). It is off by default.
   on, which opens it as a whole. With `sandboxNetwork: false` there is none at all. On hides the Unix sockets
   that exist when a command starts, and needs Linux 6.12 (Landlock ABI 6).
 * **Fail closed.** Each new policy is tried first. If it cannot be enforced, or
-  the setting is not valid, the task fails with the reason and no command runs.
+  the setting is not valid, the task fails with the reason and no command runs. The exception is
+  `failIfUnavailable: false`, which `"enabled": true` implies, on a computer that has no sandbox.
   So does a task whose agent sets `cpu_limit`, `memory_limit` or `pids_limit`.
 * **Who can set it.** User and managed settings only. A project's `sandbox` is
   not used (`onlybash config` says so), except its [`filesystem.ask`](#ask-paths), which can
@@ -2479,6 +2481,41 @@ onlybash sandbox -- sh -c 'touch ~/x'       # try it: runs one command here, ret
 onlybash sandbox --mode read-only -- make
 onlybash doctor                             # backend, Landlock ABI and whether it works
 ```
+
+### Where the sandbox works
+
+It needs Linux on amd64 or arm64 and a system that lets programs without root make user
+namespaces and mount in them. Nothing has to be installed. `onlybash doctor` and `/sandbox`
+try it at that moment and say what holds: commands are confined, no command can run, or
+commands run **without** the sandbox. Where there is none they say what to set.
+
+| Computer | Sandbox |
+| --- | --- |
+| Linux 5.12 or newer | yes; for root from 5.19, with `sandboxNetwork` from 6.12 |
+| Ubuntu 24.04 or newer | after you allow it, see below |
+| WSL 2 | as Linux, by the version of its kernel; `onlybash doctor` tells. Not in WSL 1 |
+| In a container | when the container may make user namespaces and mount in them. Docker's usual seccomp profile forbids it |
+| macOS | **none.** The sandbox that Claude Code has there is not in OnlyBash |
+| Windows | **none** outside WSL 2 |
+
+Where there is none, `"enabled": true` alone lets commands run open: they can read your keys,
+write everywhere you can and reach every host. With `failIfUnavailable: true`, or a `mode`, they do not run.
+[Permission rules](#permissions) hold everywhere, and `"executor": "docker"` is another way to confine commands.
+
+**Ubuntu** lets only programs with an AppArmor profile make user namespaces. This one allows it
+to OnlyBash; put in the path that `command -v onlybash` prints, as `/etc/apparmor.d/onlybash`:
+
+```
+abi <abi/4.0>,
+include <tunables/global>
+
+profile onlybash /home/me/.local/bin/onlybash flags=(unconfined) {
+  userns,
+}
+```
+
+Then run `sudo apparmor_parser -r /etc/apparmor.d/onlybash` and `onlybash restart`. The profile
+gives nothing else, but any program that can replace the file at that path gets the same right.
 
 <a id="ask-paths"></a>
 ### Paths that commands ask for

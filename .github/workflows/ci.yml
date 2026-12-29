@@ -52,12 +52,32 @@ jobs:
       - name: build
         run: go build ./...
 
+      # Ubuntu as it comes forbids unprivileged user namespaces to most
+      # programs: there OnlyBash must say that it has no sandbox (card #503).
+      - name: what OnlyBash says of its sandbox is true, on Ubuntu as it comes
+        run: |
+          go build -o "$RUNNER_TEMP/onlybash" ./cmd/onlybash
+          python3 scripts/sandbox-check.py "$RUNNER_TEMP/onlybash" any
+
+      - name: the AppArmor profile of the documentation allows it
+        run: |
+          python3 - "$RUNNER_TEMP/onlybash" <<'EOF' | sudo tee /etc/apparmor.d/onlybash
+          import re, sys
+          page = open("docs/configuration.md").read()
+          print(re.search(r"^abi <abi/.*?^}$", page, re.M | re.S).group().replace("/home/me/.local/bin/onlybash", sys.argv[1]))
+          EOF
+          sudo apparmor_parser -r /etc/apparmor.d/onlybash
+          python3 scripts/sandbox-check.py "$RUNNER_TEMP/onlybash" confined
+
       # The runner's AppArmor setting may forbid unprivileged user namespaces.
       # The tests below then fail instead of skipping the sandbox (PRD-060).
       - name: allow the command sandbox
         run: |
           key=kernel.apparmor_restrict_unprivileged_userns
           if [ -e "/proc/sys/${key//.//}" ]; then sudo sysctl -w "$key=0"; fi
+
+      - name: the sandbox closes keys, approvals and hosts
+        run: python3 scripts/sandbox-check.py "$RUNNER_TEMP/onlybash" confined
 
       - name: benchmark smoke (PRD-007; never fails on timing, budgets are in the unit tests)
         run: go test -run '^$' -bench 'Benchmark(View1000|ListEvents|TranscriptSize|MemorySave|AnthropicStreamParse)$' -benchtime=1x -benchmem ./internal/tui ./internal/store ./internal/runtime ./internal/model

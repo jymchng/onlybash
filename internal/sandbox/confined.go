@@ -100,7 +100,7 @@ func (c *Confined) Confinement() Confinement { return c.box.want }
 // has been seen to work. readOnly narrows it to reading, without network.
 func (b *box) plan(ctx context.Context, readOnly bool) (*Plan, error) {
 	if !supported {
-		return nil, errs.Errorf("sandbox: not supported on %s/%s (only linux/amd64 and linux/arm64); set sandbox.mode to \"off\" or use the docker executor: %w", runtime.GOOS, runtime.GOARCH, ErrMissing)
+		return nil, errs.Errorf("sandbox: %w. %s (%w)", missing{errs.Errorf("not supported on %s/%s, only on linux/amd64 and linux/arm64", runtime.GOOS, runtime.GOARCH)}, adviceHere(nil), ErrMissing)
 	}
 	want := b.want
 	if readOnly {
@@ -282,14 +282,6 @@ type missing struct{ error }
 
 func (m missing) Unwrap() error { return m.error }
 
-// Reason is why there is no sandbox, without the advice that err has too.
-func Reason(err error) string {
-	if m := (missing{}); errors.As(err, &m) {
-		return m.Error()
-	}
-	return err.Error()
-}
-
 // unavailable explains a sandbox that does not work and what can be done.
 func unavailable(p *Plan, cause error) error {
 	if errors.Is(cause, ErrUnavailable) {
@@ -297,10 +289,10 @@ func unavailable(p *Plan, cause error) error {
 	}
 	choices := `use the docker executor, or set sandbox.mode to "off"`
 	if p.Backend != BackendLandlock {
-		choices = `allow them, set sandbox.backend to "landlock" (network off only; .git and .onlybash are then not protected and no file is hidden), ` + choices
+		choices = `set sandbox.backend to "landlock" (network off only; .git and .onlybash are then not protected and no file is hidden), ` + choices
 	}
 	if m := (missing{}); errors.As(cause, &m) {
-		return errs.Errorf("the command sandbox does not work here, so nothing was run: %w. Choices: %s (%w)", cause, choices, ErrMissing)
+		return errs.Errorf("the command sandbox does not work here, so nothing was run: %w. %s. Other choices: %s (%w)", cause, adviceHere(m.error), choices, ErrMissing)
 	}
 	return errs.Errorf("the command sandbox could not be started for sure, so nothing was run: %w. Try again; if it stays so: %s (%w)", cause, choices, ErrUnavailable)
 }
