@@ -11,6 +11,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -42,7 +43,7 @@ func TestChannel(t *testing.T) {
 	sid := r.turn("", "mcp_config", string(conf), ChannelsKey, "server:chat")
 	time.Sleep(300 * time.Millisecond) // tail has opened the file
 	r.say(message)
-	eventually(t, "a pending wake", func() bool { return r.srv.shells.PendingWake(sid) != "" })
+	r.wakeComes(sid, core.WakeSession)
 	r.clock.Advance(time.Minute)
 	eventually(t, "the wake", func() bool { return len(r.wakes(sid)) == 1 && r.wakes(sid)[0].State.Terminal() })
 	r.quiet(sid)

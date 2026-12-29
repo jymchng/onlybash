@@ -4,25 +4,24 @@ package webui
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/jymchng/onlybash/test/chrome"
+	"github.com/jymchng/onlybash/test/lab"
 )
 
 // Card #512: the page shows what a MessageDisplay hook made of an answer, also
 // nothing, and the text where no hook changed it.
 func TestShowsWhatAHookMadeOfAnAnswer(t *testing.T) {
 	s, page := newStandIn(), Handler()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := lab.Serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/web/") || strings.HasPrefix(r.URL.Path, "/v1/") {
 			s.serve(w, r)
 			return
 		}
 		page.ServeHTTP(w, r)
 	}))
-	t.Cleanup(func() { srv.CloseClientConnections(); srv.Close() })
 	p := chrome.Start(t).Phone()
 	p.Go(srv.URL + "/#code=standin-code")
 	p.Sees(first)

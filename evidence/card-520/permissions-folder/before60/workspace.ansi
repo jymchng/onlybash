@@ -1,0 +1,34 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.8.190[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/tmp/demo/…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mPermissions[0m  Recently blocked   Allow   Ask   Deny
+  [1;7mWorkspace [0m  Auto mode
+  [38;5;245mOnlyBash can read files in the workspace, and make edits[39m
+  [38;5;245mwhen auto-accept edits is on.[39m
+  Started in:
+  /tmp/demo/a-folder-with-a-long-name/
+  and-another-folder-with-a-long-name-in-it/the-end
+  [38;5;205m❯ Add directory…[39m
+  [38;5;245m↓ to navigate · ←/→ to switch · esc to close[39m
+

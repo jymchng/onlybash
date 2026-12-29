@@ -66,14 +66,18 @@ func (e *Executor) modelSwitchRequest(ctx context.Context, event string, session
 		return 0
 	}
 	tokens := number("context_tokens")
-	rate, pricing := 6.25, "default" // $ per million: $5 to read, and a quarter more to keep it
+	price, pricing := model.Pricing{InputPerMTok: 5}, "default"
 	if st, err := config.LoadSettings(taskFlag(last)); err == nil {
 		if p, ok := st.PricingFor(sw.Provider, sw.To); ok && p.InputPerMTok > 0 {
-			rate, pricing = p.At(time.Now()).CacheWriteRate(), "catalog"
+			price, pricing = p.At(time.Now()), "catalog"
 			if own, ok := config.BuiltinSettings().PricingFor(sw.Provider, sw.To); !ok || own.InputPerMTok != p.InputPerMTok {
 				pricing = "configured"
 			}
 		}
+	}
+	rate := price.CacheWriteRate()
+	if life == time.Hour {
+		rate = price.CacheWriteHourRate()
 	}
 	r.Model = sw.From
 	if event == hooks.PostModelSwitch {

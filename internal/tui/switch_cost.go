@@ -154,6 +154,9 @@ func (m *model) rereads(st *config.Settings, provider, id, why string) string {
 		rate := p.InputPerMTok
 		if _, ps, _ := st.LookupProvider(provider); ps.API == string(llm.WireAnthropic) || l.written && sameProvider(st, l.provider, provider) {
 			rate = p.CacheWriteRate() // these charge for keeping them, too
+			if cacheLife(st, provider) >= time.Hour {
+				rate = p.CacheWriteHourRate()
+			}
 		}
 		text += i18n.T(": about ") + aboutUSD(l.cached, rate)
 		if p, ok := st.PricingFor(l.provider, l.model); ok && p.CacheReadPerMTok > 0 {

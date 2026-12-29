@@ -13,6 +13,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -219,7 +220,7 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 	seen := &leaks{seen: map[string][]byte{}}
 
 	// What the person said or saw is in the conversation, and goes to the model.
-	conversation := []string{"file:home/.onlybash/sessions/**", "file:home/.onlybash/debug/**", "file:home/.onlybash/daemon/state.json*", "model:body", "screen:conversation", "screen:/*", "out:session export", "out:-p"}
+	conversation := []string{"file:home/.onlybash/sessions/**", "file:home/.onlybash/debug/**", "file:home/.onlybash/daemon/state.json*", "model:body", "screen:conversation", "screen:/*", "out:session export", "out:-p", "browser:/v1/**", "browser:/web/sessions/**"}
 	var marks []*mark
 	secret := func(name string, may ...string) string {
 		m := &mark{name, "mark" + strings.ToLower(rand.Text()), may}
@@ -428,6 +429,7 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 	session := w.newest(filepath.Join(home, ".onlybash", "sessions"))
 	run("session export", "", "session", "export", "--all", session)
 	w.api(seen)
+	w.browser(seen)
 
 	// The daemon dies, and the next start says so.
 	pid := w.daemonPID()
@@ -576,4 +578,66 @@ func (w *walk) api(seen *leaks) {
 	for _, p := range []string{"/v1/runtime/info", "/v1/mcp" + project, "/v1/hooks" + project, "/v1/skills" + project, "/v1/remote/hosts", "/v1/models", "/v1/agents", "/v1/spending"} {
 		get(p)
 	}
+}
+
+// browser signs in as the page does and asks for all that the page can: it is
+// told what the conversations say, and nothing of the settings.
+func (w *walk) browser(seen *leaks) {
+	w.t.Helper()
+	p := w.open(160, "web", "--addr", "127.0.0.1:0")
+	base, code, _ := strings.Cut(p.link(), "#")
+	base, code = strings.TrimSuffix(base, "/"), code[strings.LastIndex(code, "=")+1:]
+	jar, _ := cookiejar.New(nil)
+	c := &http.Client{Jar: jar, Timeout: 30 * time.Second}
+	key := "1"
+	ask := func(method, path, body string) []byte {
+		req, _ := http.NewRequest(method, base+path, strings.NewReader(body))
+		req.Header.Set("X-OnlyBash-Web", key)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Origin", base)
+		res, err := c.Do(req)
+		if err != nil {
+			w.t.Fatal(err)
+		}
+		defer res.Body.Close()
+		data, _ := io.ReadAll(res.Body)
+		if res.StatusCode != http.StatusOK {
+			w.t.Errorf("a browser: %s %s: %d %s", method, path, res.StatusCode, data)
+		}
+		return data
+	}
+	var in struct{ Key string }
+	if err := json.Unmarshal(ask("POST", "/web/sign-in", `{"code":"`+code+`"}`), &in); err != nil || in.Key == "" {
+		w.t.Fatal("not signed in", err)
+	}
+	key = in.Key
+	get := func(path string) []byte {
+		data := ask("GET", path, "")
+		seen.add("browser:"+path, data)
+		return data
+	}
+	var all struct {
+		Sessions []struct {
+			ID string `json:"session_id"`
+		} `json:"sessions"`
+		Tasks []struct {
+			ID string `json:"task_id"`
+		} `json:"tasks"`
+	}
+	for _, path := range []string{"/web/me", "/web/folders", "/v1/sessions", "/v1/tasks", "/v1/approvals"} {
+		_ = json.Unmarshal(get(path), &all)
+	}
+	if len(all.Sessions) == 0 || len(all.Tasks) == 0 {
+		w.t.Errorf("a browser sees %d conversations and %d turns", len(all.Sessions), len(all.Tasks))
+	}
+	for _, s := range all.Sessions {
+		get("/v1/sessions/" + s.ID)
+		get("/v1/sessions/" + s.ID + "/transcript")
+		get("/web/sessions/" + s.ID + "/changes")
+	}
+	for _, t := range all.Tasks {
+		get("/v1/tasks/" + t.ID)
+		get("/v1/tasks/" + t.ID + "/events/stream") // of a turn that ended, so it ends too
+	}
+	p.keys("C-c")
 }

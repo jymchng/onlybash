@@ -95,6 +95,7 @@ func readOpenAIStream(ctx context.Context, resp *http.Response, st *streamState)
 		}
 		if u := ch.Usage; u != nil {
 			out.Usage = *u
+			out.Usage.hour = st != nil && st.hour
 		}
 		for _, c := range ch.Choices {
 			if c.Index != 0 {

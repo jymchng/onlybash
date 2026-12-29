@@ -14,6 +14,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/plugins"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/startedby"
 )
 
 func TestPluginURLAsks(t *testing.T) {
@@ -66,5 +67,14 @@ func TestPluginURLAsks(t *testing.T) {
 	t.Setenv(sandbox.InCommand, "1")
 	if n, ok, out := try(fresh(), pinned, ""); n != 0 || ok || !strings.Contains(out, "not a command that OnlyBash runs") {
 		t.Errorf("a digest from the agent: %d %v %s", n, ok, out)
+	}
+	t.Setenv(sandbox.InCommand, "") // the daemon knows it all the same
+	ask := startedby.Daemon
+	defer func() { startedby.Daemon = ask }()
+	startedby.Daemon = func() bool { return true }
+	for _, typed := range []string{"", "y\n"} {
+		if n, ok, out := try(fresh(), pinned, typed); n != 0 || ok || !strings.Contains(out, "not a command that OnlyBash runs") {
+			t.Errorf("a digest from the agent without the mark: %d %v %s", n, ok, out)
+		}
 	}
 }

@@ -24,10 +24,10 @@ func TestLostUsage(t *testing.T) {
 		bodies []string
 		want   string
 	}{
-		{"broken twice, then whole", WireAnthropic, []string{start + "RESET", start, start + end}, "[{3 1 40 5 0} {3 1 40 5 0}] {3 9 40 5 0}"},
-		{"nothing named", WireAnthropic, []string{"RESET", start + end}, "[] {3 9 40 5 0}"},
-		{"an error in the stream", WireAnthropic, []string{start + "data: {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"no\"}}\n\n"}, "[{3 1 40 5 0}] {0 0 0 0 0}"},
-		{"openai", WireOpenAI, []string{chunk + "RESET", chunk + openAIFinished}, "[{6 2 4 0 0}] {6 2 4 0 0}"},
+		{"broken twice, then whole", WireAnthropic, []string{start + "RESET", start, start + end}, "[{3 1 40 5 0 0} {3 1 40 5 0 0}] {3 9 40 5 0 0}"},
+		{"nothing named", WireAnthropic, []string{"RESET", start + end}, "[] {3 9 40 5 0 0}"},
+		{"an error in the stream", WireAnthropic, []string{start + "data: {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"no\"}}\n\n"}, "[{3 1 40 5 0 0}] {0 0 0 0 0 0}"},
+		{"openai", WireOpenAI, []string{chunk + "RESET", chunk + openAIFinished}, "[{6 2 4 0 0 0}] {6 2 4 0 0 0}"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p, _ := breakingProvider(t, c.wire, c.bodies...)
