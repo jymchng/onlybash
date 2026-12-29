@@ -249,9 +249,16 @@ func codexInput(msgs []Message) []codexItem {
 	return in
 }
 
-// parseCodexStream reads the SSE body (or a whole JSON response, if the body
-// turns out to be one) into a Response.
+// parseCodexStream is parseResponses for ChatGPT.
 func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response, error) {
+	out, _, err := parseResponses("chatgpt", r, modelName, st)
+	return out, err
+}
+
+// parseResponses reads the SSE body (or a whole JSON response, if the body
+// turns out to be one) of the Responses API into a Response, and the output
+// items it is made of. who is named in errors.
+func parseResponses(who string, r io.Reader, modelName string, st *streamState) (*Response, []json.RawMessage, error) {
 	br := bufio.NewReaderSize(r, 64<<10)
 	peek, _ := br.Peek(1)
 	if len(peek) == 1 && peek[0] == '{' {
@@ -260,17 +267,19 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 		}
 		data, err := io.ReadAll(io.LimitReader(br, 32<<20))
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if json.Unmarshal(data, &whole) == nil && len(whole.Response) > 0 {
 			data = whole.Response
 		}
-		return codexFinal(data, modelName, "", nil)
+		out, err := codexFinalFor(who, data, modelName, "", nil)
+		return out, outputItems(data), err
 	}
 
 	var text strings.Builder
 	calls := map[string]*ToolCall{}
 	var order []string
+	var items []json.RawMessage
 	var final json.RawMessage
 	done := false
 	sse := newSSEReaderFrom(br)
@@ -284,7 +293,7 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 			if final != nil {
 				break // the answer is whole
 			}
-			return nil, brokenOff(err)
+			return nil, nil, brokenOff(err)
 		}
 		if string(data) == "[DONE]" {
 			done = true
@@ -295,16 +304,21 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 			continue
 		}
 		switch ev.Type {
-		case "response.output_text.delta":
+		case "response.output_text.delta", "response.refusal.delta":
 			text.WriteString(ev.Delta)
 			st.text(ev.Delta)
 		case "response.output_item.done":
-			if ev.Item != nil && ev.Item.Type == "function_call" {
-				key := ev.Item.CallID
+			var item codexOutItem
+			if json.Unmarshal(ev.Item, &item) != nil {
+				continue
+			}
+			items = append(items, bytes.Clone(ev.Item))
+			if item.Type == "function_call" {
+				key := item.CallID
 				if _, ok := calls[key]; !ok {
 					order = append(order, key)
 				}
-				calls[key] = &ToolCall{ID: ev.Item.CallID, Name: ev.Item.Name, Arguments: ev.Item.Arguments}
+				calls[key] = &ToolCall{ID: item.CallID, Name: item.Name, Arguments: item.Arguments}
 			}
 		case "response.completed", "response.incomplete":
 			final = ev.Response
@@ -320,15 +334,15 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 				msg = string(data)
 			}
 			if passingError(msg, codexErrorCodes(data)...) {
-				return nil, errs.Errorf("chatgpt: %s: %w", truncateStr(msg, 400), errDown)
+				return nil, nil, errs.Errorf("%s: %s: %w", who, truncateStr(msg, 400), errDown)
 			}
 			if text.Len() == 0 && strings.Contains(strings.ToLower(msg), "image") {
-				return nil, errs.Errorf("chatgpt: %s: %w", truncateStr(msg, 400), ErrInvalidRequest)
+				return nil, nil, errs.Errorf("%s: %s: %w", who, truncateStr(msg, 400), ErrInvalidRequest)
 			}
 			if strings.Contains(msg, "usage_limit_reached") || strings.Contains(msg, "rate_limit") {
-				return nil, limitedUntil(errs.Errorf("chatgpt: %s (%w)", truncateStr(msg, 400), ErrRateLimited), bodyReset(data, time.Now()))
+				return nil, nil, limitedUntil(errs.Errorf("%s: %s (%w)", who, truncateStr(msg, 400), ErrRateLimited), bodyReset(data, time.Now()))
 			}
-			return nil, errs.Errorf("chatgpt: %s", truncateStr(msg, 400))
+			return nil, nil, errs.Errorf("%s: %s", who, truncateStr(msg, 400))
 		}
 	}
 	var tc []ToolCall
@@ -336,16 +350,20 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 		tc = append(tc, *calls[k])
 	}
 	if final == nil && (!done || text.Len() == 0 && len(tc) == 0) {
-		return nil, brokenOff(nil) // what came of it is a part, and must not pass for the whole
+		return nil, nil, brokenOff(nil) // what came of it is a part, and must not pass for the whole
 	}
-	return codexFinal(final, modelName, text.String(), tc)
+	out, err := codexFinalFor(who, final, modelName, text.String(), tc)
+	if whole := outputItems(final); len(whole) >= len(items) {
+		items = whole
+	}
+	return out, items, err
 }
 
 // codexStreamEvent is one SSE event of the Responses stream.
 type codexStreamEvent struct {
 	Type     string          `json:"type"`
 	Delta    string          `json:"delta"`
-	Item     *codexOutItem   `json:"item"`
+	Item     json.RawMessage `json:"item"`
 	Response json.RawMessage `json:"response"`
 	Error    json.RawMessage `json:"error"`
 	Message  string          `json:"message"`
@@ -370,17 +388,33 @@ func codexErrorCodes(data []byte) []any {
 	return []any{ev.Status, ev.Code, ev.Error.Code, ev.Error.Type, ev.Response.Error.Code, ev.Response.Error.Type}
 }
 
-type codexOutItem struct {
-	Type      string         `json:"type"`
-	Name      string         `json:"name"`
-	Arguments string         `json:"arguments"`
-	CallID    string         `json:"call_id"`
-	Content   []codexContent `json:"content"`
+// outputItems are the output items of a response object.
+func outputItems(raw json.RawMessage) []json.RawMessage {
+	var r struct {
+		Output []json.RawMessage `json:"output"`
+	}
+	_ = json.Unmarshal(raw, &r)
+	return r.Output
 }
 
-// codexFinal merges the completed response object (usage, any items the
-// deltas missed) with streamed text and tool calls.
+type codexOutItem struct {
+	Type      string `json:"type"`
+	Name      string `json:"name"`
+	Arguments string `json:"arguments"`
+	CallID    string `json:"call_id"`
+	Content   []struct {
+		Text    string `json:"text"`
+		Refusal string `json:"refusal"`
+	} `json:"content"`
+}
+
 func codexFinal(raw json.RawMessage, modelName, text string, calls []ToolCall) (*Response, error) {
+	return codexFinalFor("chatgpt", raw, modelName, text, calls)
+}
+
+// codexFinalFor merges the completed response object (usage, any items the
+// deltas missed) with streamed text and tool calls.
+func codexFinalFor(who string, raw json.RawMessage, modelName, text string, calls []ToolCall) (*Response, error) {
 	var r struct {
 		Output []codexOutItem `json:"output"`
 		Status string         `json:"status"`
@@ -404,32 +438,29 @@ func codexFinal(raw json.RawMessage, modelName, text string, calls []ToolCall) (
 		_ = json.Unmarshal(raw, &r)
 	}
 	if r.Error != nil && r.Error.Message != "" {
-		return nil, errs.Errorf("chatgpt: %s", truncateStr(r.Error.Message, 600))
+		return nil, errs.Errorf("%s: %s", who, truncateStr(r.Error.Message, 600))
 	}
 	// A call that was cut off may be only here: the stream has no
 	// output_item.done for it.
 	noText, noCalls := text == "", len(calls) == 0
-	if noText || noCalls {
-		var b strings.Builder
-		for _, it := range r.Output {
-			switch it.Type {
-			case "message":
-				if !noText {
-					continue
-				}
-				for _, c := range it.Content {
-					b.WriteString(c.Text)
-				}
-			case "function_call":
-				if !noCalls {
-					continue
-				}
-				calls = append(calls, ToolCall{ID: it.CallID, Name: it.Name, Arguments: it.Arguments})
+	refused := false
+	var b strings.Builder
+	for _, it := range r.Output {
+		switch it.Type {
+		case "message":
+			for _, c := range it.Content {
+				refused = refused || c.Refusal != ""
+				b.WriteString(c.Text + c.Refusal)
 			}
+		case "function_call":
+			if !noCalls {
+				continue
+			}
+			calls = append(calls, ToolCall{ID: it.CallID, Name: it.Name, Arguments: it.Arguments})
 		}
-		if noText {
-			text = b.String()
-		}
+	}
+	if noText {
+		text = b.String()
 	}
 	stop := "end_turn"
 	switch {
@@ -439,6 +470,8 @@ func codexFinal(raw json.RawMessage, modelName, text string, calls []ToolCall) (
 		stop = StopMaxTokens
 	case len(calls) > 0:
 		stop = "tool_use"
+	case refused:
+		stop = StopRefusal
 	}
 	return &Response{
 		Message: Message{Role: RoleAssistant, Content: text, ToolCalls: calls},

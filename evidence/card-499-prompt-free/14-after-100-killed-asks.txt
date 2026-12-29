@@ -1,0 +1,26 @@
+❯ hello
+
+● Hello from the stand-in. You said: hello
+
+❯ run: echo two > a.txt; echo two > b.txt; touch ~/slow
+
+● Bash(echo two > a.txt; echo two > b.txt; touch ~/slow)
+  ⎿  (No output)
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false}
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Rewind the conversation and files to before prompt 2
+  “run: echo two > a.txt; echo two > b.txt; touch ~/…”
+
+  2 files cannot be restored without asking:
+    a.txt · the turn was cut off, so who changed it is not known
+    b.txt · the turn was cut off, so who changed it is not known
+
+  ❯ Restore the rest, keep these as they are now
+    Restore them too, replacing what is there now (2 files; /rewind undo brings it back)
+    Leave everything as it is
+
+  ↑/↓ to choose · enter to apply · esc to go back
+

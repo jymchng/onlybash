@@ -24,13 +24,17 @@ type retryWait struct {
 	reason  string
 	silent  *silentWait // the provider sends nothing; nil: it refused or broke off
 	host    string      // the server that refused
+	signIn  []string    // what a command that signs in again prints
 }
 
 // readRetry records a model.retry or a model.waiting event.
 func (m *model) readRetry(ev *core.Event, now time.Time) {
 	switch {
 	case ev.Type != "model.waiting":
-		m.retry = newRetryWait(ev, now)
+		before := m.retry
+		if m.retry = newRetryWait(ev, now); m.retry.signIn != nil && before != nil {
+			m.retry.signIn = lastLines(append(before.signIn, m.retry.signIn...))
+		}
 	case ev.Data["over"] != true:
 		m.retry = newSilentWait(ev, now)
 	case m.retry != nil && m.retry.silent != nil:
@@ -43,6 +47,7 @@ func newRetryWait(ev *core.Event, now time.Time) *retryWait {
 	reason, _ := ev.Data["reason"].(string)
 	host, _ := ev.Data["host"].(string)
 	return &retryWait{
+		signIn:  signInLines(ev),
 		until:   now.Add(time.Duration(num("delay_ms")) * time.Millisecond),
 		attempt: num("attempt"),
 		max:     num("max_attempts"),
@@ -73,6 +78,8 @@ func (m *model) waitHint(dim style) string {
 	hint := ""
 	switch {
 	case m.retry == nil:
+	case m.retry.signIn != nil:
+		return m.signInText(dim)
 	case m.retry.silent != nil && !m.silentFits(m.retry):
 		hint = m.retry.silent.hint()
 	case m.retry.host != "" && m.retry.overloaded():
@@ -93,7 +100,9 @@ func (m *model) waitHint(dim style) string {
 // printLimit says on w, for -p, that the run waits for a rate limit.
 func printLimit(w io.Writer, ev *core.Event) {
 	now := time.Now()
-	if r := newRetryWait(ev, now); r.status == 429 {
+	if r := newRetryWait(ev, now); r.signIn != nil {
+		fmt.Fprintln(termtext.Terminal(w), "↻ signing in again: "+plainLine(r.signIn[0]))
+	} else if r.status == 429 {
 		fmt.Fprintln(termtext.Terminal(w), "⚠ "+r.line(now)+" · Ctrl+C to stop")
 	}
 }
@@ -105,6 +114,9 @@ func (r *retryWait) overloaded() bool {
 func (r *retryWait) line(now time.Time) string {
 	if r.silent != nil {
 		return r.silentLine(now)
+	}
+	if r.signIn != nil {
+		return i18n.T("The sign-in at the model's cloud is over · signing in again")
 	}
 	what, why := i18n.T("Model request failed"), ""
 	switch {

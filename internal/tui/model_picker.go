@@ -384,6 +384,8 @@ func (m *model) providerHint(p *client.ProviderModels) string {
 		return fmt.Sprintf("%s is %s. Then reopen /model", p.Title, m.localState(p))
 	case p.Auth == "chatgpt-oauth":
 		return "Sign in first: onlybash auth login " + p.Name
+	case cloudNeeds(p, false) != "":
+		return cloudNeeds(p, false)
 	case len(p.KeyEnv) > 0:
 		return fmt.Sprintf("%s needs a key: export %s, or run onlybash auth login %s", p.Title, p.KeyEnv[0], p.Name)
 	case p.Error != "":
@@ -533,13 +535,16 @@ func (m *model) renderModelPicker(width, height int) string {
 			if r.provider.Name == curProvider && r.model == curModel {
 				mark = st.green.Render(" ✔")
 			}
-			label := fitWidth(r.model, width-8)
+			if slices.Contains(r.provider.NoTools, r.model) {
+				mark += st.dim.Render(" · takes no tools")
+			}
+			label := fitWidth(r.model, width-8-textWidth(mark))
 			at++
 			b.WriteString(st.hit(hitEnter, at, at == p.sel))
 			if r.provider == selRow.provider && r.model == selRow.model {
 				pickerLine(&b, st.accent.Render("❯ "+label)+mark)
 			} else if !r.provider.Configured {
-				pickerLine(&b, "  "+st.dim.Render(label))
+				pickerLine(&b, "  "+st.dim.Render(label)+mark)
 			} else {
 				pickerLine(&b, "  "+label+mark)
 			}
@@ -631,6 +636,8 @@ func (m *model) shortHint(p *client.ProviderModels) string {
 		return m.localState(p)
 	case p.Auth == "chatgpt-oauth":
 		return "onlybash auth login " + p.Name
+	case cloudNeeds(p, true) != "":
+		return "needs " + cloudNeeds(p, true)
 	case len(p.KeyEnv) > 0:
 		return "needs $" + p.KeyEnv[0]
 	}

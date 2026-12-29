@@ -1,0 +1,22 @@
+✓ sch_my805j2n885c2a8cc57b0c6f saved; first run Tue 2026-12-29 01:04
+== 01:03:19 update
+✓ updated 0.8.204 → v0.8.902 (/data/workspace/wt/tmp-501/w/q-before/home/.local/bin/onlybash)
+The daemon stays on 0.8.204 while 1 task and 0 background shells run, and switches to v0.8.902 afterwards. `onlybash restart` switches now and stops them.
+== 01:04:30
+⚠ the daemon runs 0.8.204 (this is 0.8.902) with 1 task and 0 background shells running; the next start of onlybash after that switches it · `onlybash restart` switches now
+== 01:04:43 answered; daemon 0.8.902
+asked
+browser: 'from the browser, before': HTTP 202 after 0 s {"task_id":"tsk_my8081qz4cc3b253656b3965","queued":false}
+
+✓ sch_my8084daf56b592190323ddf saved; first run Tue 2026-12-29 01:06
+== 01:05:20 update
+✓ updated 0.8.901 → v0.8.902 (/data/workspace/wt/tmp-501/w/q-after/home/.local/bin/onlybash)
+The daemon stays on 0.8.901 while 1 task and 0 background shells run, and switches to v0.8.902 afterwards. `onlybash restart` switches now and stops them.
+browser: 'from the browser, after the update': HTTP 202 after 0 s {"task_id":"tsk_my808ec19671bd5d1ed0f0fb","queued":false}
+
+== 01:06:31
+⚠ the daemon runs 0.8.901 (this is 0.8.902) with 1 task and 0 background shells running; it will switch when idle · `onlybash restart` switches now
+== 01:06:43 answered; daemon 0.8.902
+browser: 'from the browser, after the switch': HTTP 202 after 0 s {"task_id":"tsk_my809zq705ac6cf5cae2250c","queued":false}
+
+asked

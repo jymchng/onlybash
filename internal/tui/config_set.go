@@ -134,6 +134,8 @@ func (m *model) setOne(p configPair) (string, error) {
 	case p.key == "theme" && p.value != "" && m.showTheme(p.value):
 	case p.key == "editorMode" && (p.value == "vim" || p.value == "normal"):
 		m.setEditorMode(p.value)
+	case p.key == "alwaysThinkingEnabled":
+		m.opts.NoThinking = p.value == "false"
 	case slices.Contains(configAtOnce, p.key):
 	case config.NeedsRestart(p.key):
 		text += i18n.T(" The daemon takes it over when it starts again: /restart-daemon.")

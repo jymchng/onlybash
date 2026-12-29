@@ -35,6 +35,8 @@ type standin struct {
 	progress               atomic.Int64 // requests, pieces of answers and ended turns; see guard
 	open, held             atomic.Int64
 
+	noise *noise // of TestFair
+
 	mu    sync.Mutex
 	turns map[string]*spans
 }
@@ -89,6 +91,9 @@ func (m *standin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Messages) == 0 {
 		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if m.noise != nil && m.crowd(w, r, string(req.Messages[len(req.Messages)-1].Content), req.Messages[len(req.Messages)-1].Role) {
 		return
 	}
 	id := ""

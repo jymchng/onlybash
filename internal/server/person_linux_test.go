@@ -1,10 +1,12 @@
 package server
 
 import (
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -55,7 +57,51 @@ func TestPeerOrigin(t *testing.T) {
 		}
 		mu.Unlock()
 	}
-	if got := peerOrigin("127.0.0.1:1", "127.0.0.1:2", nobody); got != fromUnknown {
+	if got := peerOrigin("127.0.0.1:1", "127.0.0.1:2", nobody); got != fromHidden {
 		t.Errorf("no such connection: %q", got)
+	}
+}
+
+// A daemon that another one started keeps the limit it has.
+func TestMarkedLimits(t *testing.T) {
+	for most, want := range map[uint64]bool{819200: false, 819199: true, 1<<64 - 1: false, 1<<64 - 2: true, 1<<64 - 3: false} {
+		if got := marked(most); got != want {
+			t.Errorf("%d: %v", most, got)
+		}
+	}
+}
+
+// The search runs for each connection on computers with thousands of open
+// files: it must not allocate for each of them.
+func TestSocketOwnerIsCheap(t *testing.T) {
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+	conn, err := net.Dial("tcp4", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	for range 300 {
+		f, err := os.Open(os.DevNull)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = f.Close() }()
+	}
+	socketOwner := func(client, server string) int {
+		link, _ := socketOf(client, server)
+		pid, _ := holder(link)
+		return pid
+	}
+	if pid := socketOwner(conn.LocalAddr().String(), ln.Addr().String()); pid != os.Getpid() {
+		t.Fatalf("owner %d, want %d", pid, os.Getpid())
+	}
+	procs, _ := filepath.Glob("/proc/[0-9]*")
+	most := float64(200 + 4*len(procs))
+	if n := testing.AllocsPerRun(3, func() { socketOwner(conn.LocalAddr().String(), ln.Addr().String()) }); n > most {
+		t.Errorf("%.0f allocations with %d processes, more than %.0f", n, len(procs), most)
 	}
 }

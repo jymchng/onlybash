@@ -74,6 +74,9 @@ func (m *model) colorCommand(args string) {
 
 // promptRuleStyle colours the prompt bar's rules when /color set one.
 func promptRuleStyle(o *Options, st *styles) style {
+	if o.PromptColor == "" && st.accents != nil {
+		return st.rule
+	}
 	if o.PromptColor == "" || o.Plain {
 		return st.dim
 	}

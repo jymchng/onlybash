@@ -1,0 +1,25 @@
+{
+ "duration_api_ms": 317,
+ "duration_ms": 804,
+ "errors": [
+  "no result in the form of the JSON schema after 5 answers (MAX_STRUCTURED_OUTPUT_RETRIES): the model answered in plain text"
+ ],
+ "is_error": true,
+ "modelUsage": {},
+ "num_turns": 5,
+ "permission_denials": [],
+ "result": "no result in the form of the JSON schema after 5 answers (MAX_STRUCTURED_OUTPUT_RETRIES): the model answered in plain text",
+ "session_id": "ses_my7x1gs778acf93f28c4e8a3",
+ "stop_reason": "end_turn",
+ "subtype": "error_max_structured_output_retries",
+ "terminal_reason": "structured_output_retry_exhausted",
+ "total_cost_usd": 0,
+ "type": "result",
+ "usage": {
+  "cache_creation_input_tokens": 0,
+  "cache_read_input_tokens": 0,
+  "input_tokens": 0,
+  "output_tokens": 0
+ },
+ "uuid": "34960073-4c06-486f-bc80-f3cdd0a93759"
+}

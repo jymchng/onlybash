@@ -1,0 +1,15 @@
+Answer to prompt 1.
+backgrounded · ses_my81mwxz9da2b6fceb80a08b · long
+$ onlybash update
+Downloading onlybash_0.8.206_linux_amd64.tar.gz…
+✓ updated 0.8.203 → v0.8.206 (/data/workspace/wt/tmp-501/w/gh/home/.local/bin/onlybash)
+The daemon stays on 0.8.203 while 1 task and 0 background shells run, and switches to v0.8.206 afterwards. `onlybash restart` switches now and stops them.
+onlybash
+daemon killed with -9 while it waited
+$ onlybash -p two --continue
+⚠ The OnlyBash daemon ended without warning: it was killed, or the computer stopped or ran out of memory. Log: /data/workspace/wt/tmp-501/w/gh/ob/daemon.log
+Answer to prompt 3.
+Session ses_my81mwxz9da2b6fceb80a08b · long
+daemon 0.8.206
+COMPLETED long
+COMPLETED -

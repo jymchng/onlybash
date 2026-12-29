@@ -1,0 +1,34 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+DIR/proj/.onlybash/worktrees/session-b92d9be8
+
+❯ hello from here
+
+● Hello from the stand-in. You said: hello from here
+
+❯ !cat where.txt; hostname
+  ⎿  Not run: this conversation works on gpu, and ! runs commands on this computer. Ask for the
+     command in a prompt: the agent runs it on gpu. For one on this computer use another terminal.
+
+
+
+
+
+
+
+
+
+
+───────────────────────────────────────────────────────────────────────────────────────── gpu:same ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

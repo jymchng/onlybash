@@ -249,6 +249,13 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 	if dir := mirror.Remote.ProjectDir; dir != "" {
 		meta[ProjectDirKey] = dir
 	}
+	switch mode := m.modeNow(ctx); mode {
+	case core.PermAuto, core.PermBypass:
+	case core.PermDontAsk:
+		meta[metaModeCeiling] = string(core.PermManual)
+	default: // which mode the session has there is not known here
+		meta[metaModeCeiling] = string(mode)
+	}
 	ref, err := c.SubmitTask(ctx, rs.AgentID, client.TaskSubmit{Input: text, SessionID: rs.ID, Metadata: meta}, "msg:"+randomHex(8))
 	if err != nil {
 		return nil, errs.Errorf("message %s: %w", r.Name, err)
@@ -305,6 +312,15 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 	}
 	text := runtime.MessageText(m.senderName(ctx), m.session.ID, message)
 	d := &runtime.Delivery{To: r.Name, SessionID: r.SessionID}
+	var extra map[string]string
+	if r.Kind == "session" && !m.answers(r) {
+		if d.Mode, err = m.exec.senderCeiling(ctx, m.modeNow(ctx), r); err != nil {
+			return nil, err
+		}
+		if d.Mode != "" {
+			extra = map[string]string{metaModeCeiling: string(d.Mode)}
+		}
+	}
 	if r.State == "busy" {
 		if m.exec.srv.shells == nil {
 			return nil, errs.Errorf("%s is busy and messages cannot be queued", r.Name)
@@ -314,7 +330,7 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 		d.Status = "queued"
 		return d, nil
 	}
-	id, err := m.startTurn(ctx, r, text)
+	id, err := m.exec.startMessageTurnMeta(ctx, r, text, m.session.ID, extra)
 	if err != nil {
 		return nil, err
 	}
@@ -326,7 +342,7 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 // daemon, or a peer's reply_to address. This session's own socket goes as
 // reply_to, so the recipient can answer.
 func (m *messenger) sendSocket(ctx context.Context, to, path, message string) (*runtime.Delivery, error) {
-	req := ctlsock.Request{Op: "send", Message: message, From: m.senderName(ctx)}
+	req := ctlsock.Request{Op: "send", Message: message, From: m.senderName(ctx), Mode: string(m.modeNow(ctx))}
 	if own := m.exec.srv.ctl.ensure(m.session.ID); own != "" {
 		if own == path {
 			return nil, errs.Errorf("%s is this session's own socket", to)
@@ -339,7 +355,7 @@ func (m *messenger) sendSocket(ctx context.Context, to, path, message string) (*
 	if err != nil {
 		return nil, errs.Errorf("message %s: %w", to, err)
 	}
-	return &runtime.Delivery{To: to, SessionID: resp.SessionID, Status: resp.Status, TaskID: resp.TaskID}, nil
+	return &runtime.Delivery{To: to, SessionID: resp.SessionID, Status: resp.Status, TaskID: resp.TaskID, Mode: core.PermissionMode(resp.PermissionMode)}, nil
 }
 
 // matchRecipient finds `to` by session id, name or alias (case ignored),
@@ -389,11 +405,6 @@ func (m *messenger) senderName(ctx context.Context) string {
 	return "another agent"
 }
 
-// startTurn runs the message as a new task in the recipient's session.
-func (m *messenger) startTurn(ctx context.Context, r *recipient, text string) (string, error) {
-	return m.exec.startMessageTurn(ctx, r, text, m.session.ID)
-}
-
 // startMessageTurn runs a message as a new task in r's session; from is
 // recorded as the task's message_from (a session id or a socket address).
 func (e *Executor) startMessageTurn(ctx context.Context, r *recipient, text, from string) (string, error) {
@@ -401,7 +412,7 @@ func (e *Executor) startMessageTurn(ctx context.Context, r *recipient, text, fro
 }
 
 // startMessageTurnMeta is startMessageTurn with extra task metadata (a
-// fabric request's reply address, PRD-014).
+// fabric request's reply address, PRD-014, or the sender's mode).
 //
 //go:noinline
 func (e *Executor) startMessageTurnMeta(ctx context.Context, r *recipient, text, from string, extra map[string]string) (string, error) {
@@ -440,8 +451,10 @@ func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from s
 			}
 		}
 		inheritRestrictions(meta, r.last)
-		if r.last.Metadata["delegated"] == "true" {
-			inheritCeiling(meta, r.last, e.srv.modes) // still that phase's subagent
+		// Still that phase's subagent, or a turn that goes on with what an
+		// agent in a narrower mode asked for.
+		if md := r.last.Metadata; md["delegated"] == "true" || md["message_from"] != "" && md[core.MetaWorkflowRunID] == "" {
+			inheritCeiling(meta, r.last, e.srv.modes)
 		}
 		if r.last.Execution.Mode != "" {
 			exec = r.last.Execution

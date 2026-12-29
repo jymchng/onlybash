@@ -1,0 +1,32 @@
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.8.250[0m[38;5;245m · eu.anthropic.claude-one-v1:0[39m
+[38;5;245m/work/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mhello [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mAn answer by way of Bedrock's event stream.
+
+[38;5;245m✻ Brewed for 0s · 18 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mand with no access? [49m
+
+[38;5;203m✗ This AWS account has no access to the model "eu.anthropic.claude-one-v1:0" in the region eu-west-1
+  (HTTP 403 AccessDeniedException). Open the model in the model catalog of the Bedrock console, in[39m
+[38;5;203m  that region, and ask for access. Pick another with /model, or start with onlybash --model ID.[39m
+[38;5;203m  bedrock says: You don't have access to the model with the specified model ID.[39m
+
+[38;5;205m[48;5;236m❯ [39mwrong clock [49m
+
+[38;5;203m✗ The clock of this computer is 21m behind AWS's (HTTP 403 InvalidSignatureException). Set this[39m
+[38;5;203m  computer's clock to the right time, then send it again.[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

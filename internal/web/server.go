@@ -42,6 +42,7 @@ type Server struct {
 	streams streams
 	news    news
 	sending sending
+	entered entered
 	bad     *rate         // sign-ins with a wrong code, by address
 	strange *rate         // requests without a session, by address
 	busy    *rate         // requests of a device
@@ -114,7 +115,12 @@ func (s *Server) handle(pattern string, params []string, h handler) {
 		if c == nil {
 			c = &http.Cookie{}
 		}
-		d, ok := s.o.Devices.find(c.Value, r.Header.Get(KeyHeader))
+		d, ok, err := s.o.Devices.find(c.Value, r.Header.Get(KeyHeader))
+		if err != nil { // no 401: the page would throw its key away
+			slog.Warn("web: who is signed in", "err", err)
+			fail(w, refuse(http.StatusServiceUnavailable, "devices", "The list of signed-in browsers cannot be read now. Try again; onlybash doctor says more."))
+			return
+		}
 		if !ok {
 			if wait := s.strange.allow(address(r)); wait > 0 {
 				fail(w, slowDown(wait))
@@ -252,9 +258,13 @@ func (s *Server) watch(ctx context.Context, stop context.CancelCauseFunc) {
 
 func (s *Server) signIn(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Code string `json:"code"`
+		Code    string `json:"code"`
+		Attempt string `json:"attempt"` // the page's own secret for this try
 	}
 	err := decode(w, r, &in)
+	if err == nil {
+		err = checkAttempt(in.Attempt)
+	}
 	if err == nil && (r.Header.Get(KeyHeader) == "" || r.URL.RawQuery != "") {
 		err = refuse(http.StatusBadRequest, "invalid_request", "The header "+KeyHeader+" is missing.")
 	}
@@ -262,7 +272,7 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	d, cookie, key, err := s.o.Devices.signIn(in.Code, deviceName(r.UserAgent()))
+	d, cookie, key, err := s.entered.signIn(s.o.Devices, in.Code, in.Attempt, deviceName(r.UserAgent()))
 	if errors.Is(err, errBadCode) {
 		// A right code is never held up, so a flood keeps nobody out.
 		if wait := s.bad.allow(address(r)); wait > 0 {
@@ -290,7 +300,8 @@ func (s *Server) signOut(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if _, err := s.o.Devices.forget(deviceOf(r).ID); err != nil {
-		return err
+		slog.Warn("web: sign out", "err", err)
+		return refuse(http.StatusInternalServerError, "internal", "This browser is still signed in: the list of signed-in browsers could not be changed.")
 	}
 	s.streams.check(s.o.Devices.signedIn)
 	http.SetCookie(w, s.newCookie("", -1))

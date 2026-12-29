@@ -5,6 +5,7 @@
 | [Quick start](../README.md#quick-start) | You want to start a conversation or pipe input to a model. |
 | [config-guide.md](config-guide.md) | You are signing in, selecting a model or connecting a gateway: short recipes. |
 | [configuration.md](configuration.md) | You want every setting: providers, permissions, sandbox, hooks, memory, budgets. |
+| [providers.md](providers.md) | You want to know what a provider was checked against, and how the providers differ. |
 | [env-vars.md](env-vars.md) | You want to know which environment variables count. |
 | [guides/questions-answered.md](guides/questions-answered.md) | You have a question somebody may have asked before. |
 | [account.md](account.md) | You want to sign in with Google or GitHub, or use OnlyBash in CI. |

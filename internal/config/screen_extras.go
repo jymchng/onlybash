@@ -201,6 +201,10 @@ func (s *Settings) onlyOwnScreen(path string) {
 		s.FooterLinksRegexes = nil
 		s.drop(path, why, "footerLinksRegexes")
 	}
+	if s.Spellcheck != nil {
+		s.Spellcheck = nil
+		s.drop(path, why, "spellcheck")
+	}
 	if s.InterfaceLanguage != "" {
 		s.InterfaceLanguage = ""
 		s.drop(path, why, "interfaceLanguage")

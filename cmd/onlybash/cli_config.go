@@ -33,7 +33,7 @@ const configUsage = `Usage:
   onlybash config init [--print]     Write an annotated starter ~/.onlybash/settings.json; if one exists,
                                      write the annotated example to ~/.onlybash/settings.example.json instead
   onlybash config providers          List known providers and whether a key is available
-  onlybash config add-provider NAME --api openai|anthropic --base-url URL [--auth none]
+  onlybash config add-provider NAME --api openai|responses|anthropic --base-url URL [--auth none]
                                      [--key-env VAR | --key-helper CMD] [--model ID] [--local] [--use]
                                      Define a provider in one step, check it and list its /models
   onlybash config get KEY            The value in effect and every settings file that sets it
@@ -58,7 +58,8 @@ Keys (camelCase, as in Claude Code's settings.json):
   effortLevel (low|medium|high|xhigh), modelSettings.MODEL.effortLevel (what /effort saves)
   fileSnapshots, repeatCallNotice ([3,5,8]: mark identical tool calls in a row; off by default)
   preferredNotifChannel (auto|terminal_bell|iterm2|iterm2_with_bell|ghostty|kitty|notifications_disabled)
-  maxOutputTokens, apiKeyHelper, availableModels (["prefix*", "id"]: what /model offers)
+  maxOutputTokens, apiKeyHelper, awsAuthRefresh, awsCredentialExport, gcpAuthRefresh,
+  availableModels (["prefix*", "id"]: what /model offers)
   permissions.allow|ask|deny     rules: Bash(npm run *), Read(./.env), Edit(src/**),
                                  WebFetch(domain:x.com), mcp__server__tool
   permissions.defaultMode        auto|default|acceptEdits|plan|dontAsk|bypassPermissions
@@ -73,8 +74,8 @@ Keys (camelCase, as in Claude Code's settings.json):
                                  approve project (.mcp.json) MCP servers
   disabledMcpServers             other MCP servers that are off
   providers.NAME.FIELD           define or override a provider. FIELD: title, api
-                                 (openai|anthropic|codex), baseUrl, auth (apiKey|optional|
-                                 none|chatgpt-oauth), apiKey, apiKeyEnv, apiKeyHelper,
+                                 (openai|responses|anthropic|codex), baseUrl, auth (apiKey|optional|
+                                 none|chatgpt-oauth|aws-sigv4|google-oauth|azure), apiVersion, apiKey, apiKeyEnv, apiKeyHelper,
                                  authHeader, headers.NAME, model, models, discoverModels,
                                  modelPricing, aliases, local, hidden, disabled
                                  discoverModels true: /model lists <baseUrl>/models.
@@ -301,7 +302,10 @@ func readiness(cfg *config.Config, name string, ps config.ProviderSettings) stri
 		}
 		return "yes"
 	}
+	needs, _ := config.CloudNeeds(ps.Auth)
 	switch {
+	case needs != "":
+		return needs
 	case strings.EqualFold(ps.Auth, "chatgpt-oauth"):
 		return "onlybash auth login " + name
 	case ps.BaseURL == "":
@@ -517,7 +521,7 @@ func configCheck(stdout, stderr io.Writer) int {
 func configAddProvider(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("config add-provider", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	api := fs.String("api", "", "wire API: openai (Chat Completions, most gateways), anthropic (Messages) or codex")
+	api := fs.String("api", "", "wire API: openai (Chat Completions, most gateways), responses (OpenAI's Responses API), anthropic (Messages) or codex")
 	base := fs.String("base-url", "", "API root: OpenAI-style includes /v1 (http://host:4000/v1), Anthropic-style does not (http://host:4000)")
 	auth := fs.String("auth", "", "apiKey (default), optional or none (a keyless local server or gateway)")
 	keyEnv := fs.String("key-env", "", "environment variable holding the key (keeps it out of the file)")
@@ -537,7 +541,7 @@ func configAddProvider(args []string, stdout, stderr io.Writer) int {
 		name = fs.Arg(0)
 	}
 	if name == "" || *api == "" || *base == "" {
-		return usageError(stderr, "config add-provider NAME --api openai|anthropic --base-url URL [--auth none] [--key-env VAR | --key-helper CMD] [--model ID] [--local] [--use] [--scope user|project|local]")
+		return usageError(stderr, "config add-provider NAME --api openai|responses|anthropic --base-url URL [--auth none] [--key-env VAR | --key-helper CMD] [--model ID] [--local] [--use] [--scope user|project|local]")
 	}
 	entry, err := config.ProviderEntry(*api, *base, *auth, *keyEnv, *keyHelper, *modelID, *local)
 	if err != nil {

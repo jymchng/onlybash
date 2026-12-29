@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -52,6 +53,7 @@ type failure struct {
 // guard follows one confined command's start.
 type guard struct {
 	plan   *Plan
+	helper string     // the program that is started
 	status *os.File   // our end of the status pipe
 	child  []*os.File // the helper's ends
 	socket *os.File   // our end of proxyFD
@@ -77,7 +79,7 @@ func attach(cmd *exec.Cmd, helper []string, plan *Plan, hosts Hosts) (*guard, er
 		_, _ = policyR.Close(), policyW.Close()
 		return nil, errs.Errorf("sandbox: %w", err)
 	}
-	g := &guard{plan: plan, status: statusR, child: []*os.File{policyR, statusW}}
+	g := &guard{plan: plan, helper: helper[0], status: statusR, child: []*os.File{policyR, statusW}}
 	if plan.Proxy {
 		pair, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
 		if err != nil {
@@ -161,10 +163,64 @@ func (g *guard) startProxy() error {
 
 // startFailed explains why the helper could not even start.
 func (g *guard) startFailed(err error) error {
-	if errors.Is(err, unix.EPERM) || errors.Is(err, unix.EACCES) || errors.Is(err, unix.ENOSPC) || errors.Is(err, unix.EINVAL) {
-		err = errs.Errorf("this system does not allow unprivileged user namespaces (%w)", err)
+	switch {
+	case errors.Is(err, unix.ENOSPC) && !noNamespaces():
+		err = errs.Errorf("too many user namespaces are in use (%w)", err)
+	case errors.Is(err, unix.EACCES) && unix.Access(g.helper, unix.X_OK) != nil:
+		err = errs.Errorf("OnlyBash's own program cannot be run (%w)", err)
+	case errors.Is(err, unix.ENOSPC), denied(err):
+		err = missing{errs.Errorf("this system does not allow unprivileged user namespaces (%w)", err)}
 	}
 	return unavailable(g.plan, err)
+}
+
+// denied reports an error that says that the system does not allow something
+// or does not have it, and not that it cannot be done now.
+func denied(err error) bool {
+	return slices.ContainsFunc([]error{unix.EPERM, unix.EACCES, unix.EINVAL, unix.ENOSYS, unix.EOPNOTSUPP, unix.ENODEV}, func(no error) bool { return errors.Is(err, no) })
+}
+
+// noNamespaces reports that a limit of the namespaces is 0. With another one
+// they are only used up.
+func noNamespaces() bool {
+	for _, kind := range []string{"user", "mnt", "ipc", "net"} {
+		if data, err := os.ReadFile("/proc/sys/user/max_" + kind + "_namespaces"); err == nil && strings.TrimSpace(string(data)) == "0" {
+			return true
+		}
+	}
+	return false
+}
+
+// tryLeast starts a program under the smallest plan of the kind of p, which
+// names no path of the person. The error is missing when the system does not
+// let even that one start: the plan's own paths can be denied for other
+// reasons.
+func tryLeast(ctx context.Context, helper []string, p *Plan) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	least := &Plan{Backend: p.Backend, Network: p.Network, Proxy: p.Proxy, Least: true}
+	if p.Backend != BackendLandlock {
+		least.Rules = []Rule{{Path: "/etc", Access: AccessHidden}}
+	}
+	cmd := exec.CommandContext(ctx, helper[0], append(append([]string{}, helper[1:]...), probeArg, "{}")...)
+	cmd.Dir, cmd.Env = "/", []string{defaultPathPrefix}
+	setProcessGroup(cmd)
+	cmd.Cancel = func() error { return killProcessGroup(cmd.Process.Pid) }
+	cmd.WaitDelay = 2 * time.Second
+	g, err := attach(cmd, helper, least, func(string, uint16) (bool, error) { return false, errors.New("only a probe") })
+	if err != nil {
+		return err
+	}
+	defer g.close()
+	if err := cmd.Start(); err != nil {
+		return g.startFailed(err)
+	}
+	err = g.started()
+	if err != nil {
+		_ = killProcessGroup(cmd.Process.Pid)
+	}
+	_ = cmd.Wait()
+	return err
 }
 
 // started waits until the command has replaced the helper. An error means
@@ -192,8 +248,11 @@ func (g *guard) started() error {
 		return errs.Errorf("start the command in the sandbox: %s: %w", f.Err, ErrUnavailable)
 	}
 	cause := errs.Errorf("%s: %s", f.Stage, f.Err)
-	if f.Stage == stageMounts && (f.Errno == int(unix.EPERM) || f.Errno == int(unix.EACCES)) {
-		cause = errs.Errorf("this system does not allow unprivileged user namespaces to mount (%s: %s)", f.Stage, f.Err)
+	if denied(unix.Errno(f.Errno)) {
+		if f.Stage == stageMounts && (f.Errno == int(unix.EPERM) || f.Errno == int(unix.EACCES)) {
+			cause = errs.Errorf("this system does not allow unprivileged user namespaces to mount (%s: %s)", f.Stage, f.Err)
+		}
+		cause = missing{failedWith{cause, unix.Errno(f.Errno)}}
 	}
 	return unavailable(g.plan, cause)
 }

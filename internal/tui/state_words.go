@@ -33,7 +33,7 @@ func stateWord(state string) string {
 // What the state of a hooks file is called in internal/hooks (StatusText).
 var _ = []string{
 	i18n.Mark("approved"), i18n.Mark("denied"), i18n.Mark("needs approval"), i18n.Mark("changed, needs approval again"),
-	i18n.Mark("off: the managed settings do not set enableHooks"), i18n.Mark("off: disableAllHooks or allowManagedHooksOnly"),
+	i18n.Mark("off: the managed settings do not set enableHooks"), i18n.Mark("off: disableAllHooks, allowManagedHooksOnly or strictPluginOnlyCustomization"),
 	i18n.Mark("approved; waits for `onlybash trust`, as the file is a project's"), i18n.Mark("cannot be checked"),
 }
 

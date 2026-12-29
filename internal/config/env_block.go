@@ -26,7 +26,8 @@ var pathEnv = map[string]bool{
 	"HOME": true, "USERPROFILE": true,
 	// Only the person starting OnlyBash turns these questions off (PRD-075).
 	envvar.SkipCriticalRm: true, envvar.SkipMountedRm: true,
-	envvar.ResumeHintCommand: true, // it names what the person typed
+	"ONLYBASH_GOOGLE_CREDENTIAL_HOSTS": true, // where a sign-in is sent
+	envvar.ResumeHintCommand:           true, // it names what the person typed
 }
 
 // envSource says where a merged value of the env block is from.

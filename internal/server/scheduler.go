@@ -764,7 +764,7 @@ func (h *scheduler) RunNow(ctx context.Context, id string) (*core.ScheduleView, 
 		return nil, scheduleConflict("its last run is still going (session %s)", last.SessionID)
 	}
 	if h.srv.API.Draining() {
-		return nil, api.NewError(http.StatusServiceUnavailable, "daemon_handover", "the daemon is switching to a newer build; retry shortly")
+		return nil, api.NewError(http.StatusServiceUnavailable, "daemon_handover", "the daemon is switching to another version; retry shortly")
 	}
 	if reason := h.targetGone(ctx, s); reason != "" {
 		return nil, scheduleConflict("%s", reason)

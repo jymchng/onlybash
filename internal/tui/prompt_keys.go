@@ -270,8 +270,8 @@ func (m *model) stepEffort(by int) {
 
 // toggleThinking turns the model's thinking off for this session, and on.
 func (m *model) toggleThinking() {
-	if !m.opts.NoThinking && !m.opts.SavedEffort.ThinkingStops(m.provider, m.opts.Model) {
-		m.say(i18n.T("Thinking can't be turned off for this model"))
+	if !m.thinkingStops() {
+		m.say(i18n.Look(noThinkingSwitch))
 		return
 	}
 	m.opts.NoThinking = !m.opts.NoThinking
@@ -280,6 +280,13 @@ func (m *model) toggleThinking() {
 		said = i18n.T("Thinking off for this session")
 	}
 	m.say(said)
+}
+
+var noThinkingSwitch = i18n.Mark("Thinking can't be turned off for this model")
+
+// thinkingStops reports whether the switch does something.
+func (m *model) thinkingStops() bool {
+	return m.opts.NoThinking || m.opts.SavedEffort.ThinkingStops(m.provider, m.opts.Model)
 }
 
 func (m *model) thinkingState() string {

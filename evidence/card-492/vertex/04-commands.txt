@@ -1,0 +1,34 @@
+$ onlybash -p 'hello'
+An answer by way of Google Cloud.
+$ onlybash doctor 2>&1 | grep -A2 Provider
+Provider
+- vertex (anthropic API) · model (the first one it lists)
+- credentials: project my-project (ANTHROPIC_VERTEX_PROJECT_ID) · location global · Google's Applica
+tion Default Credentials
+$ onlybash -p 'hello'
+onlybash: Google has no model "claude-opus-2-1" for you in the location global of the project my-
+project (HTTP 404 NOT_FOUND). Enable it in the Model Garden of the Google Cloud console. Newer
+models are only at global, us or eu: set CLOUD_ML_REGION, then run: onlybash restart · Pick another
+with /model, or start with onlybash --model ID. vertex says: Publisher Model was not found or your
+project does not have access to it.
+$ onlybash restart
+✓ daemon restarted (pid 1183007, 0.8.250, http://127.0.0.1:37395)
+$ onlybash -p 'hello'
+onlybash: No model provider is set up. Sign in with ChatGPT: onlybash auth login codex · or store an
+API key: onlybash auth login anthropic · or see all providers: onlybash config providers
+
+tokens on disk: 0
+DONE
+
+
+
+
+
+
+
+
+
+
+
+
+

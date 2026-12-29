@@ -125,7 +125,7 @@ func listenForProxy() error {
 // setMounts gives this mount namespace the plan's view of the file system.
 func setMounts(p *Plan) error {
 	var sockets []string
-	if p.Network { // listed first: some lie in folders hidden below
+	if p.Network && !p.Least { // listed first: some lie in folders hidden below
 		var err error
 		if sockets, err = listSockets(); err != nil {
 			return err
@@ -285,7 +285,7 @@ func (p *Plan) hide(r Rule) error {
 		if err != nil {
 			return err
 		}
-		keep = append(keep, kept{fd: fd, proc: proc, name: s[len(path):], dir: st.Mode&unix.S_IFMT == unix.S_IFDIR})
+		keep = append(keep, kept{fd: fd, proc: proc, name: s[len(path):], dir: st.Mode&unix.S_IFMT == unix.S_IFDIR, writable: p.Access(s) == AccessWrite})
 	}
 	if err := unix.Mount("tmpfs", proc, "tmpfs", flags, "mode=0755,size=64k"); err != nil {
 		return err
@@ -298,8 +298,15 @@ func (p *Plan) hide(r Rule) error {
 	if now.Dev == st.Dev {
 		return errs.Errorf("%s was replaced", path)
 	}
-	for _, k := range keep {
-		if err := k.show(inside); err != nil {
+	for i := range keep {
+		k := &keep[i]
+		err := k.show(inside)
+		for n := 0; errors.Is(err, unix.ENOENT) && n < 20; n++ { // replaced since it was opened
+			if err = k.reopen(fd); err == nil {
+				err = k.mount(inside)
+			}
+		}
+		if err != nil {
 			return errs.Errorf("keep %s: %w", k.name, err)
 		}
 	}
@@ -354,6 +361,24 @@ type kept struct {
 	fd         int
 	proc, name string // name is relative to the hidden folder
 	dir        bool
+	writable   bool
+}
+
+// reopen opens what is at its place now. under is the folder that the cover
+// lies on.
+func (k *kept) reopen(under int) error {
+	fd, err := noLinks(under, strings.TrimPrefix(k.name, "/"), unix.O_PATH, 0)
+	if err != nil {
+		return err
+	}
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil || (st.Mode&unix.S_IFMT == unix.S_IFDIR) != k.dir {
+		_ = unix.Close(fd)
+		return errs.Errorf("%s was replaced", k.name)
+	}
+	_ = unix.Close(k.fd)
+	k.fd, k.proc = fd, "/proc/self/fd/"+strconv.Itoa(fd)
+	return nil
 }
 
 // show puts it into the cover, which has nothing in it but what show made.
@@ -373,7 +398,22 @@ func (k kept) show(cover string) error {
 		}
 		_ = f.Close()
 	}
-	return unix.Mount(k.proc, target, "", unix.MS_BIND|unix.MS_REC, "")
+	return k.mount(cover)
+}
+
+// mount lays it on its place in the cover. It is made read-only here already:
+// once the file is replaced outside, its own rule finds nothing to work on.
+func (k kept) mount(cover string) error {
+	target := cover + k.name
+	if err := unix.Mount(k.proc, target, "", unix.MS_BIND|unix.MS_REC, ""); err != nil || k.writable {
+		return err
+	}
+	fd, err := unix.Open(target, unix.O_PATH|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(fd) }()
+	return unix.MountSetattr(fd, "", unix.AT_EMPTY_PATH|unix.AT_RECURSIVE, &unix.MountAttr{Attr_set: unix.MOUNT_ATTR_RDONLY})
 }
 
 // listSockets returns the paths of the listening and bound Unix sockets.
@@ -476,14 +516,14 @@ func restrictLandlock(p *Plan) error {
 	abi := LandlockABI()
 	switch {
 	case p.Backend == BackendLandlock && abi < abiTruncate:
-		return errs.Errorf("the kernel has Landlock ABI %d, backend \"landlock\" needs %d (Linux 6.2)", abi, abiTruncate)
+		return errs.Errorf("the kernel has Landlock ABI %d, backend \"landlock\" needs %d (Linux 6.2) (%w)", abi, abiTruncate, unix.EOPNOTSUPP)
 	case p.Network && abi < abiScopes:
-		return errs.Errorf("the kernel has Landlock ABI %d, the sandbox with network access needs %d (Linux 6.12)", abi, abiScopes)
+		return errs.Errorf("the kernel has Landlock ABI %d, the sandbox with network access needs %d (Linux 6.12) (%w)", abi, abiScopes, unix.EOPNOTSUPP)
 	case abi < abiRefer:
 		// The mounts carry the file rules. They do not cover device
 		// nodes, which a root user could write.
 		if os.Geteuid() == 0 {
-			return errs.Errorf("the kernel has Landlock ABI %d, the sandbox for a root user needs %d (Linux 5.19)", abi, abiRefer)
+			return errs.Errorf("the kernel has Landlock ABI %d, the sandbox for a root user needs %d (Linux 5.19) (%w)", abi, abiRefer, unix.EOPNOTSUPP)
 		}
 		return nil
 	}

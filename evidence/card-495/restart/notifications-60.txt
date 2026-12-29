@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-demo/shop
+
+❯ hello there
+
+● Done.
+
+❯ /restart
+  ⎿  Started again. The settings, rules, hooks, MCP servers,
+     instructions and skills are read anew.
+
+  1 MCP server failed · /mcp
+
+❯ and again
+
+Thought for 0s
+
+● Done.
+
+✻ Brewed for 0s · 0 tokens
+
+❯ /notifications
+  ⎿  ⚠ OnlyBash's program file has changed · /restart goes
+     on with the new one
+     ⚠ MCP server gone failed: start no-such-program-495:
+     exec: "no-such-program-495": executable file not found
+     in $PATH · /mcp
+     00:20  Thinking can't be turned off for this model
+     00:20  OnlyBash's program file has changed · /restart
+     goes on with the new one
+
+
+
+                Thinking can't be turned off for this model
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

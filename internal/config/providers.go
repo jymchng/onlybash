@@ -69,6 +69,8 @@ func (c *Config) resolveProvider() error {
 	c.baseFromEnv = c.BaseURL != ""
 	if c.BaseURL == "" {
 		c.BaseURL = ps.BaseURL
+	} else {
+		c.Wire = ps.apiAt(c.BaseURL)
 	}
 	c.Model = pick("ONLYBASH_MODEL", c.Settings().Model, ps.Model)
 	if v := os.Getenv("ONLYBASH_API_KEY"); v != "" {
@@ -89,7 +91,7 @@ func (c *Config) resolveKey(key string, ps ProviderSettings) (string, string) {
 		return ps.APIKey, "settings providers." + key + ".apiKey"
 	}
 	helper := ps.APIKeyHelper
-	if helper == "" && key == c.Provider {
+	if helper == "" && key == c.Provider && !ps.InCloud() {
 		helper = c.Settings().APIKeyHelper // Claude Code's top-level apiKeyHelper
 	}
 	if helper != "" {
@@ -142,6 +144,7 @@ func (c *Config) ProviderConfig() model.ProviderConfig {
 		PromptCache:  cacheStyle(ps.PromptCache),
 		Reasoning:    reasoningConfig(ps.Reasoning),
 		KeyOptional:  !ps.KeyRequired(),
+		Cloud:        c.cloud(ps, c.BaseURL),
 	}
 	if strings.EqualFold(ps.Auth, "chatgpt-oauth") {
 		pc.TokenSource = c.Credentials().TokenSource()
@@ -178,6 +181,7 @@ func (c *Config) ProviderConfigFor(name, modelID string) (model.ProviderConfig, 
 		PromptCache:  cacheStyle(ps.PromptCache),
 		Reasoning:    reasoningConfig(ps.Reasoning),
 		KeyOptional:  !ps.KeyRequired(),
+		Cloud:        c.cloud(ps, ps.BaseURL),
 	}
 	if strings.EqualFold(ps.Auth, "chatgpt-oauth") {
 		pc.TokenSource = c.Credentials().TokenSource()
@@ -195,6 +199,9 @@ func (c *Config) Configured(name string) bool {
 	if strings.EqualFold(ps.Auth, "chatgpt-oauth") {
 		_, signedIn, _ := c.Credentials().Get(key)
 		return signedIn
+	}
+	if ps.InCloud() {
+		return c.cloudReady(key, ps)
 	}
 	if ps.BaseURL == "" && !(key == c.Provider && c.BaseURL != "") && ps.API != "fake" {
 		return false
@@ -270,7 +277,10 @@ func reasoningConfig(r *ReasoningSettings) model.ReasoningConfig {
 	if r == nil {
 		return model.ReasoningConfig{}
 	}
-	style, _ := model.ParseReplayStyle(r.Replay)
+	style := model.ReplayStyle("") // the provider's own
+	if r.Replay != "" {
+		style, _ = model.ParseReplayStyle(r.Replay)
+	}
 	return model.ReasoningConfig{Replay: style, Efforts: r.Efforts, Off: r.Off}
 }
 

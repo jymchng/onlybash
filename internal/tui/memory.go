@@ -37,6 +37,10 @@ type memorySheet struct {
 }
 
 func (m *model) openMemory() {
+	if host := m.host(); host != "" {
+		m.sessionReply("/memory", "This conversation works on "+host+", and its memory files are there. Ask for them in a prompt.", true)
+		return
+	}
 	if m.opts.RemoteServer {
 		m.history = append(m.history, m.styles.dim.Render("  /memory is available with the per-user daemon.")+"\n\n")
 		return
