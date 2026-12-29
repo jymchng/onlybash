@@ -94,7 +94,7 @@ func TestSpellcheckWithoutAProgram(t *testing.T) {
 	m := newModel(o)
 	m.input.SetValue("teh ")
 	m.input.SetCursor(4)
-	if m.checkSpelling() != nil || !m.spelling.off || !strings.Contains(m.toast, "is not installed") {
+	if m.checkSpelling() != nil || !m.spelling.off || !strings.Contains(m.toast, "not installed") {
 		t.Errorf("%+v %q", m.spelling, m.toast)
 	}
 }

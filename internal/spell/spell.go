@@ -63,7 +63,10 @@ func Find(name, lang string) (*Checker, error) {
 		}
 		return c, nil
 	}
-	return nil, errs.Errorf("spelling is not checked: %s is not installed", strings.Join(list, ", "))
+	if len(list) > 1 {
+		return nil, errs.Errorf("spelling is not checked: aspell, hunspell and ispell are not installed")
+	}
+	return nil, errs.Errorf("spelling is not checked: %s is not installed", name)
 }
 
 // Unknown returns those of words that the dictionary does not know.

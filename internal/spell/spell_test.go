@@ -62,7 +62,7 @@ func TestFind(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("PATH", dir)
 	t.Setenv("HOME", t.TempDir())
-	if _, err := Find("", ""); err == nil || !strings.Contains(err.Error(), "aspell, hunspell, ispell is not installed") {
+	if _, err := Find("", ""); err == nil || !strings.Contains(err.Error(), "aspell, hunspell and ispell are not installed") {
 		t.Error(err)
 	}
 	put := func(name string) {
