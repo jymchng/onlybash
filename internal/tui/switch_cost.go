@@ -15,6 +15,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	llm "github.com/jymchng/onlybash/internal/model"
 )
 
@@ -82,7 +83,7 @@ func (m *model) renderSwitchAsk(width int) string {
 	}
 	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n")
-	for i, part := range []string{a.title, a.text, "enter to change · esc to keep " + a.keep} {
+	for i, part := range []string{a.title, a.text, i18n.F("enter to change · esc to keep %s", a.keep)} {
 		if i > 0 {
 			b.WriteString("\n")
 		}
@@ -106,7 +107,7 @@ func (m *model) modelSwitchCost(provider, id string) string {
 	if l := m.answered; l == nil || l.model == id && sameProvider(st, l.provider, provider) {
 		return ""
 	}
-	return m.rereads(st, provider, id, "Each model has a cache of its own")
+	return m.rereads(st, provider, id, i18n.T("Each model has a cache of its own"))
 }
 
 // effortSwitchCost is the same for /effort level. A change that does not
@@ -137,7 +138,7 @@ func (m *model) effortSwitchCost(level string, session bool) string {
 	if runs(l.effort) == runs(next.effortFor(id).level) {
 		return ""
 	}
-	return m.rereads(st, m.provider, id, "With this model each effort level has a cache of its own")
+	return m.rereads(st, m.provider, id, i18n.T("With this model each effort level has a cache of its own"))
 }
 
 // rereads says what of the cache a change to provider's model id gives up, ""
@@ -147,7 +148,7 @@ func (m *model) rereads(st *config.Settings, provider, id, why string) string {
 	if l.model == "" || l.cached < askFromTokens || time.Since(l.at) >= cacheLife(st, l.provider) {
 		return ""
 	}
-	text := fmt.Sprintf("The provider has %s tokens of this conversation in its cache. %s, so the next request reads them again without it", humanTokens(l.cached), why)
+	text := i18n.F("The provider has %s tokens of this conversation in its cache. %s, so the next request reads them again without it", humanTokens(l.cached), why)
 	now := time.Now()
 	if p, ok := st.PricingFor(provider, id); ok && p.InputPerMTok > 0 {
 		p = p.At(now)
@@ -155,9 +156,9 @@ func (m *model) rereads(st *config.Settings, provider, id, why string) string {
 		if _, ps, _ := st.LookupProvider(provider); ps.API == string(llm.WireAnthropic) || l.written && sameProvider(st, l.provider, provider) {
 			rate = p.CacheWriteRate() // these charge for keeping them, too
 		}
-		text += ": about " + aboutUSD(l.cached, rate)
+		text += i18n.T(": about ") + aboutUSD(l.cached, rate)
 		if p, ok := st.PricingFor(l.provider, l.model); ok && p.CacheReadPerMTok > 0 {
-			text += " instead of " + aboutUSD(l.cached, p.At(now).CacheReadRate())
+			text += i18n.T(" instead of ") + aboutUSD(l.cached, p.At(now).CacheReadRate())
 		}
 	}
 	return text + "."
@@ -166,7 +167,7 @@ func (m *model) rereads(st *config.Settings, provider, id, why string) string {
 func aboutUSD(tokens int64, perMTok float64) string {
 	usd := float64(tokens) / 1e6 * perMTok
 	if usd < 0.01 {
-		return "less than $0.01"
+		return i18n.T("less than $0.01")
 	}
 	return fmt.Sprintf("$%.2f", usd)
 }
