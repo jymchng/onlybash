@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/binary"
-
 	"errors"
 	"fmt"
 	"github.com/jymchng/onlybash/internal/config"
