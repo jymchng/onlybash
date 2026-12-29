@@ -78,6 +78,10 @@ bdi, .any { unicode-bidi: isolate; }
 .list h2 { font: 600 .8rem/1.4 var(--mono); color: var(--dim); padding: 20px 16px 6px; }
 .list h2.waits { color: var(--accent); }
 .list ul { list-style: none; }
+.list search { display: block; padding: 8px 16px 0; }
+.list .told { color: var(--dim); font-size: .85rem; padding-top: 8px; overflow-wrap: anywhere; }
+.row .said { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; color: var(--dim); font-size: .88rem; }
+mark { background: none; color: var(--accent); font-weight: 600; }
 .row { display: block; padding: 10px 16px 10px 13px; min-height: 60px; color: inherit; text-decoration: none; border-inline-start: 3px solid transparent; }
 .row:hover { background: var(--raised); }
 .row:focus-visible { outline-offset: -2px; }
