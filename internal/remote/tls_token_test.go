@@ -86,7 +86,7 @@ func TestExpiredTokenOfAHost(t *testing.T) {
 		t.Fatalf("expired: %+v", chk)
 	}
 	login("second")
-	if chk := r.Check(t.Context(), "box", false); !chk.Usable() {
+	if chk := r.Check(t.Context(), "box", true); !chk.Usable() {
 		t.Fatalf("the new token is not used: %+v", chk)
 	}
 }
