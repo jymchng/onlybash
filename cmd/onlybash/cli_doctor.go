@@ -187,6 +187,15 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	issues = append(issues, printTelemetry(stdout, ds.Lock)...)
 	printUnsetMCP(stdout, wd)
 
+	home := config.Home()
+	data := home
+	if err == nil {
+		if abs, aerr := filepath.Abs(cfg.DataDir); aerr == nil {
+			data = abs
+		}
+	}
+	issues = append(issues, printDisk(stdout, home, data, diskMuch)...)
+
 	fmt.Fprintln(stdout, "\nProvider")
 	if err != nil {
 		fmt.Fprintln(stdout, "- not tested: correct the settings first")

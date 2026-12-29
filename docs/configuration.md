@@ -10,7 +10,7 @@ OnlyBash keeps everything that belongs to a user in **`~/.onlybash`**
 | `daemon.lock` | The running per-user daemon: pid, version, URL, start time, who started it. |
 | `daemon/control.key` | Bearer token for the daemon (0600). |
 | `daemon/running` | Empty. The running daemon holds a lock on it, so that there is only one. |
-| `daemon.log` | The daemon's log (`onlybash logs`). |
+| `daemon.log` | The daemon's log (`onlybash logs`). From 10 MB on, its older part is in `daemon.log.1`; see [what limits the rest](OPERATIONS.md#what-is-on-the-disk-and-what-limits-it). |
 | `crashes/` | A log for each failure of OnlyBash itself: time, version, reason and stack, without the text of a panic (it could be private). The newest 20 are kept. |
 | `daemon/last-ending.json` | When and how the last daemon ended unexpectedly; `onlybash doctor` shows it. |
 | `daemon/stderr` | What Go prints as a daemon dies. The next start moves the safe part into `crashes/` and empties it. |
