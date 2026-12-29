@@ -52,7 +52,10 @@ func (w *wakeHarness) sayNo(sid string, meta map[string]string, while func(turn 
 	if got := waitTask(w.t, w.srv, turn); got.State != core.TaskCompleted {
 		w.t.Fatalf("the declined turn: %s %s", got.State, got.Error)
 	}
-	eventually(w.t, "tries over", func() bool { return w.srv.turns.pending() == 0 && !w.srv.turns.inTurn(sid) })
+	// The turn is over a moment before what it left is taken up.
+	eventually(w.t, "tries over", func() bool {
+		return !w.srv.turns.inTurn(sid) && w.srv.shells.NextMessage(sid) == nil && w.srv.turns.pending() == 0
+	})
 	w.quiet(sid)
 	all, err := w.srv.Store.ListTasks(context.Background(), store.TaskFilter{SessionID: sid})
 	if err != nil {
