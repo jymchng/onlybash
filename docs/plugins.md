@@ -315,9 +315,27 @@ it calls, what a file declares, and names in the whole project.
   files is not looked at. `"diagnostics": false` turns it off for a server.
 - OnlyBash does not suggest plugins.
 
+## MCP bundles
+
+`"mcpServers": "./servers/db.mcpb"` in `plugin.json` (or a list with it) names a packed
+[MCP server](https://github.com/modelcontextprotocol/mcpb), a `.mcpb` or the older `.dxt`.
+
+- It is unpacked beside itself (`servers/db.mcpb.unpacked/`) when the plugin is fetched, before you are
+  asked. The review shows the command for your system and the programs in it, your yes covers the
+  unpacked files, and they are checked before each use like the rest of the plugin.
+- What the bundle asks for (`user_config`) is asked with the plugin's own options, as `<server>.<key>`:
+  `echo '{"db.api_key": "…"}' | onlybash plugin configure tools --values-stdin`. The server does not start before
+  it has what is required. A folder option that takes several gives the server one argument for each.
+- The review says so when a secret value stands in the server's command line, where other programs on the computer
+  can read it.
+- `node` and `python` are the ones on your `PATH`: OnlyBash brings none.
+- Not started, and said in the review: a bundle at an `https://` address, one of the type `uv` (its packages
+  would be fetched at the start, after your yes), and one for other systems. A bundle's signature is not looked at.
+- With `--plugin-dir` a bundle is not used: OnlyBash writes nothing into your folder. Install the plugin.
+
 ## Not supported yet
 
-- `.mcpb` bundles; options in a `headersHelper`.
+- Options in a `headersHelper`.
 - `--plugin-url`.
 - Marketplace entries of type `npm` and `archive`: OnlyBash fetches with git or from
   a folder only. Type `command` runs a command before you have seen the plugin.

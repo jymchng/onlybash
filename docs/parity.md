@@ -493,7 +493,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `userConfig`, output styles, themes | same | [Options](plugins.md#options), `internal/config/plugin_options_test.go` |
 | dependencies | partly | installed after one question; no search for an older version that fits (`internal/plugins/options_test.go`) |
 | `bin/` | same | last in the `PATH`; not in a repository you do not trust ([Programs](plugins.md#programs-for-the-agents-commands), `internal/server/monitors_test.go`) |
-| `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet) |
+| `.mcpb`, `.dxt` | partly | in a plugin that is installed; not from an address, not of the type `uv`, not with `--plugin-dir` ([MCP bundles](plugins.md#mcp-bundles), `internal/plugins/bundle_test.go`) |
 | language servers | partly | only in a git repository you trust ([Language servers](plugins.md#language-servers)) |
 | workflows | same | [workflows.md](workflows.md) (`internal/server/scripts_bundled_test.go`) |
 | monitors | partly | from the first prompt, at most 30 lines a minute; they stop with the plugin and when no terminal is left; plugin variables are the shell's own, so not inside single quotes ([Monitors](plugins.md#monitors), `internal/server/monitors_test.go`) |
