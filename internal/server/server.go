@@ -349,7 +349,9 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 			s.touch()
 			h.ServeHTTP(w, r)
 		}),
-		ReadHeaderTimeout: 10 * time.Second,
+		// Long enough for a client on a computer that has too much to do. A
+		// connection closed under a request reads "reset by peer" there.
+		ReadHeaderTimeout: 30 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
 	errCh := make(chan error, 1)

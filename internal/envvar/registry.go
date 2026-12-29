@@ -347,6 +347,7 @@ var Vars = []Var{
 	{"ONLYBASH_FABRIC_KEYS", "", "cluster keys that sign and verify fabric envelopes: `key_id=base64` pairs, comma-separated, the signing key first (PRD-014; required on NATS for the inbox consumers)"},
 	{"ONLYBASH_FABRIC_ACCEPT_SPAWN", "", "`1` lets other machines start sessions here through the fabric (settings `fabric.acceptSpawn`; default off)"},
 	{"ONLYBASH_DB_URL", "", "Postgres URL (default: in memory)"},
+	{"ONLYBASH_DB_CONNECTIONS", "", "most connections one server opens to Postgres (default 16)"},
 	{"ONLYBASH_LOG_LEVEL", "", "debug, info, warn or error"},
 	{"ONLYBASH_LOG_FORMAT", "", "json or text"},
 	{"ONLYBASH_LEASE_TTL", "", "session lease lifetime (default 30s)"},
