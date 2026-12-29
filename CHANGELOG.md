@@ -32,7 +32,7 @@ the GitHub release notes.
 
 ### Changed
 
-- **An update holds up nothing any more.** A question that nobody answered blocked every other conversation and schedule for up to 30 minutes after an update. `ONLYBASH_HANDOVER_MAX_WAIT` sets how long the old daemon may finish its work. (card #501)
+- **An update holds up nothing any more.** A question that nobody answered blocked every other conversation and schedule for up to 30 minutes after an update. Background shells may finish under the old daemon; `ONLYBASH_HANDOVER_MAX_WAIT` sets for how long. (card #501)
 - The prompt is free as soon as the answer is whole, and the project's files are not listed again after every Enter. (card #499)
 - Auto mode knows whether `npx`, `uvx` and the like run the project's own program or fetch one, and allows the first. (card #504)
 
