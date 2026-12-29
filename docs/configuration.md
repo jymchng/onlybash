@@ -1303,6 +1303,7 @@ files it has.
 
 ```sh
 onlybash purge ~/work/my-app --dry-run    # lists what goes, and deletes nothing
+onlybash purge --all --dry-run            # what is kept about every project; without --dry-run it asks and deletes
 onlybash purge ~/work/my-app              # lists it, then asks
 ```
 
@@ -1321,7 +1322,14 @@ asks about each item. `--yes` (`-y`) deletes without asking, for scripts; withou
 it and without a terminal nothing is deleted. `--json` goes with `--dry-run` or
 `--yes`. The folder may be gone already.
 
-Nothing is deleted while a session of the project has a turn, a background command
+Without a folder, a terminal lists the projects with conversations, the one used
+last first, and you type a number; a script has to name the folder. `--all` is
+about everything of that kind on this computer: conversations without a folder,
+notes about projects that are gone, and every line of the input history. What
+stays for one project (see below) stays for all, and so do settings,
+logins and agents.
+
+Nothing is deleted while a session of the project (with `--all`: any session) has a turn, a background command
 or agent or a goal-max run going, or is open in a terminal. Close it, or use
 `onlybash stop ID`.
 

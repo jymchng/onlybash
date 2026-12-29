@@ -202,7 +202,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `mcp add-from-claude-desktop` | same | numbers instead of a dialog; also on Windows, or with a file you name ([Importing](skills-and-mcp.md#importing-servers-from-claude-desktop), `cmd/onlybash/cli_mcp_import_test.go`) |
 | `mcp serve` | on purpose | one tool, `bash`, as the model has no other for files; no commands in the background ([OnlyBash as a server](skills-and-mcp.md#onlybash-as-an-mcp-server), `internal/server/mcp_skills_test.go`) |
 | `plugin …` | partly | also `validate` (run); see [Plugins](#plugins) |
-| `purge` | partly | `onlybash purge PATH`, with `--dry-run`, `--yes` and `--interactive`; no `--all` and no list to pick a project from; see [Deleting what is kept about a project](configuration.md#deleting-what-is-kept-about-a-project) |
+| `purge` | same | `onlybash purge [PATH]`, with `--dry-run`, `--yes`, `--interactive` and `--all`; the list to pick a project from takes a number (`cmd/onlybash/cli_purge_test.go`, `internal/server/purge_test.go`); see [Deleting what is kept about a project](configuration.md#deleting-what-is-kept-about-a-project) |
 | `respawn` | same | sessions run in the daemon: a new binary needs `onlybash restart` first (`cmd/onlybash/cli_respawn_test.go`) |
 | `setup-token` | same | for the OnlyBash account ([Scripts and CI](account.md#scripts-and-ci)) (`cmd/onlybash/cli_login_test.go`) |
 | `stop` | partly | without an id it stops the daemon |

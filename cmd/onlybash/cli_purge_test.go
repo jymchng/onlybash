@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
@@ -16,7 +17,7 @@ import (
 
 func TestPurgeAsksBeforeItDeletes(t *testing.T) {
 	var asked []string // the items of the last request to delete
-	posts := 0
+	posts, about := 0, ""
 	var plan core.PurgePlan
 	fresh := func() {
 		asked, posts = nil, 0
@@ -31,10 +32,14 @@ func TestPurgeAsksBeforeItDeletes(t *testing.T) {
 			posts++
 			var in struct {
 				Path  string
+				All   bool
 				Items []string
 			}
 			_ = json.NewDecoder(r.Body).Decode(&in)
-			asked, out.Path = in.Items, in.Path
+			asked, out.Path, about = in.Items, in.Path, in.Path
+			if in.All {
+				about = core.EveryProject
+			}
 			out.Items = nil
 			for _, x := range plan.Items {
 				if strings.Contains(strings.Join(asked, " "), x.ID) {
@@ -43,6 +48,9 @@ func TestPurgeAsksBeforeItDeletes(t *testing.T) {
 			}
 		} else {
 			out.Path = r.URL.Query().Get("path")
+			if r.URL.Query().Get("all") == "1" {
+				out.Path = core.EveryProject
+			}
 		}
 		_ = json.NewEncoder(w).Encode(out)
 	}))
@@ -82,12 +90,14 @@ func TestPurgeAsksBeforeItDeletes(t *testing.T) {
 		{"a dry run as JSON", false, "", []string{"app", "--dry-run", "--json"}, exitOK, "", `"history.jsonl"`},
 		{"each", true, "n\ny\n", []string{"app", "-i"}, exitOK, "history.jsonl", "Deleted 1 item."},
 		{"each, none", true, "n\n", []string{"app", "-i"}, exitError, "", "Nothing was deleted"},
-		{"no path", true, "y\n", nil, exitUsage, "", "takes one folder"},
+		{"no path, a script", false, "1\ny\n", nil, exitUsage, "", "takes one folder"},
+		{"no path, JSON", true, "1\n", []string{"--dry-run", "--json"}, exitUsage, "", "takes one folder"},
 		{"an empty path", true, "y\n", []string{"", "--yes"}, exitUsage, "", "takes one folder"},
 		{"two paths", true, "y\n", []string{"a", "b"}, exitUsage, "", "takes one folder"},
 		{"each and yes", true, "y\n", []string{"a", "-i", "-y"}, exitUsage, "", "leave out"},
 		{"JSON alone", true, "y\n", []string{"a", "--json"}, exitUsage, "", "--json needs"},
-		{"an unknown option", true, "y\n", []string{"a", "--yes", "--all"}, exitUsage, "", "all"},
+		{"an unknown option", true, "y\n", []string{"a", "--yes", "--everything"}, exitUsage, "", "everything"},
+		{"all and a path", true, "y\n", []string{"a", "--yes", "--all"}, exitUsage, "", "leave out the folder"},
 	} {
 		fresh()
 		code, text := run(c.terminal, c.answer, c.args...)
@@ -107,6 +117,48 @@ func TestPurgeAsksBeforeItDeletes(t *testing.T) {
 		}
 		if i, j := strings.Index(text, "fix"), strings.Index(text, "[y/N]"); j >= 0 && (i < 0 || i > j) {
 			t.Errorf("%s: asks before it lists:\n%s", c.name, text)
+		}
+	}
+
+	// Every project, and one picked from the list.
+	for _, c := range []struct {
+		name     string
+		terminal bool
+		answer   string
+		args     []string
+		code     int
+		items    string
+		about    string
+		says     string
+	}{
+		{"all", true, "y\n", []string{"--all"}, exitOK, both, core.EveryProject, "Delete 2 items for every project from this computer?"},
+		{"all, no", true, "\n", []string{"--all"}, exitError, "", "", "Nothing was deleted"},
+		{"all, a script", false, "", []string{"--all", "-y"}, exitOK, both, core.EveryProject, "Deleted 2 items"},
+		{"all, nobody", false, "y\n", []string{"--all"}, exitError, "", "", "add --yes"},
+		{"all, a dry run", false, "", []string{"--all", "--dry-run"}, exitOK, "", "", "Purge plan for every project:"},
+		{"the second", true, "2\ny\n", nil, exitOK, both, "/w/old", "Delete 2 items for /w/old "},
+		{"the first, a dry run", true, "1\n", []string{"--dry-run"}, exitOK, "", "", "Purge plan for /w/new:"},
+		{"none", true, "\n", nil, exitError, "", "", "Nothing was deleted"},
+		{"no such number", true, "3\ny\n", nil, exitError, "", "", "not a number of the list"},
+		{"a name", true, "old\ny\n", nil, exitError, "", "", "not a number of the list"},
+	} {
+		fresh()
+		about = ""
+		now := time.Now()
+		plan.Items[0].Dir, plan.Items[0].LastUsed = "/w/old", now.Add(-48*time.Hour)
+		if len(c.args) == 0 || c.args[0] == "--dry-run" {
+			plan.Items = append(plan.Items, core.PurgeItem{ID: "ses_2", Kind: "conversation", Dir: "/w/new", LastUsed: now})
+			if c.items != "" {
+				c.items += " ses_2"
+				c.says = strings.Replace(c.says, "2 items", "3 items", 1)
+			}
+		}
+		code, text := run(c.terminal, c.answer, c.args...)
+		if code != c.code || strings.Join(asked, " ") != c.items || about != c.about || !strings.Contains(text, c.says) {
+			t.Errorf("%s: code %d, items %v about %q:\n%s", c.name, code, asked, about, text)
+		}
+		if i, j := strings.Index(text, "/w/new"), strings.Index(text, "/w/old"); len(c.args) == 0 && (i < 0 || i > j) {
+			t.Errorf("%s: the one used last is not first:\n%s", c.name, text)
 		}
 	}
 
