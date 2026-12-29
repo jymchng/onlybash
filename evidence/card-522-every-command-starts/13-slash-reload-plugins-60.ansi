@@ -1,0 +1,20 @@
+       [38;5;245mquestions itself[39m
+     [38;5;245m  Concise · Leads with the result, without preamble or[39m
+       [38;5;245mrecap[39m
+     [38;5;245m  Explanatory · Adds short insights on why the code is[39m
+       [38;5;245mas it is[39m
+     [38;5;245m  Learning · Explains, and leaves small pieces of code[39m
+       [38;5;245mfor you to write[39m
+
+[38;5;205m[48;5;236m❯ [39m/plan [49m
+[38;5;245m  ⎿  Turned on plan mode[39m
+
+[38;5;205m[48;5;236m❯ [39m/reload-plugins [49m
+[38;5;245m  ⎿  Reloaded: 0 plugins, 0 on. Changes count from the next[39m
+     [38;5;245mprompt.[39m
+     [38;5;245mNothing changed.[39m
+[38;5;205m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;205m────────────────────────────────────────────────────────────
+[39m  [38;5;37m⏸ plan mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

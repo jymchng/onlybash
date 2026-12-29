@@ -1,0 +1,20 @@
+
+❯ /terminal-setup
+  ⎿  In tmux, Shift+Enter needs these lines in ~/.tmux.conf:
+
+       set -s extended-keys on
+       set -as terminal-features 'xterm*:extkeys'
+       set -g focus-events on
+       set -g allow-passthrough on
+
+     Then run tmux source-file ~/.tmux.conf, detach, attach
+     again and start OnlyBash again. If your terminal is VS
+     Code, Cursor, Alacritty or Zed, run /terminal-setup in
+     it outside of tmux too.
+     Ctrl+J, or \ and then Enter, breaks the line in every
+     terminal.
+──────────────────────────────────────────────────── hello ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents
+
