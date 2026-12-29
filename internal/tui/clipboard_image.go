@@ -347,7 +347,7 @@ func handOver(ctx context.Context, c *client.Client, session, agent string, ids 
 			return "", undo, errs.Errorf("%s is no longer kept; paste it again", imageToken(ids[i]))
 		}
 	}
-	if name := blindModel(ctx, c, session, agent); name != "" {
+	if name := c.BlindModel(ctx, session, agent); name != "" {
 		return "", undo, errs.Errorf("the model %s cannot see pictures, so nothing was sent; choose another with /model, or press ↑ and delete %s", name, imageToken(ids[0]))
 	}
 	dir := config.PastedImagesDir()
@@ -375,44 +375,4 @@ func handOver(ctx context.Context, c *client.Client, session, agent string, ids 
 		}
 	}
 	return strings.Join(made, "\n"), undo, nil
-}
-
-// blindModel is the conversation's model when it is known to take no
-// pictures, else "". Not knowing is no reason to hold a prompt back: a
-// refusal is handled when it comes (PRD-073, section 5).
-func blindModel(ctx context.Context, c *client.Client, session, agent string) string {
-	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
-	defer cancel()
-	provider, name := conversationModel(ctx, c, session, agent)
-	cat, err := c.FindModels(ctx, "off")
-	if err != nil {
-		return ""
-	}
-	if provider == "" {
-		provider = cat.Provider
-	}
-	if name == "" && provider == cat.Provider {
-		name = cat.Model
-	}
-	for _, p := range cat.Providers {
-		if p.Name == provider && slices.Contains(p.NoVision, name) {
-			return name
-		}
-	}
-	return ""
-}
-
-// conversationModel is the model the next turn runs on, as the server says.
-func conversationModel(ctx context.Context, c *client.Client, session, agent string) (provider, name string) {
-	if session != "" {
-		if s, err := c.GetSession(ctx, session); err == nil {
-			provider, name = s.Provider, s.Model
-		}
-	}
-	if name == "" && agent != "" {
-		if ag, err := c.GetAgent(ctx, agent); err == nil {
-			provider, name = ag.Provider, ag.Model
-		}
-	}
-	return provider, name
 }

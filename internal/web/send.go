@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"unicode/utf8"
 
@@ -58,22 +59,27 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) error {
 		// Again says that it was sent before and the answer did not come. This
 		// server may not know of it: it can be another than the one then.
 		Again bool `json:"again"`
+		// Pictures are names that this device got from POST /web/pictures.
+		Pictures []string `json:"pictures"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return err
 	}
-	if plain(in.Text) == "" || !validID(in.ID) || len(in.ID) < 8 || len(in.ID) > 64 {
+	if plain(in.Text) == "" && len(in.Pictures) == 0 || !validID(in.ID) || len(in.ID) < 8 || len(in.ID) > 64 {
 		return refuse(http.StatusBadRequest, "invalid_request", "A message needs a text, and an id of 8 to 64 letters, digits, - and _.")
 	}
 	if utf8.RuneCountInString(in.Text) > maxMessage {
 		return refuse(http.StatusRequestEntityTooLarge, "too_large", "The message is longer than 100,000 characters.")
+	}
+	if len(in.Pictures) > maxPictures {
+		return refuse(http.StatusBadRequest, "invalid_request", "At most 10 pictures go with one message.")
 	}
 	session := r.PathValue("id")
 	o := s.sending.of(deviceOf(r).ID + "/" + session + "/" + in.ID)
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.out == nil {
-		out, err := s.sendOnce(r.Context(), session, deviceOf(r).ID, in.ID, in.Text, in.Again)
+		out, err := s.sendOnce(r.Context(), session, deviceOf(r).ID, in.ID, in.Text, in.Pictures, in.Again)
 		if err != nil {
 			return err
 		}
@@ -85,7 +91,7 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) error {
 
 // sendOnce gives the running turn the browser's own id, by which the page knows
 // its message again in the event "user.message".
-func (s *Server) sendOnce(ctx context.Context, session, device, id, text string, again bool) (*sent, error) {
+func (s *Server) sendOnce(ctx context.Context, session, device, id, text string, pictures []string, again bool) (*sent, error) {
 	sess, err := s.api.GetSession(ctx, session)
 	if err != nil {
 		return nil, err
@@ -112,6 +118,9 @@ func (s *Server) sendOnce(ctx context.Context, session, device, id, text string,
 	}
 	for i := len(tasks) - 1; i >= 0; i-- {
 		if t := tasks[i]; !t.State.Terminal() {
+			if len(pictures) > 0 { // what a running turn is told is text
+				return nil, refuse(http.StatusConflict, "turn_runs", "Pictures go with a new turn. Send them when this one is over.")
+			}
 			if ok, err := s.api.PostMessage(ctx, session, t.ID, id, text); err != nil {
 				return nil, err
 			} else if ok {
@@ -121,10 +130,28 @@ func (s *Server) sendOnce(ctx context.Context, session, device, id, text string,
 	}
 	agent, exec, meta, _ := server.BrowserTurn(tasks)
 	exec.PermissionMode = mode // the one that was looked at, whatever it becomes meanwhile
+	taken := func() {}
+	if len(pictures) > 0 {
+		if err := s.blind(ctx, session, agent); err != nil {
+			return nil, err
+		}
+		back, done, ok := s.pictures.take(device, pictures)
+		if !ok {
+			return nil, refuse(http.StatusConflict, "picture_gone", "A picture is not here any more. Add it again.")
+		}
+		defer func() {
+			if err != nil {
+				back()
+			}
+		}()
+		text, taken = withPictures(text, len(pictures)), done
+		meta[core.MetaPastedImages] = strings.Join(pictures, "\n")
+	}
 	ref, err := s.api.SubmitTask(ctx, agent, client.TaskSubmit{Input: text, SessionID: session, Execution: &exec, Metadata: meta}, key)
 	if err != nil {
 		return nil, err
 	}
+	taken()
 	return &sent{TaskID: ref.TaskID}, nil
 }
 

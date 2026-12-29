@@ -3,6 +3,7 @@ package webui
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"slices"
@@ -167,11 +168,20 @@ func (s *standIn) serve(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 	body := obj{}
 	if r.Method == http.MethodPost {
-		if r.Header.Get("Content-Type") != "application/json" || r.Header.Get("Origin") != "http://"+r.Host {
+		want := "application/json"
+		if r.URL.Path == "/web/pictures" {
+			want = "application/octet-stream"
+		}
+		if r.Header.Get("Content-Type") != want || r.Header.Get("Origin") != "http://"+r.Host {
 			s.fail(w, http.StatusForbidden, "wrong_origin", "This request is not from this page.")
 			return
 		}
-		_ = json.NewDecoder(r.Body).Decode(&body)
+		if want == "application/json" {
+			_ = json.NewDecoder(r.Body).Decode(&body)
+		} else {
+			data, _ := io.ReadAll(r.Body)
+			body["bytes"], body["type"] = len(data), http.DetectContentType(data)
+		}
 		s.log = append(s.log, obj{"path": r.URL.Path, "body": body})
 	}
 	if r.URL.Path == "/web/sign-in" {
@@ -260,6 +270,8 @@ func (s *standIn) serve(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, s.find(s.tasks, "task_id", id))
 	case "GET /v1/approvals":
 		reply(w, 200, obj{"approvals": s.asks})
+	case "POST /web/pictures":
+		reply(w, 201, obj{"name": fmt.Sprintf("picture-%d", len(s.log))})
 	case "POST /web/sessions/ID/send":
 		message := body["id"].(string)
 		if s.sent[message] == nil {

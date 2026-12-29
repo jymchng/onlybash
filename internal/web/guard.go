@@ -130,8 +130,12 @@ func (r *Reach) guard(req *http.Request) *problem {
 	if len(from) != 1 {
 		return refuse(http.StatusForbidden, "wrong_origin", "The request does not say which page sent it.")
 	}
-	if ct, _, err := mime.ParseMediaType(req.Header.Get("Content-Type")); err != nil || ct != "application/json" {
-		return refuse(http.StatusUnsupportedMediaType, "invalid_request", "The body must be application/json.")
+	want := "application/json"
+	if req.URL.Path == picturesPath { // no type that another site can send unasked, either
+		want = pictureType
+	}
+	if ct, _, err := mime.ParseMediaType(req.Header.Get("Content-Type")); err != nil || ct != want {
+		return refuse(http.StatusUnsupportedMediaType, "invalid_request", "The body must be "+want+".")
 	}
 	return nil
 }

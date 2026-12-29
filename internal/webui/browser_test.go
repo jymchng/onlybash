@@ -3,6 +3,7 @@
 package webui
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -234,6 +235,74 @@ func TestChangesPage(t *testing.T) {
 		open(id)
 		p.Sees(want)
 	}
+	for _, bad := range p.Wrong() {
+		t.Errorf("in the page: %s", bad)
+	}
+}
+
+// Pictures are drawn anew, shown small before they go, and wait for the end of
+// a turn that runs.
+func TestPicturesOnThePage(t *testing.T) {
+	b := chrome.Start(t)
+	address := pageLab(t, nil)
+	p := b.Phone()
+	p.Go(address + "#code=standin-code")
+	p.Sees(first)
+	open := func(id string) {
+		t.Helper()
+		p.Go(address + "#/c/" + id)
+		p.Until("the line to write in", `document.querySelector('form.line .add') && !document.querySelector('form.line').hidden`)
+	}
+	choose := func(n int, kind string) {
+		t.Helper()
+		chrome.Eval[any](p, fmt.Sprintf(`(async () => {
+			const input = document.querySelector('form.line input[type=file]'), all = new DataTransfer();
+			for (let i = 0; i < %d; i++) {
+				const c = document.createElement('canvas');
+				c.width = 3000; c.height = 1500;
+				const g = c.getContext('2d'); g.fillStyle = ['teal', 'orange'][i %% 2]; g.fillRect(0, 0, 3000, 1500);
+				const blob = %s;
+				all.items.add(new File([blob], 'x', { type: blob.type }));
+			}
+			input.files = all.files;
+			input.dispatchEvent(new Event('change'));
+			return null;
+		})()`, n, kind))
+	}
+	const jpeg = `await new Promise((done) => c.toBlob(done, 'image/jpeg'))`
+	const waiting = `document.querySelectorAll('.foot .pictures li').length`
+	open("ses_done")
+	choose(2, jpeg)
+	p.Until("two pictures", waiting+` === 2`)
+	p.Shot("before")
+	if wide := chrome.Eval[bool](p, `document.documentElement.scrollWidth > innerWidth`); wide {
+		t.Error("it is wider than the phone")
+	}
+	if names := chrome.Eval[string](p, `[...document.querySelectorAll('.foot .pictures button')].map((b) => b.getAttribute('aria-label')).join()`); names != "Remove picture 1,Remove picture 2" {
+		t.Errorf("the buttons are called %q", names)
+	}
+	chrome.Eval[any](p, `(document.querySelector('.foot .pictures button').click(), null)`)
+	p.Until("one picture", waiting+` === 1`)
+	if on := chrome.Eval[string](p, `document.activeElement.getAttribute('aria-label')`); on != "Remove picture 1" {
+		t.Errorf("the focus is on %q", on)
+	}
+	chrome.Eval[any](p, `(document.querySelector('form.line').requestSubmit(), null)`)
+	p.Until("the message with its picture", `document.querySelector('.you .pictures canvas') && `+waiting+` === 0`)
+	p.Shot("sent")
+	// No picture at all, and too many.
+	choose(1, `new Blob(['<svg onload="1">'], { type: 'image/svg+xml' })`)
+	p.Sees("This file is no picture")
+	choose(12, jpeg)
+	p.Sees("At most 10 pictures")
+	p.Until("ten pictures", waiting+` === 10`)
+	// While a turn runs they wait, and come back when they are taken back.
+	open("ses_retry")
+	p.Until("the turn that runs", `document.querySelector('.state:not([hidden])')`)
+	choose(1, jpeg)
+	p.Until("one picture", waiting+` === 1`)
+	chrome.Eval[any](p, `(document.querySelector('form.line').requestSubmit(), null)`)
+	p.Sees("goes when the turn is over")
+	p.Shot("waits")
 	for _, bad := range p.Wrong() {
 		t.Errorf("in the page: %s", bad)
 	}

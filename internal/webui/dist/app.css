@@ -194,6 +194,13 @@ bdi, .any { unicode-bidi: isolate; }
 .todos ul { list-style: none; max-height: 25dvh; overflow-y: auto; }
 .todos .completed { color: var(--dim); }
 .line { display: flex; gap: 8px; align-items: flex-end; padding-block: 8px calc(10px + env(safe-area-inset-bottom)); }
+.line .add { flex: none; width: 44px; padding: 0; text-align: center; font-size: 1.3rem; line-height: 1; }
+.pictures { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; }
+.foot .pictures { padding-top: 8px; }
+.pictures li { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding-inline-start: 6px; }
+.pictures canvas { display: block; max-width: 64px; max-height: 64px; border-radius: 4px; }
+.pictures .button { min-width: 44px; text-align: center; }
+.you .pictures { grid-column: 2; margin-top: 6px; }
 .line textarea, .field {
   flex: 1; min-width: 0; width: 100%; font-size: 1rem; line-height: 1.4; padding: 10px 12px; min-height: 44px; max-height: 40dvh; resize: none;
   background: var(--raised); border: 1px solid var(--edge); border-radius: 6px; field-sizing: content;

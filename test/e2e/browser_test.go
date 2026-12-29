@@ -122,6 +122,26 @@ func TestBrowserUI(t *testing.T) {
 	chrome.Eval[any](page, `(document.querySelector('a.back').click(), null)`)
 	page.Until("the conversation again", `document.querySelector('textarea')`)
 
+	// A picture goes to the model, and does not stay behind.
+	chrome.Eval[any](page, `(async () => {
+		const c = document.createElement('canvas'), all = new DataTransfer(), input = document.querySelector('form.line input[type=file]');
+		c.width = 800; c.height = 600;
+		const g = c.getContext('2d'); g.fillStyle = 'teal'; g.fillRect(0, 0, 800, 600);
+		all.items.add(new File([await new Promise((done) => c.toBlob(done, 'image/jpeg'))], 'IMG_0001.jpg', { type: 'image/jpeg' }));
+		input.files = all.files;
+		input.dispatchEvent(new Event('change'));
+		return null;
+	})()`)
+	page.Until("the picture", `document.querySelector('.foot .pictures li')`)
+	say("look at this")
+	page.Sees("I see 1 of them.")
+	page.Shot("picture")
+	p.wait("I see 1 of them.")
+	p.waitStill()
+	if left, _ := os.ReadDir(filepath.Join(w.dir, "home", ".onlybash", "pasted")); len(left) > 0 {
+		t.Errorf("%d pictures were left behind", len(left))
+	}
+
 	// A question of the agent.
 	p.say("ask: Which color?")
 	page.Sees("Send the answer") // its words are in the prompt as well

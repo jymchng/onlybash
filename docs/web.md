@@ -83,6 +83,11 @@ phone a conversation takes the whole page; from 860 pixels on the list stands be
   go to the terminal.
 * **A message** to a turn that runs is read after its present step. One that could not be sent, or that no turn has read,
   stays with *Send again*; it is never sent twice.
+* **Pictures**: `+` beside the message line takes them from the camera or the files of the phone, and pasting works too; at
+  most 10 with one message. The page draws each anew before it is sent, at most 2576 pixels wide or high. So nothing that a
+  camera writes into a file goes along, such as the place where it was taken, and an animation is its first picture. As in the
+  terminal they go with a new turn: while one runs, the message waits on the page until it is over, and goes back into the
+  message line when you leave the conversation. Reload the page and pictures that were not sent are gone.
 * **Changes**, at the top of a conversation, are the files that changed in its project folder since it began, by its turns,
   by you or by another program; tap one for its diff. It is to read only. The files are those of OnlyBash's
   [snapshots](api.md#rewind), so what git ignores and folders that were added are not there. A file that may hold secrets is
@@ -124,6 +129,7 @@ end of a turn and a message that was not sent are read out, the text of an answe
 | A conversation with hostile text | running as a script in the page | a Content-Security-Policy without inline scripts, styles or other sites, and with Trusted Types; the page puts text in as text |
 | | hiding what is to be approved | the server writes invisible and direction characters out, as the terminal does |
 | A signed-in browser | reading files through the changes | the diff is made of snapshots; the name it asks for is only compared; what may hold secrets stays on the server |
+| | filling the disk, or reading files, with pictures | the limits [below](#writing); a picture is checked before it is kept, under a name that the server makes; a message takes only names that its own device got |
 | A stolen device | doing more than you would | the list of routes below; no approval that lasts; no messages to a conversation without permission checks |
 | A flood | filling memory, or keeping you out | limits on connections, streams, sizes and tries; the daemon is another process, with limits of its own |
 
@@ -205,6 +211,7 @@ on with `Last-Event-ID` when it is.
 | Request | Answer |
 | --- | --- |
 | `POST /web/sessions/{id}/send {"text","id"}` | `202 {"task_id","queued"}`. The running turn reads it (`queued: true`), or a new turn starts, with the conversation's own agent, permission mode, folder and flags. `id` is made by the page, 8 to 64 letters, digits, `-` and `_`; the same one again sends nothing more and answers the same. With `"again": true`, for a message whose answer did not come, that holds also when `onlybash web` was started anew meanwhile. At most 100,000 characters. `403 not_from_browser` with a sentence for a conversation in `bypassPermissions` |
+| `POST /web/pictures`, the bytes of one | `201 {"name"}`, for `"pictures": [names]` in `send`, at most 10. `Content-Type: application/octet-stream`; a PNG, JPEG, GIF or WebP of at most 32 MB, else `413 too_large` or `422 bad_picture`. One at a time for a device and three for all, else `429`; at most 10 pictures and 64 MB of a device that are not sent, else `409 too_many`. A name is good for one message of the same device, for an hour and until it signs out or `onlybash web` ends; then the file is deleted. `send` answers `409 turn_runs` while a turn runs, `409 picture_gone` for a name that is not good, and `409 no_pictures` when the model cannot see them |
 | `POST /v1/tasks/{id}/cancel {}` | `200`, or `409` when it is over |
 | `POST /v1/approvals/{id}/answer {"answers","comment","confirmed"}` | `200`; `409 conflict` when it was answered already, here or elsewhere; `403 not_from_browser` for an answer that is not offered; `409 confirm_required` when `confirmed` is missing |
 | `POST /v1/approvals/{id}/decision {"decision":"denied"}` | `200`; only `denied` |
@@ -243,7 +250,8 @@ The page is plain HTML, CSS and JavaScript modules, without a build step and wit
 | `store.js`, `list.js` | the conversations and what waits for you; the list |
 | `talk.js`, `entries.js`, `question.js` | one conversation; what entries and events say; the questions |
 | `changes.js` | what a conversation changed |
-| `words.js` | what `changes.js` says; words of new parts go there |
+| `pictures.js` | pictures of a message: drawn anew, shown, sent |
+| `words.js` | what `changes.js` and `pictures.js` say; words of new parts go there |
 | `markdown.js`, `dom.js`, `text.js` | elements from an agent's text, which only ever goes in as text |
 
 `go test ./internal/webui` checks the headers and the files (nothing inline, no other address, no way to make markup from a
