@@ -58,11 +58,12 @@ func (f *frames) shorter(p []byte) []byte {
 	old := f.rows
 	rows := make([]string, len(lines), max(len(lines), len(old)))
 	painted := make([]bool, len(lines)) // with more behind it to erase
-	whole := true
+	whole, lost := true, false // lost: Bubble Tea erases the last line with those below it
 	for i, l := range lines {
 		l, returned := strings.CutSuffix(l, "\r")
 		l, erased := strings.CutSuffix(l, eraseRight)
 		if l == "" && !returned && !erased {
+			lost = below && i == last
 			if whole = false; i < len(old) {
 				rows[i] = old[i]
 			}
@@ -95,7 +96,7 @@ func (f *frames) shorter(p []byte) []byte {
 	if b.Len() == 0 {
 		return nil
 	}
-	if b.WriteString(end); b.Len() >= len(p) {
+	if b.WriteString(end); b.Len() >= len(p) && !lost {
 		return p
 	}
 	return []byte(b.String())

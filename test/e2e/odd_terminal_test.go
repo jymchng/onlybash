@@ -41,6 +41,19 @@ func (p *terminal) waitModes(want string) {
 	p.until("the terminal never came to "+want+", but to "+p.modes(), func(string) bool { return p.modes() == want })
 }
 
+// drawnRight compares the screen with one that is drawn anew.
+func (p *terminal) drawnRight() {
+	p.t.Helper()
+	p.waitStill()
+	was := p.screen()
+	p.keys("C-l")
+	time.Sleep(300 * time.Millisecond)
+	p.waitStill()
+	if now := p.screen(); now != was {
+		p.t.Errorf("the screen was\n%s\nand drawn anew it is\n%s", was, now)
+	}
+}
+
 // The shell has a terminal that works, however the program left it.
 func TestTerminalIsLeftUsable(t *testing.T) {
 	w := newWalk(t)
@@ -135,6 +148,7 @@ func TestOddTerminals(t *testing.T) {
 			}
 			p.waitStill()
 			t.Logf("\n%s", p.screen())
+			p.drawnRight()
 			p.keys("C-c")
 			p.keys("C-c")
 			p.wait("shell>")
@@ -153,6 +167,10 @@ func TestOddTerminals(t *testing.T) {
 		}
 		p.resize(100, "Wednesday's celebration.", "auto mode on")
 		p.wholeWords()
+		p.keys("PPage")
+		p.keys("PPage")
+		p.keys("NPage")
+		p.drawnRight()
 	})
 	t.Run("a large paste", func(t *testing.T) {
 		p := w.shell(100, 30)
@@ -178,6 +196,10 @@ func TestOddTerminals(t *testing.T) {
 		p.wait("Wednesday's celebration.")
 		p.waitStill()
 		p.wholeWords()
+		p.keys("PPage")
+		p.keys("PPage")
+		p.keys("NPage")
+		p.drawnRight()
 		if _, err := os.Stat(w.project); err != nil {
 			t.Fatal(err)
 		}

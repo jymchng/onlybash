@@ -73,13 +73,12 @@ func (f *keyboardFile) Write(p []byte) (int, error) {
 			f.mouse += string(p)
 		}
 	}
-	if short := f.frames.shorter(p); len(short) < len(p) {
+	if short := f.frames.shorter(p); len(short) > 0 {
 		if _, err := f.File.Write(short); err != nil {
 			return 0, err
 		}
-		return len(p), nil
 	}
-	return f.File.Write(p)
+	return len(p), nil
 }
 
 // WriteString is what io.WriteString calls, instead of the file's own.

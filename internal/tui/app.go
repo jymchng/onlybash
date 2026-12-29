@@ -290,9 +290,8 @@ type model struct {
 	styleShown    [2]string // the row "Output style" of the open sheet
 	stashedDraft  []string
 	stashCursor   int
-	pasteHead     []string // prompt rows above the row being edited
-	pasteTail     []string // prompt rows below the row being edited
-	longPastes    *longPastes
+	pasteHead     []string       // prompt rows above the row being edited
+	pasteTail     []string       // prompt rows below the row being edited
 	pastes        map[int]string // "[Pasted text #N]" tokens: N → the pasted text
 	pasteSeq      int            // last N given to a paste token this session
 	sessionID     string         // conversation session, reused across turns
@@ -659,7 +658,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 	was := m
-	cmd := m.updated(&was, m.longPastes.whole(msg))
+	cmd := m.updated(&was, msg)
 	return m, cmd
 }
 
@@ -3592,6 +3591,9 @@ func Run(ctx context.Context, opts Options) error {
 	// operator's scrollback on exit, as the reference does.
 	var programOpts []tea.ProgramOption
 	opts.Plain = opts.Plain || opts.ScreenReader != ""
+	if os.Getenv("TERM") == "dumb" { // whatever COLORTERM says
+		lipgloss.SetColorProfile(termenv.Ascii)
+	}
 	if themeName() == "auto" { // asked before the program had the terminal
 		dark := termenv.HasDarkBackground()
 		lipgloss.SetHasDarkBackground(dark)
@@ -3605,6 +3607,7 @@ func Run(ctx context.Context, opts Options) error {
 	if in, cleanup, ok := inputEscapeOptions(os.Stdin); ok {
 		if r, ok := in.(*escapeReader); ok {
 			r.background, r.status, long = background, statusKnown, r.long
+			programOpts = append(programOpts, tea.WithFilter(func(_ tea.Model, msg tea.Msg) tea.Msg { return long.whole(msg) }))
 		}
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
@@ -3616,7 +3619,7 @@ func Run(ctx context.Context, opts Options) error {
 	useLanguage(&opts)
 	m := new(model)
 	m.setUp(&opts)
-	m.background, m.longPastes = background, long
+	m.background = background
 	if m.tab = newTabTitle(); m.tab != nil {
 		m.tab.known = statusKnown
 		_, _ = io.WriteString(opts.Out, keepTitle)
@@ -3637,7 +3640,7 @@ func Run(ctx context.Context, opts Options) error {
 		fm, err = runScreenReader(run, m, file, programOpts)
 	} else {
 		var final tea.Model
-		final, err = tea.NewProgram(asProgram(m), append(append(programOpts, mouseOptions()...), tea.WithAltScreen())...).Run()
+		final, err = tea.NewProgram(asProgram(m), append(append(programOpts, mouseOptions(long)...), tea.WithAltScreen())...).Run()
 		fm = fromProgram(final)
 		if fm != nil && fm.progressOn {
 			_, _ = io.WriteString(opts.Out, progressOff)
