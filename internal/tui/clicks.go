@@ -342,11 +342,15 @@ func (m *model) promptUsable() int {
 
 // promptHits marks the rows of a line of the prompt.
 func (m *model) promptHits(rows []string, line int, text string) []string {
+	if m.styles.clean == nil && m.spelling == nil {
+		return rows
+	}
+	texts, _, _ := wrapWithCursor(strings.ReplaceAll(text, "\t", " "), 0, m.promptUsable())
+	rows = m.underline(rows, line, text, texts)
 	if m.styles.clean == nil || m.histSearch != nil {
 		return rows
 	}
 	at := 0
-	texts, _, _ := wrapWithCursor(strings.ReplaceAll(text, "\t", " "), 0, m.promptUsable())
 	out := make([]string, len(rows))
 	for i := range rows {
 		out[i] = hitMark(hitPrompt, line, at) + rows[i]

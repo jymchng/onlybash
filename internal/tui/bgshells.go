@@ -436,7 +436,7 @@ func bgRowText(r bgRow, now time.Time) (name, about string) {
 	s := r.shell
 	about = s.State
 	if s.State == "running" && !s.StartedAt.IsZero() {
-		about += " · " + shortDuration(now.Sub(s.StartedAt))
+		about += " · " + shortDuration(s.Ran(now))
 	} else if s.ExitCode != nil && *s.ExitCode != 0 && !s.MCP {
 		about += fmt.Sprintf(" (exit code %d)", *s.ExitCode)
 	}
@@ -560,16 +560,12 @@ func (m *model) renderBackgroundSheet(width int) string {
 			kind = "monitor of " + termtext.Printable(s.Monitor)
 		}
 		out.WriteString("  " + st.dim.Render(kind+outsideNote(s.Unsandboxed, " · ")) + "\n\n")
-		end := time.Now()
-		if s.EndedAt != nil {
-			end = *s.EndedAt
-		}
 		status := s.State
 		if s.ExitCode != nil && s.State != "running" && !s.MCP {
 			status += fmt.Sprintf(" (exit code %d)", *s.ExitCode)
 		}
 		out.WriteString("  " + st.bold.Render("Status:") + "   " + status + "\n")
-		out.WriteString("  " + st.bold.Render("Runtime:") + "  " + shortDuration(end.Sub(s.StartedAt).Round(time.Second)) + "\n")
+		out.WriteString("  " + st.bold.Render("Runtime:") + "  " + shortDuration(s.Ran(time.Now()).Round(time.Second)) + "\n")
 		out.WriteString("  " + st.bold.Render("Command:") + "  " + truncate(s.Command, max(10, width-14)) + "\n\n")
 		out.WriteString("  " + st.bold.Render("Output") + "\n")
 		lines := strings.Split(strings.TrimRight(s.Output, "\n"), "\n")

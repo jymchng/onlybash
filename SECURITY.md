@@ -20,9 +20,10 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   Linux kernel (namespaces, Landlock, seccomp; PRD-060): writes only to the
   workspace, added folders and `/tmp`, connections only to hosts you allow, and no access
   to OnlyBash's keys or to `~/.ssh`, `~/.aws` and other usual places of logins. If the sandbox cannot be enforced the run fails and no
-  command starts, except on a computer that has no sandbox (macOS, Windows, some Linux systems) with
-  `failIfUnavailable: false`, which `"enabled": true` implies: there commands run open, and the
-  conversation says so. It is off by default. See "Command sandbox" in
+  command starts. With `sandbox.enabled`
+  commands do run without it on a computer that has none (macOS, Windows, [some Linux
+  systems](docs/configuration.md#where-the-sandbox-works)), and the conversation says so;
+  `failIfUnavailable: true` refuses them there too. It is off by default. See "Command sandbox" in
   [docs/configuration.md](docs/configuration.md).
 * A command leaves that sandbox only if a person approves that exact command, or
   wrote a `BashUnsandboxed(…)` rule for it (PRD-061). Bypass mode, hooks and
@@ -89,7 +90,8 @@ text can ask for anything. These do not give a yes:
   A program that the agent, a hook or an MCP server starts is told apart from you when it
   uses OnlyBash's daemon: what it sends is not your word, and in your conversations it
   answers no question and loosens no mode. Limits: on macOS this rests on a variable in the
-  program's environment, which it can remove. A program outside the sandbox can also have
+  program's environment, which it can remove. The check is no proof against a program
+  that hides from it on purpose. A program outside the sandbox can also have
   something else start it (cron, a system service, a terminal of yours), and can write the
   files that you can. [The sandbox](docs/configuration.md#command-sandbox) prevents that.
 

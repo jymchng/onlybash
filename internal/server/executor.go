@@ -688,6 +688,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		AutoCompactTokens: config.AutoCompactThreshold(flag),
 		CompactWarm:       config.CompactWarm(flag),
 		CompactKeepTokens: config.CompactKeepTokens(flag),
+		NoThinking:        config.ThinkingOff(settingsDir(task), ruleSources(task), flag),
 		FallbackModels:    fallbackModels(task),
 		NoWeb:             !on.WebTools,
 		ProviderSearch:    config.ProviderSearch(flag),
@@ -1337,7 +1338,7 @@ func (e *Executor) forgetSession(ctx context.Context, sess *core.Session) {
 	}
 	e.srv.snapshots.Forget(ctx, sess.ID)
 	if root, err := e.srv.DataDir(); err == nil && sess.ID != "" {
-		_ = os.RemoveAll(filepath.Join(root, "sessions", sess.ID))
+		_ = disk.RemoveFolder(filepath.Join(root, "sessions", sess.ID))
 	}
 }
 
@@ -1967,6 +1968,7 @@ func applyPermissionSettings(cfg *runtime.Config, p *config.PermissionSettings) 
 	cfg.NoBypass = p.DisableBypassPermissionsMode == "disable"
 	cfg.NoAuto = p.DisableAutoMode == "disable"
 	cfg.BlockReads, cfg.BlockWrites = p.BlockReads, p.BlockWrites
+	cfg.HooksLocked = config.PluginOnly(config.LockHooks)
 	if cfg.ManagedRulesOnly = p.ManagedRulesOnly; p.ManagedRulesOnly {
 		cfg.RuleStore = nil // it would not count
 	}

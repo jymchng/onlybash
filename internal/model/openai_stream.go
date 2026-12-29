@@ -26,6 +26,7 @@ type openAIChunk struct {
 					Name      string `json:"name"`
 					Arguments string `json:"arguments"`
 				} `json:"function"`
+				Extra json.RawMessage `json:"extra_content"`
 			} `json:"tool_calls"`
 		} `json:"delta"`
 		FinishReason string `json:"finish_reason"`
@@ -46,13 +47,16 @@ func readOpenAIStream(ctx context.Context, resp *http.Response, st *streamState)
 	defer quiet.stop()
 
 	type call struct {
+		index    int
 		id, name string
 		args     strings.Builder
+		extra    json.RawMessage
 	}
 	var (
 		text   strings.Builder
-		reason strings.Builder // this attempt's; a restarted stream has its own
-		calls  = map[int]*call{}
+		reason strings.Builder   // this attempt's; a restarted stream has its own
+		calls  = map[int]*call{} // the last with each number
+		all    []*call
 		finish string
 		done   bool
 		out    = &openAIResponse{}
@@ -113,9 +117,13 @@ func readOpenAIStream(ctx context.Context, resp *http.Response, st *streamState)
 			}
 			for _, tc := range c.Delta.ToolCalls {
 				cl := calls[tc.Index]
-				if cl == nil {
-					cl = &call{}
+				if cl == nil || tc.ID != "" && cl.id != "" && tc.ID != cl.id && tc.Function.Name != "" { // Gemini gives calls at once one number
+					cl = &call{index: tc.Index}
 					calls[tc.Index] = cl
+					all = append(all, cl)
+				}
+				if len(tc.Extra) > 0 {
+					cl.extra = tc.Extra
 				}
 				if tc.ID != "" {
 					cl.id = tc.ID
@@ -143,15 +151,10 @@ func readOpenAIStream(ctx context.Context, resp *http.Response, st *streamState)
 	choice.Message.Role = RoleAssistant
 	choice.Message.Content = text.String()
 	choice.FinishReason = finish
-	idx := make([]int, 0, len(calls))
-	for i := range calls {
-		idx = append(idx, i)
-	}
-	sort.Ints(idx)
-	for _, i := range idx {
-		cl := calls[i]
+	sort.SliceStable(all, func(i, j int) bool { return all[i].index < all[j].index })
+	for _, cl := range all {
 		var tc openAIToolCall
-		tc.ID, tc.Type = cl.id, "function"
+		tc.ID, tc.Type, tc.Extra = cl.id, "function", cl.extra
 		tc.Function.Name, tc.Function.Arguments = cl.name, cl.args.String()
 		choice.Message.ToolCalls = append(choice.Message.ToolCalls, tc)
 	}

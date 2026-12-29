@@ -73,7 +73,7 @@ func (s *Settings) withoutSwitches(flag *Settings) {
 	for own, v := range map[**bool]*bool{
 		&s.WebTools: flag.WebTools, &s.SpawnSessions: flag.SpawnSessions, &s.ProjectWorkspace: flag.ProjectWorkspace,
 		&s.SubagentWorktrees: flag.SubagentWorktrees, &s.DisableSkillShellExecution: flag.DisableSkillShellExecution,
-		&s.DisableWorkflows: flag.DisableWorkflows,
+		&s.DisableWorkflows: flag.DisableWorkflows, &s.EnableWorkflows: flag.EnableWorkflows,
 	} {
 		if v != nil {
 			*own = nil
@@ -97,7 +97,7 @@ func (w *Switches) narrow(st *Settings) {
 	if v := st.DisableSkillShellExecution; v != nil && *v {
 		w.SkillCommands = false
 	}
-	if v := st.DisableWorkflows; v != nil && *v {
+	if v, own := st.DisableWorkflows, st.EnableWorkflows; v != nil && *v || own != nil && !*own {
 		w.Workflows = false
 	}
 	w.SessionBudgetUSD = lowerBudget(w.SessionBudgetUSD, st.DefaultSessionBudgetUSD)
@@ -139,7 +139,7 @@ func (s *Settings) narrowSwitches(lower *Settings) []string {
 		{"webTools", &s.WebTools, lower.WebTools}, {"spawnSessions", &s.SpawnSessions, lower.SpawnSessions},
 		{"acceptRemoteSpawn", &s.AcceptRemoteSpawn, lower.AcceptRemoteSpawn},
 		{"projectWorkspace", &s.ProjectWorkspace, lower.ProjectWorkspace},
-		{"subagentWorktrees", &s.SubagentWorktrees, lower.SubagentWorktrees},
+		{"subagentWorktrees", &s.SubagentWorktrees, lower.SubagentWorktrees}, {"enableWorkflows", &s.EnableWorkflows, lower.EnableWorkflows},
 	} {
 		if *f.own != nil && **f.own && f.below != nil && !*f.below {
 			*f.own = nil

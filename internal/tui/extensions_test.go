@@ -31,10 +31,10 @@ func TestSkillsBecomeSlashCommands(t *testing.T) {
 	if name, args, ok := parseSlashLine("/deploy staging", m.skillCmds...); !ok || name != "/deploy" || args != "staging" {
 		t.Fatalf("parse %q %q %v", name, args, ok)
 	}
-	// Enter on a skill with an argument hint fills the prompt instead.
+	// Tab on a skill with an argument hint fills the prompt.
 	m.input.SetValue("/dep")
 	m.menuOpen = true
-	mm, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	mm, _ := m.Update(tea.KeyMsg{Type: tea.KeyTab})
 	m = mm.(model)
 	if m.input.Value() != "/deploy " {
 		t.Fatalf("input %q", m.input.Value())

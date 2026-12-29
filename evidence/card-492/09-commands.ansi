@@ -1,0 +1,60 @@
+$ onlybash -p 'hello'
+An answer by way of Bedrock's event stream.
+$ onlybash config providers | head -5
+   PROVIDER           API        READY                            DEFAULT MODEL     TITLE
+   anthropic          anthropic  $ANTHROPIC_API_KEY               first of /models  Anthropic
+   azure              openai     needs baseUrl                    -                 Azure OpenAI
+*  bedrock            anthropic  yes                              first of /models  Amazon Bedrock
+   cerebras           openai     $CEREBRAS_API_KEY                first of /models  Cerebras
+$ onlybash doctor 2>&1 | grep -i -A2 provider
+Provider
+- bedrock (anthropic API) · model (the first one it lists)
+- credentials: region eu-west-1 (profile work) · AWS profile work
+$ onlybash -p 'hello'
+onlybash: The AWS quota for the model "eu.anthropic.claude-one-v1:0" in the region eu-west-1 is used
+up (HTTP 400 ServiceQuotaExceededException). Wait a little and send it again, pick another model
+with /model, or ask for more under Service Quotas in the AWS console. bedrock says: Your account's
+daily token quota is used up.
+$ onlybash -p 'hello'
+onlybash: Bedrock has no model "eu.anthropic.claude-one-v1:0" in the region eu-west-1 (HTTP 400
+ValidationException). Pick another with /model, or start with onlybash --model ID. Choose the region
+with AWS_REGION, in the shell or in the settings ("env": {"AWS_REGION": "…"}), then run:
+onlybash restart · bedrock says: The provided model identifier is invalid.
+$ onlybash -p 'hello'
+onlybash: AWS no longer takes the credentials of profile work (HTTP 403 ExpiredTokenException). Sign
+in again: aws sso login --profile work · or have it done for you:
+onlybash config set awsAuthRefresh "aws sso login --profile work" · bedrock says: The security token
+included in the request is expired
+$ onlybash restart
+✓ daemon restarted (pid 1090070, 0.8.250, http://127.0.0.1:34983)
+$ onlybash -p 'hello'
+onlybash: There is no AWS profile "nobody" (AWS_PROFILE). Correct AWS_PROFILE, then run:
+onlybash restart · or make the profile: aws configure --profile nobody
+
+keys on disk outside ~/.aws: 0
+DONE
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

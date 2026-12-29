@@ -32,6 +32,7 @@ import (
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/server"
+	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 )
@@ -79,7 +80,8 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	var systemPrompt, appendSystemPrompt, fallbackModel, jsonSchema, newSessionID, effort string
 	var maxTurns int
 	var allowedTools, disallowedTools toolRuleList
-	var addDirs, pluginDirs dirList
+	var addDirs dirList
+	var pluginDirs pluginList
 	var toolsFlag optionalString
 	var partialMessages, replayUser, suggestions, noPersistence, forkSession, noSlash, strictMCP, bare, requireHooks bool
 	var mcpConfigs stringList
@@ -132,7 +134,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		fs.BoolVar(&noSlash, "disable-slash-commands", false, "turn off slash commands and skills: text starting with / goes to the model")
 		fs.StringVar(&effort, "effort", "", "reasoning effort for the conversation: low, medium, high, xhigh, max, or ultracode (xhigh, and workflows without being asked)")
 		fs.Var(&toolsFlag, "tools", `built-in tools to offer: "" for none, "default" for all, or names (e.g. "Bash,Edit,Read")`)
-		fs.Var(&pluginDirs, "plugin-dir", "load a plugin from this folder for this conversation, without installing it (repeatable; for plugin development)")
+		fs.Var(&pluginDirs, "plugin-dir", "load a plugin from this folder or .zip archive, or those in a folder of plugins, for this conversation, without installing it (repeatable; for plugin development)")
 		fs.Var(&addDirs, "add-dir", "another folder the file tools may use (repeatable)")
 		for _, n := range []string{"allowed-tools", "allowedTools"} {
 			fs.Var(&allowedTools, n, "permission rules allowed without asking, e.g. \"Bash(git *) Edit\"")
@@ -558,9 +560,14 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			warning += d.String()
 		}
 	}
+	state := filepath.Join(config.Home(), "daemon")
+	before := store.ReadRebuilt(state)
 	c := newAPIClient(cf)
 	if !printResult && cf.server == "" {
 		more := networkWarnings()
+		if text := rebuiltSince(state, before); text != "" {
+			more = append(more, text)
+		}
 		if dir, err := os.Getwd(); err == nil && !given.safe && !bare {
 			if text := tui.NotesOverLimit(dir); text != "" {
 				more = append(more, text)
@@ -1070,6 +1077,8 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			run.SystemPrompt, run.AppendSystemPrompt, run.Agents = systemPrompt, appendSystemPrompt, agents
 			run.MainAgent = mainAgent
 			run.SafeMode = given.safe
+			run.Screen = screen
+			run.NoThinking, _ = screen.ThinkingNow()
 			md := tui.TaskMetadata(run)
 			delete(md, "no_approval_queue") // a person may answer later
 			maps.Copy(md, backgroundMetadata(ws))
@@ -1077,7 +1086,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				md["piped_input"] = "true"
 			}
 			run.Effort, run.SavedEffort, run.Model = effort, savedEffort, effectiveModel
-			run.Ultracode, run.Screen = ultracode, screen
+			run.Ultracode = ultracode
 			run.PutEffort(md)
 			execution.Mode, execution.PermissionMode = autonomy, perm
 			if goalStart != nil {
@@ -1245,6 +1254,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		opts.Out = f
 	}
 	mv.fill(&opts)
+	opts.NoThinking, _ = screen.ThinkingNow()
 	opts.DebugLog = debugLog
 	opts.OpenDebug = func() (string, error) {
 		path, _, err := openDebugLog("") // until the client ends

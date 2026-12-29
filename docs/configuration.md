@@ -10,7 +10,7 @@ OnlyBash keeps everything that belongs to a user in **`~/.onlybash`**
 | `daemon.lock` | The running per-user daemon: pid, version, URL, start time, who started it. |
 | `daemon/control.key` | Bearer token for the daemon (0600). |
 | `daemon/running` | Empty. The running daemon holds a lock on it, so that there is only one. |
-| `daemon.log` | The daemon's log (`onlybash logs`). |
+| `daemon.log` | The daemon's log (`onlybash logs`). From 10 MB on, its older part is in `daemon.log.1`; see [what limits the rest](OPERATIONS.md#what-is-on-the-disk-and-what-limits-it). |
 | `crashes/` | A log for each failure of OnlyBash itself: time, version, reason and stack, without the text of a panic (it could be private). The newest 20 are kept. |
 | `daemon/last-ending.json` | When and how the last daemon ended unexpectedly; `onlybash doctor` shows it. |
 | `daemon/stderr` | What Go prints as a daemon dies. The next start moves the safe part into `crashes/` and empties it. |
@@ -91,7 +91,7 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
 ```
 
 * The daemon serves all your conversations, so a key that belongs to it cannot
-  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `budgetExceededCommand`, `disableWebUI`,
+  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `gcpAuthRefresh`, `awsAuthRefresh`, `awsCredentialExport`, `budgetExceededCommand`, `disableWebUI`,
   `enableHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars`, `enabledPlugins`, `pluginConfigs`,
   `extraKnownMarketplaces`, `goalFlow`, `remoteHosts`, `fabric`, `acceptRemoteSpawn`,
   `executor`, `sandboxImage`, and where the daemon runs, stores and logs. Such a
@@ -183,7 +183,7 @@ your user settings instead.
 | `env` | `CI`, `TZ`, `LANG`, `LC_*`, `NO_COLOR`, `FORCE_COLOR`, `NODE_ENV`, `RAILS_ENV`, `PYTHONUNBUFFERED`, `RUST_LOG` and others like them ([the list](../internal/config/committed.go)), and names starting with `APP_`, `PROJECT_`, `VITE_`, `NEXT_PUBLIC_` or `REACT_APP_`. |
 | `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection`, `promptSuggestionEnabled`, `awaySummaryEnabled`, `autoContinueAtUsageLimit`, `useAutoModeDuringPlan`, `bashEditDiffEnabled` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `disableSkillShellExecution`, `disableWorkflows` | Only `true`. |
-| `ultracode`, `workflowKeywordTriggerEnabled` | Only `false`. |
+| `ultracode`, `workflowKeywordTriggerEnabled`, `enableWorkflows`, `alwaysThinkingEnabled` | Only `false`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
@@ -271,6 +271,9 @@ onlybash trust --revoke             # forget the answer
   "modelPricing": {},                 // USD per million tokens, by model id (see below)
   "repeatCallNotice": [],             // e.g. [3, 5, 8]: say so in the result of the Nth identical tool call in a row
   "apiKeyHelper": "",                 // command printing the active provider's key
+  "awsAuthRefresh": "",               // command that signs in to AWS again (config-guide.md, "Amazon Bedrock")
+  "awsCredentialExport": "",          // command printing AWS credentials as JSON
+  "gcpAuthRefresh": "",               // command that signs in to Google Cloud again
   "permissions": {                    // Claude Code's block (see "Permissions")
     "defaultMode": "auto",
     "allow": [], "ask": [], "deny": ["Read(./.env)"],
@@ -302,6 +305,7 @@ onlybash trust --revoke             # forget the answer
   "compactKeepTokens": 0,             // keep about this many tokens of the newest messages word for word
   "effortLevel": "medium",            // reasoning effort: low | medium | high | xhigh (see Reasoning effort)
   "modelSettings": {"gpt-6-luna": {"effortLevel": "high"}}, // the effort of one model; /effort writes it
+  "alwaysThinkingEnabled": true,      // false: answers without thinking, where the model can (see Without thinking)
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // its output under the footer (tui.md#status-line)
   "axScreenReader": false,             // true: the TUI as plain lines for a screen reader; user settings only (docs/tui.md, Accessibility)
   "prefersReducedMotion": false,       // true: nothing in the TUI moves; unset: as the system asks (GNOME, macOS)
@@ -317,6 +321,7 @@ onlybash trust --revoke             # forget the answer
   "copyOnSelect": true,               // false: what you mark with the mouse is copied by Ctrl+C only
   "respectGitignore": true,            // false: the files after @ include those that .gitignore names
   "fileSuggestion": {"type": "command", "command": "~/bin/files.sh"}, // lists the files after @ (docs/tui.md)
+  "spellcheck": {"enabled": false},    // underline words that aspell, hunspell or ispell do not know (tui.md#spelling)
   "bashEditDiffEnabled": true,         // show which files a command changed in every permission mode (tui.md#what-a-command-changed)
   "bashOutputMaxChars": 30000,         // characters of a command's output that the model reads, 4000 to 128000
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-contrast, light-contrast, dark-ansi, light-ansi, auto or custom:NAME (tui.md#themes)
@@ -350,6 +355,7 @@ onlybash trust --revoke             # forget the answer
   "ultracode": false, // true: the model plans workflows without being asked (docs/workflows.md)
   "workflowKeywordTriggerEnabled": true, // false: the word ultracode in a prompt is only a word
   "workflowSizeGuideline": "small", // aim for fewer than 5 agents a workflow; medium: 10, large: 50, unrestricted
+  "enableWorkflows": true, // false: no workflow scripts for you (Dynamic workflows in /config); a project may only set false
   "disableWorkflows": false, // true: no workflow scripts (docs/workflows.md); a project may only set true
   "disableWebUI": false, // true: no browser UI, onlybash web (docs/web.md); user and managed settings only
   "disableSkillShellExecution": false, // true: no command in a skill runs (docs/skills-and-mcp.md); a project may only set true
@@ -474,8 +480,13 @@ override or extend them the same way you define a new one.
 provider's models come from the provider itself: with
 `"discoverModels": true` OnlyBash asks `<baseUrl>/models` and `/model`
 lists the answer. With no `"model"` set, an agent uses the first model the
-provider lists. Every built-in provider but Azure discovers its models; for
-Azure set `model` to your deployment.
+provider lists. Every built-in provider discovers its models; Azure
+[only after `az login`](config-guide.md#azure).
+
+**Google Gemini** is asked at its own endpoint for Chat Completions with
+`GEMINI_API_KEY` or `GOOGLE_API_KEY`. The signatures of its thoughts are kept with the
+tool calls and go back to Google only, as Gemini 3 and later require. It was written from
+Google's documentation and never tried with a real key.
 
 ### Add a provider
 
@@ -560,7 +571,8 @@ Override or remove a built-in with the same keys:
 | `title` | Display name. |
 | `api` | Wire protocol: `openai` (Chat Completions: OpenAI and every compatible server), `anthropic` (Messages), `codex` (ChatGPT subscription). |
 | `baseUrl` | API root. OpenAI-style roots include the version (`https://host/v1`, `…/v1beta/openai`) and are used verbatim; Anthropic-style roots do not (`https://api.anthropic.com`). |
-| `auth` | `apiKey` (default), `optional`, `none`, or `chatgpt-oauth`. |
+| `auth` | `apiKey` (default), `optional`, `none`, `chatgpt-oauth`, `aws-sigv4` ([Amazon Bedrock](config-guide.md#amazon-bedrock)) `google-oauth` ([Google Cloud](config-guide.md#google-cloud-vertex-ai)) or `azure` ([Azure](config-guide.md#azure)). |
+| `apiVersion` | Azure only: a dated `api-version`, for the older API. |
 | `apiKey` | The key itself. Prefer one of the next three. |
 | `apiKeyEnv` | Variable(s) holding the key: a string or a list. |
 | `apiKeyHelper` | A shell command that prints the key, as in Claude Code, e.g. `"op read op://vault/gw/key"`. Its result is reused for `ONLYBASH_API_KEY_HELPER_TTL_MS` (default 5 min). A top-level `apiKeyHelper` serves the active provider. |
@@ -580,9 +592,9 @@ Override or remove a built-in with the same keys:
 A key is found in this order: `ONLYBASH_API_KEY` (active provider only),
 `apiKey`, `apiKeyHelper`, `apiKeyEnv`, then `auth.json`.
 
-Built-in providers: Anthropic, OpenAI, ChatGPT subscription, OpenCode Zen,
+Built-in providers: Anthropic, [Amazon Bedrock](config-guide.md#amazon-bedrock), [Google Cloud (Vertex AI)](config-guide.md#google-cloud-vertex-ai), OpenAI, ChatGPT subscription, OpenCode Zen,
 Command Code, Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter,
-Together, Fireworks, Cerebras, Moonshot, Azure OpenAI, Ollama, LM Studio,
+Together, Fireworks, Cerebras, Moonshot, [Azure OpenAI, Microsoft Foundry](config-guide.md#azure), Ollama, LM Studio,
 vLLM, llama.cpp, and a generic `openai-compatible`.
 
 ### Local models
@@ -677,6 +689,16 @@ the hidden instructions). Other vendors' models are not asked about.
 ```json
 {"effortLevel": "medium", "modelSettings": {"claude-opus-4-8": {"effortLevel": "xhigh"}}}
 ```
+
+#### Without thinking
+
+`"alwaysThinkingEnabled": false` (**Thinking mode** in `/config`) has the model
+answer without thinking first, in every conversation. It is quicker and costs less;
+hard tasks turn out worse. `Alt+T` changes it for one session, and
+`MAX_THINKING_TOKENS=0` turns thinking off for the conversations started with it, a
+positive number on, whatever the setting says. Subagents do as their conversation. It
+works where `Alt+T` does ([Interaction](tui.md#interaction)): not with Claude from 5.5 on or
+Fable, which always think. A repository can turn thinking off, not on.
 
 #### A limit for the effort
 
@@ -911,6 +933,7 @@ client per provider.
 
 ```sh
 onlybash auth                              # what is configured, from where (keys masked)
+onlybash auth status                       # the same as JSON, for scripts
 # Model providers. For your OnlyBash account: onlybash login (account.md)
 onlybash auth login codex                # ChatGPT subscription via OAuth
 onlybash auth login codex --device-auth  # always use a device code
@@ -918,6 +941,11 @@ onlybash auth login openrouter             # store an API key (prompted without 
 onlybash auth login openrouter < key.txt   # or read it from stdin
 onlybash auth logout openrouter
 ```
+
+`auth status` ends with exit code 0 when the provider in use has what it needs, else with 1, and
+nothing is asked of the provider. Its JSON has `loggedIn`, `authMethod` (`none`, also for a provider that needs no key, `oauth`, `api_key` or
+`api_key_helper`), `provider`, `problem` (what is missing), `configDirectory` and the list `providers`; with
+`--text` it is the table.
 
 `--key KEY` exists for scripts, but other users of the machine and your shell's
 history can see a key on a command line.
@@ -1079,7 +1107,8 @@ talk to **one daemon per user**, as Claude Code's do:
   `onlybash` does it) and prints `⚠ the daemon runs A (this is B) with …
   running; it will switch when idle`. `daemonAutoUpgrade: "prompt"` only
   prints the notice; `"off"` does neither. `onlybash restart`, or
-  `/restart-daemon` in the TUI, switches at once. An `onlybash` that a turn runs
+  `/restart-daemon` in the TUI, switches at once. A terminal that is open stays on its
+  own version until [`/restart`](tui.md#slash-commands). An `onlybash` that a turn runs
   (a command of the agent, a hook) never switches the daemon: it uses the one that runs.
 - While a handover drains and no background shell runs, the daemon refuses new
   tasks and goal-max runs with `503 daemon_handover`; daemon clients wait, reconnect (starting the
@@ -1121,11 +1150,12 @@ is marked failed with the reason; resume the conversation to go on. A
 conversation's own file that is damaged, as by a power cut, is mended when it is
 opened: what can be read stays, the prompts and answers after it come from the list
 above, and a line says that commands and their results may be missing. The damaged
-file stays beside it as `transcript.json.bak`. A list that is damaged, that a newer
-OnlyBash than yours wrote, or that cannot be read is left as it is: the daemon does
-not start and the command says why. To go on without a damaged one, run `onlybash daemon new-state`: it keeps the file
-as `state.json.bad-<time>` (and its journal as `state.json.bad-<time>.journal`), and the next start has an empty list of
-conversations. With `dbUrl` set, Postgres holds them instead.
+file stays beside it as `transcript.json.bak`. A
+damaged list is kept as `state.json.bad-<time>` (and its journal as
+`state.json.bad-<time>.journal`), and the list is
+[rebuilt](OPERATIONS.md#a-damaged-list-of-conversations). A file that a newer
+OnlyBash than yours wrote, or that cannot be read, is left as it is: the daemon does
+not start and the command says why. With `dbUrl` set, Postgres holds them instead.
 
 When the disk is full, over quota or read-only, a conversation goes on in
 memory, says so once, and is saved by itself when there is room again; no
@@ -1150,6 +1180,13 @@ To use a server elsewhere instead, set `"server"` (or `--server`,
 onlybash update --check
 onlybash update            # downloads the latest release, verifies checksums.txt, replaces the binary, switches the daemon
 ```
+
+With `"autoUpdatesChannel": "stable"` `onlybash update` offers the newest release that is at least
+a week old; `"latest"` is the default. A repair of a security problem reaches the stable channel a week
+later, too: to have it at once, set `"latest"`. `"minimumVersion": "0.8.200"` keeps it from installing
+anything older, also with `--force`, which on the stable channel can go back to an older release;
+a value that is no version counts for nothing. An administrator's `requiredMinimumVersion` keeps it, too. Both are read from your settings and the managed ones,
+which go before yours, not from a repository's. OnlyBash updates only when you ask it to.
 
 or re-run the installer:
 
@@ -1803,7 +1840,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Delegated child answer | `64 KiB` |
 | `ask_user_question` | At most 4 questions, 2–4 options each, 12-character headers |
 | `todo_write` list | At most 100 items |
-| Structured-output nudges | `2` reminders before a structured-output run fails |
+| Structured output | `5` answers without the form of the schema, then the run fails (`MAX_STRUCTURED_OUTPUT_RETRIES`) |
 | Web fetch | `10 MiB` read, `100 KiB` text to the model, `10` redirects, `30 s` timeout, `15 min` cache |
 | MCP startup timeout / a prompt's wait for it / tool timeout / output | `30 s` (`MCP_TIMEOUT`) / `5 s` (`MCP_CONNECT_TIMEOUT_MS`) / unbounded unless `MCP_TOOL_TIMEOUT` or the server's `timeout`; [5 or 30 minutes without a sign of life](skills-and-mcp.md#how-long-a-server-may-take) / `25000` tokens (`MAX_MCP_OUTPUT_TOKENS`) |
 | MCP JSON-RPC message | `32 MiB` |
@@ -2006,7 +2043,9 @@ what you write in the conversation counts for all of them. Messages from other a
 nothing. What you start yourself is yours: in your terminal, with `!`, in your own scripts, in CI, from cron and from another program.
 On Linux and Windows the daemon finds out who sent a prompt from the processes. On macOS the program says so itself, from
 `ONLYBASH_IN_COMMAND` in its environment. Two limits: a program that the agent has something else start for it (cron, a service of the
-system, a terminal of yours that it can type into) is taken for yours, and so can be one that runs as root. The
+system, a terminal of yours that it can type into) is taken for yours, and so can be one that runs as root. The other way round, a terminal
+with a lower `ulimit -Hq` than the daemon looks like such a program on Linux: OnlyBash says so at your first prompt, and
+`onlybash restart` in that terminal ends it. The
 [sandbox](#command-sandbox) keeps commands away from the daemon.
 
 In your conversations such a program decides nothing for you. It cannot answer a question of the agent or a permission prompt, approve a
@@ -2231,6 +2270,7 @@ call, in every conversation and its subagents:
 | `Skill(plugin:*)` | every skill of that plugin |
 | `Skill(docs:pdf)`, `Skill(mcp__docs__*)` | a skill, or every skill, of the MCP server `docs` ([more](skills-and-mcp.md#skills-of-a-server)); a deny rule stops the typed command too |
 | `Agent(Explore)`, `Task(Explore)` | that subagent, by name in any case |
+| `spawn_session` | [sessions that the agent starts](#sessions-that-the-agent-starts), all of them; the name is written like this |
 | `Bash(run_in_background:true)`, `Agent(isolation:worktree)` | a call with that parameter; `*` in the value matches anything |
 | `Agent(model:opus)` | a subagent for which the call names the [model](agents.md#model) `opus`, in any case. As in Claude Code it does not match a full name such as `claude-opus-5-5` (write `Agent(model:*opus*)` for both), nor a model from an agent file or a variable |
 
@@ -2277,6 +2317,21 @@ limit every program, turn on the [command sandbox](#command-sandbox).
 * Claude Code asks about commands that read outside, and its write block leaves
   commands alone. OnlyBash changes files with commands, so both refuse here.
 
+### Sessions that the agent starts
+
+With the tool `spawn_session` the agent starts a conversation of its own, which goes on by itself.
+
+* **Its permission mode** is never looser than that of the conversation that starts it has at that
+  moment. When the agent asks for a looser one, the session gets the narrower one, and the result says so.
+* **Before it starts:** `manual` and `acceptEdits` ask you, with the folder, the mode and the prompt; there is no
+  "don't ask again". In `auto` the [judge](#auto-mode) decides. In `plan` the session plans too; one on another host is
+  asked about. `dontAsk` refuses it. `bypassPermissions` starts it.
+* **Rules:** `"deny": ["spawn_session"]` takes the tool away, `"allow"` with it skips the question (not
+  auto mode's judge), `"ask"` always asks. `spawnSessions: false` takes `session_status` away as well.
+* **What `--disallowedTools`, `--tools`, `--settings` and the like took away** stays away in it. A session on another
+  host is refused then, as that host does not know of it.
+* Its prompt is not your word: auto mode's judge takes it for no permission.
+
 ### Only the administrator's rules
 
 `"allowManagedPermissionRulesOnly": true` in the managed settings leaves out the
@@ -2285,6 +2340,22 @@ limit every program, turn on the [command sandbox](#command-sandbox).
 come with OnlyBash (here also of a `--plugin-dir`). Prompts then offer no rule to save.
 `--disallowedTools`, a skill's `disallowed-tools` and the folder blocks above still
 count: they only take away.
+
+### Only what plugins bring
+
+`"strictPluginOnlyCustomization": true` in the managed settings locks what people and repositories
+add by hand, so that only plugins and the administrator bring it. A list locks some of it:
+
+| Name | What stops | What stays |
+| --- | --- | --- |
+| `skills` | skills and commands of your home folder, of the project and of `--add-dir`, and skills of MCP servers that you, a project or `--mcp-config` added | those of OnlyBash, of plugins and of the administrator's folder |
+| `agents` | agent files of the same places | the same, and `--agents` |
+| `hooks` | hooks in your, the project's and the local settings, in `--settings`, and in skill and agent files. A skill that has hooks no longer gets its `allowed-tools` without a question | hooks of the managed settings, of the administrator's files and of plugins |
+| `mcp` | servers of your settings, of the project's and of `.mcp.json`, and those written out in agent files | those of the managed settings and of plugins, and `--mcp-config` |
+
+A value that is neither `false` nor a list locks everything, and so does a managed file that cannot
+be read. To say which plugins may be installed, use `strictKnownMarketplaces`. In another file the
+key does nothing, which the start says.
 
 ### Dangerous removals
 
@@ -2395,7 +2466,11 @@ executor writes and reaches (PRD-060). It is off by default, and
     "allowRead": ["~/.aws"],          // opens a login that is hidden by default
     "ask": ["~/Notes"]                // closed until you allow it
   },
-  "credentials": {"preset": "standard"}, // standard: hide the usual logins | none
+  "credentials": {
+    "preset": "standard",             // standard: hide the usual logins | none
+    "files": [{"path": "~/.pgpass", "mode": "deny"}],
+    "envVars": [{"name": "GITHUB_TOKEN", "mode": "deny"}]
+  },
   "network": {                        // hosts, while sandboxNetwork is not set
     "allowedDomains": ["github.com", "*.npmjs.org"],
     "deniedDomains": []
@@ -2440,12 +2515,18 @@ executor writes and reaches (PRD-060). It is off by default, and
   mode, bypass included. Docker, MCP servers and commands you type yourself are not affected.
 * Claude Code's `sandbox` object, which has no `mode`, counts when it says
   `"enabled": true`: that is `workspace-write`. `filesystem.allowWrite`, `denyWrite`,
-  `denyRead` and `allowRead`, `credentials.preset`, `network.allowedDomains` and
+  `denyRead` and `allowRead`, `credentials.preset`, `files` and `envVars`, `network.allowedDomains` and
   `network.deniedDomains` are used, with absolute paths and `~/`; `allowUnsandboxedCommands`
   and `autoAllowBashIfSandboxed` are `allowUnsandboxed` and `autoAllow` (off unless
   set), and [`network.strictAllowlist` and `network.allowManagedDomainsOnly`](#only-listed-hosts)
   count also in an object that is not enabled, once the sandbox is on. What it has
-  besides, such as `credentials.files`, is named at the start.
+  besides, such as `network.httpProxyPort`, is named at the start.
+* **`credentials.files`** hides a file or a folder like `denyRead`, and `allowRead` opens it again.
+  **`credentials.envVars`** takes a variable out of what sandboxed commands get, also one that
+  is kept otherwise, such as `GITHUB_TOKEN`, or that the settings' `env` sets. The entries of all
+  the files that count are added up. OnlyBash has no proxy that puts a real value into requests, so
+  an entry with `"mode": "mask"` is hidden like one with `deny`; in Claude Code's object the start says so.
+  Commands that you let run outside the sandbox can read the files.
 * `failIfUnavailable` says what happens where there is no sandbox. `true`: OnlyBash
   does not start. `false`, and with `enabled` also when it is not set, as in Claude
   Code: commands run without one, and the start says so. Not so with
@@ -2732,7 +2813,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 
 | Claude Code key | In OnlyBash |
 | --- | --- |
-| `model`, `fallbackModel`, `env`, `apiKeyHelper`, `availableModels` | the same |
+| `model`, `fallbackModel`, `env`, `apiKeyHelper`, `awsAuthRefresh`, `awsCredentialExport`, `gcpAuthRefresh`, `availableModels` | the same |
 | `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above); `disableAutoMode` also at the top |
 | `autoMode` (`environment`, `allow`, `soft_deny`, `hard_deny`, `classifyAllShell`) | the same: [Auto mode](#auto-mode) |
 | `permissions.blockReadsOutsideWorkingDirectories`, `permissions.blockWritesOutsideWorkingDirectories` | the same, for commands too: [Keep the agent in the project](#keep-the-agent-in-the-project) |
@@ -2740,6 +2821,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `allowedMcpServers`, `deniedMcpServers`, `allowManagedMcpServersOnly` | the same, except for a list of allowed servers in a repository: [Which servers may start](skills-and-mcp.md#which-servers-may-start) |
 | `strictKnownMarketplaces` (or `allowedMarketplaces`), `blockedMarketplaces` | the same, in the managed settings only; they hold for a plugin installed from an address or folder too: [plugins.md](plugins.md#what-an-administrator-allows) |
 | `deniedModels`, `requiredMinimumVersion` | the same, in the managed settings only. The version is OnlyBash's: an older one does not start a conversation, `onlybash update` still works |
+| `strictPluginOnlyCustomization` | the same, in the managed settings only: [Only what plugins bring](#only-what-plugins-bring) |
 | `disableBundledSkills` | the same: none of the [skills that come with OnlyBash](skills-and-mcp.md#bundled-code-review-and-security-review) |
 | `sandbox.enabled`, `sandbox.failIfUnavailable` | the same ([Command sandbox](#command-sandbox)) |
 | `sandbox.network.allowedDomains`, `deniedDomains` | the same, from your settings and the managed ones ([Allowed hosts](#allowed-hosts)) |
@@ -2758,13 +2840,15 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `bashOutputMaxChars` | the same, except that it holds for failed commands too; it goes before `BASH_MAX_OUTPUT_LENGTH` |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
-| `spinnerTipsOverride`, `footerLinksRegexes`, `externalEditorContext`, `idleCompaction` | the same ([Screen settings](tui.md#screen-settings)); `externalEditorContext` stands in `settings.json` here |
+| `spinnerTipsOverride`, `footerLinksRegexes`, `externalEditorContext`, `idleCompaction`, `spellcheck` | the same ([Screen settings](tui.md#screen-settings)); `externalEditorContext` stands in `settings.json` here |
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `showNotificationPreviews`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` | the same ([Screen settings](tui.md#screen-settings)) |
 | `verbose` | the same, except that long output is still cut ([Screen settings](tui.md#screen-settings)) |
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | the same, except that suggestions are off until you turn them on ([Suggested next prompt](tui.md#suggested-next-prompt), [Recap](tui.md#recap)) |
 | `autoContinueAtUsageLimit` | the same, with any provider that says when the limit ends ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn)) |
 | `askUserQuestionTimeout` | the same ([Questions that nobody answers](tui.md#questions-that-nobody-answers)) |
 | `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); `modelSettings.MODEL.autoCompactWindow` is accepted and not used |
+| `alwaysThinkingEnabled` | the same ([Without thinking](#without-thinking)) |
+| `disableWorkflows`, `enableWorkflows` | the same; workflows are on unless one of them turns them off ([workflows.md](workflows.md#limits)) |
 | `maxEffortLevel`, `modelSettings.MODEL.maxEffortLevel` | the same ([A limit for the effort](#a-limit-for-the-effort)) |
 | `pluginConfigs` | the same, from your settings and the managed ones; sensitive values are kept apart ([plugins.md](plugins.md#options)) |
 | `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
@@ -2783,7 +2867,7 @@ on stderr), by `onlybash config check` and by `onlybash doctor`, each with its f
 | Not supported | Use instead |
 | --- | --- |
 | `requiredMaximumVersion` | install the version that you allow |
-| `strictPluginOnlyCustomization` | `allowManagedHooksOnly`, `agentDefinitions: false` |
+| a name in `strictPluginOnlyCustomization` that is none of `skills`, `agents`, `hooks`, `mcp` | correct it: it locks nothing |
 | a key for the managed settings in another file | the managed file |
 | an entry of `allowedMcpServers` or `deniedMcpServers` that does not have exactly one of `serverName`, `serverCommand`, `serverUrl` | correct it: it matches nothing |
 | a `maxEffortLevel` that is no level | `low`, `medium`, `high`, `xhigh` or `max` |

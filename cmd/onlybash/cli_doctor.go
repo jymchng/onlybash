@@ -151,6 +151,10 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		issues = append(issues, "a journal that belonged to another list of conversations is kept as "+kept+": the last changes before that may be missing. When you miss nothing, delete it")
 	}
 
+	for _, kept := range store.KeptDamaged(filepath.Join(mgr.Home, "daemon", "state.json")) {
+		issues = append(issues, "a damaged list of conversations is kept as "+kept+". It can hold what you deleted since: when you miss nothing in --resume, delete it")
+	}
+
 	executor := firstNonEmptyStr(os.Getenv("ONLYBASH_EXECUTOR"), st.Executor)
 	confined, network := sandbox.Describe(strings.ToLower(executor), st.Sandbox.ModeName(), st.SandboxNetworkOn())
 	fmt.Fprintf(stdout, "\nCommands\n- Sandbox: %s\n- Network: %s\n", confined, network)
@@ -181,6 +185,15 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	issues = append(issues, printNetwork(stdout, ds.Lock)...)
 	issues = append(issues, printTelemetry(stdout, ds.Lock)...)
 	printUnsetMCP(stdout, wd)
+
+	home := config.Home()
+	data := home
+	if err == nil {
+		if abs, aerr := filepath.Abs(cfg.DataDir); aerr == nil {
+			data = abs
+		}
+	}
+	issues = append(issues, printDisk(stdout, home, data, diskMuch)...)
 
 	fmt.Fprintln(stdout, "\nProvider")
 	if err != nil {
@@ -216,6 +229,8 @@ func checkProvider(cfg *config.Config, daemonRuns bool, stdout io.Writer) []stri
 	source := firstNonEmptyStr(strings.TrimPrefix(cfg.KeySource, "$"), "not required")
 	if strings.EqualFold(ps.Auth, "chatgpt-oauth") {
 		source = "onlybash auth login"
+	} else if place := cfg.CloudPlace(cfg.Provider); place != "" {
+		source = place
 	}
 	fmt.Fprintf(stdout, "- credentials: %s\n", source)
 	fmt.Fprintf(stdout, "- a refused request: %s\n", model.RetryLimits())

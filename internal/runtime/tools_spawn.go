@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -34,6 +35,9 @@ type SpawnRequest struct {
 	// (default true; the tool decodes a missing field as true).
 	Notify     bool   `json:"notify"`
 	ToolCallID string `json:"-"`
+	// Wanted is the looser permission mode that the call named, set by Settle
+	// when the session gets a narrower one.
+	Wanted core.PermissionMode `json:"-"`
 }
 
 // SpawnWorkspace is the folder of a session on another host: an existing
@@ -75,6 +79,8 @@ type SpawnResult struct {
 	ProjectDir string `json:"project_dir"`
 	Status     string `json:"status"` // "started"
 	Worktree   string `json:"worktree,omitempty"`
+	// Mode is the permission mode it starts in, "" when the other host decides.
+	Mode core.PermissionMode `json:"permission_mode,omitempty"`
 	// Existing is true when a retried tool call found the session its
 	// first attempt started.
 	Existing bool `json:"existing,omitempty"`
@@ -106,6 +112,9 @@ type SpawnedSession struct {
 // session_status; the server provides it. Status, Output and Stop refuse
 // sessions this run's conversation did not spawn.
 type SessionSpawner interface {
+	// Settle fills in the folder and the permission mode that the session will
+	// have: never a looser one than the conversation has now.
+	Settle(ctx context.Context, req *SpawnRequest) error
 	Spawn(ctx context.Context, req SpawnRequest) (*SpawnResult, error)
 	Status(ctx context.Context, session string) (*SpawnedSession, error)
 	Output(ctx context.Context, session string, limit int) (map[string]any, error)
@@ -124,7 +133,7 @@ const spawnSessionDescription = "Start a separate OnlyBash session that the user
 	"- A session is independent: it keeps running after this turn, the user sees it in the agents hub and can attach to it (`onlybash attach <name>`), continue it and resume it. It does not see this conversation, so the prompt must stand on its own: say what to do, where, and what done looks like.\n" +
 	"- When the user wants a subagent, an agent, a helper or a cheaper model for some work, use the task tool: it runs in the background too. Use spawn_session only when they ask for a session, or for work in another folder, on another host, or that has to outlive this conversation.\n" +
 	"- When one of its turns ends you get a notice with its outcome (unless notify is false). Message it with send_message, read its state or recent output with session_status, stop it with session_status action=stop.\n" +
-	"- The session works in project_dir (default: this project) under that folder's own settings and the permission mode you name (default: the project's default mode); it gets none of your permissions."
+	"- The session works in project_dir (default: this project) under that folder's own settings and the permission mode you name (default: the project's default mode), but never in a looser mode than yours; it gets none of your permissions. The user may be asked before it starts."
 
 const sessionStatusDescription = "Follow the sessions you started with spawn_session, without disturbing them.\n" +
 	"- action=status (default): its state (running, idle, stopped, failed), turns, tokens and cost.\n" +
@@ -134,7 +143,7 @@ const sessionStatusDescription = "Follow the sessions you started with spawn_ses
 	"- action=hosts: the remote hosts spawn_session can use, with their status.\n" +
 	"Only sessions started from this conversation can be read or stopped."
 
-func spawnSessionTool(cfg *Config) tool {
+func (e *EngineImpl) spawnSessionTool(cfg *Config) tool {
 	desc := spawnSessionDescription
 	if hosts := cfg.Spawner.Hosts(context.Background(), false); len(hosts) > 0 {
 		var names []string
@@ -161,7 +170,7 @@ func spawnSessionTool(cfg *Config) tool {
 				"project_dir":     stringSchema("The folder the session works in: absolute, ~/…, or relative to this project. It must exist. Default: this project."),
 				"model":           stringSchema("Model for the session (\"model\" or \"provider/model\"). Default: the daemon's default model."),
 				"effort":          enumSchema("Reasoning effort for the session.", "low", "medium", "high", "xhigh", "max"),
-				"permission_mode": enumSchema("The session's permission mode. Default: the project's default mode, as for any new session.", "auto", "manual", "acceptEdits", "plan", "dontAsk", "bypassPermissions"),
+				"permission_mode": enumSchema("The session's permission mode, at most as loose as yours. Default: the project's default mode, as for any new session.", "auto", "manual", "acceptEdits", "plan", "dontAsk", "bypassPermissions"),
 				"isolation":       enumSchema("worktree: the session works in its own git worktree of project_dir. Default: none.", "none", "worktree"),
 				"notify":          typeSchema("boolean", "Get a notice when one of the session's turns ends (default true)."),
 				"host":            stringSchema("Start the session on this remote OnlyBash host (session_status action=hosts lists them). Default: this machine."),
@@ -200,6 +209,13 @@ func spawnSessionTool(cfg *Config) tool {
 				return errorResult("workspace is for a session on another host; use project_dir here")
 			}
 			req.ToolCallID = toolCallIDFrom(ctx)
+			if err := cfg.Spawner.Settle(ctx, &req); err != nil {
+				return errorResult("%v", err)
+			}
+			if r := e.permitSpawn(ctx, cfg, &req); r != nil {
+				return *r
+			}
+			wanted := req.Wanted
 			res, err := cfg.Spawner.Spawn(ctx, req)
 			if err != nil {
 				return errorResult("%v", err)
@@ -229,6 +245,12 @@ func spawnSessionTool(cfg *Config) tool {
 			}
 			if res.Existing {
 				data["existing"] = true
+			}
+			if res.Mode != "" {
+				data["permission_mode"] = string(res.Mode)
+			}
+			if wanted != "" && res.Mode != "" {
+				data["message"] = narrowerMode(wanted, res.Mode)
 			}
 			return toolResult{Data: data}
 		},
@@ -333,6 +355,9 @@ func spawnSummary(data map[string]any) string {
 	verb := "Started "
 	if existing, _ := data["existing"].(bool); existing {
 		verb = "Already started "
+	}
+	if note, _ := data["message"].(string); note != "" {
+		label += " · " + note
 	}
 	if attach == "" {
 		return verb + label
