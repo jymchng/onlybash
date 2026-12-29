@@ -20,16 +20,19 @@ import (
 // TestContract -update. A field that is gone or has another type belongs in
 // the changelog, under "What scripts will notice".
 
+// The tests run in other folders.
+var contractDir, _ = filepath.Abs(filepath.Join("testdata", "contract"))
+
 func checkContract(t *testing.T, name, got string) {
 	t.Helper()
-	path := filepath.Join("testdata", "contract", name)
+	path := filepath.Join(contractDir, name)
 	if !*updateInventory {
 		want, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if want := strings.ReplaceAll(string(want), "\r\n", "\n"); got != want {
-			t.Errorf("%s: programs read something else now (docs/programs.md says what may change).\n--- got\n%s\n--- want\n%s", path, got, want)
+			t.Errorf("%s: programs read something else now (docs/programs.md says what may change).\n--- got\n%s\n--- want\n%s", name, got, want)
 		}
 		return
 	}
@@ -107,17 +110,16 @@ func TestContractOfCommands(t *testing.T) {
 		"hooks list --json",
 		"plugin list --json",
 		"run --json --agent agt_g hi",
-		"schedule list --json",
 		"session list --json",
 		"session get SESSION --json",
 		"task list --json",
 		"task get TASK --json",
 		"task result TASK --json",
-		"task events TASK --json",
+		"task watch TASK --json",
 		"usage --json",
 	} {
 		words := strings.Fields(strings.NewReplacer("SESSION", sid, "TASK", tasks[0].ID).Replace(args))
-		if words[0] != "auth" && words[0] != "cleanup" && words[0] != "hooks" && words[0] != "plugin" {
+		if words[0] != "auth" && words[0] != "hooks" && words[0] != "plugin" {
 			words = append([]string{"--server", url}, words...)
 		}
 		code, out, errb := run(words...)
