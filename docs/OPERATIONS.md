@@ -125,12 +125,44 @@ daemon. Either mount the socket, grant the server user access, or switch to
   names its process. `onlybash restart` ends it; when it does not react to that
   either, `kill -9` does.
 - A daemon that cannot start says why at once, with the path of `daemon.log`.
-- A damaged `daemon/state.json`, or journal of it, stays as it is and the daemon does not start.
-  `onlybash daemon new-state` keeps the file as `state.json.bad-TIME`; the next
-  start has an empty list of conversations.
+- A damaged `daemon/state.json`, or journal of it, is kept as `state.json.bad-TIME`
+  and the start rebuilds the list ([how](#a-damaged-list-of-conversations)). It is only
+  rebuilt when it can be read: without the permission, or with a disk error, the
+  daemon does not start and nothing changes.
 - `onlybash doctor` shows when the last daemon ended unexpectedly, and its log.
 - Crash logs hold no text of a panic, because it could contain a prompt or a
   key. Nothing is sent anywhere.
+
+## A damaged list of conversations
+
+When `daemon/state.json` or its journal is damaged, the next start of the daemon
+rebuilds the list from, in this order:
+
+1. every record that is whole in the damaged file, and every readable line of its
+   journal;
+2. `state.json.last`, the last good copy. It is made at a start and a stop, once an hour, and
+   whenever a conversation was deleted, so that it holds nothing you deleted. It
+   is a second name of the file: it costs no writing, and at most the room of one
+   more `state.json`. A conversation whose folder is gone does not come back;
+3. the folders in `~/.onlybash/sessions`: turns, dates, model and answers, and the
+   project. Folders of older versions name the project only if files were changed
+   in it; `--resume` shows the others under all folders. Names that you gave,
+   and whether a conversation was archived, pinned or in the background, are in the
+   first two places only.
+
+What may not be the newest state takes the careful value: a conversation comes back
+in the permission mode `manual`, unless it was in `plan` or `dontAsk`; schedules and
+workflow runs come back paused. Resume them once you have looked at them. The next
+`onlybash` says once what came back, and `daemon/rebuilt.json` keeps it.
+`onlybash doctor` lists the damaged files that are kept; they can hold what you
+deleted since, so delete them when you miss nothing.
+
+`onlybash daemon new-state` still puts a damaged file aside for an empty list, if
+the rebuilding itself fails.
+
+A list that a version before this one had emptied comes back the same way:
+`onlybash stop`, copy `daemon/state.json.bad-TIME` over `daemon/state.json`, start
+`onlybash`. What was said since comes from the folders.
 
 ## Scheduled prompts
 
@@ -350,10 +382,49 @@ answer comes after 5 seconds (32 before card #471); `-p` waits as long as `MCP_T
 A daemon takes the checksum of its own program, which grows with the program's size, after it
 answers. What takes the time: starting the daemon, and with `-p` in a git project the 13 git
 processes of a turn, most of them for `/rewind`. Reading the settings, which happens
-several times in a start, takes about 0.1 ms each and is not worth a cache.
+several times in a start, takes about 0.1 ms each. The files are read each time; what the
+same bytes mean is worked out once, for the sake of many turns at once (card #481).
 A client looks for the daemon it started every 5 ms (100 ms until card #357). From
 the daemon's being ready to the end of `onlybash session list` took 100 ms
 before and 52 ms after (medians of 30 alternating pairs, faster in 25).
+
+**Many conversations at once** (card #481: a stand-in model whose answers take 2 seconds in 40
+pieces, a client that watches each conversation, 4 clients that read the API all the time,
+`GOMAXPROCS=2`). The machine was shared, with a load of 15 to 22 on 4 processors, so read the
+times as a size; processor time and allocations depend on it much less.
+
+| Store, conversations at once | Turns a second | Added to a turn, p50 / p95 | Event at a client, p50 / p95 / p99 | Processor time, allocations per turn |
+| --- | --- | --- | --- | --- |
+| state file, 1 | 0.5 | 87 / 108 ms | 1 / 20 / 92 ms | 20 ms, 9,000 |
+| state file, 50 | 13 | 0.8 / 2.4 s | 20 / 200 / 506 ms | 7.4 ms, 9,200 |
+| state file, 1,000 that start together | 21 to 29 | 29 to 36 / 31 to 42 s | 0.7 to 1.9 / 5 to 8 / 6 to 10 s | 6.6 ms, 9,100 |
+| PostgreSQL 16 on the same machine, 100 | 5.3 | 13 / 26 s | 0.2 to 0.3 / 0.7 / 1.3 to 2.2 s | 14 ms, 15,100 |
+
+A turn that runs holds about 300 kB and two or three files; the daemon with 1,000 of them peaked
+at 450 MB and 2,300 files. Afterwards the control sockets of the newest conversations stay open
+(780 to 950 files in all, which does not grow any more). When 1,000 conversations start in the same moment
+the wait is for the processor: their turns queue, nothing fails.
+
+The API of an otherwise idle daemon with 1,000 conversations of 100 events each, requests a second
+and p50 / p95 / p99 in ms (`test/load`, the same machine; an empty `net/http` server reached 3,100 /
+3,900 / 6,400 there):
+
+| Request | 1 client | 100 clients | 1,000 clients |
+| --- | --- | --- | --- |
+| one conversation | 1,003, 0 / 0 / 20 | 2,452, 7 / 195 / 208 | 2,495, 204 / 803 / 894 |
+| the list of conversations | 447, 0 / 1 / 88 | 641, 105 / 412 / 500 | 467, 2,380 / 3,080 / 3,100 |
+| the events of a turn | 293, 0 / 0 / 92 | 393, 211 / 608 / 701 | 302, 2,228 / 2,892 / 2,912 |
+| a mix, with new conversations and prompts | 498, 0 / 0 / 92 | 516, 204 / 384 / 928 | 795, 997 / 1,896 / 2,014 |
+
+One conversation with 60 subagents that write all the time does not hold up others: p95 of what
+is added to the turns of 8 other conversations was 0.86 s without and 0.40 s beside them (state file), 2.0 s and 1.6 s
+(PostgreSQL; 2.5 s and 7.3 s before card #481). CI runs both tests with generous limits
+(`test/load/turns`, `.github/workflows/ci.yml`): 20,000 allocations and 400 kB written per turn,
+10 s added to a turn with 100 at once, 3 s more beside 60 subagents. On that runner, where nothing
+else ran, 100 conversations at once had 43 turns a second with 198 / 309 ms added (p50 / p95),
+events at the clients after 6 / 13 / 51 ms, and 13,200 allocations for a turn; beside 60 subagents
+p95 of what is added went from 46 to 49 ms.
+`evidence/card-481-load` has all runs, before and after.
 
 `scripts/binary-size.sh` builds the canonical release shape, reports the size,
 sections and per-module attribution, checks reproducibility, and enforces the
@@ -395,3 +466,31 @@ ones). They are deleted again:
 With a large database the reaper's reference check uses
 `sessions_agent_idx`; create it concurrently in a maintenance window as
 described under "Schema upgrades".
+
+## What is on the disk, and what limits it
+
+`onlybash doctor` says under "Disk" what takes how much room in `~/.onlybash`.
+A daemon removes leftovers two minutes after its start and once a day. It never
+follows a link, and leaves alone what a person or an agent made.
+
+| What | Limited by | After a kill in the middle |
+| --- | --- | --- |
+| `sessions/ID/`: transcript, events, images, tool output, workspace | nothing, until you delete the conversation or `cleanupPeriodDays` does | half-written files (`.NAME-N.tmp`) go after a day |
+| `sessions/ID/events.jsonl` | the text that streamed is kept up to 64 KiB for each turn | a line that was cut short is left out |
+| `tasks/ID/`: the list an agent team shares | goes with its conversation | |
+| `daemon/state.json` and its journal | the conversations there are; the journal goes into the file when it is large | see [the state file](#backup-and-restore); half-written copies go after a day |
+| `daemon/state.json.bad-*`, `.journal.other-*` | nothing: they are kept for you after damage only | |
+| `daemon/spending.jsonl` | one line for each day, project, model and conversation; written anew when it has more than twice as many | the old file stays |
+| `snapshots/` | 1 GB a project, 5 GB in all; the oldest go first | the next round goes on |
+| `daemon.log` | 10 MB, and as much in `daemon.log.1`; looked at once an hour | the text is in both |
+| `crashes/` | the newest 20 | |
+| `debug/` (`--debug`) | logs older than 30 days go, but never the newest 20 | |
+| `history.jsonl` | its size; the oldest prompts go | half-written copies go after a day |
+| `pasted/` | a day | |
+| `plugins/` | the installed version of each and the one before | staging goes after a day |
+| `bundles/`: what another host sent for a session here | a day; it is cloned at once | |
+| `workspaces/`: those clones | nothing: an agent's work is in them. `doctor` names their size | |
+| Worktrees of subagents (`.onlybash/worktrees` in the project) | removed when the subagent ends without changes, else kept for you | the next daemon does the same for those that were cut short |
+| Control sockets | removed when the session closes | those that nobody answers go after an hour |
+| The system's temporary folder | OnlyBash's own folders there (`onlybash-workflow-N`, `onlybash-bundle-N`, `onlybash-doctor-N`, `ob-probe-N`) end with their work | go after 7 days |
+| `onlybash-copy-*`, `onlybash-memory-*` and prompts in the temporary folder | the system: they have your text, so OnlyBash does not delete what an editor or `/copy` left | |

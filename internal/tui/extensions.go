@@ -165,6 +165,8 @@ func taskMetadata(o *Options) map[string]string {
 	o.PutEffort(md)
 	if o.NoThinking {
 		md["thinking"] = "off"
+	} else if _, said := o.screen().ThinkingNow(); said {
+		md["thinking"] = "on"
 	}
 	if o.NoPersistence {
 		md["no_session_persistence"] = "true"

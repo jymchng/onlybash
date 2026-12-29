@@ -141,6 +141,9 @@ func (m *model) statusInput(cwd string) map[string]any {
 	if style, _, here := m.activeStyle(); here {
 		session["output_style"] = map[string]any{"name": style}
 	}
+	if m.opts.MainAgent != "" {
+		session["agent"] = map[string]any{"name": m.opts.MainAgent}
+	}
 	if m.statusRequests > 0 {
 		session["prompt_cache"] = m.statusCache()
 	}

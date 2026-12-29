@@ -10,10 +10,12 @@ same feature. The naming rule:
 
 The `CLAUDE_CODE_*` names themselves are not read: Claude Code exports some
 of them to the commands it runs, and they would leak into an OnlyBash
-started from inside Claude Code. The exceptions are `CLAUDE_AX_SCREEN_READER`
-and the client certificate
-(`CLAUDE_CODE_CLIENT_CERT`, `_KEY` and `_KEY_PASSPHRASE`), which a company
-sets itself; see [Company network](network.md).
+started from inside Claude Code. The exceptions are `CLAUDE_AX_SCREEN_READER`,
+the client certificate
+(`CLAUDE_CODE_CLIENT_CERT`, `_KEY` and `_KEY_PASSPHRASE`) and the switches for the
+clouds (`CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_SKIP_BEDROCK_AUTH` and the same with `VERTEX` and `FOUNDRY`), which a company
+sets itself; see [Company network](network.md) and
+[Cloud providers](config-guide.md#cloud-providers).
 
 A variable wins over the setting for the same thing (`ONLYBASH_MODEL` over `model`).
 Settings' `env` block sets variables too, for OnlyBash and every command its agents
@@ -35,6 +37,32 @@ notes about the daemon and the network on stderr), and for the installer
 | `ANTHROPIC_CUSTOM_HEADERS` | same name | extra headers for the anthropic provider, one "Name: value" per line |
 | `ANTHROPIC_BETAS` | same name | anthropic-beta header value for the anthropic provider |
 | `ANTHROPIC_MODEL` | same name | model for the anthropic provider (the default model when it is active) |
+| `ONLYBASH_USE_BEDROCK` | `CLAUDE_CODE_USE_BEDROCK` | use Amazon Bedrock when no provider is named; Claude Code's own name is read too |
+| `AWS_BEARER_TOKEN_BEDROCK` | same name | a Bedrock API key, used instead of AWS credentials |
+| `AWS_REGION` | (OnlyBash's own) | the AWS region of Bedrock, then `AWS_DEFAULT_REGION`, the profile's region and us-east-1; AWS's other variables (`AWS_PROFILE`, `AWS_ACCESS_KEY_ID` …) are read as AWS's own tools read them |
+| `ANTHROPIC_BEDROCK_BASE_URL` | same name | another address for Bedrock: a private endpoint or a gateway |
+| `ANTHROPIC_BEDROCK_REGION_PREFIX` | same name | the inference profiles that go first in Bedrock's list: us, eu, apac, jp, au or global (default: the region's) |
+| `ANTHROPIC_BEDROCK_SERVICE_TIER` | same name | Bedrock's service tier: default, flex or priority |
+| `ONLYBASH_SKIP_BEDROCK_AUTH` | `CLAUDE_CODE_SKIP_BEDROCK_AUTH` | send requests to Bedrock unsigned, for a gateway that signs them; Claude Code's own name is read too |
+| `ONLYBASH_AWS_CHAIN_RESOLVE_TIMEOUT_MS` | `CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS` | how long finding AWS credentials may take, in ms (default 60000) |
+| `ONLYBASH_USE_VERTEX` | `CLAUDE_CODE_USE_VERTEX` | use Google Cloud's Agent Platform (Vertex AI) when no provider is named; Claude Code's own name is read too |
+| `ANTHROPIC_VERTEX_PROJECT_ID` | same name | the Google Cloud project that requests are addressed to, then `GOOGLE_CLOUD_PROJECT`, `GCLOUD_PROJECT` and the credentials file |
+| `CLOUD_ML_REGION` | (OnlyBash's own) | the location at Google Cloud: `global`, `us`, `eu` or a region (default us-east5) |
+| `VERTEX_REGION_*` | same name | another location for one model, such as `VERTEX_REGION_CLAUDE_HAIKU_4_5` |
+| `ANTHROPIC_VERTEX_BASE_URL` | same name | another address for Google Cloud, `/v1` included: a private endpoint or a gateway |
+| `ONLYBASH_SKIP_VERTEX_AUTH` | `CLAUDE_CODE_SKIP_VERTEX_AUTH` | send requests to Google Cloud without a token, for a gateway that adds it; Claude Code's own name is read too |
+| `ONLYBASH_GOOGLE_CREDENTIAL_HOSTS` | `CLAUDE_CODE_GOOGLE_CREDENTIAL_HOSTS` | hosts besides Google's that a Google credentials file may name, comma-separated (only from the environment onlybash is started in) |
+| `AZURE_OPENAI_ENDPOINT` | (OnlyBash's own) | azure provider: your resource's address, `https://NAME.openai.azure.com` |
+| `AZURE_OPENAI_API_KEY` | (OnlyBash's own) | azure provider: the resource's key |
+| `AZURE_OPENAI_AD_TOKEN` | (OnlyBash's own) | azure provider: a Microsoft Entra token that another program got, used instead of the key |
+| `OPENAI_API_VERSION` | (OnlyBash's own) | azure provider: a dated api-version such as 2024-10-21, for the older API (default: the v1 API, without one) |
+| `ONLYBASH_USE_FOUNDRY` | `CLAUDE_CODE_USE_FOUNDRY` | use Microsoft Foundry when no provider is named; Claude Code's own name is read too |
+| `ANTHROPIC_FOUNDRY_RESOURCE` | same name | foundry provider: the resource's name, not its address |
+| `ANTHROPIC_FOUNDRY_BASE_URL` | same name | foundry provider: the whole address instead, `https://NAME.services.ai.azure.com/anthropic` or a gateway's |
+| `ANTHROPIC_FOUNDRY_API_KEY` | same name | foundry provider: the resource's key |
+| `ANTHROPIC_FOUNDRY_AUTH_TOKEN` | same name | foundry provider: a Microsoft Entra token that another program got, used instead of the key |
+| `ONLYBASH_SKIP_FOUNDRY_AUTH` | `CLAUDE_CODE_SKIP_FOUNDRY_AUTH` | send requests to Foundry without credentials, for a gateway that adds them; Claude Code's own name is read too |
+| `ONLYBASH_SKIP_AWS_CRED_CACHE` | `CLAUDE_CODE_SKIP_AWS_CRED_CACHE` | look AWS credentials up for each request |
 | `ANTHROPIC_DEFAULT_MODEL` | same name | the model when no setting, no `/model` you saved and no `ANTHROPIC_MODEL` chooses one |
 | `ANTHROPIC_DEFAULT_HAIKU_MODEL` | same name | anthropic provider: the model that "haiku" means in an agent or skill file |
 | `ANTHROPIC_DEFAULT_SONNET_MODEL` | same name | anthropic provider: the model that "sonnet" means in an agent or skill file |
@@ -43,6 +71,8 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_FORWARD_SUBAGENT_TEXT` | `CLAUDE_CODE_FORWARD_SUBAGENT_TEXT` | `1` prints the messages of subagents with `-p --output-format stream-json`, as `--forward-subagent-text` |
 | `ONLYBASH_SAFE_MODE` | `CLAUDE_CODE_SAFE_MODE` | `1` starts in safe mode, as `--safe-mode` (not with `--bg`) |
 | `ONLYBASH_EFFORT_LEVEL` | `CLAUDE_CODE_EFFORT_LEVEL` | reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
+| `MAX_THINKING_TOKENS` | same name | `0`: the model answers without thinking, where it can ([Reasoning effort](configuration.md#reasoning-effort)); a positive number turns thinking on, whatever `alwaysThinkingEnabled` says. The number itself does nothing: the effort level says how much |
+| `MAX_STRUCTURED_OUTPUT_RETRIES` | same name | after how many answers without the form of `--json-schema` a run fails (default 5); also for an agent of a workflow with a `schema` |
 | `ONLYBASH_AUTO_MODE_MODEL` | `CLAUDE_CODE_AUTO_MODE_MODEL` | full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
 | `ONLYBASH_ENABLE_PROMPT_SUGGESTION` | `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION` | `1` suggests a next prompt after an answer, `0` does not ([Suggested next prompt](tui.md#suggested-next-prompt)); wins over the setting `promptSuggestionEnabled` |
 | `ONLYBASH_ENABLE_AWAY_SUMMARY` | `CLAUDE_CODE_ENABLE_AWAY_SUMMARY` | `1` recaps the conversation while you are away, `0` does not ([Recap](tui.md#recap)); wins over the setting `awaySummaryEnabled` |
@@ -220,10 +250,10 @@ OnlyBash does with it.
 | `ANTHROPIC_AWS_BASE_URL` | — Claude Platform on AWS is not offered |
 | `ANTHROPIC_AWS_WORKSPACE_ID` | — Claude Platform on AWS is not offered |
 | `ANTHROPIC_BASE_URL` | ✅ read as is: anthropic provider's base URL (a gateway or proxy) |
-| `ANTHROPIC_BEDROCK_BASE_URL` | — Amazon Bedrock hosting is not offered (add a gateway as a provider) |
-| `ANTHROPIC_BEDROCK_MANTLE_BASE_URL` | — Amazon Bedrock hosting is not offered (add a gateway as a provider) |
-| `ANTHROPIC_BEDROCK_REGION_PREFIX` | — Amazon Bedrock hosting is not offered (add a gateway as a provider) |
-| `ANTHROPIC_BEDROCK_SERVICE_TIER` | — Amazon Bedrock hosting is not offered (add a gateway as a provider) |
+| `ANTHROPIC_BEDROCK_BASE_URL` | ✅ read as is: another address for Bedrock: a private endpoint or a gateway |
+| `ANTHROPIC_BEDROCK_MANTLE_BASE_URL` | — Bedrock's Mantle endpoint is not offered; the InvokeModel API is |
+| `ANTHROPIC_BEDROCK_REGION_PREFIX` | ✅ read as is: the inference profiles that go first in Bedrock's list: us, eu, apac, jp, au or global (default: the region's) |
+| `ANTHROPIC_BEDROCK_SERVICE_TIER` | ✅ read as is: Bedrock's service tier: default, flex or priority |
 | `ANTHROPIC_BETAS` | ✅ read as is: anthropic-beta header value for the anthropic provider |
 | `ANTHROPIC_CONFIG_DIR` | — no Anthropic profiles |
 | `ANTHROPIC_CUSTOM_HEADERS` | ✅ read as is: extra headers for the anthropic provider, one "Name: value" per line |
@@ -249,10 +279,10 @@ OnlyBash does with it.
 | `ANTHROPIC_DEFAULT_SONNET_MODEL_NAME` | — a label for Claude Code's own model menu; OnlyBash lists the provider's models |
 | `ANTHROPIC_DEFAULT_SONNET_MODEL_SUPPORTED_CAPABILITIES` | — a label for Claude Code's own model menu; OnlyBash lists the provider's models |
 | `ANTHROPIC_FEDERATION_RULE_ID` | — claude.ai organisation sign-in is not used |
-| `ANTHROPIC_FOUNDRY_API_KEY` | — Microsoft Foundry hosting is not offered |
-| `ANTHROPIC_FOUNDRY_AUTH_TOKEN` | — Microsoft Foundry hosting is not offered |
-| `ANTHROPIC_FOUNDRY_BASE_URL` | — Microsoft Foundry hosting is not offered |
-| `ANTHROPIC_FOUNDRY_RESOURCE` | — Microsoft Foundry hosting is not offered |
+| `ANTHROPIC_FOUNDRY_API_KEY` | ✅ read as is: foundry provider: the resource's key |
+| `ANTHROPIC_FOUNDRY_AUTH_TOKEN` | ✅ read as is: foundry provider: a Microsoft Entra token that another program got, used instead of the key |
+| `ANTHROPIC_FOUNDRY_BASE_URL` | ✅ read as is: foundry provider: the whole address instead, `https://NAME.services.ai.azure.com/anthropic` or a gateway's |
+| `ANTHROPIC_FOUNDRY_RESOURCE` | ✅ read as is: foundry provider: the resource's name, not its address |
 | `ANTHROPIC_GOOGLE_CLOUD_BASE_URL` | — Google Cloud hosting is not offered |
 | `ANTHROPIC_GOOGLE_CLOUD_LOCATION` | — Google Cloud hosting is not offered |
 | `ANTHROPIC_GOOGLE_CLOUD_PROJECT` | — Google Cloud hosting is not offered |
@@ -262,12 +292,12 @@ OnlyBash does with it.
 | `ANTHROPIC_PROFILE` | — claude.ai organisation sign-in is not used |
 | `ANTHROPIC_SMALL_FAST_MODEL` | — no separate small model |
 | `ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION` | — no separate small model |
-| `ANTHROPIC_VERTEX_BASE_URL` | — Google Cloud hosting is not offered |
-| `ANTHROPIC_VERTEX_PROJECT_ID` | — Google Cloud hosting is not offered |
+| `ANTHROPIC_VERTEX_BASE_URL` | ✅ read as is: another address for Google Cloud, `/v1` included: a private endpoint or a gateway |
+| `ANTHROPIC_VERTEX_PROJECT_ID` | ✅ read as is: the Google Cloud project that requests are addressed to, then `GOOGLE_CLOUD_PROJECT`, `GCLOUD_PROJECT` and the credentials file |
 | `ANTHROPIC_WORKSPACE_ID` | — claude.ai organisation sign-in is not used |
 | `API_FORCE_IDLE_TIMEOUT` | — streaming watchdogs of Claude Code's client (see API_TIMEOUT_MS) |
 | `API_TIMEOUT_MS` | ✅ read as is: how long a model request waits for its answer to begin, in ms (default 600000; 0: no limit). An answer that has begun may then be silent as long, without the variable for 5 minutes |
-| `AWS_BEARER_TOKEN_BEDROCK` | — Amazon Bedrock hosting is not offered |
+| `AWS_BEARER_TOKEN_BEDROCK` | ✅ read as is: a Bedrock API key, used instead of AWS credentials |
 | `BASH_DEFAULT_TIMEOUT_MS` | ✅ read as is: bash timeout when the model gives none (default 120000); above 1800000 also the time limit of background commands in runs that nobody attends |
 | `BASH_MAX_OUTPUT_LENGTH` | ✅ read as is: characters of bash output kept |
 | `BASH_MAX_TIMEOUT_MS` | ✅ read as is: longest bash timeout the model may ask for; above 7200000 also the longest time limit of background commands in runs that nobody attends |
@@ -304,7 +334,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_AUTO_MODE_MODEL` | ✅ `ONLYBASH_AUTO_MODE_MODEL`: full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
 | `CLAUDE_CODE_AUTO_MODE_SERVER` | — the judge of auto mode is a model of your provider |
 | `CLAUDE_CODE_AUTOMOUNT_ROOTS` | — Claude Code internals |
-| `CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS` | — Amazon Bedrock hosting is not offered |
+| `CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS` | ✅ `ONLYBASH_AWS_CHAIN_RESOLVE_TIMEOUT_MS`: how long finding AWS credentials may take, in ms (default 60000) |
 | `CLAUDE_CODE_BASH_EDIT_DIFF` | ✅ `ONLYBASH_BASH_EDIT_DIFF`: show which files a command changed, in every permission mode (1) or in none (0); goes before `bashEditDiffEnabled` |
 | `CLAUDE_CODE_BG_TASKS_REPORT_RUNNING` | — background shells are reported in the footer |
 | `CLAUDE_CODE_BRIDGE_SESSION_ID` | — set by Claude Code for its own commands |
@@ -427,7 +457,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_GLOB_NO_IGNORE` | — OnlyBash searches with bash (rg, grep, find) |
 | `CLAUDE_CODE_GLOB_TIMEOUT_SECONDS` | — OnlyBash searches with bash (rg, grep, find) |
 | `CLAUDE_CODE_GOAL_CHECKIN_MINUTES` | — /goal checks after every turn |
-| `CLAUDE_CODE_GOOGLE_CREDENTIAL_HOSTS` | — Google Cloud hosting is not offered |
+| `CLAUDE_CODE_GOOGLE_CREDENTIAL_HOSTS` | ✅ `ONLYBASH_GOOGLE_CREDENTIAL_HOSTS`: hosts besides Google's that a Google credentials file may name, comma-separated (only from the environment onlybash is started in) |
 | `CLAUDE_CODE_GZIP_REQUEST_BODIES` | — requests are not compressed |
 | `CLAUDE_CODE_HIDE_CWD` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_IDE_HOST_OVERRIDE` | — no IDE integration |
@@ -514,15 +544,15 @@ OnlyBash does with it.
 | `CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT` | — OnlyBash has one system prompt |
 | `CLAUDE_CODE_SKIP_ANTHROPIC_AWS_AUTH` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_SKIP_ANTHROPIC_GOOGLE_CLOUD_AUTH` | — cloud-provider and Claude-account checks OnlyBash does not make |
-| `CLAUDE_CODE_SKIP_AWS_CRED_CACHE` | — cloud-provider and Claude-account checks OnlyBash does not make |
-| `CLAUDE_CODE_SKIP_BEDROCK_AUTH` | — cloud-provider and Claude-account checks OnlyBash does not make |
+| `CLAUDE_CODE_SKIP_AWS_CRED_CACHE` | ✅ `ONLYBASH_SKIP_AWS_CRED_CACHE`: look AWS credentials up for each request |
+| `CLAUDE_CODE_SKIP_BEDROCK_AUTH` | ✅ `ONLYBASH_SKIP_BEDROCK_AUTH`: send requests to Bedrock unsigned, for a gateway that signs them; Claude Code's own name is read too |
 | `CLAUDE_CODE_SKIP_FAST_MODE_NETWORK_ERRORS` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_SKIP_FAST_MODE_ORG_CHECK` | — cloud-provider and Claude-account checks OnlyBash does not make |
-| `CLAUDE_CODE_SKIP_FOUNDRY_AUTH` | — cloud-provider and Claude-account checks OnlyBash does not make |
+| `CLAUDE_CODE_SKIP_FOUNDRY_AUTH` | ✅ `ONLYBASH_SKIP_FOUNDRY_AUTH`: send requests to Foundry without credentials, for a gateway that adds them; Claude Code's own name is read too |
 | `CLAUDE_CODE_SKIP_MANTLE_AUTH` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_SKIP_MODEL_ACCESS_MEMORY` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_SKIP_PROMPT_HISTORY` | — use --no-session-persistence with -p, or the setting cleanupPeriodDays |
-| `CLAUDE_CODE_SKIP_VERTEX_AUTH` | — cloud-provider and Claude-account checks OnlyBash does not make |
+| `CLAUDE_CODE_SKIP_VERTEX_AUTH` | ✅ `ONLYBASH_SKIP_VERTEX_AUTH`: send requests to Google Cloud without a token, for a gateway that adds it; Claude Code's own name is read too |
 | `CLAUDE_CODE_STARTUP_FAILURE_RESULTS` | — Agent SDK behaviour |
 | `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` | ✅ `ONLYBASH_STOP_HOOK_BLOCK_CAP`: how often in a row a Stop hook may keep a run going (default 8; a tool call resets the count, and a run has at most 50) |
 | `CLAUDE_CODE_STRICT_INLINE_SHELL_RM_PROMPT` | — dangerous removals always ask (docs/configuration.md) |
@@ -547,11 +577,11 @@ OnlyBash does with it.
 | `CLAUDE_CODE_USER_DIALOG_TIMEOUT_MS` | — dialogs wait for the user |
 | `CLAUDE_CODE_USE_ANTHROPIC_AWS` | — Bedrock/Vertex/Foundry/Mantle/PowerShell switches: choose a provider in settings instead |
 | `CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD` | — Bedrock/Vertex/Foundry/Mantle/PowerShell switches: choose a provider in settings instead |
-| `CLAUDE_CODE_USE_BEDROCK` | — Bedrock/Vertex/Foundry/Mantle/PowerShell switches: choose a provider in settings instead |
-| `CLAUDE_CODE_USE_FOUNDRY` | — Bedrock/Vertex/Foundry/Mantle/PowerShell switches: choose a provider in settings instead |
+| `CLAUDE_CODE_USE_BEDROCK` | ✅ `ONLYBASH_USE_BEDROCK`: use Amazon Bedrock when no provider is named; Claude Code's own name is read too |
+| `CLAUDE_CODE_USE_FOUNDRY` | ✅ `ONLYBASH_USE_FOUNDRY`: use Microsoft Foundry when no provider is named; Claude Code's own name is read too |
 | `CLAUDE_CODE_USE_MANTLE` | — Bedrock/Vertex/Foundry/Mantle/PowerShell switches: choose a provider in settings instead |
 | `CLAUDE_CODE_USE_POWERSHELL_TOOL` | — Bedrock/Vertex/Foundry/Mantle/PowerShell switches: choose a provider in settings instead |
-| `CLAUDE_CODE_USE_VERTEX` | — Bedrock/Vertex/Foundry/Mantle/PowerShell switches: choose a provider in settings instead |
+| `CLAUDE_CODE_USE_VERTEX` | ✅ `ONLYBASH_USE_VERTEX`: use Google Cloud's Agent Platform (Vertex AI) when no provider is named; Claude Code's own name is read too |
 | `CLAUDE_CODE_WARN_DISK_FREE_GIB` | — no resource warnings |
 | `CLAUDE_CODE_WARN_MEMORY_FREE_GIB` | — no resource warnings |
 | `CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS` | ✅ `ONLYBASH_WEBFETCH_CACHE_TTL_MS`: how long a fetched page is reused, in ms (default 900000) |
@@ -612,8 +642,8 @@ OnlyBash does with it.
 | `HTTPS_PROXY` | ✅ read as is: proxy for requests to https:// addresses: http://HOST:PORT or http://USER:PASSWORD@HOST:PORT; lower case works too |
 | `IS_DEMO` | — no demo mode |
 | `MAX_MCP_OUTPUT_TOKENS` | ✅ read as is: MCP tool output cap in tokens (default 25000) |
-| `MAX_STRUCTURED_OUTPUT_RETRIES` | — the number of reminders for --json-schema output is fixed |
-| `MAX_THINKING_TOKENS` | — use the effort level (ONLYBASH_EFFORT_LEVEL) |
+| `MAX_STRUCTURED_OUTPUT_RETRIES` | ✅ read as is: after how many answers without the form of `--json-schema` a run fails (default 5); also for an agent of a workflow with a `schema` |
+| `MAX_THINKING_TOKENS` | ✅ read as is: `0`: the model answers without thinking, where it can ([Reasoning effort](configuration.md#reasoning-effort)); a positive number turns thinking on, whatever `alwaysThinkingEnabled` says. The number itself does nothing: the effort level says how much |
 | `MCP_CLIENT_SECRET` | ✅ read as is: the client secret for `onlybash mcp add --client-secret`, instead of asking for it |
 | `MCP_CONNECTION_NONBLOCKING` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_CONNECT_TIMEOUT_MS` | ✅ read as is: how long a prompt in the terminal waits for MCP servers that are still starting, in ms (default 5000) |
@@ -646,7 +676,7 @@ OnlyBash does with it.
 | `SLASH_COMMAND_TOOL_CHAR_BUDGET` | — the list of skills has a fixed limit of 16,000 characters |
 | `TASK_MAX_OUTPUT_LENGTH` | — removed in Claude Code |
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
-| `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
+| `VERTEX_REGION_*` | ✅ read as is: another location for one model, such as `VERTEX_REGION_CLAUDE_HAIKU_4_5` |
 | `NODE_EXTRA_CA_CERTS` | ✅ read as is: PEM file with certificate authorities to trust besides the system's |
 | `OTEL_METRICS_EXPORTER` | ✅ read as is: `otlp` sends metrics, `none` or unset does not; `prometheus` and `console` do not exist here |
 | `OTEL_LOGS_EXPORTER` | ✅ read as is: `otlp` sends events, `none` or unset does not |
@@ -669,4 +699,4 @@ OnlyBash does with it.
 | `OTEL_LOGRECORD_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 | `OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 
-129 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+151 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

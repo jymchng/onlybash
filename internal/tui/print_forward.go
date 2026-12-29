@@ -14,9 +14,11 @@ import (
 // forwardEnd bounds the wait for the last events of subagents that ended.
 const forwardEnd = 3 * time.Second
 
-// forwarder prints what subagents say and do, for --forward-subagent-text:
-// messages like the conversation's own, whose parent_tool_use_id names the
-// call that started the subagent.
+// forwarder prints what subagents do: messages like the conversation's own,
+// whose parent_tool_use_id names the call that started the subagent. As in
+// Claude Code these are the task and the tool calls of the agent's own
+// subagents, and with --forward-subagent-text also what they say, at every
+// depth.
 type forwarder struct {
 	_ [0]func()
 
@@ -24,14 +26,15 @@ type forwarder struct {
 	stop context.CancelFunc
 	c    *client.Client
 	emit func(line map[string]any)
+	text bool // --forward-subagent-text
 	mu   sync.Mutex
 	seen map[string]bool
 	wg   sync.WaitGroup
 }
 
-func newForwarder(ctx context.Context, c *client.Client, emit func(map[string]any)) *forwarder {
+func newForwarder(ctx context.Context, c *client.Client, text bool, emit func(map[string]any)) *forwarder {
 	ctx, stop := context.WithCancel(ctx)
-	return &forwarder{ctx: ctx, stop: stop, c: c, emit: emit, seen: map[string]bool{}}
+	return &forwarder{ctx: ctx, stop: stop, c: c, emit: emit, text: text, seen: map[string]bool{}}
 }
 
 // see follows the subagent that ev starts, if it starts one.
@@ -70,10 +73,10 @@ func (f *forwarder) follow(id, call, model string) {
 	var text strings.Builder
 	turn := 0.0
 	flush := func() {
-		if text.Len() > 0 {
+		if text.Len() > 0 && f.text {
 			line("assistant", map[string]any{"type": "text", "text": text.String()})
-			text.Reset()
 		}
+		text.Reset()
 	}
 	var seq int64
 	for done := false; !done && f.ctx.Err() == nil; {
@@ -82,7 +85,9 @@ func (f *forwarder) follow(id, call, model string) {
 				return
 			}
 			seq = max(seq, ev.Seq)
-			f.see(ev)
+			if f.text {
+				f.see(ev)
+			}
 			switch ev.Type {
 			case "model.delta":
 				if t, _ := ev.Data["turn"].(float64); t > turn {

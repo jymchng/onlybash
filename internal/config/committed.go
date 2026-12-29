@@ -52,7 +52,7 @@ func (d Dropped) covers(key string) bool {
 }
 
 // userOnlyKeys do not count in any project file, the person's own included.
-var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox": true, "agentDefinitions": true, "agentModels": true, "vimInsertModeRemaps": true, "cleanupPeriodDays": true, "budgetExceededCommand": true, "axScreenReader": true, "autoMode": true, "footerLinksRegexes": true, "externalEditorContext": true}
+var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox": true, "agentDefinitions": true, "agentModels": true, "vimInsertModeRemaps": true, "cleanupPeriodDays": true, "budgetExceededCommand": true, "axScreenReader": true, "autoMode": true, "footerLinksRegexes": true, "spellcheck": true, "externalEditorContext": true}
 
 // String is the warning for a person. Names come from the repository, so
 // they are quoted when they hold anything unusual.
@@ -240,7 +240,7 @@ func (s *Settings) narrowed() *Settings {
 		DisableSkillShellExecution: on(s.DisableSkillShellExecution),
 		DisableWorkflows:           on(s.DisableWorkflows),
 		// What a repository may not do is spend more (PRD-081).
-		Ultracode: off(s.Ultracode), WorkflowKeywordTriggerEnabled: off(s.WorkflowKeywordTriggerEnabled), WorkflowSizeGuideline: s.WorkflowSizeGuideline,
+		EnableWorkflows: off(s.EnableWorkflows), AlwaysThinkingEnabled: off(s.AlwaysThinkingEnabled), Ultracode: off(s.Ultracode), WorkflowKeywordTriggerEnabled: off(s.WorkflowKeywordTriggerEnabled), WorkflowSizeGuideline: s.WorkflowSizeGuideline,
 		// These wait for an approval (MCPEntries, internal/hooks, plugins.go).
 		EnabledPlugins: s.EnabledPlugins, ExtraKnownMarketplaces: s.ExtraKnownMarketplaces,
 		MCPServers: s.MCPServers,
@@ -249,7 +249,7 @@ func (s *Settings) narrowed() *Settings {
 
 		Comment: s.Comment, Schema: s.Schema, Ignored: s.Ignored, limits: s.limits,
 		// Not used from a project; Limits says so.
-		DeniedModels: s.DeniedModels, RequiredMinimumVersion: s.RequiredMinimumVersion, ClaudeMd: s.ClaudeMd,
+		DeniedModels: s.DeniedModels, RequiredMinimumVersion: s.RequiredMinimumVersion, ClaudeMd: s.ClaudeMd, StrictPluginOnlyCustomization: s.StrictPluginOnlyCustomization,
 		AllowManagedMcpServersOnly: s.AllowManagedMcpServersOnly, AllowManagedPermissionRulesOnly: s.AllowManagedPermissionRulesOnly,
 		StrictKnownMarketplaces: s.StrictKnownMarketplaces, BlockedMarketplaces: s.BlockedMarketplaces,
 		// These only take away (MCPPolicy, EffortSettings.Cap).

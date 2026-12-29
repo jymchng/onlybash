@@ -21,13 +21,13 @@ var flagSamples = map[string]string{
 	"theme": `"light"`, "statusLine": `{"type":"command","command":"echo x"}`, "preferredNotifChannel": `"terminal_bell"`,
 	"askUserQuestionTimeout": `"5m"`, "editorMode": `"vim"`, "vimInsertModeRemaps": `{"jj":"<Esc>"}`, "mcpServers": `{"s":{"command":"srv"}}`,
 	"axScreenReader": `true`, "prefersReducedMotion": `true`, "localModelDetection": `false`,
-	"spinnerVerbs": `{"mode":"replace","verbs":["Thinking"]}`, "spinnerTipsEnabled": `false`, "spinnerTipsOverride": `{"label":"Acme","tips":["Read the wiki",{"id":"a","text":"b"}]}`, "footerLinksRegexes": `[{"type":"regex","pattern":"A-1","url":"https://x.example/"}]`, "externalEditorContext": `true`, "idleCompaction": `false`, "showTurnDuration": `false`, "timeFormat": `"24-hour"`,
+	"spinnerVerbs": `{"mode":"replace","verbs":["Thinking"]}`, "spinnerTipsEnabled": `false`, "spinnerTipsOverride": `{"label":"Acme","tips":["Read the wiki",{"id":"a","text":"b"}]}`, "footerLinksRegexes": `[{"type":"regex","pattern":"A-1","url":"https://x.example/"}]`, "externalEditorContext": `true`, "spellcheck": `{"enabled":true}`, "idleCompaction": `false`, "showTurnDuration": `false`, "timeFormat": `"24-hour"`,
 	"timeZone": `"UTC"`, "terminalProgressBarEnabled": `false`, "terminalTitleFromRename": `false`, "showNotificationPreviews": `false`, "emojiCompletionEnabled": `false`, "syntaxHighlightingDisabled": `true`, "promptSuggestionEnabled": `true`, "awaySummaryEnabled": `false`, "autoContinueAtUsageLimit": `false`,
 
 	"permissions": `{"ask":["Bash(ls)"]}`, "sandbox": `{"mode":"read-only"}`, "sandboxNetwork": `false`,
 	"autoMode": `{"allow":["$defaults","Deploys to staging."]}`,
 	"webTools": `false`, "projectWorkspace": `false`, "subagentWorktrees": `false`, "worktree": `{"baseRef":"head"}`, "spawnSessions": `false`,
-	"disableSkillShellExecution": `true`, "disableWorkflows": `true`, "workflowSizeGuideline": `"small"`, "ultracode": `true`, "workflowKeywordTriggerEnabled": `false`, "agentDefinitions": `false`, "agentModels": `{"haiku":"small-1"}`,
+	"disableSkillShellExecution": `true`, "disableWorkflows": `true`, "enableWorkflows": `false`, "alwaysThinkingEnabled": `false`, "workflowSizeGuideline": `"small"`, "ultracode": `true`, "workflowKeywordTriggerEnabled": `false`, "agentDefinitions": `false`, "agentModels": `{"haiku":"small-1"}`,
 	"notifySpawner": `"queue"`, "backgroundWake": `false`, "backgroundWakeLimit": `3`, "fileSnapshots": `false`,
 	"autoCompact": `false`, "autoCompactTokens": `50000`, "compactMethod": `"warm"`, "webSearch": `"provider"`, "compactKeepTokens": `9000`,
 	"autoMemoryEnabled": `false`, "autoMemoryDirectory": `"/tmp/mem"`, "instructionIndex": `false`,
@@ -45,14 +45,14 @@ var flagSamples = map[string]string{
 	"remoteHosts": `{"h":{"url":"http://127.0.0.1:1"}}`, "acceptRemoteSpawn": `false`, "fabric": `{"acceptSpawn":true}`, "transport": `"nats"`,
 	"natsUrl": `"nats://127.0.0.1:1"`, "dbUrl": `"x"`, "logLevel": `"debug"`, "logFormat": `"json"`, "daemonIdleMinutes": `7`,
 	"daemonAutoUpgrade": `"off"`, "agentRetentionDays": `3`, "cleanupPeriodDays": `3`, "goalFlow": `{}`,
-	"modelPricing": `{"big-1":{}}`, "apiKeyHelper": `"echo x"`, "enabledPlugins": `{"a@b":true}`, "pluginConfigs": `{"a@b":{"options":{"x":"y"}}}`,
+	"modelPricing": `{"big-1":{}}`, "apiKeyHelper": `"echo x"`, "awsAuthRefresh": `"echo x"`, "awsCredentialExport": `"echo x"`, "gcpAuthRefresh": `"echo x"`, "enabledPlugins": `{"a@b":true}`, "pluginConfigs": `{"a@b":{"options":{"x":"y"}}}`,
 	"extraKnownMarketplaces": `{"b":{"source":{"source":"directory","path":"/tmp/x"}}}`,
 	"hooks":                  `{"Stop":[{"hooks":[{"type":"command","command":"true"}]}]}`, "allowManagedHooksOnly": `true`, "enableHooks": `false`,
 	"allowedHttpHookUrls": `["https://a.example/*"]`, "httpHookAllowedEnvVars": `["A_TOKEN"]`,
 
-	"budgetExceededCommand": `"true"`, "disableWebUI": `true`, "webUINewConversations": `true`,
+	"budgetExceededCommand": `"true"`, "disableWebUI": `true`, "webUINewConversations": `true`, "strictPluginOnlyCustomization": `["mcp"]`,
 
-	"deniedModels": `["big-1"]`, "requiredMinimumVersion": `"99.0.0"`, "disableBundledSkills": `true`,
+	"deniedModels": `["big-1"]`, "requiredMinimumVersion": `"99.0.0"`, "autoUpdatesChannel": `"stable"`, "minimumVersion": `"1.2.3"`, "disableBundledSkills": `true`,
 
 	"$comment": `"why"`, "$schema": `"https://example.com"`,
 }
@@ -78,6 +78,8 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	"spawnSessions":              flagSwitch(func(w Switches) bool { return w.SpawnSessions }),
 	"disableSkillShellExecution": flagSwitch(func(w Switches) bool { return w.SkillCommands }),
 	"disableWorkflows":           flagSwitch(func(w Switches) bool { return w.Workflows }),
+	"enableWorkflows":            flagSwitch(func(w Switches) bool { return w.Workflows }),
+	"alwaysThinkingEnabled":      func(dir string, f *Settings) any { return ThinkingOff(dir, nil, f) },
 	"workflowSizeGuideline":      func(dir string, f *Settings) any { return WorkflowSize(dir, f) },
 	"agentDefinitions":           func(_ string, f *Settings) any { return loaded(f).AgentDefinitions },
 	"agentModels":                func(_ string, f *Settings) any { return loaded(f).AgentModels },

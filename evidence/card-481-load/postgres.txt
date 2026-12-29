@@ -1,0 +1,61 @@
+load: 18.99 18.25 18.
+  API beside the turns, 4 clients: 19 requests a second, 0 failed, 1543, p50 / p95 / p99 / max 92.0 / 876.0 / 1500.0 / 2891.7 ms
+  events at watching clients: 4039, p50 / p95 / p99 / max 1206.5 / 2708.1 / 3308.9 / 3724.1 ms
+| postgres | 2 | no | 100 | 2.5 | 31604.8 / 60796.0 ms | 1400.7 / 3025.2 ms | 3095.9 / 4199.9 ms | 34202.6 / 64007.9 / 73279.9 ms | 22.52 ms | 0.00 ms | 19774 (2639 kB) | 21159.40 ms | 398 | 0 | 80.5 MB | 291 kB | 14 | 699 / 120 | 291 / 115 | 1.5 MB / 2.2 MB |
+ 17200 | 1916 | 17200 | SELECT data FROM tasks WHERE id=$1
+ 16314 | 2350 | 13497 | SELECT seq, data FROM events WHERE task_id=$1::text AND seq>$2 ORDER BY seq ASC LIMIT $3::
+  2658 |  567 |  2658 | SELECT COALESCE(MAX(seq),$2) FROM events WHERE task_id=$1
+  2658 |  100 |  2658 | SELECT pg_advisory_xact_lock(hashtext($1))
+  1103 |  121 |  1103 | SELECT data FROM sessions WHERE id=$1
+   718 |  103 |   718 | UPDATE tasks SET lease_owner=$2::text, lease_expiry=now() + $3::bigint * interval $4 WHERE
+   704 |   93 |  1203 | SELECT data FROM tasks WHERE ($1::text = $13 OR agent_id = $1::text) AND ($2::text = $14 O
+   702 |  662 |   702 | UPDATE sessions SET data=$1, agent_id=$2, machine_id=$3, status=$4, lease_expiry=$5, updat
+
+ all statements | 46339 |  7464
+
+load: 18.67 18.78 18.
+  API beside the turns, 4 clients: 36 requests a second, 0 failed, 1365, p50 / p95 / p99 / max 20.0 / 408.0 / 996.3 / 3000.0 ms
+  events at watching clients: 4303, p50 / p95 / p99 / max 211.3 / 711.1 / 2200.1 / 2896.1 ms
+| postgres-pg | 2 | no | 100 | 5.3 | 12104.0 / 23592.0 ms | 392.0 / 800.0 ms | 699.9 / 2207.9 ms | 13015.9 / 26924.9 / 30919.9 ms | 14.61 ms | 0.00 ms | 15319 (2343 kB) | 9269.60 ms | 170 | 0 | 86.3 MB | 291 kB | 19 | 688 / 120 | 284 / 115 | 1.5 MB / 6.0 MB |
+  4798 | 381 | 6545 | SELECT seq, data FROM events WHERE task_id=$1::text AND seq>$2 ORDER BY seq ASC LIMIT $3::
+  3911 | 645 | 3911 | SELECT data FROM tasks WHERE id=$1
+  1103 | 104 | 1103 | SELECT data FROM sessions WHERE id=$1
+   704 | 210 | 1203 | SELECT data FROM tasks WHERE ($1::text = $13 OR agent_id = $1::text) AND ($2::text = $14 O
+   703 |  50 |  703 | UPDATE sessions SET data=$1, agent_id=$2, machine_id=$3, status=$4, lease_expiry=$5, updat
+   602 | 369 |  602 | UPDATE tasks SET data=$1, state=$2, session_id=$3, parent_task_id=$4, idempotency_key=$5, 
+   602 |  91 |  602 | SELECT data FROM agents WHERE id=$1
+   340 | 161 | 6717 | SELECT data FROM sessions WHERE ($1::text = $13 OR agent_id = $1::text) AND ($2::text = $1
+
+ all statements | 16400 |  3054
+
+load: 18.27 18.76 18.
+  API beside the turns, 4 clients: 18 requests a second, 0 failed, 1419, p50 / p95 / p99 / max 92.0 / 900.0 / 1702.5 / 2984.0 ms
+  events at watching clients: 3894, p50 / p95 / p99 / max 1416.1 / 3106.1 / 4019.3 / 6996.1 ms
+| postgres | 2 | no | 100 | 2.5 | 29316.0 / 60300.0 ms | 1708.7 / 3312.0 ms | 3311.9 / 5607.9 ms | 32098.3 / 64312.9 / 72099.9 ms | 23.71 ms | 0.00 ms | 18790 (2561 kB) | 17373.54 ms | 359 | 0 | 79.9 MB | 284 kB | 16 | 703 / 120 | 295 / 115 | 1.6 MB / 2.2 MB |
+ 15724 | 2021 | 15724 | SELECT data FROM tasks WHERE id=$1
+ 14869 | 1550 | 12047 | SELECT seq, data FROM events WHERE task_id=$1::text AND seq>$2 ORDER BY seq ASC LIMIT $3::
+  2403 |    2 |  2403 | SELECT pg_advisory_xact_lock(hashtext($1))
+  2403 |  126 |  2403 | SELECT COALESCE(MAX(seq),$2) FROM events WHERE task_id=$1
+  1103 |  284 |  1103 | SELECT data FROM sessions WHERE id=$1
+   790 |  128 |   790 | UPDATE tasks SET lease_owner=$2::text, lease_expiry=now() + $3::bigint * interval $4 WHERE
+   704 |  186 |  1203 | SELECT data FROM tasks WHERE ($1::text = $13 OR agent_id = $1::text) AND ($2::text = $14 O
+   702 |  264 |   702 | UPDATE sessions SET data=$1, agent_id=$2, machine_id=$3, status=$4, lease_expiry=$5, updat
+
+ all statements | 42870 |  6214
+
+load: 21.44 20.10 19.
+  API beside the turns, 4 clients: 29 requests a second, 0 failed, 1097, p50 / p95 / p99 / max 92.0 / 516.0 / 1002.3 / 2112.0 ms
+  events at watching clients: 4181, p50 / p95 / p99 / max 283.1 / 696.1 / 1290.1 / 2392.4 ms
+| postgres-pg | 2 | no | 100 | 5.3 | 11517.1 / 22496.0 ms | 384.0 / 702.0 ms | 923.9 / 2383.0 ms | 12395.9 / 25191.3 / 29113.4 ms | 14.27 ms | 0.00 ms | 14914 (2281 kB) | 7188.48 ms | 161 | 0 | 76.9 MB | 298 kB | 11 | 684 / 120 | 280 / 115 | 1.6 MB / 6.1 MB |
+  4605 | 519 | 6026 | SELECT seq, data FROM events WHERE task_id=$1::text AND seq>$2 ORDER BY seq ASC LIMIT $3::
+  3785 | 647 | 3785 | SELECT data FROM tasks WHERE id=$1
+  1103 | 189 | 1103 | SELECT data FROM sessions WHERE id=$1
+   704 | 104 | 1203 | SELECT data FROM tasks WHERE ($1::text = $13 OR agent_id = $1::text) AND ($2::text = $14 O
+   703 | 303 |  703 | UPDATE sessions SET data=$1, agent_id=$2, machine_id=$3, status=$4, lease_expiry=$5, updat
+   602 |   3 |  602 | SELECT data FROM agents WHERE id=$1
+   602 | 134 |  602 | UPDATE tasks SET data=$1, state=$2, session_id=$3, parent_task_id=$4, idempotency_key=$5, 
+   306 |   1 |    0 | BEGIN READ WRITE
+
+ all statements | 15939 |  3555
+
+load: 17.56 19.30 18.

@@ -190,6 +190,8 @@ func claudeKey(text string) (string, error) {
 		key = "ctrl+" + key
 	case shift && letter:
 		key = strings.ToUpper(key)
+	case shift && key == "enter": // they come as the same (keyboard.go)
+		alt = true
 	case shift:
 		key = "shift+" + key
 	}

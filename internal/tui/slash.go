@@ -71,10 +71,13 @@ var slashCommands = []slashCommand{
 	{Name: "/doctor", Description: "Check the Installation and Settings", Hint: "[fix|prompt-audit [path]]"},
 	{Name: "/import", Description: "Bring Over Your Setup From Codex, Gemini CLI or Cursor", Hint: importing.Usage},
 	{Name: "/schedule", Description: "List Scheduled Prompts, or Add One (/schedule add …)"},
+	{Name: "/restart", Description: "Start OnlyBash Again on This Conversation, With an Installed Update (also /update)", Aliases: []string{"/update"}},
+	{Name: "/notifications", Description: "List What Waits for You and What This Window Said in Passing"},
 	{Name: "/restart-daemon", Description: "Restart the Background Daemon on This Build"},
 	{Name: "/color", Description: "Set the Prompt Bar Colour for This Session", Hint: "[red|blue|green|yellow|purple|orange|pink|cyan|default]"},
 	{Name: "/changelog", Description: "See What Changed in Each Release (also /release-notes)", Aliases: []string{"/release-notes"}},
 	{Name: "/keybindings", Description: "Create or Reload Your Keybindings File"},
+	{Name: "/terminal-setup", Description: "Make Shift+Enter Break the Line in This Terminal"},
 	{Name: "/statusline", Description: "Show What You Ask For Under the Footer", Hint: "[what to show|command|delete]"},
 	{Name: "/focus", Description: "Show Only the Last Prompt, One Line for the Tools and the Answer"},
 	{Name: "/theme", Description: "Change the Colour Theme", Hint: "[name]"},
@@ -179,25 +182,10 @@ func slashMenu(filter string, selected int, width int, st *styles, current strin
 	return b.String()
 }
 
-// filterSlash returns commands whose name contains the filter (case
-// insensitive). An empty filter returns everything.
+// filterSlash returns the commands that match the filter (slash_match.go). An
+// empty filter returns everything.
 func filterSlash(filter string, extra ...slashCommand) []slashCommand {
 	return filterCommands(slashCommandsWith("", extra...), filter)
-}
-
-// filterCommands narrows a command list by name.
-func filterCommands(all []slashCommand, filter string) []slashCommand {
-	f := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(filter, "/")))
-	if f == "" {
-		return all
-	}
-	var out []slashCommand
-	for _, c := range all {
-		if strings.Contains(strings.ToLower(c.Name), f) || slices.ContainsFunc(c.Aliases, func(a string) bool { return strings.HasPrefix(a, "/"+f) }) {
-			out = append(out, c)
-		}
-	}
-	return exactFirst(out, "/"+f)
 }
 
 // selectedSlash returns the command under the menu cursor, or ok=false when

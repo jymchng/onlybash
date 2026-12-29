@@ -99,9 +99,10 @@ func (x *extensions) agentDefs(dir, sources string, flag *config.Settings, extra
 	if st.AgentDefinitions != nil && !*st.AgentDefinitions {
 		return agentdefs.Set{}
 	}
+	locked := config.PluginOnly(config.LockAgents)
 	var roots []agentdefs.Root
 	for _, r := range append(config.AgentRoots(x.projectDir(dir)), extra...) {
-		if r.Scope == agentdefs.ScopePlugin || r.Scope == agentdefs.ScopeManaged || sourceCounts(sources, string(r.Scope)) {
+		if r.Scope == agentdefs.ScopePlugin || r.Scope == agentdefs.ScopeManaged || !locked && sourceCounts(sources, string(r.Scope)) {
 			roots = append(roots, r)
 		}
 	}

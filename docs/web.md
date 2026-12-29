@@ -94,9 +94,9 @@ phone a conversation takes the whole page; from 860 pixels on the list stands be
   those above it, worktrees that OnlyBash made, folders whose settings name an `agent`, and conversations that ran as an
   agent of the server or that you did not begin. So is a git repository that you have not trusted, and a folder with
   settings that need your trust and do not have it: a browser is not asked about that. Any other folder has nothing to
-  trust, and is offered. It begins in manual mode, or in plan or dontAsk
-  where the settings there say so, never in a wider one, and with the model of the conversation that you had there last but
-  without its flags; the page names those. After that it is a conversation as any other, for the terminal too.
+  trust, and is offered. It begins in manual mode, or in plan or dontAsk where the settings there say so, never in a wider
+  one, and with the model of the conversation that you had there last but without its flags; the page names those. After that
+  it is a conversation as any other, for the terminal too.
 * **Changes**, at the top of a conversation, are the files that changed in its project folder since it began, by its turns,
   by you or by another program; tap one for its diff. It is to read only. The files are those of OnlyBash's
   [snapshots](api.md#rewind), so what git ignores and folders that were added are not there. A file that may hold secrets is

@@ -98,7 +98,7 @@ func (m *model) configRows() ([]configRow, error) {
 	rows.onOff("idleCompaction", "Idle compaction", s.IdleCompaction, true, true)
 	rows.onOff("spinnerTipsEnabled", "Show tips", s.SpinnerTipsEnabled, true, true)
 	rows.onOff("prefersReducedMotion", "Reduce motion", &m.opts.ReduceMotion, false, true)
-	rows.add("", "Thinking", m.thinkingState(), "", switchValues, true)
+	rows.add("alwaysThinkingEnabled", "Thinking mode", m.thinkingState(), "", switchValues, true)
 	rows.onOff("promptSuggestionEnabled", "Prompt suggestions", &m.opts.Suggestions, false, true)
 	rows.onOff("awaySummaryEnabled", "Session recap", &m.opts.Recap, true, true)
 	rows.onOff("autoContinueAtUsageLimit", "Continue automatically at usage limit", s.AutoContinueAtUsageLimit, true, true)
@@ -110,6 +110,7 @@ func (m *model) configRows() ([]configRow, error) {
 	if s.Model != "" {
 		modelNow = termtext.Printable(s.Model)
 	}
+	rows.onOff("enableWorkflows", "Dynamic workflows", s.EnableWorkflows, true, false)
 	rows.add("model", "Model", modelNow, "/model", nil, false)
 	rows.add("outputStyle", "Output style", m.styleShown[1], "/output-style", nil, false)
 	rows.add("theme", "Theme", shownOr(s.Theme, "dark"), "", themeValues, true)
@@ -235,9 +236,8 @@ func (m *model) changeConfig(r *configRow, step int) tea.Cmd {
 	case r.command != "":
 		m.info = nil
 		return m.execCommandArgs(r.command, "")
-	case r.label == "Thinking":
-		m.toggleThinking()
-		v.note = m.toast
+	case r.key == "alwaysThinkingEnabled" && !m.thinkingStops():
+		v.note = noThinkingSwitch
 	case len(r.values) == 0:
 		if m.hasDraft() {
 			v.note = "Change it with /config " + r.key + "=…; your prompt has a text now."
@@ -288,7 +288,7 @@ func (m *model) configChanged() tea.Cmd {
 
 // envCounts names the variable that counts more than a setting, if it is set.
 func envCounts(key string) string {
-	name := map[string]string{"promptSuggestionEnabled": envvar.PromptSuggestion, "awaySummaryEnabled": envvar.AwaySummary}[key]
+	name := map[string]string{"promptSuggestionEnabled": envvar.PromptSuggestion, "awaySummaryEnabled": envvar.AwaySummary, "alwaysThinkingEnabled": envvar.MaxThinkingTokens}[key]
 	if name == "" || !envvar.Set(name) {
 		return ""
 	}
