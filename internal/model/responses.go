@@ -55,6 +55,7 @@ type responsesRequest struct {
 	Reasoning      *responsesEffort `json:"reasoning,omitempty"`
 	CacheKey       string           `json:"prompt_cache_key,omitempty"`
 	CacheRetention string           `json:"prompt_cache_retention,omitempty"`
+	Include        []string         `json:"include,omitempty"`
 	Store          bool             `json:"store"`
 	Stream         bool             `json:"stream"`
 }
@@ -78,6 +79,9 @@ func (o *Responses) buildRequest(req Request) responsesRequest {
 	}
 	if e := o.cfg.Reasoning.effort(req.Effort); e != "" {
 		out.Reasoning = &responsesEffort{e}
+	}
+	if strings.Contains(o.cfg.BaseURL, "api.grok.com") || strings.Contains(o.cfg.BaseURL, "api.x.ai") {
+		out.Include = []string{"reasoning.encrypted_content"} // OpenAI sends it unasked
 	}
 	for _, t := range forOpenAI(req.Tools, o.cfg.BaseURL) {
 		out.Tools = append(out.Tools, responsesTool{Type: "function", Name: t.Name, Description: t.Description, Parameters: t.Parameters})

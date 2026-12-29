@@ -37,7 +37,15 @@ type service struct {
 
 var services = map[string]service{
 	"openai": {at: "https://api.openai.com/v1/responses", thinks: "items", back: true, callID: "call_", refusal: "item"},
-	"xai":    {at: "https://api.grok.com/v1/responses", thinks: "items", back: true, callID: "call_"},
+	"xai":    {at: "https://api.grok.com/v1/responses", thinks: "items", back: true, callID: "call_", refuse: asksForSealed},
+}
+
+// xAI recommends asking for the encrypted reasoning by name.
+func asksForSealed(body map[string]any) string {
+	if fmt.Sprint(body["include"]) != "[reasoning.encrypted_content]" {
+		return "include"
+	}
+	return ""
 }
 
 // standIn answers one conversation.
