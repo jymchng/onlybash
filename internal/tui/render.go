@@ -66,7 +66,7 @@ type Options struct {
 	Tools                         string   // --tools: "" all, "none", or the built-in tools to offer
 	Effort                        string   // --effort, or /effort: reasoning effort for each turn
 	MCPConfig                     string   // --mcp-config: JSON object of extra MCP servers
-	Channels                      []string // --channels: MCP servers that may send messages into the conversation
+	Channels                      string   // --channels: MCP servers that may send messages into the conversation, with spaces between
 	PluginDirs                    []string // --plugin-dir: absolute plugin folders for this conversation
 	FileSuggestion                string   // the command of fileSuggestion
 	Announcements                 []string // companyAnnouncements
@@ -76,13 +76,9 @@ type Options struct {
 	PermissionPromptTool          string   // --permission-prompt-tool: MCP tool answering permission prompts
 	Settings                      string   // --settings, as config.TaskFlag writes it
 	SettingSources                string   // --setting-sources: user,project,local
-	// EffortPicked: Effort is /effort's choice, not the flag's. SavedEffort
-	// are the levels in the settings files.
-	EffortPicked bool
-	// ExcludeDynamicSections is --exclude-dynamic-system-prompt-sections.
-	ExcludeDynamicSections bool
-	Ultracode              *bool // --effort or /effort ultracode; nil: as the settings say
-	SavedEffort            *config.EffortSettings
+	// SavedEffort are the levels in the settings files.
+	Ultracode   *bool // --effort or /effort ultracode; nil: as the settings say
+	SavedEffort *config.EffortSettings
 	// PipedInput says that InitialPrompt has text from standard input.
 	PipedInput bool
 	// SkipCriticalRm and SkipMountedRm turn off questions about removals
@@ -98,8 +94,6 @@ type Options struct {
 	DataDir      string           // the local server's, "" for another computer's
 	NotifChannel string           // preferredNotifChannel setting (PRD-072)
 	ScreenReader string           // screen reader mode, by what it was turned on: flag, env or settings
-	Suggestions  bool             // suggest a next prompt; with PrintResult: --prompt-suggestions
-	Recap        bool             // recap the conversation for a person who was away
 	EditorMode   string           // editorMode setting: "vim" for vim keys in the prompt
 	VimRemaps    map[string]string
 	PromptColor  string // /color: the prompt bar's ANSI colour ("" dim)
@@ -166,31 +160,35 @@ type Options struct {
 	NewSession      bool // SessionID names a session to create (--session-id)
 	PartialMessages bool // stream-json: also print text deltas (--include-partial-messages)
 	// SaidUnconfined: the start has said that commands run without the sandbox.
-	SaidUnconfined       bool
-	NoPersistence        bool // --no-session-persistence: the daemon deletes the session after the run
-	DisableSlashCommands bool // --disable-slash-commands: no commands or skills
-	StrictMCPConfig      bool // --strict-mcp-config: only the MCPConfig servers
-	Bare                 bool // --bare: minimal mode
-	RequireHooks         bool // --require-hooks: fail unless every configured hook can run
-	MentionIgnored       bool // respectGitignore: false
-	Restricted           bool // --restricted
-	SafeMode             bool // --safe-mode: the person's own additions stay off
-	SetupOnly            bool // --init-only: run the hooks, then end
-	NoPrompt             bool // -p without a prompt: a SessionStart hook supplies it
-	HookEvents           bool // --include-hook-events
-	ForwardSubagents     bool // --forward-subagent-text
-	RefusePrompts        bool // --permission-prompts none
-	HostAnswers          bool // --permission-prompts host, given with stream-json input: the program is asked
-	NoThinking           bool // alt+t
-	MentionsOff          bool // @file names a file and does not bring it along
-	NoLocalModels        bool // localModelDetection: false
-	ReduceMotion         bool // prefersReducedMotion setting
-	ReplayUserMessages   bool // stream-json input: echo each user line (--replay-user-messages)
-	Attached             bool // opened with onlybash attach; Ctrl+Z detaches the client
-	TitleAuto            bool // SessionTitle is not a name the person gave
-	AgentHub             bool
-	FromClaudeCode       bool // a first start beside Claude Code: names /import
-	JustUpdated          bool
+	SaidUnconfined         bool
+	NoPersistence          bool // --no-session-persistence: the daemon deletes the session after the run
+	DisableSlashCommands   bool // --disable-slash-commands: no commands or skills
+	StrictMCPConfig        bool // --strict-mcp-config: only the MCPConfig servers
+	Bare                   bool // --bare: minimal mode
+	RequireHooks           bool // --require-hooks: fail unless every configured hook can run
+	MentionIgnored         bool // respectGitignore: false
+	Restricted             bool // --restricted
+	Suggestions            bool // suggest a next prompt; with PrintResult: --prompt-suggestions
+	Recap                  bool // recap the conversation for a person who was away
+	EffortPicked           bool // Effort is /effort's choice, not the flag's
+	ExcludeDynamicSections bool // --exclude-dynamic-system-prompt-sections
+	SafeMode               bool // --safe-mode: the person's own additions stay off
+	SetupOnly              bool // --init-only: run the hooks, then end
+	NoPrompt               bool // -p without a prompt: a SessionStart hook supplies it
+	HookEvents             bool // --include-hook-events
+	ForwardSubagents       bool // --forward-subagent-text
+	RefusePrompts          bool // --permission-prompts none
+	HostAnswers            bool // --permission-prompts host, given with stream-json input: the program is asked
+	NoThinking             bool // alt+t
+	MentionsOff            bool // @file names a file and does not bring it along
+	NoLocalModels          bool // localModelDetection: false
+	ReduceMotion           bool // prefersReducedMotion setting
+	ReplayUserMessages     bool // stream-json input: echo each user line (--replay-user-messages)
+	Attached               bool // opened with onlybash attach; Ctrl+Z detaches the client
+	TitleAuto              bool // SessionTitle is not a name the person gave
+	AgentHub               bool
+	FromClaudeCode         bool // a first start beside Claude Code: names /import
+	JustUpdated            bool
 }
 
 // isTTY reports whether f is a terminal.

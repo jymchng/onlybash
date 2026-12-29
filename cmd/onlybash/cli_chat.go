@@ -1229,7 +1229,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		FallbackModel:        fallbackModel,
 		AddDirs:              addDirs,
 		PluginDirs:           pluginDirs,
-		Channels:             channels,
+		Channels:             strings.Join(channels, " "),
 		Tools:                toolsFlag.metadata(),
 		Effort:               effort,
 		Ultracode:            ultracode,
