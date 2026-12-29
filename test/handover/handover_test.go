@@ -212,7 +212,7 @@ func TestReleasedHandsOver(t *testing.T) {
 	if _, l := w.api(); l.PID != first.PID {
 		t.Fatalf("the daemon was replaced while a question waited: %+v", l)
 	}
-	if err := c.DecideApproval(t.Context(), question, "approve", "user"); err != nil {
+	if err := c.DecideApproval(t.Context(), question, "approved", "user"); err != nil {
 		t.Fatal(err)
 	}
 	w.wait("both commands have run", func() bool { return w.file("asked.txt") != "" && w.file("shell.txt") != "" })
