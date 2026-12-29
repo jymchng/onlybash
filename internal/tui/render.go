@@ -231,6 +231,7 @@ type styles struct {
 	// find marks search matches in the transcript: the current match with
 	// the accent background, the others subtly.
 	find, findOther style
+	*accents
 }
 
 // newStyles returns the shared, immutable style set for plain output or for
@@ -771,6 +772,9 @@ func renderInputFrame(o *Options, lines []string, width int, fs footerState, tit
 	}
 	rule := titledRule(o, width, "")
 	rs := promptRuleStyle(o, st)
+	if fs.ShellMode && st.accents != nil {
+		rs = st.shellRule
+	}
 	b.WriteString(rs.Render(titledRule(o, width, title)) + "\n")
 	for i, line := range lines {
 		if o.Plain {
@@ -819,6 +823,8 @@ type footerState struct {
 	FlowPauses bool
 	// Hint, when set, replaces the status line (agent panel focus).
 	Hint string
+	// ShellMode: a ! command is typed.
+	ShellMode bool
 	// Shells counts running background shells: "· 1 shell · ↓ to manage".
 	Shells int
 	// Workflows is how many of them are runs of a workflow script.
@@ -1053,8 +1059,14 @@ func permStyle(st *styles, p core.PermissionMode) style {
 	case core.PermManual:
 		return st.dim
 	case core.PermAcceptEdits:
+		if st.accents != nil {
+			return st.edits
+		}
 		return st.accent
 	case core.PermPlan:
+		if st.accents != nil {
+			return st.plan
+		}
 		return st.cyan
 	case core.PermBypass:
 		return st.red

@@ -579,7 +579,7 @@ func (m *model) begin() tea.Cmd {
 		frame = m.animTick()
 	}
 	return tea.Batch(m.showTitle(), resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
-		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.askStatus(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
+		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.watchTheme(), m.nextBackground(), m.askStatus(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.pollShells(),        // what it left running
 		m.findFlow(nil, true)) // and its goal-max
@@ -2088,6 +2088,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.history = append(append(m.history[:msg.at:msg.at], m.history[n:]...), m.history[msg.at+2:n]...)
 		}
 		return m, nil
+	case themeTickMsg:
+		return m, m.themeTick(msg)
 	case backgroundMsg:
 		if lightTerminal.Swap(msg.light) != msg.light {
 			m.reloadTheme()
@@ -3272,6 +3274,7 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		viewed := m.viewedEntry()
 		fs := footerState{
+			ShellMode:  m.shellMode,
 			Mode:       m.opts.Mode,
 			Perm:       m.opts.Permission,
 			Cost:       m.cost,

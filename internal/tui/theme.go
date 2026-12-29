@@ -18,13 +18,15 @@ import (
 // they are fixed ones, 16 to 255: a terminal defines the first 16 itself.
 type palette struct{ goal, accent, dim, cyan, green, yellow, red, userBg, onAccent string }
 
+type themeEntry struct {
+	name, label string
+	p           palette
+}
+
 // themes are /theme's choices, named as Claude Code names its own.
 // Daltonized themes swap red and green for orange and blue; ANSI themes
 // use the terminal's own 16 colours. The contrast themes are OnlyBash's own.
-var themes = []struct {
-	name, label string
-	p           palette
-}{
+var themes = []themeEntry{
 	{"dark", "Dark mode", palette{"75", "205", "245", "37", "42", "214", "203", "236", "16"}},
 	{"light", "Light mode", palette{"25", "126", "242", "23", "28", "130", "160", "254", "231"}},
 	{"dark-daltonized", "Dark mode (colorblind-friendly)", palette{"75", "205", "245", "37", "39", "220", "208", "236", "16"}},
@@ -72,7 +74,7 @@ func findTheme(name string) *styles {
 		if err != nil {
 			return nil
 		}
-		return buildThemedStyles(t.p)
+		return t.styles()
 	}
 	for i := range themes {
 		if themes[i].name == name {
@@ -142,6 +144,7 @@ func (m *model) themeCommand(args string) tea.Cmd {
 	if name == "" {
 		p := m.themeList()
 		if !m.opts.Plain && !m.opts.RemoteServer {
+			p.addNew()
 			m.themes = p
 			return nil
 		}
