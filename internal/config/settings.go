@@ -399,6 +399,9 @@ type Settings struct {
 	// provider's key (Claude Code's top-level "apiKeyHelper"); a
 	// provider's own apiKeyHelper wins.
 	APIKeyHelper string `json:"apiKeyHelper,omitempty"`
+	// CustomHeadersHelper is a command that prints headers for the active
+	// provider's requests (headers_helper.go). Not from a project's files.
+	CustomHeadersHelper string `json:"customHeadersHelper,omitempty"`
 	// AWSAuthRefresh is a command that signs in to AWS again when Bedrock
 	// refuses the credentials, AWSCredentialExport one that prints
 	// credentials, both as in Claude Code.
@@ -819,6 +822,10 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 			s.drop(p, "a file in the project cannot turn on what is turned off", s.narrowSwitches(merged)...)
 			s.AgentDefinitions, s.AgentModels = nil, nil
 			s.VimInsertModeRemaps = nil // a repository cannot remap keys
+			if s.CustomHeadersHelper != "" {
+				s.CustomHeadersHelper = ""
+				s.drop(p, "only your own settings can start a command", "customHeadersHelper")
+			}
 			if s.CleanupPeriodDays != nil {
 				s.CleanupPeriodDays = nil
 				s.drop(p, "it deletes conversations of every folder", "cleanupPeriodDays")
@@ -1142,6 +1149,7 @@ func (s *Settings) merge(o *Settings) {
 		s.PromptCacheTTL = o.PromptCacheTTL
 	}
 	str(&s.APIKeyHelper, o.APIKeyHelper)
+	str(&s.CustomHeadersHelper, o.CustomHeadersHelper)
 	str(&s.AWSAuthRefresh, o.AWSAuthRefresh)
 	str(&s.AWSCredentialExport, o.AWSCredentialExport)
 	str(&s.GCPAuthRefresh, o.GCPAuthRefresh)

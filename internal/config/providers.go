@@ -145,6 +145,7 @@ func (c *Config) ProviderConfig() model.ProviderConfig {
 		Reasoning:    reasoningConfig(ps.Reasoning),
 		KeyOptional:  !ps.KeyRequired(),
 		Cloud:        c.cloud(ps, c.BaseURL),
+		HTTPClient:   c.headersClient(),
 	}
 	if strings.EqualFold(ps.Auth, "chatgpt-oauth") {
 		pc.TokenSource = c.Credentials().TokenSource()
@@ -182,6 +183,9 @@ func (c *Config) ProviderConfigFor(name, modelID string) (model.ProviderConfig, 
 		Reasoning:    reasoningConfig(ps.Reasoning),
 		KeyOptional:  !ps.KeyRequired(),
 		Cloud:        c.cloud(ps, ps.BaseURL),
+	}
+	if key == c.Provider {
+		pc.HTTPClient = c.headersClient()
 	}
 	if strings.EqualFold(ps.Auth, "chatgpt-oauth") {
 		pc.TokenSource = c.Credentials().TokenSource()

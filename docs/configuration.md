@@ -91,7 +91,7 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
 ```
 
 * The daemon serves all your conversations, so a key that belongs to it cannot
-  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `gcpAuthRefresh`, `awsAuthRefresh`, `awsCredentialExport`, `budgetExceededCommand`, `disableWebUI`, `webUINewConversations`,
+  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `customHeadersHelper`, `gcpAuthRefresh`, `awsAuthRefresh`, `awsCredentialExport`, `budgetExceededCommand`, `disableWebUI`, `webUINewConversations`,
   `enableHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars`, `enabledPlugins`, `pluginConfigs`,
   `extraKnownMarketplaces`, `goalFlow`, `remoteHosts`, `fabric`, `acceptRemoteSpawn`,
   `executor`, `sandboxImage`, and where the daemon runs, stores and logs. Such a
@@ -271,6 +271,7 @@ onlybash trust --revoke             # forget the answer
   "modelPricing": {},                 // USD per million tokens, by model id (see below)
   "repeatCallNotice": [],             // e.g. [3, 5, 8]: say so in the result of the Nth identical tool call in a row
   "apiKeyHelper": "",                 // command printing the active provider's key
+  "customHeadersHelper": "",          // command printing headers for its requests as JSON (see below)
   "awsAuthRefresh": "",               // command that signs in to AWS again (config-guide.md, "Amazon Bedrock")
   "awsCredentialExport": "",          // command printing AWS credentials as JSON
   "gcpAuthRefresh": "",               // command that signs in to Google Cloud again
@@ -600,6 +601,30 @@ Built-in providers: Anthropic, [Amazon Bedrock](config-guide.md#amazon-bedrock),
 Command Code, Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter,
 Together, Fireworks, Cerebras, Moonshot, [Azure OpenAI, Microsoft Foundry](config-guide.md#azure), Ollama, LM Studio,
 vLLM, llama.cpp, and a generic `openai-compatible`.
+
+### Headers from a command
+
+A company's gateway may want a token in a header of its own that lives for minutes. `customHeadersHelper`
+is a command that prints such headers, as in Claude Code:
+
+```json
+{"customHeadersHelper": "/usr/local/bin/gateway-headers.sh"}
+```
+
+It prints a JSON object of strings, `{"X-Workspace-Token": "abc123"}`. They go with every request to
+the **active provider** (`provider`), for other models of it too. Requests to another provider do not get them, which
+in Claude Code they would. A header of the same name in `headers` gives way.
+
+* The command runs again when the headers are five minutes old
+  (`ONLYBASH_CUSTOM_HEADERS_HELPER_TTL_MS`, in milliseconds), when a JSON Web Token in them ends within
+  30 seconds, and when the provider answers 401 or 403; if it then prints other headers, the request is
+  sent once more.
+* It fails when it exits with an error, takes over 30 seconds, prints anything else, or sets
+  `Authorization`, `Host`, `x-api-key`, `If-…` or `anthropic-…`. After the five minutes the old headers then stay in
+  use; in the other cases requests go without, and the command is tried again after 10 seconds. The daemon's log has the
+  reason (`onlybash logs`), never what was printed.
+* Requests with these headers follow no redirect.
+* It counts in your own and the managed settings only. The key itself comes from [`apiKeyHelper`](#add-a-provider).
 
 ### Local models
 
@@ -2908,7 +2933,7 @@ does not run (but see [`failIfUnavailable: false`](#only-listed-hosts)).
 | A command that you or a `BashUnsandboxed` rule [let out](#leaving-the-sandbox) | **no** | that is what was asked |
 | Hooks and the monitors of plugins | **no** | they are your own programs, or were approved, and often need what the agent may not have |
 | MCP servers over stdio, language servers | **no** | the same; what the agent asks them to do is not confined either. Permission rules such as `mcp__server__*` hold |
-| The status line, `fileSuggestion`, `apiKeyHelper` and other commands in settings | **no** | the same |
+| The status line, `fileSuggestion`, `apiKeyHelper`, `customHeadersHelper` and other commands in settings | **no** | the same |
 | `!` and what you type in your own shell | **no** | it is you |
 | Commands with `"executor": "docker"` | by the container | the `sandbox` settings do not count |
 
@@ -2962,6 +2987,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 
 | Claude Code key | In OnlyBash |
 | --- | --- |
+| `customHeadersHelper` | the same, for the active provider only ([Headers from a command](#headers-from-a-command)) |
 | `model`, `fallbackModel`, `env`, `apiKeyHelper`, `awsAuthRefresh`, `awsCredentialExport`, `gcpAuthRefresh`, `availableModels` | the same |
 | `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above); `disableAutoMode` also at the top |
 | `autoMode` (`environment`, `allow`, `soft_deny`, `hard_deny`, `classifyAllShell`) | the same: [Auto mode](#auto-mode) |

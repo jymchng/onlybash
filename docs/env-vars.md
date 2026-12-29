@@ -107,6 +107,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_ENABLE_GATEWAY_MODEL_DISCOVERY` | `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY` | turn on discoverModels for the active provider: /model lists <baseUrl>/models |
 | `ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS` | `CLAUDE_CODE_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS` | timeout of a <baseUrl>/models request in ms (default 4000) |
 | `ONLYBASH_API_KEY_HELPER_TTL_MS` | `CLAUDE_CODE_API_KEY_HELPER_TTL_MS` | how long an apiKeyHelper result is reused, in ms (default 300000) |
+| `ONLYBASH_CUSTOM_HEADERS_HELPER_TTL_MS` | `CLAUDE_CODE_CUSTOM_HEADERS_HELPER_TTL_MS` | how long the headers of customHeadersHelper are used, in ms (default 300000) |
 | `HTTP_PROXY` | same name | proxy for requests to http:// addresses, and to https:// ones when HTTPS_PROXY is not set (docs/network.md) |
 | `HTTPS_PROXY` | same name | proxy for requests to https:// addresses: http://HOST:PORT or http://USER:PASSWORD@HOST:PORT; lower case works too |
 | `NO_PROXY` | same name | hosts that are reached without the proxy, separated by commas or spaces; * for all |
@@ -349,7 +350,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE` | ✅ `ONLYBASH_CLIENT_KEY_PASSPHRASE`: passphrase of an encrypted client key; Claude Code's own name is read too |
 | `CLAUDE_CODE_CONFIG_LOCK_WAIT_MS` | — Claude Code internals |
 | `CLAUDE_CODE_CONNECT_TIMEOUT_MS` | — a no-op in Claude Code |
-| `CLAUDE_CODE_CUSTOM_HEADERS_HELPER_TTL_MS` | — headers are static (providers.NAME.headers) |
+| `CLAUDE_CODE_CUSTOM_HEADERS_HELPER_TTL_MS` | ✅ `ONLYBASH_CUSTOM_HEADERS_HELPER_TTL_MS`: how long the headers of customHeadersHelper are used, in ms (default 300000) |
 | `CLAUDE_CODE_DEBUG_LOGS_DIR` | — see ONLYBASH_LOG_LEVEL and `onlybash logs` |
 | `CLAUDE_CODE_DEBUG_LOG_LEVEL` | — see ONLYBASH_LOG_LEVEL and `onlybash logs` |
 | `CLAUDE_CODE_DIM_BEHIND_DIALOGS` | — terminal behaviour of Claude Code's own UI |
@@ -702,4 +703,4 @@ OnlyBash does with it.
 | `OTEL_LOGRECORD_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 | `OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 
-152 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+153 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
