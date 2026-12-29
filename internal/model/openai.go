@@ -112,6 +112,7 @@ type openAIToolCall struct {
 		Name      string `json:"name"`
 		Arguments string `json:"arguments"`
 	} `json:"function"`
+	Extra json.RawMessage `json:"extra_content,omitempty"`
 }
 
 type openAITool struct {
@@ -436,6 +437,7 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 			call.Type = "function"
 			call.Function.Name = tc.Name
 			call.Function.Arguments = objectArguments(tc.Arguments)
+			call.Extra = o.extraContent(tc, len(msg.ToolCalls) == 0)
 			msg.ToolCalls = append(msg.ToolCalls, call)
 		}
 		if text, ok := contentReasoning(m, o.cfg.Name); ok && replay && m.Role == RoleAssistant {
@@ -472,6 +474,7 @@ func fromOpenAIResponse(in *openAIResponse) *Response {
 	msg := Message{Role: RoleAssistant, Content: choice.Message.Content}
 	for _, tc := range choice.Message.ToolCalls {
 		msg.ToolCalls = append(msg.ToolCalls, ToolCall{
+			Extra:     keptExtra(tc.Extra),
 			ID:        tc.ID,
 			Name:      tc.Function.Name,
 			Arguments: tc.Function.Arguments,
