@@ -473,6 +473,10 @@ const (
 	GoalPaused   = "paused"
 )
 
+// CodeProviderAway is the error code of a goal check that the provider failed
+// in a way that ends by itself.
+const CodeProviderAway = "provider_away"
+
 // SessionGoal is a /goal set on a session. The client named by Driver runs
 // its check-and-continue loop; any client may read or clear it, and the
 // driver stops once it is cleared or replaced.

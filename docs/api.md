@@ -477,7 +477,8 @@ whether the condition is met: `200 {"met":false,"reason":"No test run is
 shown.","tokens":812,"cost_usd":0.0031}` (`cost_usd` is absent when the
 model has no known price). The transcript is only read. The TUI calls it after
 each turn while a `/goal` is set and starts the next turn with the reason
-until it is met.
+until it is met. `502 provider_away` says that the model's provider failed in a way
+that ends by itself: the check is worth sending again later.
 
 The goal itself is stored on the session, so every terminal showing the
 session (`onlybash attach`, the agents hub, `--resume`) sees it and can clear
