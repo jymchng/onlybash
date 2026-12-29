@@ -5,10 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -108,4 +108,4 @@ func watchOutput(ctx context.Context, o *Options) {
 }
 
 // errReaderLeft counts as a write that failed for the same reason.
-var errReaderLeft = fmt.Errorf("write: %w", brokenPipe)
+var errReaderLeft = errs.Errorf("write: %w", brokenPipe)
