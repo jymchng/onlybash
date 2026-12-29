@@ -95,6 +95,29 @@ func openedSince(s *core.Session, last *core.Task) bool {
 	return s.Opened != nil && (last == nil || s.Opened.At.After(last.CreatedAt))
 }
 
+// asOpened is last, the newest turn of session, for what runs outside a turn: it
+// obeys the flags with which a terminal has the conversation open as well.
+func (e *Executor) asOpened(ctx context.Context, session *core.Session, last *core.Task) (*core.Task, error) {
+	if last == nil || session.Opened == nil {
+		return last, nil
+	}
+	now, err := e.openedFlags(ctx, session, "")
+	if err != nil || now == nil {
+		return last, err
+	}
+	t := *last
+	if t.Metadata = maps.Clone(last.Metadata); t.Metadata == nil {
+		t.Metadata = map[string]string{}
+	}
+	if err := stricter(t.Metadata, now); err != nil {
+		return nil, err
+	}
+	if restricted(&t) {
+		restrictMeta(t.Metadata)
+	}
+	return &t, nil
+}
+
 // openedKeys are the flags that take something away.
 var openedKeys = []string{flagKey, "disallowed_tools", "tools", "setting_sources", "strict_mcp_config", "bare", "disable_skills",
 	safeModeKey, RequireHooksKey, promptsKey, runtime.RestrictedKey}

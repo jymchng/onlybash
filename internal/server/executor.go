@@ -1568,7 +1568,10 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		}
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
-	last := newestTopLevelTask(ctx, s.Store, session.ID)
+	last, err := e.asOpened(ctx, session, newestTopLevelTask(ctx, s.Store, session.ID))
+	if err != nil {
+		return nil, err
+	}
 	flag := taskFlag(last)
 	run, req, err := e.sessionHooks(ctx, session, last)
 	if err != nil {
