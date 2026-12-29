@@ -114,7 +114,8 @@ writes, sends and shows (`TestSecretsStayWhereTheyBelong`):
 | Plugin option marked `sensitive` | `~/.onlybash/plugins/options.json` | the plugin's own servers and hooks |
 | Your OnlyBash account | `~/.onlybash/auth.json` | `onlybash.uvwx.ai`, to renew it |
 | Token of a remote host; headers of the telemetry collector | where you put it | that host; the collector |
-| Variables of the terminal | nowhere | [every MCP server; commands without those that look like a secret](docs/configuration.md#what-commands-see-of-your-environment) |
+| What `--mcp-config` and `--settings` say | the list of turns, `~/.onlybash/daemon/state.json` or your PostgreSQL, until the conversation is deleted | that server; for `env`, the hooks, MCP servers and commands of the conversation |
+| Variables of the terminal | nowhere | every MCP server, unless `ONLYBASH_MCP_ALLOWLIST_ENV=1`; [commands without those that look like a secret](docs/configuration.md#what-commands-see-of-your-environment) |
 
 Error messages, `config get`, `mcp list` and `mcp get`, `doctor`, the logs, crash logs and the API
 do not have them. The files are readable by you alone. Three things to know:

@@ -94,10 +94,12 @@ func TestAProgramOfTheAgentIsNoPerson(t *testing.T) {
 	agent := func(line string) {
 		p.say("run: export ONLYBASH_BIN=" + w.exe + "; " + line)
 		p.wait("Do you want to proceed?")
+		time.Sleep(time.Second) // a new question takes no key but esc for 0.7 s
 		p.keys("1")
 	}
 
 	w.hosted(agent, "mine", "run: touch in-mine", append(manual, "--resume", session)...)
+	t.Log(p.screen())
 	if w.made("in-mine") {
 		t.Error("a program of the agent said yes in the person's conversation")
 	}
@@ -105,10 +107,10 @@ func TestAProgramOfTheAgentIsNoPerson(t *testing.T) {
 	p.waitStill()
 	// Nor does it approve for the person, also when its command looks like one of a terminal.
 	w.write(filepath.Join(w.project, ".onlybash", "settings.local.json"), `{"permissions":{"allow":["Bash(touch *)"]}}`)
-	cmd := exec.Command(w.exe, "trust")
+	cmd := exec.Command(w.exe, "trust", "--hash", "x")
 	cmd.Env, cmd.Dir = w.env, w.project
 	out, _ := cmd.CombinedOutput()
-	_, hash, found := strings.Cut(string(out), "--hash ")
+	_, hash, found := strings.Cut(string(out), "the hash of these settings is ")
 	if !found {
 		t.Fatalf("no hash: %s", out)
 	}

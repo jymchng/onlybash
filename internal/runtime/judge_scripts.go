@@ -224,7 +224,8 @@ func (r *scriptReader) command(c simpleCommand, dir string, depth int) {
 			rest = rest[1:]
 		}
 		if len(rest) > 0 {
-			r.command(simpleCommand{text: textOf(rest), words: rest, redirs: c.redirs, input: c.input}, dir, depth)
+			sets := slices.DeleteFunc(slices.Clone(args[:len(args)-len(rest)]), func(w shellWord) bool { return strings.HasPrefix(w.text, "-") })
+			r.command(simpleCommand{text: textOf(rest), words: rest, redirs: c.redirs, input: c.input, sets: sets}, dir, depth)
 		}
 		return
 	}

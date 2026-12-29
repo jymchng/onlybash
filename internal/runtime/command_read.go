@@ -390,22 +390,10 @@ func unwrap(c *simpleCommand) {
 		if len(rest) == 0 {
 			return
 		}
-		c.sets = append(c.sets, assigned(c.words[1:], rest)...)
 		c.words, c.prefixed = rest, true
 		c.fed = c.fed || w.text == "xargs" // more words come from its input
 		c.loaded = c.loaded || c.fed
 	}
-}
-
-// assigned are the variables that a wrapper's arguments set for rest, the
-// program at their end: env NAME=value program.
-func assigned(args, rest []shellWord) (sets []shellWord) {
-	for _, w := range args[:max(0, len(args)-len(rest))] {
-		if name, _, ok := strings.Cut(w.text, "="); ok && isVarName(name) {
-			sets = append(sets, w)
-		}
-	}
-	return sets
 }
 
 func isVarName(s string) bool {

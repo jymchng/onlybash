@@ -247,7 +247,7 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 	read := secret("a file that a command printed", append(conversation, "file:project/config.ini", "file:home/.onlybash/snapshots/**", "hook:body", "hook stdin:**")...)
 	pasted := secret("a secret in a prompt", append(conversation, "api told:/v1/spending", "out:purge", "title:terminal", "file:home/.onlybash/history.jsonl", "hook:body", "hook stdin:**")...)
 	flagged := secret("a server's header in --mcp-config", "file:home/.onlybash/daemon/state.json*", "mcp:header")
-	flagEnv := secret("a variable in --settings", "file:home/.onlybash/daemon/state.json*", "mcp env:**")
+	flagEnv := secret("a variable in --settings", "file:home/.onlybash/daemon/state.json*", "mcp env:**", "hook env:**")
 	child := secret("a secret in a subagent's prompt", append(conversation, "hook:body", "hook stdin:**")...)
 
 	model := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
