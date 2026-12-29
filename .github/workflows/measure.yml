@@ -1,0 +1,72 @@
+name: measure
+on: {push: {branches: [card-530-stop]}}
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - run: |
+          go build -o /tmp/onlybash ./cmd/onlybash && base64 -d > /tmp/stop.py <<'X'
+          IyBvbmx5YmFzaCBzZXJ2ZXIsIFNJR1RFUk0gd2hpbGUgUG9zdGdyZVNRTCBpcyBhd2F5OiBob3cgbG9uZyB1bnRpbCBpdCBlbmRz
+          LgppbXBvcnQgaHR0cC5zZXJ2ZXIsIGpzb24sIG9zLCBzaWduYWwsIHN1YnByb2Nlc3MsIHN5cywgdGhyZWFkaW5nLCB0aW1lLCB1
+          cmxsaWIucmVxdWVzdApwcm9nID0gc3lzLmFyZ3ZbMV07IHJlbGVhc2UgPSB0aHJlYWRpbmcuRXZlbnQoKTsgYXNrZWQgPSB0aHJl
+          YWRpbmcuRXZlbnQoKQpjbGFzcyBNKGh0dHAuc2VydmVyLkJhc2VIVFRQUmVxdWVzdEhhbmRsZXIpOgogICAgZGVmIGxvZ19tZXNz
+          YWdlKHNlbGYsICphKTogcGFzcwogICAgZGVmIGRvX0dFVChzZWxmKTogc2VsZi5zZW5kX3Jlc3BvbnNlKDIwMCk7IHNlbGYuZW5k
+          X2hlYWRlcnMoKTsgc2VsZi53ZmlsZS53cml0ZShiJ3siZGF0YSI6W3siaWQiOiJzdGFuZGluLTEifV19JykKICAgIGRlZiBkb19Q
+          T1NUKHNlbGYpOgogICAgICAgIGJvZHkgPSBzZWxmLnJmaWxlLnJlYWQoaW50KHNlbGYuaGVhZGVycy5nZXQoIkNvbnRlbnQtTGVu
+          Z3RoIiwgMCkpKQogICAgICAgIHNlbGYuc2VuZF9yZXNwb25zZSgyMDApOyBzZWxmLnNlbmRfaGVhZGVyKCJDb250ZW50LVR5cGUi
+          LCAidGV4dC9ldmVudC1zdHJlYW0iKTsgc2VsZi5lbmRfaGVhZGVycygpCiAgICAgICAgaWYgYiJsb25nIiBpbiBib2R5OiBhc2tl
+          ZC5zZXQoKTsgcmVsZWFzZS53YWl0KDEyMCkKICAgICAgICBmb3IgZCwgZiBpbiAoKHsiY29udGVudCI6ICJ0aGUgYW5zd2VyIn0s
+          IE5vbmUpLCAoe30sICJzdG9wIikpOgogICAgICAgICAgICB0cnk6IHNlbGYud2ZpbGUud3JpdGUoKCJkYXRhOiAiICsganNvbi5k
+          dW1wcyh7ImlkIjogIngiLCAib2JqZWN0IjogImNoYXQuY29tcGxldGlvbi5jaHVuayIsICJtb2RlbCI6ICJzdGFuZGluLTEiLCAi
+          Y2hvaWNlcyI6IFt7ImluZGV4IjogMCwgImRlbHRhIjogZCwgImZpbmlzaF9yZWFzb24iOiBmfV19KSArICJcblxuIikuZW5jb2Rl
+          KCkpCiAgICAgICAgICAgIGV4Y2VwdCBPU0Vycm9yOiByZXR1cm4KICAgICAgICB0cnk6IHNlbGYud2ZpbGUud3JpdGUoYiJkYXRh
+          OiBbRE9ORV1cblxuIikKICAgICAgICBleGNlcHQgT1NFcnJvcjogcGFzcwpzcnYgPSBodHRwLnNlcnZlci5UaHJlYWRpbmdIVFRQ
+          U2VydmVyKCgiMTI3LjAuMC4xIiwgMCksIE0pOyB0aHJlYWRpbmcuVGhyZWFkKHRhcmdldD1zcnYuc2VydmVfZm9yZXZlciwgZGFl
+          bW9uPVRydWUpLnN0YXJ0KCkKZGVmIHNoKCphKTogcmV0dXJuIHN1YnByb2Nlc3MucnVuKGEsIGNhcHR1cmVfb3V0cHV0PVRydWUs
+          IHRleHQ9VHJ1ZSkuc3Rkb3V0LnN0cmlwKCkKZGVmIGNhbGwocG9ydCwgbWV0aG9kLCBwYXRoLCBib2R5PU5vbmUsIHdhaXQ9MTAp
+          OgogICAgciA9IHVybGxpYi5yZXF1ZXN0LlJlcXVlc3QoZiJodHRwOi8vMTI3LjAuMC4xOntwb3J0fXtwYXRofSIsIG1ldGhvZD1t
+          ZXRob2QsIGRhdGE9anNvbi5kdW1wcyhib2R5KS5lbmNvZGUoKSBpZiBib2R5IGVsc2UgTm9uZSwgaGVhZGVycz17IkNvbnRlbnQt
+          VHlwZSI6ICJhcHBsaWNhdGlvbi9qc29uIn0pCiAgICByZXR1cm4ganNvbi5sb2FkKHVybGxpYi5yZXF1ZXN0LnVybG9wZW4ociwg
+          dGltZW91dD13YWl0KSkKcG9ydCwgYmFkID0gMTgwODAsIDAKZm9yIGF3YXkgaW4gKCJzdG9wIiwgInBhdXNlIik6CiAgICBmb3Ig
+          Y2FzZSBpbiAoIm5vdGhpbmcgcnVucyIsICJhIHR1cm4gd2FpdHMgZm9yIHRoZSBtb2RlbCIsICJhIHR1cm4gdGhhdCBoYXMgZW5k
+          ZWQgd2FpdHMgdG8gYmUgc3RvcmVkIiwgInR3aWNlIFNJR1RFUk0iKToKICAgICAgICBwb3J0ICs9IDE7IHJlbGVhc2UuY2xlYXIo
+          KTsgYXNrZWQuY2xlYXIoKTsgc2goImRvY2tlciIsICJybSIsICItZiIsICJwZyIpCiAgICAgICAgc2goImRvY2tlciIsICJydW4i
+          LCAiLWQiLCAiLS1uYW1lIiwgInBnIiwgIi1wIiwgIjU0MzI6NTQzMiIsICItZSIsICJQT1NUR1JFU19QQVNTV09SRD14IiwgInBv
+          c3RncmVzOjE2LWFscGluZSIpCiAgICAgICAgd2hpbGUgc3VicHJvY2Vzcy5ydW4oWyJkb2NrZXIiLCAiZXhlYyIsICJwZyIsICJw
+          c3FsIiwgIi1oIiwgIjEyNy4wLjAuMSIsICItVSIsICJwb3N0Z3JlcyIsICItYyIsICJzZWxlY3QgMSJdLCBjYXB0dXJlX291dHB1
+          dD1UcnVlLCBlbnY9eyoqb3MuZW52aXJvbiwgIlBHUEFTU1dPUkQiOiAieCJ9KS5yZXR1cm5jb2RlOiB0aW1lLnNsZWVwKC41KQog
+          ICAgICAgIGhvbWUgPSBmIi90bXAvaHtwb3J0fSI7IG9zLm1ha2VkaXJzKGhvbWUgKyAiLy5vbmx5YmFzaCIsIGV4aXN0X29rPVRy
+          dWUpCiAgICAgICAgb3Blbihob21lICsgIi8ub25seWJhc2gvc2V0dGluZ3MuanNvbiIsICJ3Iikud3JpdGUoanNvbi5kdW1wcyh7
+          InByb3ZpZGVyIjogInN0YW5kaW4iLCAicHJvdmlkZXJzIjogeyJzdGFuZGluIjogeyJhcGkiOiAib3BlbmFpIiwgImF1dGgiOiAi
+          bm9uZSIsICJiYXNlVXJsIjogZiJodHRwOi8vMTI3LjAuMC4xOntzcnYuc2VydmVyX3BvcnR9L3YxIiwgIm1vZGVsIjogInN0YW5k
+          aW4tMSJ9fX0pKQogICAgICAgIGxvZyA9IG9wZW4oaG9tZSArICIvbG9nIiwgInciKQogICAgICAgIHAgPSBzdWJwcm9jZXNzLlBv
+          cGVuKFtwcm9nLCAic2VydmVyIl0sIHN0ZGVycj1sb2csIHN0ZG91dD1sb2csIGN3ZD1ob21lLCBlbnY9eyJQQVRIIjogb3MuZW52
+          aXJvblsiUEFUSCJdLCAiSE9NRSI6IGhvbWUsICJPTkxZQkFTSF9IT01FIjogaG9tZSArICIvLm9ubHliYXNoIiwgIk9OTFlCQVNI
+          X0RBVEFfRElSIjogaG9tZSArICIvZGF0YSIsICJPTkxZQkFTSF9BUElfQUREUiI6IGYiMTI3LjAuMC4xOntwb3J0fSIsICJPTkxZ
+          QkFTSF9EQl9VUkwiOiAicG9zdGdyZXM6Ly9wb3N0Z3Jlczp4QDEyNy4wLjAuMTo1NDMyL3Bvc3RncmVzP3NzbG1vZGU9ZGlzYWJs
+          ZSJ9KQogICAgICAgIGZvciBfIGluIHJhbmdlKDEwMCk6CiAgICAgICAgICAgIHRyeTogYWdlbnQgPSBjYWxsKHBvcnQsICJQT1NU
+          IiwgIi92MS9hZ2VudHMiLCB7Im5hbWUiOiAiYSIsICJtb2RlbCI6ICJzdGFuZGluLTEifSk7IGJyZWFrCiAgICAgICAgICAgIGV4
+          Y2VwdCBFeGNlcHRpb24gYXMgZTogZXJyID0gZTsgdGltZS5zbGVlcCguMikKICAgICAgICBlbHNlOiBwcmludCgibm8gc2VydmVy
+          IiwgZXJyLCBvcGVuKGhvbWUgKyAiL2xvZyIpLnJlYWQoKVstMTUwMDpdKTsgc3lzLmV4aXQoMSkKICAgICAgICBpZiBjYXNlICE9
+          ICJub3RoaW5nIHJ1bnMiOgogICAgICAgICAgICBjYWxsKHBvcnQsICJQT1NUIiwgZiIvdjEvYWdlbnRzL3thZ2VudFsnaWQnXX0v
+          dGFza3MiLCB7ImlucHV0IjogImEgbG9uZyBvbmUifSk7IGFzc2VydCBhc2tlZC53YWl0KDIwKQogICAgICAgIHRpbWUuc2xlZXAo
+          MSk7IHNoKCJkb2NrZXIiLCBhd2F5LCAicGciKTsgdGltZS5zbGVlcCgxKQogICAgICAgIGlmICJlbmRlZCIgaW4gY2FzZSBvciAi
+          dHdpY2UiIGluIGNhc2U6IHJlbGVhc2Uuc2V0KCk7IHRpbWUuc2xlZXAoMykKICAgICAgICBiZWdhbiA9IHRpbWUudGltZSgpOyBw
+          LnNlbmRfc2lnbmFsKHNpZ25hbC5TSUdURVJNKQogICAgICAgIGlmICJ0d2ljZSIgaW4gY2FzZTogdGltZS5zbGVlcCgxKTsgcC5z
+          ZW5kX3NpZ25hbChzaWduYWwuU0lHVEVSTSkKICAgICAgICB0cnk6IHAud2FpdCg2MCk7IHRvb2sgPSBmImVuZGVkIGFmdGVyIHt0
+          aW1lLnRpbWUoKS1iZWdhbjouMWZ9IHMsIGNvZGUge3AucmV0dXJuY29kZX0iCiAgICAgICAgZXhjZXB0IHN1YnByb2Nlc3MuVGlt
+          ZW91dEV4cGlyZWQ6CiAgICAgICAgICAgIHAuc2VuZF9zaWduYWwoc2lnbmFsLlNJR1FVSVQpOyBwLndhaXQoKTsgdG9vayA9ICJT
+          VElMTCBSVU5TIGFmdGVyIDYwIHMiOyBiYWQgKz0gMQogICAgICAgIGVsc2U6IGJhZCArPSB0aW1lLnRpbWUoKSAtIGJlZ2FuID4g
+          MjAKICAgICAgICBwcmludChmInwge2F3YXl9IHwge2Nhc2V9IHwge3Rvb2t9IHwiLCBmbHVzaD1UcnVlKQogICAgICAgIHRleHQg
+          PSBvcGVuKGhvbWUgKyAiL2xvZyIpLnJlYWQoKQogICAgICAgIGlmICJTVElMTCIgaW4gdG9vazoKICAgICAgICAgICAgZm9yIGcg
+          aW4gdGV4dC5zcGxpdCgiXG5cbiIpOgogICAgICAgICAgICAgICAgaWYgZy5zdGFydHN3aXRoKCJnb3JvdXRpbmUiKSBhbmQgKCJz
+          ZXJ2ZXIuKCpTZXJ2ZXIpIiBpbiBnIG9yICJwYXRpZW50bHkiIGluIGcpOiBwcmludCgiXG4iLmpvaW4obFs6MTUwXSBmb3IgbCBp
+          biBnLnNwbGl0KCJcbiIpWzoyNF0gaWYgbm90IGwuc3RhcnRzd2l0aCgiXHQiKSkpCiAgICAgICAgZWxpZiAiZW5kZWQiIGluIGNh
+          c2U6IHByaW50KCJcbiIuam9pbihsWzoyNjBdIGZvciBsIGluIHRleHQuc3BsaXQoIlxuIilbLTc6XSkpCiAgICAgICAgaWYgYXdh
+          eSA9PSAicGF1c2UiOiBzaCgiZG9ja2VyIiwgInVucGF1c2UiLCAicGciKQpzeXMuZXhpdChiYWQgPiAwKQo=
+          X
+          echo BEGINS; python3 /tmp/stop.py /tmp/onlybash; c=$?; echo ENDS $c; exit $c
