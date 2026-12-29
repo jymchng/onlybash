@@ -481,7 +481,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Fork != nil {
 		prompt = forkNote + prompt
 	}
-	prompt += unknownCommandNote(&cfg)
+	prompt = withPlanNote(&cfg, prompt+unknownCommandNote(&cfg))
 	if taskFlag(&cfg, WorkflowKeywordKey) && e.startsWorkflows(&cfg) {
 		prompt += keywordNote
 	}
