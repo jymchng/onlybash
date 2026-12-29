@@ -357,30 +357,37 @@ func unmetNeeds(p *plugins.Plugin, on []*plugins.Plugin) (out []string) {
 	return out
 }
 
-// DirPlugins loads folders given with --plugin-dir for one conversation.
+// DirPlugins loads folders given with --plugin-dir for one conversation. One
+// that --plugin-url fetched is used only as it was approved.
 func DirPlugins(ctx context.Context, dirs []string, projectDir string) (list []*plugins.Plugin, problems []error) {
 	for i, d := range dirs {
 		inline := fmt.Sprintf("inline[%d]", i) // it has no name yet
-		t, err := plugins.ScanDir(ctx, d)
+		given := "--plugin-dir " + d
+		t, from, fetched, err := PluginStore().URLTree(ctx, d)
+		if fetched {
+			given = strings.TrimSpace("--plugin-url " + from)
+		} else {
+			t, err = plugins.ScanDir(ctx, d)
+		}
 		if err != nil {
-			problems = append(problems, PluginProblem{Plugin: inline, Path: d, error: errs.Errorf("--plugin-dir %s: %w", d, err)})
+			problems = append(problems, PluginProblem{Plugin: inline, Path: d, error: errs.Errorf("%s: %w", given, err)})
 			continue
 		}
 		id := plugins.ID(filepath.Base(d), plugins.InlineMarketplace)
 		p, err := plugins.LoadDir(t, plugins.DataDir(PluginStore().Root, id), projectDir, pluginValues)
 		if err != nil {
-			problems = append(problems, PluginProblem{Plugin: inline, Path: d, error: errs.Errorf("--plugin-dir %s: %w", d, err)})
+			problems = append(problems, PluginProblem{Plugin: inline, Path: d, error: errs.Errorf("%s: %w", given, err)})
 			continue
 		}
 		for _, s := range p.Problems {
-			problems = append(problems, PluginProblem{Plugin: id, Path: d, error: errs.Errorf("--plugin-dir %s: %s", d, s)})
+			problems = append(problems, PluginProblem{Plugin: id, Path: d, error: errs.Errorf("%s: %s", given, s)})
 		}
 		if err := p.EnsureData(); err != nil {
 			problems = append(problems, PluginProblem{Plugin: id, Path: d, error: err})
 		}
 		if len(p.Monitors)+len(p.Programs) > 0 { // nothing pins what would run
 			p.Monitors, p.Programs = nil, nil
-			problems = append(problems, PluginProblem{Plugin: id, Path: d, error: errs.Errorf("--plugin-dir %s: its monitors and the programs in bin/ are not used; install the plugin to approve them", d)})
+			problems = append(problems, PluginProblem{Plugin: id, Path: d, error: errs.Errorf("%s: its monitors and the programs in bin/ are not used; install the plugin to approve them", given)})
 		}
 		list = append(list, p)
 	}
