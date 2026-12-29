@@ -113,12 +113,15 @@ func subagentModel(parent string) string {
 
 // Place implements runtime.Placer, as Claude Code's limit does it: a place for
 // each subagent of the conversation, nested ones too, but none for the agents
-// of workflows and for teammates.
+// of workflows and for teammates. With ultracode there is no limit.
 func (d *delegator) Place(ctx context.Context) (leave func(), err error) {
 	if d.parent.Metadata[scriptKey] != "" {
 		return func() {}, nil
 	}
 	limit := maxSubagents()
+	if d.parent.Metadata[runtime.UltracodeKey] == "true" {
+		limit = 0 // the person asked for large runs
+	}
 	if leave = d.exec.place(d.main(ctx), limit); leave == nil {
 		return nil, errs.Errorf("Concurrent subagent limit reached: %d are at work in this conversation, so this one was not started. Start it again when one of them has finished; you are told of each. The user can change the limit with %s", limit, envvar.MaxSubagents)
 	}
