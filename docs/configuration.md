@@ -1864,8 +1864,9 @@ model is not told of it. `/status` shows the budget of conversations. Beyond the
 fails with `budget exceeded` and says how to go on: `continue` is a new turn with the
 turn's budget again, and a conversation at its limit goes on when you raise the setting.
 The check follows each reply, so the last one can go beyond the limit. Subagents of
-the turn, in the background too, stop at their next reply, and no new one asks the
-model; a command that one runs is not stopped for it, as it costs nothing. A model
+the turn, in the background too, stop at once, also in the middle of a command or a
+reply, and no new one asks the model. The agents of a workflow stop at their next
+reply. A model
 without a price costs nothing here, and you are told.
 Turns from before this version do not count.
 

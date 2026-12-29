@@ -281,6 +281,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		defer deadlineCancel()
 	}
+	runCtx, broke := context.WithCancelCause(runCtx)
+	defer broke(nil)
+	defer cfg.Within.join(broke)()
 	e.setRunCancel(cancel)
 	defer func() {
 		e.setRunCancel(nil)
@@ -1392,8 +1395,12 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 		e.emit(st.cfg, "task.cancelled", endPayload(st, "reason", "cancelled"))
 		return errs.Errorf("%w: stopped after turn %d", ErrCancelled, st.turn)
 	}
-	// Context ended without an operator cancel: the wall clock ran out.
-	err := errs.Errorf("%w: run deadline reached after turn %d", ErrBudgetExceeded, st.turn)
+	// Context ended without an operator cancel: the wall clock ran out, or the
+	// budget that the agent works within.
+	err := context.Cause(ctx)
+	if !errors.Is(err, ErrBudgetExceeded) {
+		err = errs.Errorf("%w: run deadline reached after turn %d", ErrBudgetExceeded, st.turn)
+	}
 	e.failRun(st, err, "budget_exceeded")
 	return err
 }
