@@ -341,7 +341,7 @@ jq -e 'select(.type=="result") | .permission_denials == []' run.jsonl
 
 #### Answers before the last one
 
-A run with `-p` waits for the subagents and workflows that it started in the
+As in Claude Code, a run with `-p` waits for the subagents, workflows and commands that it started in the
 background, and for a command that went there at its timeout, and goes on when one ends. `result` is then only the last answer, often a
 short one; `earlier_results` lists those before it, oldest first, and is absent when
 there is none.
@@ -357,8 +357,11 @@ terminal, and with `json` and `stream-json` only when stdout is none.
 Ten minutes after the latest answer the run stops subagents and workflows that still work, and ends with the answer it has:
 the exit code stays that of the answer, stderr has a line that begins with `Background tasks still running` and names them, and
 the JSON result has the names in `stopped_background_tasks`. The time begins again with every answer. `ONLYBASH_PRINT_BG_WAIT_CEILING_MS`
-sets it in milliseconds, `0` for no limit. A command that went on in the background at its time limit is waited for longer, until
-it ends; one that the agent started in the background is not waited for. A subagent's own waits and a run in the terminal have no such limit.
+sets it in milliseconds, `0` for no limit. A command is waited for longer, until
+it ends or reaches the time limit of background commands: 30 minutes, 10 with one prompt as text, or what the agent asked for, two hours at most.
+So `-p "Start the dev server"` stays open that long and then stops the server; for one that should outlive the run, ask for a command
+that detaches itself (`setsid nohup … &`). A command with `notify_on` is a watch and is not waited for. Once `--max-budget-usd` or
+another limit of the run is reached, the commands are stopped. A subagent's own waits and a run in the terminal have no such limit.
 
 ## Slash commands
 

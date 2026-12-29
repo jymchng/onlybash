@@ -578,7 +578,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `stream-json` input | same | text and pictures; a message that cannot be sent has a `result` that says why; after a line that is no JSON the run ends ([What a script sends](reference.md#what-a-script-sends-to--p), `cmd/onlybash/driven_test.go` and run) |
 | a run that cannot start | same | JSON output is one `result` with `is_error`; a wrong flag is on stderr alone (`cmd/onlybash/driven_test.go`) |
 | the subtype of an API error | differs | `error_during_execution`; Claude Code has `success` with `is_error`. `is_error` is right in both, and scripts for OnlyBash read the subtype |
-| background work at the end | partly | shells that still run are named in `background_shells`; `earlier_results`, the line on stderr and the end after 10 minutes are the same (`internal/runtime/loop_test.go`, `internal/runtime/print_wait_test.go`, `internal/tui/print_waiting_test.go`) |
+| background work at the end | partly | background commands are waited for until they end or reach their time limit, and stopped at the budget (`internal/runtime/print_commands_test.go`); `earlier_results`, the line on stderr and the end after 10 minutes are the same (`internal/runtime/loop_test.go`, `internal/runtime/print_wait_test.go`, `internal/tui/print_waiting_test.go`). Not waited for: a watch with `notify_on`, and a self-paced `/loop`, which `-p` does not have; what still runs is named in `background_shells` |
 
 ## Gaps in order of use
 
