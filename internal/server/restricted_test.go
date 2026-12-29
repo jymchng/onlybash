@@ -82,7 +82,7 @@ func TestRestrictedSession(t *testing.T) {
 		t.Errorf("%v", child)
 	}
 	// The administrator's hooks and those of --settings are not the person's.
-	h.settings(config.ManagedSettingsPath(), "touch "+h.mark, "")
+	h.settings(config.ManagedSettingsPath(), "touch "+h.mark, `,"enableHooks":true`)
 	h.turn(first.SessionID, "three", nil)
 	if !wasMade(h.mark) {
 		t.Error("the administrator's hook did not run")
