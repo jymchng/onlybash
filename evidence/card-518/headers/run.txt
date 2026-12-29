@@ -1,0 +1,9 @@
+#### customHeadersHelper
+Hello from the stand-in. You said: one
+Hello from the stand-in. You said: two
+runs: 1
+"gate": "abc"
+
+#### one that fails
+Hello from the stand-in. You said: three
+customHeadersHelper failed","error":"fork/exec /tmp/e2e/h.sh: exec format error","kept":false}

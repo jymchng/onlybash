@@ -135,8 +135,8 @@ func (h *headersHelper) output() (map[string]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), h.limit)
 	defer cancel()
 	cmd := shell.Native(ctx, h.command)
-	if fi, err := os.Stat(h.command); err == nil && filepath.IsAbs(h.command) && !fi.IsDir() {
-		cmd = exec.CommandContext(ctx, h.command) // a path, blanks and all
+	if fi, err := os.Stat(h.command); err == nil && filepath.IsAbs(h.command) && !fi.IsDir() && strings.ContainsAny(h.command, " \t") {
+		cmd = exec.CommandContext(ctx, h.command) // a path with blanks in it
 	}
 	cmd.WaitDelay = time.Second
 	out, err := cmd.Output()
