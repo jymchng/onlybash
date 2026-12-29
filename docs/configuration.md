@@ -2516,7 +2516,11 @@ executor writes and reaches (PRD-060). It is off by default.
   does not start. `false`, and with `enabled` also when it is not set, as in Claude
   Code: commands run without one, and the start says so. Not so with
   [`strictAllowlist`](#only-listed-hosts), which would then close nothing. With `mode` and without the
-  key, commands are refused.
+  key, commands are refused. "No sandbox" means that the system does not allow it or does not
+  have what it needs, and that none has worked since the daemon started; then the conversation says that
+  its commands run without one, with `-p` on stderr. When the sandbox fails in any other way, for example
+  because the computer is too busy, OnlyBash tries again for a moment and then
+  refuses the command or the turn, also with `false`.
 * **`/sandbox`** turns it on for one project, from the next turn on: with
   auto-allow, or with the usual questions. The choice is kept in
   `~/.onlybash/folder-trust.json`, not in the project, where a command could change
