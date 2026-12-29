@@ -3,7 +3,6 @@ package update
 import (
 	"archive/zip"
 	"bytes"
-	"io"
 	"path/filepath"
 )
 
