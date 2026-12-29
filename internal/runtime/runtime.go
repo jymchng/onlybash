@@ -176,8 +176,8 @@ type Config struct {
 	// OnlyReads is set for an agent made to only read, whatever the mode of
 	// its conversation.
 	OnlyReads bool
-	// ConversationPlans says of a subagent whether the conversation above was
-	// started in plan mode. Asked only when Modes knows no mode of it.
+	// ConversationPlans says of a subagent whether the conversation it works
+	// for is in plan mode, with a person who can be asked.
 	ConversationPlans func() bool
 	// FileChanges looks at the project's files before a command and returns
 	// what to call after it, or nil. Optional. BashEditDiff is the setting

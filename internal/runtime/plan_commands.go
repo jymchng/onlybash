@@ -79,17 +79,13 @@ func planConversation(cfg *Config) string {
 // there to be asked, and it is their conversation that is in plan mode, not
 // only this agent or this phase of a workflow.
 func planCommands(cfg *Config) bool {
-	if cfg.OnlyReads || taskFlag(cfg, UnattendedKey) || permissionPrompt(cfg) == nil && promptToolName(cfg) == "" {
+	if cfg.OnlyReads || permissionPrompt(cfg) == nil && promptToolName(cfg) == "" {
 		return false
 	}
-	if !isSubagent(cfg) {
-		return basePermissionMode(cfg) == core.PermPlan
+	if isSubagent(cfg) { // always in the background: whether somebody is there says the conversation
+		return cfg.ConversationPlans != nil && cfg.ConversationPlans()
 	}
-	if m, ok := cfg.Modes.Get(planConversation(cfg)); ok && m != "" {
-		return m == core.PermPlan
-	}
-	// The mode the conversation was started in is nowhere but in its tasks.
-	return cfg.ConversationPlans != nil && cfg.ConversationPlans()
+	return !taskFlag(cfg, UnattendedKey) && basePermissionMode(cfg) == core.PermPlan
 }
 
 // allowsNarrowly reports whether an allow rule names the command, not just a

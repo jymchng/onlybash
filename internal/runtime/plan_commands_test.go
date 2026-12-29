@@ -84,19 +84,14 @@ func TestPlanModeAsksWithoutTheJudge(t *testing.T) {
 		}, "Yes", cmd, false, 0, 0},
 		"dontAsk before, a rule": {func(c *runtime.Config) { _ = c.Modes.Set("ses_b", core.PermDontAsk); allow("Bash(go test *)")(c) }, "Yes", cmd, true, 0, 0},
 		"a subagent of a planner": {func(c *runtime.Config) {
-			c.Task.ParentTaskID, c.Judge.Conversation = "tsk_p", "ses_p"
-			_ = c.Modes.Set("ses_p", core.PermPlan)
-		}, "No", cmd, true, 1, 0},
-		"a subagent of a conversation started in plan mode": {func(c *runtime.Config) {
 			c.Task.ParentTaskID, c.Judge.Conversation, c.ConversationPlans = "tsk_p", "ses_p", func() bool { return true }
+			c.Task.Metadata = map[string]string{runtime.UnattendedKey: "true"} // as every subagent's
 		}, "No", cmd, true, 1, 0},
-		"a subagent of one that left plan mode": {func(c *runtime.Config) {
-			c.Task.ParentTaskID, c.Judge.Conversation, c.ConversationPlans = "tsk_p", "ses_p", func() bool { return true }
-			_ = c.Modes.Set("ses_p", core.PermAuto)
-		}, "Yes", cmd, false, 0, 0},
 		"a subagent, nobody is planning": {func(c *runtime.Config) {
-			c.Task.ParentTaskID, c.Judge.Conversation = "tsk_p", "ses_p"
-			_ = c.Modes.Set("ses_p", core.PermAuto)
+			c.Task.ParentTaskID, c.Judge.Conversation, c.ConversationPlans = "tsk_p", "ses_p", func() bool { return false }
+		}, "Yes", cmd, false, 0, 0},
+		"an agent made to read, of a planner": {func(c *runtime.Config) {
+			c.Task.ParentTaskID, c.OnlyReads, c.ConversationPlans = "tsk_p", true, func() bool { return true }
 		}, "Yes", cmd, false, 0, 0},
 	} {
 		out, tr, judge, asked, _ := planning(t, judgeAllow, c.answer, c.set, c.cmd)
