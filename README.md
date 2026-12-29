@@ -44,7 +44,7 @@
 <p align="center">
   <img alt="Platforms: Linux, macOS, Windows" src="https://img.shields.io/badge/platforms-linux_%C2%B7_macos_%C2%B7_windows-1d1d1f">
   <img alt="Architectures: amd64, arm64" src="https://img.shields.io/badge/arch-amd64_%C2%B7_arm64-1d1d1f">
-  <a href="https://onlybash.uvwx.ai/#providers"><img alt="Providers: 21" src="https://img.shields.io/badge/providers-21-1d1d1f"></a>
+  <a href="https://onlybash.uvwx.ai/#providers"><img alt="Providers: 24" src="https://img.shields.io/badge/providers-24-1d1d1f"></a>
   <img alt="MCP" src="https://img.shields.io/badge/MCP-supported-1d1d1f">
   <img alt="Sandbox: local or Docker" src="https://img.shields.io/badge/sandbox-local_%C2%B7_docker-1d1d1f">
   <img alt="Transport: memory or NATS" src="https://img.shields.io/badge/transport-memory_%C2%B7_nats-1d1d1f">
@@ -66,16 +66,9 @@ curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
 
 Without `curl`: `wget -qO- https://onlybash.uvwx.ai/install.sh | sh`.
 
-The installer downloads the latest [release](https://github.com/jymchng/onlybash/releases)
-for your OS and architecture, verifies it against `checksums.txt`, and puts
-`onlybash` in `~/.local/bin`. Later: `onlybash update`. To remove it:
-
-```sh
-onlybash stop && rm ~/.local/bin/onlybash
-rm -rf ~/.onlybash     # also your settings, keys and conversations
-```
-
-From source (Go 1.26+):
+The installer checks the [release](https://github.com/jymchng/onlybash/releases)
+against `checksums.txt` and puts `onlybash` in `~/.local/bin`. With Go 1.26 or
+later you can build it yourself:
 
 ```sh
 go install github.com/jymchng/onlybash/cmd/onlybash@latest
@@ -83,38 +76,54 @@ go install github.com/jymchng/onlybash/cmd/onlybash@latest
 
 ## Quick start
 
+In the folder of your project:
+
 ```sh
-onlybash auth login codex      # your ChatGPT plan, or: onlybash auth login anthropic
-onlybash "Explain how this project starts"
+onlybash
 ```
 
-With nothing set up, `onlybash` in a terminal asks how to sign in.
-`auth login PROVIDER` asks for an API key and stores it; `onlybash config
-providers` lists the providers. A key in the environment, such as
-`ANTHROPIC_API_KEY`, works too. With one provider set up there is nothing to
-choose; with several, `onlybash config set provider NAME` does. If something
-fails, the message says what to run, and `onlybash doctor` tests the key and the
-connection.
+The first time it asks which model to use: a ChatGPT plan, an API key, or a
+model server on your computer. A key in the environment, such as
+`ANTHROPIC_API_KEY`, is found by itself. In a git repository it also asks once
+whether you trust it. Then write what you want, for example `Explain how this
+project starts`.
 
-`onlybash login` signs you in to your OnlyBash account with Google or GitHub. That
-is optional and separate from the model provider: [docs/account.md](docs/account.md).
+| You want to | |
+| --- | --- |
+| stop what runs | `Esc` |
+| go back, also with the files | `/rewind` |
+| see what it cost | `/usage` |
+| continue the last conversation here, or an older one | `onlybash --continue`, `onlybash --resume` |
+| use another model | `/model` |
+| see all keys and commands | `/help` |
 
-Bare `onlybash` opens the TUI. In a git repository it asks once whether you
-trust it; `--bg` needs that answer too (`onlybash trust`). A per-user daemon
-starts on demand and keeps your conversations available after you close the
-client.
+If something fails, the message says what to run, and `onlybash doctor` tests
+the key and the connection. More answers: [questions](docs/guides/questions-answered.md).
+
+From the shell and in scripts:
 
 | Task | Command |
 | --- | --- |
 | Print an answer in a script | `git diff --cached \| onlybash -p "Summarise this"` |
 | Review pull requests and explain failed CI runs | [GitHub Action](docs/github-action.md) |
 | Run OnlyBash from your own program, with its permission questions | [Programs that run OnlyBash](docs/programs.md) |
-| Continue the last conversation here | `onlybash --continue` |
-| Run in the background | `onlybash --bg -n review "Review the staged diff"` |
+| Run in the background | `onlybash --bg -n review "Review the staged diff"`, in a repository that you trust (`onlybash trust`) |
 | Reattach by name | `onlybash attach review` |
 | Read and answer from a browser or your phone | `onlybash web` ([how to reach it safely](docs/web.md#from-a-phone)) |
-| Pick a past conversation | `onlybash --resume` |
-| Inspect the daemon | `onlybash status` |
+| Sign in without the question | `onlybash auth login codex` (your ChatGPT plan), `onlybash auth login anthropic` (a key) |
+| Choose between several providers | `onlybash config providers`, then `onlybash config set provider NAME` |
+| Inspect the daemon, which keeps conversations when you close the window | `onlybash status` |
+| Update | `onlybash update` |
+
+An OnlyBash account is optional, and separate from the model provider:
+[docs/account.md](docs/account.md).
+
+To remove OnlyBash:
+
+```sh
+onlybash stop && rm ~/.local/bin/onlybash
+rm -rf ~/.onlybash     # also your settings, keys and conversations
+```
 
 ## What it is
 
@@ -130,21 +139,9 @@ Three ideas, one binary:
 
 ## Tools
 
-The main ones. [The reference](docs/reference.md#tools) has all of them; MCP servers add their own.
-
-| Tool | Purpose |
-| --- | --- |
-| `bash`, `shell_output`, `kill_shell` | Run a command (and read, create and change files), read or stop a background one; `kill_shell` also stops a subagent |
-| `view_image` | Look at a picture, a PDF file or a notebook |
-| `transcript`, `todo_write`, `auto_memory` | Edit the model's own working memory, keep a task list, save notes about the project |
-| `task`, `spawn_session`, `send_message` | Start a subagent or another session, and write to them |
-| `ask_user_question`, `enter_plan_mode`, `exit_plan_mode` | Ask you instead of guessing; plan before a larger change |
-| `enter_worktree`, `exit_worktree` | Work in a git worktree and come back |
-| `web_fetch`, `web_search` | Read a URL, search the web |
-| `skill`, `reminder` | Load a `SKILL.md`; look again later (`/loop`) |
-| `lsp` | Find definitions, references, types and callers, with a plugin's language server |
-
-There is no tool to edit files: the agent changes them with `bash`.
+The agent reads and changes files with `bash`; there is no tool of its own for
+that. Others start subagents and sessions, ask you, search the web and look at
+pictures: [all tools](docs/reference.md#tools). MCP servers add their own.
 
 ## Configuration
 
