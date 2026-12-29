@@ -29,6 +29,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/i18n"
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/shell"
 )
 
@@ -97,7 +98,14 @@ func runShell(ctx context.Context, command, directory string) tea.Cmd {
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
 		cmd.Stdin = nil
-		err := cmd.Run()
+		if goruntime.GOOS == "windows" {
+			sandbox.KillAll(cmd) // esc would stop Git's bash and leave what it runs
+		}
+		over, err := sandbox.Start(cmd)
+		if err == nil {
+			err = cmd.Wait()
+			over()
+		}
 		done := shellDoneMsg{command: command, stdout: stdout.String(), stderr: stderr.String()}
 		var exitErr *exec.ExitError
 		switch {

@@ -9,8 +9,10 @@ import (
 )
 
 func detach(cmd *exec.Cmd) {
-	// CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x00000200 | 0x00000008}
+	// CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW: a console of its own that
+	// nobody sees. Without any (DETACHED_PROCESS) each program that the daemon
+	// starts opens a window over the person's others.
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x00000200 | 0x08000000}
 }
 
 // alive asks whether the process still runs: Windows keeps the id of one that

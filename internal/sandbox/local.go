@@ -205,7 +205,8 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	}
 
 	var confineErr error
-	if err = cmd.Start(); err == nil {
+	over, err := Start(cmd)
+	if err == nil {
 		if g != nil {
 			// Whether the sandbox was set up is told apart from the
 			// command's own exit code.
@@ -214,6 +215,7 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 			}
 		}
 		err = cmd.Wait()
+		over()
 	} else if g != nil {
 		confineErr = forNow(g.plan, g.startFailed(err))
 	}
