@@ -438,8 +438,11 @@ func TestNetworkFolderWithoutGit(t *testing.T) {
 	c.shows("nothing was run", "The tool is done.", ready)
 	c.save("network-folder")
 	c.press("!dir<enter>")
-	c.shows("nothing was run")
+	c.shows("</bash-stderr>", ready)
 	c.save("own-command")
+	if text := c.show(false); strings.Contains(text, `C:\Windows`) {
+		t.Errorf("it ran in another folder:\n%s", text)
+	}
 	c.press("/exit <enter>")
 	c.shows("Resume this session")
 
