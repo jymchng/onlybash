@@ -8,7 +8,6 @@ package server
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -91,17 +90,8 @@ func (m *messenger) recipients(ctx context.Context) ([]*recipient, error) {
 			return
 		}
 		seen[sessionID] = true
-		ts := bySession[sessionID]
-		r := &recipient{Recipient: runtime.Recipient{Name: name, Kind: kind, SessionID: sessionID, State: "idle"}, aliases: aliases}
-		for _, t := range ts {
-			if !t.State.Terminal() {
-				r.State = "busy"
-			}
-		}
-		if len(ts) > 0 {
-			r.last = ts[len(ts)-1]
-			r.agentID = r.last.AgentID
-		}
+		r := &recipient{Recipient: runtime.Recipient{Name: name, Kind: kind, SessionID: sessionID}, aliases: aliases}
+		r.saw(bySession[sessionID])
 		out = append(out, r)
 	}
 
@@ -341,37 +331,19 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 		frame = runtime.SubagentText
 	}
 	text := frame(m.senderName(ctx), m.session.ID, message)
-	d := &runtime.Delivery{To: r.Name, SessionID: r.SessionID}
-	var extra map[string]string
+	sender := core.PermissionMode("")
 	if r.Kind == "session" && !m.answers(r) {
-		if d.Mode, err = m.exec.senderCeiling(ctx, m.modeNow(ctx), r); err != nil {
-			return nil, err
-		}
-		if d.Mode != "" {
-			extra = map[string]string{metaModeCeiling: string(d.Mode)}
-		}
+		sender = m.modeNow(ctx)
 	}
-	id, err := "", errSessionBusy
-	if r.State != "busy" {
-		// Asked again under the gate: two messages at once start one turn.
-		id, err = m.exec.startTurnWith(ctx, r, text, m.session.ID, turnStart{extra: extra, admit: func() error { return m.exec.srv.turns.free(ctx, r.SessionID) }})
-	}
-	if errors.Is(err, errSessionBusy) {
-		if r.State != "busy" && extra != nil { // the turn that has just begun may do more than the sender
-			return nil, errs.Errorf("%s has just begun another turn: send the message again", r.Name)
-		}
-		if m.exec.srv.shells == nil {
-			return nil, errs.Errorf("%s is busy and messages cannot be queued", r.Name)
-		}
-		m.exec.queueMessage(r.SessionID, &runtime.SessionMessage{Text: text, From: m.session.ID,
-			Row: core.SessionNotice("message", m.senderName(ctx), "", message)})
-		d.Status = "queued"
-		return d, nil
-	}
+	at, err := m.exec.land(ctx, r, sender, &runtime.SessionMessage{Text: text, From: m.session.ID,
+		Row: core.SessionNotice("message", m.senderName(ctx), "", message)})
 	if err != nil {
 		return nil, err
 	}
-	d.Status, d.TaskID = "started", id
+	d := &runtime.Delivery{To: r.Name, SessionID: r.SessionID, Status: at.status, Mode: at.mode}
+	if at.status == "started" {
+		d.TaskID = at.taskID
+	}
 	return d, nil
 }
 
