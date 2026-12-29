@@ -303,7 +303,7 @@ func (m *model) renderMemorySheet(width int) string {
 			return row(i+1, i18n.T("Open learned notes folder"))
 		}
 		f := p.files[i]
-		name, detail := f.Scope+" · "+stripANSI(filepath.Base(f.Name)), []string{f.Path()}
+		name, detail := i18n.Look(f.Scope)+" · "+stripANSI(filepath.Base(f.Name)), []string{f.Path()}
 		if k := i - (len(p.files) - len(p.indexed)); k >= 0 {
 			name, detail = stripANSI(p.indexed[k].Path), []string{p.indexed[k].Scope}
 			if k >= p.shown {
@@ -369,3 +369,6 @@ func (m *model) renderMemorySheet(width int) string {
 	b.WriteString("\n  " + st.dim.Render(hint) + "\n")
 	return b.String()
 }
+
+// The scopes of memory files (memory.File), as the list shows them.
+var _ = []string{i18n.Mark("User"), i18n.Mark("Project"), i18n.Mark("Managed"), i18n.Mark("Auto memory")}

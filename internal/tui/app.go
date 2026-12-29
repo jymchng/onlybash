@@ -3673,6 +3673,7 @@ func Run(ctx context.Context, opts Options) error {
 	if ended {
 		ctx = client.WithoutRecovery(ctx)
 	}
+	i18n.Use("en") // the screen is gone; the lines under it are the command's
 	if fm != nil && (err == nil || ended && !hungUp.Load()) {
 		pauseGoalsOnExit(ctx, fm)
 	}

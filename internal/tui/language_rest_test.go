@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/account"
+	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/i18n"
 )
 
@@ -80,6 +82,19 @@ func TestRewindNoteInGerman(t *testing.T) {
 	note, part := i18n.T("Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored."), i18n.T("this prompt; it is back in the input")
 	if !strings.Contains(note, part) || part == i18n.T("that message") {
 		t.Errorf("%q has no %q", note, part)
+	}
+}
+
+// What a cloud provider lacks is written in internal/config.
+func TestCloudNeedsInGerman(t *testing.T) {
+	inGerman(t)
+	for _, auth := range []string{config.AuthAWS, config.AuthGoogle, config.AuthAzure} {
+		for _, short := range []bool{true, false} {
+			few, all := config.CloudNeeds(auth)
+			if said := cloudNeeds(&client.ProviderModels{Auth: auth}, short); said == few || said == all || said == "" {
+				t.Errorf("%s: %q", auth, said)
+			}
+		}
 	}
 }
 
