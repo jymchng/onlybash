@@ -1317,7 +1317,7 @@ func (e *Executor) releaseAfter(ctx context.Context, task *core.Task) {
 	if task.SessionID == "" {
 		return
 	}
-	tasks, err := e.srv.Store.ListTasks(context.WithoutCancel(ctx), store.TaskFilter{SessionID: task.SessionID})
+	tasks, err := e.srv.Store.ListTasks(context.WithoutCancel(ctx), store.TaskFilter{SessionID: task.SessionID, NoTexts: true})
 	for _, t := range tasks {
 		if t.ID != task.ID && !t.State.Terminal() {
 			return
@@ -1342,7 +1342,7 @@ func (e *Executor) releaseSession(ctx context.Context, sess *core.Session) {
 // of runs that keep nothing: one that has is a conversation from before this
 // run, never the run's to delete.
 func (e *Executor) onlyTask(ctx context.Context, sessionID, taskID string) bool {
-	tasks, err := e.srv.Store.ListTasks(context.WithoutCancel(ctx), store.TaskFilter{SessionID: sessionID})
+	tasks, err := e.srv.Store.ListTasks(context.WithoutCancel(ctx), store.TaskFilter{SessionID: sessionID, NoTexts: true})
 	if err != nil {
 		slog.Warn("no session persistence: session kept", "session_id", sessionID, "err", err)
 		return false

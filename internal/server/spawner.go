@@ -852,7 +852,7 @@ func (e *Executor) deliverNotice(ctx context.Context, to, fallback string, sessi
 
 // sessionBusy reports whether a session has a top-level task still running.
 func sessionBusy(ctx context.Context, st store.Store, sessionID string) bool {
-	tasks, err := st.ListTasks(ctx, store.TaskFilter{SessionID: sessionID})
+	tasks, err := st.ListTasks(ctx, store.TaskFilter{SessionID: sessionID, NoTexts: true})
 	if err != nil {
 		return false
 	}
