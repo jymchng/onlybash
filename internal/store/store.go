@@ -99,6 +99,10 @@ type TaskFilter struct {
 	Descending bool
 	Page       *Page
 	Limit      int
+	// NoTexts is for who does not look at Input, Result and Error: they may be
+	// missing then, and need not be read from the disk. Such a task must not be
+	// given back to UpdateTask.
+	NoTexts bool
 }
 
 // SessionFilter narrows session listing.
