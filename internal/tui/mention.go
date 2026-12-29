@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/filelist"
 	"github.com/jymchng/onlybash/internal/i18n"
+	"github.com/jymchng/onlybash/internal/mentions"
 )
 
 // mention is one @-addressable target. Agents are the durable identities,
@@ -157,11 +158,7 @@ func fileMention(path string) mention {
 	if strings.HasSuffix(path, "/") {
 		desc = "folder"
 	}
-	token := "@" + path
-	if strings.ContainsAny(path, " \t") {
-		token = `@"` + path + `"` // one word (fileMentions)
-	}
-	return mention{Token: token, Description: desc, Kind: "file"}
+	return mention{Token: mentions.Written(path), Description: desc, Kind: "file"}
 }
 
 // resourceMentions are the resources of MCP servers that fit query, best

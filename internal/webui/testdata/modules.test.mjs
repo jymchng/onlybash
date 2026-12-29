@@ -171,7 +171,9 @@ test('the word after an @', async () => {
   assert.deepEqual(atWord('see @int'), { from: 4, query: 'int' });
   assert.deepEqual(atWord('@"my no'), { from: 0, query: 'my no' });
   assert.deepEqual(atWord('(@'), { from: 1, query: '' });
-  for (const none of ['a@b', '@a b', '@"a" ', 'x', '']) assert.equal(atWord(none), null, none);
-  for (const [name, want] of [['a/b.go', '@a/b.go'], ['my notes.txt', '@"my notes.txt"'], ['odd.', '@"odd."'], ['a(1).txt', '@"a(1).txt"']]) assert.equal(written(name), want);
+  assert.deepEqual(typedWords(`${written(`it's "so" .txt`)}#2 ${written('"x".txt')}.`), [`it's "so" .txt#2`, '"x".txt']);
+  assert.deepEqual(atWord(`@'it'\\''s "s`), { from: 0, query: `it's "s` });
+  for (const none of [`@'a "b"' `, 'a@b', '@a b', '@"a" ', 'x', '']) assert.equal(atWord(none), null, none);
+  for (const [name, want] of [['a/b.go', '@a/b.go'], ['my notes.txt', '@"my notes.txt"'], ['odd.', '@"odd."'], ['a(1).txt', '@"a(1).txt"'], ['a "b" c', `@'a "b" c'`], [`it's "so"`, `@'it'\\''s "so"'`]]) assert.equal(written(name), want);
   assert.deepEqual(typedWords('a@b.c @x.go, (@y/z.go) @"my notes.txt"#1-2 and @w.md#3.'), ['x.go', 'y/z.go', 'my notes.txt#1-2', 'w.md#3']);
 });

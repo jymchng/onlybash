@@ -11,13 +11,13 @@ const pause = 120; // ms after a letter, before it asks
 
 // atWord is the word after an @ that ends at the caret, or null.
 export function atWord(before) {
-  const m = /(?:^|[\s([{<])@("[^"\n]*|[^\s"]*)$/.exec(before);
-  return m && { from: before.length - m[1].length - 1, query: m[1].replace(/^"/, '') };
+  const m = /(?:^|[\s([{<])@("[^"\n]*|'(?:[^'\n]|'\\'')*|[^\s"']*)$/.exec(before);
+  return m && { from: before.length - m[1].length - 1, query: m[1].replace(/^["']/, '').replaceAll("'\\''", "'") };
 }
 
 // written is how the text names a file: in quotes when a part of it could be
-// taken for the end.
-export const written = (name) => (/[\s'"`\\()[\]{}<>]|[.,;:?!]$/.test(name) ? `@"${name}"` : '@' + name);
+// taken for the end, and as a shell has it when it has quotes itself.
+export const written = (name) => (name.includes('"') ? `@'${name.replaceAll("'", "'\\''")}'` : /[\s'"`\\()[\]{}<>]|[.,;:?!]$/.test(name) ? `@"${name}"` : '@' + name);
 
 // atCommand is what follows a / that begins the text, or null. A path is none.
 export function atCommand(before) {
@@ -44,8 +44,9 @@ export function fitting(all, query) {
 }
 
 // typedWords are the words after an @ in text, as the server reads them.
-export const typedWords = (text) => [...text.matchAll(/(?:^|[\s([{<])@(?:"([^"\n]+)"(#\d+(?:-\d+)?)?|([^\s"'`]+))/g)]
-  .map((m) => (m[1] === undefined ? m[3].replace(/[.,;:?!)\]}>]+$/, '') : m[1] + (m[2] || ''))).filter(Boolean);
+export const typedWords = (text) => [...text.matchAll(/(?:^|[\s([{<])@(?:"([^"\n]+)"(#\d+(?:-\d+)?)?|'((?:[^'\n]|'\\'')+)'(#\d+(?:-\d+)?)?|([^\s"'`]+))/g)]
+  .map((m) => (m[1] ? m[1] + (m[2] || '') : m[3] ? m[3].replaceAll("'\\''", "'") + (m[4] || '') : m[5].replace(/[.,;:?!)\]}>]+$/, ''))).filter(Boolean);
+const bare = (text) => text.replace(/["'\\]/g, '');
 
 let made = 0;
 
@@ -81,7 +82,7 @@ export class Complete {
 
   // take gives the files that a person named in text, and forgets the rest.
   take(text) {
-    const all = [...new Set(typedWords(text))].filter((w) => this.chosen.has(w) || !this.pasted.some((p) => p.replaceAll('"', '').includes('@' + w.replace(/#\d+(-\d+)?$/, ''))));
+    const all = [...new Set(typedWords(text))].filter((w) => this.chosen.has(w) || !this.pasted.some((p) => bare(p).includes('@' + bare(w.replace(/#\d+(-\d+)?$/, '')))));
     this.pasted = [];
     this.chosen.clear();
     return all.slice(0, 100);
@@ -219,9 +220,9 @@ export class Complete {
 
   choose(i) {
     const { name, act } = this.options[i], f = this.field, folder = name.endsWith('/');
-    const rest = f.value.slice(f.selectionEnd).replace(f.value[this.word.from + 1] === '"' ? /^"/ : /^$/, '');
+    const quote = /["']/.exec(f.value[this.word.from + 1])?.[0], rest = f.value.slice(f.selectionEnd).replace(quote ? new RegExp('^' + quote) : /^$/, '');
     const text = (act ? name : written(name)) + (folder || /^\s/.test(rest) ? '' : ' ');
-    const end = this.word.from + text.length - (folder && text.endsWith('"') ? 1 : 0); // in a folder one goes on, inside the quotes
+    const end = this.word.from + text.length - (folder && /["']$/.test(text) ? 1 : 0); // in a folder one goes on, inside the quotes
     f.value = f.value.slice(0, this.word.from) + text + rest;
     f.setSelectionRange(end, end);
     if (!act) this.chosen.add(name);
