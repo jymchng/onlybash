@@ -32,6 +32,9 @@ const ProtocolVersion = "2025-11-25"
 // maxMessage bounds one JSON-RPC message read from a server.
 const maxMessage = 32 << 20
 
+// maxList bounds all pages of one list, such as of the tools.
+const maxList = 64 << 20
+
 // Tool is one tool a server offers.
 type Tool struct {
 	Name        string          `json:"name"`

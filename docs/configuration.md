@@ -1062,6 +1062,31 @@ badge, `⚠ unreachable: <reason>` while the host is down, the footer's
 leaves the session running there; `onlybash rm --on-host box:<name>`
 deletes it on the host too.
 
+### Limits on what comes from outside
+
+Whatever another computer or a server sends has a limit, so that it cannot
+fill the memory here. Over the limit OnlyBash stops reading and says so.
+
+| From | What | At most |
+|---|---|---|
+| A remote host | one answer that the daemon reads by itself (turns, events, a result) | 32 MB, 50,000 objects, 1,000,000 values |
+| | one answer that a terminal shows (`onlybash attach box:demo`) | 256 MB, 500,000 objects, 5,000,000 values |
+| | one event of a stream; one change notice | 8 MB; 1 MB |
+| | turns of a session that are looked at | the 200 newest |
+| | a session's name, its folder; the text of an error | 200 bytes, 4 KB; 8 KB |
+| | what its shell writes over SSH before OnlyBash answers | 1 MB |
+| An MCP server | one message; all pages of one list | 32 MB; 64 MB and 100 pages |
+| A model provider | one answer: a stream; without a stream | 256 MB; 8 to 32 MB |
+| | an error | 1 MB |
+| Web fetch, web search | one page; one answer | 10 MB; 4 MB |
+| An update | the list of releases; the archive; the program in it | 16 MB; 256 MB; 512 MB |
+| A plugin marketplace | a plugin; what git prints | 5,000 files and 64 MB; 64 MB |
+| Sign-in (ChatGPT, MCP, account) | one answer | 1 MB, 64 KB for the account |
+| A hook over HTTP | its answer | 1 MB |
+
+A repository of a marketplace is fetched to a temporary folder first. That
+download has no limit in size, only one of two minutes.
+
 ## Cluster fabric
 
 Servers that share one Postgres (`ONLYBASH_DB_URL`) and one NATS

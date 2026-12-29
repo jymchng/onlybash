@@ -143,6 +143,7 @@ var hostID = lazyregexp.New(`^[A-Za-z0-9_-]{1,100}$`)
 
 // ensureMirror creates (or finds) the local record of a remote session.
 func (sp *spawner) ensureMirror(ctx context.Context, host string, res *runtime.SpawnResult, req runtime.SpawnRequest) (*core.Session, error) {
+	boundSpawned(res)
 	id := host + ":" + res.SessionID
 	st := sp.exec.srv.Store
 	if m, err := st.GetSession(ctx, id); err == nil {
