@@ -21,9 +21,9 @@ const stableAge = 7 * 24 * time.Hour
 const releasePages = 10
 
 // Wanted is the release to install from a channel ("" for latest). One below
-// the version low is an error; as in Claude Code, a low that is no version
+// a version of lows is an error; as in Claude Code, one that is no version
 // counts for nothing.
-func Wanted(ctx context.Context, channel, low string) (*Release, error) {
+func Wanted(ctx context.Context, channel string, lows ...string) (*Release, error) {
 	get := latest
 	switch channel {
 	case "", Latest:
@@ -36,8 +36,10 @@ func Wanted(ctx context.Context, channel, low string) (*Release, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := parse(low); ok && Newer(low, rel.Tag) {
-		return nil, errs.Errorf("%s is older than the settings' minimumVersion %s; nothing was changed", rel.Tag, low)
+	for _, low := range lows {
+		if _, ok := parse(low); ok && Newer(low, rel.Tag) {
+			return nil, errs.Errorf("%s is older than %s, the oldest version that the settings allow; nothing was changed", rel.Tag, low)
+		}
 	}
 	return rel, nil
 }

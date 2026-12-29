@@ -292,7 +292,7 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 	if cfg != nil {
 		st = *cfg.Settings()
 	}
-	rel, err := update.Wanted(ctx, st.AutoUpdatesChannel, st.MinimumVersion)
+	rel, err := update.Wanted(ctx, st.AutoUpdatesChannel, st.MinimumVersion, config.MinimumVersion())
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -308,6 +308,9 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 	exe, err := os.Executable()
 	if err != nil {
 		return fail(stderr, err)
+	}
+	if update.Newer(version, rel.Tag) {
+		fmt.Fprintf(stdout, "%s is older than this version, %s: you go back to it.\n", rel.Tag, version)
 	}
 	fmt.Fprintf(stdout, "Downloading %s…\n", update.ArchiveName(rel.Tag))
 	if err := foldState(ctx, daemonManager(), stdout); err != nil {

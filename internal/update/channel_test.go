@@ -39,10 +39,10 @@ func TestWanted(t *testing.T) {
 	for _, tc := range []struct{ channel, low, want, problem string }{
 		{"", "", "v1.4.0", ""},
 		{"latest", "1.4.0", "v1.4.0", ""},
-		{"latest", "1.4.1", "", "v1.4.0 is older than the settings' minimumVersion 1.4.1"},
+		{"latest", "1.4.1", "", "v1.4.0 is older than 1.4.1, the oldest version"},
 		{"stable", "", "v1.3.3", ""},
 		{"stable", "v1.3.3", "v1.3.3", ""},
-		{"stable", "1.4.0", "", "minimumVersion"},
+		{"stable", "1.4.0", "", "the settings allow"},
 		{"stable", "soon", "v1.3.3", ""},
 		{"beta", "", "", `"beta" is not valid`},
 	} {
@@ -54,6 +54,9 @@ func TestWanted(t *testing.T) {
 		} else if err != nil || rel.Tag != tc.want {
 			t.Errorf("%v: %+v %v", tc, rel, err)
 		}
+	}
+	if rel, err := Wanted(context.Background(), "stable", "", "1.3.9"); err == nil {
+		t.Errorf("below the administrator's: %v", rel)
 	}
 	second = nil
 	if _, err := Wanted(context.Background(), "stable", ""); err == nil || !strings.Contains(err.Error(), "no release is a week old") {
