@@ -3399,6 +3399,8 @@ sessions are not removed.
 - `Notification` hooks do not depend on `preferredNotifChannel`.
 - A session hook that fails, prints to stderr with an error, or takes too long
   is reported with its reason (not `Notification`, `StopFailure`, `PostCompact`, `InstructionsLoaded` and `Interrupt`), and the session goes on.
+- With `-p`, a hook of the managed settings that could not be started, took too long or printed JSON that cannot be used
+  while the run goes on is named in a warning on stderr, as in Claude Code.
 - A file approved before OnlyBash ran these events or a type of hook keeps its
   other hooks; the new ones wait until you approve it again.
 
