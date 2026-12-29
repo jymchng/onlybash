@@ -8,7 +8,7 @@
                 ── THE BASH-POWERED WORKSPACE ──
 
 OnlyBash v0.1.0-dev · standin-1
-/data/workspace/wt/tmp-529/h1/project
+/tmp/demo/project
 
 ❯ hello
 
