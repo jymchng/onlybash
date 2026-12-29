@@ -31,7 +31,7 @@ func advice(goos, root string, err error) string {
 	case read("proc/sys/kernel/unprivileged_userns_clone") == "0":
 		return "To allow it: `sudo sysctl -w kernel.unprivileged_userns_clone=1`"
 	case has(".dockerenv"), has("run/.containerenv"):
-		return "To allow it in this container, start the container with a seccomp profile that lets it make user namespaces"
+		return "To allow it in this container, start the container with a seccomp profile that lets it make user namespaces and mount in them"
 	case read("proc/sys/kernel/apparmor_restrict_unprivileged_userns") == "1":
 		return "To allow it, give OnlyBash an AppArmor profile with `userns` (docs/configuration.md, Where the sandbox works)"
 	}
