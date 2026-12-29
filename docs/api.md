@@ -530,7 +530,7 @@ prompt or workflow event.
 | Route | Does |
 | --- | --- |
 | `GET /v1/workflows` | Registered workflows: `name`, `description`, `phases` |
-| `POST /v1/sessions/{id}/workflows` | Start a run: `{"workflow":"goal_flow","intent":"…","goals":["…"],"skip_clarify":false,"settings":{…}}`; a goal is a string or `{"text","check":{"command","timeout_seconds"}}`; `Idempotency-Key` honoured; `409 workflow_run_active` when the session already has an active run |
+| `POST /v1/sessions/{id}/workflows` | Start a run: `{"workflow":"goal_flow","intent":"…","goals":["…"],"skip_clarify":false,"settings":{…}}`; `settings` are the flags that its phases run with, as the `metadata` of a prompt, and without them those of the last prompt count; a goal is a string or `{"text","check":{"command","timeout_seconds"}}`; `Idempotency-Key` honoured; `409 workflow_run_active` when the session already has an active run |
 | `GET /v1/sessions/{id}/workflows?state=running,paused` | The session's runs, newest first |
 | `GET /v1/workflow-runs?session_id=&state=` | Every session's runs, newest first (PRD-026; `onlybash goal-max list`) |
 | `GET /v1/workflow-runs/{run_id}` | The run record (above) |
@@ -1591,7 +1591,9 @@ new task in its session whose input is the framed message and whose
 metadata carries `message_from` (the sender's session id) plus the
 recipient's last `project_dir` / worktree; `status` is `started` and
 `task_id` names it. Of two messages at the same moment one starts the turn and the
-other is queued for it. When the agent that started a subagent writes to it after its
+other is queued for it. A message that finds another turn just beginning looks
+again for about half a second: it is queued for that turn, in whose mode the rule below is
+applied, or starts its own. `onlybash msg` does the same. When the agent that started a subagent writes to it after its
 end, the answer comes back to that agent as a notice. The TUI polls its own session every 2 s for such tasks
 (`GET /v1/tasks?session_id=…`) and streams them as turns.
 

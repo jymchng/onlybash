@@ -71,9 +71,9 @@ func (m *model) closeLogin() {
 	s.cancel()
 	s.flow.Close()
 	if s.who != nil {
-		m.sessionReply("/login", strings.TrimSpace("Login successful. Signed in as "+s.who.String()+". "+s.who.Note), false)
+		m.sessionReply("/login", strings.TrimSpace(i18n.F("Login successful. Signed in as %s.", s.who)+" "+s.who.Note), false)
 	} else {
-		m.sessionReply("/login", "Login interrupted", false)
+		m.sessionReply("/login", i18n.T("Login interrupted"), false)
 	}
 }
 
@@ -105,7 +105,7 @@ func (m *model) applyLogin(msg loginMsg) tea.Cmd {
 	s.over = s.over || !msg.pasted
 	s.err = capital(err.Error()) + "."
 	if errors.Is(err, context.DeadlineExceeded) {
-		s.err = "Nobody finished the sign-in within 15 minutes."
+		s.err = i18n.T("Nobody finished the sign-in within 15 minutes.")
 	}
 	if account.NotSaved(err) {
 		return m.authHook("auth_storage_failure", s.err)
@@ -180,32 +180,36 @@ func (m *model) renderLogin(width int) string {
 		}
 	}
 	plain := func(s ...string) string { return strings.Join(s, "") }
-	line(st.bold.Render("Login"))
+	copied := i18n.T("(c to copy)")
+	if s.copied {
+		copied = i18n.T("(copied)")
+	}
+	line(st.bold.Render(i18n.T("Login")))
 	line("")
 	switch {
 	case s.who != nil:
-		para("Logged in as "+s.who.String(), plain)
+		para(i18n.F("Logged in as %s", s.who), plain)
 		if s.who.Note != "" {
 			para(s.who.Note, plain)
 		}
-		para("Login successful. Press Enter to continue…", st.green.Render)
+		para(i18n.T("Login successful. Press Enter to continue…"), st.green.Render)
 		return b.String()
 	case s.over:
 		para(s.err, st.red.Render)
 		line("")
-		line(st.dim.Render("enter to try again · esc to cancel"))
+		line(st.dim.Render(i18n.T("enter to try again · esc to cancel")))
 		return b.String()
 	case s.asking:
-		line("Asking the website…")
+		line(i18n.T("Asking the website…"))
 		line("")
-		line(st.dim.Render("esc to cancel"))
+		line(st.dim.Render(i18n.T("esc to cancel")))
 		return b.String()
 	case s.opened:
-		line("Opening browser to sign in…")
+		line(i18n.T("Opening browser to sign in…"))
 		line("")
-		para("Browser didn't open? Use the address below to sign in "+map[bool]string{true: "(copied)", false: "(c to copy)"}[s.copied], st.dim.Render)
+		para(i18n.T("Browser didn't open? Use the address below to sign in ")+copied, st.dim.Render)
 	default:
-		para("Open this address in a browser, on any computer, to sign in with Google or GitHub "+map[bool]string{true: "(copied)", false: "(c to copy)"}[s.copied], plain)
+		para(i18n.T("Open this address in a browser, on any computer, to sign in with Google or GitHub ")+copied, plain)
 	}
 	b.WriteString("\n" + ansi.Hardwrap(s.flow.PasteURL, max(10, width), true) + "\n\n") // whole lines: they can be marked
 	if s.err != "" {
@@ -214,27 +218,27 @@ func (m *model) renderLogin(width int) string {
 	shown := strings.Repeat("*", min(len(s.code), max(5, width-36)))
 	switch {
 	case s.busy:
-		line("Checking the code…")
+		line(i18n.T("Checking the code…"))
 	default:
-		line("Paste code here if prompted > " + shown + "█")
+		line(i18n.T("Paste code here if prompted > ") + shown + "█")
 	}
 	line("")
-	line(st.dim.Render("esc to cancel"))
+	line(st.dim.Render(i18n.T("esc to cancel")))
 	return b.String()
 }
 
 // logoutCommand is /logout. A turn that runs goes on.
 func (m *model) logoutCommand() {
 	was, err := account.SignOut(config.Home())
-	text := "Successfully logged out from your OnlyBash account."
+	text := i18n.T("Successfully logged out from your OnlyBash account.")
 	switch {
 	case err != nil:
 		text = capital(err.Error())
 	case !was:
-		text = "You were not signed in on this computer."
+		text = i18n.T("You were not signed in on this computer.")
 	}
 	if len(account.Env()) > 0 {
-		text += " " + account.TokenVar + " is still set."
+		text += " " + i18n.F("%s is still set.", account.TokenVar)
 	}
 	m.sessionReply("/logout", text, err != nil)
 }

@@ -166,7 +166,7 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 		return nil // /clear or /resume left that conversation
 	}
 	if msg.killErr != nil {
-		m.history = append(m.history, m.errorLine("Could not stop the command. "+m.errText(msg.killErr, "")))
+		m.history = append(m.history, m.errorLine(i18n.T("Could not stop the command. ")+m.errText(msg.killErr, "")))
 	}
 	if msg.err != nil {
 		if m.bg != nil {
@@ -211,7 +211,7 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 		}
 		row := noticeRow(&m.opts, notice(s.Title(), s.State == "killed", s.ExitCode))
 		if s.WakeHeld {
-			row = strings.TrimSuffix(row, "\n") + m.styles.dim.Render(" · the agent will hear of it with your next message") + "\n"
+			row = strings.TrimSuffix(row, "\n") + m.styles.dim.Render(i18n.T(" · the agent will hear of it with your next message")) + "\n"
 		}
 		m.history = append(m.history, row)
 		if !s.Notified && s.Monitor == "" {

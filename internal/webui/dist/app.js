@@ -1,15 +1,17 @@
 // The page: signed out or in, and which conversation is open. The address is
 // #/ for the list, #/c/ID for a conversation, #/c/ID/changes for what it
-// changed, #/c/ID/about for its name, model and cost and #/new for a new one.
+// changed, #/c/ID/about for its name, model and cost,
+// #/c/ID/back for going back to an earlier message and #/new for a new one.
 
 import { About } from './about.js';
 import * as api from './api.js';
+import { Back } from './back.js';
 import { Changes } from './changes.js';
 import { button, el } from './dom.js';
 import { List } from './list.js';
 import { New } from './new.js';
 import { Store } from './store.js';
-import { Talk } from './talk.js';
+import { Talk, draftFor } from './talk.js';
 
 const $ = (id) => document.getElementById(id);
 const main = $('main'), net = $('net');
@@ -179,8 +181,8 @@ function route() {
     return;
   }
   if (!store) return;
-  const m = /^#\/c\/([^/]+)(?:\/(changes|about))?$/.exec(location.hash), fresh = location.hash === '#/new';
-  const id = fresh ? 'new' : m ? decodeURIComponent(m[1]) : '', View = fresh ? New : { changes: Changes, about: About }[m?.[2]] || Talk;
+  const m = /^#\/c\/([^/]+)(?:\/(changes|about|back))?$/.exec(location.hash), fresh = location.hash === '#/new';
+  const id = fresh ? 'new' : m ? decodeURIComponent(m[1]) : '', View = fresh ? New : { changes: Changes, about: About, back: Back }[m?.[2]] || Talk;
   if (talk && talk.id === id && talk instanceof View) return;
   const back = talk;
   talk?.close();
@@ -189,7 +191,7 @@ function route() {
   list.show(id);
   document.body.dataset.view = id ? 'talk' : 'list';
   if (id) {
-    talk = new View(main, store, id, { lost: lost('talk'), say, title });
+    talk = new View(main, store, id, { lost: lost('talk'), say, title, draft: draftFor });
     talk.focus();
   } else {
     main.replaceChildren(el('p', { class: 'wait note' }, 'Choose a conversation.'));

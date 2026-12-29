@@ -180,6 +180,7 @@ type runState struct {
 	// earlier are the answers after which background work that ended had the
 	// run go on.
 	earlier   []string
+	due       []string             // answers that go to the parent with the last one (due.go)
 	stopped   []string             // background work that ran past the wait for it (print_wait.go)
 	startedAt time.Time            // when the run began
 	watch     func() time.Duration // since then, for the completion's elapsed_ms
@@ -825,10 +826,13 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				tr.Append(n.entry(now()))
 				e.showChannels(&cfg, n.rows)
 				st.answered(text)
+				if n.wrote {
+					st.keepForParent(&cfg, text)
+				}
 				continue
 			}
 		}
-		if len(resp.Message.ToolCalls) == 0 && awaitsAgents(&cfg) && e.heardOfAgents(runCtx, &cfg, st) {
+		if len(resp.Message.ToolCalls) == 0 && awaitsAgents(&cfg) && e.heardOfAgents(runCtx, &cfg, st, text) {
 			// A run nobody wakes later (print mode, a subagent answering
 			// its parent) does not end while its background agents work:
 			// it waits for the next one to finish and goes on with its
@@ -882,10 +886,12 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 			if delivered {
 				st.repeat.reset()
+				st.keepForParent(&cfg, text)
 				continue
 			}
 		}
 		if len(resp.Message.ToolCalls) == 0 {
+			text = st.withDue(text)
 			result.Output = text
 			if err := tr.Save(); err != nil {
 				return finalize(errs.Errorf("runtime: save transcript: %w", err))
@@ -2324,22 +2330,28 @@ func (e *EngineImpl) waitAgents(ctx context.Context, cfg *Config, st *runState) 
 }
 
 // heardOfAgents waits until a background agent ends, or a message comes, and
-// adds that to the transcript. false: there is nothing to wait for.
-func (e *EngineImpl) heardOfAgents(ctx context.Context, cfg *Config, st *runState) bool {
+// adds that to the transcript. false: there is nothing to wait for. text is the
+// answer that the run has.
+func (e *EngineImpl) heardOfAgents(ctx context.Context, cfg *Config, st *runState, text string) bool {
 	id, taskID := cfg.Session.ID, cfg.Task.ID
-	if cfg.Shells.Awaited(id) > 0 {
+	waits := cfg.Shells.Awaited(id) > 0
+	if waits {
 		st.tr.SaveAsync() // it may take hours
 	}
 	for e.waitAgents(ctx, cfg, st) {
-		heard := false
+		heard, wrote := false, false
 		if n := cfg.Shells.takeNotices(id, taskID, false); len(n.texts) > 0 {
+			wrote = n.wrote
 			st.tr.Append(n.entry(e.now(cfg)))
 			e.showChannels(cfg, n.rows)
 			heard = true
 		}
 		if msgs := cfg.Shells.TakeUserMessages(id, taskID); len(msgs) > 0 && e.deliverUserMessages(ctx, cfg, st, msgs) {
 			st.repeat.reset()
-			heard = true
+			heard, wrote = true, true
+		}
+		if wrote && !waits {
+			st.keepForParent(cfg, text)
 		}
 		if heard {
 			return true
