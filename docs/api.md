@@ -13,7 +13,15 @@ A server that already answers 2048 requests, holds 4096 event streams open or
 runs 2048 turns refuses the next one at once, before any effect, with
 `503 {"error":{"code":"overloaded","retry_after_ms":1000}}` and `Retry-After`.
 The same request can be sent again; the `onlybash` client does so for up to
-30 s. `/healthz` and `/v1/runtime/…` are always answered.
+30 s, and a prompt from a command such as `onlybash -p` for up to 5 minutes. `/healthz` and `/v1/runtime/…` are
+always answered.
+
+A prompt is refused in the same way, with `Retry-After: 2`, when the server is
+behind: 16 or more prompts wait for their turn to start, one of them for longer
+than 5 s. Turns that run go on. With an `Idempotency-Key` it is safe to send a
+prompt again after any `5xx` or a broken connection. If the server had taken it
+after all and it is never sent again, its task is `CANCELLED`: the server looks
+every hour for such tasks that are older than 15 minutes.
 
 ## List queries
 
@@ -888,6 +896,7 @@ not the program's own, and on creating, resuming or running a schedule.
 | --- | --- | --- |
 | `GET` | `/healthz` | Liveness + component status. |
 | `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts; `retries`, how often a failed model request is sent again (`requests`, `streams`, `max_wait_ms`). Capability `session_wake` (PRD-065): the server itself starts a turn when an idle interactive session's background work ends (a task with metadata `wake` = `shell`, `output`, `agent` or `session`), so clients must not; a wake input an older client still submits becomes that task, or answers with the session's newest task. The per-user daemon adds `unsaved` (`reason`, `remedy`: a conversation is in memory only and would be lost with the daemon), `build_id` (a hash of its binary), `running_tasks` and `background_shells`, and with active schedules `active_schedules` and `next_schedule_at`. |
+| `GET` | `/v1/runtime/caller` | `{"from_program"}`: whether a command, a hook or an MCP server that OnlyBash runs started the program that asks. The commands that decide something for good ask it. |
 | `POST` | `/v1/runtime/handover` | Per-user daemon only (404 elsewhere): exit once no task and no background shell runs, so the next client starts its newer binary. 202 `{"status": "draining", "already_requested", "running_tasks", "background_shells", "retry_after_ms"}`. Until then it takes new work as always (capability `handover.open`; without it, up to v0.8.207, a daemon refuses new work from the request on). In the moment in which it ends, `POST /v1/agents/{id}/tasks`, `POST /v1/tasks/{id}/resume`, `POST /v1/sessions/{id}/workflows` and `POST /v1/workflow-runs/{id}/resume` answer `503 {"error":{"code":"daemon_handover","retry_after_ms":2000}}` with `Retry-After`: send them again to the next daemon. `ONLYBASH_HANDOVER_MAX_WAIT` ends background shells that still run after that time; the default is to wait for them. |
 
 The per-user daemon (`onlybash server --daemon`) serves this same API on a

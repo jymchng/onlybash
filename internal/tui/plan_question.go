@@ -15,6 +15,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -98,7 +99,7 @@ func (m *model) applyPlanEdit(msg planEditedMsg) {
 		m.history = append(m.history, m.errorLine(msg.err.Error()))
 		return
 	case msg.approvalID != "" && (s == nil || s.approvalID != msg.approvalID), msg.approvalID == "" && (v == nil || v.question != ""):
-		m.history = append(m.history, m.errorLine("The plan is no longer asked about, so what you saved was not used."))
+		m.history = append(m.history, m.errorLine(i18n.T("The plan is no longer asked about, so what you saved was not used.")))
 		return
 	case msg.text == "" || s != nil && msg.text == s.plan.text || s == nil && msg.text == v.text:
 		return
@@ -122,29 +123,29 @@ func (m *model) applyPlanEdit(msg planEditedMsg) {
 
 // planAsked is the text of a question, without the plan where that is beside
 // it, and with what goes along with the answer.
-func (m *model) planAsked(s *questionSheet, text string) string {
+func (m *model) planAsked(s *questionSheet, text string, say tongue) string {
 	v := m.askedPlan()
 	if v == nil {
 		return text
 	}
 	if m.planBeside() {
-		text = "OnlyBash's plan is beside the conversation." + planTail
+		text = say.say(i18n.Mark("OnlyBash's plan is beside the conversation.")) + planTail
 	}
 	if n := len(v.notes); n > 0 {
-		text = strings.TrimSuffix(text, planTail) + "\n\n" + plural(n, "comment", "comments") + " on the plan " + pluralWord(n, "goes", "go") + " with your answer." + planTail
+		text = strings.TrimSuffix(text, planTail) + "\n\n" + say.sayf(pluralWord(n, i18n.Mark("%d comment on the plan goes with your answer."), i18n.Mark("%d comments on the plan go with your answer.")), n) + planTail
 	}
 	return text
 }
 
 // planHint names the key for the editor.
-func (s *questionSheet) planHint() string {
+func (s *questionSheet) planHint(say tongue) string {
 	switch {
 	case s.plan == nil:
 		return ""
 	case s.plan.edited:
-		return "→ to comment · edited by you, ctrl+g to edit again · "
+		return say.say(i18n.Mark("→ to comment · edited by you, ctrl+g to edit again · "))
 	}
-	return "→ to comment · ctrl+g to edit the plan · "
+	return say.say(i18n.Mark("→ to comment · ctrl+g to edit the plan · "))
 }
 
 // submitPlan sends the answer to a question about a plan.

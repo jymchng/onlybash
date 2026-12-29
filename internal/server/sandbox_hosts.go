@@ -73,10 +73,9 @@ func coverLost(paths []string) string {
 
 // asksPerson asks the conversation that task belongs to: what the person
 // allowed there counts, and what is refused is offered to them.
-func (e *Executor) asksPerson(ctx context.Context, task *core.Task, session *core.Session) asked {
+func (e *Executor) asksPerson(ctx context.Context, conversation string, task *core.Task, session *core.Session) asked {
 	var mu sync.Mutex
 	told := map[string]bool{}
-	conversation, _ := conversationPath(ctx, e.srv.Store, session.ID, task)
 	paths := func(path string) bool { return e.srv.modes.PathAllowed(conversation, path) }
 	return asked{settingsDir(task), func(host, closed string) bool {
 		if closed != "" {

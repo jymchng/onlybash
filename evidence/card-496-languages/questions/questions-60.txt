@@ -1,0 +1,243 @@
+=== en · a command that writes elsewhere
+❯ run: mkdir -p build && cp a.go /tmp/ob-496-x
+
+● I run it.
+
+● Bash(mkdir -p build && cp a.go /tmp/ob-496-x)
+
+────────────────────────────────────────────────────────────
+  Bash command
+
+  mkdir -p build && cp a.go /tmp/ob-496-x
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for `mkdir` and `cp`
+       commands this session
+    3. Yes, and switch to auto mode
+    4. No, and tell OnlyBash what to do differently (esc)
+
+  enter to submit · tab to add a comment · esc to cancel
+
+=== en · tab: a comment
+❯ run: mkdir -p build && cp a.go /tmp/ob-496-x
+
+● I run it.
+
+● Bash(mkdir -p build && cp a.go /tmp/ob-496-x)
+
+────────────────────────────────────────────────────────────
+  Bash command
+
+  mkdir -p build && cp a.go /tmp/ob-496-x
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+       only this one█
+    2. Yes, and don't ask again for `mkdir` and `cp`
+       commands this session
+    3. Yes, and switch to auto mode
+    4. No, and tell OnlyBash what to do differently (esc)
+
+  enter to send · tab to close · esc to decline
+
+=== en · esc: no
+❯ run: mkdir -p build && cp a.go /tmp/ob-496-x
+
+● I run it.
+
+● Bash(mkdir -p build && cp a.go /tmp/ob-496-x)
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 6s, 1 declined
+
+✻ Brewed for 6s · done 09:56 · 0 tokens
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== en · a command
+● Bash(mkdir -p build && cp a.go /tmp/ob-496-x)
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 6s, 1 declined
+
+✻ Brewed for 6s · done 09:56 · 0 tokens
+
+❯ run: npm view left-pad version
+
+● I run it.
+
+● Bash(npm view left-pad version)
+────────────────────────────────────────────────────────────
+  Bash command
+
+  npm view left-pad version
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for `npm view` commands this
+       session
+    3. Yes, and don't ask again in this project
+       saves Bash(npm view:*) in
+       .onlybash/settings.local.json
+    4. Yes, and switch to auto mode
+    5. No, and tell OnlyBash what to do differently (esc)
+
+  enter to submit · tab to add a comment · esc to cancel
+
+=== en · 2: not asked again
+❯ run: mkdir -p build && cp a.go /tmp/ob-496-x
+
+● I run it.
+
+● Bash(mkdir -p build && cp a.go /tmp/ob-496-x)
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 6s, 1 declined
+
+✻ Brewed for 6s · done 09:56 · 0 tokens
+
+❯ run: npm view left-pad version
+
+● I run it.
+
+● Bash(npm view left-pad version)
+  ⎿  1.3.0
+Thought for 7s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":2499,"exit_code":0,"ok":true,"output_trunca
+  ted":false,"stderr":"","stdout":"1.3.0\n","timed_out":fals
+  e}
+
+✻ Pondered for 7s · done 09:56 · 0 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== de · a command that writes elsewhere
+❯ run: mkdir -p build && cp a.go /tmp/ob-496-x
+
+● I run it.
+
+● Bash(mkdir -p build && cp a.go /tmp/ob-496-x)
+
+────────────────────────────────────────────────────────────
+  Bash-Befehl
+
+  mkdir -p build && cp a.go /tmp/ob-496-x
+
+  Möchtest du fortfahren?
+
+  ❯ 1. Ja
+    2. Ja, und bei Befehlen mit `mkdir` und `cp` in dieser
+       Sitzung nicht mehr fragen
+    3. Ja, und in den Auto-Modus wechseln
+    4. Nein, und OnlyBash sagen, was es anders machen soll
+       (esc)
+
+  ↑/↓ bewegt · enter wählt · tab kommentiert · esc bricht ab
+
+=== de · tab: a comment
+❯ run: mkdir -p build && cp a.go /tmp/ob-496-x
+
+● I run it.
+
+● Bash(mkdir -p build && cp a.go /tmp/ob-496-x)
+
+────────────────────────────────────────────────────────────
+  Bash-Befehl
+
+  mkdir -p build && cp a.go /tmp/ob-496-x
+
+  Möchtest du fortfahren?
+
+  ❯ 1. Ja
+       only this one█
+    2. Ja, und bei Befehlen mit `mkdir` und `cp` in dieser
+       Sitzung nicht mehr fragen
+    3. Ja, und in den Auto-Modus wechseln
+    4. Nein, und OnlyBash sagen, was es anders machen soll
+       (esc)
+
+  enter sendet · tab schließt · esc lehnt ab
+
+=== de · esc: no
+❯ run: mkdir -p build && cp a.go /tmp/ob-496-x
+
+● I run it.
+
+● Bash(mkdir -p build && cp a.go /tmp/ob-496-x)
+  ⎿  Unterbrochen · Was soll OnlyBash stattdessen tun?
+Nachgedacht: 6s, 1 abgelehnt
+
+✻ Gebraut · 6s · fertig um 09:57 · 0 Token
+
+────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten
+
+=== de · a command
+  ⎿  Unterbrochen · Was soll OnlyBash stattdessen tun?
+Nachgedacht: 6s, 1 abgelehnt
+
+✻ Gebraut · 6s · fertig um 09:57 · 0 Token
+
+❯ run: npm view left-pad version
+
+● I run it.
+
+● Bash(npm view left-pad version)
+────────────────────────────────────────────────────────────
+  Bash-Befehl
+
+  npm view left-pad version
+
+  Möchtest du fortfahren?
+
+  ❯ 1. Ja
+    2. Ja, und bei Befehlen mit `npm view` in dieser Sitzung
+       nicht mehr fragen
+    3. Ja, und in diesem Projekt nicht mehr fragen
+       speichert Bash(npm view:*) in
+       .onlybash/settings.local.json
+    4. Ja, und in den Auto-Modus wechseln
+    5. Nein, und OnlyBash sagen, was es anders machen soll
+       (esc)
+
+  ↑/↓ bewegt · enter wählt · tab kommentiert · esc bricht ab
+
+=== de · 2: not asked again
+❯ run: mkdir -p build && cp a.go /tmp/ob-496-x
+
+● I run it.
+
+● Bash(mkdir -p build && cp a.go /tmp/ob-496-x)
+  ⎿  Unterbrochen · Was soll OnlyBash stattdessen tun?
+Nachgedacht: 6s, 1 abgelehnt
+
+✻ Gebraut · 6s · fertig um 09:57 · 0 Token
+
+❯ run: npm view left-pad version
+
+● I run it.
+
+● Bash(npm view left-pad version)
+  ⎿  1.3.0
+Nachgedacht: 7s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":2295,"exit_code":0,"ok":true,"output_trunca
+  ted":false,"stderr":"","stdout":"1.3.0\n","timed_out":fals
+  e}
+
+✻ Durchdacht · 7s · fertig um 09:57 · 0 Token
+────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten

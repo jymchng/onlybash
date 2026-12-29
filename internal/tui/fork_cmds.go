@@ -5,6 +5,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"time"
@@ -25,6 +26,11 @@ type forkedMsg struct {
 	where              string // the copy does not simply go into a worktree of its own here
 	err                error
 }
+
+// forkLimit is how long /fork may take; tests shorten it.
+var forkLimit = 15 * time.Second
+
+var errGitSlow = errors.New("git did not answer")
 
 // forkCommand runs /fork [prompt]: a copy of the conversation becomes a
 // background session, which starts on the prompt or waits for one.
@@ -49,10 +55,14 @@ func (m *model) forkCommand(args string) tea.Cmd {
 	ws, _ := os.Getwd()
 	moved := m.opts.InWorktree != nil
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), forkLimit)
 		defer cancel()
 		out := forkedMsg{command: command, title: title, prompted: prompt != ""}
 		ws, out.where = forkFolder(ctx, ws, moved, meta)
+		if ctx.Err() != nil {
+			out.err = errGitSlow // not the daemon, which nobody has asked yet
+			return out
+		}
 		if out.id, out.err = c.CopyConversation(ctx, agentID, ws, from); out.err != nil {
 			return out
 		}
@@ -95,6 +105,8 @@ func (m *model) forked(msg *forkedMsg) tea.Cmd {
 		where = " " + msg.where
 	}
 	switch {
+	case errors.Is(msg.err, errGitSlow):
+		m.sessionReply(msg.command, i18n.T("Could not fork. ")+i18n.F("git took longer than %s in this folder. Try again: %s", forkLimit, msg.command), true)
 	case msg.err != nil:
 		m.sessionReply(msg.command, i18n.T("Could not fork. ")+m.errText(msg.err, msg.command), true)
 	case msg.prompted:
