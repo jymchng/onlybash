@@ -49,7 +49,7 @@ func (m *model) sideQuestion(command, question string) tea.Cmd {
 // answerAside has a question answered from a throwaway copy of the conversation,
 // with no tools; neither the question nor the answer joins the conversation.
 func (m *model) answerAside(ctx context.Context, question string) func() (string, error) {
-	in := &client.Aside{Agent: m.opts.AgentID, Session: m.sessionID, Question: question, Execution: m.opts.turnExecution(), Metadata: taskMetadata(&m.opts)}
+	in := &client.SideQuestion{Agent: m.opts.AgentID, Session: m.sessionID, Question: question, Execution: m.opts.turnExecution(), Metadata: taskMetadata(&m.opts)}
 	in.Dir, _ = os.Getwd()
 	c := m.opts.Client
 	return func() (string, error) { return c.AskAside(ctx, in) }

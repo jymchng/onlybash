@@ -15,12 +15,6 @@ import (
 func TestCommandsOnThePage(t *testing.T) {
 	b := chrome.Start(t)
 	var sent atomic.Int32
-	address := pageLab(t, func(_ http.ResponseWriter, r *http.Request) bool {
-		if strings.HasSuffix(r.URL.Path, "/send") {
-			sent.Add(1)
-		}
-		return false
-	})
 	rows := `[...document.querySelectorAll('.offered li')].map((n) => n.firstChild.textContent.split(' ')[0]).join()`
 	line := func(p *chrome.Page, text string) {
 		t.Helper()
@@ -30,6 +24,12 @@ func TestCommandsOnThePage(t *testing.T) {
 	}
 	send := `(document.querySelector('#line').form.requestSubmit(), null)`
 	for name, p := range map[string]*chrome.Page{"phone": b.Phone(), "desk": b.Desk()} {
+		address := pageLab(t, func(_ http.ResponseWriter, r *http.Request) bool {
+			if strings.HasSuffix(r.URL.Path, "/send") {
+				sent.Add(1)
+			}
+			return false
+		})
 		p.Go(address + "#code=standin-code")
 		p.Press("Release notes for 2.4")
 		line(p, "/")
@@ -40,10 +40,11 @@ func TestCommandsOnThePage(t *testing.T) {
 
 		line(p, "/btw is the archive old?")
 		chrome.Eval[any](p, send)
-		p.Until("the answer beside", `document.querySelector('.beside strong')?.textContent === 'Yes'`)
+		p.Until("the answer beside", `document.querySelector('.sidenote strong')?.textContent === 'Yes'`)
 		p.Sees("is the archive old?")
 		if name == "desk" { // Enter runs what is marked
 			line(p, "/rec")
+			chrome.Eval[any](p, `(window.matchMedia = () => ({ matches: true }), null)`) // a mouse, which this Chrome has not
 			p.Until("one", rows+` === '/recap'`)
 			p.Key("Enter")
 		} else {
@@ -53,8 +54,8 @@ func TestCommandsOnThePage(t *testing.T) {
 		p.Sees("the tag is missing.")
 		p.Until("the line is empty", `document.querySelector('#line').value === ''`)
 		p.Shot("beside-" + name)
-		chrome.Eval[any](p, `([...document.querySelectorAll('.beside button')].at(-1).click(), null)`)
-		p.Until("one is closed", `document.querySelectorAll('.beside').length === 1`)
+		chrome.Eval[any](p, `([...document.querySelectorAll('.sidenote button')].at(-1).click(), null)`)
+		p.Until("one is closed", `document.querySelectorAll('.sidenote').length === 1`)
 
 		for text, want := range map[string]string{
 			"/permissions":   "/permissions is for the terminal. There, go on with: onlybash --resume ",
@@ -76,10 +77,11 @@ func TestCommandsOnThePage(t *testing.T) {
 		line(p, "/compact keep the names")
 		chrome.Eval[any](p, send)
 		p.Sees("about 48,200 tokens are now 2,100")
-		p.Until("what was beside is still there", `document.querySelectorAll('.beside').length === 1`)
+		p.Until("what was beside is still there", `document.querySelectorAll('.sidenote').length === 1`)
 		line(p, "/context")
 		chrome.Eval[any](p, send)
 		p.Sees("48,200 of 155,000 tokens (31%)")
+		p.Until("it opens there", `document.activeElement.className === 'room' && document.activeElement.getBoundingClientRect().top < innerHeight - 200`)
 		p.Shot("context-" + name)
 		chrome.Eval[any](p, `(history.back(), null)`)
 		line(p, "/release 2.4")

@@ -176,7 +176,7 @@ export class Complete {
     this.box.hidden = !options.length;
     this.box.replaceChildren(...options.map(({ name, act, does, hint, aliases }, i) => {
       const props = { id: `${this.id}-${i}`, role: 'option', on: { click: () => this.choose(i) } };
-      if (act) return el('li', props, el('span', { class: 'any' }, name, hint && el('i', {}, ' ' + printable(hint))), el('small', {}, printable(does || '') + (aliases?.length ? ` (${aliases.join(', ')})` : '') + (act === 'terminal' ? ' · ' + words.inTerminal : '')));
+      if (act) return el('li', { ...props, class: 'told' }, el('span', { class: 'any' }, name, hint && el('i', {}, ' ' + printable(hint))), el('small', {}, printable(does || '') + (aliases?.length ? ` (${aliases.join(', ')})` : '') + (act === 'terminal' ? ' · ' + words.inTerminal : '')));
       const at = name.lastIndexOf('/', name.length - 2) + 1;
       return el('li', props,
         el('span', { class: 'any' }, printable(name.slice(at))), at > 0 && el('small', {}, printable(name.slice(0, at))));

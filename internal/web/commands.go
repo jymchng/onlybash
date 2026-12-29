@@ -200,7 +200,7 @@ func (s *Server) aside(w http.ResponseWriter, r *http.Request) error {
 	agent, exec, meta, _ := server.BrowserTurn(tasks)
 	ctx, stop := context.WithTimeout(r.Context(), client.AsideWait)
 	defer stop()
-	got, err := s.api.AskAside(ctx, &client.Aside{Agent: agent, Dir: meta[server.ProjectDirKey], Session: sess.ID, Question: ask, Execution: exec, Metadata: meta})
+	got, err := s.api.AskAside(ctx, &client.SideQuestion{Agent: agent, Dir: meta[server.ProjectDirKey], Session: sess.ID, Question: ask, Execution: exec, Metadata: meta})
 	if err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
 			return refuse(http.StatusGatewayTimeout, "no_answer", "There was no answer in three minutes.")

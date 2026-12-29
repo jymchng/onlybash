@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -24,8 +25,11 @@ func lastSaid(req model.Request) string {
 // The commands of a conversation: the terminal's, what is for the terminal
 // only, and the person's own, which one sends as a message.
 func TestCommands(t *testing.T) {
+	var mu sync.Mutex
 	var got []string
 	l := newLab(t, func(_ context.Context, req model.Request) model.Message {
+		mu.Lock()
+		defer mu.Unlock()
 		got = append(got, lastSaid(req))
 		return say("fine")
 	})
@@ -63,21 +67,25 @@ func TestCommands(t *testing.T) {
 			t.Errorf("%s: %q, not %q", name, act[name], want)
 		}
 	}
+	st, body := b.do("POST", "/web/sessions/"+k.SessionID+"/send", map[string]any{"id": "greet-0001", "text": "/greet Ada"}, nil)
+	var out sent
+	if st != 202 || json.Unmarshal([]byte(body), &out) != nil {
+		t.Fatalf("%d %s", st, body)
+	}
+	if k := l.over(out.TaskID); k.State != core.TaskCompleted {
+		t.Errorf("%s: %s", k.State, k.Error)
+	}
+	mu.Lock()
+	if !slices.ContainsFunc(got, func(s string) bool { return strings.Contains(s, "Greet Ada warmly.") }) {
+		t.Errorf("the command was not expanded: %q", got)
+	}
+	mu.Unlock()
 	if st, _ := b.do("GET", "/web/sessions/"+k.SessionID+"/commands?new=1", nil, nil); st != 403 {
 		t.Errorf("for a new conversation, which is off: %d", st)
 	}
 	l.allowNew("true")
 	if act, _ := list(k.SessionID, "?new=1"); act["/greet"] != "send" {
 		t.Errorf("for a new conversation: %v", act)
-	}
-	st, body := b.do("POST", "/web/sessions/"+k.SessionID+"/send", map[string]any{"id": "greet-0001", "text": "/greet Ada"}, nil)
-	var out sent
-	if st != 202 || json.Unmarshal([]byte(body), &out) != nil {
-		t.Fatalf("%d %s", st, body)
-	}
-	l.over(out.TaskID)
-	if !slices.ContainsFunc(got, func(s string) bool { return strings.Contains(s, "Greet Ada warmly.") }) {
-		t.Errorf("the command was not expanded: %q", got)
 	}
 	none := l.over(l.turn("no commands", core.PermManual, map[string]string{"disable_skills": "true"}).ID)
 	if act, off := list(none.SessionID, ""); len(act) > 0 || !off {

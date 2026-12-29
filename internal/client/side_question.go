@@ -15,8 +15,8 @@ const AsideWait = 3 * time.Minute
 // RecapPrompt asks for Claude Code's /recap: where the conversation stands.
 const RecapPrompt = "In one or two sentences, recap this conversation for someone returning to it: what the task is and where it stands now. Reply with the recap only."
 
-// Aside is what a side question runs with. Metadata is the conversation's.
-type Aside struct {
+// SideQuestion is what a side question runs with. Metadata is the conversation's.
+type SideQuestion struct {
 	Agent, Dir, Session, Question string
 	Execution                     core.ExecutionConfig
 	Metadata                      map[string]string
@@ -24,7 +24,7 @@ type Aside struct {
 
 // AskAside has a question answered from a throwaway copy of the conversation,
 // with no tools; neither the question nor the answer joins the conversation.
-func (c *Client) AskAside(ctx context.Context, in *Aside) (string, error) {
+func (c *Client) AskAside(ctx context.Context, in *SideQuestion) (string, error) {
 	md := map[string]string{}
 	for k, v := range in.Metadata {
 		md[k] = v
