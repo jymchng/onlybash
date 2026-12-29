@@ -113,4 +113,6 @@ type SpendingGroup struct {
 	UnpricedTokens int64    `json:"unpriced_tokens"`
 	// ContextWindow is the model's, in the last event of a turn, when known.
 	ContextWindow int `json:"context_window,omitempty"`
+	// MaxOutputTokens is how long a reply can be, there too.
+	MaxOutputTokens int `json:"max_output_tokens,omitempty"`
 }

@@ -707,7 +707,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		PromptCache:       promptCachePolicy(flag),
 		Prompt:            task.Input,
 		Execution:         task.Execution,
-		Events:            s.withModelUsage(task, tally, func(m string) int { return s.providers.contextWindow(context.WithoutCancel(ctx), agent.Provider, m) }, e.eventSink(ctx, task, session, hold)),
+		Events: s.withModelUsage(task, tally, func(m string) (window, output int) {
+			return s.providers.contextWindow(context.WithoutCancel(ctx), agent.Provider, m), runtime.OutputLimit(provider, m, config.MaxOutputTokens(flag))
+		}, e.eventSink(ctx, task, session, hold)),
 		Skills:            runSkills,
 		NoSkillCommands:   !on.SkillCommands,
 		Ask:               e.askUser(task, session, depth),

@@ -123,7 +123,7 @@ func (t *runTally) spent(others float64) *core.TaskSpending {
 // withModelUsage adds to the last event of a turn, for a client that asked
 // with MetaDescribe, what each model used: the turn's own replies and what
 // the conversation's others hold (subagents, goal checks).
-func (s *Server) withModelUsage(task *core.Task, tally *runTally, window func(model string) int, sink func(core.Event)) func(core.Event) {
+func (s *Server) withModelUsage(task *core.Task, tally *runTally, limits func(model string) (window, output int), sink func(core.Event)) func(core.Event) {
 	if task.Metadata[core.MetaDescribe] != "true" {
 		return sink
 	}
@@ -139,7 +139,7 @@ func (s *Server) withModelUsage(task *core.Task, tally *runTally, window func(mo
 			groups := make([]core.SpendingGroup, len(rows))
 			for i, r := range rows {
 				groups[i] = r.Group(r.Model)
-				groups[i].ContextWindow = window(r.Model)
+				groups[i].ContextWindow, groups[i].MaxOutputTokens = limits(r.Model)
 			}
 			ev.Data["model_usage"] = groups
 		}

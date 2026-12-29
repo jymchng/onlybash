@@ -51,7 +51,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 	}
 
 	var forward *forwarder
-	if streaming && opts.Client != nil {
+	if opts.Client != nil {
 		forward = newForwarder(ctx, opts, emit)
 		defer forward.close()
 	}
@@ -129,7 +129,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		obj := resultLine(subtype, res, sessionID, data)
 		usd, _ := obj["total_cost_usd"].(float64)
 		opts.spentUSD += usd
-		obj["num_turns"], obj["duration_ms"], obj["permission_denials"] = turns, durationMS, denied
+		obj["num_turns"], obj["duration_ms"], obj["permission_denials"] = turns, durationMS, append(denied, forward.refused()...)
 		reason, _ := data["reason"].(string)
 		switch {
 		case !isError:
@@ -151,6 +151,9 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		}
 		if isError {
 			obj["errors"] = []string{res}
+			if status := num("status"); status > 0 {
+				obj["api_error_status"] = int(status)
+			}
 			if part := data["partial_output"]; part != nil {
 				obj["partial_output"] = part
 			}
@@ -282,7 +285,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			if why, refused := ev.Data["refused"].(string); refused && c.ID != "" {
 				denied = append(denied, c.denial)
 				if ev.Data["refused_by_hook"] != true && opts.PermissionPromptTool == "" {
-					system(map[string]any{"subtype": "permission_denied", "tool_name": c.Tool, "tool_use_id": id, "message": why})
+					system(deniedLine(c.denial, why))
 				}
 			}
 			emit(messageLine(sessionID, "user", "", toolResult(ev)))

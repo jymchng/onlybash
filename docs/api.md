@@ -1388,7 +1388,7 @@ output, `task.started` has `about`: `tools`, `mcp_servers`, `mcp_server_errors`,
 [init line](reference.md#what-a-script-reads-from--p); and the last event has
 `model_usage`, one row for each model the turn, its subagents and its goal
 checks used (`name`, the token counts, `cost_usd`, which is `null` when no
-reply had a known price, and `unpriced_tokens`).
+reply had a known price, `unpriced_tokens`, `context_window` when it is known and `max_output_tokens`).
 
 ### Subagent lifecycle events
 
