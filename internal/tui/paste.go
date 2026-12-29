@@ -284,14 +284,22 @@ func (m *model) editRow(line string, col int) {
 	m.input.SetCursor(min(col, utf8.RuneCountInString(line)))
 }
 
-// rowKey edits across the lines of a prompt as Claude Code does: ctrl+j
-// breaks the line at the cursor; backspace at a line's start joins it to the
-// line above, delete at its end joins the line below; ← at a line's start
-// goes to the end of the line above, → at its end to the start of the next.
+// rowKey edits across the lines of a prompt as Claude Code does: ctrl+j, and
+// enter after a "\", breaks the line at the cursor; backspace at a line's
+// start joins it to the line above, delete at its end joins the line below; ←
+// at a line's start goes to the end of the line above, → at its end to the
+// start of the next.
 func (m *model) rowKey(key string) bool {
 	v := m.input.Value()
 	pos, n := m.input.Position(), utf8.RuneCountInString(v)
 	switch key {
+	case "enter":
+		rs := []rune(v)
+		if pos == 0 || rs[pos-1] != '\\' {
+			return false
+		}
+		m.setLiveLine(string(rs[:pos-1])+"\n", string(rs[pos:]))
+		return true
 	case "ctrl+j":
 		rs := []rune(v)
 		m.setLiveLine(string(rs[:pos])+"\n", string(rs[pos:]))

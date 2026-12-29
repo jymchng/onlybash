@@ -116,7 +116,7 @@ Cards and names such as P19 are explained under
 | `/ship`, `/steward` | partly | on GitHub with `gh`; the model makes the commit, the push and the pull request itself, so each asks or runs as your rules say, and there is no countdown before them. Not on GitLab, Bitbucket or Azure DevOps ([`/ship`](skills-and-mcp.md#bundled-ship-and-steward); `internal/runtime/ship_test.go`, `internal/server/ship_test.go`) |
 | `/tasks`, `/bashes` | same | names a subagent's model; also the goal and the copies made with `/fork`; asks before it removes a reminder or stops either of these ([`/tasks`](tui.md#tasks); `internal/tui/bgtasks_test.go`) |
 | `/team-onboarding` | missing | P24 |
-| `/terminal-setup` | missing | Shift+Enter needs a terminal that sends it; `Ctrl+J` always works; P24 |
+| `/terminal-setup` | partly | the binding for Shift+Enter in VS Code, Cursor, Devin Desktop, Alacritty and Zed; does not change `gpuAcceleration` or the wheel of the editor, and says for Apple's Terminal and iTerm2 what to turn on instead of doing it ([Shift+Enter](tui.md#shiftenter), `internal/termsetup/termsetup_test.go`) |
 | `/focus` | same | [The focus view](tui.md#the-focus-view), `internal/tui/focus_test.go`; the lines are counted from the file snapshots |
 | `/theme` | partly | [Themes](tui.md#themes): `auto`, files, a new one or a change with a live preview (`internal/tui/theme_editor_test.go`), a changed file counts at once; 15 of the tokens, the others colour what is not here or are ignored; the list shows the marked one, `Ctrl+T` switches the colours of code; two themes with high contrast are ours |
 | `/tui`, `/scroll-speed` | missing | OnlyBash always uses the whole screen |
@@ -530,6 +530,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `!`: `Tab` from earlier lines, the list of paths | same | `internal/tui/shell_complete.go`; `Tab` again shows an older line (run) |
 | `Enter`, `Ctrl+J`, `Esc`, `Ctrl+C`, `Ctrl+L`, `Ctrl+G`, `Ctrl+S`, `Ctrl+V`, `Ctrl+B`, `Ctrl+Z`, `Ctrl+X Ctrl+K`, `Ctrl+X Ctrl+S`, `Ctrl+X Enter`, `Shift+Tab`, `Tab`, `↓`, `?`, `!`, `/`, `@` | same | [Interaction](tui.md#interaction), `internal/tui/app.go` (run) |
 | `Enter` with the command menu open | same | runs the marked command; none is marked after a typo ([Interaction](tui.md#interaction), `internal/tui/slash_enter_test.go`) |
+| `Shift+Enter`, `Option+Enter`, `\` and `Enter` | same | also in tmux with `extended-keys`; not on Windows outside of WSL ([Shift+Enter](tui.md#shiftenter), `internal/tui/keyboard_test.go`) |
 | `Ctrl+D` | same | `internal/tui/leave.go` (`internal/tui/leave_test.go`) |
 | `Ctrl+R` | same | the dialog of its full screen: a list with a preview, `Ctrl+S` for the scope, words of pasted texts; it opens with this project ([Searching your prompts](tui.md#searching-your-prompts), `internal/tui/history_search_test.go`) |
 | `↑` | same | takes back all queued messages, also those that the running turn has not read yet; a command or `!` lines only alone (`internal/tui/queue_takeback_test.go`) |

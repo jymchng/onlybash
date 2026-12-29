@@ -75,6 +75,7 @@ var slashCommands = []slashCommand{
 	{Name: "/color", Description: "Set the Prompt Bar Colour for This Session", Hint: "[red|blue|green|yellow|purple|orange|pink|cyan|default]"},
 	{Name: "/changelog", Description: "See What Changed in Each Release (also /release-notes)", Aliases: []string{"/release-notes"}},
 	{Name: "/keybindings", Description: "Create or Reload Your Keybindings File"},
+	{Name: "/terminal-setup", Description: "Make Shift+Enter Break the Line in This Terminal"},
 	{Name: "/statusline", Description: "Show What You Ask For Under the Footer", Hint: "[what to show|command|delete]"},
 	{Name: "/focus", Description: "Show Only the Last Prompt, One Line for the Tools and the Answer"},
 	{Name: "/theme", Description: "Change the Colour Theme", Hint: "[name]"},

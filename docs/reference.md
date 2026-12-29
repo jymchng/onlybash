@@ -349,6 +349,7 @@ one and say its id. A value that is wrong, and a command that only the terminal 
 | `/restart-daemon` | Restart the background daemon on this build |
 | `/color [name\|default]` | The prompt bar's colour for this session (red, blue, green, yellow, purple, orange, pink, cyan; none: random) |
 | `/changelog`, `/release-notes` | Releases with what each brought, and where your last update started; Enter reads one, typing searches |
+| `/terminal-setup` | Give this terminal a key binding so that [Shift+Enter breaks the line](tui.md#shiftenter) (VS Code, Cursor, Devin Desktop, Alacritty, Zed), or say what it needs |
 | `/keybindings` | Create `~/.onlybash/keybindings.json` if missing, reload it and list the bindings and actions |
 | `/statusline [what to show\|command\|delete]` | Have the agent write a status line, or set, show or remove its command (setting `statusLine`) |
 | `/focus` | Show only the last prompt, one line for the tool calls and the answer, or everything again; kept for the next conversation ([The focus view](tui.md#the-focus-view)) |

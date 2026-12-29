@@ -900,7 +900,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | Paste | As in Claude Code 2.1.353, a paste stays in the prompt and nothing is sent until Enter. Short text (up to 2 line breaks and 800 characters) goes in at the cursor as typed, with `❯` on the first row and later rows indented. Its indentation and its blank lines stay, on the screen and in what is sent (in the row you edit a tab becomes four spaces); only the blank lines before and after the whole prompt go. Longer text becomes one `[Pasted text #N +K lines]` token (`[Pasted text #N]` for a single long line; `N` counts up for the session, `K` counts line breaks), and the footer says `paste again to expand`. Pasting the same text again swaps the token for the text. The token acts as one character: Backspace just after it deletes it, and `←`/`→` step over it. Enter sends the pasted text in the token's place. A dropped file is a paste of its path: a picture then opens from anywhere; a path inside other pasted text does not have that effect. `↑` history recalls the prompt with the token. A newline inside an unbracketed burst of keys is still taken as Enter. |
 | `Ctrl+V` | Paste a picture from the clipboard, as in Claude Code (on Windows and WSL also `Alt+V`, for terminals that keep `Ctrl+V`). It shows as `[Image #N]` at the cursor, acts as one character, and is sent with the prompt if the token is still there on Enter. A clipboard that has plain text pastes the text, as before. Needs `wl-clipboard` (Wayland) or `xclip` (X11) on Linux and nothing on macOS (`pngpaste` is used when installed), Windows and WSL; a missing tool is named with the command that installs it. Over SSH the clipboard is on the other computer: copy the file over and paste its path. Not with a server on another computer, in shell mode or in a subagent's view; while a turn runs, the prompt waits for its end. [Limits](guides/questions-answered.md#how-do-i-show-the-agent-a-picture). |
 | Invisible characters | As in Claude Code, Enter removes characters that a terminal draws as nothing (tag characters, bidirectional controls, zero-width spaces, control characters) from the prompt and from the pastes in it, so what you send is what you saw. It says `Removed 3 invisible characters from your prompt`, and history keeps the cleaned text. A command or `!` line is not run at once: it goes back into the prompt with `Removed 3 invisible characters · review · enter to send`, and a second Enter runs it. The joiners of Persian and Indic scripts, emoji sequences and the variants of Chinese characters stay. The same holds for the agents hub's task and reply lines and for `onlybash "prompt"`. `-p`, `--bg` and a piped prompt are sent as given: a script says exactly what it means. |
-| Prompt of several lines | Edited as in Claude Code 2.1.353. `Ctrl+J` breaks the line at the cursor. Backspace at the start of a line joins it to the line above, and Delete at its end joins the line below. `←` at a line's start goes to the end of the line above, and `→` at its end goes to the start of the next. `↑`/`↓` move between lines and keep the column; `↑` on the first line recalls history, and `↓` comes back to the whole draft. Home/End go to the start or end of the current line. Enter sends every line. |
+| Prompt of several lines | Edited as in Claude Code 2.1.353. `Ctrl+J` breaks the line at the cursor, and so do `Alt+Enter`, [`Shift+Enter`](#shiftenter) and Enter after a `\`. Backspace at the start of a line joins it to the line above, and Delete at its end joins the line below. `←` at a line's start goes to the end of the line above, and `→` at its end goes to the start of the next. `↑`/`↓` move between lines and keep the column; `↑` on the first line recalls history, and `↓` comes back to the whole draft. Home/End go to the start or end of the current line. Enter sends every line. |
 | `Ctrl+D` | On an empty prompt: `ctrl+d again to exit`; a second one within 800 ms [leaves](#leaving-a-conversation). With text in the prompt it deletes the character after the cursor. |
 | `Ctrl+L` | Draw the screen again, when something garbled it; the conversation and your input stay. |
 | `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped; the answer so far and what a stopped command had printed stay, on the screen and for the model, and after reopening the conversation shows where it was stopped); while viewing a live agent, stop it (otherwise return to main). |
@@ -955,6 +955,33 @@ and follows a turn that runs. Your draft and the place in the conversation stay.
 
 Answers of commands such as `/status` are not in it. An answer from before
 OnlyBash kept the model with it shows only the time.
+
+### Shift+Enter
+
+Most terminals send the same for Enter and Shift+Enter until a program asks for more.
+OnlyBash asks with the kitty keyboard protocol while it has the screen (and in tmux, xterm
+and WezTerm with `modifyOtherKeys`), so Shift+Enter breaks the line without a setup in
+Ghostty, Kitty, iTerm2, Warp, foot, WezTerm and Alacritty 0.16.
+
+In VS Code, Cursor, Devin Desktop, Zed and an older Alacritty run `/terminal-setup` once. It
+adds one binding, `shift+enter` sending Escape and Enter, to the terminal's own
+`keybindings.json`, `keymap.json` or `alacritty.toml`. Comments and the other bindings
+stay, a copy of the file is kept beside it as `….bak`, and a binding for Shift+Enter that is
+there already is left alone. A file that is a symbolic link, cannot be read, or belongs to a
+terminal on another computer (SSH, a remote window) is not touched: the binding is shown, to
+add by hand. Nothing else in the editor's settings is changed.
+
+Inside tmux it needs these lines in `~/.tmux.conf`; then run `tmux source-file ~/.tmux.conf`,
+detach, attach again and start OnlyBash again:
+
+```
+set -s extended-keys on
+set -as terminal-features 'xterm*:extkeys'
+```
+
+gnome-terminal and the terminals of JetBrains have no such key: use `Ctrl+J`, or `\` and then
+Enter. So does OnlyBash on Windows outside of WSL. In Apple's Terminal, turn on "Use Option as
+Meta Key" in the profile's Keyboard settings for Option+Enter.
 
 ### Keybindings
 
