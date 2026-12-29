@@ -68,7 +68,7 @@ func TestReadWhileShut(t *testing.T) {
 	shut := func(after time.Duration) {
 		var h syscall.Handle
 		err := Patiently(func() (err error) { // a virus scanner may look at the file
-			h, err = syscall.CreateFile(name, syscall.GENERIC_READ, 0, nil, syscall.OPEN_EXISTING, 0, 0)
+			h, err = syscall.CreateFile(name, syscall.GENERIC_WRITE, 0, nil, syscall.OPEN_EXISTING, 0, 0)
 			return err
 		})
 		if err != nil {
