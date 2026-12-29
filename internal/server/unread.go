@@ -6,9 +6,11 @@ package server
 // an idle session.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -26,6 +28,33 @@ func (e *Executor) queueMessage(sessionID string, m *runtime.SessionMessage) *ru
 	e.srv.shells.QueueMessage(sessionID, m)
 	e.srv.turns.deliver(sessionID)
 	return m
+}
+
+// unread takes what a turn of the session left in its inbox and no client
+// sends again.
+func (e *Executor) unread(sessionID string, m *runtime.UserMessage) {
+	out := &runtime.SessionMessage{Text: m.Text, Row: core.NoticeFrom(m.Text), From: cmp.Or(m.From, "another agent")}
+	if !m.NotTyped {
+		out.Typed, out.FileMentions, out.NamedFiles = true, m.FileMentions, m.NamedFiles
+	}
+	e.queueMessage(sessionID, out)
+}
+
+// typedTurn makes the turn that m starts the person's own.
+func typedTurn(m *runtime.SessionMessage) func(*core.Task) {
+	if !m.Typed {
+		return nil
+	}
+	return func(t *core.Task) {
+		delete(t.Metadata, "message_from")
+		t.Metadata[core.MetaLate] = "true"
+		if len(m.FileMentions) > 0 {
+			t.Metadata[core.MetaFileMentions] = strings.Join(m.FileMentions, "\n")
+		}
+		if len(m.NamedFiles) > 0 {
+			t.Metadata[core.MetaNamedFiles] = strings.Join(m.NamedFiles, "\n")
+		}
+	}
 }
 
 // deliver starts a turn for the session's unread messages if nothing runs in
@@ -73,7 +102,7 @@ func (t *turnGates) startUnread(ctx context.Context, sessionID string) {
 	}
 	r := &recipient{Recipient: runtime.Recipient{Name: firstNonEmpty(sess.Title, sess.ID), SessionID: sessionID}, agentID: last.AgentID, last: last}
 	id, claimed := core.NewID(core.PrefixTask), false
-	_, err = t.srv.executor.startTurnWith(ctx, r, m.Text, m.From, turnStart{extra: m.Reply, taskID: id, admit: func() error {
+	_, err = t.srv.executor.startTurnWith(ctx, r, m.Text, m.From, turnStart{extra: m.Reply, taskID: id, edit: typedTurn(m), admit: func() error {
 		last, idle, err := t.newest(ctx, sessionID)
 		if err != nil {
 			return err

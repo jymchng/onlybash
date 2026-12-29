@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-474/d/proj
+
+[38;5;205m[48;5;236m❯ [39mrun: touch made [49m
+
+[38;5;205m● [39mBash[38;5;245m(touch made)[39m
+  [38;5;245m⎿ [39m [38;5;245m(No output)[39m
+[38;5;245mThought for 2s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":99,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"","timed_out":false}
+
+[38;5;245m✻ Brewed for 2s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mhello from my phone [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello from my phone
+
+[38;5;245m✻ Pondered for 0s · 120 tokens
+
+
+────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;245m⏸ manual mode on · ? for shortcuts · ← for agents[39m
+

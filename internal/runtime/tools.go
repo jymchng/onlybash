@@ -686,7 +686,7 @@ func commandDangerous(cmd, root string) bool {
 			return true
 		}
 	}
-	return startsDestructive(cmd) || goalCheckChange.MatchString(cmd) || touchesApprovals(cmd) && !readOnlyCommand(cmd, root)
+	return startsDestructive(cmd) || goalCheckChange.MatchString(cmd) || touchesApprovals(cmd, root) && !readOnlyCommand(cmd, root)
 }
 
 // gate consults the approval gate. A nil gate allows everything; a nil error

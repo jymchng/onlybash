@@ -1,0 +1,34 @@
+
+● Bash(bash -c 'exec 3<>/dev/tcp/127.0.0.1/3128; printf "CONNECT packages.example:443 HTTP/1.1\r\n…)
+  ⎿  HTTP/1.1 403 Forbidden
+     Connection: close
+     Content-Type: text/plain; charset=utf-8
+     X-Content-Type-Options: nosniff
+     … +4 lines
+
+● The command ended.
+
+❯ run: bash -c 'exec 3<>/dev/tcp/127.0.0.1/3128; printf "CONNECT packages.example:443
+  HTTP/1.1\r\n\r\n" >&3; head -c 300 <&3'
+
+● Bash(bash -c 'exec 3<>/dev/tcp/127.0.0.1/3128; printf "CONNECT packages.example:443 HTTP/1.1\r\n…)
+  ⎿  HTTP/1.1 403 Forbidden
+     Connection: close
+     Content-Type: text/plain; charset=utf-8
+     X-Content-Type-Options: nosniff
+     Date: Mon, 28 Dec 2026 17:03:10 GMT
+     Content-Length: 194
+
+     OnlyBash's sandbox: packages.example is not among the hosts that commands may connect to, and
+     no other can be allowed here
+Thought for 0s, ran 1 shell command
+
+● The command ended.
+
+✻ Brewed for 0s · 2.6k tokens
+                                The sandbox refused a connection to packages.example · /permissions
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+
