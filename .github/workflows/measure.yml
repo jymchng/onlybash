@@ -1,0 +1,24 @@
+name: measure
+on: {push: {branches: [card-530-measure]}}
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: {POSTGRES_PASSWORD: onlybash}
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      ONLYBASH_TEST_DB_URL: postgres://postgres:onlybash@127.0.0.1:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - run: |
+          set +e
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null
+          echo BEGINS
+          go test -race -timeout 5m ./internal/server ./internal/store -run "LastChangeCounts|AnOldChange|TheServerStops" > out.txt 2>&1; c=$?
+          grep -v '^2026\|^{"time\|^=== ' out.txt | grep -A18 '^ *--- FAIL\|DATA RACE\|^panic\|^# ' | head -150; tail -4 out.txt; echo ENDS $c; exit $c
