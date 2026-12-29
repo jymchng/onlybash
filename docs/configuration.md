@@ -2436,9 +2436,12 @@ With the tool `spawn_session` the agent starts a conversation of its own, which 
   host is refused then, as that host does not know of it.
 * Its prompt is not your word: auto mode's judge takes it for no permission.
 * **Messages** (`send_message`) work the same: the turn that one starts in another session is never in a looser
-  mode than the sender's, and a session at work in a looser mode refuses it.
+  mode than the sender's, and a session at work in a looser mode refuses it. On another host such a session
+  gets the message after its turn, as a turn of its own with the sender's mode as its limit; so does one whose host
+  has an older OnlyBash that does not tell the mode.
 
-When you turn plan mode on, it holds at once for the subagents that are at work, too.
+When you change to a stricter mode, it holds at once for the subagents that are at work, too. A looser
+one counts for those that start after it.
 
 ### Only the administrator's rules
 

@@ -90,6 +90,8 @@ type Server struct {
 	// Aside answers POST /v1/sessions/{id}/aside.
 	Aside AsideAsker
 	notes *notificationHub
+	// effectiveMode is the permission mode of a session's turns.
+	effectiveMode func(ctx context.Context, s *core.Session) core.PermissionMode
 	// controlSocket names a session's control socket (per-user daemon).
 	controlSocket func(sessionID string) (string, error)
 	// remote serves the remote-host routes (PRDs 011, 012). Optional.
@@ -168,6 +170,11 @@ func (s *Server) SetFabricConsuming(fn func(sessionID string) bool) { s.consumin
 // SetControlSocket makes GET /v1/sessions/{id} report the session's
 // control-socket address, or why the session has none.
 func (s *Server) SetControlSocket(fn func(sessionID string) (string, error)) { s.controlSocket = fn }
+
+// SetEffectiveMode installs what tells the permission mode of a session's turns.
+func (s *Server) SetEffectiveMode(fn func(ctx context.Context, x *core.Session) core.PermissionMode) {
+	s.effectiveMode = fn
+}
 
 // TaskExecutor launches a task in a session. It must return promptly after
 // recording the task as ACCEPTED; execution proceeds asynchronously.

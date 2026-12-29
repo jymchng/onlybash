@@ -103,3 +103,20 @@ func TestMessageToTheStarter(t *testing.T) {
 		t.Error("the session that started this one is not told apart")
 	}
 }
+
+func TestLimitThere(t *testing.T) {
+	for _, c := range []struct{ sender, theirs, limit core.PermissionMode }{
+		{core.PermPlan, core.PermAuto, core.PermPlan},
+		{core.PermManual, core.PermManual, ""},
+		{core.PermAuto, core.PermManual, ""},
+		{core.PermAuto, core.PermBypass, core.PermAuto},
+		{core.PermDontAsk, core.PermAuto, core.PermManual},
+		{core.PermBypass, "", ""},
+		{core.PermAuto, "", core.PermAuto}, // a host that does not say
+		{core.PermPlan, "", core.PermPlan},
+	} {
+		if got := limitThere(c.sender, c.theirs); got != c.limit {
+			t.Errorf("%s to %q: %q", c.sender, c.theirs, got)
+		}
+	}
+}
