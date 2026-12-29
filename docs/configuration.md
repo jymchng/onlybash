@@ -2331,6 +2331,10 @@ With the tool `spawn_session` the agent starts a conversation of its own, which 
 * **What `--disallowedTools`, `--tools`, `--settings` and the like took away** stays away in it. A session on another
   host is refused then, as that host does not know of it.
 * Its prompt is not your word: auto mode's judge takes it for no permission.
+* **Messages** (`send_message`) work the same: the turn that one starts in another session is never in a looser
+  mode than the sender's, and a session at work in a looser mode refuses it.
+
+When you turn plan mode on, it holds at once for the subagents that are at work, too.
 
 ### Only the administrator's rules
 

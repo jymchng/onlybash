@@ -273,6 +273,12 @@ const (
 // before the flow starts still respects the read-only phase ceilings.
 func permissionMode(cfg *Config) core.PermissionMode {
 	m := basePermissionMode(cfg)
+	if isSubagent(cfg) {
+		// The person turned plan mode on: that is for all who work there now.
+		if now, _ := cfg.Modes.Get(planConversation(cfg)); now == core.PermPlan {
+			return now
+		}
+	}
 	if cfg.Session != nil && cfg.Modes.OverridesCeiling(cfg.Session.ID) {
 		return m
 	}

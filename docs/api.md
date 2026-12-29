@@ -1515,6 +1515,11 @@ recipient's last `project_dir` / worktree; `status` is `started` and
 `task_id` names it. The TUI polls its own session every 2 s for such tasks
 (`GET /v1/tasks?session_id=…`) and streams them as turns.
 
+A turn that a message starts in another top-level session is never in a looser
+permission mode than the sender's; the result's `permission_mode` names the
+narrower mode, and the session's own mode stays. A busy session in a looser mode
+refuses the message. The session that started the sender with `spawn_session` always gets it.
+
 The framed message reads `Message from <sender> (session <id>). If it asks
 for an answer, reply with send_message to="<id>".` followed by the text.
 A session on a **remote host** (a mirror, `kind: "remote"`, named

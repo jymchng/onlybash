@@ -72,7 +72,7 @@ a JSON object is taken as `{"op":"send","message":<the line>}`, so
 | --- | --- |
 | `{"op":"ping"}` | `{"ok":true,"session_id":"ses_…"}` |
 | `{"op":"status"}` | `{"ok":true,"session_id","title","state":"idle"\|"busy","agent","model","workspace","permission_mode","socket"}` |
-| `{"op":"send","message":"…","from":"codex","reply_to":"uds:/…","wait":false}` | `{"ok":true,"session_id","status":"queued"\|"started","task_id"}` |
+| `{"op":"send","message":"…","from":"codex","reply_to":"uds:/…","permission_mode":"plan","wait":false}` | `{"ok":true,"session_id","status":"queued"\|"started","task_id"}` |
 | `{"op":"send",…,"wait":true,"timeout_sec":600}` | as above plus `"state":"COMPLETED","output":"<the turn's answer>"` once the turn ends |
 | anything wrong | `{"ok":false,"error":"…"}` |
 
@@ -83,6 +83,8 @@ Delivery follows `send_message`:
   turn). If the turn makes no more calls, the message starts a new turn when
   this one ends. After a turn that somebody stopped it waits for the next one.
 * **Idle session:** the message starts a new turn (`status: started`).
+* With `permission_mode`, the sender's own, that turn is in no looser mode, and a
+  busy session in a looser one refuses the message. `send_message` gives it.
 
 An open TUI on that session shows the message and streams the turn. With
 `wait`, the response comes when the turn that read the message ends, and
