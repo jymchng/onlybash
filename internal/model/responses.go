@@ -226,30 +226,40 @@ func keptItems(m Message, provider, model string) []json.RawMessage {
 	return items
 }
 
-// onlyResponses remembers the endpoints and models that refused Chat
-// Completions and named the Responses API instead, for as long as this
-// process runs.
-var onlyResponses sync.Map
+// otherAPI remembers the endpoints and models that refused Chat Completions
+// and named the API they want instead, for as long as this process runs.
+var otherAPI sync.Map
 
-// namesResponses reports whether a refusal says to use the Responses API:
-// "Function tools with reasoning_effort are not supported for … in
-// /v1/chat/completions. To use function tools, use /v1/responses …".
-func namesResponses(text string) bool { return strings.Contains(text, "/v1/responses") }
+// namesAPI is the API that a refusal says to use, "" for none: "Function
+// tools with reasoning_effort are not supported for … in
+// /v1/chat/completions. To use function tools, use /v1/responses …" (OpenAI,
+// Azure), or that Claude models answer on /messages (Command Code).
+func namesAPI(text string) Wire {
+	switch {
+	case strings.Contains(text, "/v1/responses"):
+		return WireResponses
+	case strings.Contains(text, "/messages"):
+		return WireAnthropic
+	}
+	return ""
+}
 
-// orResponses runs one Chat Completions request, or the same by way of the
-// Responses API where the server wants that for the model.
-func (o *OpenAI) orResponses(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
+// orOther runs one Chat Completions request, or the same by way of the API
+// that the server wants for the model.
+func (o *OpenAI) orOther(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
 	key := visionKey(o.cfg, firstNonEmpty(req.Model, o.cfg.Model))
-	other := &Responses{cfg: o.cfg}
-	other.cfg.Wire = WireResponses
-	if _, ok := onlyResponses.Load(key); ok {
-		return other.completeStream(ctx, req, h)
+	if wire, ok := otherAPI.Load(key); ok {
+		return o.by(ctx, wire.(Wire), req, h)
 	}
 	resp, err := o.completeStream(ctx, req, h)
-	if !errors.Is(err, ErrInvalidRequest) || !namesResponses(err.Error()) || o.cfg.Cloud != nil && !hasResponses(o.cfg.Cloud) {
+	if !errors.Is(err, ErrInvalidRequest) {
 		return resp, err
 	}
-	resp, again := other.completeStream(ctx, req, h)
+	wire := namesAPI(err.Error())
+	if wire == "" || o.cfg.Cloud != nil && !(wire == WireResponses && hasResponses(o.cfg.Cloud)) {
+		return resp, err
+	}
+	resp, again := o.by(ctx, wire, req, h)
 	if again != nil {
 		var p *Problem
 		if errors.As(again, &p) && p.noAPI {
@@ -257,8 +267,18 @@ func (o *OpenAI) orResponses(ctx context.Context, req Request, h StreamHandler) 
 		}
 		return nil, again
 	}
-	onlyResponses.Store(key, true)
+	otherAPI.Store(key, wire)
 	return resp, nil
+}
+
+func (o *OpenAI) by(ctx context.Context, wire Wire, req Request, h StreamHandler) (*Response, error) {
+	cfg := o.cfg
+	cfg.Wire = wire
+	if wire == WireAnthropic {
+		cfg.Reasoning = ReasoningConfig{Replay: ReplayThinking, Efforts: cfg.Reasoning.Efforts}
+		return (&Anthropic{cfg: cfg}).completeStream(ctx, req, h)
+	}
+	return (&Responses{cfg: cfg}).completeStream(ctx, req, h)
 }
 
 // hasResponses reports whether a cloud's address has the Responses API too.

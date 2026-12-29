@@ -53,6 +53,17 @@ func TestModelPickerGroupsByProvider(t *testing.T) {
 	}
 }
 
+func TestModelPickerSaysNoTools(t *testing.T) {
+	t.Parallel()
+	m := pickerModel(t)
+	m.picker.catalog.Providers[2].NoTools = []string{"qwen3:8b"}
+	for _, l := range strings.Split(m.View(), "\n") {
+		if strings.Contains(l, "takes no tools") != strings.Contains(l, "qwen3:8b") {
+			t.Errorf("%q", l)
+		}
+	}
+}
+
 func TestModelPickerFilterAndChoose(t *testing.T) {
 	t.Parallel()
 	m := pickerModel(t)

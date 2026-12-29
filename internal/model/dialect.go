@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -60,6 +61,29 @@ func (c ProviderConfig) dialect() dialect {
 		}
 	}
 	return dialect{}
+}
+
+// modelsURL is where the provider lists its models. OpenCode has one list
+// beside its three APIs.
+func (c ProviderConfig) modelsURL() string {
+	if root, ok := strings.CutSuffix(strings.TrimRight(c.BaseURL, "/"), "opencode.ai/inference/openai/v1"); ok {
+		return root + "opencode.ai/inference/v1/models"
+	}
+	return c.openaiURL("models")
+}
+
+// noToolUse reads whether a model takes no tools from its entry in a model
+// list: OpenRouter's supported_parameters or Mistral's
+// capabilities.function_calling. A list that has neither says nothing.
+func noToolUse(parameters, capabilities json.RawMessage) bool {
+	var names []string
+	if json.Unmarshal(parameters, &names) == nil && len(names) > 0 {
+		return !slices.Contains(names, "tools")
+	}
+	var c struct {
+		Calls *bool `json:"function_calling"`
+	}
+	return json.Unmarshal(capabilities, &c) == nil && c.Calls != nil && !*c.Calls
 }
 
 // callID is a tool call's id as the service takes it: another's becomes nine

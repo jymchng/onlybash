@@ -237,7 +237,7 @@ func (o *OpenAI) CompleteStream(ctx context.Context, req Request, h StreamHandle
 	}
 	return withoutRefusedImages(o.cfg, req, func(req Request) (*Response, error) {
 		return withoutRefusedTemperature(o.cfg, req, func(req Request) (*Response, error) {
-			return withoutRefusedEffort(o.cfg, req, func(req Request) (*Response, error) { return o.orResponses(ctx, req, h) })
+			return withoutRefusedEffort(o.cfg, req, func(req Request) (*Response, error) { return o.orOther(ctx, req, h) })
 		})
 	})
 }
@@ -341,7 +341,7 @@ func (o *OpenAI) read(ctx context.Context, body openAIRequest, url string, resp 
 	if err != nil {
 		return nil, errs.Errorf("openai: read response: %w", err)
 	}
-	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) && !namesResponses(string(raw)) && !(body.ReasoningEffort != "" && refusesEffort(string(raw))) {
+	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) && namesAPI(string(raw)) == "" && !(body.ReasoningEffort != "" && refusesEffort(string(raw))) {
 		return nil, errStreamRefused
 	}
 	if resp.StatusCode != http.StatusOK {
