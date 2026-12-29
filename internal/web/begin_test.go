@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 )
@@ -99,13 +100,19 @@ func TestBeginConversation(t *testing.T) {
 	l.web.sending.mu.Lock() // another `onlybash web`, the same daemon
 	l.web.sending.done, l.web.sending.order = nil, nil
 	l.web.sending.mu.Unlock()
+	if st, body := b.begin(got[0].Like, "begin-0001", "something else"); st != 409 {
+		t.Errorf("the same id for something else, to another server: %d %s", st, body)
+	}
+	l.web.sending.mu.Lock()
+	l.web.sending.done, l.web.sending.order = nil, nil
+	l.web.sending.mu.Unlock()
 	if st, again := b.begin(got[0].Like, "begin-0001", "a new one"); st != 202 || again != body {
 		t.Errorf("the same to another server: %d %s", st, again)
 	}
 
 	for i := range 5 {
 		st, body := b.begin(got[0].Like, "begin-100"+string(rune('0'+i)), "and more")
-		if want := map[bool]int{true: 202, false: http.StatusTooManyRequests}[i < 3]; st != want {
+		if want := map[bool]int{true: 202, false: http.StatusTooManyRequests}[i < 2]; st != want {
 			t.Errorf("number %d: %d %s", i, st, body)
 		}
 	}
@@ -162,6 +169,23 @@ func TestFoldersWithoutNewConversations(t *testing.T) {
 		if st, body := b.begin(id, "begin-0001", "go"); st == 202 || !strings.Contains(body, `"folder"`) {
 			t.Errorf("%s: %d %s", what, st, body)
 		}
+	}
+	other := core.Agent{ID: "agt_own", Name: "own", Model: "fake-1", Provider: "fake", Runtime: core.RuntimeFreehand, Execution: core.DefaultExecutionConfig(), Version: 1, CreatedAt: core.Now(), UpdatedAt: core.Now()}
+	if err := l.daemon.Store.CreateAgent(t.Context(), &other); err != nil {
+		t.Fatal(err)
+	}
+	own := filepath.Join(home, "own")
+	if err := os.MkdirAll(own, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	exec := core.DefaultExecutionConfig()
+	exec.PermissionMode = core.PermManual
+	ref, err := l.api.SubmitTask(t.Context(), other.ID, client.TaskSubmit{Input: "hello", Execution: &exec, Metadata: map[string]string{"project_dir": own, "interactive": "true"}}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st, body := b.begin(l.over(ref.TaskID).SessionID, "begin-0001", "go"); st != 403 {
+		t.Errorf("one with an agent of the server: %d %s", st, body)
 	}
 	plan := filepath.Join(home, "plan")
 	trusted(plan, `{"permissions": {"defaultMode": "plan"}}`)

@@ -35,7 +35,7 @@ export const words = {
   readingFolders: 'Looking for your folders…',
   foldersNotRead: 'The folders could not be read',
   newOff: (why) => `No conversation can begin here: ${why}.`,
-  noFolders: 'No folder to begin in. Those are here in which you had a conversation in a terminal on that computer, and that you trust.',
+  noFolders: 'No folder to begin in. Those are here in which you had a conversation in a terminal on that computer, and not those that you still have to trust.',
   folder: 'Folder',
   firstMessage: 'Message',
   start: 'Start',

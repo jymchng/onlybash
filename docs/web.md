@@ -90,9 +90,11 @@ phone a conversation takes the whole page; from 860 pixels on the list stands be
   message line when you leave the conversation. Reload the page and pictures that were not sent are gone.
 * **New** begins a conversation, once you allowed it on your computer: `"webUINewConversations": true` in your own
   settings; the page cannot turn it on, a project's file has no say, and the managed settings can forbid it. It offers the
-  folders in which you had a conversation in a terminal on this computer and that you trust, links followed; not your home
-  folder or one above it, not a worktree that OnlyBash made, not a folder whose settings name an `agent`, and none that you
-  had not answered the question of trust about: a browser is not asked. It begins in manual mode, or in plan or dontAsk
+  folders in which you had a conversation in a terminal on this computer, links followed. Left out are your home folder and
+  those above it, worktrees that OnlyBash made, folders whose settings name an `agent`, and conversations that ran as an
+  agent of the server or that you did not begin. So is a git repository that you have not trusted, and a folder with
+  settings that need your trust and do not have it: a browser is not asked about that. Any other folder has nothing to
+  trust, and is offered. It begins in manual mode, or in plan or dontAsk
   where the settings there say so, never in a wider one, and with the model of the conversation that you had there last but
   without its flags; the page names those. After that it is a conversation as any other, for the terminal too.
 * **Changes**, at the top of a conversation, are the files that changed in its project folder since it began, by its turns,
@@ -219,8 +221,8 @@ on with `Last-Event-ID` when it is.
 
 | Request | Answer |
 | --- | --- |
-| `POST /web/sessions/{id}/send {"text","id"}` | `202 {"task_id","queued"}`. The running turn reads it (`queued: true`), or a new turn starts, with the conversation's own agent, permission mode, folder and flags. `id` is made by the page, 8 to 64 letters, digits, `-` and `_`; the same one again sends nothing more and answers the same. With `"again": true`, for a message whose answer did not come, that holds also when `onlybash web` was started anew meanwhile. At most 100,000 characters. `403 not_from_browser` with a sentence for a conversation in `bypassPermissions` |
-| `POST /web/pictures`, the bytes of one | `201 {"name"}`, for `"pictures": [names]` in `send`, at most 10. `Content-Type: application/octet-stream`; a PNG, JPEG, GIF or WebP of at most 32 MB, else `413 too_large` or `422 bad_picture`. One at a time for a device and three for all, else `429`; at most 10 pictures and 64 MB of a device that are not sent, else `409 too_many`. A name is good for one message of the same device, for an hour and until it signs out or `onlybash web` ends; then the file is deleted. `send` answers `409 turn_runs` while a turn runs, `409 picture_gone` for a name that is not good, and `409 no_pictures` when the model cannot see them |
+| `POST /web/sessions/{id}/send {"text","id"}` | `202 {"task_id","queued"}`. The running turn reads it (`queued: true`), or a new turn starts, with the conversation's own agent, permission mode, folder and flags. `id` is made by the page, 8 to 64 letters, digits, `-` and `_`; the same one again sends nothing more and answers the same, and is `409 conflict` with another text. With `"again": true`, for a message whose answer did not come, that holds also when `onlybash web` was started anew meanwhile. At most 100,000 characters. `403 not_from_browser` with a sentence for a conversation in `bypassPermissions` |
+| `POST /web/pictures`, the bytes of one | `201 {"name"}`, for `"pictures": [names]` in `send`, at most 10. `Content-Type: application/octet-stream`; a PNG, JPEG, GIF or WebP of at most 32 MB, with its `Content-Length`, else `413 too_large`, `422 bad_picture` or `411`. One at a time for a device and three for all, else `429`; at most 10 pictures and 64 MB of a device that are not sent, else `409 too_many`. A name is good for one message of the same device, for an hour and until it signs out or `onlybash web` ends; then the file is deleted. `send` answers `409 turn_runs` while a turn runs, `409 picture_gone` for a name that is not good, and `409 no_pictures` when the model cannot see them |
 | `POST /web/conversations {"like","text","id"}` | `202 {"task_id","session_id"}`. Begins a conversation in the folder of the conversation `like`; the setting, the folder and the trust are looked at again. `id` as in `send`; with another text or folder it is `409 conflict`. `403 off`, or `403 folder` with the reason. Five in 10 minutes for a device, else `429` |
 | `POST /v1/tasks/{id}/cancel {}` | `200`, or `409` when it is over |
 | `POST /v1/approvals/{id}/answer {"answers","comment","confirmed"}` | `200`; `409 conflict` when it was answered already, here or elsewhere; `403 not_from_browser` for an answer that is not offered; `409 confirm_required` when `confirmed` is missing |

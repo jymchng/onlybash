@@ -34,6 +34,7 @@ type place struct {
 
 	dir   string // with its links followed
 	agent string
+	exec  core.ExecutionConfig
 }
 
 func (s *Server) mayStart() error {
@@ -70,6 +71,13 @@ func (s *Server) placeOf(ctx context.Context, session string) (*place, error) {
 	if err := config.WebFolderRefused(dir); err != nil {
 		return nil, no(err.Error())
 	}
+	ag, err := s.api.GetAgent(ctx, last.AgentID)
+	if err != nil {
+		return nil, err
+	}
+	if ag.Labels["auto"] != "true" || ag.Labels["auto_kind"] != "cli" { // not a terminal's own; it may have a sandbox or a policy
+		return nil, no("your conversation there ran as an agent of the server")
+	}
 	rules, err := config.ReadTaskPermissions(dir, nil)
 	if err != nil {
 		return nil, no("its settings cannot be read")
@@ -78,7 +86,7 @@ func (s *Server) placeOf(ctx context.Context, session string) (*place, error) {
 	if m, ok := core.ParsePermissionMode(rules.DefaultMode); ok && (m == core.PermPlan || m == core.PermDontAsk) {
 		mode = m
 	}
-	return &place{Like: session, Folder: visible(dir), Mode: string(mode), Left: server.NewFlags(last), dir: dir, agent: last.AgentID}, nil
+	return &place{Like: session, Folder: visible(dir), Mode: string(mode), Left: server.NewFlags(last), dir: dir, agent: ag.ID, exec: ag.Execution}, nil
 }
 
 // folders is GET /web/folders.
@@ -173,20 +181,15 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) error {
 		if wait := s.begins.allow(device.ID); wait > 0 {
 			return slowDown(wait)
 		}
-		ag, err := s.api.GetAgent(r.Context(), p.agent)
-		if err != nil {
-			return err
-		}
-		exec, meta := server.NewTurn(p.dir, core.PermissionMode(p.Mode), ag.Execution)
-		before := time.Now().Add(-time.Minute)
+		exec, meta := server.NewTurn(p.dir, core.PermissionMode(p.Mode), p.exec)
+		o.about = about // before: the daemon may take it and the answer be lost
 		ref, err := s.api.SubmitTask(r.Context(), p.agent, client.TaskSubmit{Input: in.Text, Execution: &exec, Metadata: meta}, key)
 		if err != nil {
 			return err
 		}
-		o.about = about
 		slog.Info("web: a conversation began", "device", device.ID, "name", device.Name, "folder", p.dir, "task_id", ref.TaskID)
 		session, err := s.sessionOf(r.Context(), ref.TaskID, func(t *core.Task) error {
-			if t.CreatedAt.Before(before) && t.Input != in.Text { // of a server before this one
+			if t.Input != in.Text { // the key was used before, by a server that has ended
 				return other
 			}
 			return nil

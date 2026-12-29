@@ -53,11 +53,11 @@ type picture struct {
 
 func picturePath(name string) string { return filepath.Join(config.PastedImagesDir(), name) }
 
-// begin lets a device send one of n bytes, -1 for not known.
+// begin lets a device send one of n bytes.
 func (p *pictures) begin(device string, n int64) (end func(), err error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	count, sum := 0, max(n, 0)
+	count, sum := 0, n
 	for _, x := range p.kept {
 		if x.device == device {
 			count, sum = count+1, sum+int64(x.bytes)
@@ -129,13 +129,7 @@ func (p *pictures) take(device string, names []string) (back, done func(), ok bo
 		p.mu.Unlock()
 		time.AfterFunc(p.life, func() { p.drop(func(n string, x *picture) bool { return slices.Contains(names, n) && !x.taken }) })
 	}
-	return back, func() {
-		p.mu.Lock()
-		defer p.mu.Unlock()
-		for _, n := range names {
-			delete(p.kept, n)
-		}
-	}, true
+	return back, func() { p.forget(names) }, true
 }
 
 // drop deletes the pictures that which names.
@@ -165,11 +159,23 @@ func (p *pictures) check(in func(device string) bool) {
 	}
 }
 
+// forget is for a message that the daemon has though its answer was lost: the
+// files are the daemon's, which may not have read them yet.
+func (p *pictures) forget(names []string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, n := range names {
+		delete(p.kept, n)
+	}
+}
+
 // addPicture is POST /web/pictures: the bytes of one, and nothing else.
 func (s *Server) addPicture(w http.ResponseWriter, r *http.Request) error {
 	tooLarge := refuse(http.StatusRequestEntityTooLarge, "too_large", "This picture has more than "+strconv.Itoa(runtime.MaxPictureBytes>>20)+" MB.")
 	if r.ContentLength > runtime.MaxPictureBytes {
 		return tooLarge
+	} else if r.ContentLength < 0 { // the limit of a device counts with it
+		return refuse(http.StatusLengthRequired, "invalid_request", "The length of the picture is missing.")
 	}
 	device := deviceOf(r).ID
 	end, err := s.pictures.begin(device, r.ContentLength)

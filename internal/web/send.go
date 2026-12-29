@@ -33,7 +33,7 @@ type sending struct {
 type once struct {
 	mu    sync.Mutex
 	out   *sent
-	about string // what began a conversation, hashed
+	about string // what was sent, hashed
 }
 
 func (s *sending) of(key string) *once {
@@ -81,12 +81,16 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) error {
 	o := s.sending.of(deviceOf(r).ID + "/" + session + "/" + in.ID)
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	about := hashed(strings.Join(in.Pictures, "\n") + "\x00" + in.Text)
+	if o.out != nil && o.about != about {
+		return refuse(http.StatusConflict, "conflict", "Something else was sent with this id.")
+	}
 	if o.out == nil {
 		out, err := s.sendOnce(r.Context(), session, deviceOf(r).ID, in.ID, in.Text, in.Pictures, in.Again)
 		if err != nil {
 			return err
 		}
-		o.out = out
+		o.out, o.about = out, about
 	}
 	answer(w, http.StatusAccepted, o.out)
 	return nil
@@ -109,6 +113,16 @@ func (s *Server) sendOnce(ctx context.Context, session, device, id, text string,
 	}
 	key := "web_" + device + "_" + id
 	if i := slices.IndexFunc(tasks, func(t *core.Task) bool { return t.IdempotencyKey == key }); i >= 0 {
+		want := text
+		if len(pictures) > 0 {
+			want = withPictures(text, len(pictures))
+		}
+		if tasks[i].Input != want {
+			return nil, refuse(http.StatusConflict, "conflict", "Something else was sent with this id.")
+		}
+		if names := tasks[i].Metadata[core.MetaPastedImages]; names != "" {
+			s.pictures.forget(strings.Split(names, "\n"))
+		}
 		return &sent{TaskID: tasks[i].ID}, nil // the turn that it started
 	}
 	// Before the turns that run: one that began since does not know the message.
