@@ -231,8 +231,6 @@ func (r *Registry) ClientContext(ctx context.Context, name string) (*client.Clie
 	}
 	if h.URL == "" {
 		if h.SSH != "" {
-			ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
-			defer cancel()
 			return r.sshClient(ctx, name, h)
 		}
 		return nil, errs.Errorf("host %q has no url", name)

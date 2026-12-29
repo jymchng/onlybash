@@ -44,8 +44,9 @@ var (
 	installScript = func(version string) string {
 		return "curl -fsSL https://onlybash.uvwx.ai/install.sh | ONLYBASH_VERSION=" + shQuote(version) + " sh"
 	}
-	// tunnelWait bounds how long a new tunnel may take to come up.
-	tunnelWait = 15 * time.Second
+	// tunnelWait bounds how long a new tunnel may take to come up. On a line
+	// with 2 s of delay the handshake of ssh alone takes 20 to 30 s.
+	tunnelWait = 60 * time.Second
 )
 
 // sshBin is the ssh client binary; tests swap it (SetSSHCommand) while
@@ -143,6 +144,10 @@ type sshState struct {
 	// masters is every host whose shared connection (ControlMaster) this
 	// registry may have started, so Close ends them all.
 	masters map[string]config.RemoteHost
+	// life ends, by end, with Close: the connections being made (connectSSH).
+	life       context.Context
+	end        context.CancelFunc
+	connecting sync.WaitGroup
 }
 
 func (r *Registry) hostLock(name string) chan struct{} {
@@ -285,7 +290,7 @@ func (r *Registry) run(ctx context.Context, h config.RemoteHost, script string) 
 		if errors.As(err, &ee) {
 			exit = ee.ExitCode()
 		}
-		return stdout.String(), &remoteError{exit: exit, stderr: capText(stderr.String(), 600), err: err}
+		return stdout.String(), &remoteError{exit: exit, stderr: capText(sshSays(stderr.String(), h.SSH), 600), err: err}
 	}
 	return stdout.String(), nil
 }
@@ -476,7 +481,7 @@ func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteH
 		}
 		select {
 		case <-t.done:
-			return nil, errs.Errorf("ssh -L exited: %s", strings.TrimSpace(capText(stderr.String(), 400)))
+			return nil, errs.Errorf("ssh -L exited: %s", capText(sshSays(stderr.String(), h.SSH), 600))
 		case <-ctx.Done():
 			t.close()
 			return nil, ctx.Err()
@@ -484,7 +489,7 @@ func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteH
 		}
 		if time.Now().After(deadline) {
 			t.close()
-			return nil, errs.Errorf("the tunnel did not come up within %s: %s", tunnelWait, strings.TrimSpace(capText(stderr.String(), 400)))
+			return nil, errs.Errorf("the tunnel did not come up within %s; the connection is too slow, or something in between holds it. %s", tunnelWait, capText(sshSays(stderr.String(), h.SSH), 600))
 		}
 	}
 }
@@ -588,7 +593,7 @@ func sameHost(a, b config.RemoteHost) bool {
 
 // sshClient is the API client over a host's tunnel.
 func (r *Registry) sshClient(ctx context.Context, name string, h config.RemoteHost) (*client.Client, error) {
-	t, _, err := r.ensureSSH(ctx, name, h, false)
+	t, err := r.connectSSH(ctx, name, h)
 	if err != nil {
 		return nil, errs.Errorf("host %q: %w", name, err)
 	}
@@ -713,6 +718,7 @@ func (r *Registry) Tunnels() []string {
 
 // Close ends every tunnel and shared SSH connection.
 func (r *Registry) Close() {
+	r.endConnecting()
 	r.ssh.mu.Lock()
 	tunnels := r.ssh.tunnels
 	r.ssh.tunnels = nil
@@ -737,9 +743,7 @@ func (r *Registry) Close() {
 
 // sshTransport is the proxy transport of an SSH host.
 func (r *Registry) sshTransport(ctx context.Context, name string, h config.RemoteHost) (http.RoundTripper, error) {
-	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
-	defer cancel()
-	t, _, err := r.ensureSSH(ctx, name, h, false)
+	t, err := r.connectSSH(ctx, name, h)
 	if err != nil {
 		return nil, err
 	}

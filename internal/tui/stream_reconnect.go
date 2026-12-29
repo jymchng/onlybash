@@ -33,6 +33,11 @@ func streamRetryDelay(attempt int) time.Duration {
 // sequence rendered, or ends the turn after streamReconnectAttempts failed
 // reconnects (as a dropped stream used to end it).
 func (m *model) reconnectOrFinish(cause error) (*model, tea.Cmd) {
+	if m.host() != "" && (cause == nil || client.Unanswered(cause)) {
+		m.reconnects++
+		m.showHostWait(cause, waitTurn)
+		return m, m.reconnectStream()
+	}
 	if m.reconnects >= streamReconnectAttempts {
 		err := cause
 		if err == nil {
@@ -59,9 +64,12 @@ func (m *model) reconnectStream() tea.Cmd {
 	c := m.opts.Client
 	taskID := m.taskID
 	afterSeq := m.streamSeq
-	attempt := m.reconnects
+	pause := streamRetryDelay(m.reconnects)
+	if m.host() != "" {
+		pause = hostRetryPause(m.reconnects)
+	}
 	return func() tea.Msg {
-		time.Sleep(streamRetryDelay(attempt))
+		time.Sleep(pause)
 		ctx, cancel := context.WithCancel(context.Background())
 		s, err := c.StreamEventsFrom(ctx, taskID, afterSeq)
 		if err != nil {
@@ -75,7 +83,11 @@ func (m *model) reconnectStream() tea.Cmd {
 // showReconnecting keeps one transcript row saying the stream is being
 // resumed, updating it in place across attempts.
 func (m *model) showReconnecting() {
-	row := m.styles.dim.Render(fmt.Sprintf("Reconnecting… · attempt %d/%d", m.reconnects, streamReconnectAttempts)) + "\n\n"
+	m.showReconnectRow(m.styles.dim.Render(fmt.Sprintf("Reconnecting… · attempt %d/%d", m.reconnects, streamReconnectAttempts)) + "\n\n")
+}
+
+// showReconnectRow puts row in the place of the one before.
+func (m *model) showReconnectRow(row string) {
 	if m.reconnectRow >= 0 && m.reconnectRow < len(m.history) {
 		m.history[m.reconnectRow] = row
 		return

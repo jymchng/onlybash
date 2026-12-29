@@ -349,6 +349,9 @@ func resolveWithAgent(ctx context.Context, c *client.Client, query string) (*cor
 	}
 	switch len(matches) {
 	case 0:
+		if s := renamedOnHost(ctx, c, query, sessions); s != nil {
+			return s, byID[s.AgentID], nil
+		}
 		return nil, nil, errs.Errorf("no session matching %q. Run 'onlybash agents' to list sessions", at+query)
 	case 1:
 		return matches[0], byID[matches[0].AgentID], nil

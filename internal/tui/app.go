@@ -38,7 +38,10 @@ var modeOrder = []core.AutonomyMode{core.ModeGuided, core.ModeAdaptive, core.Mod
 
 type (
 	// turnStartedMsg carries the task id returned by submission.
-	turnStartedMsg struct{ taskID string }
+	turnStartedMsg struct {
+		taskID string
+		sent   int // on another computer: 1 + the turn that sent it
+	}
 	// streamOpenedMsg carries an open SSE stream.
 	streamOpenedMsg struct {
 		stream *client.EventStream
@@ -1491,7 +1494,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.takeFocusDiff(msg)
 		return m, nil
 
+	case answerSilentMsg:
+		return m, m.answerSilent(msg)
+
 	case questionAnsweredMsg:
+		m.answerArrived()
 		if msg.err != nil {
 			m.planMove = nil
 			m.history = append(m.history, m.errorLine("Your answer did not arrive. "+m.errText(msg.err, "")))
@@ -1534,7 +1541,15 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.shellAid.listed(msg)
 		return m, nil
 
+	case hostSilentMsg:
+		return m, m.hostSilent(msg)
+
 	case turnStartedMsg:
+		if cmd, late := m.startedLate(msg); late {
+			return m, cmd
+		}
+		m.clearReconnect()
+		m.reconnects, m.aside.wait = 0, nil
 		m.shellAid.sent()
 		m.taskID, m.aside.limits.task = msg.taskID, msg.taskID
 		if m.startedAs = m.startSource; m.startedAs == "" {
@@ -1665,7 +1680,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		m.stream = msg.stream
 		m.cancel = msg.cancel
-		m.reconnects = 0
+		m.reconnects, m.aside.wait = 0, nil
 		m.clearReconnect()
 		return m, m.readEvent()
 
@@ -2422,7 +2437,7 @@ func (m *model) interrupt() tea.Cmd {
 	m.stream = nil
 	m.cancel = nil
 	m.clearReconnect()
-	taskID, c := m.taskID, m.opts.Client
+	taskID := m.taskID
 	m.dropQuestion(taskID)
 	// What is on screen stays: the text so far, or the command's output.
 	m.flushAnswer()
@@ -2438,6 +2453,13 @@ func (m *model) interrupt() tea.Cmd {
 	m.interrupts++
 	m.pauseGoal()
 	m.history = append(m.history, stoppedMark(&m.opts))
+	m.leaveHostWait()
+	return m.interruptTask(taskID)
+}
+
+// interruptTask cancels a turn on the server.
+func (m *model) interruptTask(taskID string) tea.Cmd {
+	c := m.opts.Client
 	if taskID == "" || c == nil {
 		return nil
 	}
@@ -2520,7 +2542,8 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 	}
 	m.shellAid.send(metadata)
 	metadata, ending := startMetadata(metadata, m.startSource), m.ending
-	return func() tea.Msg {
+	key := m.submitKey()
+	return m.sendToHost(func() tea.Msg {
 		if c == nil {
 			return turnErrMsg{err: errs.Errorf("no API client configured")}
 		}
@@ -2560,26 +2583,29 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 			SessionID: sessionID,
 			// The project's skills and MCP servers (see extensions.go).
 			Metadata: metadata,
-		}, "")
+		}, key)
 		if err != nil {
 			undo()
 			unmake()
 			return turnErrMsg{err: err}
 		}
 		return turnStartedMsg{taskID: ref.TaskID}
-	}
+	})
 }
 
 // openStream opens the SSE stream for a task.
 //
 //go:noinline
 func (m *model) openStream(taskID string) tea.Cmd {
-	c := m.opts.Client
+	c, onHost := m.opts.Client, m.host() != ""
 	return func() tea.Msg {
 		ctx, cancel := context.WithCancel(context.Background())
 		s, err := c.StreamEvents(ctx, taskID)
 		if err != nil {
 			cancel()
+			if onHost && client.Unanswered(err) { // the turn runs there
+				return streamReconnectFailedMsg{err: err, taskID: taskID}
+			}
 			return turnErrMsg{err: err}
 		}
 		return streamOpenedMsg{stream: s, cancel: cancel, taskID: taskID}

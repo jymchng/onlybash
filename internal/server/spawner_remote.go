@@ -108,7 +108,13 @@ func (sp *spawner) spawnRemote(ctx context.Context, req runtime.SpawnRequest) (*
 		key = "spawn:" + machine + ":" + sp.session.ID + ":" + req.ToolCallID
 	}
 	var res runtime.SpawnResult
-	if err := c.RemoteSpawn(ctx, body, key, &res); err != nil {
+	spawn := func(ctx context.Context, c *client.Client) error { return c.RemoteSpawn(ctx, body, key, &res) }
+	if key != "" { // else a second one would be a second session
+		err = hub.untilAnswered(ctx, host, spawn)
+	} else {
+		err = spawn(ctx, c)
+	}
+	if err != nil {
 		var ae *client.APIError
 		if errors.As(err, &ae) {
 			return nil, errs.Errorf("host %q refused the session: %s", host, ae.Message)

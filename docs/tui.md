@@ -445,6 +445,8 @@ halfway.
 
 An event stream ending before a terminal task event is a disconnect, not a successful answer. The turn reconnects from the last event it rendered (a single `Reconnecting… (n/3)` row shows while it retries), so a dropped connection does not end a healthy turn; after three failed reconnects the error preserves any transport diagnostic and advises reattaching to check status: the task may still be running on the daemon. Partial answer text remains above the error. Attached session views also recover failed/cancelled task state when the terminal event is missing, so an old failure cannot leave a permanent working spinner or block later turns. Provider failures show their diagnostic even when no answer was generated; nested ChatGPT stream errors retain the quota/error code and message.
 
+In a conversation on another computer (`onlybash attach box:demo`) the network may be away for longer. The turn goes on there, and the terminal waits for it without a limit: `box has not answered for 40s. The turn goes on there, and this terminal shows it when the connection is back. Esc stops waiting.` A prompt that got no answer is sent again until one comes, under the same key, so the host runs it once. Esc gives it up; it then says that the prompt may have arrived all the same, and stops the turn if it turns out to have started. The answer to a question is sent again in the same way, until the turn is stopped. A stream on which not even the sign of life of every 15 s arrives for a minute counts as cut.
+
 **Compaction rows.** `✻ Compacting conversation…` and `✻ Conversation
 compacted · N → M tokens` are block openers like the turn summary: at column
 0, never indented under a tool row. While `/compact` works, the working line says so with its time:
