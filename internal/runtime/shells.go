@@ -288,10 +288,17 @@ func (l *shellLog) ReadFrom(offset int64, max int) (data []byte, next int64, gap
 	if offset > l.total {
 		offset = l.total
 	}
-	win := l.bytesLocked()
-	data = win[offset-oldest:]
-	if max > 0 && len(data) > max {
-		data = data[:max]
+	size := l.total - offset
+	if max > 0 {
+		size = min(size, int64(max))
+	}
+	// Only what is asked for is copied: a turn that waits looks at the newest
+	// lines four times a second.
+	data = make([]byte, size)
+	if size > 0 {
+		from := (l.start + int(offset-oldest)) % len(l.ring)
+		n := copy(data, l.ring[from:])
+		copy(data[n:], l.ring)
 	}
 	return data, offset + int64(len(data)), gap
 }
@@ -316,7 +323,14 @@ type spillFile struct {
 	written   int64
 	failed    bool
 	cut       bool
+	looked    int64 // bytes since the last look at the disk
 }
+
+// The outputs of many commands at once must not fill the disk: the conversations
+// are saved there too (card #530).
+const diskLookEvery = 1 << 20
+
+var diskKeep uint64 = 512 << 20 // tests change it
 
 // spillLimit caps one spill file (ONLYBASH_TOOL_OUTPUT_SPILL_MAX bytes).
 func spillLimit() int64 {
@@ -354,6 +368,14 @@ func (s *spillFile) write(p []byte) {
 	}
 	n, err := s.f.Write(p)
 	s.written += int64(n)
+	if s.looked += int64(n); s.looked >= diskLookEvery && !s.cut && err == nil {
+		s.looked = 0
+		if free, ok := diskFree(filepath.Dir(s.path)); ok && free < diskKeep {
+			s.cut = true
+			_, _ = fmt.Fprintf(s.f, "\n... [output cut at %d bytes: the disk has less than %d MB free] ...\n", s.written, diskKeep>>20)
+			return
+		}
+	}
 	if err != nil {
 		s.failed = true
 	}
