@@ -356,6 +356,7 @@ one and say its id. A value that is wrong, and a command that only the terminal 
 | `/statusline [what to show\|command\|delete]` | Have the agent write a status line, or set, show or remove its command (setting `statusLine`) |
 | `/focus` | Show only the last prompt, one line for the tool calls and the answer, or everything again; kept for the next conversation ([The focus view](tui.md#the-focus-view)) |
 | `/theme [name]` | List the colour themes or switch (dark, light, dark-daltonized, light-daltonized, dark-contrast, light-contrast, dark-ansi, light-ansi, auto, custom:NAME); saved as `theme` in user settings |
+| `/scroll-speed [lines\|default]` | How many lines a notch of the mouse wheel moves: a slider that the wheel tries, or a number above 0 up to 20; saved as `env.ONLYBASH_SCROLL_SPEED` in user settings ([Scroll speed](tui.md#scroll-speed)) |
 | `/rewind [n]` (`/checkpoint`, `/undo`) | Choose a prompt from a list with the files its turn changed, or open the menu for prompt n: restore files, conversation or both, summarize from it or up to it |
 | `/rewind n conversation` | Drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
 | `/rewind n files`, `/rewind n both` | Put the files back that the turns since prompt n changed, or the conversation too; shows what it would do first |
