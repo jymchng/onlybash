@@ -2457,7 +2457,8 @@ can run yourself:
 * `onlybash trust`, with `--hash` and `--revoke`, and the question about a folder when
   a session starts;
 * `onlybash plugin configure`, except for listing the options, and the answer that
-  `plugin install`, `plugin update` and `--plugin-url` ask for;
+  `plugin install`, `plugin update` and `--plugin-url` ask for; a start with `--plugin-url` is yours as
+  a whole, as the digest in its address is a yes;
 * deleting a conversation: `onlybash rm --on-host`, and `DELETE /v1/sessions/ID`;
 * `onlybash purge` and `onlybash import`, except for `--dry-run`;
 * `onlybash web`, with `link` and `devices`.

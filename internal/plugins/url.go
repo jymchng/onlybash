@@ -195,7 +195,10 @@ func (s Store) download(ctx context.Context, u *url.URL) ([]byte, error) {
 			return errs.Errorf("it leads to %s, and a plugin is only fetched from an https:// address without credentials", shownURL(req.URL))
 		}
 		req.Header.Del("Referer") // the address before, with its query
-		return s.urlAllowed(req.URL)
+		if err := s.urlAllowed(req.URL); err != nil {
+			return errs.Errorf("it leads to %s: %w", shownURL(req.URL), err)
+		}
+		return nil
 	}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
