@@ -31,8 +31,12 @@ func TestForwardSubagents(t *testing.T) {
 	}
 	serve("tsk_a", "look", `"type":"model.delta","data":{"turn":1,"text":"I "}`, `"type":"model.delta","data":{"turn":1,"text":"look."}`,
 		`"type":"tool.start","data":{"tool_call_id":"c9","tool":"bash","arguments":"{\"command\":\"ls\"}"}`, `"type":"tool.end","data":{"tool_call_id":"c9","output":"f"}`,
-		`"type":"subagent.started","data":{"child_task_id":"tsk_b","tool_call_id":"c10"}`, `"type":"task.completed","data":{}`)
-	serve("tsk_b", "deeper", `"type":"task.completed","data":{"output":"Found."}`)
+		`"type":"subagent.started","data":{"child_task_id":"tsk_b","agent_id":"agt_b","tool_call_id":"c10"}`, `"type":"task.completed","data":{}`)
+	serve("tsk_b", "deeper", `"type":"tool.start","data":{"tool_call_id":"c11","tool":"bash","arguments":"{\"command\":\"rm x\"}"}`,
+		`"type":"tool.end","data":{"tool_call_id":"c11","is_error":true,"refused":"This needs permission."}`,
+		`"type":"tool.start","data":{"tool_call_id":"c12","tool":"bash","arguments":"{}"}`,
+		`"type":"tool.end","data":{"tool_call_id":"c12","is_error":true,"refused":"A hook refused it.","refused_by_hook":true}`,
+		`"type":"task.completed","data":{"output":"Found."}`)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
@@ -49,8 +53,16 @@ func TestForwardSubagents(t *testing.T) {
 		if lines[len(lines)-1]["type"] != "result" {
 			t.Error("the result is not the last line")
 		}
-		var a, b []string
+		// What a subagent was refused, at any depth, is in the result, and has
+		// a line of its own unless a hook refused it.
+		if d := fmt.Sprint(lines[len(lines)-1]["permission_denials"]); d != "[map[tool_input:map[command:rm x] tool_name:bash tool_use_id:c11] map[tool_input:map[] tool_name:bash tool_use_id:c12]]" {
+			t.Errorf("denials %s", d)
+		}
+		var a, b, denied []string
 		for _, l := range lines {
+			if l["subtype"] == "permission_denied" {
+				denied = append(denied, fmt.Sprint(l["agent_id"], l["tool_use_id"], l["message"], l["session_id"]))
+			}
 			m, _ := l["message"].(map[string]any)
 			if m == nil {
 				continue
@@ -68,7 +80,11 @@ func TestForwardSubagents(t *testing.T) {
 		wantA, wantB := []string{"user text look<nil><nil>", "assistant tool_use <nil>bash<nil>", "user tool_result <nil><nil>f"}, []string(nil)
 		if forward {
 			wantA = []string{"user text look<nil><nil>", "assistant text I look.<nil><nil>", "assistant tool_use <nil>bash<nil>", "user tool_result <nil><nil>f"}
-			wantB = []string{"user text deeper<nil><nil>", "assistant text Found.<nil><nil>"}
+			wantB = []string{"user text deeper<nil><nil>", "assistant tool_use <nil>bash<nil>", "user tool_result <nil><nil>This needs permission.",
+				"assistant tool_use <nil>bash<nil>", "user tool_result <nil><nil>A hook refused it.", "assistant text Found.<nil><nil>"}
+		}
+		if !slices.Equal(denied, []string{"agt_bc11This needs permission.ses_tsk_b"}) {
+			t.Errorf("refused %q", denied)
 		}
 		if !slices.Equal(a, wantA) || !slices.Equal(b, wantB) {
 			t.Errorf("forward %v:\n%q\n%q", forward, a, b)

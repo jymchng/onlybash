@@ -28,6 +28,7 @@ var claudeCodeOnlyKeys = map[string]bool{}
 
 func init() {
 	for _, k := range strings.Fields(`advisorModel agentPushNotifEnabled allowAllClaudeAiMcps
+	allowMobileSimulatorToolsOutsideSandbox allowNestedModelAccessUnderForceLogin
 	allowClaudeInChromeWithManagedMcp allowedAdminConsoleOrgUUIDs allowedChannelPlugins
 	allowedProviders 
 	appendPlugins
@@ -35,7 +36,7 @@ func init() {
 	availableModelsMatch
 	browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled
 	crossSessionInbound
-	customHeadersHelper defaultToAgentsView desktopMcpServersListScope
+	defaultToAgentsView desktopMcpServersListScope
 	desktopSessionCleanupPeriodDays dialogExpiry diffTool disableAgentView disableArtifact
 	disableBrowserExternalNavigation disableClaudeAiConnectors
 	disableCommandPluginSources disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills
@@ -46,7 +47,7 @@ func init() {
 	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate
 	forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
 	gatewayInternalNetworks
-	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor
+	includeGitInstructions inferenceIdpOidc inputNeededNotifEnabled isolatePeerMachines keybindingFlavor
 	leftArrowOpensAgents managedMcpServers managedSourcesBehavior
 	modelOverrides modelPicker otelHeadersHelper parentSettingsBehavior
 	permissionExplainerEnabled plansDirectory pluginSuggestionMarketplaces pluginTrustMessage

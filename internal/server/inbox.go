@@ -406,6 +406,10 @@ func (in *inbox) submit(ctx context.Context, m *core.Message, hosted string) {
 		return
 	}
 	e := in.srv.executor
+	if err := e.noMessages(ctx, sess.ID); err != nil {
+		fail("restricted", err)
+		return
+	}
 	if why := in.srv.cannotRun(); why != "" {
 		fail("no_provider", errors.New("this machine has no model provider that is ready: "+why))
 		return

@@ -18,6 +18,9 @@ import (
 // /model, /effort, /rename, /mcp and /config key=value as the prompt of a
 // print-mode run, as in Claude Code: done here, without a request to a model.
 
+// printCommands are done on this side (printCommand).
+var printCommands = []string{"/model", "/effort", "/rename", "/mcp", "/config", "/init"}
+
 // daemonCommands are the terminal's commands that the daemon answers, too.
 var daemonCommands = []string{"/compact", "/output-style", "/skill-doctor", "/import"}
 

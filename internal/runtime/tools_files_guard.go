@@ -15,6 +15,11 @@ import (
 
 //go:noinline
 func checkHostFile(cfg *Config, abs string, write bool) error {
+	if cfg.Restricted {
+		if _, _, err := cfg.restrictedFile(abs, write); err != nil {
+			return err
+		}
+	}
 	if g, ok := cfg.Executor.(sandbox.FileGuard); ok {
 		return g.CheckHostFile(abs, write)
 	}
@@ -22,6 +27,9 @@ func checkHostFile(cfg *Config, abs string, write bool) error {
 }
 
 func readHostFile(cfg *Config, abs string) ([]byte, error) {
+	if cfg.Restricted {
+		return cfg.readRestricted(abs)
+	}
 	if g, ok := cfg.Executor.(sandbox.FileGuard); ok {
 		return g.ReadHostFile(abs)
 	}
@@ -30,6 +38,9 @@ func readHostFile(cfg *Config, abs string) ([]byte, error) {
 
 // writeHostFile writes abs, creating missing folders.
 func writeHostFile(cfg *Config, abs string, data []byte) error {
+	if cfg.Restricted {
+		return cfg.writeRestricted(abs, data)
+	}
 	if g, ok := cfg.Executor.(sandbox.FileGuard); ok {
 		return g.WriteHostFile(abs, data)
 	}

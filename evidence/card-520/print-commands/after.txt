@@ -1,0 +1,3 @@
+$ onlybash -p bg:\ sleep\ 8\;\ echo\ built --output-format json 
+{"duration_api_ms":88,"duration_ms":8983,"earlier_results":["It runs in the background."],"is_error":false,"modelUsage":{"standin-1":{"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"costUSD":null,"inputTokens":300,"maxOutputTokens":128000,"outputTokens":60,"webSearchRequests":0}},"num_turns":3,"permission_denials":[],"result":"The build has ended well.","session_id":"ses_my8ian05c3c32a3f32534b7a","stop_reason":"end_turn","subtype":"success","terminal_reason":"completed","total_cost_usd":null,"ttft_ms":91,"type":"result","usage":{"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"input_tokens":300,"output_tokens":60},"uuid":"e02eb1b5-85ab-4b40-a068-87ac82cd5a1b"}
+exit 0 after 11 s

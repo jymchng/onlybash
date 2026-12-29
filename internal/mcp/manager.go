@@ -57,6 +57,8 @@ type Status struct {
 	// HeadersHelper and Cwd are as configured.
 	HeadersHelper string `json:"headers_helper,omitempty"`
 	Cwd           string `json:"cwd,omitempty"`
+	// Retrying reports a failed server that is still tried in the background.
+	Retrying bool `json:"retrying,omitempty"`
 	// OAuth reports that the server signs in with OAuth; SignedIn reports
 	// that a token is stored. Neither ever carries the token itself.
 	OAuth    bool `json:"oauth,omitempty"`
@@ -216,6 +218,7 @@ func (m *Manager) tools(ctx context.Context, entries []Entry, dir string, late f
 			c, key, err := m.connect(ctx, e, dir)
 			if err != nil {
 				statuses[i].State, statuses[i].Error, statuses[i].Why = StateFailed, plainText(e.hide(err.Error())), reason(err)
+				statuses[i].Retrying = m.retrying(key)
 				return
 			}
 			c.mu.Lock()
@@ -381,13 +384,14 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 		} else {
 			c.client, c.tools, c.err = client, tools, nil
 			c.live = m.live(sctx, e.Name, client, limit)
+			m.watch(ctx, &e, dir, key, c, client)
 			m.setLate(key, false)
 			return c, key, nil
 		}
 	}
 	why := reason(err)
 	if errors.Is(err, context.DeadlineExceeded) && !errors.As(err, new(reasonedError)) {
-		err = errors.New("timed out starting the server (raise MCP_TIMEOUT, in ms)")
+		err = errSlowStart
 		m.setLate(key, true)
 	}
 	if errors.Is(err, ErrSignInAgain) {
@@ -440,7 +444,7 @@ func (m *Manager) lost(ctx context.Context, e *Entry, dir, key string, c *conn, 
 	var rpc *rpcError
 	var fault faultError
 	if err != nil && !errors.As(err, &fault) && (!errors.As(err, &rpc) || rpc.Code == codeVersion) && ctx.Err() == nil {
-		m.drop(key, c)
+		m.retire(key, c)
 		m.comeBack(ctx, e, dir, key)
 	}
 }
@@ -487,6 +491,8 @@ func (e *Entry) key(cfg ServerConfig, dir string) string {
 	return key
 }
 
+var errSlowStart = errors.New("timed out starting the server (raise MCP_TIMEOUT, in ms)")
+
 // dropped reports whether c is no longer the connection of key.
 func (m *Manager) dropped(key string, c *conn) bool {
 	m.mu.Lock()
@@ -502,6 +508,47 @@ func (m *Manager) drop(key string, c *conn) {
 	}
 	m.mu.Unlock()
 	c.close()
+}
+
+// retire is drop for a connection that one call found lost, or refused. Over
+// Streamable HTTP every request stands for itself, so the calls that are under
+// way are not ended with it: it is closed after them.
+func (m *Manager) retire(key string, c *conn) {
+	client := c.current()
+	if client == nil || client.calls.Load() == 0 {
+		m.drop(key, c)
+		return
+	}
+	if _, ok := client.t.(*httpTransport); !ok {
+		m.drop(key, c)
+		return
+	}
+	m.mu.Lock()
+	if m.conns[key] == c {
+		delete(m.conns, key)
+	}
+	m.mu.Unlock()
+	go func() {
+		for client.calls.Load() > 0 && !m.closed() {
+			time.Sleep(50 * time.Millisecond)
+		}
+		c.close()
+	}()
+}
+
+// current is the client of c, nil when it has none or connects.
+func (c *conn) current() *Client {
+	if !c.mu.TryLock() {
+		return nil
+	}
+	defer c.mu.Unlock()
+	return c.client
+}
+
+func (m *Manager) closed() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.over
 }
 
 // Close stops every server.
