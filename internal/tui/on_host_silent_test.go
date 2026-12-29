@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -113,6 +114,10 @@ func TestStreamOfAHostComesBack(t *testing.T) {
 	_, m := silent(t)
 	m.running, m.taskID, m.reconnectRow = true, "tsk_1", -1
 	gone := &client.APIError{Status: 502, Code: "remote_host", Message: "timed out"}
+	next, _ := m.reconnectOrFinish(io.ErrUnexpectedEOF) // the stream itself broke off
+	if *m = *next; strings.Contains(saidInHistory(m), "attempt 1/3") {
+		t.Error("gives up after three")
+	}
 	for range 40 {
 		next, cmd := m.Update(streamReconnectFailedMsg{err: gone, taskID: "tsk_1"})
 		if *m = next.(model); !m.running || cmd == nil {
@@ -122,8 +127,8 @@ func TestStreamOfAHostComesBack(t *testing.T) {
 	if got := saidInHistory(m); strings.Count(got, "not answer") != 1 || !strings.Contains(squash(got), "The turn goes on there") {
 		t.Fatal(got)
 	}
-	next, _ := m.Update(streamReconnectFailedMsg{err: &client.APIError{Status: 404, Code: "not_found", Message: "no such task"}, taskID: "tsk_1"})
-	if *m = next.(model); m.running {
+	last, _ := m.Update(streamReconnectFailedMsg{err: &client.APIError{Status: 404, Code: "not_found", Message: "no such task"}, taskID: "tsk_1"})
+	if *m = last.(model); m.running {
 		t.Error("waits for a turn that the host does not have")
 	}
 	if hostRetryPause(1) > hostRetryPause(3) || hostRetryPause(1000) != hostRetryPause(20) {

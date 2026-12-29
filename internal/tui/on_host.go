@@ -169,3 +169,11 @@ func (m *model) answerArrived() {
 		m.aside.wait = nil
 	}
 }
+
+// streamCut reports an event stream that broke off, and not one that the host
+// refuses, such as for a turn that it does not have.
+func streamCut(err error) bool {
+	var api *client.APIError
+	var gone *client.GoneError
+	return client.Unanswered(err) || !errors.As(err, &api) && !errors.As(err, &gone)
+}

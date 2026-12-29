@@ -1,11 +1,12 @@
 package remote
 
 import (
-	"regexp"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
-var keyPrint = regexp.MustCompile(`SHA256:[A-Za-z0-9+/=]+`)
+var keyPrint = lazyregexp.New(`SHA256:[A-Za-z0-9+/=]+`)
 
 // sshSays is what ssh wrote about a failure, with its page about a changed
 // host key as what it means and what to do: cut off, that page ends before

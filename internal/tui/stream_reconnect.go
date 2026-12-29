@@ -33,7 +33,7 @@ func streamRetryDelay(attempt int) time.Duration {
 // sequence rendered, or ends the turn after streamReconnectAttempts failed
 // reconnects (as a dropped stream used to end it).
 func (m *model) reconnectOrFinish(cause error) (*model, tea.Cmd) {
-	if m.host() != "" && (cause == nil || client.Unanswered(cause)) {
+	if m.host() != "" && streamCut(cause) {
 		m.reconnects++
 		m.showHostWait(cause, waitTurn)
 		return m, m.reconnectStream()
