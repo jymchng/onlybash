@@ -19,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/plugins"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // ChannelsKey is the metadata of a task with the entries of --channels.
@@ -57,10 +58,20 @@ type channel struct {
 // listenTurn listens to the servers that the conversation's task names, and
 // says once of each how that went.
 func (e *Executor) listenTurn(ctx context.Context, task *core.Task, session *core.Session, servers []mcp.Status) {
-	if session == nil || task.Metadata[InteractiveKey] != "true" || task.Metadata[ChannelsKey] == "" {
+	if session == nil {
 		return
 	}
-	for _, entry := range strings.Fields(task.Metadata[ChannelsKey]) {
+	entries := strings.Fields(task.Metadata[ChannelsKey])
+	if task.Metadata[InteractiveKey] != "true" {
+		entries = nil
+	}
+	// What an earlier turn listened to counts no longer than it is named and allowed.
+	e.keepListening(session.ID, func(name string) bool {
+		return slices.ContainsFunc(entries, func(entry string) bool {
+			return config.ChannelRefused(entry) == "" && slices.ContainsFunc(servers, func(s mcp.Status) bool { return s.Name == name && config.ChannelNames(entry, &s) })
+		})
+	})
+	for _, entry := range entries {
 		why := config.ChannelRefused(entry)
 		found := false
 		for i := range servers {
@@ -78,7 +89,7 @@ func (e *Executor) listenTurn(ctx context.Context, task *core.Task, session *cor
 					e.saidOfChannel(ctx, task, session, s.Name, no)
 				} else {
 					e.listen(session.ID, s.Live)
-					e.saidOfChannel(ctx, task, session, s.Name, "")
+					e.saidOfChannel(ctx, task, session, s.Name+" ("+string(s.Scope)+")", "")
 				}
 			}
 		}
@@ -145,6 +156,23 @@ func (e *Executor) listen(session string, live *mcp.Live) {
 	c.open[session][name] = ch
 }
 
+// keepListening ends listening to the servers that keep is false for.
+func (e *Executor) keepListening(session string, keep func(name string) bool) {
+	c := &e.channels
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for name, ch := range c.open[session] {
+		if !keep(name) {
+			ch.stop()
+			delete(c.open[session], name)
+			delete(c.said, session) // so that a new start is told
+		}
+	}
+	if len(c.open[session]) == 0 {
+		delete(c.open, session)
+	}
+}
+
 // endListening ends what a conversation listens to.
 func (e *Executor) endListening(session string) {
 	c := &e.channels
@@ -203,7 +231,8 @@ func channelText(server string, m *mcp.ChannelMessage, missed int) string {
 		b.WriteString(" " + k + `="` + html.EscapeString(clipText(plugins.Clean(m.Meta[k]), 512)) + `"`)
 	}
 	body := clipText(strings.ToValidUTF8(m.Content, "\uFFFD"), channelMax)
-	// It cannot end its tag and go on as somebody else.
+	// It cannot end its tag and go on as somebody else, nor look like OnlyBash.
+	body = runtime.ScanReport(body)
 	body = channelTagRE.ReplaceAllString(body, "<\\$1")
 	b.WriteString(">\n" + body + "\n</channel>\n")
 	if missed > 0 {
