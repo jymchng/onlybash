@@ -404,7 +404,7 @@ var reminder = regexp.MustCompile(`(?s)<system-reminder>.*?</system-reminder>`)
 // standIn is a model that speaks OpenAI's chat completions. The prompt picks
 // the answer: "run: COMMAND" calls bash, "ask: QUESTION" asks whether red or
 // blue and says the answer back, "count to N" answers in N lines, "plan: LINE" asks about a plan of 40 lines,
-// "agents N" starts N subagents that take ten seconds each,
+// "agents N" starts N subagents that take a minute each,
 // "look at this" says how many pictures came with it, "tell a story" with prose, "slow N" with a word each tenth of a second;
 // anything else is said back.
 func standIn(rw http.ResponseWriter, r *http.Request) {
@@ -458,6 +458,8 @@ func standIn(rw http.ResponseWriter, r *http.Request) {
 	switch _, _ = fmt.Sscanf(text, "count to %d", &lines); {
 	case strings.Contains(text, `"call_to_judge"`): // auto mode's judge
 		message["content"] = `{"decision":"allow"}`
+	case strings.Contains(text, "<task-notification>"):
+		message["content"] = "An agent is done."
 	case last.Role == "tool" && strings.Contains(text, "User has answered"):
 		message["content"] = "You chose red."
 		if strings.Contains(text, "Blue") {
@@ -474,7 +476,7 @@ func standIn(rw http.ResponseWriter, r *http.Request) {
 		finish = "tool_calls"
 		var calls []any
 		for i := range agents {
-			data, _ := json.Marshal(map[string]string{"agent_id": fmt.Sprintf("helper-%d", i+1), "input": "slow 100"})
+			data, _ := json.Marshal(map[string]string{"agent_id": fmt.Sprintf("helper-%d", i+1), "input": "slow 600"})
 			calls = append(calls, map[string]any{"index": i, "id": fmt.Sprintf("call_%d_%d", len(req.Messages), i), "type": "function",
 				"function": map[string]string{"name": "task", "arguments": string(data)}})
 		}

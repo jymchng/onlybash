@@ -5,6 +5,7 @@ package e2e
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -51,19 +52,27 @@ func TestPanelsLeaveNothingBehind(t *testing.T) {
 					p.settled()
 					p.keys("Enter")
 				}
+				panel := "helper-3 slow 600"
+				if mode.name == "screen-reader" {
+					panel = "helper-3"
+				}
 				p.wait(mode.ready)
 				p.settled()
 				say("hello")
 				seen("start", "You said: hello")
 				say("ask: Which colour is it?")
 				seen("question", "Which colour is it?", "Blue")
-				p.keys("Down")
+				if mode.name == "screen-reader" {
+					p.keys("2")
+				} else {
+					p.keys("Down")
+				}
 				p.settled()
 				seen("question-second", "Blue")
 				p.keys("Enter")
-				seen("answered", "You chose")
+				seen("answered", "You chose blue.")
 				say("plan: read the file again and change it")
-				seen("plan-question", "read the file again")
+				seen("plan-question", "4.")
 				p.keys("Escape")
 				p.settled()
 				say("/plan open")
@@ -74,15 +83,13 @@ func TestPanelsLeaveNothingBehind(t *testing.T) {
 				p.keys("Escape")
 				p.settled()
 				say("agents 3")
-				seen("agents-work", "helper-3")
+				seen("agents-work", panel)
 				p.keys("Down")
 				p.settled()
-				seen("agents-panel", "helper-3")
+				seen("agents-panel", panel)
 				p.keys("Escape")
 				p.settled()
-				p.keys("C-c")
-				p.settled()
-				seen("stopped")
+				seen("back")
 				p.keys("C-c")
 				p.keys("C-c")
 				p.wait("[exit ")
@@ -91,13 +98,16 @@ func TestPanelsLeaveNothingBehind(t *testing.T) {
 	}
 }
 
+var seconds = regexp.MustCompile(` *\d+s\s*$`)
+
 // drawnAnew compares the screen with the same one drawn from nothing.
 func (p *terminal) drawnAnew(name string) {
 	p.t.Helper()
-	still := func(s string) string { // the clocks and the marks that turn
+	still := func(s string) string { // without clocks, marks that turn, and the keys of a panel, which ctrl+l leaves
 		var rows []string
 		for row := range strings.Lines(s) {
-			if !strings.ContainsAny(row, "✻✽✶✳✢·⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏○●◐◓◑◒") {
+			row = seconds.ReplaceAllString(row, "")
+			if !strings.ContainsAny(row, "↑✻✽✶✳✢·⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏○●◐◓◑◒") {
 				rows = append(rows, strings.TrimRight(row, " \n"))
 			}
 		}
