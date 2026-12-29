@@ -219,6 +219,7 @@ func (c *Confined) WriteFile(ctx context.Context, relPath string, data []byte) e
 type Prober struct {
 	helper []string
 	probe  func(ctx context.Context, helper []string, p *Plan) error
+	least  func(ctx context.Context, helper []string, p *Plan) error
 
 	mu     sync.Mutex
 	ok     map[string]bool
@@ -233,7 +234,7 @@ const maxProbed = 1024
 // it does: the program must call RunHelper when HelperArg is its first
 // argument, before anything else. Without a helper every check fails.
 func NewProber(helper []string) *Prober {
-	return &Prober{helper: helper, probe: probePlan, ok: map[string]bool{}, worked: map[string]bool{}}
+	return &Prober{helper: helper, probe: probePlan, least: tryLeast, ok: map[string]bool{}, worked: map[string]bool{}}
 }
 
 // HelperCommand starts the running program as the helper.
@@ -254,8 +255,14 @@ func (p *Prober) Check(ctx context.Context, plan *Plan) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if m := (missing{}); errors.As(err, &m) && p.worked[plan.Backend] {
-			err = m.error // for now only
+		// Whether there is none here says the smallest one, and only as
+		// long as none has worked.
+		m := missing{}
+		if !p.worked[plan.Backend] && errors.As(p.least(ctx, p.helper, plan), &m) {
+			return unavailable(plan, m)
+		}
+		if errors.As(err, &m) {
+			err = m.error
 		}
 		return unavailable(plan, err)
 	}

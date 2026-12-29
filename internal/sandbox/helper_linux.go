@@ -31,8 +31,6 @@ const probeArg = "probe"
 // stageMounts is the first step that needs a working user namespace.
 const stageMounts = "mounts"
 
-const stageDir = "working directory"
-
 // RunHelper is the sandbox helper: it reads its orders, confines this
 // process and becomes the command. args follow HelperArg. It returns only on
 // failure (or after a probe), and then the command has not run.
@@ -77,7 +75,7 @@ func RunHelper(args []string) int {
 		}
 		// The old working directory still names the mount underneath.
 		if err := os.Chdir(o.Dir); err != nil {
-			return fail(stageDir, err)
+			return fail("working directory", err)
 		}
 		if err := dropCapabilities(); err != nil {
 			return fail("capabilities", err)
@@ -127,7 +125,7 @@ func listenForProxy() error {
 // setMounts gives this mount namespace the plan's view of the file system.
 func setMounts(p *Plan) error {
 	var sockets []string
-	if p.Network { // listed first: some lie in folders hidden below
+	if p.Network && !p.Least { // listed first: some lie in folders hidden below
 		var err error
 		if sockets, err = listSockets(); err != nil {
 			return err
@@ -518,14 +516,14 @@ func restrictLandlock(p *Plan) error {
 	abi := LandlockABI()
 	switch {
 	case p.Backend == BackendLandlock && abi < abiTruncate:
-		return errs.Errorf("the kernel has Landlock ABI %d, backend \"landlock\" needs %d (Linux 6.2)", abi, abiTruncate)
+		return errs.Errorf("the kernel has Landlock ABI %d, backend \"landlock\" needs %d (Linux 6.2) (%w)", abi, abiTruncate, unix.EOPNOTSUPP)
 	case p.Network && abi < abiScopes:
-		return errs.Errorf("the kernel has Landlock ABI %d, the sandbox with network access needs %d (Linux 6.12)", abi, abiScopes)
+		return errs.Errorf("the kernel has Landlock ABI %d, the sandbox with network access needs %d (Linux 6.12) (%w)", abi, abiScopes, unix.EOPNOTSUPP)
 	case abi < abiRefer:
 		// The mounts carry the file rules. They do not cover device
 		// nodes, which a root user could write.
 		if os.Geteuid() == 0 {
-			return errs.Errorf("the kernel has Landlock ABI %d, the sandbox for a root user needs %d (Linux 5.19)", abi, abiRefer)
+			return errs.Errorf("the kernel has Landlock ABI %d, the sandbox for a root user needs %d (Linux 5.19) (%w)", abi, abiRefer, unix.EOPNOTSUPP)
 		}
 		return nil
 	}

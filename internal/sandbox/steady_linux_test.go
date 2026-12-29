@@ -4,9 +4,11 @@ package sandbox
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -73,8 +75,8 @@ func TestConfinedWhileFilesAreReplaced(t *testing.T) {
 	}
 }
 
-// Only a computer whose system says so has no sandbox, and only as long as
-// none has worked. That is known at the first try; another failure is tried
+// Only a computer whose system lets not even the smallest sandbox start has
+// none, and only as long as none has worked. That is known at the first try; another failure is tried
 // again, but not for long.
 func TestWhenTheSandboxIsMissing(t *testing.T) {
 	root := tree(t, "ws/", "home/")
@@ -84,13 +86,16 @@ func TestWhenTheSandboxIsMissing(t *testing.T) {
 	busy := errors.New("the probe did not finish")
 	for name, c := range map[string]struct {
 		fails   []error // of the tries, the last for all that follow
+		least   error   // of the smallest sandbox
 		missing bool
 		tries   int
 	}{
-		"not allowed":              {[]error{none}, true, 1},
-		"busy":                     {[]error{busy}, false, 5},
-		"busy once":                {[]error{busy, nil}, false, 2},
-		"worked, then not allowed": {[]error{nil, none}, false, 6},
+		"not allowed":              {[]error{none}, none, true, 1},
+		"busy":                     {[]error{busy}, nil, false, 5},
+		"busy once":                {[]error{busy, nil}, nil, false, 2},
+		"busy for the smallest":    {[]error{none}, busy, false, 5},
+		"denied by a path of it":   {[]error{none}, nil, false, 5},
+		"worked, then not allowed": {[]error{nil, none}, none, false, 6},
 	} {
 		tries := 0
 		p := NewProber([]string{"/bin/false"})
@@ -98,6 +103,7 @@ func TestWhenTheSandboxIsMissing(t *testing.T) {
 			tries++
 			return c.fails[min(tries, len(c.fails))-1]
 		}
+		p.least = func(context.Context, []string, *Plan) error { return c.least }
 		start := time.Now()
 		_, err := NewConfined(context.Background(), Policy{Workspace: root + "/ws"}, conf, p)
 		if name == "worked, then not allowed" {
@@ -112,6 +118,51 @@ func TestWhenTheSandboxIsMissing(t *testing.T) {
 		fails := c.fails[len(c.fails)-1] != nil
 		if (err != nil) != fails || fails && !errors.Is(err, ErrUnavailable) || errors.Is(err, ErrMissing) != c.missing || tries != c.tries || time.Since(start) > 10*time.Second {
 			t.Errorf("%s: %v after %d tries in %s", name, err, tries, time.Since(start))
+		}
+	}
+}
+
+// Which failures of the start may say that the system has no sandbox.
+func TestStartFailures(t *testing.T) {
+	for err, gone := range map[error]bool{
+		syscall.EPERM: true, syscall.EACCES: true, syscall.EINVAL: true, syscall.ENOSPC: noNamespaces(),
+		syscall.EAGAIN: false, syscall.ENOMEM: false, syscall.EMFILE: false, os.ErrNotExist: false,
+	} {
+		got := (&guard{plan: &Plan{}, helper: "/bin/sh"}).startFailed(&os.PathError{Op: "fork/exec", Path: "helper", Err: err})
+		if errors.Is(got, ErrMissing) != gone || !errors.Is(got, ErrUnavailable) || !errors.Is(got, err) {
+			t.Errorf("%v: %v", err, got)
+		}
+	}
+	if got := (&guard{plan: &Plan{}, helper: "/etc/passwd"}).startFailed(syscall.EACCES); errors.Is(got, ErrMissing) {
+		t.Error(got) // the program lost its x
+	}
+	for f, gone := range map[failure]bool{
+		{Stage: stageMounts, Errno: int(syscall.EPERM)}: true, {Stage: stageMounts, Errno: int(syscall.ENOSYS)}: true, {Stage: "landlock", Errno: int(syscall.EOPNOTSUPP)}: true,
+		{Stage: stageMounts, Errno: int(syscall.ENOENT)}: false, {Stage: stageMounts, Errno: int(syscall.ENOMEM)}: false, {Stage: "landlock", Errno: int(syscall.ENOENT)}: false,
+		{Stage: "landlock", Errno: int(syscall.EMFILE)}: false, {Stage: "proxy", Errno: int(syscall.ENFILE)}: false, {Stage: "landlock"}: false,
+	} {
+		r, w, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = json.NewEncoder(w).Encode(f)
+		_ = w.Close()
+		if got := (&guard{plan: &Plan{}, status: r}).started(); errors.Is(got, ErrMissing) != gone || !errors.Is(got, ErrUnavailable) {
+			t.Errorf("%+v: %v", f, got)
+		}
+		_ = r.Close()
+	}
+}
+
+// The smallest sandbox starts here, with each kind of network.
+func TestTryLeast(t *testing.T) {
+	for _, p := range []*Plan{{}, {Proxy: true}, {Network: true}, {Backend: BackendLandlock}} {
+		err := tryLeast(context.Background(), HelperCommand(), p)
+		if err == nil {
+			continue
+		}
+		if m := (missing{}); !errors.As(err, &m) || os.Getenv("ONLYBASH_TEST_REQUIRE_SANDBOX") == "1" && !p.Network && p.Backend == "" {
+			t.Errorf("%+v: %v", p, err)
 		}
 	}
 }
