@@ -44,7 +44,7 @@
 <p align="center">
   <img alt="Platforms: Linux, macOS, Windows" src="https://img.shields.io/badge/platforms-linux_%C2%B7_macos_%C2%B7_windows-1d1d1f">
   <img alt="Architectures: amd64, arm64" src="https://img.shields.io/badge/arch-amd64_%C2%B7_arm64-1d1d1f">
-  <a href="https://onlybash.uvwx.ai/#providers"><img alt="Providers: 21" src="https://img.shields.io/badge/providers-21-1d1d1f"></a>
+  <a href="https://onlybash.uvwx.ai/#providers"><img alt="Providers: 24" src="https://img.shields.io/badge/providers-24-1d1d1f"></a>
   <img alt="MCP" src="https://img.shields.io/badge/MCP-supported-1d1d1f">
   <img alt="Sandbox: local or Docker" src="https://img.shields.io/badge/sandbox-local_%C2%B7_docker-1d1d1f">
   <img alt="Transport: memory or NATS" src="https://img.shields.io/badge/transport-memory_%C2%B7_nats-1d1d1f">
