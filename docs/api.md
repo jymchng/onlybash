@@ -1667,7 +1667,9 @@ settings cannot add one.
   `/v1/remote/hosts/box/v1/sessions/ses_1` is the host's
   `/v1/sessions/ses_1`. The caller authenticates to this daemon; the proxy
   replaces `Authorization` with the host's token and drops cookies; SSE
-  streams pass through unbuffered. Requests share a few connections, which
+  streams pass through unbuffered. A redirect that the host answers is not
+  followed and not passed on (`502 remote_host`): it could turn a request for
+  the host into one to this computer. Requests share a few connections, which
   end with the tunnel or when the host is changed or removed in the settings.
   `onlybash attach|logs|stop <host>:<name>`
   and approvals answered from here use it.

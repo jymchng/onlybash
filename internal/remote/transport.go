@@ -3,6 +3,7 @@ package remote
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"reflect"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/netenv"
 )
 
 // hostTransport carries all requests to a host while its connection and
@@ -73,6 +75,13 @@ func (t *hostTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		}
 		done()
 		return nil, err
+	}
+	if to := resp.Header.Get("Location"); to != "" && resp.StatusCode/100 == 3 {
+		// Followed, it would turn a request for the host into one to this
+		// computer, with this daemon's token: the proxy hands answers on.
+		_ = resp.Body.Close()
+		done()
+		return nil, &netenv.Error{What: fmt.Sprintf("the host answers with a redirect to %.200q, which is not followed", to), Do: "If it has moved, set its url to the new address"}
 	}
 	if strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
 		resp.Body = streamBody{resp.Body, r.Context(), &t.doubt}
