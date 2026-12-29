@@ -208,9 +208,10 @@ func (s *Schedule) Next(t time.Time, loc *time.Location) (time.Time, bool) {
 		return *s.At, s.At.After(t)
 	case s.EverySeconds > 0:
 		every := time.Duration(s.EverySeconds) * time.Second
-		n := int64(1)
-		if t.After(s.CreatedAt) {
-			n = int64(t.Sub(s.CreatedAt)/every) + 1
+		since := t.Sub(s.CreatedAt)
+		n := int64(since / every)
+		if since >= 0 || since%every == 0 { // before it was made only when the clock was set back
+			n++
 		}
 		return s.CreatedAt.Add(time.Duration(n) * every), true
 	}

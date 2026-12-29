@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -248,5 +249,27 @@ func TestImageRefused(t *testing.T) {
 	}
 	if ImageRefused(nil) || ImageRefused(errors.New("the image is too large")) {
 		t.Error("another error counts")
+	}
+}
+
+// Failure also names a connection that failed, and only a failure that ends by
+// itself is worth a wait.
+func TestFailure(t *testing.T) {
+	cfg := ProviderConfig{Name: "acme", Wire: WireOpenAI}
+	for name, c := range map[string]struct {
+		err    error
+		want   string
+		passes bool
+	}{
+		"no connection": {connectionProblem(cfg, &url.Error{Op: "Post", URL: "https://api.acme.test/v1", Err: errors.New("connection refused")}), ConnectionFailed, true},
+		"sign-in page":  {notAPIProblem(cfg, "https://api.acme.test/v1", []byte("<html><title>Hotel</title>"), errors.New("invalid character")), ConnectionFailed, true},
+		"down":          {statusProblem(cfg, "x", "http://x/v1", 529, []byte(`{}`)), "server_error", true},
+		"limit":         {statusProblem(cfg, "x", "http://x/v1", 429, []byte(`{}`)), "rate_limit", true},
+		"key":           {statusProblem(cfg, "x", "http://x/v1", 401, []byte(`{}`)), "authentication_failed", false},
+		"another error": {errors.New("max turns reached"), "", false},
+	} {
+		if got := Failure(fmt.Errorf("turn: %w", c.err)); got != c.want || Passes(got) != c.passes {
+			t.Errorf("%s: %q, passes %v", name, got, Passes(got))
+		}
 	}
 }

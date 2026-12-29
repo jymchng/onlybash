@@ -34,9 +34,16 @@ func (e *Executor) noteLostShells(s *core.Session) error {
 	return nil
 }
 
-type lostShell struct{ id, title string }
+type lostShell struct{ id, title, run, script string } // run and script: a workflow's
+
+// workflowStarted finds the answer of a workflow's start, of the tool or of
+// /NAME, whose prompt has it in its text.
+var workflowStarted = lazyregexp.New(`\{[^\n]*"status":"started","workflow":[^\n]*\}`)
 
 func (l lostShell) notice() string {
+	if l.run != "" {
+		return fmt.Sprintf("Workflow %q (shell %s) did not finish: the OnlyBash daemon ended while it ran.\nThe answers of its agents that finished are kept. If the user wants it to go on, call workflow with scriptPath %q and resumeFromRunId %q.", l.title, l.id, l.script, l.run)
+	}
 	return fmt.Sprintf("Background command %q (shell %s) did not finish: the OnlyBash daemon ended while it ran.\nIts output is gone; what it wrote to files is there. Start it again only if it is still needed.", l.title, l.id)
 }
 
@@ -56,6 +63,17 @@ func lostShells(entries []runtime.TranscriptEntry) (open []lostShell) {
 			}
 		}
 	}
+	workflow := func(text string) {
+		var w struct {
+			Shell  string `json:"shell_id"`
+			Run    string `json:"run_id"`
+			Name   string `json:"workflow"`
+			Script string `json:"script_path"`
+		}
+		if json.Unmarshal([]byte(workflowStarted.FindString(text)), &w) == nil && w.Shell != "" && w.Run != "" {
+			open = append(open, lostShell{w.Shell, w.Name, w.Run, w.Script})
+		}
+	}
 	for _, en := range entries {
 		for _, c := range en.ToolCalls {
 			calls[c.ID] = c.Arguments
@@ -67,12 +85,23 @@ func lostShells(entries []runtime.TranscriptEntry) (open []lostShell) {
 					gone(sh.id)
 				}
 			}
+			for _, sh := range open { // the end of a workflow names no shell
+				if sh.run != "" && strings.Contains(en.Content, fmt.Sprintf("Workflow %q ", sh.title)) {
+					gone(sh.id)
+					break
+				}
+			}
+			workflow(en.Content)
 			if runtime.IsSummary(en.Content) {
 				for _, m := range carriedShell.FindAllStringSubmatch(en.Content, -1) {
-					open = append(open, lostShell{m[1], m[2]})
+					open = append(open, lostShell{id: m[1], title: m[2]})
 				}
 			}
 		case model.RoleTool:
+			if en.Name == runtime.ActionWorkflow {
+				workflow(en.Content)
+				continue
+			}
 			var res struct {
 				ShellID    string `json:"shell_id"`
 				Background bool   `json:"background"`
@@ -98,7 +127,7 @@ func lostShells(entries []runtime.TranscriptEntry) (open []lostShell) {
 				if title == "" {
 					title = args.Command
 				}
-				open = append(open, lostShell{res.ShellID, title})
+				open = append(open, lostShell{id: res.ShellID, title: title})
 			}
 		}
 	}

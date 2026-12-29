@@ -1,0 +1,43 @@
+     [38;5;245mImported MCP server github → ~/.onlybash/settings.json[39m
+     [38;5;245m  off until you look at it and turn it on: /mcp enable github[39m
+     [38;5;245m  values not copied; set them as environment variables: MCP_GITHUB_AUTHORIZATION[39m
+     [38;5;245mImported key bindings keybindings.json → ~/.onlybash/keybindings.json[39m
+     [38;5;245mImported setting hooks → .onlybash/settings.json[39m
+     [38;5;245m  none runs until you look at them and approve them: /hooks[39m
+     [38;5;245msetting permissions.allow of the repository was left out: pick it by its number, or mark it in[39m
+     [38;5;245m/import[39m
+     [38;5;245mImported setting permissions.deny → .onlybash/settings.json[39m
+     [38;5;245mImported setting permissions.allow → .onlybash/settings.local.json[39m
+     [38;5;245mImported setting outputStyle → .onlybash/settings.local.json[39m
+     [38;5;245mImported MCP server db → .onlybash/settings.local.json[39m
+     [38;5;245m  off until you look at it and turn it on: /mcp enable db[39m
+     [38;5;245m  values not copied; set them as environment variables: MCP_DB_SECRET[39m
+     [38;5;245mImported notes about this project →[39m
+     [38;5;245m~/.onlybash/projects/d7c2014af88a3cd41e3b74846edd7ba8bb6e8daa585f4c766a213d0396b33d7b/memory[39m
+
+     [38;5;245mSome of these settings count only after: onlybash restart[39m
+
+     [38;5;245mLeft out: ~/.claude/settings.json, enableAllProjectMcpServers: a project's servers need your[39m
+     [38;5;245mapproval here: /mcp[39m
+     [38;5;245mLeft out: ~/.claude/settings.json, env: GITHUB_TOKEN may be a key and was not copied. Set it in
+[39m     [38;5;245myour shell, or with: onlybash config set env.NAME[39m
+     [38;5;245mLeft out: ~/.claude/settings.json, env: CLAUDE_CODE_NEW_PAINTER of Claude Code: no counterpart[39m
+     [38;5;245mhere[39m
+     [38;5;245mLeft out: ~/.claude/settings.json, without effect here:[39m
+     [38;5;245mmodelSettings.claude-opus-5-5.paintLevel, voiceEnabled[39m
+     [38;5;245mLeft out: Claude Code's login: sign in here with onlybash auth login anthropic[39m
+     [38;5;245mLeft out: ~/.claude/settings.json, plugins: each is installed here anew, after you looked at[39m
+     [38;5;245mit: /plugin marketplace add acme/claude-plugins · /plugin install tidy@acme-tools[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mMCP servers[0m
+  [38;5;245m3 servers[39m
+
+    [38;5;245mLocal MCPs (this project, only you)[39m
+  [38;5;37m❯[39m [38;5;245m◯[39m [38;5;37mdb    [39m   [38;5;245mdisabled[39m
+    [38;5;245mUser MCPs[39m
+    [38;5;245m◯[39m files    [38;5;245mdisabled[39m
+    [38;5;245m◯[39m github   [38;5;245mdisabled[39m
+
+  [38;5;245mLearn more: docs/skills-and-mcp.md[39m
+
+  [38;5;245m↑/↓ to navigate · enter to view · esc to close[39m

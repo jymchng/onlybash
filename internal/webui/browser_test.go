@@ -3,6 +3,7 @@
 package webui
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -185,4 +186,159 @@ func TestSignOutThatFails(t *testing.T) {
 	p.Sees("You are signed out")
 	p.Reload()
 	p.Sees("You are signed out")
+}
+
+// What a conversation changed: the files, and the lines of one.
+func TestChangesPage(t *testing.T) {
+	b := chrome.Start(t)
+	address := pageLab(t, nil)
+	p := b.Phone()
+	p.Go(address + "#code=standin-code")
+	p.Sees(first)
+	open := func(id string) {
+		t.Helper()
+		chrome.Eval[any](p, `(document.querySelector('a.row[href="#/c/`+id+`"]').click(), null)`)
+		p.Until("the way to the changes", `document.querySelector('#main a.side')`)
+		chrome.Eval[any](p, `(document.querySelector('#main a.side').click(), null)`)
+	}
+	open("ses_done")
+	p.Sees("4 files changed, 4 lines added, 2 lines removed.")
+	p.Sees("May hold secrets")
+	p.Sees("47.1 KB")
+	p.Sees(`\u202egnp.exe`)
+	if n := chrome.Eval[int](p, `document.querySelectorAll('.changes details').length`); n != 2 {
+		t.Errorf("%d files can be opened, want 2", n)
+	}
+	// With the keyboard.
+	chrome.Eval[any](p, `(document.querySelector('.changes summary').focus(), null)`)
+	if at := chrome.Eval[string](p, `document.activeElement.innerText`); !strings.Contains(at, "docs/changes.md") || !strings.Contains(at, "3 lines added, 1 removed") {
+		t.Errorf("the first that opens says %q", at)
+	}
+	p.Press("docs/changes.md")
+	p.Sees("The archive can be searched")
+	p.Shot("open")
+	if n := chrome.Eval[int](p, `document.querySelectorAll('.diff .in').length`); n != 4 {
+		t.Errorf("%d added lines", n)
+	}
+	if wide := chrome.Eval[bool](p, `document.querySelector('.scroll').scrollWidth > innerWidth`); wide {
+		t.Error("it is wider than the phone")
+	}
+	if n := chrome.Eval[int](p, `document.querySelectorAll('main img, main svg, main iframe, main script, main [onerror]').length`); n > 0 {
+		t.Errorf("%d elements were made of text", n)
+	}
+	// Back, and one that changed nothing, and one of which nothing is known.
+	chrome.Eval[any](p, `(document.querySelector('#main a.back').click(), null)`)
+	p.Until("the conversation", `document.querySelector('textarea')`)
+	for id, want := range map[string]string{"ses_long": "No file has changed", "ses_failed": "The changes are not known: no turn"} {
+		p.Go(address + "#/")
+		p.Sees(first)
+		open(id)
+		p.Sees(want)
+	}
+	for _, bad := range p.Wrong() {
+		t.Errorf("in the page: %s", bad)
+	}
+}
+
+// Pictures are drawn anew, shown small before they go, and wait for the end of
+// a turn that runs.
+func TestPicturesOnThePage(t *testing.T) {
+	b := chrome.Start(t)
+	address := pageLab(t, nil)
+	p := b.Phone()
+	p.Go(address + "#code=standin-code")
+	p.Sees(first)
+	open := func(id string) {
+		t.Helper()
+		p.Go(address + "#/c/" + id)
+		p.Until("the line to write in", `document.querySelector('form.line .add') && !document.querySelector('form.line').hidden`)
+	}
+	choose := func(n int, kind string) {
+		t.Helper()
+		chrome.Eval[any](p, fmt.Sprintf(`(async () => {
+			const input = document.querySelector('form.line input[type=file]'), all = new DataTransfer();
+			for (let i = 0; i < %d; i++) {
+				const c = document.createElement('canvas');
+				c.width = 3000; c.height = 1500;
+				const g = c.getContext('2d'); g.fillStyle = ['teal', 'orange'][i %% 2]; g.fillRect(0, 0, 3000, 1500);
+				const blob = %s;
+				all.items.add(new File([blob], 'x', { type: blob.type }));
+			}
+			input.files = all.files;
+			input.dispatchEvent(new Event('change'));
+			return null;
+		})()`, n, kind))
+	}
+	const jpeg = `await new Promise((done) => c.toBlob(done, 'image/jpeg'))`
+	const waiting = `document.querySelectorAll('.foot .pictures li').length`
+	open("ses_done")
+	choose(2, jpeg)
+	p.Until("two pictures", waiting+` === 2`)
+	p.Shot("before")
+	if wide := chrome.Eval[bool](p, `document.documentElement.scrollWidth > innerWidth`); wide {
+		t.Error("it is wider than the phone")
+	}
+	if names := chrome.Eval[string](p, `[...document.querySelectorAll('.foot .pictures button')].map((b) => b.getAttribute('aria-label')).join()`); names != "Remove picture 1,Remove picture 2" {
+		t.Errorf("the buttons are called %q", names)
+	}
+	chrome.Eval[any](p, `(document.querySelector('.foot .pictures button').click(), null)`)
+	p.Until("one picture", waiting+` === 1`)
+	if on := chrome.Eval[string](p, `document.activeElement.getAttribute('aria-label')`); on != "Remove picture 1" {
+		t.Errorf("the focus is on %q", on)
+	}
+	chrome.Eval[any](p, `(document.querySelector('form.line').requestSubmit(), null)`)
+	p.Until("the message with its picture", `document.querySelector('.you .pictures canvas') && `+waiting+` === 0`)
+	p.Shot("sent")
+	// No picture at all, and too many.
+	choose(1, `new Blob(['<svg onload="1">'], { type: 'image/svg+xml' })`)
+	p.Sees("This file is no picture")
+	choose(12, jpeg)
+	p.Sees("At most 10 pictures")
+	p.Until("ten pictures", waiting+` === 10`)
+	// While a turn runs they wait, and come back when they are taken back.
+	open("ses_retry")
+	p.Until("the turn that runs", `document.querySelector('.state:not([hidden])')`)
+	choose(1, jpeg)
+	p.Until("one picture", waiting+` === 1`)
+	chrome.Eval[any](p, `(document.querySelector('form.line').requestSubmit(), null)`)
+	p.Sees("goes when the turn is over")
+	p.Shot("waits")
+	for _, bad := range p.Wrong() {
+		t.Errorf("in the page: %s", bad)
+	}
+}
+
+func TestNewConversationOnThePage(t *testing.T) {
+	b := chrome.Start(t)
+	address := pageLab(t, nil)
+	p := b.Phone()
+	p.Go(address + "#code=standin-code")
+	p.Sees(first)
+	chrome.Eval[any](p, `(document.querySelector('#list a[href="#/new"]').click(), null)`)
+	p.Until("the folders", `document.querySelectorAll('.new input[type=radio]').length === 2`)
+	p.Sees("It begins in manual mode")
+	if title := chrome.Eval[string](p, "document.title"); !strings.Contains(title, "New conversation") {
+		t.Errorf("the title is %q", title)
+	}
+	chrome.Eval[any](p, `(document.querySelectorAll('.new input[type=radio]')[1].click(), null)`)
+	p.Sees("The last one there had --disallowedTools, --settings")
+	p.Shot("folders")
+	if wide := chrome.Eval[bool](p, `document.querySelector('.scroll').scrollWidth > innerWidth`); wide {
+		t.Error("it is wider than the phone")
+	}
+	write := func(text string) {
+		chrome.Eval[any](p, fmt.Sprintf(`(document.querySelector('#first').value = %q, document.querySelector('.new form').requestSubmit(), null)`, text))
+	}
+	write("too often")
+	p.Sees("This did not begin.")
+	if kept := chrome.Eval[string](p, `document.querySelector('#first').value`); kept != "too often" {
+		t.Errorf("the field has %q", kept)
+	}
+	write("go")
+	p.Until("the conversation", `location.hash === '#/c/ses_retry' && document.querySelector('form.line')`)
+	for _, bad := range p.Wrong() {
+		if !strings.Contains(bad, "409") {
+			t.Errorf("in the page: %s", bad)
+		}
+	}
 }

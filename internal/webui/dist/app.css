@@ -105,6 +105,8 @@ bdi, .any { unicode-bidi: isolate; }
 .top h1 { font: 600 1rem/1.35 system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top p { font: .78rem/1.4 var(--mono); color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.top .side { min-height: 44px; display: grid; place-items: center; padding-inline: 8px; margin-inline-end: -8px; border-radius: 6px; font-size: .92rem; }
+
 .scroll { flex: 1; min-height: 0; contain: strict; overflow-y: auto; overscroll-behavior: contain; }
 .scroll.adds { overflow-anchor: none; }
 .scroll:focus-visible { outline-offset: -2px; }
@@ -164,6 +166,22 @@ bdi, .any { unicode-bidi: isolate; }
 .news details { white-space: normal; }
 .news summary { cursor: pointer; padding: 4px 0; min-height: 28px; }
 
+.changes { display: grid; gap: 12px; align-content: start; }
+.changes > p { color: var(--dim); font-size: .92rem; }
+.changes > .button { justify-self: start; }
+.changes > ul { list-style: none; border-top: 1px solid var(--line); }
+.changes li { border-bottom: 1px solid var(--line); padding: 4px 0; }
+.changes summary, .changes .closed { min-height: 44px; padding: 8px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; font: .85rem/1.5 var(--mono); }
+.changes summary { cursor: pointer; list-style: none; border-radius: 4px; }
+.changes summary::-webkit-details-marker { display: none; }
+.changes .file { overflow-wrap: anywhere; }
+.changes .count { white-space: nowrap; }
+.changes .count .in, .diff .in { color: var(--good); } .changes .count .out, .diff .out { color: var(--bad); }
+.changes .about { grid-column: 1 / -1; color: var(--dim); font-size: .8rem; overflow-wrap: anywhere; }
+.diff { font: .78rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; }
+.diff span { display: block; padding-inline-start: 1.2em; text-indent: -1.2em; }
+.diff .at { color: var(--dim); }
+
 .foot { border-top: 1px solid var(--line); position: relative; }
 .foot > * { max-width: 48rem; margin-inline: auto; padding-inline: 16px; }
 .state { display: flex; gap: 8px; align-items: center; font: .85rem/1.5 var(--mono); color: var(--dim); padding-top: 6px; }
@@ -176,6 +194,13 @@ bdi, .any { unicode-bidi: isolate; }
 .todos ul { list-style: none; max-height: 25dvh; overflow-y: auto; }
 .todos .completed { color: var(--dim); }
 .line { display: flex; gap: 8px; align-items: flex-end; padding-block: 8px calc(10px + env(safe-area-inset-bottom)); }
+.line .add { flex: none; width: 44px; padding: 0; text-align: center; font-size: 1.3rem; line-height: 1; }
+.pictures { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; }
+.foot .pictures { padding-top: 8px; }
+.pictures li { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding-inline-start: 6px; }
+.pictures canvas { display: block; max-width: 64px; max-height: 64px; border-radius: 4px; }
+.pictures .button { min-width: 44px; text-align: center; }
+.you .pictures { grid-column: 2; margin-top: 6px; }
 .line textarea, .field {
   flex: 1; min-width: 0; width: 100%; font-size: 1rem; line-height: 1.4; padding: 10px 12px; min-height: 44px; max-height: 40dvh; resize: none;
   background: var(--raised); border: 1px solid var(--edge); border-radius: 6px; field-sizing: content;
@@ -192,6 +217,9 @@ bdi, .any { unicode-bidi: isolate; }
 .ask .button small, .pick small { display: block; color: var(--dim); }
 .ask .button.main-one small { color: inherit; }
 .ask .dim { color: var(--dim); font-size: .9rem; }
+.new form, .new fieldset { display: grid; gap: 10px; }
+.new fieldset { border: 0; padding: 0; min-width: 0; }
+.new .pick span { overflow-wrap: anywhere; min-width: 0; }
 .pick { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 6px; cursor: pointer; }
 .pick:has(:checked) { border-color: var(--accent); background: var(--raised); }
 .pick input { accent-color: var(--accent); width: 20px; height: 20px; margin: 2px 0 0; flex: none; }

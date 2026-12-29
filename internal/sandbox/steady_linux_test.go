@@ -188,3 +188,39 @@ func TestTryLeast(t *testing.T) {
 		}
 	}
 }
+
+// A file that is replaced between its mount and the next step takes the mount
+// along: the rule is applied again, but not for ever.
+func TestWhileReplaced(t *testing.T) {
+	for name, c := range map[string]struct {
+		fails, tries int
+		with         error
+		ok           bool
+	}{
+		"replaced twice": {2, 3, syscall.EINVAL, true},
+		"always":         {1000, 21, syscall.EINVAL, false},
+		"another reason": {1000, 1, syscall.EPERM, false},
+	} {
+		tries := 0
+		err := whileReplaced(func() error {
+			if tries++; tries <= c.fails {
+				return c.with
+			}
+			return nil
+		})
+		if (err == nil) != c.ok || tries != c.tries {
+			t.Errorf("%s: %v after %d", name, err, tries)
+		}
+	}
+}
+
+// What a command meets after its plan was tried is no missing sandbox.
+func TestForNow(t *testing.T) {
+	err := forNow(&Plan{}, unavailable(&Plan{}, missing{errors.New("mounts: invalid argument")}))
+	if errors.Is(err, ErrMissing) || !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "Try again") || !strings.Contains(err.Error(), "invalid argument") {
+		t.Error(err)
+	}
+	if other := errors.New("x"); forNow(&Plan{}, other) != other || forNow(&Plan{}, nil) != nil {
+		t.Error("another error is changed")
+	}
+}

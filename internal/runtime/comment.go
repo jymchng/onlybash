@@ -30,6 +30,14 @@ func withComments(ctx context.Context) (context.Context, *[]string) {
 	return context.WithValue(ctx, commentKey{}, kept), kept
 }
 
+type callIDKey struct{}
+
+// CallID is the tool call that runs in ctx, "" outside of one.
+func CallID(ctx context.Context) string {
+	id, _ := ctx.Value(callIDKey{}).(string)
+	return id
+}
+
 // askPermission puts a permission prompt to the person. Its first option
 // allows this one action and its last refuses it: they take a comment. That
 // of an approval is kept for the tool's result.

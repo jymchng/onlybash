@@ -508,6 +508,7 @@ func (m *model) applyFlowEvent(ev *core.Event) tea.Cmd {
 	if st, _ := ev.Data["state"].(string); st != "" {
 		f.run.State = core.WorkflowRunState(st)
 	}
+	m.flowPaused(ev)
 	switch ev.Type {
 	case "workflow.phase":
 		f.phase, _ = ev.Data["phase"].(string)
@@ -647,7 +648,13 @@ func (m *model) flowStatusText() string {
 		s += fmt.Sprintf(" · attempt %d/%d", f.attempt, f.limit)
 	}
 	if f.run.PauseReason != "" {
-		s += " · " + f.run.PauseReason
+		s += " · " + pauseWords(f.run.PauseReason)
+	}
+	if at := f.run.ResumeAt; at != nil {
+		s += " · goes on by itself at " + core.ClockTime(*at, time.Now())
+	}
+	if f.run.PauseDetail != "" {
+		s += " · " + truncate(f.run.PauseDetail, 200)
 	}
 	return s + " · " + truncate(f.run.Intent, 60)
 }
@@ -660,6 +667,8 @@ func (m *model) flowIndicator() string {
 	}
 	parts := []string{"◆ goal-max"}
 	switch {
+	case f.run.State == core.WorkflowPaused && f.run.ResumeAt != nil:
+		parts = append(parts, "waits until "+core.ClockTime(*f.run.ResumeAt, time.Now()))
 	case f.run.State == core.WorkflowPaused:
 		parts = append(parts, "paused")
 	case f.run.State == core.WorkflowFailed:
@@ -1238,7 +1247,15 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 		if reason == "" || reason == "person" {
 			reason = "by you"
 		}
-		return st.yellow.Render("∷ ") + fmt.Sprintf("Goal-max paused · %s · /goal-max resume", strings.ReplaceAll(reason, "_", " ")) + "\n\n"
+		head, then := "Goal-max paused", "/goal-max resume"
+		if at, err := time.Parse(time.RFC3339, str("resume_at")); err == nil {
+			head, then = "Goal-max waits", "goes on by itself at "+core.ClockTime(at, time.Now())+", or now with /goal-max resume"
+		}
+		row := st.yellow.Render("∷ ") + wrap(head+" · "+pauseWords(reason)+" · "+then, func(s ...string) string { return strings.Join(s, " ") }) + "\n"
+		if d := flowFirstLine(str("detail")); d != "" {
+			row += st.dim.Render("     ") + wrap(d, st.dim.Render) + "\n"
+		}
+		return row + "\n"
 	case "workflow.resumed":
 		return sub("Goal-max resumed · " + phaseShort(str("phase")))
 	case "workflow.failed":

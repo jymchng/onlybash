@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
@@ -136,7 +137,7 @@ func widePrefix(cmd string) string {
 	}
 	p := commandPrefix(cmd)
 	program, sub, ok := strings.Cut(p, " ")
-	if !ok || strings.ContainsAny(program, "=/") || runsAnything[program][sub] || !subcommand.MatchString(sub) || cmd != p && !strings.HasPrefix(cmd, p+" ") {
+	if !ok || strings.ContainsAny(program, "=/") || runsAnything()[program][sub] || !subcommand.MatchString(sub) || cmd != p && !strings.HasPrefix(cmd, p+" ") {
 		return ""
 	}
 	return p
@@ -153,19 +154,21 @@ func set(words string) map[string]bool {
 
 // runsAnything are the subcommands whose arguments name code to run or to
 // install, so that a rule with any arguments would allow nearly everything.
-var runsAnything = map[string]map[string]bool{
-	"git":     set("config rebase bisect submodule filter-branch difftool mergetool clone"),
-	"go":      set("run tool generate install get"),
-	"npm":     set("exec x create init install i add update up config set"),
-	"pnpm":    set("exec dlx create init install i add update up config"),
-	"yarn":    set("exec dlx node create init install add up upgrade config global"),
-	"bun":     set("run x create init install i add update"),
-	"cargo":   set("install add"),
-	"docker":  set("run exec compose container buildx"),
-	"kubectl": set("run exec debug apply create plugin"),
-	"pip":     set("install download wheel config"),
-	"uv":      set("run tool pip add sync python"),
-}
+var runsAnything = sync.OnceValue(func() map[string]map[string]bool {
+	return map[string]map[string]bool{
+		"git":     set("config rebase bisect submodule filter-branch difftool mergetool clone"),
+		"go":      set("run tool generate install get"),
+		"npm":     set("exec x create init install i add update up config set"),
+		"pnpm":    set("exec dlx create init install i add update up config"),
+		"yarn":    set("exec dlx node create init install add up upgrade config global"),
+		"bun":     set("run x create init install i add update"),
+		"cargo":   set("install add"),
+		"docker":  set("run exec compose container buildx"),
+		"kubectl": set("run exec debug apply create plugin"),
+		"pip":     set("install download wheel config"),
+		"uv":      set("run tool pip add sync python"),
+	}
+})
 
 // grammarWords start a part of a line without being its command.
 var grammarWords = set("if then elif else fi while until for do done case esac select in function coproc time ! { } [[")

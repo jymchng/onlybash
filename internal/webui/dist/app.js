@@ -1,9 +1,12 @@
 // The page: signed out or in, and which conversation is open. The address is
-// #/ for the list and #/c/ID for a conversation.
+// #/ for the list, #/c/ID for a conversation, #/c/ID/changes for what it
+// changed and #/new for a new one.
 
 import * as api from './api.js';
+import { Changes } from './changes.js';
 import { button, el } from './dom.js';
 import { List } from './list.js';
+import { New } from './new.js';
 import { Store } from './store.js';
 import { Talk } from './talk.js';
 
@@ -130,22 +133,35 @@ async function signOut() {
 async function start() {
   if (!api.hasKey()) return signedOut();
   waiting('Connecting…');
+  let me;
   try {
-    await api.me();
+    me = await api.me();
   } catch (err) {
     if (err.status !== 401) note(el('h1', {}, err.offline ? 'No connection' : 'This did not work'), el('p', {}, err.message),
       err.offline && el('p', {}, 'Is ', el('code', {}, 'onlybash web'), ' still running there?'), button('Try again', start, 'main-one'));
     return;
   }
   store = new Store((err) => say(err.message, true));
-  list = new List($('list'), store, signOut);
+  list = new List($('list'), store, signOut, me.new_conversations);
   let waited = '';
   store.addEventListener('counted', (e) => {
     title();
     if (e.detail !== waited && (waited = e.detail)) say(waited);
   });
+  let known = null; // the questions that were there
+  store.addEventListener('asks', () => {
+    const now = new Set(store.asks.keys());
+    if (known && [...now].some((id) => !known.has(id))) buzz();
+    known = now;
+  });
   store.start(lost('notices'));
   route();
+}
+
+// buzz is felt while the page is looked at; an iPhone cannot do it. A browser
+// refuses it, and says so, before the page was touched.
+function buzz() {
+  if (document.visibilityState !== 'hidden' && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(80);
 }
 
 function title() {
@@ -162,8 +178,9 @@ function route() {
     return;
   }
   if (!store) return;
-  const m = /^#\/c\/([^/]+)$/.exec(location.hash), id = m ? decodeURIComponent(m[1]) : '';
-  if (talk && talk.id === id) return;
+  const m = /^#\/c\/([^/]+)(\/changes)?$/.exec(location.hash), fresh = location.hash === '#/new';
+  const id = fresh ? 'new' : m ? decodeURIComponent(m[1]) : '', View = fresh ? New : m?.[2] ? Changes : Talk;
+  if (talk && talk.id === id && talk instanceof View) return;
   const back = talk;
   talk?.close();
   talk = null;
@@ -171,7 +188,7 @@ function route() {
   list.show(id);
   document.body.dataset.view = id ? 'talk' : 'list';
   if (id) {
-    talk = new Talk(main, store, id, { lost: lost('talk'), say, title });
+    talk = new View(main, store, id, { lost: lost('talk'), say, title });
     talk.focus();
   } else {
     main.replaceChildren(el('p', { class: 'wait note' }, 'Choose a conversation.'));

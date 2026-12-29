@@ -65,6 +65,9 @@ func (s *Settings) Check() []error {
 	oneOf("effortLevel", s.EffortLevel, false, savedEfforts...)
 	for _, name := range slices.Sorted(maps.Keys(s.ModelSettings)) {
 		oneOf("modelSettings."+name+".effortLevel", s.ModelSettings[name].EffortLevel, false, savedEfforts...)
+		if m := s.ModelSettings[name]; m.AutoCompactWindow != nil && m.window() == 0 {
+			bad("modelSettings."+name+".autoCompactWindow", fmt.Sprint(m.AutoCompactWindow), `a number of tokens, such as 200000, or "auto"`)
+		}
 	}
 	if s.Worktree != nil {
 		oneOf("worktree.baseRef", s.Worktree.BaseRef, false, WorktreeFresh, WorktreeHead)
