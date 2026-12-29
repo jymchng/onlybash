@@ -17,3 +17,5 @@ The built program in tmux, 100 and 60 columns, in English and in German. No mode
 | `numbers/numbers-100.txt`, `numbers/numbers-60.txt` | `/stats`, `/usage`, `/context`, `/schedule add` answered with y or j, `/schedule` | numbers and dates in English, then in German |
 | `questions/side-by-side.txt` | drawn by the test `TestQuestionsInGerman` at 78 columns | 25 kinds of question, English left, German right |
 | `questions/questions-100.txt`, `questions/questions-60.txt` | a command that writes elsewhere, tab with a comment, esc; another command answered with 2 | the same questions in English, then in German |
+| `approvals/approvals-100.txt`, `approvals/approvals-60.txt` | `/hooks`, enter, Approve; `/plugin install ./demo`, enter | both pages and what follows, in English, then in German |
+| `approvals/hooks-side-by-side.txt` | drawn by the test `TestHookPagesInGerman` | every kind of hook, English left, German right |

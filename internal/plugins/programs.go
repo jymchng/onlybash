@@ -3,6 +3,7 @@ package plugins
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"path"
 	"path/filepath"
 	"strings"
@@ -109,16 +110,16 @@ func (l *loader) monitors(raw json.RawMessage) {
 // Bin is the folder of its Programs.
 func (p *Plugin) Bin() string { return filepath.Join(p.Root, binDir) }
 
-func (p *Plugin) programLines() (out []string) {
+func (p *Plugin) programLines(say func(string) string) (out []string) {
 	for _, m := range p.Monitors {
-		from := "the start of a conversation"
 		if m.Skill != "" {
-			from = "the first use of /" + Clean(m.Skill)
+			out = append(out, fmt.Sprintf(say("monitor %s, from the first use of /%s: runs %s"), Clean(m.Name), Clean(m.Skill), Clean(m.Command)))
+		} else {
+			out = append(out, fmt.Sprintf(say("monitor %s, from the start of a conversation: runs %s"), Clean(m.Name), Clean(m.Command)))
 		}
-		out = append(out, "monitor "+Clean(m.Name)+", from "+from+": runs "+Clean(m.Command))
 	}
 	for _, f := range p.Programs {
-		out = append(out, "program for the agent's commands: "+Clean(f))
+		out = append(out, fmt.Sprintf(say("program for the agent's commands: %s"), Clean(f)))
 	}
 	return out
 }
