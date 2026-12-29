@@ -311,7 +311,7 @@ func (e *EngineImpl) askJudge(ctx context.Context, cfg *Config, tool, detail str
 	}
 	for i, m := range models {
 		last := i == len(models)-1
-		if _, gone := notServed.Of(ctx, capKey(cfg.Provider, m)); gone && !last {
+		if _, gone := notServed.Of(ctx, model.PlaceKey(cfg.Provider, m)); gone && !last {
 			continue
 		}
 		req.Model = m
@@ -331,7 +331,7 @@ func (e *EngineImpl) askJudge(ctx context.Context, cfg *Config, tool, detail str
 				}
 			}
 		} else if !last && refusesModel(err) {
-			notServed.Learn(ctx, capKey(cfg.Provider, m), true, nil)
+			notServed.Learn(ctx, model.PlaceKey(cfg.Provider, m), true, nil)
 			continue
 		} else if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			err = errs.Errorf("%s did not answer within %s", m, limit)
