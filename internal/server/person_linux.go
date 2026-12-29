@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/startedby"
 )
 
 // peerOrigin looks at the process that holds the client's end of a loopback
@@ -158,7 +159,7 @@ func MarkDescendants() {
 	if err := unix.Getrlimit(unix.RLIMIT_MSGQUEUE, &l); err != nil || l.Max == 0 {
 		return
 	}
-	if !marked(l.Max) {
+	if !startedby.LimitOfDaemon(l.Max) {
 		l.Max--
 		l.Cur = min(l.Cur, l.Max)
 		if err := unix.Setrlimit(unix.RLIMIT_MSGQUEUE, &l); err != nil {
@@ -166,11 +167,6 @@ func MarkDescendants() {
 		}
 	}
 	ownLimit.Store(l.Max + 1)
-}
-
-// marked reports whether a limit is one that MarkDescendants set.
-func marked(most uint64) bool {
-	return most == unix.RLIM_INFINITY-1 || most != unix.RLIM_INFINITY && (most+1)%1024 == 0
 }
 
 // hardLimit reads that limit of a process, the highest number for none, and

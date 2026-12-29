@@ -592,4 +592,11 @@ func TestLargeFilesAreReadQuickly(t *testing.T) {
 			t.Errorf("%s: %v", name, d)
 		}
 	}
+	// A prompt with a picture in it: a long word was searched again from each letter.
+	w := newWorld(t, map[string]string{"home/.codex/prompts/logo.md": "Use this logo: data:image/png;base64," + strings.Repeat("aGVsbG8x", 4000)})
+	start := time.Now()
+	found := w.all("codex")
+	if d := time.Since(start); d > 9*time.Second || len(found.Items) != 1 {
+		t.Errorf("a long word: %v, %d things", d, len(found.Items))
+	}
 }
