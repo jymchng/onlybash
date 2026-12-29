@@ -333,7 +333,7 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 		return nil, errs.Errorf("openai: %s: %w", truncateForError(out.Error.Message), ErrInvalidRequest)
 	}
 	if len(out.Choices) == 0 {
-		return nil, errs.Errorf("openai: empty choices: %w", ErrInvalidRequest)
+		return nil, errs.Errorf("openai: the provider sent an answer with nothing in it. Send it again, or pick another model with /model: %w", ErrInvalidRequest)
 	}
 	if st != nil {
 		// A gateway that ignored "stream": the whole answer arrives at once.

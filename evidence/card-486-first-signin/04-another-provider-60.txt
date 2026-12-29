@@ -1,0 +1,20 @@
+baseUrl)
+   opencode           openai     $OPENCODE_API_KEY
+      first of /models  OpenCode Zen
+   openrouter         openai     $OPENROUTER_API_KEY
+      first of /models  OpenRouter
+   together           openai     $TOGETHER_API_KEY
+      first of /models  Together AI
+   vllm               openai     local server
+      first of /models  vLLM
+   xai                openai     $XAI_API_KEY
+      first of /models  xAI
+
+READY: yes = usable now; otherwise what is missing. Add or o
+verride providers under "providers" in settings.json
+(`onlybash config init` writes one with examples). /model li
+sts each discovering provider's <baseUrl>/models.
+
+Sign in to one: onlybash auth login NAME · then start onlyba
+sh again
+$

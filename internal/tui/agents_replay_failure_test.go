@@ -21,7 +21,7 @@ func TestAgentReplayTerminalSnapshotWithoutEvent(t *testing.T) {
 		want  string
 	}{
 		{"failed", core.TaskFailed, "provider unavailable", "provider unavailable"},
-		{"failed without diagnostic", core.TaskFailed, "", "Task failed without an error message"},
+		{"failed without diagnostic", core.TaskFailed, "", "The turn failed and gave no reason"},
 		{"cancelled", core.TaskCancelled, "context canceled", "■ Interrupted"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

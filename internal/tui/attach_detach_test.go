@@ -40,7 +40,7 @@ func TestAttachedCtrlCDetachesWithoutCancelling(t *testing.T) {
 	if !m.running || !m.detachArmed {
 		t.Fatalf("first ctrl+c must arm a detach, not stop the turn (running %v)", m.running)
 	}
-	if v := stripANSI(m.View()); !strings.Contains(v, "Press Ctrl-C again to detach") {
+	if v := stripANSI(m.View()); !strings.Contains(v, "ctrl+c again to detach") {
 		t.Fatalf("detach hint missing:\n%s", v)
 	}
 	_ = cmd

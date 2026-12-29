@@ -571,11 +571,12 @@ func (c *Client) PostMessage(ctx context.Context, sessionID, taskID, id, text st
 }
 
 // PostFromAgent is PostMessage for a text that another agent or a script
-// wrote: it authorizes nothing.
+// wrote: it authorizes nothing. from is the message_from of the turn it starts
+// when the running one does not read it.
 //
 //go:noinline
-func (c *Client) PostFromAgent(ctx context.Context, sessionID, taskID, text string) (bool, error) {
-	return c.post(ctx, "/v1/sessions/"+sessionID+"/messages?from_agent=true&task_id="+url.QueryEscape(taskID), map[string]any{"id": "", "text": text})
+func (c *Client) PostFromAgent(ctx context.Context, sessionID, taskID, from, text string) (bool, error) {
+	return c.post(ctx, "/v1/sessions/"+sessionID+"/messages?from_agent=true&from="+url.QueryEscape(from)+"&task_id="+url.QueryEscape(taskID), map[string]any{"id": "", "text": text})
 }
 
 // PostTyped is PostMessage for a text that a person typed, with the "@file"
@@ -586,11 +587,28 @@ func (c *Client) PostTyped(ctx context.Context, sessionID, taskID, id, text stri
 	if taskID != "" {
 		path += "?task_id=" + url.QueryEscape(taskID)
 	}
+	return c.postTyped(ctx, path, id, text, mentions, named)
+}
+
+func (c *Client) postTyped(ctx context.Context, path, id, text string, mentions, named []string) (bool, error) {
 	body := map[string]any{"id": id, "text": text}
 	if len(mentions) > 0 {
 		body["file_mentions"], body["named_files"] = mentions, named
 	}
 	return c.post(ctx, path, body)
+}
+
+// PostAndLeave is PostTyped from a terminal that does not wait: when the turn
+// ends without reading the text, the server starts one for it. An older server
+// drops it then.
+func (c *Client) PostAndLeave(ctx context.Context, sessionID, taskID, id, text string, mentions, named []string) (bool, error) {
+	return c.postTyped(ctx, "/v1/sessions/"+sessionID+"/messages?stays=true&task_id="+url.QueryEscape(taskID), id, text, mentions, named)
+}
+
+// LeaveMessages is said by a terminal that leaves: it will not send these
+// messages again.
+func (c *Client) LeaveMessages(ctx context.Context, sessionID string, ids []string) error {
+	return c.do(ctx, "POST", "/v1/sessions/"+sessionID+"/messages/leave?"+url.Values{"id": ids}.Encode(), nil, nil)
 }
 
 // PostShellOutput is PostMessage for a "!" command with its output: nobody
@@ -1111,4 +1129,19 @@ func AsksToSwitch(err error) string {
 		return refused.Message
 	}
 	return ""
+}
+
+// Page fetches one page of a list, whose next_cursor the methods for whole
+// lists leave out.
+func (c *Client) Page(ctx context.Context, path string, filter map[string]string, out any) error {
+	return c.do(ctx, "GET", path+query(filter), nil, out)
+}
+
+// AnswerFrom is AnswerQuestions for somebody at by, such as a browser.
+func (c *Client) AnswerFrom(ctx context.Context, id, by string, answers map[string]string, comment string) error {
+	in := map[string]any{"answers": answers, "by": by}
+	if comment != "" {
+		in["comment"] = comment
+	}
+	return c.do(ctx, "POST", "/v1/approvals/"+id+"/answer", in, nil)
 }

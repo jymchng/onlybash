@@ -1,0 +1,7 @@
+== B has no checkpoints
+Hello from the stand-in. You said: first of B
+Hello from the stand-in. You said: second of B
+== files of A
+of-A
+package main
+changed
