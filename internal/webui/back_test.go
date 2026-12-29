@@ -72,6 +72,31 @@ func TestGoingBackOnThePage(t *testing.T) {
 		p.Until("only the files can be chosen", `document.querySelector('input[value=conversation]').disabled && document.querySelector('input[value=files]').checked`)
 		p.Press("Leave it as it is")
 
+		// Only the files, and taking that back.
+		yes := func(text string) {
+			p.Until("the button "+text, `[...document.querySelectorAll('#main .asks .main-one')].some((n) => n.textContent === '`+text+`')`)
+			chrome.Eval[any](p, `(document.querySelector('#main .asks .main-one').click(), null)`)
+		}
+		p.Press("Now <img")
+		p.Press("Only the files")
+		p.Gone("That cannot be undone.")
+		yes("Go back")
+		p.Sees("2 files are as before.")
+		p.Until("the focus on what was done", `document.activeElement.textContent === '2 files are as before.'`)
+		undo := chrome.Eval[string](p, `document.querySelector('#main .asks button').textContent`)
+		p.Shot("back-files-" + name)
+		p.Press(undo)
+		yes(undo)
+		p.Until("what was done", `document.querySelector('#main .goback p')?.textContent === '2 files are as before.' && !document.querySelector('#main .goback button')`)
+		if done.Load() != 2 {
+			t.Errorf("%s: done %d times", name, done.Load())
+		}
+		done.Store(0)
+		p.Press("Back to the conversation")
+		p.Until("the link", `document.querySelector('#main a.more')`)
+		chrome.Eval[any](p, `(document.querySelector('#main a.more').click(), null)`)
+		p.Press("Go back to an earlier message")
+
 		p.Press("Now <img")
 		p.Sees("What goes back")
 		p.Until("the button", `[...document.querySelectorAll('#main button')].some((n) => n.textContent === 'Go back')`)

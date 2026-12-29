@@ -128,7 +128,8 @@ export class Back {
       return;
     }
     if (got.input) this.draft(this.id, got.input);
-    const said = [got.conversation === 'cut' && words.talkCut, got.restored.length + got.deleted.length + got.more > 0 && words.filesBack(got.restored.length + got.deleted.length + got.more),
+    const changed = got.restored.length + got.deleted.length + (got.more || 0);
+    const said = [got.conversation === 'cut' && words.talkCut, changed > 0 && words.filesBack(changed),
       got.failed.length > 0 && words.filesFailed(got.failed.map((f) => f.path).join(', ')), got.problem && words.talkNotCut(got.problem)].filter(Boolean).join(' ');
     this.say(said, true);
     if (this.gone) return;
@@ -137,6 +138,10 @@ export class Back {
       return;
     }
     if (got.conversation === 'cut') location.hash = '#/c/' + encodeURIComponent(this.id);
-    else this.body.replaceChildren(el('p', { role: 'status' }, said), inPage('/c/' + encodeURIComponent(this.id), {}, words.back));
+    else {
+      if (p) this.got.can_undo = true;
+      this.body.replaceChildren(el('p', { tabindex: -1 }, said || words.noFileBack), el('div', { class: 'asks' }, p && changed > 0 && button(words.undoFiles, () => this.look(null, 'undo')), inPage('/c/' + encodeURIComponent(this.id), {}, words.back)));
+      this.body.querySelector('p').focus({ preventScroll: true });
+    }
   }
 }
