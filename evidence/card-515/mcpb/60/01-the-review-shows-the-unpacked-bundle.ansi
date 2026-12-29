@@ -1,0 +1,30 @@
+tools@local 1.0.0
+From /work/f/db
+Content sha256:7efa2f4826fc7ca2aeffc5ce1b81b43f6ed784ce94c2e
+d8556f3e6555dec41c8
+
+Database tools
+
+It would run or connect to, with your rights:
+  MCP server db: runs python3 ${CLAUDE_PLUGIN_ROOT}/servers/
+db.mcpb.unpacked/server/main.py --folder ${user_config.folde
+r} (env: API_KEY=${user_config.api_key}) in ${CLAUDE_PLUGIN_
+ROOT}/servers/db.mcpb.unpacked (from the bundle ./servers/db
+.mcpb)
+
+Asks you for: Database folder, API key (kept secret)
+Programs in the package: servers/db.mcpb.unpacked/server/mai
+n.py
+4 files, 4 KiB
+
+Install tools@local? It runs with your rights. [y/N]
+
+
+
+
+
+
+
+
+
+

@@ -362,13 +362,19 @@ func (s Store) stage(ctx context.Context, st *State, id string, src Source, entr
 	if err != nil {
 		return nil, err
 	}
+	badBundles, again := unpackBundles(ctx, t, entry)
+	if again {
+		if t, err = ScanDir(ctx, dir); err != nil {
+			return nil, err
+		}
+	}
 	t.Skipped = skipped
 	name := id
 	if name == "" { // the folder's or repository's name, if the manifest has none
 		base := strings.TrimSuffix(filepath.Base(filepath.ToSlash(strings.ReplaceAll(src.Location, ":", "/"))), ".git")
 		name = ID(base, DirectMarketplace)
 	}
-	p, err := load(t, loadOptions{id: name, data: DataDir(s.Root, name), entry: entry})
+	p, err := load(t, loadOptions{id: name, data: DataDir(s.Root, name), entry: entry, badBundles: badBundles})
 	if err != nil {
 		return nil, err
 	}

@@ -114,7 +114,7 @@ func (o *Option) wrong() string {
 // Check returns v in the form of the option's type: a string, float64, bool
 // or []string. The error does not repeat the value.
 func (o *Option) Check(v any) (any, error) {
-	if o.Multiple && o.Type == "string" {
+	if o.Multiple && slices.Contains([]string{"string", "directory", "file"}, o.Type) {
 		switch l := v.(type) {
 		case string:
 			return []string{l}, nil
@@ -184,24 +184,15 @@ func (o *Option) Parse(s string) (any, error) {
 			return false, nil
 		}
 		return nil, errors.New("want yes or no")
-	case "directory", "file":
-		if rest, ok := strings.CutPrefix(s, "~/"); ok {
-			if home, err := os.UserHomeDir(); err == nil {
-				s = filepath.Join(home, rest)
-			}
-		}
-		if s == "" {
-			break
-		}
-		fi, err := os.Stat(s)
-		if err != nil || !filepath.IsAbs(s) || fi.IsDir() != (o.Type == "directory") {
-			return nil, errs.Errorf("want the full path of a %s that exists", o.Type)
-		}
 	}
 	if o.Multiple {
 		list := []string{}
 		for _, x := range strings.Split(s, ",") {
 			if x = strings.TrimSpace(x); x != "" {
+				x, err := o.place(x)
+				if err != nil {
+					return nil, err
+				}
 				list = append(list, x)
 			}
 		}
@@ -210,7 +201,28 @@ func (o *Option) Parse(s string) (any, error) {
 		}
 		return list, nil
 	}
+	s, err := o.place(s)
+	if err != nil {
+		return nil, err
+	}
 	return o.Check(s)
+}
+
+// place checks the path of a directory or file; other texts stay as they are.
+func (o *Option) place(s string) (string, error) {
+	if o.Type != "directory" && o.Type != "file" || s == "" {
+		return s, nil
+	}
+	if rest, ok := strings.CutPrefix(s, "~/"); ok {
+		if home, err := os.UserHomeDir(); err == nil {
+			s = filepath.Join(home, rest)
+		}
+	}
+	fi, err := os.Stat(s)
+	if err != nil || !filepath.IsAbs(s) || fi.IsDir() != (o.Type == "directory") {
+		return "", errs.Errorf("want the full path of a %s that exists", o.Type)
+	}
+	return s, nil
 }
 
 // Text is the value as a plugin gets it, "" for none.
@@ -250,7 +262,11 @@ func (o *Option) Hint() string {
 	case len(o.Choices) > 0:
 		what = strings.Join(o.Choices, " | ")
 	case o.Multiple:
-		what = "texts, separated by commas"
+		what = map[string]string{"directory": "folders", "file": "files"}[o.Type]
+		if what == "" {
+			what = "texts"
+		}
+		what += ", separated by commas"
 	case o.Type == "string":
 		what = "text"
 	case o.Type == "boolean":
@@ -288,6 +304,12 @@ func (l *loader) use(values map[string]any) {
 			} else {
 				o.Value, o.Saved = v, true
 			}
+		}
+		if strings.Contains(o.Key, ".") { // of a bundle, which reads it itself
+			if s := o.Text(); o.Sensitive && s != "" {
+				l.p.secrets = append(l.p.secrets, s)
+			}
+			continue
 		}
 		if o.Value == nil {
 			if !o.Required { // left empty, which it may be
