@@ -416,6 +416,10 @@ type Session struct {
 	// stored yet. Only the answer to a change of it has it.
 	PermissionModeUnsaved string `json:"permission_mode_unsaved,omitempty"`
 
+	// EffectiveMode is the mode of the session's turns with the settings
+	// counted, for whoever sends to it from another host (response only).
+	EffectiveMode PermissionMode `json:"effective_mode,omitempty"`
+
 	// ControlSocketError says why the session has no control socket
 	// although the server opens them (response only).
 	ControlSocketError string `json:"control_socket_error,omitempty"`

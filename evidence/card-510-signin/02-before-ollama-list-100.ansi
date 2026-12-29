@@ -1,0 +1,30 @@
+   mistral            openai     $MISTRAL_API_KEY                                   first of /models
+  Mistral
+   moonshot           openai     $MOONSHOT_API_KEY                                  first of /models
+  Moonshot AI
+   ollama             openai     local server                                       first of /models
+  Ollama
+   openai             responses  $OPENAI_API_KEY                                    first of /models
+  OpenAI
+   openai-compatible  openai     needs baseUrl                                      first of /models
+  Any OpenAI-compatible endpoint (set baseUrl)
+   opencode           openai     $OPENCODE_API_KEY                                  first of /models
+  OpenCode Zen
+   openrouter         openai     $OPENROUTER_API_KEY                                first of /models
+  OpenRouter
+   together           openai     $TOGETHER_API_KEY                                  first of /models
+  Together AI
+   vertex             anthropic  $ANTHROPIC_VERTEX_PROJECT_ID and gcloud's sign-in  first of /models
+  Google Cloud Agent Platform
+   vllm               openai     local server                                       first of /models
+  vLLM
+   xai                responses  $XAI_API_KEY                                       first of /models
+  xAI
+
+READY: yes = usable now; otherwise what is missing. Add or override providers under "providers" in s
+ettings.json
+(`onlybash config init` writes one with examples). /model lists each discovering provider's <baseUrl
+>/models.
+
+Sign in to one: onlybash auth login NAME · then start onlybash again
+$

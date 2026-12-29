@@ -699,11 +699,13 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		TranscriptPath: filepath.Join(ws, "memory", "transcript.json"),
 		Unsaved:        s.transcripts,
 		Conversations:  e.conversations(task),
+		Past:           e.past(task),
 		// Read per run so /autocompact applies from the next turn.
 		AutoCompactTokens: config.AutoCompactWindow(agent.Model, flag),
 		CompactWarm:       config.CompactWarm(flag),
 		CompactKeepTokens: config.CompactKeepTokens(flag),
 		NoThinking:        config.ThinkingOff(settingsDir(task), ruleSources(task), flag),
+		ThinkingSummary:   (task.Metadata[InteractiveKey] == "true" || task.Metadata[PromptUserKey] == "true") && config.ThinkingSummaries(settingsDir(task), ruleSources(task), flag),
 		FallbackModels:    fallbackModels(task),
 		NoWeb:             !on.WebTools,
 		ProviderSearch:    config.ProviderSearch(flag),
@@ -1447,13 +1449,14 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	if policy.Hosts != nil {
 		policy.Network = false // not as a whole
 	}
+	policy.Replaced = ask.lost
 	dataDir, err := e.srv.DataDir()
 	if err != nil {
 		return nil, false, err
 	}
 	ex, err := ConfinedExecutor(ctx, st, policy, extraDirs, dataDir, e.srv.sandboxProber)
 	if errors.Is(err, sandbox.ErrMissing) && st.MayBeMissing() {
-		if problem := "Commands run without the sandbox: " + sandbox.Reason(err) + ". To have them refused instead, set sandbox.failIfUnavailable"; ask.open != nil {
+		if problem := sandbox.Unconfined + sandbox.Reason(err) + ". To have them refused instead, set sandbox.failIfUnavailable"; ask.open != nil {
 			ask.open(problem)
 		} else {
 			slog.Warn(problem)

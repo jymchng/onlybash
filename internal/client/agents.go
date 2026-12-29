@@ -430,10 +430,13 @@ func (c *Client) AnswerQuestions(ctx context.Context, id string, answers map[str
 // AnswerPlan answers the question about a plan (exit_plan_mode): plan is the
 // plan as the person changed it, "" for unchanged, and clear says that the
 // caller carries it out in a new conversation.
-func (c *Client) AnswerPlan(ctx context.Context, id, question, answer, plan string, clear bool) error {
+func (c *Client) AnswerPlan(ctx context.Context, id, question, answer, plan string, comments []core.PlanComment, clear bool) error {
 	in := map[string]any{"answers": map[string]string{question: answer}, "by": "user"}
 	if plan != "" { // an older daemon refuses the fields
 		in["plan"] = plan
+	}
+	if len(comments) > 0 {
+		in["plan_comments"] = comments
 	}
 	if clear {
 		in["clear_context"] = true

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"maps"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -55,4 +56,28 @@ func (e *Executor) senderCeiling(ctx context.Context, sender core.PermissionMode
 		return "", errs.Errorf("%s is in %s mode, and yours is %s: you cannot start a turn there. Tell the user", r.Name, theirs, sender)
 	}
 	return most, nil
+}
+
+// ownMode is the mode of the session's turns, without the limit that a message
+// or a phase of a workflow gave to the last one.
+func (e *Executor) ownMode(ctx context.Context, session *core.Session) core.PermissionMode {
+	last := core.Task{}
+	if t := newestTopLevelTask(ctx, e.srv.Store, session.ID); t != nil {
+		last = *t
+	}
+	last.Metadata = maps.Clone(last.Metadata)
+	delete(last.Metadata, metaModeCeiling)
+	return runPermissionMode(e, &last, session)
+}
+
+// limitThere is senderCeiling for a session on another computer, where theirs
+// is its mode, "" when its host does not say: "" when that is no looser.
+func limitThere(sender, theirs core.PermissionMode) core.PermissionMode {
+	switch {
+	case sender == core.PermBypass, theirs != "" && narrowMode(sender, theirs, "") == theirs:
+		return ""
+	case sender == core.PermDontAsk: // nobody is asked there
+		return core.PermManual
+	}
+	return sender
 }

@@ -206,7 +206,8 @@ Another parameter is `400`. An answer has the names of the [API](api.md), and on
 * transcript entry: `role`, `content`, `files`, `notices`, `tool_calls`, `tool_call_id`, `name`, `timestamp`, `model`,
   `task_id`, `notice`, `stopped`. `content` of a user entry is what the person typed, and is absent when nobody typed it:
   what the run added for the model, instructions among it, is not sent. `files` and `notices` are those of `shown`;
-* event: as it is, but `question.asked` has the questions as below.
+* event: as it is, but `question.asked` has the questions as below. The page shows a `model.delta`'s `display`, what a
+  [`MessageDisplay` hook](configuration.md#hooks) made of the text, in place of `text`; opened later or loaded again, a conversation has the original.
 
 `GET /web/sessions/{id}/changes` answers `{"files":[{"path","was","state","added","removed","bytes","secret"}],"more","reason"}`:
 `state` is `new`, `deleted`, `renamed`, `binary`, `link`, `submodule` or two of them, or absent; `bytes` is the size of a binary

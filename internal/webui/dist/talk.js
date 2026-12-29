@@ -429,7 +429,7 @@ export class Talk {
         if (this.drew) { this.drew = false; this.load(); return true; }
         return;
       case 'model.delta':
-        if (!old) this.delta(String(d.text ?? ''), d.turn);
+        if (!old) this.delta(String(d.display ?? d.text ?? ''), d.turn); // display: what a MessageDisplay hook made of it
         this.status('Writing');
         return;
       case 'model.restart':

@@ -18,9 +18,10 @@ func OneLine(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-// FirstWords makes a short name from a prompt.
+// FirstWords makes a short name from a prompt. A name is in the terminal's title
+// and in lists: a key in the prompt is not in it.
 func FirstWords(prompt string) string {
-	words := strings.Fields(OneLine(prompt))
+	words := strings.Fields(HideKeys(OneLine(prompt)))
 	title := strings.Join(words[:min(len(words), 6)], " ")
 	if r := []rune(title); len(r) > 48 {
 		title = string(r[:48]) + "…"

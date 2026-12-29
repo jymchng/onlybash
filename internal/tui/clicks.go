@@ -142,6 +142,13 @@ func (m *model) clickBelow(rows []string, msg tea.MouseMsg) tea.Cmd {
 	c := m.clicked()
 	armed := c.armed
 	c.armed = 0
+	if m.planBeside() && m.side.plan.focus {
+		if m.side.plan.keepNote(); m.askedPlan() != nil {
+			m.leavePlan()
+			return nil
+		}
+		m.side.plan.focus = false
+	}
 	if f := m.side.file; f != nil && f.focus {
 		if f.focus = false; m.question != nil {
 			return nil // it takes the keys from now on, after its pause

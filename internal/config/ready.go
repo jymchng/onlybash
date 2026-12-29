@@ -57,6 +57,30 @@ func (c *Config) NothingSetUp() bool { return c.unchosen && !c.Configured(c.Prov
 // first start asks how to. With several keys the question is which one counts.
 func (c *Config) NoSignIn() bool { return c.NothingSetUp() && len(c.withKey) == 0 }
 
+// KeyFound is a provider with a key: one that was stored, or the one of the
+// environment variable Env.
+type KeyFound struct{ Provider, Env string }
+
+// WithKey lists the providers with a key when several have one and nothing
+// says which counts.
+func (c *Config) WithKey() []KeyFound {
+	var out []KeyFound
+	for _, name := range c.withKey {
+		k := KeyFound{Provider: name}
+		if _, stored, _ := c.Credentials().Get(name); !stored {
+			_, ps, _ := c.LookupProvider(name)
+			for _, e := range ps.APIKeyEnv {
+				if os.Getenv(e) != "" {
+					k.Env = e
+					break
+				}
+			}
+		}
+		out = append(out, k)
+	}
+	return out
+}
+
 // ProviderProblem says what a provider lacks and the command that adds it, or
 // "" when it can be used. Every place that reports it uses these words.
 func (c *Config) ProviderProblem(name string) string {

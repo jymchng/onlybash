@@ -86,11 +86,13 @@ func start(srv *Server, root string, env []string) (*conn, error) {
 		c.stdin = stdin
 		var stdout io.ReadCloser
 		if stdout, err = cmd.StdoutPipe(); err == nil {
-			if err = cmd.Start(); err == nil {
+			var over func()
+			if over, err = sandbox.Start(cmd); err == nil {
 				go func() {
 					err := c.read(bufio.NewReader(stdout))
 					stop()
 					_ = cmd.Wait()
+					over()
 					c.end(err)
 				}()
 			}

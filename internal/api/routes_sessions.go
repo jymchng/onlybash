@@ -220,6 +220,9 @@ func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
 	}
 	// Refresh the meter's wall-clock component for the response.
 	sess.Resources.ElapsedSec = int64(core.Now().Sub(sess.Resources.StartedAt).Seconds())
+	if s.effectiveMode != nil && sess.Remote == nil {
+		sess.EffectiveMode = s.effectiveMode(r.Context(), sess)
+	}
 	sess.PermissionMode = s.sessionPermissionMode(r.Context(), sess.ID)
 	if s.controlSocket != nil && sess.Remote == nil {
 		addr, err := s.controlSocket(sess.ID)
