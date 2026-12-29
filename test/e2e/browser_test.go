@@ -110,7 +110,7 @@ func TestBrowserUI(t *testing.T) {
 	page.Press("Yes")
 	page.Gone("Let it run?")
 	p.waitStill()
-	chrome.Eval[any](page, `(document.querySelector('a.side').click(), null)`)
+	chrome.Eval[any](page, `(document.querySelector('#main a.side').click(), null)`)
 	page.Sees("2 files changed, 1 line added, 0 lines removed.")
 	page.Sees("May hold secrets")
 	page.Press("made")
@@ -119,7 +119,7 @@ func TestBrowserUI(t *testing.T) {
 	if strings.Contains(chrome.Eval[string](page, "document.body.innerText"), "sesame") {
 		t.Error("the page shows what is in .env")
 	}
-	chrome.Eval[any](page, `(document.querySelector('a.back').click(), null)`)
+	chrome.Eval[any](page, `(document.querySelector('#main a.back').click(), null)`)
 	page.Until("the conversation again", `document.querySelector('textarea')`)
 
 	// A picture goes to the model, and does not stay behind.

@@ -198,8 +198,8 @@ func TestChangesPage(t *testing.T) {
 	open := func(id string) {
 		t.Helper()
 		chrome.Eval[any](p, `(document.querySelector('a.row[href="#/c/`+id+`"]').click(), null)`)
-		p.Until("the way to the changes", `document.querySelector('a.side')`)
-		chrome.Eval[any](p, `(document.querySelector('a.side').click(), null)`)
+		p.Until("the way to the changes", `document.querySelector('#main a.side')`)
+		chrome.Eval[any](p, `(document.querySelector('#main a.side').click(), null)`)
 	}
 	open("ses_done")
 	p.Sees("4 files changed, 4 lines added, 2 lines removed.")
@@ -227,7 +227,7 @@ func TestChangesPage(t *testing.T) {
 		t.Errorf("%d elements were made of text", n)
 	}
 	// Back, and one that changed nothing, and one of which nothing is known.
-	chrome.Eval[any](p, `(document.querySelector('a.back').click(), null)`)
+	chrome.Eval[any](p, `(document.querySelector('#main a.back').click(), null)`)
 	p.Until("the conversation", `document.querySelector('textarea')`)
 	for id, want := range map[string]string{"ses_long": "No file has changed", "ses_failed": "The changes are not known: no turn"} {
 		p.Go(address + "#/")
