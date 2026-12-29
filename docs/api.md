@@ -1541,8 +1541,10 @@ permission_mode?, isolation?: none|worktree, host?, notify? = true}`
   the spawner's project.
 * The new session gets its **own agent** (`onlybash-cli`) on the daemon's
   default provider and model; `model` may be `model` or `provider/model`.
-  Nothing (settings, permissions, budget) is copied from the spawner.
-  `permission_mode` sets the first turn's `execution.permission_mode`;
+  No approval and no budget is copied from the spawner, but its restrictions are
+  (`disallowed_tools`, `tools`, `settings` …). `permission_mode` sets the first
+  turn's `execution.permission_mode`, at most as loose as the spawner's mode at
+  that moment ([more](configuration.md#sessions-that-the-agent-starts)); the result has the one in force.
   `effort` goes in the task metadata.
 * `isolation: worktree` adds a git worktree of `project_dir` and runs there
   (metadata `worktree`, `worktree_branch`, `settings_dir`).
@@ -1554,7 +1556,8 @@ permission_mode?, isolation?: none|worktree, host?, notify? = true}`
 * The call is idempotent per tool call: a retry of the same `tool_call_id`
   returns the same session with `existing: true`.
 * Result: `{session_id, task_id, name, host: "local", project_dir, status:
-  "started", attach: "onlybash attach <name|id>", worktree?, existing?}`.
+  "started", attach: "onlybash attach <name|id>", worktree?, existing?,
+  permission_mode?, message?}`; `message` says that the mode is a narrower one than asked for.
 * `host` names a remote host (see [Remote hosts](#remote-hosts)); then
   `workspace` says what the session works on there:
   `{dir}` (a folder on the host; default its `project_dir` or the host's
