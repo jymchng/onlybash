@@ -29,7 +29,7 @@ bill    11 answers, in 0, out 3589, read 60869, write 5m 27477, 1h 0, searches 0
     big-1 turn · 7 answers, in 0, out 3551, read 60869, write 5m 21823, 1h 0, searches 0: $0.153362
     small-1 title · 1 answers, in 0, out 9, read 0, write 5m 140, 1h 0, searches 0: $0.000220
 ── /compact
-status line $0.174694, context 12519 of 12419
+status line $0.178261, context 12519 of 12419
 bill    12 answers, in 0, out 3596, read 60869, write 5m 28400, 1h 0, searches 0: $0.178261
     big-1 goal · 1 answers, in 0, out 15, read 0, write 5m 667, 1h 0, searches 0: $0.002726
     big-1 summary · 3 answers, in 0, out 21, read 0, write 5m 5770, 1h 0, searches 0: $0.021952
@@ -44,7 +44,7 @@ Thought for 0s
 
 ● fourth done
 
-✻ Marinating for 0s · done 13:11 · 100 tokens · <$0.01
+✻ Marinating for 0s · done 14:05 · 100 tokens · <$0.01
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
   Settings   Status   Config   Usage   Stats
 
@@ -55,11 +55,11 @@ Thought for 0s
   Session
   Estimated cost:         $0.1840 · $0.08 of it by agents
   Total duration (API):   1s
-  Total duration (wall):  44s
+  Total duration (wall):  36s
   Turns:                  5
   Usage:                  105.0k tokens · 3.7k without the prompt cache
   Prompt cache:           7 requests · 85% read from cache · 72.7k read · 12.6k written · 0 misses
-                          · warm (kept 5m, last answer 4s ago)
+                          · warm (kept 5m, last answer 2s ago)
 
   All conversations, the last 7 days
     Total                          $0.18   105.0k tokens
@@ -93,7 +93,7 @@ Thought for 0s
 
 ● fourth done
 
-✻ Marinating for 0s · done 13:11 · 100 tokens · <$0.01
+✻ Marinating for 0s · done 14:05 · 100 tokens · <$0.01
 
 ❯ /context
   ⎿  Context usage
@@ -116,7 +116,7 @@ Thought for 0s
   ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
 
 ── /status
-✻ Marinating for 0s · done 13:11 · 100 tokens · <$0.01
+✻ Marinating for 0s · done 14:05 · 100 tokens · <$0.01
 ❯ /context
   ⎿  Context usage
      ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   12.1k/367k tokens (3%)

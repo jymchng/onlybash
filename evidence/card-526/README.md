@@ -30,8 +30,8 @@ from before is there; `resume-before.txt`: it began at $0 again).
 
 | | Bill before | Bill after | Dearest request |
 | --- | --- | --- | --- |
-| `--max-budget-usd`, subagents | $0.4872 | $0.4084 | $0.06 |
-| `defaultSessionBudgetUsd`, subagents | $0.4834 | $0.4051 | $0.06 |
+| `--max-budget-usd`, subagents | $0.4872 | $0.4067 | $0.06 |
+| `defaultSessionBudgetUsd`, subagents | $0.4834 | $0.4063 | $0.06 |
 | `--max-budget-usd`, workflow | $0.4930 | $0.4140 | $0.07 |
 | `defaultSessionBudgetUsd`, workflow | $0.4909 | $0.4124 | $0.07 |
 
