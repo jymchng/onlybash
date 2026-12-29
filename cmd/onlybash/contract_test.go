@@ -21,11 +21,11 @@ import (
 // the changelog, under "What scripts will notice".
 
 // The tests run in other folders.
-var contractDir, _ = filepath.Abs(filepath.Join("testdata", "contract"))
+var contractDir, _ = os.Getwd()
 
 func checkContract(t *testing.T, name, got string) {
 	t.Helper()
-	path := filepath.Join(contractDir, name)
+	path := filepath.Join(contractDir, "testdata", "contract", name)
 	if !*updateInventory {
 		want, err := os.ReadFile(path)
 		if err != nil {
@@ -49,10 +49,13 @@ func shape(v any, path string, out map[string]string) {
 	kind := ""
 	switch v := v.(type) {
 	case map[string]any:
-		if kind = "object"; len(v) > 0 && path != "" {
+		if kind = "object"; len(v) > 0 && !strings.HasSuffix(path, ".metadata") && path != "[].data" {
 			kind = ""
 		}
 		for k, x := range v {
+			if kind != "" {
+				break // a client's own keys, or an event's (docs/api.md)
+			}
 			shape(x, path+"."+k, out)
 		}
 	case []any:
@@ -145,15 +148,12 @@ func TestContractOfCommands(t *testing.T) {
 	checkContract(t, "commands.golden", b.String())
 }
 
-var (
-	contractIDs   = regexp.MustCompile(`\b(ses|tsk|apr|evt|agt)_[a-z0-9]+`)
-	contractTimes = regexp.MustCompile(`"(duration_ms|duration_api_ms|ttft_ms)":\d+`)
-	contractUUIDs = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}`)
-)
-
 // contractLines are the lines of a run without what differs each time. Of the
 // first, which lists what is there, only the fields.
 func contractLines(t *testing.T, out string) string {
+	ids := regexp.MustCompile(`\b(ses|tsk|apr|evt|agt)_[a-z0-9]+`)
+	times := regexp.MustCompile(`"(duration_ms|duration_api_ms|ttft_ms)":\d+`)
+	uuids := regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}`)
 	var b strings.Builder
 	for _, l := range drivenLines(t, out) {
 		if l["subtype"] == "init" {
@@ -164,9 +164,9 @@ func contractLines(t *testing.T, out string) string {
 		enc := json.NewEncoder(&line)
 		enc.SetEscapeHTML(false)
 		_ = enc.Encode(l)
-		text := contractUUIDs.ReplaceAllString(line.String(), "UUID")
-		text = contractIDs.ReplaceAllString(text, "${1}_1")
-		b.WriteString(contractTimes.ReplaceAllString(text, `"$1":0`))
+		text := uuids.ReplaceAllString(line.String(), "UUID")
+		text = ids.ReplaceAllString(text, "${1}_1")
+		b.WriteString(times.ReplaceAllString(text, `"$1":0`))
 	}
 	return b.String()
 }
@@ -200,7 +200,7 @@ func TestContractOfAProgram(t *testing.T) {
 	d.next("control_response", "")
 	d.send(userLine(""))
 	d.next("result", "")
-	d.send("no JSON")
+	d.send("{")
 	d.next("result", "")
 	if code := d.end(); code != 1 {
 		t.Errorf("exit %d", code)
