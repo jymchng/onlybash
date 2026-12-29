@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/memory"
+	"github.com/jymchng/onlybash/internal/tui"
 )
 
 // speaks sets interfaceLanguage in the person's own settings.
@@ -35,10 +36,10 @@ func speaks(t *testing.T, code string) (project string) {
 // Every text of the questions before the interface is in their lists: one
 // that is not would stay in English in the middle of the others.
 func TestQuestionTexts(t *testing.T) {
-	texts := slices.Concat(trustTexts, signInTexts, []string{inYourLanguage})
+	texts := slices.Concat(trustTexts, signInTexts)
 	used := regexp.MustCompile(`\.f\(("(?:[^"\\]|\\.)*")`)
 	n := 0
-	for _, name := range []string{"trust_dialog.go", "cli_trust.go", "cli_trust_imports.go", "first_signin.go", "language_note.go"} {
+	for _, name := range []string{"trust_dialog.go", "cli_trust.go", "cli_trust_imports.go", "first_signin.go"} {
 		src, err := os.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)
@@ -160,17 +161,17 @@ func TestAnswersOnALine(t *testing.T) {
 func TestLanguageNote(t *testing.T) {
 	configHome(t)
 	german := func(name string) string { return map[string]string{"LANG": "de_AT.UTF-8"}[name] }
-	if n := languageNote("en", german); n != "" {
-		t.Errorf("they chose English: %q", n)
+	if languageNote("en", german) {
+		t.Error("they chose English")
 	}
-	if n := languageNote("", func(string) string { return "en_US.UTF-8" }); n != "" {
-		t.Errorf("an English locale: %q", n)
+	if languageNote("", func(string) string { return "en_US.UTF-8" }) {
+		t.Error("an English locale")
 	}
-	if n := languageNote("", german); n != "OnlyBash gibt es auch auf Deutsch: /config interfaceLanguage=de" {
+	if n := tui.LanguageNote(german); !languageNote("", german) || n != "OnlyBash gibt es auch auf Deutsch: /config interfaceLanguage=de" {
 		t.Errorf("%q", n)
 	}
-	if n := languageNote("", german); n != "" {
-		t.Errorf("again: %q", n)
+	if languageNote("", german) {
+		t.Error("again")
 	}
 }
 

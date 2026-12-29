@@ -517,8 +517,8 @@ func (m *model) setUp(o *Options) {
 	if o.FromClaudeCode && !o.SafeMode && !o.RemoteServer {
 		m.history = append(m.history, "  "+i18n.Look(newcomerLine)+"\n\n")
 	}
-	if o.LanguageNote != "" {
-		m.history = append(m.history, "  "+o.LanguageNote+"\n\n")
+	if o.LanguageNote {
+		m.history = append(m.history, "  "+LanguageNote(os.Getenv)+"\n\n")
 	}
 	if n := len(o.Announcements); n > 0 {
 		m.history = append(m.history, announcement(m.styles, o.Announcements[rand.IntN(n)]))
