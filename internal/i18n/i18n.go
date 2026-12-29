@@ -13,6 +13,8 @@ import (
 	"fmt"
 	"strings"
 	"sync/atomic"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 //go:embed *.json
@@ -99,11 +101,11 @@ func Use(code string) bool {
 func Load(code string) (map[string]Text, error) {
 	b, err := files.ReadFile(code + ".json")
 	if err != nil {
-		return nil, fmt.Errorf("i18n: %w", err)
+		return nil, errs.Errorf("i18n: %w", err)
 	}
 	var texts map[string]Text
 	if err := json.Unmarshal(b, &texts); err != nil {
-		return nil, fmt.Errorf("i18n: %s.json: %w", code, err)
+		return nil, errs.Errorf("i18n: %s.json: %w", code, err)
 	}
 	return texts, nil
 }

@@ -25,6 +25,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/i18n"
 )
 
@@ -59,7 +60,7 @@ func run(root string, fix bool, out io.Writer) error {
 		}
 		var have map[string]i18n.Text
 		if err := json.Unmarshal(b, &have); err != nil {
-			return fmt.Errorf("%s: %w", path, err)
+			return errs.Errorf("%s: %w", path, err)
 		}
 		open := 0
 		for _, key := range slices.Sorted(maps.Keys(used)) {
@@ -162,18 +163,18 @@ func inFile(path string, src []byte, used map[string]entry) error {
 		case "N":
 			at = 2
 			if e.one, ok = literal(call.Args[1]); !ok {
-				bad = fmt.Errorf("%s: N needs literals", e.where)
+				bad = errs.Errorf("%s: N needs literals", e.where)
 			}
 		default:
 			return true
 		}
 		key, ok := literal(call.Args[at])
 		if !ok || key == "" {
-			bad = fmt.Errorf("%s: %s needs a literal; for a text from elsewhere use Mark there and Look here", e.where, sel.Sel.Name)
+			bad = errs.Errorf("%s: %s needs a literal; for a text from elsewhere use Mark there and Look here", e.where, sel.Sel.Name)
 			return true
 		}
 		if was, ok := used[key]; ok && was.one != e.one {
-			bad = fmt.Errorf("%s: %q is used with another singular, or without one, at %s", e.where, key, was.where)
+			bad = errs.Errorf("%s: %q is used with another singular, or without one, at %s", e.where, key, was.where)
 		} else if !ok {
 			used[key] = e
 		}
