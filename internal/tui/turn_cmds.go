@@ -201,7 +201,7 @@ func (m *model) contextCommand(args string) tea.Cmd {
 	pct := func(n int) string {
 		p := float64(n) * 100 / float64(limit)
 		if p > 0 && p < 0.1 {
-			return "<0.1%"
+			return "<" + i18n.Number(0.1, 1) + "%"
 		}
 		return i18n.Number(p, 1) + "%"
 	}
