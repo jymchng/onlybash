@@ -14,6 +14,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/mentions"
 )
 
 // maxPastes bounds what notePaste keeps.
@@ -136,7 +137,7 @@ func findPaths(text string) (paths []foundPath, only bool) {
 		for i < len(text) && strings.IndexByte("([{<@", text[i]) >= 0 {
 			i++
 		}
-		word, end := shellWord(text, i)
+		word, end := mentions.Word(text, i)
 		p := absolutePath(word)
 		if p == "" {
 			only = false
@@ -146,38 +147,6 @@ func findPaths(text string) (paths []foundPath, only bool) {
 		i = max(end, start+1)
 	}
 	return paths, only && len(paths) > 0
-}
-
-// shellWord reads the word at i, without its quotes and backslashes, and
-// returns where it ends. An unquoted one loses the punctuation behind it.
-func shellWord(s string, i int) (string, int) {
-	if i < len(s) && strings.IndexByte("'\"`", s[i]) >= 0 {
-		var b textBuilder
-		q := s[i]
-		for at := i + 1; ; {
-			n := strings.IndexByte(s[at:], q)
-			if n < 0 {
-				break // an apostrophe, not a quote
-			}
-			b.WriteString(s[at : at+n])
-			at += n + 1
-			if q == '\'' && strings.HasPrefix(s[at:], `\''`) { // the shell's way to write '
-				b.WriteByte('\'')
-				at += 3
-				continue
-			}
-			return b.String(), at
-		}
-	}
-	var b textBuilder
-	at := i
-	for ; at < len(s) && strings.IndexByte(" \t\r\n", s[at]) < 0; at++ {
-		if s[at] == '\\' && runtime.GOOS != "windows" && at+1 < len(s) && s[at+1] != '\n' {
-			at++
-		}
-		b.WriteByte(s[at])
-	}
-	return strings.TrimRight(b.String(), ".,;:?!)]}>'\"`"), at
 }
 
 // absolutePath is word as a clean absolute path, "" when it is none.

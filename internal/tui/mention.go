@@ -15,6 +15,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/filelist"
 	"github.com/jymchng/onlybash/internal/i18n"
 )
 
@@ -119,7 +120,7 @@ func (m *model) mentionTargets(filter string) []mention {
 			desc += " · " + stateWord(srv.State)
 		}
 		if len(srv.Tools) > 0 {
-			desc += " · " + plural(len(srv.Tools), "tool", "tools")
+			desc += " · " + i18n.N(len(srv.Tools), "%d tool", "%d tools")
 		}
 		out = append(out, mention{Token: token, Description: desc, Kind: "mcp"})
 	}
@@ -129,10 +130,6 @@ func (m *model) mentionTargets(filter string) []mention {
 	// Files and folders, ranked by fuzzy match (PRD-050): at most
 	// mentionFileRows of them, best first; with no filter, the listing's
 	// order (folders and shallow paths are cheap to reach by typing).
-	type scored struct {
-		path  string
-		score int
-	}
 	query := strings.TrimPrefix(filter, "@")
 	if m.opts.FileSuggestion != "" {
 		return append(out, m.suggestedMentions(seenToken)...)
@@ -141,30 +138,8 @@ func (m *model) mentionTargets(filter string) []mention {
 		return append(out, c.rows...)
 	}
 	fileStart := len(out)
-	var hits []scored
-	for _, path := range m.files {
-		// Session internals are not things an operator mentions.
-		if strings.HasPrefix(path, "data/") || strings.HasSuffix(path, ".log") || seenToken["@"+path] {
-			continue
-		}
-		if query == "" {
-			if len(hits) < mentionFileRows {
-				hits = append(hits, scored{path: path})
-			}
-			continue
-		}
-		if sc, ok := fuzzyScore(query, path); ok {
-			hits = append(hits, scored{path, sc})
-		}
-	}
-	if query != "" {
-		sort.SliceStable(hits, func(i, j int) bool { return hits[i].score > hits[j].score })
-	}
-	if len(hits) > mentionFileRows {
-		hits = hits[:mentionFileRows]
-	}
-	for _, h := range hits {
-		out = append(out, fileMention(h.path))
+	for _, path := range filelist.Best(m.files, query, mentionFileRows, func(p string) bool { return !seenToken["@"+p] }) {
+		out = append(out, fileMention(path))
 	}
 	if m.mentionCache != nil {
 		c := m.mentionCache
@@ -200,8 +175,8 @@ func (m *model) resourceMentions(query string) []mention {
 			word := s.Name + ":" + r.URI
 			score, ok := 0, true
 			if query != "" {
-				score, ok = fuzzyScore(query, word)
-				if n, named := fuzzyScore(query, r.Name); named && (!ok || n > score) {
+				score, ok = filelist.Score(query, word)
+				if n, named := filelist.Score(query, r.Name); named && (!ok || n > score) {
 					score, ok = n, true
 				}
 			}
@@ -318,7 +293,7 @@ func (m *model) loadMentionSources() tea.Cmd {
 	addDirs := slices.Clone(m.opts.AddDirs)
 	return func() tea.Msg {
 		out := agentsLoadedMsg{
-			files:   workspaceFiles(workspace, mentionFileLimit(), ignored),
+			files:   filelist.Mentionable(workspace, filelist.MentionLimit(), ignored),
 			repos:   workspaceRepos(workspace, addDirs, 20),
 			addDirs: len(addDirs),
 		}

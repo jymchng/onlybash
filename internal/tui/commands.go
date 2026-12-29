@@ -2,7 +2,6 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -126,10 +125,12 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		return m.btwCommand(args)
 	case "/recap":
 		if m.sessionID == "" {
-			m.sessionReply("/recap", "Nothing to recap yet.", false)
+			m.sessionReply("/recap", i18n.T("Nothing to recap yet."), false)
 			return nil
 		}
 		return m.sideQuestion("/recap", recapPrompt)
+	case "/rate-limit-options":
+		return m.limitCommand()
 	case "/plan":
 		return m.planCommand(args)
 	case "/color":
@@ -186,7 +187,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		return m.diffCommand()
 	case "/init":
 		if m.running {
-			m.sessionReply("/init", "Wait for the turn to finish.", true)
+			m.sessionReply("/init", i18n.T("Wait for the turn to finish."), true)
 			return nil
 		}
 		m.history = append(m.history, RenderUserTurn(&m.opts, wrapPrompt("/init", flowWidth)))
@@ -218,9 +219,9 @@ func (m *model) listCommand(label string, fetch func(context.Context) (string, e
 
 // commandFailed says what did not happen, before errText's reason.
 var commandFailed = map[string]string{
-	"compact":    "Could not compact the conversation. ",
-	"rename":     "The new name is not saved. ",
-	"background": "Could not move the session to the background. ",
+	"compact":    i18n.Mark("Could not compact the conversation. "),
+	"rename":     i18n.Mark("The new name is not saved. "),
+	"background": i18n.Mark("Could not move the session to the background. "),
 }
 
 // commandResultMsg carries the outcome of a slash command fetch.
@@ -235,13 +236,13 @@ type commandResultMsg struct {
 func (m *model) compactCommand(args string) tea.Cmd {
 	switch {
 	case m.running:
-		m.history = append(m.history, m.styles.dim.Render("  wait for the turn to finish before /compact")+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render("  "+i18n.T("wait for the turn to finish before /compact"))+"\n\n")
 		return nil
 	case m.sessionID == "":
-		m.history = append(m.history, m.styles.dim.Render("  nothing to compact yet")+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render("  "+i18n.T("nothing to compact yet"))+"\n\n")
 		return nil
 	case m.opts.Client == nil:
-		m.history = append(m.history, m.styles.red.Render("  no API client configured")+"\n\n")
+		m.history = append(m.history, m.styles.red.Render("  "+i18n.T("no API client configured"))+"\n\n")
 		return nil
 	}
 	m.compacting = true
@@ -265,8 +266,9 @@ func (m *model) compactCommand(args string) tea.Cmd {
 
 // compactDoneMsg reports a finished /compact.
 type compactDoneMsg struct {
-	res  *client.CompactResult
-	idle bool // nobody asked for it (idle_compact.go)
+	res     *client.CompactResult
+	idle    bool // nobody asked for it (idle_compact.go)
+	resumed bool // chosen when it was opened again (resume_summary.go)
 }
 
 // autocompactCommand toggles automatic compaction in the user settings file,
@@ -292,12 +294,12 @@ func (m *model) autocompactCommand(args string) {
 		}
 	}
 	if err != nil {
-		m.history = append(m.history, m.errorLine("Not saved. "+m.errText(err, "/autocompact "+args)))
+		m.history = append(m.history, m.errorLine(i18n.T("Not saved. ")+m.errText(err, "/autocompact "+args)))
 		return
 	}
-	state := "off"
+	state := i18n.T("auto-compact off")
 	if th := config.AutoCompactWindow(m.opts.Model); th > 0 {
-		state = fmt.Sprintf("on at %s tokens", windowLabel(th))
+		state = i18n.F("auto-compact on at %s tokens", windowLabel(th))
 	}
-	m.history = append(m.history, m.styles.dim.Render("  auto-compact "+state)+"\n\n")
+	m.history = append(m.history, m.styles.dim.Render("  "+state)+"\n\n")
 }

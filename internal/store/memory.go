@@ -89,15 +89,14 @@ type Memory struct {
 
 	outputs outputEvents
 
-	// encodeCache/encodeSpare is Save's cache of encoded records, encBuf its
-	// reused buffer and encodes how many records the last save had to
+	// encodeCache/encodeSpare is Save's cache of encoded records and encodes how many records the last save had to
 	// encode. Guarded by save: a write to a record never touches them.
 	encodeCache map[encKey]encoded
 	encodeSpare map[encKey]encoded
 	unknown     *unknownRecords // of a newer version; set when the store is opened
-	encBuf      []byte
 	encodes     int
 	journal     stateJournal // state_journal.go
+	texts       taskTexts    // task_texts.go
 
 	// The last good copy (rebuild.go): deletes counts what a person deleted,
 	// guarded by mu; the others are guarded by save.
@@ -308,6 +307,9 @@ func (m *Memory) Close() error {
 			err = m.Save()
 		}
 	}
+	m.texts.files.Lock()
+	m.texts.shut()
+	m.texts.files.Unlock()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.closed = true
@@ -618,8 +620,11 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 		m.unindexTaskLocked(m.tasks[tid])
 		delete(m.tasksByParent, tid)
 		delete(m.eventsByTask, tid)
+		m.texts.forget(tid)
 		delete(m.tasks, tid)
 		delete(m.eventSeq, tid)
+		delete(m.firstSeq, tid)
+		delete(m.streamBytes, tid)
 		delete(m.unloaded, tid)
 		delete(m.unlogged, tid)
 	}
@@ -788,13 +793,16 @@ func (m *Memory) GetTask(ctx context.Context, id string) (*core.Task, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	m.texts.files.RLock()
+	defer m.texts.files.RUnlock()
 	m.mu.RLock()
 	t, ok := m.tasks[id]
+	away := m.texts.away[id]
 	m.mu.RUnlock()
 	if !ok {
 		return nil, errs.Errorf("task %s: %w", id, ErrNotFound)
 	}
-	return cloneTask(t), nil // records are replaced, never changed in place
+	return m.taskWithText(t, away) // records are replaced, never changed in place
 }
 
 // CompareAndSwapTask applies t only when the stored task is at expectedState
@@ -820,6 +828,7 @@ func (m *Memory) CompareAndSwapTask(ctx context.Context, t *core.Task, expectedS
 	next := cloneTask(t)
 	next.Version = expectedVersion + 1
 	m.unindexTaskLocked(m.tasks[t.ID])
+	m.texts.forget(t.ID)
 	m.tasks[t.ID] = next
 	m.indexTaskLocked(next)
 	return nil
@@ -845,6 +854,7 @@ func (m *Memory) UpdateTask(ctx context.Context, t *core.Task, expectedVersion i
 	next := cloneTask(t)
 	next.Version = expectedVersion + 1
 	m.unindexTaskLocked(m.tasks[t.ID])
+	m.texts.forget(t.ID)
 	m.tasks[t.ID] = next
 	m.indexTaskLocked(next)
 	return nil
@@ -909,7 +919,12 @@ func (m *Memory) ListTasks(ctx context.Context, f TaskFilter) ([]*core.Task, err
 		out = latestPerSession(out)
 	}
 	out = pageOf(out, f.Page, f.Descending, f.Limit, func(t *core.Task) (time.Time, string) { return t.CreatedAt, t.ID })
-	return cloneAll(out, cloneTask), nil
+	if f.NoTexts {
+		return cloneAll(out, cloneTask), nil
+	}
+	m.texts.files.RLock()
+	defer m.texts.files.RUnlock()
+	return m.tasksWithText(out)
 }
 
 // listLess orders rows by (created_at, id), ascending or descending.
@@ -1578,16 +1593,16 @@ func (m *Memory) FindTaskByIdempotencyKey(ctx context.Context, key string) (*cor
 		return nil, err
 	}
 	m.mu.RLock()
-	defer m.mu.RUnlock()
 	id, ok := m.taskByKey[key]
+	m.mu.RUnlock()
 	if !ok {
 		return nil, errs.Errorf("idempotent task: %w", ErrNotFound)
 	}
-	t, ok := m.tasks[id]
-	if !ok {
-		return nil, errs.Errorf("idempotent task: %w", ErrNotFound)
+	t, err := m.GetTask(ctx, id)
+	if err != nil {
+		return nil, errs.Errorf("idempotent task: %w", err)
 	}
-	return cloneTask(t), nil
+	return t, nil
 }
 
 // ErrInvalidArgument is returned when a store operation receives a nil or

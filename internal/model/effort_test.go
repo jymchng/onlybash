@@ -118,7 +118,7 @@ func TestNoEffortBesideLevels(t *testing.T) {
 	var sent []string
 	ask := func(name string) *Response {
 		t.Helper()
-		resp, err := withoutRefusedEffort(cfg, Request{Model: name, Effort: "high"}, func(r Request) (*Response, error) {
+		resp, err := withoutRefusedEffort(context.Background(), cfg, Request{Model: name, Effort: "high"}, func(r Request) (*Response, error) {
 			sent = append(sent, name+":"+r.Effort)
 			if name == "a" && r.Effort != "" {
 				return nil, fmt.Errorf("reasoning_effort is unknown: %w", ErrInvalidRequest)

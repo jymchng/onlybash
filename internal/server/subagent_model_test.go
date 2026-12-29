@@ -301,3 +301,22 @@ func TestPlacesOfRunningSubagents(t *testing.T) {
 		t.Errorf("%d are still held", n)
 	}
 }
+
+// Ultracode asks for large runs: no subagent is refused then, and those at
+// work still count for the turn after it.
+func TestNoLimitWithUltracode(t *testing.T) {
+	h := newDefsHarness(t)
+	t.Setenv(envvar.MaxSubagents, "1")
+	h.parent.SessionID = "ses_ultra"
+	h.parent.Metadata = map[string]string{runtime.UltracodeKey: "true"}
+	d := &delegator{exec: h.srv.executor, parent: h.parent}
+	for i := range 3 {
+		if _, err := d.Place(context.Background()); err != nil {
+			t.Fatalf("subagent %d: %v", i+1, err)
+		}
+	}
+	h.parent.Metadata = nil
+	if _, err := d.Place(context.Background()); err == nil {
+		t.Fatal("three are at work, one is allowed")
+	}
+}

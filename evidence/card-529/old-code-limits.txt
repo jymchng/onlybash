@@ -1,0 +1,14 @@
+--- FAIL: TestCodexModelOrField (0.00s)
+    refusal_words_test.go:86: "Unsupported parameter: 'top_p' is not supported with this model.": the model is missing: true, want false
+    refusal_words_test.go:86: "Encrypted content is not supported with this model.": the model is missing: true, want false
+    refusal_words_test.go:86: "The requested model accepts this tool; the service tier 'flex' is not supported for your workspace.": the model is missing: true, want false
+--- FAIL: TestResetOfTheUsedLimit (0.09s)
+    refusal_words_test.go:44: wait 8h0m0s, want 7s
+--- FAIL: TestSaidWait (0.00s)
+    refusal_words_test.go:30: "Rate limit reached for model `llama-3.3-70b-versatile` on tokens per day (TPD): Limit 100000, Used 99336, Requested 1500. Please try again in 12m2.304s.": 0s, want 12m2.304s
+    refusal_words_test.go:30: "Rate limit reached for gpt-4o in organization org-1 on tokens per min (TPM): Limit 30000, Used 29000, Requested 4000. Please try again in 6s. Visit https://platform.openai.com/account/rate-limits to learn more.": 0s, want 6s
+    refusal_words_test.go:30: "Requests to the ChatCompletions_Create Operation have exceeded token rate limit of your current pricing tier. Please retry after 26 seconds.": 0s, want 26s
+    refusal_words_test.go:30: "You exceeded your current quota. Please retry in 35.5s.": 0s, want 35.5s
+    refusal_words_test.go:30: "Rate limit reached for gpt-4o on requests per min (RPM): Limit 3, Used 3, Requested 1. Please try again in 20ms.": 0s, want 20ms
+--- FAIL: TestRequestOverTheRate (0.79s)
+    refusal_words_test.go:69: 10 requests, over-rate accepts no more requests for now (HTTP 429). Wait a little and send it again, or pick another model with /model. over-rate says: Request too large for gpt-4o in organization org-1 on tokens per min (TPM): Limit 30000, Requested 41000. The input or output to[API key]ens must be reduced in order to run successfully.

@@ -121,6 +121,18 @@ mark { background: none; color: var(--accent); font-weight: 600; }
 .about dl { margin: 0; }
 .about dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .about dd { margin: 0; font-family: var(--mono); font-size: .92rem; text-align: end; }
+.about .button { display: inline-block; text-decoration: none; color: var(--text); }
+.goback { display: grid; gap: 14px; align-content: start; }
+.goback ul { list-style: none; display: grid; gap: 8px; }
+.goback .prompt { width: 100%; overflow-wrap: anywhere; }
+.goback .prompt small { display: block; color: var(--dim); }
+.goback .scopes { display: grid; gap: 8px; }
+.goback .scopes legend { padding: 0; margin-bottom: 6px; color: var(--dim); font-size: .92rem; }
+.goback .pick:has(:disabled) { opacity: .6; cursor: default; }
+.goback .loses { border-inline-start: 3px solid var(--warn); padding-inline-start: 12px; }
+.goback details summary { cursor: pointer; min-height: 28px; padding: 4px 0; }
+.goback .paths { font: .82rem/1.6 var(--mono); gap: 2px; padding-inline-start: 16px; overflow-wrap: anywhere; }
+.goback .asks { display: flex; flex-wrap: wrap; gap: 8px; }
 .scroll { flex: 1; min-height: 0; contain: strict; overflow-y: auto; overscroll-behavior: contain; }
 .scroll.adds { overflow-anchor: none; }
 .scroll:focus-visible { outline-offset: -2px; }
@@ -212,6 +224,11 @@ mark { background: none; color: var(--accent); font-weight: 600; }
 .planned summary { cursor: pointer; color: var(--dim); min-height: 28px; }
 .planned .answer { max-height: 45dvh; overflow-y: auto; font: 1rem/1.5 system-ui, sans-serif; padding: 4px 0 8px; }
 .todos .completed { color: var(--dim); }
+.offers { padding-top: 6px; }
+.offered { list-style: none; max-height: 38dvh; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--edge); border-radius: 6px; background: var(--raised); }
+.offered li { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; min-height: 44px; padding: 10px 12px; cursor: pointer; overflow-wrap: anywhere; }
+.offered li[aria-selected=true] { box-shadow: inset 3px 0 var(--accent); background: var(--said); }
+.offered small { color: var(--dim); }
 .line { display: flex; gap: 8px; align-items: flex-end; padding-block: 8px calc(10px + env(safe-area-inset-bottom)); }
 .line .add { flex: none; width: 44px; padding: 0; text-align: center; font-size: 1.3rem; line-height: 1; }
 .pictures { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; }

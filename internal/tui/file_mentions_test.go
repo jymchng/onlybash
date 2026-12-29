@@ -18,6 +18,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/mentions"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -36,11 +37,11 @@ func TestFindMentions(t *testing.T) {
 		"":                         nil,
 		"@" + strings.Repeat("x", 100_000) + " @y": {strings.Repeat("x", 100_000), "y"},
 	} {
-		if got := findMentions(text); !slices.Equal(got, want) {
+		if got := mentions.Find(text); !slices.Equal(got, want) {
 			t.Errorf("%.40q: %.80q, want %.80q", text, got, want)
 		}
 	}
-	if n := len(findMentions(mentionsOf(300))); n != core.MaxFileMentions {
+	if n := len(mentions.Find(mentionsOf(300))); n != core.MaxFileMentions {
 		t.Errorf("%d mentions count", n)
 	}
 }

@@ -1,0 +1,34 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/tmp/demo/project
+
+[38;5;205m[48;5;236m❯ [39mI am limited by the rate [49m
+
+[38;5;203m✗ standin accepts no more requests for now (HTTP 429). It[39m
+[38;5;203m  asks to wait 1h. Send it again then, or pick another model
+  with /model. standin says: Rate limit reached for[39m
+[38;5;203m  standin-1. Please try again in 1h0m0s.[39m
+
+[38;5;245m  Automatic continue cancelled. Send a message to go on, or[39m
+  [38;5;245mwait again with /rate-limit-options.[39m
+
+
+
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [1mAsk[0m[38;5;245m · [39mRate limit
+
+  The rate limit ends at 14:29. How do you want to go on?
+
+  [38;5;37m❯[39m [38;5;245m1. [38;5;37mDon't continue automatically[39m
+       [38;5;245mThe wait ends. Send a message to go on[39m
+    [38;5;245m2. [39mChoose another model
+       [38;5;245mOpens /model. Then send a message to go on[39m
+
+  [38;5;245m↑/↓ to navigate · enter to submit · esc to cancel[39m
+

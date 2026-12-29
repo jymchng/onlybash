@@ -542,7 +542,7 @@ func (r *Shells) LeaveScripts(sessionID string) (texts []string, rows []core.Not
 // NoticeEntry is a transcript entry with notices, for a conversation without a
 // turn.
 func NoticeEntry(texts []string, rows []core.Notice) TranscriptEntry {
-	return notices{texts, rows}.entry(time.Now().UTC())
+	return notices{texts: texts, rows: rows}.entry(time.Now().UTC())
 }
 
 func (s *scriptRun) left() bool {

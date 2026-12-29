@@ -1,11 +1,11 @@
-package tui
+package filelist
 
-// The @ file index (PRD-050). Every non-ignored file of the workspace, and
-// the directories that hold them, can be mentioned: in a git work tree the
-// list comes from `git ls-files` (tracked and untracked, honouring
-// .gitignore and the excludes git knows), elsewhere from a walk that honours
-// .gitignore files. Matching is fuzzy and ranked, so "@app.go" finds
-// internal/tui/app.go among thousands of paths.
+// The @ file index (PRD-050), for the terminal and for the browser UI. Every
+// file that is not ignored, and the directories that hold them, can be
+// mentioned: in a git work tree the list comes from `git ls-files` (tracked
+// and untracked, honouring .gitignore and the excludes git knows), elsewhere
+// from a walk that honours .gitignore files. Matching is fuzzy and ranked, so
+// "@app.go" finds internal/tui/app.go among thousands of paths.
 
 import (
 	"context"
@@ -16,32 +16,31 @@ import (
 	"unicode"
 
 	"github.com/jymchng/onlybash/internal/envvar"
-	"github.com/jymchng/onlybash/internal/filelist"
 )
 
-// mentionFileLimit bounds the index (ONLYBASH_MENTION_MAX_FILES, default
+// MentionLimit bounds the index (ONLYBASH_MENTION_MAX_FILES, default
 // 100,000 paths).
-func mentionFileLimit() int {
+func MentionLimit() int {
 	if n, ok := envvar.Int("ONLYBASH_MENTION_MAX_FILES"); ok && n > 0 {
 		return n
 	}
 	return 100_000
 }
 
-// workspaceFiles lists the files and directories an operator can mention, as
+// Mentionable lists the files and directories an operator can mention, as
 // workspace-relative slash paths (directories end in "/"), at most limit of
 // them, shallower paths kept first when the tree is larger.
-func workspaceFiles(root string, limit int, ignored bool) []string {
+func Mentionable(root string, limit int, ignored bool) []string {
 	if root == "" || limit <= 0 {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	files, ok := filelist.Git(ctx, root)
+	files, ok := Git(ctx, root)
 	if ignored { // respectGitignore: false
-		files = filelist.All(ctx, root, limit*2)
+		files = All(ctx, root, limit*2)
 	} else if !ok {
-		files = filelist.Walk(context.Background(), root, limit*2, 0)
+		files = Walk(context.Background(), root, limit*2, 0)
 	}
 	if len(files) > limit {
 		sort.SliceStable(files, func(i, j int) bool {
@@ -64,12 +63,49 @@ func workspaceFiles(root string, limit int, ignored bool) []string {
 	return out
 }
 
-// fuzzyScore scores candidate against query: every query character must
+// Best are at most n of files that fit query and that keep takes, the best
+// first; without a query the first ones. What a session writes for itself is
+// nothing that a person mentions.
+func Best(files []string, query string, n int, keep func(string) bool) []string {
+	type scored struct {
+		path  string
+		score int
+	}
+	var hits []scored
+	var out []string
+	for _, p := range files {
+		if strings.HasPrefix(p, "data/") || strings.HasSuffix(p, ".log") {
+			continue
+		}
+		if query == "" {
+			if len(out) == n {
+				break
+			}
+			if keep(p) {
+				out = append(out, p)
+			}
+		} else if score, ok := Score(query, p); ok {
+			hits = append(hits, scored{p, score})
+		}
+	}
+	sort.SliceStable(hits, func(i, j int) bool { return hits[i].score > hits[j].score })
+	for _, h := range hits {
+		if len(out) == n {
+			break
+		}
+		if keep(h.path) {
+			out = append(out, h.path)
+		}
+	}
+	return out
+}
+
+// Score scores candidate against query: every query character must
 // appear in order. Matches at the start of a path segment or word, runs of
 // consecutive characters and matches in the base name score higher; shorter
 // candidates win ties. A query with an upper-case letter matches case
 // sensitively. ok is false when the query does not match.
-func fuzzyScore(query, candidate string) (int, bool) {
+func Score(query, candidate string) (int, bool) {
 	if query == "" {
 		return 0, true
 	}
@@ -146,4 +182,11 @@ func isSubsequence(q, c string, caseSensitive bool) bool {
 		}
 	}
 	return qi == len(q)
+}
+
+func lowerASCII(b byte) byte {
+	if b >= 'A' && b <= 'Z' {
+		b += 'a' - 'A'
+	}
+	return b
 }

@@ -79,7 +79,7 @@ func TestWhatCountsAsThePersonsWord(t *testing.T) {
 				t.Fatal("not judged")
 			}
 			w.srv.executor.flushEvents(id)
-			for when, said := range map[string][]string{"in the turn": f.Said, "from the store": w.srv.executor.typedBefore(context.Background(), sid, time.Now(), "")} {
+			for when, said := range map[string][]string{"in the turn": f.Said, "from the store": w.srv.executor.typedBefore(context.Background(), sid, time.Now())} {
 				got := strings.Join(said, "\n---\n")
 				if strings.Contains(got, theirs) {
 					t.Errorf("%s: what the person did not write is there: %q", when, got)

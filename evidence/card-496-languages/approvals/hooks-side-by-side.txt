@@ -1,0 +1,105 @@
+=== 1 a changed file
+  Hooks in .onlybash/settings.json                                             |   Hooks in .onlybash/settings.json
+                                                                               |
+  /p/.onlybash/settings.json                                                   |   /p/.onlybash/settings.json
+  Status: changed, needs approval again                                        |   Status: geändert, braucht wieder Erlaubnis
+                                                                               |
+  1. PreToolUse on Bash                                                        |   1. PreToolUse bei Bash
+     runs: ./check.sh                                                          |      führt aus: ./check.sh
+     only if: Bash(git *)                                                      |      nur wenn: Bash(git *)
+     timeout: 5s                                                               |      Zeitlimit: 5s
+     on failure: block                                                         |      bei einem Fehler: block
+                                                                               |
+  2. Stop                                                                      |   2. Stop
+     not approved, does not run: this file was approved before OnlyBash ra     |      nicht erlaubt, läuft nicht: diese Datei wurde erlaubt, bevor OnlyBash
+  n async hooks; approve it again                                              |    Hooks der Art async ausführte; erlaube sie noch einmal
+     runs: say done                                                            |      führt aus: say done
+     in the background; the agent reads what its JSON says with the next r     |      im Hintergrund; was sein JSON sagt, liest der Agent mit der nächsten
+  equest                                                                       |   Anfrage
+                                                                               |
+  3. Stop                                                                      |   3. Stop
+     runs: test                                                                |      führt aus: test
+     in the background; with exit code 2 the agent is told what it printed     |      im Hintergrund; bei Exitcode 2 erfährt der Agent, was er ausgegeben h
+     in PowerShell                                                             |   at
+                                                                               |      in PowerShell
+  4. PostToolUse                                                               |
+     sends its input to: https://x.example/hook                                |   4. PostToolUse
+     with the headers: Authorization                                           |      sendet seine Eingabe an: https://x.example/hook
+     which may hold: $TOKEN, $USER                                             |      mit den Headern: Authorization
+                                                                               |      die enthalten können: $TOKEN, $USER
+  5. PostToolUse                                                               |
+     calls the MCP tool: note of the server docs, without asking               |   5. PostToolUse
+     with: {"a":1}                                                             |      ruft das MCP-Werkzeug auf: note des Servers docs, ohne zu fragen
+                                                                               |      mit: {"a":1}
+  6. Stop                                                                      |
+     asks the conversation's model, at your cost, with the event's data: I     |   6. Stop
+  s it done?                                                                   |      fragt das Modell der Unterhaltung, auf deine Kosten, mit den Daten de
+     after a no the agent goes on, with the reason                             |   s Ereignisses: Is it done?
+                                                                               |      nach einem Nein macht der Agent weiter, mit der Begründung
+  7. Stop                                                                      |
+     asks small, at your cost, with the event's data: Is it good?              |   7. Stop
+                                                                               |      fragt small, auf deine Kosten, mit den Daten des Ereignisses: Is it g
+  8. Stop                                                                      |   ood?
+     starts a subagent on the conversation's model, at your cost, with the     |
+   event's data: Look at the tests                                             |   8. Stop
+     it may read, and use without asking what your allow rules allow           |      startet einen Subagenten, Modell: das Modell der Unterhaltung, auf de
+                                                                               |   ine Kosten, mit den Daten des Ereignisses: Look at the tests
+  Scripts this approval pins:                                                  |      er darf lesen und ohne Frage benutzen, was deine Regeln erlauben
+     ./check.sh  sha256:2                                                      |
+                                                                               |   Skripte, für die diese Erlaubnis genau so gilt:
+  Changed since the last decision:                                             |      ./check.sh  sha256:2
+     the hook definitions changed                                              |
+     ./check.sh changed                                                        |   Geändert seit der letzten Entscheidung:
+     ./new.sh is new                                                           |      die Hooks selbst haben sich geändert
+     ./old.sh is gone                                                          |      ./check.sh hat sich geändert
+                                                                               |      ./new.sh ist neu
+  Note: ./lint.sh is taken from whatever project is open, so it cannot be      |      ./old.sh ist weg
+  pinned                                                                       |
+  Hooks run outside the sandbox with your rights. Files these scripts load     |   Hinweis: ./lint.sh kommt aus dem Projekt, das gerade offen ist, und läss
+  in turn are not checked.                                                     |   t sich deshalb nicht festhalten
+  Hash: sha256:1                                                               |   Hooks laufen außerhalb der Sandbox mit deinen Rechten. Dateien, die
+                                                                               |   diese Skripte ihrerseits laden, werden nicht geprüft.
+  ❯ Approve                                                                    |   Hash: sha256:1
+    Deny                                                                       |
+    Back                                                                       |   ❯ Erlauben
+                                                                               |     Ablehnen
+  ↑/↓ to navigate · enter to select · esc to go back                           |     Zurück
+                                                                               |
+                                                                               |   ↑/↓ bewegt · enter wählt · esc geht zurück
+=== 2 a skill
+  Hooks in deploy/SKILL.md                                                     |   Hooks in deploy/SKILL.md
+                                                                               |
+  /p/deploy/SKILL.md                                                           |   /p/deploy/SKILL.md
+  In the skill deploy: from its first use to the end of the conversation       |   Im Skill deploy: vom ersten Gebrauch bis zum Ende der Unterhaltung
+  Status: needs approval                                                       |   Status: braucht Erlaubnis
+                                                                               |
+  1. PreToolUse                                                                |   1. PreToolUse
+     runs: ./a                                                                 |      führt aus: ./a
+     once: not again after it succeeded                                        |      einmal: nicht noch einmal, nachdem er gelungen ist
+                                                                               |
+  Hooks run outside the sandbox with your rights. Files these scripts load     |   Hooks laufen außerhalb der Sandbox mit deinen Rechten. Dateien, die
+  in turn are not checked.                                                     |   diese Skripte ihrerseits laden, werden nicht geprüft.
+  Hash: sha256:1                                                               |   Hash: sha256:1
+                                                                               |
+  ❯ Approve                                                                    |   ❯ Erlauben
+    Deny                                                                       |     Ablehnen
+    Back                                                                       |     Zurück
+                                                                               |
+  ↑/↓ to navigate · enter to select · esc to go back                           |   ↑/↓ bewegt · enter wählt · esc geht zurück
+=== 3 a plugin
+  Hooks in plugin demo@shop                                                    |   Hooks in plugin demo@shop
+                                                                               |
+  /x/hooks.json                                                                |   /x/hooks.json
+  Status: approved                                                             |   Status: erlaubt
+                                                                               |
+  1. SessionStart                                                              |   1. SessionStart
+     runs: ./hello                                                             |      führt aus: ./hello
+                                                                               |
+  Part of the plugin demo@shop and approved with it; a change to any of it     |   Teil des Plugins demo@shop und mit ihm erlaubt; ändert sich eine seiner
+  s files                                                                      |   Dateien, hören sie auf. Hooks laufen mit deinen Rechten, ohne Sandbox.
+  stops them. Hooks run outside the sandbox with your rights.                  |   Hash des Plugins: sha256:3
+  Plugin hash: sha256:3                                                        |
+                                                                               |   ❯ Zurück
+  ❯ Back                                                                       |
+                                                                               |   ↑/↓ bewegt · enter wählt · esc geht zurück
+  ↑/↓ to navigate · enter to select · esc to go back                           |

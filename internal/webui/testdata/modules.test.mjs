@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { all, shape } from './dom.mjs';
 import { el } from '../dist/dom.js';
 import { markdown, settled } from '../dist/markdown.js';
@@ -157,4 +158,20 @@ test('a turn whose commands run open says so', async () => {
   const said = [], to = { known: 5, news: (text, state) => said.push([text, state]) };
   for (const at of [1, 9]) Talk.prototype.event.call(to, { type: 'settings.switches_off', at: new Date(at).toISOString(), data: { message: 'Commands run without the sandbox' } });
   assert.deepEqual(said, [['Commands run without the sandbox', 'warn']]);
+});
+
+test('no word is said twice', () => {
+  const all = [...readFileSync(new URL('../dist/words.js', import.meta.url), 'utf8').matchAll(/^  (\w+):/gm)].map((m) => m[1]);
+  assert.ok(all.length > 50);
+  assert.deepEqual(all.filter((w, i) => all.indexOf(w) !== i), []); // the last would win, in silence
+});
+
+test('the word after an @', async () => {
+  const { atWord, typedWords, written } = await import('../dist/complete.js');
+  assert.deepEqual(atWord('see @int'), { from: 4, query: 'int' });
+  assert.deepEqual(atWord('@"my no'), { from: 0, query: 'my no' });
+  assert.deepEqual(atWord('(@'), { from: 1, query: '' });
+  for (const none of ['a@b', '@a b', '@"a" ', 'x', '']) assert.equal(atWord(none), null, none);
+  for (const [name, want] of [['a/b.go', '@a/b.go'], ['my notes.txt', '@"my notes.txt"'], ['odd.', '@"odd."'], ['a(1).txt', '@"a(1).txt"']]) assert.equal(written(name), want);
+  assert.deepEqual(typedWords('a@b.c @x.go, (@y/z.go) @"my notes.txt"#1-2 and @w.md#3.'), ['x.go', 'y/z.go', 'my notes.txt#1-2', 'w.md#3']);
 });
