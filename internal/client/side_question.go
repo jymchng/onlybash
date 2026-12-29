@@ -15,7 +15,8 @@ const AsideWait = 3 * time.Minute
 // RecapPrompt asks for Claude Code's /recap: where the conversation stands.
 const RecapPrompt = "In one or two sentences, recap this conversation for someone returning to it: what the task is and where it stands now. Reply with the recap only."
 
-// SideQuestion is what a side question runs with. Metadata is the conversation's.
+// SideQuestion is what a side question runs with. Metadata is the conversation's,
+// Execution has the permission mode that it is in now.
 type SideQuestion struct {
 	Agent, Dir, Session, Question string
 	Execution                     core.ExecutionConfig
@@ -30,6 +31,7 @@ func (c *Client) AskAside(ctx context.Context, in *SideQuestion) (string, error)
 		md[k] = v
 	}
 	md["tools"] = "none"
+	md["agent_tools"] = "none" // "tools" does not speak of those of MCP servers
 	md["no_session_persistence"] = "true"
 	side, err := c.CopyConversation(ctx, in.Agent, in.Dir, in.Session)
 	if side != "" {
