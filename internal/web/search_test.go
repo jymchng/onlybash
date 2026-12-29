@@ -79,7 +79,7 @@ func TestSearch(t *testing.T) {
 		t.Errorf("%d %s", st, body)
 	}
 	<-l.web.searches
-	l.web.searchTime = time.Nanosecond
+	l.web.searchTime = -1 // over before it begins
 	if got := b.find("ships"); !got.More || got.Searched != 0 {
 		t.Errorf("%+v", got)
 	}

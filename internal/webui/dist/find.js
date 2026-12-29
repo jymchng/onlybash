@@ -90,19 +90,34 @@ export class Find {
     this.changed();
   }
 
-  // nodes are what stands in the list's place.
+  // nodes are what stands in the list's place. They are made once for each
+  // answer, so that the focus stays where it is.
   nodes(current) {
+    const about = this.error || this.got;
+    if (this.made !== about) {
+      this.made = about;
+      this.shown = this.build();
+      this.rows = this.shown.flatMap((n) => [...n.querySelectorAll('a.row')]);
+    }
+    this.got?.found.forEach((f, i) => {
+      const row = this.rows[i];
+      if (row) f.session_id === current ? row.setAttribute('aria-current', 'page') : row.removeAttribute('aria-current');
+    });
+    return this.shown;
+  }
+
+  build() {
     if (this.error) {
       return [el('div', { class: 'note', role: 'alert' }, el('h2', {}, words.notSearched), el('p', {}, this.error.message), button(words.tryAgain, () => { this.field.focus(); this.ask(); }))];
     }
     if (!this.got) return [];
-    return [this.got.found.length > 0 && el('ul', { 'aria-label': words.foundTitle }, this.got.found.map((f) => el('li', {}, this.row(f, current)))),
+    return [this.got.found.length > 0 && el('ul', { 'aria-label': words.foundTitle }, this.got.found.map((f) => el('li', {}, this.row(f)))),
       button(words.searchEnd, () => this.clear(), 'plain')].filter(Boolean);
   }
 
-  row(f, current) {
+  row(f) {
     const at = new Date(f.at), title = oneLine(f.title || f.input, 160) || words.untitled;
-    return inPage('/c/' + encodeURIComponent(f.session_id), { class: 'row', 'aria-current': f.session_id === current && 'page' },
+    return inPage('/c/' + encodeURIComponent(f.session_id), { class: 'row' },
       el('span', { class: 'title any', dir: 'auto' }, marked(title, this.got.asked)),
       f.text && el('span', { class: 'said' }, (f.role === 'user' ? words.youSaid : words.itSaid) + ' ', el('span', { class: 'any', dir: 'auto' }, marked(oneLine(f.text), this.got.asked))),
       el('span', { class: 'under' }, f.archived && el('span', {}, words.archived), el('span', { class: 'place' }, oneLine(f.folder, 80)), el('time', { datetime: f.at, title: at.toLocaleString('en') }, age(f.at))));
