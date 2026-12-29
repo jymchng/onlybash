@@ -151,6 +151,7 @@ func (s *Server) streamTaskEvents(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, errBadRequest("streaming unsupported by this server"))
 		return
 	}
+	defer s.reads(task)()
 	calls.SetHeader(w.Header(), "Content-Type", "text/event-stream")
 	calls.SetHeader(w.Header(), "Cache-Control", "no-cache")
 	calls.SetHeader(w.Header(), "Connection", "keep-alive")

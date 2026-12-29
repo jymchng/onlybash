@@ -56,3 +56,7 @@ func MentionLines(word string) (path string, first, last int, ok bool) {
 	last, _ = strconv.Atoi(to)
 	return word[:i], first, last, true
 }
+
+// MetaEndUnread ("true") says that nobody reads the turn's answer but the
+// client that started it, onlybash -p: when that has gone, the turn ends.
+const MetaEndUnread = "end_unread"
