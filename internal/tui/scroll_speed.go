@@ -85,11 +85,10 @@ func (m *model) scrollSpeedCommand(args string) {
 
 func (m *model) saveSpeed(v float64) {
 	value := strconv.FormatFloat(v, 'f', -1, 64)
-	saved := strconv.Quote(value) // a text: env takes no numbers
 	if v == scrollLines {
-		value, saved = "", "" // it removes the key
+		value = "" // it removes the key
 	}
-	err := config.SetSetting("env."+envvar.ScrollSpeed, saved)
+	err := config.SetSetting("env."+envvar.ScrollSpeed, value)
 	if err == nil {
 		err = os.Setenv(envvar.ScrollSpeed, value)
 	}
