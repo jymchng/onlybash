@@ -13,6 +13,15 @@ type givenAnswer struct {
 	text   strings.Builder
 	turn   float64
 	answer string
+	other  bool // a MessageDisplay hook changed text
+}
+
+// shown is what to print of the turn's output: that, or what a hook made of it.
+func (g *givenAnswer) shown(output string) string {
+	if g.other {
+		return strings.TrimRight(g.text.String(), "\n")
+	}
+	return output
 }
 
 func (g *givenAnswer) see(ev *core.Event) {
@@ -20,12 +29,14 @@ func (g *givenAnswer) see(ev *core.Event) {
 	case "model.delta":
 		if turn, _ := ev.Data["turn"].(float64); turn != g.turn || g.answer != "" {
 			g.text.Reset()
-			g.turn, g.answer = turn, ""
+			g.turn, g.answer, g.other = turn, "", false
 		}
-		s, _ := ev.Data["text"].(string)
+		s, other := ShownDelta(ev)
 		g.text.WriteString(s)
+		g.other = g.other || other
 	case "model.restart", "tool.start":
 		g.text.Reset()
+		g.other = false
 	case "run.waiting":
 		g.answer = strings.TrimRight(g.text.String(), "\n")
 	}

@@ -674,7 +674,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			system = e.systemPrompt(&cfg, st, now())
 		}
 		req := e.turnRequest(&cfg, st, system)
-		deltas := newDeltaStream(e, &cfg, st.turn)
+		deltas := newDeltaStream(runCtx, e, &cfg, st.turn)
 		resp, sentAt, err := e.askModel(modelCtx, st, &req, deltas)
 		if err != nil {
 			// The person saw what came of the answer, so the model knows it
@@ -1243,7 +1243,7 @@ func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) [
 	if st.notes == nil {
 		st.notes = loadTurnNotes(turnNotesPath(st.tr))
 	}
-	servers := st.notes.servers(st.tr, len(msgs)-1, cfg.MCPServers)
+	servers := st.notes.servers(st.tr, len(msgs)-1, cfg)
 	if ownPrompt(cfg) {
 		if servers != "" {
 			servers = "<system-reminder>\n" + servers + "</system-reminder>"

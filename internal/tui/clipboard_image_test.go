@@ -258,7 +258,7 @@ func TestPasteWithoutPicture(t *testing.T) {
 	}
 	o := plainOpts()
 	o.RemoteServer = true
-	if m = pressPaste(t, newModel(o), withPicture(testPNG(t, 9)), ""); m.input.Value() != "" || !strings.Contains(m.toast, "daemon runs on this computer") {
+	if m = pressPaste(t, newModel(o), withPicture(testPNG(t, 9)), ""); m.input.Value() != "" || !strings.Contains(m.toast, "cannot be pasted for the server's computer") {
 		t.Errorf("another server: %q, notice %q", m.input.Value(), m.toast)
 	}
 	m = newModel(plainOpts())

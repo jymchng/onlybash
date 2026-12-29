@@ -67,6 +67,8 @@ func (m *model) openPanel() (panel, bool) {
 		return panel{(*model).handleThemeKey, (*model).renderThemePicker}, true
 	case m.rewindPanel != nil:
 		return panel{(*model).handleRewindKey, (*model).renderRewindSheet}, true
+	case m.planFull():
+		return panel{(*model).handlePlanKey, (*model).renderPlanScreen}, true
 	case m.diff != nil:
 		return panel{(*model).handleDiffKey, (*model).renderDiffPanel}, true
 	case m.resumePanel != nil:

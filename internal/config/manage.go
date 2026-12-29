@@ -15,6 +15,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/mcp"
 )
 
 // ScopePath is the settings file of a scope: "user" (~/.onlybash/
@@ -227,6 +228,59 @@ func secretIn(path []string, v any) bool {
 		return len(path) > 1 && slices.Contains([]string{"env", "headers"}, path[len(path)-2]) && secretKey.MatchString(last)
 	}
 	return false
+}
+
+// HiddenSetting is the value of key for a screen, without its secrets: keys,
+// tokens and passwords, the values of headers, and what looks like a
+// credential in "env" blocks, addresses and arguments. A ${VAR} stays.
+func HiddenSetting(key string, v any) any { return hiddenIn(splitKey(key), v) }
+
+func hiddenIn(path []string, v any) any {
+	switch v := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for k, x := range v {
+			out[k] = hiddenIn(append(slices.Clone(path), k), x)
+		}
+		return out
+	case []any:
+		var args []string
+		out := make([]any, len(v))
+		for i, x := range v {
+			out[i] = hiddenIn(path, x)
+			s, _ := x.(string)
+			args = append(args, s)
+		}
+		if len(path) > 0 && path[len(path)-1] == "args" { // "--api-key", "…"
+			for i, s := range (mcp.ServerConfig{Args: args}).Hidden().Args {
+				if _, ok := v[i].(string); ok {
+					out[i] = s
+				}
+			}
+		}
+		return out
+	case string:
+		if v == "" || len(path) == 0 {
+			return v
+		}
+		switch strings.ToLower(path[len(path)-1]) {
+		case "apikey", "apitoken", "token", "password":
+			return "*** (set)"
+		case "dburl", "natsurl":
+			return redactDSN(v)
+		}
+		if len(path) > 1 {
+			name := path[len(path)-1]
+			switch path[len(path)-2] {
+			case "headers":
+				return mcp.ServerConfig{Headers: map[string]string{name: v}}.Hidden().Headers[name]
+			case "env":
+				return mcp.ServerConfig{Env: map[string]string{name: v}}.Hidden().Env[name]
+			}
+		}
+		return mcp.ServerConfig{URL: v}.Hidden().URL
+	}
+	return v
 }
 
 // OverriddenBy names the file whose value for key counts more than the one in

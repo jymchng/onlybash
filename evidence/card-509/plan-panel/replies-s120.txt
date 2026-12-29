@@ -1,0 +1,6 @@
+user: make a plan
+---
+tool: {"error":"The user did not approve the plan yet. The user's comments on lines of the plan:\n- Line 4 (\"2. Change `next()` so that it goes on\"): keep the old name\n- Line 6 (\"4. Run the tests\"): with the race detector\nRevise the plan (still in plan mode) and present it again.","ok":false}
+---
+tool: {"approved":true,"message":"The user approved your plan. Plan mode is off; each edit asks the user first. Carry out the plan now.","mode":"manual","ok":true}
+---
