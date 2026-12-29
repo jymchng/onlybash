@@ -174,7 +174,10 @@ many there are and when the next is due.
   used.** What was missed then becomes one run, which says how late it is.
 - A run cut off by a crash or a stop is `interrupted` and is not started again;
   the next slot runs as usual. `onlybash schedule show ID` lists the runs.
-- Times are the daemon machine's local time.
+- Times are the daemon machine's local time. When the computer goes to another time
+  zone, or its clock is set back, the next times move with it within half a minute; a
+  time at which a schedule ran already does not count twice. On Windows, and where `TZ`
+  is set, a new zone counts from the next start of the daemon (`onlybash restart`).
 - They go on when the computer gets another name. With `ONLYBASH_DB_URL` they belong to
   the name of the machine (`ONLYBASH_MACHINE_ID`), as other machines may share the database.
 - An older OnlyBash binary does not know schedules and drops them from
