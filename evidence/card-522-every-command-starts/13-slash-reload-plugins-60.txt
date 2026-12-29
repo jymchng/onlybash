@@ -1,0 +1,20 @@
+       questions itself
+       Concise · Leads with the result, without preamble or
+       recap
+       Explanatory · Adds short insights on why the code is
+       as it is
+       Learning · Explains, and leaves small pieces of code
+       for you to write
+
+❯ /plan
+  ⎿  Turned on plan mode
+
+❯ /reload-plugins
+  ⎿  Reloaded: 0 plugins, 0 on. Changes count from the next
+     prompt.
+     Nothing changed.
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents
+

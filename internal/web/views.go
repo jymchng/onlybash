@@ -1,10 +1,10 @@
 package web
 
 import (
-	"strings"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -106,7 +106,7 @@ func viewEntry(e *stored) entry {
 	case "user":
 		shown := skills.ShownOf(e.Content, e.Shown, e.MentionBytes, e.CommandBytes)
 		v.Content, v.Files, v.Notices = shown.Text, shown.Files, shown.Notices
-		if e.Shown == nil && (strings.HasPrefix(v.Content, "<system-reminder>") || strings.HasPrefix(v.Content, "<task-notification>")) {
+		if e.Shown == nil && runtime.AddedForModel(v.Content) {
 			v.Content = "" // of a version that wrote nothing down about it
 		}
 	default:

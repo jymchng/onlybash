@@ -1,0 +1,34 @@
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.190 · standin-1
+/tmp/demo/project
+
+❯ /plan
+  ⎿  Turned on plan mode
+
+❯ mend the parser
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Plan
+
+  Here is OnlyBash's plan:
+
+  # Mend the parser
+
+  1. Read `parser.go` and its test
+  2. Return an error for an empty name
+  3. Run `go test ./parser`
+
+  Would you like to proceed?
+
+  ❯ 1. Yes, and auto-accept edits
+       Leave plan mode; file edits run without asking
+    2. Yes, and manually approve edits
+       Leave plan mode; each edit asks first
+    3. No, keep planning
+       Stay in plan mode
+    4. Type something else
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

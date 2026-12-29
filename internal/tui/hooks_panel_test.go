@@ -13,6 +13,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/startedby"
 )
 
 // hookList is a project with n hooks, as the daemon reports it.
@@ -68,7 +69,14 @@ func TestHooksPanel(t *testing.T) {
 		t.Fatalf("after Deny: %s", status())
 	}
 	m.applyHooks(hooksLoadedMsg{list: load()})
+	ask := startedby.Daemon
+	startedby.Daemon = func() bool { return true } // this screen is one that the agent opened
 	m = pressKeys(t, m, kEnter, kUp, kUp, kEnter)
+	startedby.Daemon = ask
+	if v := m.View(); status() != hooks.StatusDenied || !strings.Contains(v, "only you can do this") {
+		t.Fatalf("a program of the agent: %s\n%s", status(), v)
+	}
+	m = pressKeys(t, m, kEnter)
 	if status() != hooks.StatusApproved {
 		t.Fatalf("after Approve: %s", status())
 	}

@@ -816,7 +816,8 @@ one in this order:
 ```
 
 Values are USD per million tokens. Without them, `cacheRead` costs what
-`input` does and `cacheWrite` 1.25 times that. A price of 0 is a price (a
+`input` does and `cacheWrite` 1.25 times that. Tokens kept for an hour (`promptCacheTTL: "1h"`)
+are counted at twice `input`, as Anthropic takes, or at `cacheWrite` when that is more. A price of 0 is a price (a
 local model). With none, the summary line leaves the cost out and the
 session sheet says "price unknown". Budgets in dollars (`max_budget_usd`) only
 bind when a price is known: a run with such a budget and no price goes
@@ -1753,7 +1754,7 @@ cache; `"24h"` asks OpenAI and the Responses API for extended retention
 `/effort` [ask before they lose it](tui.md#a-change-that-costs). `ENABLE_PROMPT_CACHING_1H` and
 `FORCE_PROMPT_CACHING_5M` (Claude Code's variables) choose it from the
 environment. Cache reads and writes are reported in usage and priced with
-the model's `cacheRead` / `cacheWrite` prices.
+the model's `cacheRead` / `cacheWrite` [prices](#prices-and-costs), those kept for an hour at twice `input`.
 
 **Compaction.** `/compact [instructions]` summarises the conversation now, also
 as `onlybash -c -p "/compact"`;
@@ -2178,7 +2179,7 @@ On Linux and Windows the daemon finds out who sent a prompt from the processes. 
 system, a terminal of yours that it can type into) is taken for yours, and so can be one that runs as root. The other way round, a terminal
 with a lower `ulimit -Hq` than the daemon looks like such a program on Linux: OnlyBash says so at your first prompt, and
 `onlybash restart` in that terminal ends it. The
-[sandbox](#command-sandbox) keeps commands away from the daemon.
+[sandbox](#command-sandbox) keeps commands away from the daemon. The commands and screens that approve, trust, install or delete for good ask the same way and refuse such a program.
 
 When the daemon cannot see who sent something, it counts as a program's for as long as a command, a hook or an MCP server runs. That
 concerns a tunnel of your own to the daemon's port. On Linux, forward to the daemon's socket instead, where it knows you:
