@@ -450,6 +450,7 @@ func (c *Client) Stderr() string { return c.t.stderr() }
 
 type stdioTransport struct {
 	cmd     *exec.Cmd // nil for a WebSocket (transport_ws.go)
+	over    func()    // cmd has ended
 	stdin   io.WriteCloser
 	writeMu sync.Mutex
 
@@ -481,7 +482,8 @@ func startStdio(cfg ServerConfig, dir string, inbound receiver) (*stdioTransport
 	}
 	t := &stdioTransport{cmd: cmd, stdin: stdin, pending: map[string]chan message{}, done: make(chan struct{}), errBuf: &tailBuffer{max: 4096}, inbound: inbound}
 	cmd.Stderr = t.errBuf
-	if err := cmd.Start(); err != nil {
+	t.over, err = sandbox.Start(cmd)
+	if err != nil {
 		if err := NoCommand(cfg.Command); err != nil {
 			return nil, err
 		}
@@ -511,6 +513,7 @@ func (t *stdioTransport) readLoop(r io.Reader) {
 	}
 	if t.cmd != nil {
 		_ = t.cmd.Wait()
+		t.over()
 	} else {
 		_ = t.stdin.Close()
 	}
