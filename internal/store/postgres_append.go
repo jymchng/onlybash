@@ -22,6 +22,8 @@ type eventBatch struct {
 	before map[string]int64
 	drops  []int64 // superfluous command output, and its tasks
 	dropOf []string
+	values string // the rows of the last try
+	args   []any
 }
 
 // AppendEvents implements EventBatchStore in one transaction: all events are
@@ -73,6 +75,7 @@ func (p *Postgres) AppendEvents(ctx context.Context, events []*core.Event) error
 	if err != nil {
 		return err
 	}
+	p.recent.events(b)
 	byTask := make(map[string][]*core.Event, len(b.tasks))
 	for i, cp := range b.rows {
 		events[i].Seq = cp.Seq
@@ -97,11 +100,17 @@ func (p *Postgres) AppendEvents(ctx context.Context, events []*core.Event) error
 func (b *eventBatch) number(events []*core.Event, last map[string]int64) (string, []any, error) {
 	b.before = last
 	next := maps.Clone(last)
-	var values strings.Builder
-	args := make([]any, 0, len(b.rows)*5+2)
 	for i, cp := range b.rows {
 		cp.Seq = max(next[cp.TaskID]+1, events[i].Seq)
 		next[cp.TaskID] = cp.Seq
+	}
+	return b.rowsAsStored()
+}
+
+func (b *eventBatch) rowsAsStored() (string, []any, error) {
+	var values strings.Builder
+	args := make([]any, 0, len(b.rows)*5+2)
+	for i, cp := range b.rows {
 		data, err := jsonText(cp)
 		if err != nil {
 			return "", nil, errs.Errorf("append events: encode: %w", err)
@@ -113,7 +122,8 @@ func (b *eventBatch) number(events []*core.Event, last map[string]int64) (string
 		fmt.Fprintf(&values, "($%d::text,$%d::text,$%d::bigint,$%d::timestamptz,$%d::jsonb)", n+1, n+2, n+3, n+4, n+5)
 		args = append(args, cp.ID, cp.TaskID, cp.Seq, cp.At, data)
 	}
-	return values.String(), args, nil
+	b.values, b.args = values.String(), args
+	return b.values, args, nil
 }
 
 // appendKnown stores the batch when last has each task's last sequence.
@@ -200,7 +210,7 @@ func eventsStored(ctx context.Context, tx *sql.Tx, b *eventBatch) (bool, error) 
 	if err := rows.Err(); err != nil || len(seqs) == 0 {
 		return false, err
 	}
-	b.before = map[string]int64{}
+	b.before, b.args = map[string]int64{}, nil
 	for _, cp := range b.rows {
 		cp.Seq = seqs[cp.ID]
 		if _, ok := b.before[cp.TaskID]; !ok {

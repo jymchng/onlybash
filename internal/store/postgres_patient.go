@@ -26,9 +26,27 @@ const (
 	patientStatement = 20 * time.Second
 	patientFirst     = 100 * time.Millisecond
 	patientMost      = 2 * time.Second
+	// patientLeaving is how long a server that stops still tries.
+	patientLeaving = 2 * time.Second
 )
 
 type patientKey struct{}
+
+// StopWaiting is for a server that stops: after a moment (patientLeaving) its
+// Patient calls fail like all others when the database is away. What they would have saved is lost, and another server,
+// or this one started again, ends their turns.
+func (p *Postgres) StopWaiting() {
+	if p.recent != nil {
+		time.AfterFunc(patientLeaving, p.recent.leave)
+	}
+}
+
+func (p *Postgres) leaving() context.Context {
+	if p.recent == nil {
+		return context.Background()
+	}
+	return p.recent.leaving
+}
 
 // Patient marks a context whose calls wait while the database is away, until the
 // context ends.
@@ -43,11 +61,14 @@ func (p *Postgres) patiently(ctx context.Context, f func(ctx context.Context, un
 		return f(ctx, false)
 	}
 	var said time.Time
+	leaving := p.leaving()
 	for wait, unsure := patientFirst, false; ; wait = min(2*wait, patientMost) {
 		tctx, cancel := context.WithTimeout(ctx, patientStatement)
+		stop := context.AfterFunc(leaving, cancel)
 		err := f(tctx, unsure)
+		stop()
 		cancel()
-		if err == nil || !away(err) || ctx.Err() != nil {
+		if err == nil || !away(err) && !errors.Is(err, context.Canceled) || ctx.Err() != nil || leaving.Err() != nil {
 			return err
 		}
 		if time.Since(said) > patientSays {
@@ -57,6 +78,8 @@ func (p *Postgres) patiently(ctx context.Context, f func(ctx context.Context, un
 		unsure = true
 		select {
 		case <-ctx.Done():
+			return err
+		case <-leaving.Done():
 			return err
 		case <-time.After(wait):
 		}
