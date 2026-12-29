@@ -816,7 +816,8 @@ one in this order:
 ```
 
 Values are USD per million tokens. Without them, `cacheRead` costs what
-`input` does and `cacheWrite` 1.25 times that. A price of 0 is a price (a
+`input` does and `cacheWrite` 1.25 times that. Tokens kept for an hour (`promptCacheTTL: "1h"`)
+are counted at twice `input`, as Anthropic takes, or at `cacheWrite` when that is more. A price of 0 is a price (a
 local model). With none, the summary line leaves the cost out and the
 session sheet says "price unknown". Budgets in dollars (`max_budget_usd`) only
 bind when a price is known: a run with such a budget and no price goes
@@ -1753,7 +1754,7 @@ cache; `"24h"` asks OpenAI and the Responses API for extended retention
 `/effort` [ask before they lose it](tui.md#a-change-that-costs). `ENABLE_PROMPT_CACHING_1H` and
 `FORCE_PROMPT_CACHING_5M` (Claude Code's variables) choose it from the
 environment. Cache reads and writes are reported in usage and priced with
-the model's `cacheRead` / `cacheWrite` prices.
+the model's `cacheRead` / `cacheWrite` [prices](#prices-and-costs), those kept for an hour at twice `input`.
 
 **Compaction.** `/compact [instructions]` summarises the conversation now, also
 as `onlybash -c -p "/compact"`;
