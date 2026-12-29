@@ -1615,7 +1615,7 @@ origin fetches it, also after a dropped connection. It arrives as a notice
 that says it comes from an agent elsewhere, not from the user, and that it
 gives no permission. A message whose answer is lost on the way is sent again
 under the same id for up to 90 seconds and counts once, also when it joins a
-running turn (capability `messages.once`; an older host gets it once, and the
+running turn or the host's daemon starts again meanwhile (capability `messages.once`; an older host gets it once, and the
 error says that it may have arrived). `onlybash msg <host>:<session>` does the
 same. The sender's API token and keys never go to the
 host; only the host's own token does.
