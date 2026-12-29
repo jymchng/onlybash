@@ -1,0 +1,13 @@
+Microsoft Windows [Version 10.0.26100.34034]
+(c) Microsoft Corporation. All rights reserved.
+
+D:\t\TestDay3690877954\001\Jörg Müller\Größere Projekte\Haus & Hof>onlybash update
+Downloading onlybash_99.0.0_windows_amd64.zip…
+✓ updated 1.0.0 → v99.0.0 (D:\t\TestDay3690877954\001\Jörg Müller\bin\onlybash.exe)
+
+Nothing is noted after 1.0.0; this is 99.0.0.
+
+onlybash changelog shows it in full.
+✓ daemon restarted on 99.0.0
+
+D:\t\TestDay3690877954\001\Jörg Müller\Größere Projekte\Haus & Hof>

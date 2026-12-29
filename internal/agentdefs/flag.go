@@ -72,7 +72,7 @@ func fromJSON(name string, fields map[string]any) (Definition, error) {
 		case "name", "color", "experimental":
 			continue // ignored, as in Claude Code
 		case "description", "prompt", "model", "effort", "isolation", "permissionMode", "tools", "disallowedTools",
-			"skills", "mcpServers", "memory", "maxTurns", "omitClaudeMd", "initialPrompt":
+			"skills", "mcpServers", "memory", "maxTurns", "omitClaudeMd", "initialPrompt", "autoCompactWindow":
 		default:
 			meta[k] = ""
 			continue
@@ -87,7 +87,7 @@ func fromJSON(name string, fields map[string]any) (Definition, error) {
 				continue
 			}
 		case float64:
-			if k == "maxTurns" {
+			if k == "maxTurns" || k == "autoCompactWindow" {
 				meta[k] = strconv.FormatFloat(v, 'f', -1, 64)
 				continue
 			}
@@ -118,8 +118,8 @@ func fromJSON(name string, fields map[string]any) (Definition, error) {
 			return Definition{}, errs.Errorf("%s must be a list or text", k)
 		}
 		switch k {
-		case "maxTurns":
-			return Definition{}, errs.Errorf("maxTurns must be a number")
+		case "maxTurns", "autoCompactWindow":
+			return Definition{}, errs.Errorf("%s must be a number", k)
 		case "omitClaudeMd":
 			return Definition{}, errs.Errorf("omitClaudeMd must be true or false")
 		}

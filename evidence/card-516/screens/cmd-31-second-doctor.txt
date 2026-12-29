@@ -1,0 +1,30 @@
+
+Commands
+- Sandbox: off
+- Network: not restricted (local executor)
+- Shell: C:\Program Files\Git\bin\bash.exe
+
+Proxy and certificates
+- the running daemon makes the requests, with:
+  no proxy, the system's certificate authorities
+
+Disk
+- 88.4 kB in D:\t\TestDay3690877954\001\Jörg Müller\.onlybash
+  40.8 kB conversations (3 with those of subagents): they stay until you delete them, or cleanupPeri
+odDays does
+  33.9 kB list of conversations
+  4.4 kB file snapshots: at most 5 GB; the oldest go first
+  4.5 kB logs: bounded
+  4.8 kB other files
+
+Provider
+- openrouter (openai API) · model standin-1
+- credentials: auth.json (onlybash auth login)
+- a refused request: at most 10 attempts (ONLYBASH_MAX_RETRIES) and 5m0s of waiting (ONLYBASH_MAX_RE
+TRY_WAIT_MS)
+- model list: 1 models in 1 ms
+- not tested: credit and limits. Only a real request shows them: onlybash -p hi
+
+No installation issues found.
+
+D:\t\TestDay3690877954\001\Jörg Müller\Größere Projekte\Haus & Hof>

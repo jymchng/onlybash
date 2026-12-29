@@ -1,0 +1,24 @@
+       2.3 kB other files
+
+     Provider
+     - openrouter (openai API) · model standin-1
+     - credentials: OPENROUTER_API_KEY
+     - a refused request: at most 10 attempts
+     (ONLYBASH_MAX_RETRIES) and 5m0s of waiting
+     (ONLYBASH_MAX_RETRY_WAIT_MS)
+     - model list: 1 models in 1 ms
+     - not tested: credit and limits. Only a real request
+     shows them: onlybash -p hi
+
+     1 issue(s) found:
+     - Git for Windows was not found, so commands run in
+     cmd.exe. Models write for Bash, and hooks and plugins
+     need it. Install it: winget install Git.Git · then, in
+     a new window: onlybash restart
+
+     /doctor fix has the agent repair what it can. It asks
+     before each change.
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

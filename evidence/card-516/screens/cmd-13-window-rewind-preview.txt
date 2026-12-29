@@ -1,0 +1,29 @@
+
+● Bash(echo "grüße" > made.txt && cat made.txt)
+  ⎿  grüße
+Thought for 1s, ran 1 shell command
+
+● The tool is done.
+
+✻ Brewed for 1s · done 05:57 · 240 tokens
+
+❯ run: sed -b -i 's/old/new/' notes.txt
+
+● Bash(sed -b -i 's/old/new/' notes.txt)
+  ⎿  (No output)
+Thought for 1s, ran 1 shell command
+
+● The tool is done.
+
+✻ Pondered for 1s · done 05:57 · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Rewind the conversation and files to before prompt 2
+  “run: sed -b -i 's/old/new/' notes.txt”
+
+  Restore 1 file:
+    notes.txt
+
+  ❯ Restore
+    Leave everything as it is
+
+  ↑/↓ to choose · enter to apply · esc to go back

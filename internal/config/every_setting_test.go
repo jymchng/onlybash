@@ -173,6 +173,8 @@ verbose true
 verbose false
 autoScrollEnabled true
 autoScrollEnabled false
+wheelScrollAccelerationEnabled true
+wheelScrollAccelerationEnabled false
 maxProseWidth 90
 editorMode "vim"
 showClearContextOnPlanAccept true
