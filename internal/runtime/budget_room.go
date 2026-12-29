@@ -21,6 +21,7 @@ const roomPatience = 2 * time.Minute
 type room struct {
 	usd   float64
 	n     int
+	left  int           // how many have ended
 	freed chan struct{} // closed when one of them ends
 }
 
@@ -31,7 +32,7 @@ func (m *BudgetMeter) enter(ctx context.Context, usd float64, patience time.Dura
 	leave = func() {
 		for _, m := range in {
 			m.mu.Lock()
-			if m.room.usd, m.room.n = m.room.usd-usd, m.room.n-1; m.room.n == 0 {
+			if m.room.usd, m.room.n, m.room.left = m.room.usd-usd, m.room.n-1, m.room.left+1; m.room.n == 0 {
 				m.room.usd = 0 // not what is left of sums and differences
 			}
 			if m.room.freed != nil {
@@ -50,12 +51,19 @@ func (m *BudgetMeter) enter(ctx context.Context, usd float64, patience time.Dura
 			continue
 		}
 		for {
+			m.mu.Lock()
+			left := m.room.left
+			m.mu.Unlock()
 			used, limit := m.spent()
 			if used > limit {
 				leave()
 				return nil, errs.Errorf("%w: %s", ErrBudgetExceeded, m.usedUp(used, limit))
 			}
 			m.mu.Lock()
+			if left != m.room.left { // what that one cost may be in neither
+				m.mu.Unlock()
+				continue
+			}
 			if m.room.n == 0 || gaveUp || used+m.room.usd < limit {
 				m.room.usd, m.room.n = m.room.usd+usd, m.room.n+1
 				in = append(in, m)
