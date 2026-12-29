@@ -21,7 +21,7 @@ func TestAsideHasNoTools(t *testing.T) {
 	var mu sync.Mutex
 	offered := map[string]bool{}
 	var modes []core.PermissionMode
-	var first string
+	before := map[string]bool{}
 	l = newLab(t, func(ctx context.Context, req model.Request) model.Message {
 		last := lastSaid(req)
 		if !strings.Contains(last, "call it") || req.Messages[len(req.Messages)-1].Role == model.RoleTool {
@@ -37,7 +37,7 @@ func TestAsideHasNoTools(t *testing.T) {
 		if who == "aside" {
 			all, _ := l.api.ListSessions(ctx, nil)
 			for _, s := range all {
-				if s.ID == first {
+				if before[s.ID] {
 					continue
 				}
 				tasks, _ := l.web.turns(ctx, s.ID)
@@ -50,13 +50,18 @@ func TestAsideHasNoTools(t *testing.T) {
 	})
 	l.write(config.SettingsPath(), `{"permissions": {"allow": ["mcp__srv__t"]}}`)
 	b := l.browser()
-	k := l.over(l.turn("call it", core.PermBypass, map[string]string{"mcp_config": servers}).ID)
-	mu.Lock()
-	first = k.SessionID
-	if !offered["turn"] || calls.Load() != 1 {
-		t.Fatalf("the turn itself: offered %v, ran %d times", offered["turn"], calls.Load())
+	var k *core.Task
+	l.until("the server is there, for the turn itself", func() bool {
+		k = l.over(l.turn("call it", core.PermBypass, map[string]string{"mcp_config": servers}).ID)
+		return calls.Load() == 1
+	})
+	all, err := l.api.ListSessions(context.Background(), nil)
+	if err != nil || !offered["turn"] {
+		t.Fatalf("offered %v, %v", offered["turn"], err)
 	}
-	mu.Unlock()
+	for _, s := range all {
+		before[s.ID] = true
+	}
 	if err := l.api.SetPermissionMode(context.Background(), k.SessionID, "manual"); err != nil {
 		t.Fatal(err)
 	}
