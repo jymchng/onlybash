@@ -2582,6 +2582,7 @@ executor writes and reaches (PRD-060). It is off by default, and
   "protectGit": "hooks",              // hooks | all
   "allowUnsandboxed": true,           // may the agent ask to run one command outside?
   "autoAllow": false,                 // run commands that stay inside without asking
+  "excludedCommands": ["docker compose *"], // these run outside, with the usual permissions
   "filesystem": {                     // absolute paths or ~/…, no patterns
     "allowWrite": ["~/.cache/go-build", "~/go/pkg/mod"],
     "denyWrite": [],
@@ -2647,7 +2648,7 @@ executor writes and reaches (PRD-060). It is off by default, and
   `denyRead` and `allowRead`, `credentials.preset`, `files` and `envVars`, `network.allowedDomains` and
   `network.deniedDomains` are used, with absolute paths and `~/`; `allowUnsandboxedCommands`
   and `autoAllowBashIfSandboxed` are `allowUnsandboxed` and `autoAllow` (off unless
-  set), and [`network.strictAllowlist` and `network.allowManagedDomainsOnly`](#only-listed-hosts)
+  set), [`excludedCommands`](#commands-that-stay-out) is the same, and [`network.strictAllowlist` and `network.allowManagedDomainsOnly`](#only-listed-hosts)
   count also in an object that is not enabled, once the sandbox is on. What it has
   besides, such as `network.httpProxyPort`, is named at the start.
 * **`credentials.files`** hides a file or a folder like `denyRead`, and `allowRead` opens it again.
@@ -2890,7 +2891,7 @@ earlier in the conversation no longer counts.
 * A change of these settings counts from the next turn on; the turn that runs keeps what it began with.
 * They are about commands in the sandbox. `WebFetch` follows its own permission rules. A
   command that [leaves the sandbox](#leaving-the-sandbox) reaches every host: an administrator who wants
-  no way out sets `allowUnsandboxed: false`, `failIfUnavailable: true` and a `mode` too.
+  no way out sets `allowUnsandboxed: false` (which ends the users' `excludedCommands` too), `failIfUnavailable: true` and a `mode` too.
   Docker, MCP servers, hooks and commands you type yourself are not covered.
 
 ### What is confined
@@ -2906,11 +2907,39 @@ does not run (but see [`failIfUnavailable: false`](#only-listed-hosts)).
 | `` !`command` `` in a skill or a command file | yes | |
 | The `bash` tool that `onlybash mcp serve` offers | yes | |
 | A command that you or a `BashUnsandboxed` rule [let out](#leaving-the-sandbox) | **no** | that is what was asked |
+| A command that [`excludedCommands`](#commands-that-stay-out) names | **no** | your settings say so |
 | Hooks and the monitors of plugins | **no** | they are your own programs, or were approved, and often need what the agent may not have |
 | MCP servers over stdio, language servers | **no** | the same; what the agent asks them to do is not confined either. Permission rules such as `mcp__server__*` hold |
 | The status line, `fileSuggestion`, `apiKeyHelper` and other commands in settings | **no** | the same |
 | `!` and what you type in your own shell | **no** | it is you |
 | Commands with `"executor": "docker"` | by the container | the `sandbox` settings do not count |
+
+### Commands that stay out
+
+Some programs do not work in the sandbox, `docker` for one. `sandbox.excludedCommands` runs them
+outside it, without the agent asking for that:
+
+```json
+{"sandbox": {"mode": "workspace-write", "excludedCommands": ["docker compose *"]}}
+```
+
+* An entry is what stands in the brackets of a `Bash(…)` rule. Without `*` it is exact: `docker`
+  is `docker` alone, `docker *` is `docker` with or without arguments.
+* The entries must cover **every** command of a call. `npm ci && docker build .` stays in the
+  sandbox with `docker *` alone.
+* These stay in it whatever the entries say: `sudo`, `eval`, `xargs`, `unshare`, `exec`, `source`; `cd`, `pushd`
+  and `popd`; `$(…)`, backquotes, `(…)`, loops and conditions; redirections other than `2>&1`; a
+  backslash outside quotes, except at the end of a line; a name from a variable; variables set
+  before the program that may change what runs; `git clone`, `init`, `worktree` and `bundle` with a
+  path that is absolute or has `~`, `..` or a variable. A full path (`/usr/bin/docker`) needs an entry of its own.
+* The command goes through your permission rules and the permission mode like any other, and
+  `autoAllow` does not count for it. A `deny` or `ask` rule for `BashUnsandboxed` that matches keeps it in the sandbox.
+* **It is no protection.** Such a command has all your rights, and may run files that the agent
+  wrote before. Try `filesystem.allowWrite` and [hosts](#allowed-hosts) first, and keep an entry as narrow as the program allows.
+* It counts in your own settings, the managed ones and, where these turn no sandbox on, `--settings`; the lists are added up. Unlike in
+  Claude Code a repository's list does nothing. The managed settings end the users' lists with
+  `"allowManagedExcludedCommandsOnly": true` or `"allowUnsandboxed": false`.
+* `onlybash mcp serve` and commands in a skill's text do not use it. `/sandbox` shows the list.
 
 ### Leaving the sandbox
 
@@ -2973,6 +3002,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `strictPluginOnlyCustomization` | the same, in the managed settings only: [Only what plugins bring](#only-what-plugins-bring) |
 | `disableBundledSkills` | the same: none of the [skills that come with OnlyBash](skills-and-mcp.md#bundled-code-review-and-security-review) |
 | `sandbox.enabled`, `sandbox.failIfUnavailable` | the same ([Command sandbox](#command-sandbox)) |
+| `sandbox.excludedCommands`, `allowManagedExcludedCommandsOnly` | the same, but not from a repository ([Commands that stay out](#commands-that-stay-out)) |
 | `sandbox.network.allowedDomains`, `deniedDomains` | the same, from your settings and the managed ones ([Allowed hosts](#allowed-hosts)) |
 | `sandbox.network.strictAllowlist`, `allowManagedDomainsOnly` | the same ([Only listed hosts](#only-listed-hosts)) |
 | `sandbox.filesystem.allowRead`, `sandbox.credentials.preset` | the same, from your settings and the managed ones ([Hidden logins](#hidden-logins)) |

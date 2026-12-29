@@ -39,6 +39,7 @@ type sandboxView struct {
 	dirs    []string // the folders whose choices count for this conversation
 	missing string   // that there is no sandbox here, or that it did not start
 	closed  string   // the setting that closes all but the listed hosts
+	outside []string // sandbox.excludedCommands, where the sandbox is on
 }
 
 // sandboxReadyMsg opens the panel, or with pick makes a typed choice.
@@ -127,6 +128,9 @@ func (m *model) applySandboxReady(msg sandboxReadyMsg) {
 		v.current = 2
 	case !now.AutoAllowed():
 		v.current = 1
+	}
+	if now.On() {
+		v.outside = now.ExcludedCommands
 	}
 	v.sel = v.current
 	m.info = &infoSheet{tabs: []string{"Sandbox"}, sandbox: v}
@@ -218,6 +222,9 @@ func (m *model) sandboxTab() []string {
 			row = st.bold.Render(row)
 		}
 		out = append(out, st.hit(hitEnter, i, i == v.sel)+row)
+	}
+	if len(v.outside) > 0 {
+		out = append(out, "", "Not in the sandbox, by excludedCommands: "+termtext.Printable(strings.Join(v.outside, ", ")))
 	}
 	if by := config.SandboxedBy(v.dirs[0], v.dirs); len(by) > 0 {
 		out = append(out, "", "Always on here, asked for by "+strings.Join(by, ", ")+". What you choose can only add to it.")

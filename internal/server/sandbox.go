@@ -136,6 +136,7 @@ func SandboxInfo(ex sandbox.Executor, dirs []string, flag ...*config.Settings) *
 	if st, err := config.SandboxSettingIn(dirs, flag...); err == nil && st.On() {
 		info.HostsClosed = st.Network.ClosedBy()
 		info.AllowUnsandboxed = st.UnsandboxedAllowed()
+		info.Excluded = st.ExcludedCommands
 		info.AutoAllow = st.AutoAllowed() && want.Backend != sandbox.BackendLandlock
 	}
 	return info
