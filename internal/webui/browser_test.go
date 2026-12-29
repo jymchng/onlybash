@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -45,6 +46,8 @@ func TestAlwaysSaysThatItLoads(t *testing.T) {
 			}
 			return false
 		})
+		come := sync.OnceFunc(func() { close(hold) })
+		t.Cleanup(come) // before the server's, which waits for its answers
 		p := b.Phone()
 		p.Go(address + "#code=standin-code")
 		p.Within(time.Second, slow+": a word within a second", `document.body && /loading|Signing in|Connecting/.test(document.body.innerText) && performance.getEntriesByName('first-contentful-paint').length`)
@@ -52,7 +55,7 @@ func TestAlwaysSaysThatItLoads(t *testing.T) {
 			p.Within(8*time.Second, slow+": that it takes long", `/takes longer|has not answered/.test(document.body.innerText)`)
 			p.Shot("slow")
 		}
-		close(hold)
+		come()
 		p.Sees(first)
 		if w := p.Wrong(); len(w) > 0 {
 			t.Errorf("%s: %q", slow, w)
@@ -113,6 +116,8 @@ func TestReloadWhileSigningIn(t *testing.T) {
 		}
 		return false
 	})
+	come := sync.OnceFunc(func() { close(hold) })
+	t.Cleanup(come)
 	p := b.Phone()
 	p.Go(address + "#code=standin-code")
 	<-reached
@@ -121,7 +126,7 @@ func TestReloadWhileSigningIn(t *testing.T) {
 	}
 	p.Reload()
 	<-reached
-	close(hold)
+	come()
 	p.Sees(first)
 	if chrome.Eval[bool](p, "JSON.stringify(sessionStorage).includes('standin-code')") {
 		t.Error("the code is kept")

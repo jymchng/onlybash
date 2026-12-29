@@ -37,7 +37,12 @@ func TestSentOnceAcrossARestart(t *testing.T) {
 		}
 		return out
 	}
-	restart := func() { l.web.sending.mu.Lock(); l.web.sending.done = nil; l.web.sending.order = nil; l.web.sending.mu.Unlock() }
+	restart := func() {
+		l.web.sending.mu.Lock()
+		l.web.sending.done = nil
+		l.web.sending.order = nil
+		l.web.sending.mu.Unlock()
+	}
 	first := post("slow please", "message-1", false)
 	<-runs
 	restart()

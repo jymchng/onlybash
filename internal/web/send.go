@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"slices"
 	"sync"
 	"unicode/utf8"
 
@@ -54,6 +55,9 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Text string `json:"text"`
 		ID   string `json:"id"`
+		// Again says that it was sent before and the answer did not come. This
+		// server may not know of it: it can be another than the one then.
+		Again bool `json:"again"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return err
@@ -69,7 +73,7 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.out == nil {
-		out, err := s.sendOnce(r.Context(), session, deviceOf(r).ID, in.ID, in.Text)
+		out, err := s.sendOnce(r.Context(), session, deviceOf(r).ID, in.ID, in.Text, in.Again)
 		if err != nil {
 			return err
 		}
@@ -81,7 +85,7 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) error {
 
 // sendOnce gives the running turn the browser's own id, by which the page knows
 // its message again in the event "user.message".
-func (s *Server) sendOnce(ctx context.Context, session, device, id, text string) (*sent, error) {
+func (s *Server) sendOnce(ctx context.Context, session, device, id, text string, again bool) (*sent, error) {
 	sess, err := s.api.GetSession(ctx, session)
 	if err != nil {
 		return nil, err
@@ -94,6 +98,10 @@ func (s *Server) sendOnce(ctx context.Context, session, device, id, text string)
 	if why != "" {
 		return nil, refuse(http.StatusForbidden, "not_from_browser", why)
 	}
+	key := "web_" + device + "_" + id
+	if i := slices.IndexFunc(tasks, func(t *core.Task) bool { return t.IdempotencyKey == key }); i >= 0 {
+		return &sent{TaskID: tasks[i].ID}, nil // the turn that it started
+	}
 	for i := len(tasks) - 1; i >= 0; i-- {
 		if t := tasks[i]; !t.State.Terminal() {
 			if ok, err := s.api.PostMessage(ctx, session, t.ID, id, text); err != nil {
@@ -103,13 +111,40 @@ func (s *Server) sendOnce(ctx context.Context, session, device, id, text string)
 			}
 		}
 	}
+	if again {
+		if t, err := s.reader(ctx, tasks, id); err != nil {
+			return nil, err
+		} else if t != "" {
+			return &sent{TaskID: t, Queued: true}, nil
+		}
+	}
 	agent, exec, meta, _ := server.BrowserTurn(tasks)
 	exec.PermissionMode = mode // the one that was looked at, whatever it becomes meanwhile
-	ref, err := s.api.SubmitTask(ctx, agent, client.TaskSubmit{Input: text, SessionID: session, Execution: &exec, Metadata: meta}, "web_"+device+"_"+id)
+	ref, err := s.api.SubmitTask(ctx, agent, client.TaskSubmit{Input: text, SessionID: session, Execution: &exec, Metadata: meta}, key)
 	if err != nil {
 		return nil, err
 	}
 	return &sent{TaskID: ref.TaskID}, nil
+}
+
+// reader is the turn that has read the message id, by its events, "" for none:
+// one of the last that ran, as a page does not ask long after.
+func (s *Server) reader(ctx context.Context, tasks []*core.Task, id string) (string, error) {
+	for i := len(tasks) - 1; i >= 0 && i >= len(tasks)-20; i-- {
+		events, err := s.api.Events(ctx, tasks[i].ID, 0)
+		if err != nil {
+			return "", err
+		}
+		for _, e := range events {
+			if e.Type != "user.message" {
+				continue
+			}
+			if ids, _ := e.Data["ids"].([]any); slices.Contains(ids, any(id)) {
+				return tasks[i].ID, nil
+			}
+		}
+	}
+	return "", nil
 }
 
 // turns are the conversation's turns, oldest first.

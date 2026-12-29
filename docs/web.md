@@ -144,7 +144,7 @@ The address is `http://HOST/#code=XXXX`. The page removes the code from the addr
 
 | Request | Answer |
 | --- | --- |
-| `POST /web/sign-in {"code"}`, with `X-OnlyBash-Web: 1` | `200 {"key","device"}` and the cookie (`HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` over https; its name has the port). `401 bad_code` for a wrong, used or old code, all with the same words; `429` |
+| `POST /web/sign-in {"code","attempt"}`, with `X-OnlyBash-Web: 1` | `200 {"key","device"}` and the cookie (`HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` over https; its name has the port). `401 bad_code` for a wrong, used or old code, all with the same words; `429`. `attempt` (optional) is a secret of 32 to 64 letters and digits that the page makes for its try: with the same code and the same secret the same answer comes again for a minute, for a page whose answer was lost |
 | `GET /web/me` | `200 {"device","version"}` or `401` |
 | `POST /web/sign-out {}` | `204`; the device is forgotten and its streams end |
 
@@ -180,7 +180,7 @@ on with `Last-Event-ID` when it is.
 
 | Request | Answer |
 | --- | --- |
-| `POST /web/sessions/{id}/send {"text","id"}` | `202 {"task_id","queued"}`. The running turn reads it (`queued: true`), or a new turn starts, with the conversation's own agent, permission mode, folder and flags. `id` is made by the page, 8 to 64 letters, digits, `-` and `_`; the same one again sends nothing more and answers the same. At most 100,000 characters. `403 not_from_browser` with a sentence for a conversation in `bypassPermissions` |
+| `POST /web/sessions/{id}/send {"text","id"}` | `202 {"task_id","queued"}`. The running turn reads it (`queued: true`), or a new turn starts, with the conversation's own agent, permission mode, folder and flags. `id` is made by the page, 8 to 64 letters, digits, `-` and `_`; the same one again sends nothing more and answers the same. With `"again": true`, for a message whose answer did not come, that holds also when `onlybash web` was started anew meanwhile. At most 100,000 characters. `403 not_from_browser` with a sentence for a conversation in `bypassPermissions` |
 | `POST /v1/tasks/{id}/cancel {}` | `200`, or `409` when it is over |
 | `POST /v1/approvals/{id}/answer {"answers","comment","confirmed"}` | `200`; `409 conflict` when it was answered already, here or elsewhere; `403 not_from_browser` for an answer that is not offered; `409 confirm_required` when `confirmed` is missing |
 | `POST /v1/approvals/{id}/decision {"decision":"denied"}` | `200`; only `denied` |

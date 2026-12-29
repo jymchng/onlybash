@@ -398,8 +398,10 @@ const prose = "The lighthouse keeper counted seventeen fishing boats before brea
 	"and telephoned her granddaughter about Wednesday's celebration."
 
 // standIn is a model that speaks OpenAI's chat completions. The prompt picks
-// the answer: "run: COMMAND" calls bash, "count to N" answers in N lines,
-// "tell a story" with prose; anything else is said back.
+// the answer: "run: COMMAND" calls bash, "ask: QUESTION" asks whether red or
+// blue and says the answer back, "count to N" answers in N lines,
+// "tell a story" with prose, "slow N" with a word each tenth of a second;
+// anything else is said back.
 func standIn(rw http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		_, _ = io.WriteString(rw, `{"object":"list","data":[{"id":"standin-1","object":"model"}]}`)
@@ -433,17 +435,26 @@ func standIn(rw http.ResponseWriter, r *http.Request) {
 
 	message, finish := map[string]any{"role": "assistant"}, "stop"
 	command, isCommand := strings.CutPrefix(text, "run: ")
+	question, isQuestion := strings.CutPrefix(text, "ask: ")
+	call := func(tool string, arguments any) {
+		data, _ := json.Marshal(arguments)
+		finish = "tool_calls"
+		message["tool_calls"] = []any{map[string]any{"index": 0, "id": "call_" + strconv.Itoa(len(req.Messages)), "type": "function",
+			"function": map[string]string{"name": tool, "arguments": string(data)}}}
+	}
 	var lines int
 	switch _, _ = fmt.Sscanf(text, "count to %d", &lines); {
 	case strings.Contains(text, `"call_to_judge"`): // auto mode's judge
 		message["content"] = `{"decision":"allow"}`
+	case last.Role == "tool" && strings.HasPrefix(text, "User has answered"):
+		message["content"] = text
 	case last.Role == "tool":
 		message["content"] = "The command is done."
 	case isCommand && len(req.Tools) > 0:
-		arguments, _ := json.Marshal(map[string]string{"command": command})
-		finish = "tool_calls"
-		message["tool_calls"] = []any{map[string]any{"index": 0, "id": "call_" + strconv.Itoa(len(req.Messages)), "type": "function",
-			"function": map[string]string{"name": "bash", "arguments": string(arguments)}}}
+		call("bash", map[string]string{"command": command})
+	case isQuestion && len(req.Tools) > 0:
+		call("ask_user_question", map[string]any{"questions": []any{map[string]any{"question": question, "header": "Color", "multiSelect": false,
+			"options": []any{map[string]string{"label": "Red", "description": "warm"}, map[string]string{"label": "Blue", "description": "cool"}}}}})
 	case lines > 0:
 		var b strings.Builder
 		for i := range lines {
@@ -462,9 +473,25 @@ func standIn(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rw.Header().Set("Content-Type", "text/event-stream")
-	for _, choice := range []map[string]any{{"index": 0, "delta": message}, {"index": 0, "delta": map[string]any{}, "finish_reason": finish}} {
+	send := func(choice map[string]any) {
 		chunk, _ := json.Marshal(map[string]any{"id": "x", "object": "chat.completion.chunk", "model": "standin-1", "usage": usage, "choices": []any{choice}})
 		_, _ = fmt.Fprintf(rw, "data: %s\n\n", chunk)
+		_ = http.NewResponseController(rw).Flush()
+	}
+	var words int
+	if _, _ = fmt.Sscanf(text, "slow %d", &words); words > 0 {
+		message["content"] = ""
+		for i := range words {
+			send(map[string]any{"index": 0, "delta": map[string]any{"content": fmt.Sprintf("word%d ", i+1)}})
+			select {
+			case <-r.Context().Done():
+				return
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+	}
+	for _, choice := range []map[string]any{{"index": 0, "delta": message}, {"index": 0, "delta": map[string]any{}, "finish_reason": finish}} {
+		send(choice)
 	}
 	_, _ = io.WriteString(rw, "data: [DONE]\n\n")
 }

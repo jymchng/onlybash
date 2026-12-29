@@ -12,8 +12,8 @@ const main = $('main'), net = $('net');
 let store = null, list = null, talk = null;
 
 // The code leaves the address bar before anything else happens.
-let code = codeIn(location.hash);
-if (code) history.replaceState(null, '', location.pathname + '#/');
+let code = codeIn(location.hash) || api.began();
+if (location.hash.includes('code=')) history.replaceState(null, '', location.pathname + '#/');
 
 function codeIn(text) {
   const m = /(?:^#|#)code=([A-Za-z0-9_-]{8,200})/.exec(text);
@@ -88,13 +88,24 @@ function signedOut(why = '') {
   if (why) field.focus();
 }
 
+// waiting says what is waited for, and after a while that it takes long.
+let long = 0;
+function waiting(text) {
+  const line = el('p', { class: 'wait' }, text);
+  note(el('div', { role: 'status' }, line));
+  clearTimeout(long);
+  long = setTimeout(() => { if (line.isConnected) line.after(el('p', {}, 'Your computer has not answered yet.')); }, 4000);
+}
+
 async function signIn(given) {
-  note(el('p', { class: 'wait', role: 'status' }, 'Signing in…'));
+  waiting('Signing in…');
   try {
     await api.signIn(given);
     start();
   } catch (err) {
-    if (err.offline) {
+    if (err.status === 401 && api.hasKey()) {
+      start(); // the address was used in this browser, which is signed in
+    } else if (err.offline) {
       note(el('h1', {}, 'No connection'), el('p', {}, err.message), button('Try again', () => signIn(given), 'main-one'));
     } else {
       signedOut(err.message);
@@ -104,7 +115,7 @@ async function signIn(given) {
 
 async function start() {
   if (!api.hasKey()) return signedOut();
-  note(el('p', { class: 'wait', role: 'status' }, 'Connecting…'));
+  waiting('Connecting…');
   try {
     await api.me();
   } catch (err) {
@@ -166,6 +177,7 @@ if (window.visualViewport) {
 }
 
 addEventListener('hashchange', route);
+api.onSignedIn(() => { if (!store) start(); });
 api.onSignedOut(() => signedOut(store ? 'You were signed out. Your computer ends a sign-in that was revoked or is too old.' : ''));
 code ? signIn(code) : start();
 code = '';

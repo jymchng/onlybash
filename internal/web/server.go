@@ -42,6 +42,7 @@ type Server struct {
 	streams streams
 	news    news
 	sending sending
+	entered entered
 	bad     *rate         // sign-ins with a wrong code, by address
 	strange *rate         // requests without a session, by address
 	busy    *rate         // requests of a device
@@ -252,9 +253,13 @@ func (s *Server) watch(ctx context.Context, stop context.CancelCauseFunc) {
 
 func (s *Server) signIn(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Code string `json:"code"`
+		Code    string `json:"code"`
+		Attempt string `json:"attempt"` // the page's own secret for this try
 	}
 	err := decode(w, r, &in)
+	if err == nil {
+		err = checkAttempt(in.Attempt)
+	}
 	if err == nil && (r.Header.Get(KeyHeader) == "" || r.URL.RawQuery != "") {
 		err = refuse(http.StatusBadRequest, "invalid_request", "The header "+KeyHeader+" is missing.")
 	}
@@ -262,7 +267,7 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	d, cookie, key, err := s.o.Devices.signIn(in.Code, deviceName(r.UserAgent()))
+	d, cookie, key, err := s.entered.signIn(s.o.Devices, in.Code, in.Attempt, deviceName(r.UserAgent()))
 	if errors.Is(err, errBadCode) {
 		// A right code is never held up, so a flood keeps nobody out.
 		if wait := s.bad.allow(address(r)); wait > 0 {
