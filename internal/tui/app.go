@@ -358,8 +358,7 @@ type model struct {
 	// mentionCache holds the last @ filter's file rows (PRD-050).
 	mentionCache *mentionFileCache
 	// suggest is the state of the fileSuggestion command.
-	suggest  fileSuggestions
-	spelling *spelling // spellcheck.go; nil when it is off
+	suggest fileSuggestions
 	// shellAid completes "!" lines and keeps their output (shell_complete.go).
 	shellAid *shellAid
 

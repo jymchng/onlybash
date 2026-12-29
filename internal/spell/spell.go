@@ -147,10 +147,13 @@ func Words(line string) (out []Word) {
 
 // isCode reports whether a run of characters without a space is none of words.
 func isCode(run string) bool {
+	if strings.Contains(run, "()") {
+		return true
+	}
 	run = strings.TrimLeft(run, `"'([{<“‘«`)
 	run = strings.TrimRight(run, `"')]}>”’».,;:!?…`)
 	return run == "" || strings.ContainsAny(run, `/\@=_$#~*|<>{}[]&%+`) || run[0] == '-' ||
-		strings.Contains(run, "::") || strings.Contains(run, "()") || inner(run)
+		strings.Contains(run, "::") || inner(run)
 }
 
 // inner finds a dot or colon between two letters: main.go, example.org, a:b.

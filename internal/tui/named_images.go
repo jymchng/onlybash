@@ -26,6 +26,7 @@ type provenance struct {
 	dropped    []string // paths pasted by themselves
 	burst      string   // keys that came faster than a person types
 	lastKey    time.Time
+	spelling   *spelling // spellcheck.go; nil when it is off
 
 	// Pasted pictures by the N of their [Image #N] (clipboard_image.go).
 	pictures   map[int][]byte

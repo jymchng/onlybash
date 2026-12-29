@@ -178,9 +178,26 @@ func penOver(row, pen string, a, b int) string {
 	if pen == "" {
 		return row
 	}
-	word := ansi.Cut(row, a, b)
-	for _, reset := range []string{"\x1b[0m", "\x1b[m"} {
-		word = strings.ReplaceAll(word, reset, reset+pen)
+	var out strings.Builder
+	in, at := false, 0
+	for state := byte(0); row != ""; {
+		seq, width, n, next := ansi.DecodeSequence(row, state, nil)
+		row, state = row[n:], next
+		if width > 0 && in != (at >= a && at < b) {
+			if in = !in; in {
+				out.WriteString(pen)
+			} else {
+				out.WriteString("\x1b[0m")
+			}
+		}
+		out.WriteString(seq)
+		if in && (seq == "\x1b[0m" || seq == "\x1b[m") {
+			out.WriteString(pen)
+		}
+		at += width
 	}
-	return ansi.Truncate(row, a, "") + pen + word + "\x1b[0m" + ansi.TruncateLeft(row, b, "")
+	if in {
+		out.WriteString("\x1b[0m")
+	}
+	return out.String()
 }

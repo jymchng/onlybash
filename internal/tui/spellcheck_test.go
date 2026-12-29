@@ -12,6 +12,7 @@ import (
 )
 
 func TestSpellcheck(t *testing.T) {
+	const pen = "\x1b[4m"
 	o := plainOpts()
 	if m := newModel(o); m.spelling != nil {
 		t.Fatal("on without the setting")
@@ -24,7 +25,7 @@ func TestSpellcheck(t *testing.T) {
 	}
 	m.width, m.height = 60, 20
 	m.spelling.unknown = map[string]bool{"teh": true, "wrod": true, "the": false}
-	m.spelling.pen = "<"
+	m.spelling.pen = pen
 	marked := func(text string, pos int, width int) string {
 		t.Helper()
 		m.input.SetValue(text)
@@ -33,10 +34,10 @@ func TestSpellcheck(t *testing.T) {
 		rows := append([]string(nil), texts...)
 		rows[0] = m.input.Prompt + rows[0]
 		out := strings.Join(m.underline(rows, 0, text, texts), "|")
-		if plain := strings.ReplaceAll(ansi.Strip(out), "<", ""); plain != strings.Join(rows, "|") {
+		if plain := ansi.Strip(out); plain != strings.Join(rows, "|") {
 			t.Errorf("the text changed: %q", plain)
 		}
-		return strings.TrimPrefix(strings.ReplaceAll(out, "\x1b[0m", ">"), m.input.Prompt)
+		return strings.TrimPrefix(strings.NewReplacer(pen, "<", "\x1b[0m", ">").Replace(out), m.input.Prompt)
 	}
 	for _, c := range []struct {
 		text  string
@@ -60,7 +61,7 @@ func TestSpellcheck(t *testing.T) {
 		t.Errorf("in shell mode: %q", got)
 	}
 	m.shellMode = false
-	if got := penOver("a \x1b[7mb\x1b[0mc d", "<", 2, 4); got != "a <\x1b[7mb\x1b[0m<c\x1b[0m d" {
+	if got := penOver("a \x1b[7mb\x1b[0mc d", pen, 2, 4); got != "a \x1b[7m"+pen+"b\x1b[0m"+pen+"c\x1b[0m d" {
 		t.Errorf("with the cursor in it: %q", got)
 	}
 
