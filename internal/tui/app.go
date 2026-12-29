@@ -589,7 +589,7 @@ func (m *model) begin() tea.Cmd {
 	if m.animScheduled {
 		frame = m.animTick()
 	}
-	return tea.Batch(m.showTitle(), resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
+	return tea.Batch(m.tellOpened(), m.showTitle(), resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.watchTheme(), m.nextBackground(), m.askStatus(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.pollShells(),        // what it left running

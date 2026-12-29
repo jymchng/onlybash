@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"maps"
 	"os"
 	"slices"
 	"sort"
@@ -1644,6 +1645,9 @@ func cloneSession(s *core.Session) *core.Session {
 	c := *s
 	c.Capabilities, c.SkillHooks, c.PullRequests = cloneStrings(s.Capabilities), cloneStrings(s.SkillHooks), cloneStrings(s.PullRequests)
 	c.SkillFolders = cloneStrings(s.SkillFolders)
+	if s.Opened != nil {
+		c.Opened = &core.SessionOpened{At: s.Opened.At, Metadata: maps.Clone(s.Opened.Metadata)}
+	}
 	if s.Goal != nil {
 		g := *s.Goal
 		c.Goal = &g
