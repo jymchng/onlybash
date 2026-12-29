@@ -21,7 +21,6 @@ package tui
 
 import (
 	"cmp"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -32,6 +31,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -158,18 +158,18 @@ func (m *model) closeSkillsSheet() tea.Cmd {
 	line := m.styles.dim.Render("  ⎿  ")
 	switch {
 	case len(changes) == 0:
-		m.history = append(m.history, line+"No changes\n\n")
+		m.history = append(m.history, line+i18n.T("No changes")+"\n\n")
 		return nil
 	default:
 		if err := config.SetSkillOverrides(projectDir(&m.opts), changes); err != nil {
-			m.history = append(m.history, m.errorLine("Not saved. "+m.errText(err, "/skills")))
+			m.history = append(m.history, m.errorLine(i18n.T("Not saved. ")+m.errText(err, "/skills")))
 			return nil
 		}
-		where := "in this project"
+		said := i18n.N(len(changes), "Updated %d skill in this project", "Updated %d skills in this project")
 		if projectDir(&m.opts) == "" {
-			where = "for you"
+			said = i18n.N(len(changes), "Updated %d skill for you", "Updated %d skills for you")
 		}
-		m.history = append(m.history, line+fmt.Sprintf("Updated %s %s\n\n", plural(len(changes), "skill", "skills"), where))
+		m.history = append(m.history, line+said+"\n\n")
 	}
 	if slices.ContainsFunc(s.all, func(k skills.Skill) bool { return k.Scope == skills.ScopeMCP && k.Mode != s.start[k.Name] }) {
 		return tea.Batch(m.loadSkills(false), m.loadMCP(false, false))
@@ -180,9 +180,9 @@ func (m *model) closeSkillsSheet() tea.Cmd {
 func modeLabel(mode string) string {
 	switch mode {
 	case skills.ModeNameOnly:
-		return "name-only"
+		return i18n.T("name-only")
 	case skills.ModeUserOnly:
-		return "user-only"
+		return i18n.T("user-only")
 	}
 	return ""
 }
@@ -190,13 +190,13 @@ func modeLabel(mode string) string {
 // skillOrigin is the file a skill comes from, as short as it can be said.
 func skillOrigin(k *skills.Skill, project string) string {
 	if k.Plugin != "" {
-		return "plugin " + k.Plugin
+		return i18n.F("plugin %s", k.Plugin)
 	}
 	if k.Scope == skills.ScopeBundled {
-		return "OnlyBash; the model is not told of it until you start it"
+		return i18n.T("OnlyBash; the model is not told of it until you start it")
 	}
 	if k.Scope == skills.ScopeMCP {
-		return "MCP server " + k.Source
+		return i18n.F("MCP server %s", k.Source)
 	}
 	file := k.File
 	if file == "" {
@@ -220,21 +220,21 @@ func (m *model) renderSkillsSheet(width int) string {
 	vis := s.visible()
 	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
-	b.WriteString("  " + st.bold.Render("Skills") + "\n")
+	b.WriteString("  " + st.bold.Render(i18n.T("Skills")) + "\n")
 	if s.loading || s.err != "" {
 		if s.loading {
-			b.WriteString("  " + st.dim.Render("Loading…") + "\n\n  " + st.dim.Render("esc to close") + "\n")
+			b.WriteString("  " + st.dim.Render(i18n.T("Loading…")) + "\n\n  " + st.dim.Render(i18n.T("esc to close")) + "\n")
 		} else {
-			b.WriteString(errorRows(st, s.err, width) + "\n  " + st.dim.Render(retryHint) + "\n")
+			b.WriteString(errorRows(st, s.err, width) + "\n  " + st.dim.Render(i18n.Look(retryHint)) + "\n")
 		}
 		return b.String()
 	}
-	count := plural(len(s.all), "skill", "skills")
+	count := i18n.N(len(s.all), "%d skill", "%d skills")
 	if s.query != "" {
-		count = fmt.Sprintf("%d of %s", len(vis), plural(len(s.all)+len(s.bundled), "skill", "skills"))
+		count = i18n.F("%d of %s", len(vis), i18n.N(len(s.all)+len(s.bundled), "%d skill", "%d skills"))
 	}
 	if s.byTokens {
-		count += " · sorted by tokens"
+		count += i18n.T(" · sorted by tokens")
 	}
 	b.WriteString("  " + st.dim.Render(count) + "\n\n")
 	switch {
@@ -247,12 +247,12 @@ func (m *model) renderSkillsSheet(width int) string {
 	case s.query != "":
 		b.WriteString("  ⌕ " + s.query + "\n\n")
 	default:
-		b.WriteString("  " + st.dim.Render("⌕ Search skills…") + "\n\n")
+		b.WriteString("  " + st.dim.Render(i18n.T("⌕ Search skills…")) + "\n\n")
 	}
 	if len(s.all) == 0 && s.query == "" {
-		none := "No skills. Add .claude/commands/<name>.md or .claude/skills/<name>/SKILL.md"
+		none := i18n.T("No skills. Add .claude/commands/<name>.md or .claude/skills/<name>/SKILL.md")
 		if s.locked {
-			none = "No skills. Your administrator lets them come from plugins only · /plugin"
+			none = i18n.T("No skills. Your administrator lets them come from plugins only · /plugin")
 		}
 		b.WriteString("  " + st.dim.Render(none) + "\n")
 	}
@@ -295,9 +295,9 @@ func (m *model) renderSkillsSheet(width int) string {
 		b.WriteString(st.hit(hitEnter, i, on) + prefix + mark + " " + name + "   " + st.dim.Render(strings.Join(meta, " · ")) + "\n")
 	}
 	if s.cursor < len(vis) && vis[s.cursor] != nil {
-		b.WriteString("\n  " + st.dim.Render(truncate("from "+skillOrigin(vis[s.cursor], projectDir(&m.opts)), max(10, width-4))) + "\n")
+		b.WriteString("\n  " + st.dim.Render(truncate(i18n.F("from %s", skillOrigin(vis[s.cursor], projectDir(&m.opts))), max(10, width-4))) + "\n")
 		if un := vis[s.cursor].Unused; len(un) > 0 {
-			for _, l := range wrapText("fields without effect here: "+strings.Join(un, ", "), max(10, width-4)) {
+			for _, l := range wrapText(i18n.T("fields without effect here: ")+strings.Join(un, ", "), max(10, width-4)) {
 				b.WriteString("  " + st.yellow.Render(l) + "\n")
 			}
 		}
@@ -307,9 +307,9 @@ func (m *model) renderSkillsSheet(width int) string {
 			b.WriteString("  " + st.yellow.Render(l) + "\n")
 		}
 	}
-	hint := "↑/↓ to navigate · space to change · / to search · t to sort · esc to close"
+	hint := i18n.T("↑/↓ to navigate · space to change · / to search · t to sort · esc to close")
 	if s.searching {
-		hint = "↓ to navigate · esc to clear"
+		hint = i18n.T("↓ to navigate · esc to clear")
 	}
 	b.WriteString("\n  " + st.dim.Render(hint) + "\n")
 	return b.String()

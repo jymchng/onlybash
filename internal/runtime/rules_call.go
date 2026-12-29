@@ -101,7 +101,7 @@ func callMatches(rule, tool, named string, args map[string]any) bool {
 // the part after its last colon ("plugin:deploy"). "deploy *" is deploy with
 // any arguments, and what is in a namespace of that name.
 func nameMatches(spec, name string) bool {
-	spec, name = strings.ToLower(strings.TrimPrefix(spec, "/")), strings.ToLower(name)
+	spec, name = strings.ToLower(skills.NormalName(strings.TrimPrefix(spec, "/"))), strings.ToLower(skills.NormalName(name))
 	if server, ok := strings.CutPrefix(spec, "mcp__"); ok {
 		server, ok = strings.CutSuffix(server, "__*")
 		return ok && strings.HasPrefix(name, server+":")

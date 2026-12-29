@@ -1,0 +1,34 @@
+                ── THE BASH-POWERED WORKSPACE ──                        │ Plan                                         ✕
+                                                                        │ → to comment on a line · ctrl+↑/↓ to scroll
+OnlyBash v0.1.0-dev · standin-1                                         │
+/tmp/demo/proj                                │   1 # Mend the parser
+                                                                        │   2
+❯ /plan                                                                 │   3 1. Read `parse.go` and list where it stops
+  ⎿  Turned on plan mode                                                │     at an empty line
+                                                                        │   4 2. Change `next()` so that it goes on
+❯ make a plan                                                           │   5 3. Add a test for a file with two empty
+                                                                        │     lines in a row, one at the start and one
+● Answered OnlyBash's plan:                                             │     at the end
+  ⎿  No, keep planning                                                  │   6 4. Run the tests with the race detector
+                                                                        │
+     - Line 4 ("2. Change `next()` so that it goes on"): keep the old   │
+     name                                                               │
+     - Line 6 ("4. Run the tests"): with the race detector              │
+────────────────────────────────────────────────────────────────────────│
+  Plan                                                                  │
+                                                                        │
+  OnlyBash's plan is beside the conversation.                           │
+                                                                        │
+  Would you like to proceed?                                            │
+                                                                        │
+  ❯ 1. Yes, and auto-accept edits                                       │
+       Leave plan mode; file edits run without asking                   │
+    2. Yes, and manually approve edits                                  │
+       Leave plan mode; each edit asks first                            │
+    3. No, keep planning                                                │
+       Stay in plan mode                                                │
+    4. Type something else                                              │
+                                                                        │
+  ↑/↓ to navigate · enter to submit · → to comment · ctrl+g to edit the │
+  plan · esc to cancel                                                  │
+                                                                        │

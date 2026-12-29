@@ -13,6 +13,9 @@ func setProcessGroup(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 }
 
+// Start starts cmd; over is called when it has ended. Only Windows needs more.
+func Start(cmd *exec.Cmd) (over func(), err error) { return func() {}, cmd.Start() }
+
 // processGroupAlive reports whether a process of pid's group is left.
 func processGroupAlive(pid int) bool { return syscall.Kill(-pid, 0) == nil }
 

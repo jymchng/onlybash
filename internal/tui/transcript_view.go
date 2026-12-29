@@ -248,8 +248,8 @@ func (t *transcriptView) lay(m *model) {
 				add(st.dim.Render(s)+"\n", false)
 				step(laidStep{})
 			}
-			if r, _ := en["reasoning"].(map[string]any); strings.TrimSpace(str(r["text"])) != "" {
-				add(renderLines(st.dim, "  ", strings.TrimSpace(str(r["text"]))), false)
+			if s := thoughts(en["reasoning"]); s != "" {
+				add(renderLines(st.dim, "  ", s), false)
 			}
 			if strings.TrimSpace(content) != "" {
 				add(answerSource(o, content), false)

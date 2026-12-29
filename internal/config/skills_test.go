@@ -36,3 +36,14 @@ func TestSkillOverrides(t *testing.T) {
 		t.Fatalf("hello not cleared: %v", got)
 	}
 }
+
+// skillOverrides hold however a name's letters are stored.
+func TestSkillOverridesByNormalName(t *testing.T) {
+	got := byNormalName(map[string]string{"pru\u0308fen": "off", "deploy": "on"})
+	if len(got) != 2 || got["pr\u00fcfen"] != "off" || got["deploy"] != "on" {
+		t.Errorf("%q", got)
+	}
+	if got = byNormalName(map[string]string{"pru\u0308fen": "on", "pr\u00fcfen": "off"}); got["pr\u00fcfen"] != "off" {
+		t.Errorf("%q", got)
+	}
+}

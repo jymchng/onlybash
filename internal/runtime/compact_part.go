@@ -92,7 +92,9 @@ func writeSummarized(tr *Transcript, list []summarized) error {
 	return nil
 }
 
-// keepSummarized saves entries before the summary takes their place.
+// keepSummarized saves entries before the summary takes their place. It may
+// move the summary's time on: the time tells summaries with the same words
+// apart, and a clock can say the same twice.
 func keepSummarized(tr *Transcript, summary *TranscriptEntry, entries []TranscriptEntry, whole bool) error {
 	if tr.Path() == "" {
 		return nil
@@ -100,6 +102,11 @@ func keepSummarized(tr *Transcript, summary *TranscriptEntry, entries []Transcri
 	list, err := readSummarized(tr)
 	if err != nil {
 		return err
+	}
+	for i := range list {
+		if !list[i].At.Before(summary.Timestamp) {
+			summary.Timestamp = list[i].At.Add(1)
+		}
 	}
 	list = append(stillThere(list, tr.Entries()), summarized{At: summary.Timestamp, Summary: summary.Content, Entries: entries, Whole: whole})
 	size := 0

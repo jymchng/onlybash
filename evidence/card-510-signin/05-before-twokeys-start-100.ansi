@@ -1,0 +1,30 @@
+$ onlybash
+onlybash: Several providers have a key (gemini, openai). Choose one:
+onlybash config set provider gemini
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

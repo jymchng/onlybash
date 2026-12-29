@@ -1,0 +1,30 @@
+
+  [1mHow do you want to sign in?[0m
+
+  Find: ▏
+
+  [36m❯[39m [36mAmazon Bedrock[2m[39m                                uses your sign-in there[0m
+    Anthropic[2m                                     API key[0m
+    Any OpenAI-compatible endpoint (set baseUrl)[2m  needs an address in the settings[0m
+    Azure OpenAI[2m                                  uses your sign-in there[0m
+    Cerebras[2m                                      API key[0m
+    ChatGPT subscription[2m                          signs in with the browser[0m
+    Command Code[2m                                  API key[0m
+    DeepSeek[2m                                      API key[0m
+    Fireworks AI[2m                                  API key[0m
+    Google Cloud Agent Platform[2m                   uses your sign-in there[0m
+    Google Gemini[2m                                 API key[0m
+    Groq[2m                                          API key[0m
+    llama.cpp server[2m                              a server on this computer; does not run now[0m
+    LM Studio[2m                                     a server on this computer; does not run now[0m
+    Microsoft Foundry[2m                             uses your sign-in there[0m
+    Mistral[2m                                       API key[0m
+    Moonshot AI[2m                                   API key[0m
+    Ollama[2m                                        runs on this computer[0m
+    OpenAI[2m                                        API key[0m
+    OpenCode Zen[2m                                  API key[0m
+    OpenRouter[2m                                    API key[0m
+    Together AI[2m                                   API key[0m
+    vLLM[2m                                          a server on this computer; does not run now[0m
+
+[2m  type to find · ↑/↓ to choose · enter to confirm · esc to go back[0m

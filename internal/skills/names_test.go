@@ -31,3 +31,28 @@ func TestNamesAndDescriptionsOfClaudeCode(t *testing.T) {
 		}
 	}
 }
+
+// A name in any alphabet, typed as one character where the file's name has two.
+func TestNamesInOtherAlphabets(t *testing.T) {
+	t.Parallel()
+	user := t.TempDir()
+	dir := filepath.Join(user, ".claude", "skills")
+	want := map[string]string{"pru\u0308fen": "pr\u00fcfen", "\u62a5\u544a": "\u62a5\u544a", "\u043e\u0442\u0447\u0451\u0442-2": "\u043e\u0442\u0447\u0451\u0442-2"}
+	for folder := range want {
+		writeSkill(t, dir, folder, "---\ndescription: x\n---\nDo it.\n")
+	}
+	for _, name := range []string{"zero\u200bwidth", "icon\ue0b0", "\u202eturned", "no\u00a0break", "\u0308mark"} {
+		writeSkill(t, dir, name, "---\ndescription: x\n---\nDo it.\n")
+	}
+	got, problems := Discover(Roots("", user, ""))
+	if len(got) != len(want) || len(problems) != 5 {
+		t.Fatalf("%d skills, problems %q", len(got), problems)
+	}
+	for folder, name := range want {
+		for _, typed := range []string{folder, name} {
+			if sk, args, ok := Invoked(got, "/"+typed+" now"); !ok || sk.Name != name || args != "now" {
+				t.Errorf("/%s: %q, %q, %v", typed, sk.Name, args, ok)
+			}
+		}
+	}
+}

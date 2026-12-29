@@ -219,7 +219,14 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 			running = t
 		}
 	}
-	if running != nil {
+	rs, err := c.GetSession(ctx, mirror.Remote.SessionID)
+	if err != nil {
+		return nil, errs.Errorf("message %s: %w", r.Name, err)
+	}
+	limit := limitThere(m.modeNow(ctx), rs.EffectiveMode)
+	// A turn that is running keeps its mode. In a looser one than the sender's,
+	// or one that is not known, the message gets a turn of its own after it.
+	if running != nil && limit == "" {
 		if err := hub.asks(ctx, mirror.ID, m.session.ID, running.ID); err != nil {
 			return nil, errs.Errorf("message %s: %w", r.Name, err)
 		}
@@ -241,10 +248,6 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 	} else if err := hub.asks(ctx, mirror.ID, m.session.ID, ""); err != nil {
 		return nil, errs.Errorf("message %s: %w", r.Name, err)
 	}
-	rs, err := c.GetSession(ctx, mirror.Remote.SessionID)
-	if err != nil {
-		return nil, errs.Errorf("message %s: %w", r.Name, err)
-	}
 	meta := map[string]string{"message_from": machine + ":" + m.session.ID, InteractiveKey: "true", runtime.UnattendedKey: "true"}
 	if backTo != "" {
 		meta[readsMessagesKey] = "true"
@@ -252,12 +255,8 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 	if dir := mirror.Remote.ProjectDir; dir != "" {
 		meta[ProjectDirKey] = dir
 	}
-	switch mode := m.modeNow(ctx); mode {
-	case core.PermAuto, core.PermBypass:
-	case core.PermDontAsk:
-		meta[metaModeCeiling] = string(core.PermManual)
-	default: // which mode the session has there is not known here
-		meta[metaModeCeiling] = string(mode)
+	if limit != "" {
+		meta[metaModeCeiling] = string(limit)
 	}
 	var ref *client.TaskRef
 	key := "msg:" + randomHex(8)

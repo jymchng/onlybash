@@ -1,0 +1,34 @@
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m       [38;5;245m│[39m [1mPlan[0m[38;5;245m · 2 comments[39m                            ✕
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m       [38;5;245m│[39m [38;5;245m→ to comment on a line · ctrl+↑/↓ to scroll[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m       [38;5;245m│[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m       [38;5;245m│[39m   [38;5;245m1[39m [1m# Mend the parser[0m
+                                                                        [38;5;245m│[39m   [38;5;245m2[39m
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m                        [38;5;245m│[39m   [38;5;245m3[39m 1. Read `parse.go` and list where it stops
+                                                                        [38;5;245m│[39m     at an empty line
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m                                         [38;5;245m│[39m   [38;5;245m4[39m 2. Change `next()` so that it goes on
+[38;5;245m/tmp/demo/proj[39m                                [38;5;245m│[39m     [38;5;214mComment: keep the old name[39m
+                                                                        [38;5;245m│[39m   [38;5;245m5[39m 3. Add a test for a file with two empty
+[38;5;205m[48;5;236m❯ [39m/plan [49m                                                                [38;5;245m│[39m     lines in a row, one at the start and one
+[38;5;245m  ⎿  Turned on plan mode[39m                                                [38;5;245m│[39m     at the end
+                                                                        [38;5;245m│[39m   [38;5;245m6[39m 4. Run the tests
+[38;5;205m[48;5;236m❯ [39mmake a plan [49m                                                          [38;5;245m│[39m     [38;5;214mComment: with the race detector[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────│[39m
+  [1mPlan[0m                                                                  [38;5;245m│[39m
+                                                                        [38;5;245m│[39m
+  OnlyBash's plan is beside the conversation.                           [38;5;245m│[39m
+                                                                        [38;5;245m│[39m
+  2 comments on the plan go with your answer.                           [38;5;245m│[39m
+                                                                        [38;5;245m│[39m
+  Would you like to proceed?                                            [38;5;245m│[39m
+                                                                        [38;5;245m│[39m
+    [38;5;245m1. [39mYes, and auto-accept edits                                       [38;5;245m│[39m
+       [38;5;245mLeave plan mode; file edits run without asking[39m                   [38;5;245m│[39m
+    [38;5;245m2. [39mYes, and manually approve edits                                  [38;5;245m│[39m
+       [38;5;245mLeave plan mode; each edit asks first[39m                            [38;5;245m│[39m
+  [38;5;37m❯[39m [38;5;245m3. [38;5;37mNo, keep planning[39m                                                [38;5;245m│[39m
+       [38;5;245mStay in plan mode[39m                                                [38;5;245m│[39m
+    [38;5;245m4. [39mType something else                                              [38;5;245m│[39m
+                                                                        [38;5;245m│[39m
+  [38;5;245m↑/↓ to navigate · enter to submit · → to comment · ctrl+g to edit the[39m [38;5;245m│[39m
+  [38;5;245mplan · esc to cancel[39m                                                  [38;5;245m│[39m
+                                                                        [38;5;245m│[39m
