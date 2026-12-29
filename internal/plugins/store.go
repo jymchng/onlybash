@@ -37,8 +37,8 @@ type Store struct {
 // HookVersion counts the times OnlyBash learned to run more hooks
 // (internal/hooks, Handler.version), and 17 its monitors and programs.
 const (
-	HookVersion     = 17
-	hookKinds       = 16 // the newest that is about hooks
+	HookVersion     = 18
+	hookKinds       = 18 // the newest that is about hooks
 	programsVersion = 17
 )
 

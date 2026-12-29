@@ -38,7 +38,7 @@ const (
 var flagUses = map[string]flagUse{
 	"permissions": flagTask, "autoMode": flagTask, "sandbox": flagTask, "sandboxNetwork": flagTask,
 	"webTools": flagTask, "webSearch": flagTask, "projectWorkspace": flagTask, "subagentWorktrees": flagTask, "worktree": flagTask, "spawnSessions": flagTask,
-	"disableSkillShellExecution": flagTask, "disableWorkflows": flagTask, "enableWorkflows": flagTask, "alwaysThinkingEnabled": flagTask, "workflowSizeGuideline": flagTask, "agentDefinitions": flagTask, "agentModels": flagTask,
+	"disableSkillShellExecution": flagTask, "disableWorkflows": flagTask, "enableWorkflows": flagTask, "alwaysThinkingEnabled": flagTask, "showThinkingSummaries": flagTask, "workflowSizeGuideline": flagTask, "agentDefinitions": flagTask, "agentModels": flagTask,
 	"notifySpawner": flagTask, "backgroundWake": flagTask, "backgroundWakeLimit": flagTask, "fileSnapshots": flagTask,
 	"autoCompact": flagTask, "autoCompactTokens": flagTask, "compactMethod": flagTask, "compactKeepTokens": flagTask,
 	"autoMemoryEnabled": flagTask, "autoMemoryDirectory": flagTask, "instructionIndex": flagTask,
@@ -55,7 +55,7 @@ var flagUses = map[string]flagUse{
 	"vimInsertModeRemaps": flagClient, "mcpServers": flagClient, "axScreenReader": flagClient, "prefersReducedMotion": flagClient,
 	"localModelDetection": flagClient, "companyAnnouncements": flagClient, "respectGitignore": flagClient, "copyFullResponse": flagClient, "copyOnSelect": flagClient, "fileSuggestion": flagClient,
 	"spinnerVerbs": flagClient, "spinnerTipsEnabled": flagClient, "spinnerTipsOverride": flagClient, "footerLinksRegexes": flagClient, "spellcheck": flagClient, "externalEditorContext": flagClient, "idleCompaction": flagClient, "showTurnDuration": flagClient,
-	"interfaceLanguage": flagClient, "timeFormat": flagClient, "timeZone": flagClient, "terminalProgressBarEnabled": flagClient, "terminalTitleFromRename": flagClient, "showNotificationPreviews": flagClient, "emojiCompletionEnabled": flagClient, "respondToBashCommands": flagClient, "showClearContextOnPlanAccept": flagClient,
+	"interfaceLanguage": flagClient, "timeFormat": flagClient, "timeZone": flagClient, "terminalProgressBarEnabled": flagClient, "terminalTitleFromRename": flagClient, "showNotificationPreviews": flagClient, "emojiCompletionEnabled": flagClient, "respondToBashCommands": flagClient, "defaultShell": flagClient, "showClearContextOnPlanAccept": flagClient,
 	"viewMode": flagClient, "verbose": flagClient, "autoScrollEnabled": flagClient, "maxProseWidth": flagClient,
 	"syntaxHighlightingDisabled": flagClient, "promptSuggestionEnabled": flagClient, "awaySummaryEnabled": flagClient, "autoContinueAtUsageLimit": flagClient,
 	"ultracode": flagClient, "workflowKeywordTriggerEnabled": flagClient,
@@ -66,7 +66,7 @@ var flagUses = map[string]flagUse{
 	"logLevel": flagDaemon, "logFormat": flagDaemon, "daemonIdleMinutes": flagDaemon, "daemonAutoUpgrade": flagDaemon,
 	"agentRetentionDays": flagDaemon, "cleanupPeriodDays": flagDaemon, "goalFlow": flagDaemon, "modelPricing": flagDaemon,
 	"apiKeyHelper": flagDaemon, "gcpAuthRefresh": flagDaemon, "awsAuthRefresh": flagDaemon, "awsCredentialExport": flagDaemon, "enabledPlugins": flagDaemon, "pluginConfigs": flagDaemon, "extraKnownMarketplaces": flagDaemon,
-	"allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "allowedHttpHookUrls": flagDaemon, "httpHookAllowedEnvVars": flagDaemon, "budgetExceededCommand": flagDaemon, "disableWebUI": flagDaemon,
+	"allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "allowedHttpHookUrls": flagDaemon, "httpHookAllowedEnvVars": flagDaemon, "budgetExceededCommand": flagDaemon, "disableWebUI": flagDaemon, "webUINewConversations": flagDaemon,
 
 	"$comment": flagNote, "$schema": flagNote, "autoUpdatesChannel": flagNote, "minimumVersion": flagNote, // of `onlybash update`
 	"deniedModels": flagNote, "requiredMinimumVersion": flagNote, "claudeMd": flagNote, "allowManagedMcpServersOnly": flagNote,

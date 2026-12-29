@@ -282,6 +282,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetTaskExecutor(exec.Run)
 	apiSrv.SetTaskCanceller(exec.Cancel)
 	apiSrv.Interrupted = exec.Interrupted
+	apiSrv.EventsPending = func(id string) bool { return exec.active(id) || exec.events.pending(id) }
 	apiSrv.StopUnstored = exec.stopUnstored
 	s.closers = append(s.closers, func() error { exec.stopsEnd(); return nil })
 	apiSrv.SetModelSwitchHooks(exec)
@@ -304,6 +305,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetModelCatalog(s.providers.Catalog)
 	apiSrv.SetDefaultModel(s.providers.defaultModel)
 	apiSrv.SetPersonCheck(notAPerson)
+	apiSrv.SetEffectiveMode(s.executor.ownMode)
 	reg := opts.Remote
 	if reg == nil {
 		reg = remote.FromSettings()
@@ -349,7 +351,9 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 			s.touch()
 			h.ServeHTTP(w, r)
 		}),
-		ReadHeaderTimeout: 10 * time.Second,
+		// Long enough for a client on a computer that has too much to do. A
+		// connection closed under a request reads "reset by peer" there.
+		ReadHeaderTimeout: 30 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
 	errCh := make(chan error, 1)
@@ -409,6 +413,9 @@ func (s *Server) IdleFor() time.Duration {
 		return 0
 	}
 	if s.turns.pending() > 0 || (s.shells != nil && (s.shells.Watched() > 0 || len(s.shells.RunningScripts()) > 0)) {
+		return 0
+	}
+	if s.workflows != nil && s.workflows.Waiting() > 0 {
 		return 0
 	}
 	if s.HasSchedules() {

@@ -15,7 +15,7 @@ import (
 func TestHostCannotRedirectHere(t *testing.T) {
 	p := newRemotePair(t, nil, nil)
 	b := p.front.h
-	p.front.h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	p.front.answer(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodDelete {
 			http.Redirect(w, r, p.aURL+"/v1/sessions/ses_spawner", http.StatusTemporaryRedirect)
 			return
@@ -31,7 +31,7 @@ func TestHostCannotRedirectHere(t *testing.T) {
 	}
 	// Nor by the requests that the daemon makes itself.
 	seen := 0
-	p.front.h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	p.front.answer(func(w http.ResponseWriter, r *http.Request) {
 		if seen++; r.URL.Path != "/elsewhere" {
 			http.Redirect(w, r, "/elsewhere", http.StatusTemporaryRedirect)
 		}
@@ -47,7 +47,7 @@ func TestSpawnAnswerWithoutAnID(t *testing.T) {
 	p := newRemotePair(t, nil, nil)
 	b := p.front.h
 	for _, id := range []string{"", "ses_1\\u001b[2J", "../ses_1", "ses_1 or another"} {
-		p.front.h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p.front.answer(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path != "/v1/remote/spawn" {
 				b.ServeHTTP(w, r)
 				return

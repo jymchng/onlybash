@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -692,11 +693,13 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		TranscriptPath: filepath.Join(ws, "memory", "transcript.json"),
 		Unsaved:        s.transcripts,
 		Conversations:  e.conversations(task),
+		Past:           e.past(task),
 		// Read per run so /autocompact applies from the next turn.
-		AutoCompactTokens: config.AutoCompactThreshold(flag),
+		AutoCompactTokens: config.AutoCompactWindow(agent.Model, flag),
 		CompactWarm:       config.CompactWarm(flag),
 		CompactKeepTokens: config.CompactKeepTokens(flag),
 		NoThinking:        config.ThinkingOff(settingsDir(task), ruleSources(task), flag),
+		ThinkingSummary:   (task.Metadata[InteractiveKey] == "true" || task.Metadata[PromptUserKey] == "true") && config.ThinkingSummaries(settingsDir(task), ruleSources(task), flag),
 		FallbackModels:    fallbackModels(task),
 		NoWeb:             !on.WebTools,
 		ProviderSearch:    config.ProviderSearch(flag),
@@ -1425,13 +1428,14 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	if policy.Hosts != nil {
 		policy.Network = false // not as a whole
 	}
+	policy.Replaced = ask.lost
 	dataDir, err := e.srv.DataDir()
 	if err != nil {
 		return nil, false, err
 	}
 	ex, err := ConfinedExecutor(ctx, st, policy, extraDirs, dataDir, e.srv.sandboxProber)
 	if errors.Is(err, sandbox.ErrMissing) && st.MayBeMissing() {
-		if problem := "Commands run without the sandbox: " + sandbox.Reason(err) + ". To have them refused instead, set sandbox.failIfUnavailable"; ask.open != nil {
+		if problem := sandbox.Unconfined + sandbox.Reason(err) + ". To have them refused instead, set sandbox.failIfUnavailable"; ask.open != nil {
 			ask.open(problem)
 		} else {
 			slog.Warn(problem)
@@ -1549,7 +1553,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		Running:           s.shells.StillRunning(session.ID),
 		Folder:            projectWorkdir(last),
 		KeepTokens:        config.CompactKeepTokens(flag),
-		AutoCompactTokens: config.CompactAt(config.AutoCompactThreshold(flag), s.providers.contextWindow(ctx, providerName, modelName)),
+		AutoCompactTokens: config.CompactAt(config.AutoCompactWindow(modelName, flag), s.providers.contextWindow(ctx, providerName, modelName)),
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},
 	})
 	if err != nil {
@@ -1593,6 +1597,9 @@ func (e *Executor) CheckGoal(ctx context.Context, sessionID, goal string) (*runt
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
 	res, err := runtime.CheckGoal(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, goal)
+	if model.Passes(model.Failure(err)) {
+		return nil, api.NewError(http.StatusBadGateway, core.CodeProviderAway, err.Error())
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -1686,7 +1693,7 @@ func (e *Executor) askUser(task *core.Task, session *core.Session, depth int) ru
 	if task.Metadata[forkKey] != "" && task.Metadata[PromptUserKey] == "true" {
 		return e.questionAsker(task, session) // it has the conversation's tools
 	}
-	if depth > 0 || task.Metadata[InteractiveKey] != "true" {
+	if depth > 0 || task.Metadata[InteractiveKey] != "true" && task.Metadata[core.MetaPromptHost] != "true" {
 		return nil
 	}
 	return e.questionAsker(task, session)
@@ -1707,6 +1714,7 @@ func (e *Executor) permissionAsk(task *core.Task, session *core.Session, depth i
 // and blocks until they are answered or declined.
 func (e *Executor) questionAsker(task *core.Task, session *core.Session) runtime.AskFunc {
 	return func(ctx context.Context, questions []core.Question) (map[string]string, error) {
+		questions[0].ToolUseID = runtime.CallID(ctx)
 		apr := &core.Approval{
 			ID:          core.NewID(core.PrefixApproval),
 			TaskID:      task.ID,

@@ -19,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 	llm "github.com/jymchng/onlybash/internal/model"
 )
 
@@ -139,7 +140,7 @@ func (m *model) openModelPicker() tea.Cmd {
 		defer cancel()
 		cat, err := offeredModels(ctx, c, detect)
 		msg := modelCatalogMsg{picker: p, catalog: cat, err: err}
-		msg.currentProvider, msg.currentModel = conversationModel(ctx, c, targetSession, targetAgent)
+		msg.currentProvider, msg.currentModel = c.ConversationModel(ctx, targetSession, targetAgent)
 		return msg
 	}
 }
@@ -564,7 +565,7 @@ func (m *model) renderModelPicker(width, height int) string {
 	if p.loading || p.err != nil { // nothing to choose from
 		hint := "esc to close"
 		if p.err != nil {
-			hint = retryHint
+			hint = i18n.Look(retryHint)
 		}
 		b.WriteString("\n")
 		pickerLine(&b, st.dim.Render(hint))

@@ -125,7 +125,7 @@ func serveWeb(ctx context.Context, l net.Listener, reach web.Reach, conf *tls.Co
 		return err
 	}
 	defer func() { _ = devices.Ended(served) }()
-	s := web.New(web.Options{Reach: reach, TLS: conf, API: c, Devices: devices, Page: webui.Handler(), Version: version, Allowed: config.WebAllowed})
+	s := web.New(web.Options{Reach: reach, TLS: conf, API: c, Devices: devices, Page: webui.Handler(), Version: version, Allowed: config.WebAllowed, MayStart: config.WebMayStart})
 	fmt.Fprintf(stdout, "The browser UI runs at %s until you press ctrl+c.\n", open)
 	if err := printLink(devices, open, stdout); err != nil {
 		return err

@@ -85,6 +85,8 @@ func personsCommand(args []string) bool {
 			return next == "configure"
 		case "config":
 			return slices.Contains([]string{"set", "unset", "add-provider"}, next) && strings.Contains(strings.ToLower(strings.Join(args, " ")), "local")
+		case "auto-mode":
+			return next == "reset"
 		case "rm":
 			return has("--on-host", "-on-host")
 		}

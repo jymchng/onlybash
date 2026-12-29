@@ -15,7 +15,6 @@ package tui
 // the window's edge; output and errors wrap (reflow.go).
 
 import (
-	"fmt"
 	"strings"
 	"time"
 
@@ -138,12 +137,24 @@ func anyStrings(v any) []string {
 	return out
 }
 
+// What the daemon answers for work that goes on.
+const (
+	agentStarted = "Backgrounded agent (↓ to manage · ctrl+x a to view)"
+	shellStarted = "Running in the background (↓ to manage)"
+)
+
 // daemonSaid is a summary of the daemon's own in the language of the screen.
 // All others are what a command printed.
 func daemonSaid(summary string) string {
 	switch summary {
 	case "(No output)":
 		return i18n.T("(No output)")
+	case agentStarted:
+		return i18n.T("Backgrounded agent (↓ to manage · ctrl+x a to view)")
+	case shellStarted:
+		return i18n.T("Running in the background (↓ to manage)")
+	case workflowStarted:
+		return i18n.T("Running in the background (/workflows to watch)")
 	case runtime.StoppedSummary:
 		return i18n.T("Interrupted · What should OnlyBash do instead?")
 	case runtime.DeclinedSummary:
@@ -233,27 +244,27 @@ func (m *model) renderAgentRow(r *agentRow) string {
 	first := "  " + st.dim.Render("⎿ ") + " "
 	switch {
 	case r.Finished && (r.State == core.TaskFailed || r.Error != ""):
-		msg := firstNonEmptyStr(r.Error, "failed")
-		return head + first + st.red.Render(truncate("Error: "+msg, previewCells)) + "\n"
+		msg := firstNonEmptyStr(r.Error, i18n.T("failed"))
+		return head + first + st.red.Render(truncate(i18n.T("Error: ")+msg, previewCells)) + "\n"
 	case r.Finished && r.State == core.TaskCancelled:
-		return head + first + st.yellow.Render("Stopped") + "\n"
+		return head + first + st.yellow.Render(i18n.T("Stopped")) + "\n"
 	case r.Background:
-		return head + dimLine(first, firstNonEmptyStr(r.Summary, "Backgrounded agent (↓ to manage · ctrl+x a to view)"))
+		return head + dimLine(first, daemonSaid(firstNonEmptyStr(r.Summary, agentStarted)))
 	case r.Finished || (r.Ended && !strings.HasPrefix(r.Summary, "Error")):
 		elapsed := r.Elapsed
 		if elapsed == 0 && !r.Started.IsZero() {
 			elapsed = time.Since(r.Started)
 		}
-		stats := []string{plural(r.ToolUses, "tool use", "tool uses")}
+		stats := []string{i18n.N(r.ToolUses, "%d tool use", "%d tool uses")}
 		if r.Tokens > 0 {
-			stats = append(stats, humanTokens(r.Tokens)+" tokens")
+			stats = append(stats, i18n.F("%s tokens", humanTokens(r.Tokens)))
 		}
 		stats = append(stats, shortDuration(elapsed))
-		return head + dimLine(first, "Done ("+strings.Join(stats, " · ")+")")
+		return head + dimLine(first, i18n.F("Done (%s)", strings.Join(stats, " · ")))
 	case r.Ended:
 		return head + first + st.red.Render(truncate(r.Summary, previewCells)) + "\n"
 	case len(r.Activity) == 0:
-		return head + dimLine(first, "Initializing…")
+		return head + dimLine(first, i18n.T("Initializing…"))
 	}
 	var b textBuilder
 	b.WriteString(head)
@@ -265,7 +276,7 @@ func (m *model) renderAgentRow(r *agentRow) string {
 		b.WriteString(dimLine(prefix, a))
 	}
 	if hidden := r.ToolUses - len(r.Activity); hidden > 0 {
-		b.WriteString(dimLine("     ", fmt.Sprintf("+%d more tool %s", hidden, map[bool]string{true: "use", false: "uses"}[hidden == 1])))
+		b.WriteString(dimLine("     ", i18n.N(hidden, "+%d more tool use", "+%d more tool uses")))
 	}
 	return b.String()
 }

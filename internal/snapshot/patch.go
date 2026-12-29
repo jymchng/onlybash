@@ -6,9 +6,11 @@ package snapshot
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/gitpatch"
 )
 
 // patchLimit bounds a patch in bytes.
@@ -37,13 +39,21 @@ func CutPatch(patch string) string {
 	return ""
 }
 
+// Patch is a git patch. Cut says that files at the end are missing, because
+// it is too long; Sizes has the bytes of the binary files, by name.
+type Patch struct {
+	Text  string
+	Cut   bool
+	Sizes map[string]int64
+	Root  string // the folder that the names start from
+}
+
 // Patch is what a task's runs changed, or with task "" what all kept turns of
-// the session did, from before the first to after the last that ended. cut
-// says that files at the end are missing, because the patch is too long.
-func (m *Manager) Patch(ctx context.Context, session, task string) (patch string, cut bool, err error) {
+// the session did, from before the first to after the last that ended.
+func (m *Manager) Patch(ctx context.Context, session, task string) (*Patch, error) {
 	recs, _, err := m.Records(session)
 	if err != nil {
-		return "", false, err
+		return nil, err
 	}
 	var first, last *Record
 	for _, r := range recs {
@@ -57,27 +67,31 @@ func (m *Manager) Patch(ctx context.Context, session, task string) (patch string
 	}
 	if first == nil {
 		if task == "" {
-			return "", false, unavailable("no turn of this conversation has a snapshot yet")
+			return nil, unavailable("no turn of this conversation has a snapshot yet")
 		}
-		return "", false, noRecord(len(recs) >= m.limits.Turns, len(recs))
+		return nil, noRecord(len(recs) >= m.limits.Turns, len(recs))
 	}
 	if first.Before == last.After {
-		return "", false, nil
+		return &Patch{}, nil
 	}
 	p, err := m.resolve(ctx, first.Project)
 	if err != nil {
-		return "", false, err
+		return nil, err
 	}
 	s := m.store(first.Store)
 	if p.Key != first.Store || !s.exists() {
-		return "", false, unavailable("the snapshots of this project were removed")
+		return nil, unavailable("the snapshots of this project were removed")
 	}
-	return s.patch(ctx, "-M", first.Before, last.After, p.Prefix)
+	text, cut, err := s.patch(ctx, "-M", first.Before, last.After, p.Prefix)
+	if err != nil {
+		return nil, err
+	}
+	return &Patch{Text: text, Cut: cut, Sizes: s.binarySizes(ctx, text, last.After), Root: p.Root}, nil
 }
 
 // patch is the git patch between two trees, of path alone unless it is "".
 func (s *store) patch(ctx context.Context, renames, a, b, path string) (patch string, cut bool, err error) {
-	args := []string{"--git-dir=" + s.path, "-c", "core.quotePath=false", "diff-tree", "-r", "-p", renames, "--no-color", "--no-ext-diff", "--no-textconv",
+	args := []string{"--git-dir=" + s.path, "-c", "core.quotePath=false", "diff-tree", "-r", "-p", renames, "--no-color", "--no-ext-diff", "--no-textconv", "--full-index",
 		"--src-prefix=a/", "--dst-prefix=b/", a, b}
 	if path != "" {
 		args = append(args, "--", path)
@@ -100,4 +114,32 @@ func (s *store) patch(ctx context.Context, renames, a, b, path string) (patch st
 		return "", false, &gitError{args: args, stderr: stderr.String(), err: err}
 	}
 	return out.b.String(), false, nil
+}
+
+// binarySizes are the sizes in tree of the binary files of a patch, which says
+// nothing about them itself. Without them the files are only named.
+func (s *store) binarySizes(ctx context.Context, patch, tree string) map[string]int64 {
+	var args []string
+	for _, f := range gitpatch.Parse(patch) {
+		if f.Binary && !strings.Contains(f.State, "deleted") && len(args) < 500 {
+			args = append(args, f.Path)
+		}
+	}
+	if len(args) == 0 {
+		return nil
+	}
+	out, _, err := s.call(ctx, "", true, nil, nil, append([]string{"ls-tree", "-r", "-l", "-z", "--full-tree", tree, "--"}, args...)...)
+	if err != nil {
+		return nil
+	}
+	sizes := map[string]int64{}
+	for _, l := range splitZ(out) {
+		about, name, _ := strings.Cut(l, "\t")
+		if f := strings.Fields(about); len(f) == 4 {
+			if n, err := strconv.ParseInt(f[3], 10, 64); err == nil {
+				sizes[name] = n
+			}
+		}
+	}
+	return sizes
 }

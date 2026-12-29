@@ -6,9 +6,12 @@ package server
 // OnlyBash folder: what is behind one is named and stays.
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -78,12 +81,20 @@ type purge struct {
 	home string            // the OnlyBash folder, absolute
 	data string            // DataDir, which is most often the same
 	own  []string          // both, links resolved: they are no project
+	all  bool              // every project: root is ""
 	only bool              // root is the home folder: those below it are projects of their own
 	dirs map[string]string // each folder seen: itself resolved, "" for one that is not the project's
+	gone []string          // the conversations deleted, with their subagents'
 }
 
 // in reports whether dir is the project's folder or below it.
 func (p *purge) in(dir string) bool {
+	if p.all {
+		if _, seen := p.dirs[dir]; !seen && filepath.IsAbs(dir) {
+			p.dirs[dir] = realPath(dir)
+		}
+		return true
+	}
 	if !filepath.IsAbs(dir) {
 		return false
 	}
@@ -133,9 +144,13 @@ func (s *Server) Purge(ctx context.Context, path string, items []string) (*core.
 	if err != nil {
 		return nil, err
 	}
-	p := &purge{s: s, root: realPath(path), home: home, data: data, own: []string{realPath(home), realPath(data)}, dirs: map[string]string{}}
-	p.only = isHome(p.root, false)
+	p := &purge{s: s, home: home, data: data, own: []string{realPath(home), realPath(data)}, dirs: map[string]string{}}
+	if p.all = path == core.EveryProject; !p.all {
+		p.root = realPath(path)
+		p.only = isHome(p.root, false)
+	}
 	switch {
+	case p.all:
 	case p.root == filepath.Dir(p.root) || !p.only && isHome(p.root, true):
 		return nil, api.PurgeRefused(p.root + " holds more than one project; name one")
 	case p.ours(p.root):
@@ -162,6 +177,9 @@ func (s *Server) Purge(ctx context.Context, path string, items []string) (*core.
 			}
 		}
 	}
+	if err := p.debugLogs(); err != nil {
+		plan.Items = append(plan.Items, core.PurgeItem{ID: "debug", Kind: "logs", What: "debug logs of its conversations", Problem: err.Error()})
+	}
 	if st, ok := s.Store.(interface{ Save() error }); ok {
 		if err := st.Save(); err != nil {
 			return nil, errs.Errorf("save what is left: %w", err)
@@ -179,8 +197,14 @@ func (s *Server) Purge(ctx context.Context, path string, items []string) (*core.
 
 // plan finds everything. It changes nothing.
 func (p *purge) plan(ctx context.Context) (*core.PurgePlan, error) {
-	out := &core.PurgePlan{Path: p.root, Running: []core.PurgeItem{}, Items: []core.PurgeItem{}, Stays: []string{}}
-	p.in(p.root)
+	path, where := p.root, " in this project"
+	if p.all {
+		path, where = core.EveryProject, ""
+	}
+	out := &core.PurgePlan{Path: path, Running: []core.PurgeItem{}, Items: []core.PurgeItem{}, Stays: []string{}}
+	if !p.all {
+		p.in(p.root)
+	}
 	worktrees, err := p.conversations(ctx, out)
 	if err != nil {
 		return nil, err
@@ -199,7 +223,7 @@ func (p *purge) plan(ctx context.Context) (*core.PurgePlan, error) {
 		}
 	}
 	n, err := config.ProjectPrompts(p.in, false)
-	file("prompts", filepath.Base(config.HistoryPath()), "prompt typed in this project", "prompts typed in this project", n, err)
+	file("prompts", filepath.Base(config.HistoryPath()), "prompt typed"+where, "prompts typed"+where, n, err)
 	n, sandboxes, err := config.ProjectTrust(p.in, false)
 	file("trust", config.FolderTrustFile, "answer about trust in a folder", "answers about trust in a folder", n, err)
 	n, err = hooks.ProjectDecisions(p.in, false)
@@ -229,10 +253,13 @@ func (p *purge) plan(ctx context.Context) (*core.PurgePlan, error) {
 		}
 	}
 	stays(n, "Schedules: %d go on. See onlybash schedule list and rm.")
-	stays(sandboxes, "The choice of a sandbox for %d of its folders: without it, commands could do more than you allowed.")
-	stays(servers, "What %d approved MCP servers of the project were, so that a changed one asks again.")
+	stays(sandboxes, "The choice of a sandbox for %d folders: without it, commands could do more than you allowed.")
+	stays(servers, "What %d approved MCP servers were, so that a changed one asks again.")
 	stays(plugins, "Where %d plugins may run: onlybash plugin uninstall.")
-	out.Stays = append(out.Stays, "What was spent (onlybash usage).", "OnlyBash's logs and pasted images, which are not kept by project.")
+	if exists(filepath.Join(config.ReportsDir(), "report.html")) {
+		out.Stays = append(out.Stays, "The reports of /insights, which are about all projects: "+config.ReportsDir())
+	}
+	out.Stays = append(out.Stays, "What was spent (onlybash usage).", "The daemon's log and pasted images, which are not kept by project.")
 	return out, nil
 }
 
@@ -261,7 +288,7 @@ func (p *purge) conversations(ctx context.Context, out *core.PurgePlan) (worktre
 				return nil, err
 			}
 		}
-		if x.Remote != nil || dir == "" || s.sessionFolder(x.ID) == "" ||
+		if x.Remote != nil || dir == "" && !p.all || s.sessionFolder(x.ID) == "" ||
 			!own && (x.MachineID != s.Config.MachineID || !exists(s.sessionFolder(x.ID))) {
 			continue
 		}
@@ -336,6 +363,10 @@ func (p *purge) links(ids []string) string {
 // memories lists the auto memory of the project's folder and of those below it
 // that OnlyBash saw.
 func (p *purge) memories(out *core.PurgePlan) {
+	if p.all {
+		p.allMemories(out)
+		return
+	}
 	var keys []string
 	for _, dir := range p.dirs {
 		for dir != "" {
@@ -371,6 +402,31 @@ func (p *purge) memories(out *core.PurgePlan) {
 			}
 			out.Items = append(out.Items, core.PurgeItem{ID: dir, Kind: "memory", What: dir,
 				Problem: linkProblem(linked(p.home, strings.Split(rel, string(filepath.Separator))...))})
+		}
+	}
+}
+
+// allMemories lists the auto memory of every project, known or not.
+func (p *purge) allMemories(out *core.PurgePlan) {
+	for _, base := range config.MemoryBases() {
+		rel, err := filepath.Rel(p.home, base)
+		if err != nil || !below(p.home, base) {
+			if exists(base) {
+				out.Stays = append(out.Stays, "Auto memory in "+base+", which autoMemoryDirectory put outside OnlyBash's folder. Delete it by hand.")
+			}
+			continue
+		}
+		way := strings.Split(rel, string(filepath.Separator))
+		if link := linked(p.home, way...); link != "" {
+			out.Items = append(out.Items, core.PurgeItem{ID: base, Kind: "memory", What: base, Problem: linkProblem(link)})
+			continue
+		}
+		dirs, _ := os.ReadDir(base)
+		for _, d := range dirs {
+			dir := filepath.Join(base, d.Name())
+			if link := linked(base, d.Name()); link != "" || d.IsDir() {
+				out.Items = append(out.Items, core.PurgeItem{ID: dir, Kind: "memory", What: dir, Problem: linkProblem(link)})
+			}
 		}
 	}
 }
@@ -417,10 +473,61 @@ func (p *purge) conversation(ctx context.Context, id string) error {
 	if err := s.API.PurgeSession(ctx, id); err != nil {
 		return err
 	}
+	p.gone = append(p.gone, ids...)
 	for _, i := range ids { // the task list it shared with its agents
 		if err := os.RemoveAll(filepath.Join(p.home, "tasks", i)); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// debugLogs deletes the logs of --debug that tell of a deleted conversation:
+// they hold what was said in it.
+func (p *purge) debugLogs() (err error) {
+	dir := filepath.Join(p.home, "debug")
+	if len(p.gone) == 0 || linked(p.home, "debug") != "" {
+		return nil
+	}
+	logs, _ := filepath.Glob(filepath.Join(dir, "*.log"))
+	for _, log := range logs {
+		if fi, serr := os.Lstat(log); serr != nil || !fi.Mode().IsRegular() {
+			continue
+		}
+		names, rerr := namesSession(log, p.gone)
+		if names {
+			rerr = os.Remove(log)
+		}
+		err = errors.Join(err, rerr)
+	}
+	return err
+}
+
+// namesSession reports whether one of ids is in the file at path.
+func namesSession(path string, ids []string) (bool, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = f.Close() }()
+	want := map[string]bool{}
+	for _, id := range ids {
+		want[id] = true
+	}
+	r := bufio.NewReaderSize(f, 64<<10)
+	for {
+		// An id stands between other signs than its own.
+		word, err := r.ReadSlice('"')
+		for _, w := range bytes.FieldsFunc(word, func(c rune) bool { return c != '_' && (c < '0' || c > '9') && (c < 'a' || c > 'z') }) {
+			if want[string(w)] {
+				return true, nil
+			}
+		}
+		switch {
+		case errors.Is(err, io.EOF):
+			return false, nil
+		case err != nil && !errors.Is(err, bufio.ErrBufferFull):
+			return false, err
+		}
+	}
 }

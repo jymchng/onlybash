@@ -58,11 +58,11 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 	command := strings.TrimSpace("/resume " + args)
 	c := m.opts.Client
 	if c == nil {
-		m.sessionReply(command, "No server to resume from.", true)
+		m.sessionReply(command, i18n.T("No server to resume from."), true)
 		return nil
 	}
 	if m.running {
-		m.sessionReply(command, "Wait for the turn to finish before switching conversations.", true)
+		m.sessionReply(command, i18n.T("Wait for the turn to finish before switching conversations."), true)
 		return nil
 	}
 	sel, current, remote := strings.TrimSpace(args), m.sessionID, m.opts.RemoteServer
@@ -186,7 +186,7 @@ func (m *model) openResumePicker(msg resumeListMsg) tea.Cmd {
 	case msg.err != nil:
 		m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
 	case m.running:
-		m.sessionReply(msg.command, "Wait for the turn to finish before switching conversations.", true)
+		m.sessionReply(msg.command, i18n.T("Wait for the turn to finish before switching conversations."), true)
 	case msg.there != nil:
 		return m.moveTo(msg.command, msg.there.dir, msg.there.id)
 	default:

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"golang.org/x/text/unicode/norm"
+
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
@@ -21,10 +23,16 @@ const (
 	maxCommandDepth = 8
 )
 
-var commandNameRE = lazyregexp.New(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+// Letters and digits of every alphabet, with the marks that belong to them.
+var commandNameRE = lazyregexp.New(`^[\p{L}\p{Nd}][\p{L}\p{M}\p{Nd}._-]{0,63}$`)
+
+// NormalName is name with each letter as one character where there is one for it:
+// some systems store "ü" in a file's name as "u" and two dots, and the person
+// types the one.
+func NormalName(name string) string { return norm.NFC.String(name) }
 
 // ValidCommandName reports whether each part of name, "name" or
-// "folder:name", can stand in a command, a settings key and a tool name.
+// "folder:name", can stand in a command and a settings key.
 func ValidCommandName(name string) bool {
 	for _, s := range strings.Split(name, ":") {
 		if !commandNameRE.MatchString(s) || strings.Contains(s, "..") || strings.Contains(s, "__") || strings.HasSuffix(s, ".") {
@@ -80,7 +88,7 @@ func (r Root) commands() (found []Skill, problems []error) {
 				}
 				return
 			}
-			if !ValidCommandName(name) {
+			if name = NormalName(name); !ValidCommandName(name) {
 				problems = append(problems, errs.Errorf("%s: invalid command name %q (letters, digits, . _ and -)", file, name))
 				continue
 			}

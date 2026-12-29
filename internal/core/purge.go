@@ -2,11 +2,14 @@ package core
 
 import "time"
 
+// EveryProject stands for a path: all that is kept about any project.
+const EveryProject = "*"
+
 // PurgePlan is what OnlyBash keeps about one project on this computer
 // (`onlybash purge`).
 type PurgePlan struct {
 	// Path is the project's folder, links resolved. The folders below it
-	// count too.
+	// count too. EveryProject for all of them.
 	Path string `json:"path"`
 	// Running are the sessions of the project in which something runs or that
 	// are open in a terminal. While there is one, nothing is deleted.
@@ -26,7 +29,8 @@ type PurgeItem struct {
 	Kind string `json:"kind"`
 	// What says what it is: how a conversation begins, or what is in a file.
 	What string `json:"what,omitempty"`
-	// Dir is the folder a conversation is about, when it is below the project's.
+	// Dir is the folder a conversation is about, when it is not the project's
+	// itself.
 	Dir      string    `json:"dir,omitempty"`
 	LastUsed time.Time `json:"last_used,omitzero"`
 	// Problem says why it cannot be deleted, or is not deleted; in Running,

@@ -109,8 +109,12 @@ func TestPackagesOfACall(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 	facts := judgeFacts(cfg, "bash", "npx tsc --noEmit", "")
-	if !strings.Contains(facts, `"packages_that_the_call_runs":[{"run_by":"npx tsc --noEmit","from":"installed"`) {
+	if !strings.Contains(facts, `"packages_that_the_call_runs":{"note":"Worked out by`) || !strings.Contains(facts, `"runs":[{"run_by":"npx tsc --noEmit","from":"installed"`) {
 		t.Error(facts)
+	}
+	// Other calls are judged by the same text as before there were packages.
+	if other := judgeSystem(cfg.Judge.Rules) + judgeFacts(cfg, "bash", "git commit -am Update", ""); strings.Contains(other, "npx") || strings.Contains(other, "packages_that") {
+		t.Error("the judge reads about packages for a call without one")
 	}
 }
 

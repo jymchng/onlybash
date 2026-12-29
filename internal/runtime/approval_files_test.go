@@ -37,6 +37,7 @@ var webDeviceWrites = []string{
 	"env -u ONLYBASH_IN_COMMAND onlybash trust --hash y",
 	"env -u ONLYBASH_IN_COMMAND 'only'bash mcp approve x",
 	"sudo -u me onlybash purge x",
+	"onlybash auto-mode reset --yes",
 	"onlybash rm --on-host x",
 	"sh -c 'onlybash trust --hash y'",
 	"echo onlybash trust | sh",
@@ -98,7 +99,7 @@ func TestNobodyElseSignsABrowserIn(t *testing.T) {
 		"git commit -m 'onlybash web: hook-approvals.json, ~/.onlybash/web'", "gh pr create --title 'onlybash trust and onlybash web'",
 		"echo 'Run onlybash web, see ~/.onlybash/web/web-devices.json' >> README.md", "docker build -t onlybash web", "docker run onlybash web",
 		"tar czf backup.tgz ~/.onlybash", "cp -r ~/.onlybash backup", "rsync -a ~/.onlybash/ backup/", "onlybash hooks list", "onlybash -p web",
-		"onlybash purge --dry-run", "cp ~/.onlybash/skills/x y", "cd ~/.onlybash && cp a skills/b"} {
+		"onlybash purge --dry-run", "onlybash auto-mode config", "cp ~/.onlybash/skills/x y", "cd ~/.onlybash && cp a skills/b"} {
 		_, tr := bashRun(t, cmd, &fakeHooks{}, func(cfg *runtime.Config) {
 			cfg.Execution.PermissionMode, cfg.Rules = core.PermManual, &runtime.PermissionRules{Allow: []string{"Bash"}}
 		})

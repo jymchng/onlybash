@@ -1,0 +1,40 @@
+  1. Yes, and auto-accept edits
+  Leave plan mode; file edits run without asking
+  2. Yes, and manually approve edits
+  Leave plan mode; each edit asks first
+  3. No, keep planning
+  Stay in plan mode
+  4. Type something else
+enter to submit · → to comment · ctrl+g to edit the plan · esc to cancel
+↑/↓ choose a line, type a comment, tab to answer, ctrl+g to edit
+selected: 1 # Mend the parser
+2
+3 1. Read `parse.go` and list where it stops at an empty line
+4 2. Change `next()` so that it goes on
+5 3. Add a test for a file with two empty lines in a row, one at the start and one at the end
+6 4. Run the tests
+selected: 2
+selected: 3 1. Read `parse.go` and list where it stops at an empty line
+selected: 4 2. Change `next()` so that it goes on
+enter to keep the comment, esc to drop it
+Plan, 1 comment
+↑/↓ choose a line, type a comment, tab to answer, ctrl+g to edit
+Comment: keep the old name
+Plan
+Here is OnlyBash's plan:
+# Mend the parser
+1. Read `parse.go` and list where it stops at an empty line
+2. Change `next()` so that it goes on
+3. Add a test for a file with two empty lines in a row, one at the start and one at the end
+4. Run the tests
+1 comment on the plan goes with your answer.
+Would you like to proceed?
+  1. Yes, and auto-accept edits
+  Leave plan mode; file edits run without asking
+  2. Yes, and manually approve edits
+  Leave plan mode; each edit asks first
+  3. No, keep planning
+  Stay in plan mode
+  4. Type something else
+enter to submit · → to comment · ctrl+g to edit the plan · esc to cancel
+Select with numbers 1 to 4, or y or n, then Enter, or Escape to cancel:

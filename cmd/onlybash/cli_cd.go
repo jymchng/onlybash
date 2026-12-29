@@ -79,7 +79,7 @@ func withMoves(command string, args []string, stdout, stderr io.Writer) int {
 		if from.Restart && newProgram() {
 			finish() // the next program asks again
 			config.LeaveFolder()
-			code, err := becomeProgram(startedProgram().path, next)
+			code, err := becomeProgram(startedProgram().now(), next)
 			if err == nil {
 				return code
 			}

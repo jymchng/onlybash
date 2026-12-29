@@ -1,0 +1,30 @@
+$ onlybash
+API key for anthropic:
+✓ Stored key (hidden) for anthropic in /home/ann/.onlybash/auth.json
+onlybash: anthropic refused the API key (HTTP 401). Store the right one:
+onlybash auth login anthropic · anthropic says: invalid x-api-key
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

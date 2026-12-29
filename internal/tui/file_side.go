@@ -48,6 +48,9 @@ func (m *model) openFile(file, name string, line int) tea.Cmd {
 	s := m.side
 	v := &fileView{name: name, line: line, loading: true, focus: true}
 	s.file = v
+	if s.plan != nil {
+		s.plan.open, s.plan.focus = false, false
+	}
 	m.panelFocus, m.bgFocus = false, false
 	return tea.Batch(m.fitWindow(s.window, m.height), func() tea.Msg {
 		msg := fileReadMsg{view: v}
@@ -158,9 +161,9 @@ func (m *model) fileKey(key string) (tea.Cmd, bool) {
 func (m *model) fileMouse(msg tea.MouseMsg) tea.Cmd {
 	switch msg.Button {
 	case tea.MouseButtonWheelUp:
-		m.scrollFile(-scrollLines)
+		m.scrollFile(-m.wheelLines())
 	case tea.MouseButtonWheelDown:
-		m.scrollFile(scrollLines)
+		m.scrollFile(m.wheelLines())
 	case tea.MouseButtonLeft:
 		if msg.Y == 0 && m.side.window-msg.X <= 3 {
 			return m.closeFile()

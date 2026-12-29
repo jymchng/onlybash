@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/importing"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/pin"
@@ -338,6 +339,10 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	if outputFormat == "stream-json" && !verbose {
 		return fail(stderr, errs.Errorf("when using --print, --output-format=stream-json requires --verbose"))
 	}
+	fail := fail
+	if printResult && outputFormat != "text" { // the flags are right: from here on a program reads why
+		fail = func(stderr io.Writer, err error) int { return failJSON(stdout, stderr, err) }
+	}
 	if fs.Lookup("max-budget-usd") != nil {
 		provided := false
 		fs.Visit(func(f *flag.Flag) {
@@ -528,9 +533,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				}
 				return exitError
 			}
-			if f, ok := termtext.File(stdout); !cfg.NoSignIn() || printResult || cf.json || !ok || !onTerminal(stdout) || !terminalFile(os.Stdin) || !canAskOnScreen(f) {
+			if f, ok := termtext.File(stdout); printResult || cf.json || !ok || !onTerminal(stdout) || !terminalFile(os.Stdin) || !canAskOnScreen(f) {
 				return fail(stderr, errors.New(problem))
-			} else if code, done := firstSignIn(os.Stdin, f, stdout, stderr); code < 0 {
+			} else if code, done := firstSignIn(cfg, os.Stdin, f, stdout, stderr); code < 0 {
 				return fail(stderr, errors.New(problem))
 			} else if !done {
 				return code
@@ -1018,6 +1023,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		}
 		sessionID, activeTask = created.ID, ""
 	}
+	saidUnconfined := false
 	if command != "agents" {
 		from := tui.RuleSources{Dir: ws, Setting: settingSources, Bare: bare, Remote: elsewhere(cf, c), Deny: disallowedTools}
 		lines := tui.DeadRuleLines(tui.DeadRules(from))
@@ -1027,7 +1033,8 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			} else if err != nil && !errors.Is(err, sandbox.ErrMissing) {
 				lines = append(lines, "Commands are refused until the sandbox starts. "+err.Error())
 			} else if err != nil {
-				lines = append(lines, "Commands run without the sandbox: "+sandbox.Reason(err)+". To stop the start instead: sandbox.failIfUnavailable")
+				lines = append(lines, sandbox.Unconfined+sandbox.Reason(err)+". To stop the start instead: sandbox.failIfUnavailable")
+				saidUnconfined = true
 			}
 		}
 		for _, l := range lines {
@@ -1214,6 +1221,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		SkipCriticalRm:       envvar.Truthy(envvar.SkipCriticalRm),
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
 		Announcements:        announcements,
+		FromClaudeCode:       importing.Newcomer(),
 		MentionIgnored:       ignoredFiles,
 		FileSuggestion:       suggestFiles.Run(),
 		StatusLine:           statusLine,
@@ -1232,6 +1240,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		StrictMCPConfig:      strictMCP,
 		NoPersistence:        noPersistence && printResult,
 		PartialMessages:      partialMessages,
+		SaidUnconfined:       saidUnconfined,
 		ReplayUserMessages:   replayUser,
 		NewSession:           newSessionID != "",
 		JSONSchema:           jsonSchema,
@@ -1322,6 +1331,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			}
 			md = startedFrom(md, startSource)
 			md["goal_flow_headless"] = "true" // nobody to ask (PRD-026)
+			delete(md, core.MetaEndUnread)    // the run is followed, not its turns
 			return runGoalFlowPrint(ctx, c, sid, newSessionID == "", startRequest(goalStart, md), outputFormat, verbose, stdout, stderr)
 		}
 		opts.GoalFlow = goalStart

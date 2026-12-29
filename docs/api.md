@@ -248,12 +248,12 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
 | `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&named=&archived=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases; `named=true` keeps sessions that have a title; `archived=true` those that are archived. |
-| `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (set with `PATCH`, by a turn that names one, or by an approval; stored, so a restart keeps it; absent when nothing named one) and `permission_mode_at`, when it was stored (absent for a session an older version ran last). `skill_hooks` are the skills in use whose hooks run, and their `once` hooks that ran. `skill_folders` are the folders below the start folder whose skills it has. `pull_requests` are the addresses of the last 20 pull requests its commands opened or worked on, the latest last. `copy_of` is the session that `/fork` copied it from. |
+| `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (set with `PATCH`, by a turn that names one, or by an approval; stored, so a restart keeps it; absent when nothing named one) and `permission_mode_at`, when it was stored (absent for a session an older version ran last). `effective_mode` is the mode its turns have with the settings counted. `skill_hooks` are the skills in use whose hooks run, and their `once` hooks that ran. `skill_folders` are the folders below the start folder whose skills it has. `pull_requests` are the addresses of the last 20 pull requests its commands opened or worked on, the latest last. `copy_of` is the session that `/fork` copied it from. |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; `model` names the model that wrote it; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). `images_from` names the session the entries were copied from: the images they show are copied too, and the hooks of the skills in use there go on in the copy. |
 | `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. With `"part": "from"` or `"up_to"` and `"prompt": n`, `"task_id"` (both as [`GET …/rewind`](#rewind) gives them) only the messages from that prompt on, or those before it; the others stay, and a rewind with `undo` and scope `summary` brings the summarised ones back. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. |
 | `POST` | `/v1/sessions/{session_id}/subtasks` | Start a subagent with a copy of the conversation: body `{"task": "…", "description": "…"}`, the description being its name on screen. Works while a turn runs. `202` with `task_id`, `parent_task_id` and `agent_id`; the answer reaches the session as a task notification. In a copy without a prompt of its own (`copy_of`) it has what the last prompt of the original was sent with. `409` when there is no conversation. |
-| `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`, `elicitation_dialog`, `elicitation_url_dialog`, `quota_auto_resume_fired`, `quota_auto_resume_stale`, `quota_auto_resume_disabled`) or `{"event":"DirectoryAdded","kind":"slash_command","message":"/full/path"}`. The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones and `terminal_sequence` of `Notification` hooks, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
+| `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`, `auth_success`, `auth_storage_failure`, `elicitation_dialog`, `elicitation_url_dialog`, `quota_auto_resume_fired`, `quota_auto_resume_stale`, `quota_auto_resume_disabled`) or `{"event":"DirectoryAdded","kind":"slash_command","message":"/full/path"}`. The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones and `terminal_sequence` of `Notification` hooks, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
 | `GET` | `/v1/sessions/{session_id}/diff` | What the session, or one turn, changed, as a git patch. See [Rewind](#rewind) |
 | `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
@@ -261,7 +261,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `POST` | `/v1/sessions/{session_id}/pause` | Pause between turns. |
 | `POST` | `/v1/sessions/{session_id}/close` | Terminate and unregister. |
 | `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, waits for them to stop (at most 10 seconds), then removes the session, its file snapshots, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals, workflow runs and its folder (transcript, workspace, memory), and stops its background shells. Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. `422` for a command, hook or MCP server that the daemon started (seen on Linux), unless the session has no task and no name, or only tasks with `no_session_persistence` or `no_spending`. |
-| `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints. |
+| `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints, newest first. Without PostgreSQL the newest 20 of each task are kept. |
 | `POST` | `/v1/sessions/details` | What a list of conversations shows beside the titles: body `{"session_ids": ["…"]}`, answer `{"sessions": [{"session_id","title","title_auto","branch","background","bytes"}]}`; `bytes` is the size of the transcript, sessions that are not here are left out |
 | `POST` | `/v1/sessions/search` | Find what was said: body `{"query": "…", "session_ids": ["…"]}`. Reads the named sessions' transcripts in that order and streams one JSON object per line (`application/x-ndjson`): `{"session_id","role","text"}` for the first `user` or `assistant` line that has the phrase (case ignored, at most 240 characters around it), or the query itself when it is the address of a pull request in the session's `pull_requests`, `{"session_id","problem"}` (`unreadable`: damaged; `missing`: no transcript on this server), `{"searched":N}` as progress, and at the end `{"done":true,"searched":N,"bytes":B}`. An answer without `done` was cut off. Close the request to stop the reading (PRD-077). |
 | `DELETE` | `/v1/sessions/{session_id}/messages` | Take back messages that a person posted and the turn has not read: `?id=` for each. `200 {"withdrawn":[…]}` names those that the turn will not read any more; one that is missing there was read, or its turn is over. `400` without an `id`. |
@@ -330,9 +330,16 @@ GET /v1/tasks/tsk_parent/subagents
 → 200 {"subagents":[{"task_id":"tsk_child","parent_task_id":"tsk_parent","agent_id":"agt_child","state":"RUNNING","input":"research X"}]}
 ```
 
-The event stream closing does not itself mean a task completed. Clients must observe a terminal event or check the task state; a disconnected task can still be running. Provider failure diagnostics appear in `task.failed` and the task's `error` field.
+A task's event stream that closes without a terminal event was cut off: the task can still be running, and the client opens the stream again. Provider failure diagnostics appear in `task.failed` and the task's `error` field.
 
-Submission accepts `Idempotency-Key`; replaying it returns the original task.
+Submission accepts `Idempotency-Key` (any text that is new for each turn). A
+request with one can be sent again after a lost connection, a timeout or a 5xx:
+the turn starts once, and the answer names it. Without a key it is not known
+whether a request whose answer was lost was carried out. When the store does not
+answer within 20 s, the reply to a request with a key is 503 `overloaded` with
+`retry_after_ms`; one without a key waits longer. The terminal,
+`onlybash -p`, `run` and `msg` send a key of their own and repeat a request whose
+connection broke for up to 15 s.
 
 `metadata.project_dir` (an absolute directory) names the project the task works
 on: on the per-user daemon the run gets that project's skills, MCP servers,
@@ -370,7 +377,9 @@ after it (settings `fileSnapshots`, PRD-059).
 
 `GET /v1/sessions/{session_id}/diff` is what the kept turns changed together, and with
 `?task_id=tsk_…` what one did: `{"patch": "diff --git …"}`, at most 2 MiB (`"cut": true` when its
-last files are missing), or a `reason` why there is none.
+last files are missing), or a `reason` why there is none. `sizes` has the bytes of the binary
+files by name, and `withheld` the names in the patch that a `Read` rule under `deny` or `ask` is
+about, all of them when the rules cannot be read (`rules_asked: true` says that they were asked for); the patch itself has their lines.
 
 `summaries`: a part can be summarised (`POST …/compact`). `undo_summary`: the last
 thing to undo is such a summary, not a restore of files.
@@ -481,7 +490,8 @@ whether the condition is met: `200 {"met":false,"reason":"No test run is
 shown.","tokens":812,"cost_usd":0.0031}` (`cost_usd` is absent when the
 model has no known price). The transcript is only read. The TUI calls it after
 each turn while a `/goal` is set and starts the next turn with the reason
-until it is met.
+until it is met. `502 provider_away` says that the model's provider failed in a way
+that ends by itself: the check is worth sending again later.
 
 The goal itself is stored on the session, so every terminal showing the
 session (`onlybash attach`, the agents hub, `--resume`) sees it and can clear
@@ -607,12 +617,13 @@ the number of typed prompts that leave the input history.
 ## Purge
 
 Only the per-user daemon has these. `GET /v1/purge?path=/abs/folder` lists what is
-kept about a project and deletes nothing: `path` (links resolved), `items` (`id`,
+kept about a project and deletes nothing (`?all=1` instead of `path`: about every
+project; its `path` is `*`): `path` (links resolved), `items` (`id`,
 `kind`: `conversation`, `memory`, `prompts`, `trust` or `hooks`, `what`, `dir`,
 `last_used`, and `problem` for one that cannot be deleted), `running` (the sessions
 that work or are open; `problem` says how) and `stays` (sentences about what is not
-deleted). `POST /v1/purge` with `{"path":…,"items":["ses_…",…]}` deletes the items
-named, as far as they are still in the list, and answers with these; `problem` is
+deleted). `POST /v1/purge` with `{"path":…,"items":["ses_…",…]}` (or
+`{"all":true,"items":…}`) deletes the items named, as far as they are still in the list, and answers with these; `problem` is
 why one stays. While something is `running` it deletes nothing and answers 409; so do both for `/`, a
 folder above the home folder and OnlyBash's own. A `POST` from a command, hook or MCP
 server that the daemon started gets 422 (seen on Linux). See
@@ -731,8 +742,12 @@ approvals, marked by the question's `kind`: `"permission"` (options `Yes`,
 The answer to a `"plan"` question may have `plan`, the plan as the person changed it,
 which is then the one approved or commented on, and, with the first option, `clear_context`:
 `{"answers":{…},"plan":"1. …","clear_context":true}`. `clear_context` ends the turn: the client
-starts a new session with the plan as its prompt. Both are `400` with other questions.
-`question.answered` has them as `answers[" plan"]` and `answers[" clear"]`.
+starts a new session with the plan as its prompt. `plan_comments` are the person's comments on
+lines of that plan, each with the line's number from 1 and its text:
+`{"answers":{…},"plan_comments":[{"line":2,"quote":"2. test it","text":"with the race detector"}]}`.
+They reach the model with any answer; with `No, keep planning` it revises the plan at once instead of
+waiting. All three are `400` with other questions. `question.answered` has them as
+`answers[" plan"]`, `answers[" clear"]` and `answers[" comments"]`, the last as the text the model reads.
 
 An option has `"scope"` when the runtime knows how far it goes: `"once"` allows this one
 action, `"no"` refuses it. Without it the choice lasts longer ("don't ask again", another
@@ -753,6 +768,8 @@ A question of an MCP server (`"kind":"mcp_server"`, its name in `from`) may have
 what the server wants the person to open. Show all of it, and open it only when the
 answer is `Open the link`; the daemon opens nothing. An option with `"selected":true` of a
 `multiSelect` question is marked from the start.
+
+The first question of a tool call has its `tool_call_id` as `tool_use_id`.
 
 A question may have a `timeout_seconds`: the one auto mode asks after three
 blocks in a row (`action: "auto_mode_block"`) has 120. When it runs out the
@@ -905,9 +922,11 @@ outside.
 
 `model.delta` (`{"text","turn"}`) is emitted as the provider generates the
 text (Anthropic, OpenAI-compatible chat completions with `stream: true`,
-ChatGPT/Codex), batched to at most one event per 96 bytes or 30 ms; a
+ChatGPT/Codex), batched to at most one event per 96 bytes or 30 ms (the first words of an answer at once, the batch after them after 60 ms); a
 provider that does not stream gets its text in 96-byte events after the
 call. Concatenated, a turn's deltas equal the assistant text.
+With a `MessageDisplay` hook an event can also have `display`: show it in place
+of `text` (`""` shows nothing). `text` stays what the model wrote.
 `model.restart` (`{"turn"}`) says a broken stream is being sent again (or
 the turn retried or fell back to another model) after some of its text was
 streamed: clients drop that call's streamed text, and the retry streams it
@@ -1320,7 +1339,9 @@ the session's mode was changed during the active run).
 A workflow run record (`core.WorkflowRun`, PRD-022) has `workflow_run_id`,
 `workflow`, `session_id`, `state` (`running`, `paused`, `completed`,
 `failed`, `cancelled`), `pause_reason` (`person`, `cancelled`, `gave_up`,
-`rate_limited`, `settings_unreadable`, `error`, `daemon_stopped`), `intent`, `phase`,
+`rate_limited`, `provider_away`, `provider_refused`, `settings_unreadable`, `error`, `daemon_stopped`),
+`pause_detail` (what the provider said), `resume_at` (when a run that waits for the
+provider goes on by itself) and `waits` (how often it did so in a row), `intent`, `phase`,
 `phase_iteration`, `attempt`, `phase_task_id`, `phase_task_iteration`,
 `phase_task_ids`, `context` (the workflow's own state; for goal_flow, its
 phase, goal list and attempt counts), `owner`, `lease_expiry`, `version`,
@@ -1345,6 +1366,8 @@ waits before a retry; a request that got no reply is not in it) and `deferred_to
 one). `task.failed` has `reason`, one of Claude Code's `terminal_reason` words:
 `max_turns`, `budget_exhausted`, `structured_output_retry_exhausted`, `prompt_too_long`, `hook_stopped`,
 `api_error`, `turn_setup_failed`; it is absent when the run could not begin.
+When the provider gave no answer, `failure` says why: `server_error`, `rate_limit`,
+`connection_failed`, `authentication_failed`, `billing_error`, `model_not_found` or `invalid_request`.
 When a rate limit stopped the turn and the provider said when that ends, `retry_at`
 is the time (RFC 3339, UTC). When the last answer broke off and no retry brought it
 whole, or the output limit or a content filter cut it short, `partial_output` is
@@ -1466,7 +1489,11 @@ data: {"task_id":"tsk_...","seq":500,"type":"events.gap","data":{"requested_afte
 ```
 
 The stream closes after a terminal event (`task.completed`, `task.failed`,
-`task.cancelled`) or when the client disconnects. Events are pushed as they
+`task.cancelled`) or when the client disconnects. When a task is over and its log
+has no such event, because the server was killed in between, the stream says it
+from the task's state, with `"from_state": true` in `data`; that event is not in the
+log. While the server still has events of the task to store, it waits for them,
+up to 30 s. Events are pushed as they
 are appended (no polling interval); keep-alive `: ping` comments are written
 every 15 s while idle. The `onlybash` client reconnects from the last event it
 saw with a capped backoff, so a dropped connection does not end a turn whose

@@ -6,14 +6,17 @@ package runtime
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/model"
 )
 
 const (
@@ -93,6 +96,27 @@ type MCPServer struct {
 	Missing string
 	// Starting is set while the run goes on without it for now.
 	Starting bool
+	// LeftOut are its tools that no model gets, by names safe for a prompt.
+	LeftOut []string
+}
+
+// leftOutShown is how many tools of a server are named that a model does not
+// get.
+const leftOutShown = 20
+
+// leftOut names the tools of a server that this run's model does not get.
+func leftOut(cfg *Config, s *MCPServer) string {
+	names := slices.Clone(s.LeftOut)
+	for i := range cfg.ExternalTools {
+		if x := &cfg.ExternalTools[i]; !x.OnDemand && mcp.SafeName(x.Server) == s.Name && model.LeavesOut(cfg.Provider, &x.Schema) {
+			names = append(names, mcp.SafeName(x.Tool))
+		}
+	}
+	slices.Sort(names)
+	if more := len(names) - leftOutShown; more > 0 {
+		names = append(names[:leftOutShown], fmt.Sprintf("%d more", more))
+	}
+	return strings.Join(names, ", ")
 }
 
 // MCPNow is what Config has of MCP servers, read again.
@@ -123,23 +147,15 @@ func missingServers(cfg *Config) string {
 }
 
 // servers are the lines about MCP servers for the message at index last: one
-// for each that failed, and for one that failed before and is there again.
-// What an earlier message still says is not said twice.
-func (n *turnNotes) servers(tr *Transcript, last int, list []MCPServer) string {
+// for each that failed, and for one that failed before and is there again, and
+// one for the tools that the model does not get. What an earlier message still
+// says is not said twice.
+func (n *turnNotes) servers(tr *Transcript, last int, cfg *Config) string {
 	var b calls.Builder
-	for _, s := range list {
+	for i := range cfg.MCPServers {
+		s := &cfg.MCPServers[i]
 		about := "MCP server " + s.Name + " is "
-		said := ""
-		for _, note := range n.notes {
-			if at, role, ok := tr.entryStamp(note.Index); !ok || note.Index >= last || !at.Equal(note.At) || role != note.Role {
-				continue
-			}
-			for _, line := range strings.Split(note.Text, "\n") {
-				if strings.HasPrefix(line, about) {
-					said = line
-				}
-			}
-		}
+		said := n.lastLine(tr, last, about)
 		line := about + "connected again."
 		if strings.Contains(said, "still starting") {
 			line = about + "connected."
@@ -155,6 +171,33 @@ func (n *turnNotes) servers(tr *Transcript, last int, list []MCPServer) string {
 		if line != said && (said != "" || s.Missing != "" || s.Starting) {
 			b.WriteString(line + "\n")
 		}
+		if s.Missing != "" || s.Starting {
+			continue
+		}
+		about = "Tools of MCP server " + s.Name + " that you do not get"
+		said, line = n.lastLine(tr, last, about), about+": none any more."
+		if names := leftOut(cfg, s); names != "" {
+			line = about + ", because the server describes them in a way that your API does not accept: " + names + ". If the user asks for one, say so; /mcp shows the reason."
+		}
+		if line != said && (said != "" || !strings.HasSuffix(line, ": none any more.")) {
+			b.WriteString(line + "\n")
+		}
 	}
 	return b.String()
+}
+
+// lastLine is the last line that starts with about in the notes the model still
+// has before index last.
+func (n *turnNotes) lastLine(tr *Transcript, last int, about string) (said string) {
+	for _, note := range n.notes {
+		if at, role, ok := tr.entryStamp(note.Index); !ok || note.Index >= last || !at.Equal(note.At) || role != note.Role {
+			continue
+		}
+		for _, line := range strings.Split(note.Text, "\n") {
+			if strings.HasPrefix(line, about) {
+				said = line
+			}
+		}
+	}
+	return said
 }

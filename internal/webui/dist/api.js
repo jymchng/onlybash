@@ -33,14 +33,14 @@ export class Problem extends Error {
   get offline() { return this.code === 'offline'; }
 }
 
-async function request(method, path, { body, headers = {}, signal } = {}) {
+async function request(method, path, { body, bytes, headers = {}, signal } = {}) {
   const used = key;
   let res;
   try {
     res = await fetch(path, {
       method, signal, credentials: 'same-origin', cache: 'no-store', redirect: 'error',
       headers: { 'X-OnlyBash-Web': used || '1', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: bytes || (body === undefined ? undefined : JSON.stringify(body)),
     });
   } catch {
     throw new Problem(0, 'offline', 'OnlyBash on your computer cannot be reached.');
@@ -114,12 +114,19 @@ export const me = () => read('/web/me');
 export const sessions = (query) => read('/v1/sessions', query);
 export const session = (s) => read(`/v1/sessions/${id(s)}`);
 export const transcript = (s, query) => read(`/v1/sessions/${id(s)}/transcript`, query);
+export const folders = () => read('/web/folders');
+export const begin = (like, text, attempt) => write('/web/conversations', { like, text, id: attempt });
+export const changed = (s, path) => read(`/web/sessions/${id(s)}/changes`, { path });
 export const tasks = (query) => read('/v1/tasks', query);
 export const task = (t) => read(`/v1/tasks/${id(t)}`);
 export const approvals = () => read('/v1/approvals', { state: 'pending' });
 
 // again: it was sent before, and the answer did not come.
-export const send = (s, text, message, again) => write(`/web/sessions/${id(s)}/send`, { text, id: message, ...(again ? { again } : {}) });
+export const send = (s, text, message, again, pictures) => write(`/web/sessions/${id(s)}/send`, { text, id: message, ...(again ? { again } : {}), ...(pictures?.length ? { pictures } : {}) });
+export async function addPicture(blob) {
+  const res = await request('POST', '/web/pictures', { bytes: blob, headers: { 'Content-Type': 'application/octet-stream' }, signal: AbortSignal.timeout(90000) });
+  return res.json();
+}
 export const stop = (t) => write(`/v1/tasks/${id(t)}/cancel`);
 export const answer = (a, body) => write(`/v1/approvals/${id(a)}/answer`, body);
 export const decline = (a) => write(`/v1/approvals/${id(a)}/decision`, { decision: 'denied' });
