@@ -3075,6 +3075,22 @@ idle starts a turn for it. After `SessionEnd` there is no one to tell.
   warning, and the action goes ahead: `onFailure` has no effect here. A model can be talked
   into a yes by what it reads. For a rule that must hold, use a command.
 
+**A subagent looks into it.** `"type": "agent"` takes the same `prompt` and `model`, and
+starts a subagent that can use tools before it gives the same verdict:
+
+```json
+{ "type": "agent", "prompt": "Run `npm test`. Did all tests pass? $ARGUMENTS", "timeout": 120 }
+```
+
+- It works in the mode `dontAsk`: it may read, and run what your allow rules allow, such as
+  `Bash(npm test *)`. What needs an approval is refused, whatever the mode of the conversation.
+- It has 60 seconds without `timeout`, and at most 50 turns. You see it like any subagent, and
+  it costs like one: on `PostToolUse` or `PreToolUse` one for every tool call that matches.
+- A no goes back to the agent with the reason, as with `"continueOnBlock": true`. When it
+  gives no verdict or runs out of time, everything goes on.
+- It runs on the events of `prompt` hooks but `PermissionRequest`. For its own tool calls your
+  other hooks run; `agent` hooks do not, and it starts no subagent.
+
 **What the input says.** Next to the event's own fields, every hook gets these when
 they are known: `agent_id` (in a subagent), `agent_type` (the subagent's name, or
 that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
@@ -3354,11 +3370,10 @@ execution policy `Bypass` for this process. Name a script as
 cannot allow what an ask rule sends to you; matchers are RE2 (no lookaround);
 the environment above; `enableHooks`; redirects of an HTTP hook, and a project's
 `allowedHttpHookUrls`; a
-prompt hook without `model` asks the conversation's model, not a small one. Refer to scripts with
+`prompt` or `agent` hook without `model` asks the conversation's model, not a small one. Refer to scripts with
 `$CLAUDE_PROJECT_DIR`: a relative path is looked up in the run's folder, which
 is another one in a worktree. Other events and hook types than those above are
-listed as unsupported, and so are not run: the type `agent` (Claude Code calls it
-experimental and prefers command hooks). `CwdChanged` is about `/cd` only, because every command
+listed as unsupported, and so are not run. `CwdChanged` is about `/cd` only, because every command
 starts in the project's folder. `InstructionsLoaded` does
 not run after a compaction. `context_window`
 has no figures about use. `StopFailure` never has the errors

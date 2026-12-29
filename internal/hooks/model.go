@@ -175,10 +175,13 @@ func readVerdict(h Handler, text string) (res result, err error) {
 	if *v.OK || h.Event == PermissionRequest || h.Event == PermissionDenied {
 		return res, nil // these two take no no from a model
 	}
-	if (h.Event == Stop || h.Event == SubagentStop) && v.Impossible {
+	if (h.Event == Stop || h.Event == SubagentStop) && v.Impossible && h.Type == typePrompt {
 		return res, nil
 	}
-	res.decision, res.reason = Block, firstOf(strings.TrimSpace(v.Reason), "a prompt hook said no and gave no reason")
+	res.decision, res.reason = Block, firstOf(strings.TrimSpace(v.Reason), "a "+h.Type+" hook said no and gave no reason")
+	if h.Type == typeAgent {
+		return res, nil // as with "continueOnBlock": true
+	}
 	if !h.ContinueOnBlock && (h.Event == PreToolUse || h.Event == PostToolUse || h.Event == TaskCompleted || h.Event == TeammateIdle) {
 		res.stop, res.stopWhy = true, res.reason
 	}

@@ -81,6 +81,9 @@ const powerShell = "powershell" // Handler.Shell
 // version tells the hooks an older OnlyBash did not run from those it did: an
 // approval from then does not cover them. plugins.HookVersion is the newest.
 func (h Handler) version() int {
+	if h.Type == typeAgent {
+		return 18
+	}
 	v := eventVersion(h.Event)
 	if v > 14 {
 		return v
@@ -106,6 +109,8 @@ func (h Handler) version() int {
 // newKind names what version is about.
 func (h Handler) newKind() string {
 	switch {
+	case h.Type == typeAgent:
+		return h.Type
 	case eventVersion(h.Event) > 14:
 		return h.Event
 	case h.OnFailure == "continue":
@@ -248,7 +253,7 @@ func (h Handler) Line() string {
 	switch h.Type {
 	case typeHTTP:
 		return "POST " + h.URL
-	case typeMCP, typePrompt:
+	case typeMCP, typePrompt, typeAgent:
 		return h.name()
 	}
 	line := h.Command
@@ -280,6 +285,9 @@ func (h Handler) timeout() time.Duration {
 	if h.Type == typePrompt {
 		return 30 * time.Second
 	}
+	if h.Type == typeAgent {
+		return 60 * time.Second
+	}
 	if h.Event == UserPromptSubmit || h.Event == PreModelSwitch || h.Event == Interrupt {
 		return 30 * time.Second
 	}
@@ -292,10 +300,10 @@ func (h Handler) timeout() time.Duration {
 
 // failsClosed reports whether a failure of this handler refuses the action.
 func (h Handler) failsClosed() bool {
-	if h.Event == PreSkillShellCommand && (h.Type == typePrompt || h.Type == "agent") {
+	if h.Event == PreSkillShellCommand && h.judged() {
 		return true // as documented: a guard that cannot run
 	}
-	return h.Event == WorktreeCreate || h.Event == WorktreeRemove || h.OnFailure == "block" && blockingEvent(h.Event) && !h.Async && h.Type != typePrompt
+	return h.Event == WorktreeCreate || h.Event == WorktreeRemove || h.OnFailure == "block" && blockingEvent(h.Event) && !h.Async && !h.judged()
 }
 
 // canonical re-encodes JSON compactly with sorted keys, the form that is
@@ -404,13 +412,15 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		field("allowedEnvVars", &h.EnvVars, "a list of text")
 		h.HeaderNames = slices.Sorted(maps.Keys(h.headers))
 	}
-	if h.Type == typeMCP || h.Type == typePrompt {
+	if h.Type == typeMCP || h.judged() {
 		h.Command, h.Args = "", nil
 		field("server", &h.Server, "text")
 		field("tool", &h.Tool, "text")
 		field("prompt", &h.Prompt, "text")
 		field("model", &h.Model, "text")
-		field("continueOnBlock", &h.ContinueOnBlock, "true or false")
+		if h.Type != typeAgent {
+			field("continueOnBlock", &h.ContinueOnBlock, "true or false")
+		}
 		if in := f["input"]; len(in) > 0 && string(in) != "null" {
 			h.Input = in
 		}
@@ -425,11 +435,9 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		set(StateInvalid, "OnlyBash waits for a %s hook, so it cannot be async", event)
 	case !supportedEvents[event]:
 		set(StateUnsupported, "OnlyBash has no %s event", event)
-	case event == PreSkillShellCommand && (h.Type == typePrompt || h.Type == "agent"):
+	case event == PreSkillShellCommand && h.judged():
 		set(StateInvalid, "%s takes no %q hooks, so the commands it is for do not run", event, h.Type)
-	case h.Type == "agent":
-		set(StateUnsupported, "\"agent\" hooks do not run; use a \"prompt\" or a \"command\" hook")
-	case h.Type != "" && h.Type != "command" && h.Type != typeHTTP && h.Type != typeMCP && h.Type != typePrompt:
+	case h.Type != "" && h.Type != "command" && h.Type != typeHTTP && h.Type != typeMCP && !h.judged():
 		set(StateUnsupported, "OnlyBash knows no hook of the type %q", h.Type)
 	case event == Setup && h.Type != "" && h.Type != "command":
 		set(StateUnsupported, "Setup runs only \"command\" hooks")
@@ -437,6 +445,8 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		set(StateUnsupported, "no MCP server is at hand when %s happens", event)
 	case h.Type == typePrompt && !promptEvent(event):
 		set(StateUnsupported, "%s takes no \"prompt\" hooks", event)
+	case h.Type == typeAgent && !agentEvent(event):
+		set(StateUnsupported, "%s takes no \"agent\" hooks", event)
 	case h.Async && h.Type != "" && h.Type != "command":
 		set(StateUnsupported, "async is for \"command\" hooks")
 	case h.Shell != "" && shell.PowerShell() == "":
@@ -461,7 +471,7 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		if h.Server == "" || h.Tool == "" {
 			set(StateInvalid, "an \"mcp_tool\" hook needs server and tool")
 		}
-	case h.Type == typePrompt:
+	case h.judged():
 		if strings.TrimSpace(h.Prompt) == "" {
 			set(StateInvalid, "prompt is missing")
 		}

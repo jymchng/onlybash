@@ -80,6 +80,8 @@ type Request struct {
 
 	// Ask sends a prompt hook's question to a model, "" for the run's own.
 	Ask func(ctx context.Context, model, prompt string) (string, error)
+	// Agent has a subagent of the run answer an agent hook's question.
+	Agent func(ctx context.Context, model, prompt string) (string, error)
 	// CallTool calls a tool of a connected MCP server.
 	CallTool func(ctx context.Context, server, tool string, args json.RawMessage) (text string, isError bool, err error)
 	Message  string // Notification
@@ -206,7 +208,7 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 			// Identical hooks run once.
 			// Plugins share command lines that name different files.
 			key := string(encode([]any{src.Plugin, h.State, h.URL, h.headers, h.EnvVars, h.Async, h.Command, h.Shell, h.hasArgs, h.Args, h.timeout(), h.OnFailure,
-				h.Server, h.Tool, h.Input, h.Prompt, h.Model, h.ContinueOnBlock, h.AsyncRewake}))
+				h.Type, h.Server, h.Tool, h.Input, h.Prompt, h.Model, h.ContinueOnBlock, h.AsyncRewake}))
 			if seen[key] {
 				continue
 			}
@@ -493,7 +495,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	// tool call or prompt shows it.
 	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact || h.Event == SubagentStart || h.Event == PostModelSwitch || h.Event == FileChanged || h.Event == ConfigChange || h.Event == CwdChanged || h.Event == DirectoryAdded
 	broke := "could not be started"
-	away := h.Type == typeHTTP || h.Type == typeMCP || h.Type == typePrompt
+	away := h.Type == typeHTTP || h.Type == typeMCP || h.judged()
 	if away { // the person cannot see that a server is away
 		told, broke = !silent(h.Event) && h.Event != PreSkillShellCommand, "got no usable answer"
 	}
@@ -569,6 +571,10 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		run = func(ctx context.Context, j job, stdin string) (*sandbox.ExecResult, error) {
 			return ask(ctx, j, stdin, req.Ask)
 		}
+	case typeAgent:
+		run = func(ctx context.Context, j job, stdin string) (*sandbox.ExecResult, error) {
+			return investigate(ctx, j, stdin, req.Agent)
+		}
 	}
 	res, err := run(ctx, j, stdin)
 	d := base()
@@ -617,7 +623,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		return noAnswer(fmt.Sprintf("took longer than %s", j.limit))
 	}
 	d["exit_code"] = res.ExitCode
-	if h.Type != typePrompt && (h.Event != WorktreeCreate || h.Type == typeHTTP) {
+	if !h.judged() && (h.Event != WorktreeCreate || h.Type == typeHTTP) {
 		if seq := sequenceIn(res.Stdout); seq != "" {
 			d["terminal_sequence"] = seq
 		}
@@ -678,7 +684,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		return result{}
 	}
 	ans, err := answer{}, error(nil)
-	if h.Type == typePrompt {
+	if h.judged() {
 		ans.result, err = readVerdict(h, res.Stdout)
 	} else {
 		ans, err = readAnswer(h.Event, req.Tool, res.Stdout)
@@ -719,12 +725,12 @@ func (h Handler) name() string {
 		return h.URL
 	case typeMCP:
 		return h.Server + "/" + h.Tool
-	case typePrompt:
+	case typePrompt, typeAgent:
 		line := []rune(strings.Join(strings.Fields(h.Prompt), " "))
 		if len(line) > 80 {
 			line = append(line[:79], '…')
 		}
-		return "prompt: " + string(line)
+		return h.Type + ": " + string(line)
 	}
 	return h.Command
 }

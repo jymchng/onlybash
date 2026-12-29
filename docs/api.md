@@ -239,7 +239,7 @@ they are decided with the plugin. An http hook (`"type":"http"`) has `url`,
 `header_names` (never the values) and `allowed_env_vars`; `"async":true` is a
 command nobody waits for, and `"async_rewake":true` one that tells the agent when it ends with
 exit code 2. `"type":"mcp_tool"` has `server`, `tool` and `input`, `"type":"prompt"` has `prompt`,
-`model` and `continue_on_block`. A hook with a `state` (`invalid`, `unsupported`, `not approved`) does not run
+`model` and `continue_on_block`, `"type":"agent"` has `prompt` and `model`. A hook with a `state` (`invalid`, `unsupported`, `not approved`) does not run
 and `problem` says why. A shared server runs no hooks and lists none.
 
 ## Sessions

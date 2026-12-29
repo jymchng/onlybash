@@ -273,6 +273,7 @@ func TestVersionOfAHookIsItsNewest(t *testing.T) {
 		{Handler{Event: PreToolUse, Shell: powerShell, Async: true}, 9, "PowerShell"},
 		{Handler{Event: Setup, Async: true}, 7, Setup},
 		{Handler{Event: Stop, Type: typePrompt}, 12, "prompt"},
+		{Handler{Event: PreSkillShellCommand, Type: typeAgent}, 18, "agent"},
 		{Handler{Event: Stop, AsyncRewake: true, Async: true, Args: option}, 12, "asyncRewake"},
 		{Handler{Event: PreSkillShellCommand, Type: typeMCP, OnFailure: "continue"}, 15, PreSkillShellCommand},
 		{Handler{Event: Stop, Type: typePrompt, OnFailure: "continue"}, 13, `"onFailure": "continue"`},

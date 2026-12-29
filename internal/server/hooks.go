@@ -84,6 +84,9 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 	if depth > 0 {
 		set.Subagent()
 	}
+	if task.Metadata[hookAgentKey] == "true" {
+		set.ForHookAgent()
+	}
 	owner := e.conversation(ctx, task, session)
 	withheld := func(src *hooks.Source) {
 		e.recordEvent(ctx, task, session, core.Event{Type: "hooks.withheld", Data: map[string]any{

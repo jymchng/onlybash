@@ -74,15 +74,15 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
-	if d.depth >= maxDelegationDepth {
-		return "", errs.Errorf("delegation depth limit (%d) exceeded", maxDelegationDepth)
-	}
 
 	var child *core.Agent
 	var def *childDefinition
 	var warning string
 	var err error
 	opts := runtime.DelegationOptionsFrom(ctx)
+	if d.depth >= maxDelegationDepth && !opts.Hook { // that one starts no other
+		return "", errs.Errorf("delegation depth limit (%d) exceeded", maxDelegationDepth)
+	}
 	if opts.Script == "" {
 		opts.Script = d.parent.Metadata[scriptKey]
 	}
@@ -105,7 +105,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		}
 	}
 
-	if !d.fork && !mayStart(d.parent, child.Name) {
+	if !d.fork && !opts.Hook && !mayStart(d.parent, child.Name) {
 		return "", errs.Errorf("the agent %s may start only: %s", d.parent.Metadata[agentDefinitionKey], strings.ReplaceAll(d.parent.Metadata[agentTypesKey], "\n", ", "))
 	}
 
@@ -200,6 +200,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	}
 	if opts.Skill != nil {
 		d.forkedSkill(meta, opts.Skill)
+	}
+	if opts.Hook {
+		d.forHook(meta, &childExec)
 	}
 	runsOn, _ := d.exec.srv.runModel(ctx, child.Provider, child.Model, nil)
 	meta["model"] = runsOn // clients name it
