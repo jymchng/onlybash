@@ -186,7 +186,8 @@ What is installed goes on working.
 `ref`, the default branch), one that blocks without `ref` about all. An entry that blocks
 also covers other spellings of the same address. `settings`, `file` and `skills-dir`
 entries match nothing here. A plugin that you install straight from an address or a
-folder is held to the lists too; `--plugin-dir` is not.
+folder is held to the lists too, and so is each `--plugin-url` at every start, with every
+address it is led on to; `--plugin-dir` is not.
 
 ## Where things are
 
@@ -194,7 +195,8 @@ Under `~/.onlybash/plugins`: `installed.json` (what you approved: source, commit
 and a hash of every file), `options.json` (sensitive [option](#options) values), `cache/` (the copies that run) and `data/` (what
 plugins keep, `${CLAUDE_PLUGIN_DATA}`). The copy is checked before every use. If a
 file in it changed, the plugin is not loaded and `plugin list` says which file;
-`plugin update` puts it right. Commands in the [sandbox](configuration.md#command-sandbox)
+`plugin update` puts it right. `urls/` has the copies of [`--plugin-url`](#from-an-address);
+what you approved there is in `~/.onlybash/plugin-urls.json`. Commands in the [sandbox](configuration.md#command-sandbox)
 cannot write there, so nor can an agent's command store data in `data/`.
 
 ## Write one
@@ -219,6 +221,24 @@ each folder in it that has a `.claude-plugin/plugin.json`, and no `.` at the sta
 plugin at its top or in one folder, and at most 5,000 files and 64 MiB; links in it are left out. Its name without `.zip` must be able to name a folder on every system:
 `..zip` and `con.zip` are refused. It is unpacked below
 `~/.onlybash/plugins/zips` and removed 30 days after it was last given.
+
+<a id="from-an-address"></a>`--plugin-url https://example.com/my-plugin.zip` fetches such an archive for one conversation. It can be
+given several times, or with several addresses in one value, separated by spaces.
+
+- It is fetched at every start, from `https` only, also when it is led on to another address. What
+  cannot be fetched is left out with a warning.
+- You are shown what the unpacked plugin runs and adds, and asked before it is used. The answer is
+  kept for this address and this content; other content asks again. Before every use the copy is
+  compared with what you approved, with every file and its executable bit.
+- Where nobody can be asked (`-p`), nothing starts until you have approved the plugin in a
+  terminal, or the address ends with the archive's SHA-256: `…/my-plugin.zip#sha256=DIGEST`. Take
+  that from the publisher: it stands for your yes. A digest that the agent gives, in a command, a
+  hook or an MCP server that OnlyBash runs, does not.
+- Its hooks, monitors and programs in `bin/` are not used, as with a folder. Its MCP servers are,
+  outside the sandbox and with your rights.
+- What follows a `?` in the address is sent but not shown or stored, as it can be a key. The
+  command to resume, which OnlyBash prints at the end, leaves such an address out.
+- The copy is removed 30 days after its last start.
 
 `/mcp` lists the servers of such a folder with their state, and can switch one off for the project.
 
@@ -315,10 +335,27 @@ it calls, what a file declares, and names in the whole project.
   files is not looked at. `"diagnostics": false` turns it off for a server.
 - OnlyBash does not suggest plugins.
 
+## MCP bundles
+
+`"mcpServers": "./servers/db.mcpb"` in `plugin.json` (or a list with it) names a packed
+[MCP server](https://github.com/modelcontextprotocol/mcpb), a `.mcpb` or the older `.dxt`.
+
+- It is unpacked beside itself (`servers/db.mcpb.unpacked/`) when the plugin is fetched, before you are
+  asked. The review shows the command for your system and the programs in it, your yes covers the
+  unpacked files, and they are checked before each use like the rest of the plugin.
+- What the bundle asks for (`user_config`) is asked with the plugin's own options, as `<server>.<key>`:
+  `echo '{"db.api_key": "…"}' | onlybash plugin configure tools --values-stdin`. The server does not start before
+  it has what is required. A folder option that takes several gives the server one argument for each.
+- The review says so when a secret value stands in the server's command line, where other programs on the computer
+  can read it.
+- `node` and `python` are the ones on your `PATH`: OnlyBash brings none.
+- Not started, and said in the review: a bundle at an `https://` address, one of the type `uv` (its packages
+  would be fetched at the start, after your yes), and one for other systems. A bundle's signature is not looked at.
+- With `--plugin-dir` and `--plugin-url` a bundle is not used. Install the plugin.
+
 ## Not supported yet
 
-- `.mcpb` bundles; options in a `headersHelper`.
-- `--plugin-url`.
+- Options in a `headersHelper`.
 - Marketplace entries of type `npm` and `archive`: OnlyBash fetches with git or from
   a folder only. Type `command` runs a command before you have seen the plugin.
 - Looking for an older version of a dependency that would fit: only the version the

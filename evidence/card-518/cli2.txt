@@ -1,0 +1,41 @@
+
+#### json-schema
+"structured_output":{"a":1}
+
+#### purge dry
+Purge plan for /tmp/ob-518/p:
+
+Conversations, with snapshots, logs and task lists: 2
+  2026-12-29  ses_my8hq6mye5a6d2bb6e41f538  calls: [["structured_output",{"a":1}]]
+  2026-12-29  ses_my8hq8epf3073924b37fb570  x
+
+
+#### hook context
+HOOKCTX True
+
+#### exclude dynamic
+[('system', False), ('user', True)]
+
+#### safe-mode
+MAINWORD False
+
+#### no persistence
+onlybash: not_found: session 11111111-2222-4333-8444-555555555556: not found (status 404)
+
+#### deniedModels
+onlybash: the settings do not allow the model standin-1 (availableModels, deniedModels), and name no other. Choose one with --model or /model
+
+#### respawn
+Usage:
+  onlybash respawn ID     Restart a background session, running or stopped
+  onlybash respawn --all  Restart every session that is working
+No session is working.
+
+#### import
+usage: onlybash import
+
+[claude|codex|gemini|cursor] [--dry-run] [--yes]
+
+
+#### ID1
+GREET all=[one two] first=[one] second=[two] id=[ID$1]

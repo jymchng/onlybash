@@ -38,7 +38,10 @@ func TestPrintLinesGolden(t *testing.T) {
 	call := func(id, args string) core.Event {
 		return core.Event{Type: "tool.start", Data: map[string]any{"tool_call_id": id, "tool": "bash", "arguments": args}}
 	}
-	window := func(r map[string]any) map[string]any { r["context_window"] = 200000; return r }
+	window := func(r map[string]any) map[string]any {
+		r["context_window"], r["max_output_tokens"] = 200000, 32000
+		return r
+	}
 	used := func(extra map[string]any) map[string]any {
 		data := map[string]any{"turn": 2, "elapsed_ms": 900, "api_ms": 700, "input_tokens": 100, "output_tokens": 20, "cache_read_tokens": 40, "cache_write_tokens": 5, "cost_usd": 0.5}
 		for k, v := range extra {
@@ -78,7 +81,7 @@ func TestPrintLinesGolden(t *testing.T) {
 			core.Event{Type: "task.failed", Data: used(map[string]any{"error": "max turns reached: 2/2", "reason": "max_turns", "stop_reason": "tool_use"})})},
 		{"the answer broke off", Options{}, append(begin,
 			core.Event{Type: "model.delta", Data: map[string]any{"text": "The first half", "turn": 2}},
-			core.Event{Type: "task.failed", Data: used(map[string]any{"error": "The provider's answer broke off.", "reason": "api_error", "partial_output": "The first half"})})},
+			core.Event{Type: "task.failed", Data: used(map[string]any{"error": "The provider's answer broke off.", "reason": "api_error", "status": 529, "partial_output": "The first half"})})},
 		{"budget, with empty lists stored as null", Options{}, append([]core.Event{{Type: "task.started", Data: map[string]any{"about": map[string]any{"tools": []string{"bash"}, "agents": nil, "slash_commands": nil}}}},
 			core.Event{Type: "task.failed", Data: used(map[string]any{"error": "budget exceeded: cost $0.5000/$0.1000", "reason": "budget_exhausted", "stop_reason": "tool_use"})})},
 		{"stopped while a command ran", Options{}, append(begin, call("c1", `{"command":"sleep 9"}`),

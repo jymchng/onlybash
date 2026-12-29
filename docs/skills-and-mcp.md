@@ -936,7 +936,11 @@ tries those that are not connected. The first connection to a server by URL is t
 three more times, with short waits, when it cannot be reached or answers with a 5xx, 408 or
 429. A connection to one that is lost later is made again in the background: up to five tries, the
 first after a second, each wait twice as long as the one before. Until then `/mcp` shows the server as
-starting, and the model is told so. `/mcp disable NAME` switches a server off in this
+starting, and the model is told so. After the fifth it shows `failed`. If the last failure can pass (the
+server cannot be reached, answers with a 5xx, 408 or 429, or does not answer in time), OnlyBash goes on
+trying for up to a day, at most five minutes apart; `/mcp` then shows `failed · retrying`, and the
+tools are back as soon as a try succeeds. Disabling the server stops the tries. An `sse` or `ws` server that ends its connection while nobody uses it is noticed at once;
+one over Streamable HTTP keeps no connection, so the next call finds out. `/mcp disable NAME` switches a server off in this
 project and `/mcp enable NAME` on again; both take `all`. They write
 `disabledMcpServers` in the project's `settings.local.json`, or for a project's own
 server take back the approval. `enable` does not approve one: use `/mcp approve NAME`,
@@ -1284,7 +1288,7 @@ A client that cannot set the folder needs a small script that changes to it firs
 * Your [hooks](configuration.md#hooks) for `Bash` run before and after each command, once you
   approved them, and can refuse or change it. When a hook asks, the command is refused. So it is
   when a hook for it cannot run: it is not approved, its script changed or is gone, it takes too
-  long, or it is a `prompt` or `mcp_tool` hook, as there is no model and no server here. The
+  long, or it is a `prompt`, `agent` or `mcp_tool` hook, as there is no model and no server here. The
   answer says which hook. Hooks for other events, such as `SessionStart`, do not run.
 * Nothing stays in the background.
 
