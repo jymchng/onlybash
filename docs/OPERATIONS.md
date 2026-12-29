@@ -350,10 +350,49 @@ answer comes after 5 seconds (32 before card #471); `-p` waits as long as `MCP_T
 A daemon takes the checksum of its own program, which grows with the program's size, after it
 answers. What takes the time: starting the daemon, and with `-p` in a git project the 13 git
 processes of a turn, most of them for `/rewind`. Reading the settings, which happens
-several times in a start, takes about 0.1 ms each and is not worth a cache.
+several times in a start, takes about 0.1 ms each. The files are read each time; what the
+same bytes mean is worked out once, for the sake of many turns at once (card #481).
 A client looks for the daemon it started every 5 ms (100 ms until card #357). From
 the daemon's being ready to the end of `onlybash session list` took 100 ms
 before and 52 ms after (medians of 30 alternating pairs, faster in 25).
+
+**Many conversations at once** (card #481: a stand-in model whose answers take 2 seconds in 40
+pieces, a client that watches each conversation, 4 clients that read the API all the time,
+`GOMAXPROCS=2`). The machine was shared, with a load of 15 to 22 on 4 processors, so read the
+times as a size; processor time and allocations depend on it much less.
+
+| Store, conversations at once | Turns a second | Added to a turn, p50 / p95 | Event at a client, p50 / p95 / p99 | Processor time, allocations per turn |
+| --- | --- | --- | --- | --- |
+| state file, 1 | 0.5 | 87 / 108 ms | 1 / 20 / 92 ms | 20 ms, 9,000 |
+| state file, 50 | 13 | 0.8 / 2.4 s | 20 / 200 / 506 ms | 7.4 ms, 9,200 |
+| state file, 1,000 that start together | 21 to 29 | 29 to 36 / 31 to 42 s | 0.7 to 1.9 / 5 to 8 / 6 to 10 s | 6.6 ms, 9,100 |
+| PostgreSQL 16 on the same machine, 100 | 5.3 | 13 / 26 s | 0.2 to 0.3 / 0.7 / 1.3 to 2.2 s | 14 ms, 15,100 |
+
+A turn that runs holds about 300 kB and two or three files; the daemon with 1,000 of them peaked
+at 450 MB and 2,300 files. Afterwards the control sockets of the newest conversations stay open
+(780 to 950 files in all, which does not grow any more). When 1,000 conversations start in the same moment
+the wait is for the processor: their turns queue, nothing fails.
+
+The API of an otherwise idle daemon with 1,000 conversations of 100 events each, requests a second
+and p50 / p95 / p99 in ms (`test/load`, the same machine; an empty `net/http` server reached 3,100 /
+3,900 / 6,400 there):
+
+| Request | 1 client | 100 clients | 1,000 clients |
+| --- | --- | --- | --- |
+| one conversation | 1,003, 0 / 0 / 20 | 2,452, 7 / 195 / 208 | 2,495, 204 / 803 / 894 |
+| the list of conversations | 447, 0 / 1 / 88 | 641, 105 / 412 / 500 | 467, 2,380 / 3,080 / 3,100 |
+| the events of a turn | 293, 0 / 0 / 92 | 393, 211 / 608 / 701 | 302, 2,228 / 2,892 / 2,912 |
+| a mix, with new conversations and prompts | 498, 0 / 0 / 92 | 516, 204 / 384 / 928 | 795, 997 / 1,896 / 2,014 |
+
+One conversation with 60 subagents that write all the time does not hold up others: p95 of what
+is added to the turns of 8 other conversations was 0.86 s without and 0.40 s beside them (state file), 2.0 s and 1.6 s
+(PostgreSQL; 2.5 s and 7.3 s before card #481). CI runs both tests with generous limits
+(`test/load/turns`, `.github/workflows/ci.yml`): 20,000 allocations and 400 kB written per turn,
+10 s added to a turn with 100 at once, 3 s more beside 60 subagents. On that runner, where nothing
+else ran, 100 conversations at once had 43 turns a second with 198 / 309 ms added (p50 / p95),
+events at the clients after 6 / 13 / 51 ms, and 13,200 allocations for a turn; beside 60 subagents
+p95 of what is added went from 46 to 49 ms.
+`evidence/card-481-load` has all runs, before and after.
 
 `scripts/binary-size.sh` builds the canonical release shape, reports the size,
 sections and per-module attribution, checks reproducibility, and enforces the
