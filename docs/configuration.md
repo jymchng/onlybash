@@ -1127,7 +1127,7 @@ talk to **one daemon per user**, as Claude Code's do:
   run after that time; without it they are waited for.
 
 ```sh
-onlybash status     # pid, version, URL, uptime, who started it
+onlybash status     # pid, version, URL, uptime, who started it, what runs and waits
 onlybash restart    # pick up a new binary, settings or credentials
 onlybash stop
 onlybash logs

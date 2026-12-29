@@ -1,0 +1,38 @@
+== provider down
+  run: paused provider_away decide_goals attempt 1 tasks 0
+  itself at 04:38, or now with /goal-max resume
+     Nothing answers at 127.0.0.1:18512 (EOF). Start the
+     server of standin, or pick another provider with /model
+     or onlybash --provider NAME.
+              ◆ goal-max · waits until 04:38 · decide goals
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+== onlybash status
+now:
+  goal-max      ses_my87sn5v25c5c7ee76fca506 · goes on by itself at 04:38 · provider away · Nothing answers at 127.0.0.1:18512 (EOF). Start the server of standin, or pick another provider with /model or onl…
+✓ daemon stopped
+== stopped and started again, provider is back
+  run: paused provider_away decide_goals attempt 1 tasks 0
+RUN                      SESSION                      STATE            INTENT
+wfr_my87sn5v5a42525b93a64544 ses_my87sn5v25c5c7ee76fca506 waits until 04:38 build-it
+== up to 32 s later
+  run: completed  complete attempt 1 tasks 0
+== key refused
+  run: paused provider_refused decide_goals attempt 1 tasks 0
+  run: completed  complete attempt 1 tasks 0
+     standin got no API key (HTTP 401). Store one: onlybash
+     auth login standin · or, if a variable holds it, run
+     from that shell: onlybash restart · standin says:
+     stand-in says 401
+                         ◆ goal-max · paused · decide goals
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+now:
+  goal-max      ses_my87u59hddbb42f5b4e41b8e · paused, goes on with: onlybash goal-max resume wfr_my87u5f51efd36527ff84716 · provider refused standin got no API key (HTTP 401). Store one: onlybash auth logi…
+== resumed
+  run: completed  complete attempt 1 tasks 0
+  run: completed  complete attempt 1 tasks 0
