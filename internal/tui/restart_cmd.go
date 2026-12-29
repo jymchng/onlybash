@@ -15,7 +15,7 @@ import (
 	"github.com/jymchng/onlybash/internal/mcp"
 )
 
-const updatedNote = "OnlyBash was updated · /restart goes on with the new version"
+const updatedNote = "OnlyBash's program file has changed · /restart goes on with the new one"
 
 func (m *model) restartCommand() tea.Cmd {
 	say := func(text string) tea.Cmd {
