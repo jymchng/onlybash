@@ -242,7 +242,7 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 func (m *model) backgroundNow() tea.Cmd {
 	c, taskID := m.opts.Client, m.taskID
 	m.fgShell = ""
-	m.toast, m.toastUntil = "command moved to the background", time.Now().Add(3*time.Second)
+	m.toast, m.toastUntil = i18n.T("command moved to the background"), time.Now().Add(3*time.Second)
 	if c == nil || taskID == "" {
 		return nil
 	}
@@ -264,9 +264,9 @@ func (m *model) commandRuns() bool {
 // whose prefix is ctrl+b, the key must be pressed twice.
 func ctrlBHint() string {
 	if os.Getenv("TMUX") != "" {
-		return "(ctrl+b twice to run in background)"
+		return i18n.T("(ctrl+b twice to run in background)")
 	}
-	return "(ctrl+b to run in background)"
+	return i18n.T("(ctrl+b to run in background)")
 }
 
 // openBackground opens the dialog: the page of the only shell, else the list.

@@ -18,6 +18,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -238,7 +239,7 @@ func (m *model) changeConfig(r *configRow, step int) tea.Cmd {
 		m.info = nil
 		return m.execCommandArgs(r.command, "")
 	case r.key == "alwaysThinkingEnabled" && !m.thinkingStops():
-		v.note = noThinkingSwitch
+		v.note = i18n.Look(noThinkingSwitch)
 	case len(r.values) == 0:
 		if m.hasDraft() {
 			v.note = "Change it with /config " + r.key + "=…; your prompt has a text now."

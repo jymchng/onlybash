@@ -7,7 +7,6 @@ package tui
 // everything as it was, and ctrl+s goes through the scopes.
 
 import (
-	"fmt"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -18,6 +17,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -37,7 +37,7 @@ const (
 	scopes
 )
 
-var scopeNames = [scopes]string{"this project", "all projects", "this conversation"}
+var scopeNames = [scopes]string{i18n.Mark("this project"), i18n.Mark("all projects"), i18n.Mark("this conversation")}
 
 type historySearch struct {
 	query   string
@@ -182,12 +182,12 @@ func (m *model) historySearchLine(width int) string {
 	hs, st := m.histSearch, m.styles
 	var b textBuilder
 	line := cutLines(&b, "", width-1)
-	line(st.bold.Render("Search prompts") + st.dim.Render(" · "+scopeNames[hs.scope]))
+	line(st.bold.Render(i18n.T("Search prompts")) + st.dim.Render(" · "+i18n.Look(scopeNames[hs.scope])))
 	typed := []rune(hs.query)
 	for ansi.StringWidth(string(typed)) > max(1, width-11) {
 		typed = typed[1:] // the end is where the typing goes on
 	}
-	line("Search: " + string(typed) + "▏")
+	line(i18n.T("Search: ") + string(typed) + "▏")
 
 	// The list and the preview keep their heights while the cursor moves.
 	fit := min(searchRows, max(1, (m.height-14)/2), max(1, len(hs.entries)))
@@ -200,14 +200,14 @@ func (m *model) historySearchLine(width int) string {
 		case i > 0:
 			line("")
 		case hs.query == "":
-			line(st.dim.Render("  No prompt was sent here yet."))
+			line(st.dim.Render(i18n.T("  No prompt was sent here yet.")))
 		default:
-			line(st.dim.Render("  No prompt has “" + strings.TrimSpace(hs.query) + "”."))
+			line(st.dim.Render(i18n.F("  No prompt has “%s”.", strings.TrimSpace(hs.query))))
 		}
 	}
 	count := ""
 	if len(hs.shown) > 0 {
-		count = fmt.Sprintf("  %d of %d", hs.sel+1, len(hs.shown))
+		count = i18n.F("  %d of %d", hs.sel+1, len(hs.shown))
 	}
 	line(st.dim.Render(count))
 	if room := min(searchPreview, m.height-14-fit); room > 0 {
@@ -221,9 +221,9 @@ func (m *model) historySearchLine(width int) string {
 		}
 	}
 	if hs.vim && hs.query == "" {
-		line(st.dim.Render("for commands: esc, then i, then /"))
+		line(st.dim.Render(i18n.T("for commands: esc, then i, then /")))
 	}
-	hints(line, st, width, "↑/↓ select", "enter put in the prompt", "ctrl+s "+scopeNames[(hs.scope+1)%scopes], "esc cancel")
+	hints(line, st, width, i18n.T("↑/↓ select"), i18n.T("enter put in the prompt"), "ctrl+s "+i18n.Look(scopeNames[(hs.scope+1)%scopes]), i18n.T("esc cancel"))
 	return b.String()
 }
 

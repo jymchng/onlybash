@@ -28,6 +28,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/shell"
 )
 
@@ -170,7 +171,7 @@ func (m *model) interruptShell() {
 		m.shellCancel = nil
 	}
 	m.shellRunning = false
-	m.history = append(m.history, m.styles.yellow.Render("  ⎿  Interrupted")+"\n\n")
+	m.history = append(m.history, m.styles.yellow.Render("  ⎿  "+i18n.T("Interrupted"))+"\n\n")
 }
 
 // RenderShellCommand renders the echoed "! cmd" line.

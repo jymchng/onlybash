@@ -17,6 +17,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 type cachedEntry struct {
@@ -429,7 +431,7 @@ func (m *model) appendQueue(body string) string {
 		for _, text := range m.queuedTexts() {
 			body += strings.TrimRight(layoutText(renderUserTurn(&m.opts, wrapPrompt(text, flowWidth), true), m.flowCells()), "\n") + "\n"
 		}
-		body += layoutText(m.styles.dim.Render("  ⎿  Queued · ctrl+x ctrl+s to send now")+"\n", m.contentWidth())
+		body += layoutText(m.styles.dim.Render("  ⎿  "+i18n.T("Queued · ctrl+x ctrl+s to send now"))+"\n", m.contentWidth())
 	}
 	return body
 }

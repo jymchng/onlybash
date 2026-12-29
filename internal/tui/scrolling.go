@@ -9,6 +9,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // viewMetrics is what drawing leaves for the next keys.
@@ -117,18 +119,18 @@ func (m *model) scrolledRows(lines, shown []string, start int) []string {
 	if i := m.promptAbove(lines, start); i >= 0 && len(out) > 2 {
 		out[0] = m.styles.dim.Render(ansi.Truncate(strings.TrimRight(stripANSI(lines[i]), " "), width, "…"))
 	}
-	what := plural(len(lines)-end, "more line", "more lines") + " below"
+	what := i18n.N(len(lines)-end, "%d more line below", "%d more lines below")
 	if n := m.newMessages(); n > 0 {
-		what = plural(n, "new message", "new messages")
+		what = i18n.N(n, "%d new message", "%d new messages")
 	}
 	how := m.followKey()
 	if _, open := m.openPanel(); open && m.transcript == nil {
-		how = "scroll down" // the panel has the keys
+		how = i18n.T("scroll down") // the panel has the keys
 	} else if m.transcript != nil {
-		how = "end"
+		how = i18n.T("end")
 	}
 	what = "  ↓ " + what
-	if long := what + " · " + how + " to follow"; ansi.StringWidth(long) <= width {
+	if long := what + " · " + i18n.F("%s to follow", how); ansi.StringWidth(long) <= width {
 		what = long
 	}
 	out[len(out)-1] = m.styles.dim.Render(ansi.Truncate(what, width, "…"))
@@ -144,7 +146,7 @@ func (m *model) followKey() string {
 		}
 	}
 	if runtime.GOOS == "darwin" {
-		return "click, or fn+↓"
+		return i18n.T("click, or fn+↓")
 	}
 	return "ctrl+end"
 }

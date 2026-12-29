@@ -452,7 +452,7 @@ func renderUserTurn(o *Options, text string, gray bool) string {
 
 // CostVerbs cycles deterministically per turn, mirroring the playful Claude
 // Code vocabulary. The order is fixed; callers index by turn number.
-var CostVerbs = []string{"Brewed", "Pondered", "Noodled", "Brewed", "Marinating", "Simmering", "Cogitating"}
+var CostVerbs = []string{i18n.Mark("Brewed"), i18n.Mark("Pondered"), i18n.Mark("Noodled"), i18n.Mark("Brewed"), i18n.Mark("Marinating"), i18n.Mark("Simmering"), i18n.Mark("Cogitating")}
 
 // CostVerb returns the deterministic verb for a zero-based turn index.
 func CostVerb(turn int) string {
@@ -482,11 +482,17 @@ func RenderStatus(o *Options, verb string, elapsed time.Duration, toolCalls int)
 	return st.dim.Render(line) + "\n\n"
 }
 
+// thoughtFor and ranFor are what RenderStatusSummary makes of its verbs.
+var (
+	thoughtFor = i18n.Mark("Thought for %s")
+	_          = i18n.Mark("Ran for %s")
+)
+
 // RenderStatusSummary renders the dim status line with a precomputed summary,
 // e.g. RenderStatusSummary(o, "Thought", 4*time.Second, "read 1 file").
 func RenderStatusSummary(o *Options, verb string, elapsed time.Duration, summary string) string {
 	st := stylesFor(o)
-	line := fmt.Sprintf("%s for %s", verb, shortDuration(elapsed))
+	line := fmt.Sprintf(i18n.Look(verb+" for %s"), shortDuration(elapsed))
 	if summary != "" {
 		line += ", " + summary
 	}
@@ -494,7 +500,8 @@ func RenderStatusSummary(o *Options, verb string, elapsed time.Duration, summary
 		return line + "\n\n"
 	}
 	// As in Claude Code, a failure count closes the line in red.
-	if i := strings.LastIndex(line, " · "); i >= 0 && strings.HasSuffix(line, " failed") {
+	_, failed, _ := strings.Cut(i18n.T(" · %d failed"), "%d")
+	if i := strings.LastIndex(line, " · "); i >= 0 && strings.HasSuffix(line, failed) {
 		return st.dim.Render(line[:i+len(" · ")]) + st.red.Render(line[i+len(" · "):]) + "\n\n"
 	}
 	return st.dim.Render(line) + "\n\n"
@@ -720,13 +727,13 @@ func RenderCost(o *Options, verb string, elapsed time.Duration, tokens int64, co
 		return ""
 	}
 	st := stylesFor(o)
-	line := fmt.Sprintf("✻ %s for %s · %s tokens", verb, shortDuration(elapsed), humanTokens(tokens))
+	line := i18n.F("✻ %s for %s · %s tokens", i18n.Look(verb), shortDuration(elapsed), humanTokens(tokens))
 	if cost > 0 {
 		// Unpriced models (no modelPricing, no price in /models) show none.
 		line += " · " + Dollars(cost)
 	}
 	if len(running) == 3 && running[0] > 0 {
-		line += " · " + shellsLabel(running[0], 0, running[1], running[2], 0) + " still running"
+		line += " · " + shellsLabel(running[0], 0, running[1], running[2], 0) + i18n.T(" still running")
 	}
 	if o.Plain {
 		return "\n" + line + "\n\n"
@@ -1120,11 +1127,11 @@ func RenderEvent(o *Options, ev *core.Event) string {
 	case "approval.required":
 		return st.yellow.Render("⚠ approval required") + "\n"
 	case "context.compacting":
-		return st.dim.Render("✻ Compacting conversation…") + "\n"
+		return st.dim.Render("✻ "+i18n.T("Compacting conversation")+"…") + "\n"
 	case "context.compacted":
 		before, _ := ev.Data["tokens_before"].(float64)
 		after, _ := ev.Data["tokens_after"].(float64)
-		return st.dim.Render(fmt.Sprintf("✻ Conversation compacted · %s → %s tokens",
+		return st.dim.Render(i18n.F("✻ Conversation compacted · %s → %s tokens",
 			humanTokens(int64(before)), humanTokens(int64(after)))) + "\n"
 	case "model.reasoning_off":
 		n, _ := ev.Data["missing"].(float64)
