@@ -2525,9 +2525,6 @@ executor writes and reaches (PRD-060). It is off by default.
   the files that count are added up. OnlyBash has no proxy that puts a real value into requests, so
   an entry with `"mode": "mask"` is hidden like one with `deny`; in Claude Code's object the start says so.
   Commands that you let run outside the sandbox can read the files.
-* Set `"failIfUnavailable": true` beside `"enabled": true` for now: without it, a turn
-  whose test of the sandbox fails, also by chance, runs its commands without one. If a
-  turn is refused although the sandbox works, try again.
 * `failIfUnavailable` says what happens where there is no sandbox. `true`: OnlyBash
   does not start. `false`, and with `enabled` also when it is not set, as in Claude
   Code: commands run without one, and the start says so. Not so with

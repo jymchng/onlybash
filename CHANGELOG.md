@@ -15,7 +15,8 @@ the GitHub release notes.
 
 ### Security
 - Unpacking, copying or downloading files over your home folder or OnlyBash's own asks when it could replace what you approved. (card #497)
-- SECURITY.md and the docs: set `failIfUnavailable: true` beside `sandbox.enabled` for now. Without it, a turn whose test of the sandbox fails runs its commands without one. The repair follows. (card #503)
+- **The sandbox no longer lets commands run open when it fails for a moment.** With `sandbox.enabled` and without `failIfUnavailable: true`, one failed test at the start of a turn was enough for that, and only the daemon's log said so. Now it is tried again and then refuses the commands. They run without a sandbox only on a computer that has none, and the conversation, `doctor` and `/sandbox` say so. (card #503)
+- **A session that the agent starts (`spawn_session`) is never in a looser mode than the conversation that starts it.** The agent could name any mode, and nobody was asked. Now manual mode asks, auto mode's judge looks at it, plan mode plans; `allow`, `ask` and `deny` rules for `spawn_session` hold, and restrictions by flags go along. (card #497)
 
 ### Added
 - **Amazon Bedrock, Google Cloud (Vertex AI) and Microsoft Foundry** for Anthropic's models, with the sign-ins that you have there: AWS profiles, roles, SSO or a Bedrock key; gcloud's sign-in, a service account or workload identity; `az login` or a key. `/model` lists what the cloud reports; `awsAuthRefresh` and `gcpAuthRefresh` sign in again. `azure` takes your resource's address, on the v1 API or a dated `api-version`. **None was tried with a real account yet.** (#46, card #492)
@@ -41,6 +42,7 @@ the GitHub release notes.
 - The run times and the order of background commands and workflows are right when the computer's clock is set in between. (card #493)
 - Enter runs the marked command of the `/` menu; `/init` names `/import`; `/stop` works in the agents hub. (card #491)
 - On Linux, a terminal with a lower `ulimit -Hq` than the daemon is told that OnlyBash takes it for a program, and how to end that; since v0.8.206. (card #497)
+- **A turn needs a third of the work it needed in v0.8.206**, whose new check looked for the caller at each request instead of once for each connection. (card #497)
 
 ## [0.8.206] - 2026-12-29
 
