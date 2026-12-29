@@ -80,6 +80,7 @@ func (s *Server) mountRemoteRoutes(r chi.Router) {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"hosts": s.remote.Hosts(r.Context(), r.URL.Query().Get("check") != "false")})
 	})
+	s.mountReceived(r)
 	r.HandleFunc("/remote/hosts/{host}/*", func(w http.ResponseWriter, r *http.Request) {
 		if s.remote == nil {
 			respondError(w, r, errNotFound("remote host"))

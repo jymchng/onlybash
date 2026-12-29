@@ -250,7 +250,7 @@ func (m *model) pasteClipboard() tea.Cmd {
 	m.toast, m.toastUntil = i18n.T("Pasting…"), time.Now().Add(clipboardWait)
 	rs := []rune(m.input.Value())
 	before := string(rs[:min(m.input.Position(), len(rs))])
-	sys, place := systemClipboard, m.signInPlace()
+	sys, place, c := systemClipboard, m.signInPlace(), m.opts.Client
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), clipboardWait)
 		defer cancel()
@@ -258,7 +258,7 @@ func (m *model) pasteClipboard() tea.Cmd {
 		if msg.picture, msg.why = sys.picture(ctx); msg.picture != nil {
 			if err := runtime.CheckImage(msg.picture); err != nil {
 				msg.picture, msg.why = nil, i18n.F("The picture cannot be sent: %s.", err)
-			} else if place != "" {
+			} else if place != "" && (c == nil || !c.TakesFiles(ctx)) {
 				msg.picture, msg.why = nil, i18n.F("A picture cannot be pasted for %s. Copy the file there and give its full path in the prompt.", place)
 			}
 			return msg
@@ -342,16 +342,23 @@ func (m *model) takesPictures(name, args string) error {
 // after it has made sure that the model can see. It returns the files' names,
 // one per line. The daemon deletes them; undo does if it was never told.
 func handOver(ctx context.Context, c *client.Client, session, agent string, ids []int, pictures [][]byte) (names string, undo func(), err error) {
-	undo = func() {}
+	if err := maySend(ctx, c, session, agent, ids, pictures); err != nil {
+		return "", func() {}, err
+	}
+	return keepPictures(pictures)
+}
+
+// maySend says why the pictures of a prompt cannot go with it.
+func maySend(ctx context.Context, c *client.Client, session, agent string, ids []int, pictures [][]byte) error {
 	for i, data := range pictures {
 		if data == nil {
-			return "", undo, errs.Errorf("%s is no longer kept; paste it again", imageToken(ids[i]))
+			return errs.Errorf("%s is no longer kept; paste it again", imageToken(ids[i]))
 		}
 	}
 	if name := c.BlindModel(ctx, session, agent); name != "" {
-		return "", undo, errs.Errorf("the model %s cannot see pictures, so nothing was sent; choose another with /model, or press ↑ and delete %s", name, imageToken(ids[0]))
+		return errs.Errorf("the model %s cannot see pictures, so nothing was sent; choose another with /model, or press ↑ and delete %s", name, imageToken(ids[0]))
 	}
-	return keepPictures(pictures)
+	return nil
 }
 
 // keepPictures is the writing part of handOver.

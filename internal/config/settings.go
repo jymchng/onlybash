@@ -655,6 +655,10 @@ func Home() string {
 // daemon to take.
 func PastedImagesDir() string { return filepath.Join(Home(), "pasted") }
 
+// ReceivedDir has the files that terminals on other computers sent for a
+// prompt to a conversation here, each in a folder of its own.
+func ReceivedDir() string { return filepath.Join(Home(), "received") }
+
 // SweepPastedImages deletes the pictures nobody took within a day: those of a
 // cancelled prompt or of a crash.
 func SweepPastedImages() {

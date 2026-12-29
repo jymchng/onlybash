@@ -120,7 +120,10 @@ func (m provenance) namedFiles(text string) string {
 
 // foundPath is a path as it stood in the text, without quotes and
 // backslashes, and what it means.
-type foundPath struct{ word, path string }
+type foundPath struct {
+	word, path string
+	from, to   int // where it is in the text, with its quotes
+}
 
 // findPaths finds the absolute paths in text, as typed or as a terminal
 // writes a dropped file: quoted, with backslashes, or as a file:// address.
@@ -141,11 +144,19 @@ func findPaths(text string) (paths []foundPath, only bool) {
 		if p == "" {
 			only = false
 		} else {
-			paths = append(paths, foundPath{word: word, path: p})
+			paths = append(paths, foundPath{word: word, path: p, from: i, to: pathEnd(text, i, end)})
 		}
 		i = max(end, start+1)
 	}
 	return paths, only && len(paths) > 0
+}
+
+// pathEnd is the end of the word at i without the punctuation behind it.
+func pathEnd(s string, i, end int) int {
+	if strings.IndexByte("'\"`", s[i]) >= 0 {
+		return end
+	}
+	return i + len(strings.TrimRight(s[i:end], ".,;:?!)]}>'\"`"))
 }
 
 // shellWord reads the word at i, without its quotes and backslashes, and

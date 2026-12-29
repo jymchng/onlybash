@@ -40,8 +40,9 @@ var modeOrder = []core.AutonomyMode{core.ModeGuided, core.ModeAdaptive, core.Mod
 type (
 	// turnStartedMsg carries the task id returned by submission.
 	turnStartedMsg struct {
-		taskID, program string // see client.TaskRef.TakenForProgram
-		sent            int    // on another computer: 1 + the turn that sent it
+		taskID, program string   // see client.TaskRef.TakenForProgram
+		sent            int      // on another computer: 1 + the turn that sent it
+		stay            []string // of the files, see sending
 	}
 	// streamOpenedMsg carries an open SSE stream.
 	streamOpenedMsg struct {
@@ -580,7 +581,7 @@ func (m *model) begin() tea.Cmd {
 	} else if m.isCommand(m.opts.InitialPrompt) {
 		resume = func() tea.Msg { return launchCommand{} }
 	} else if m.opts.InitialPrompt != "" {
-		resume = m.submitWith(m.opts.InitialPrompt, "", strings.Join(m.fileMentions(m.opts.InitialPrompt), "\n"), nil)
+		resume = m.submitWith(m.opts.InitialPrompt, "", strings.Join(m.fileMentions(m.opts.InitialPrompt), "\n"), nil, nil)
 	}
 	if m.opts.GoalFlow != nil && resume == nil {
 		resume = func() tea.Msg { return startFlowAtLaunch{} }
@@ -1576,6 +1577,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.clearReconnect()
 		m.reconnects, m.aside.wait = 0, nil
 		m.shellAid.sent()
+		m.sayStayed(msg.stay)
 		m.takenForProgram(msg.program)
 		m.taskID, m.aside.limits.task = msg.taskID, msg.taskID
 		if m.startedAs = m.startSource; m.startedAs == "" {
@@ -2534,18 +2536,17 @@ func (m *model) applyMode() tea.Cmd {
 // submit starts a task with a prompt this client made or was given.
 //
 //go:noinline
-func (m *model) submit(text string) tea.Cmd { return m.submitWith(text, "", "", nil) }
+func (m *model) submit(text string) tea.Cmd { return m.submitWith(text, "", "", nil, nil) }
 
 // submitTyped starts a task with a prompt the person wrote here: view_image
 // may open the pictures it names, and it carries those pasted into it and the
 // files it mentions.
 func (m *model) submitTyped(text string) tea.Cmd {
 	m.aside.limits.runs = 0
-	m.sayFilesHere(text)
-	return m.submitWith(text, m.namedFiles(text), strings.Join(m.fileMentions(text), "\n"), m.picturesIn(text))
+	return m.submitWith(text, m.namedFiles(text), strings.Join(m.fileMentions(text), "\n"), m.picturesIn(text), m.droppedFiles(text))
 }
 
-func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.Cmd {
+func (m *model) submitWith(text, named, mentions string, pictureIDs []int, there *sending) tea.Cmd {
 	c := m.opts.Client
 	agentID := m.opts.AgentID
 	execution := m.opts.turnExecution()
@@ -2581,6 +2582,13 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 		wctx, stop := context.WithTimeout(context.Background(), endWait)
 		waitEnded(wctx, ending)
 		stop()
+		input, stay := text, []string(nil)
+		if there != nil {
+			var err error
+			if input, stay, err = there.with(c, sessionID, agentID, pictureIDs, pictures, text, metadata); err != nil {
+				return turnErrMsg{err: err}
+			}
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		made := ""
@@ -2597,7 +2605,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 			}
 		}
 		undo := func() {}
-		if len(pictures) > 0 {
+		if len(pictures) > 0 && there == nil {
 			var names string
 			var err error
 			if names, undo, err = handOver(ctx, c, sessionID, agentID, pictureIDs, pictures); err != nil {
@@ -2607,7 +2615,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 			metadata[core.MetaPastedImages] = names
 		}
 		ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{
-			Input:     text,
+			Input:     input,
 			Execution: &execution,
 			// Continuing the session gives the model its transcript, so it
 			// remembers earlier turns.
@@ -2620,7 +2628,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 			unmake()
 			return turnErrMsg{err: err}
 		}
-		return turnStartedMsg{taskID: ref.TaskID, program: ref.TakenForProgram()}
+		return turnStartedMsg{taskID: ref.TaskID, program: ref.TakenForProgram(), stay: stay}
 	})
 }
 

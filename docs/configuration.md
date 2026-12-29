@@ -1141,6 +1141,19 @@ reported at once. Connecting over SSH may take two minutes on a slow line and
 goes on between requests. A changed host key is refused: the message gives
 the new fingerprint and the way to accept it.
 
+### Pictures and files for a conversation on a host
+
+In a conversation on another computer (`onlybash attach box:demo`) a picture
+that you paste and a file that you drop on the terminal are sent there with the
+prompt. The picture is kept with the conversation, as here. The file goes to
+`~/.onlybash/received/` on that computer, the prompt names it there, and it is
+deleted after 30 days. With one prompt go at most 10, each up to 32 MB, together
+64 MB. A path that you type is taken as one on the other computer, as before.
+
+An OnlyBash there that is older, or that shares a database with other servers,
+does not take them: a picture is then refused when you paste it, and a file
+stays here while the prompt goes out. OnlyBash says so each time.
+
 ## Cluster fabric
 
 Servers that share one Postgres (`ONLYBASH_DB_URL`) and one NATS
@@ -2875,7 +2888,7 @@ cannot write it:
 * `settings.json`, `settings.local.json`, `settings.example.json`, `keybindings.json`, and
   every `*.md` and `*.sh`;
 * the folders `agents`, `bin`, `ca`, `commands`, `crashes`, `debug`, `hooks`, `output-styles`,
-  `pasted`, `projects`, `rules`, `scripts`, `sessions`, `skills`, `tasks`, `themes`, `workflows`
+  `pasted`, `projects`, `received`, `rules`, `scripts`, `sessions`, `skills`, `tasks`, `themes`, `workflows`
   and `worktrees`, and `plugins` without the saved secret options;
 * what `onlybash doctor` and `onlybash config` read: `hook-approvals.json`, `mcp-approvals.json`,
   `folder-trust.json`, `last-version.json`, `daemon.lock` and `daemon.log`;
