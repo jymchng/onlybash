@@ -106,7 +106,8 @@ export async function signIn(code) {
   }
 }
 export async function signOut() {
-  try { await write('/web/sign-out'); } finally { keep(''); }
+  await write('/web/sign-out'); // until it is done, the key still opens everything
+  keep('');
 }
 export const me = () => read('/web/me');
 

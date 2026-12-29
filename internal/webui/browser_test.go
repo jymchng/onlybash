@@ -156,3 +156,32 @@ func TestUsedAddressInASecondTab(t *testing.T) {
 	stranger.Go(address + "#code=standin-code")
 	stranger.Sees("not good any more")
 }
+
+// The page says "signed out" when the server has done it, and not before.
+func TestSignOutThatFails(t *testing.T) {
+	b := chrome.Start(t)
+	var tries atomic.Int32
+	address := pageLab(t, func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path != "/web/sign-out" || tries.Add(1) > 2 {
+			return false
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"error":{"code":"internal","message":"This browser is still signed in: the disk is full."}}`))
+		return true
+	})
+	p := b.Phone()
+	p.Go(address + "#code=standin-code")
+	p.Sees(first)
+	p.Press("Sign out")
+	p.Sees("the disk is full")
+	p.Shot("still-signed-in")
+	p.Press("Back")
+	p.Sees(first)
+	p.Press("Sign out")
+	p.Sees("the disk is full")
+	p.Press("Try again")
+	p.Sees("You are signed out")
+	p.Reload()
+	p.Sees("You are signed out")
+}

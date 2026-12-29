@@ -115,7 +115,12 @@ func (s *Server) handle(pattern string, params []string, h handler) {
 		if c == nil {
 			c = &http.Cookie{}
 		}
-		d, ok := s.o.Devices.find(c.Value, r.Header.Get(KeyHeader))
+		d, ok, err := s.o.Devices.find(c.Value, r.Header.Get(KeyHeader))
+		if err != nil { // no 401: the page would throw its key away
+			slog.Warn("web: who is signed in", "err", err)
+			fail(w, refuse(http.StatusServiceUnavailable, "devices", "The list of signed-in browsers cannot be read now. Try again; onlybash doctor says more."))
+			return
+		}
 		if !ok {
 			if wait := s.strange.allow(address(r)); wait > 0 {
 				fail(w, slowDown(wait))
@@ -295,7 +300,8 @@ func (s *Server) signOut(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if _, err := s.o.Devices.forget(deviceOf(r).ID); err != nil {
-		return err
+		slog.Warn("web: sign out", "err", err)
+		return refuse(http.StatusInternalServerError, "internal", "This browser is still signed in: the list of signed-in browsers could not be changed.")
 	}
 	s.streams.check(s.o.Devices.signedIn)
 	http.SetCookie(w, s.newCookie("", -1))

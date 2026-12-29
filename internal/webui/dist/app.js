@@ -113,6 +113,20 @@ async function signIn(given) {
   }
 }
 
+async function signOut() {
+  try {
+    await api.signOut();
+  } catch (err) {
+    if (err.status === 401) return; // it was already, and the page says so
+    leave();
+    note(el('h1', {}, 'Not signed out'), el('p', {}, err.message),
+      el('p', {}, 'This browser stays signed in until it works. On your computer, ', el('code', {}, 'onlybash web devices'), ' lists it and can sign it out.'),
+      button('Try again', signOut, 'main-one'), button('Back', start));
+    return;
+  }
+  signedOut();
+}
+
 async function start() {
   if (!api.hasKey()) return signedOut();
   waiting('Connecting…');
@@ -124,10 +138,7 @@ async function start() {
     return;
   }
   store = new Store((err) => say(err.message, true));
-  list = new List($('list'), store, async () => {
-    await api.signOut().catch(() => {});
-    signedOut();
-  });
+  list = new List($('list'), store, signOut);
   let waited = '';
   store.addEventListener('counted', (e) => {
     title();
