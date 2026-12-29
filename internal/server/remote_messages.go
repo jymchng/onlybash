@@ -170,6 +170,7 @@ func hears(mirror *core.Session, session string) bool {
 // does, so that a quick answer finds it. task, when set, is the running turn
 // the message joins; its answer goes to the writer too.
 func (h *remoteHub) asks(ctx context.Context, mirrorID, session, task string) error {
+	h.gate.asked(session, mirrorID)
 	_, err := h.updateMirror(ctx, mirrorID, func(s *core.Session) bool {
 		r := s.Remote
 		r.Askers = append(slices.DeleteFunc(r.Askers, func(a string) bool { return a == session }), session)

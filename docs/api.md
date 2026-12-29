@@ -264,6 +264,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`, `auth_success`, `auth_storage_failure`, `elicitation_dialog`, `elicitation_url_dialog`, `quota_auto_resume_fired`, `quota_auto_resume_stale`, `quota_auto_resume_disabled`) or `{"event":"DirectoryAdded","kind":"slash_command","message":"/full/path"}`. The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones and `terminal_sequence` of `Notification` hooks, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
 | `GET` | `/v1/sessions/{session_id}/diff` | What the session, or one turn, changed, as a git patch. See [Rewind](#rewind) |
+| `POST` | `/v1/sessions/{session_id}/opened` | Say with which flags a terminal opened the conversation: body `{"metadata": {…}}` as for a prompt. Those that take something away (rules, tools, settings, `--restricted` and the like) hold, beside its own, for every turn that starts there without that terminal, until the person sends a prompt. `204`; not for programs of the agent |
 | `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/heartbeat` | Extend the session lease. |
 | `POST` | `/v1/sessions/{session_id}/pause` | Pause between turns. |
@@ -973,7 +974,8 @@ session event's or an http hook failed, with `failed: true` for the latter) and
 too often. `terminal_sequence` is a checked `terminalSequence`, for the terminal that shows the conversation;
 check it again before you write it. The rest of a hook's output is not in the events.
 `hook.missed` (`event`, `source`, `name`, `why`) says that a hook of the managed settings gave no answer that counts, because
-it could not be started, took too long or printed JSON that cannot be used, and that the run goes on without it.
+it could not be started, took too long or printed JSON that cannot be used, and that the run goes on without it. The conversation and `onlybash run`
+show it as a line, `-p` on stderr.
 `hooks.withheld` (`file`, `count`, `reason`: a source `status`) says hooks did
 not run: one per file as a run starts (for a skill's file when it is first used, with `kind`
 and `how`, the command that changes it), and one with `command` when a script
@@ -1048,7 +1050,7 @@ the command `awsAuthRefresh` or `gcpAuthRefresh` prints, the request waits for a
 cloud. `attempt` 0 with `status` 429: the request has not been sent, because the provider limits the rate and
 others wait before it. When no answer began within the request timeout,
 `waited_ms` is that time. `retry_after_ms` is the wait the provider
-asked for (`Retry-After`, or for a 429 its rate-limit reset headers), 0 when it named
+asked for (`Retry-After`, or for a 429 its rate-limit reset headers or the words of the refusal), 0 when it named
 none, and `host` is the server that was asked, empty for a broken stream. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
 `ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that
@@ -1621,9 +1623,15 @@ spawner. The message is kept as the event `session.message` (`to`,
 `message`; at most 8 KiB) of the running turn, `status` is `sent`, and the
 origin fetches it, also after a dropped connection. It arrives as a notice
 that says it comes from an agent elsewhere, not from the user, and that it
-gives no permission. A message whose answer is lost on the way is sent again
+gives no permission. Of the turns and messages of one session on another
+machine, ten come through one by one, one more each minute, and one more for
+each message that goes to it. After that they are put together: one notice with
+their number and the newest three in full, first after a minute, then after 2,
+4, 8 and 10 while they go on. Its `session.notice_delivered` has the `kind`
+`several`, the number as `outcome` ("57 turns and 1 message") and the state of
+the last turn as `last_outcome`. A message whose answer is lost on the way is sent again
 under the same id for up to 90 seconds and counts once, also when it joins a
-running turn (capability `messages.once`; an older host gets it once, and the
+running turn or the host's daemon starts again meanwhile (capability `messages.once`; an older host gets it once, and the
 error says that it may have arrived). `onlybash msg <host>:<session>` does the
 same. The sender's API token and keys never go to the
 host; only the host's own token does.

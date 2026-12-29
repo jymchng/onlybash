@@ -133,6 +133,9 @@ func (m *model) setLiveLine(before, after string) {
 // expandPaste replaces the first token in the prompt that stands for text
 // with the text itself.
 func (m *model) expandPaste(text string) bool {
+	if !expandable(text) {
+		return false
+	}
 	for i, row := range m.pasteHead {
 		if loc := m.tokenOf(row, text); loc != nil {
 			rows := strings.Split(row[:loc[0]]+text+row[loc[1]:], "\n")
@@ -155,6 +158,19 @@ func (m *model) expandPaste(text string) bool {
 		loc := m.tokenOf(v, text)
 		m.setLiveLine(v[:loc[0]]+text, v[loc[1]:])
 		return true
+	}
+	return false
+}
+
+// expandable is false for a text that would make each key slow: every key
+// draws all lines of the prompt.
+func expandable(text string) bool { return len(text) <= 256<<10 }
+
+func (m *model) mayExpandPaste() bool {
+	for id := range m.pasteIDs() {
+		if expandable(m.pastes[id]) {
+			return true
+		}
 	}
 	return false
 }

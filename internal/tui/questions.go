@@ -56,17 +56,18 @@ type questionSheet struct {
 	comment   bool           // the comment field is open on the cursor's row
 	noComment bool           // Tab was pressed where no comment can be given
 	reviewSel int
-	deadline  time.Time     // the answer is due by then; zero: no limit
-	waited    bool          // something else had the keys when it came
-	ready     bool          // it takes keys (question_wait.go)
-	pauseEnds time.Time     // until then only esc counts
-	early     string        // digits typed until then: text may follow
-	scroll    int           // the first line shown of a workflow's script
-	page      int           // how far pgdown goes there; 0: all of it is shown
-	idle      time.Duration // askUserQuestionTimeout, 0: it waits for ever
-	idleSince time.Time     // the last sign of the person
-	away      bool          // it was up
-	plan      *planSheet    // of a question about a plan (plan_question.go)
+	deadline  time.Time                             // the answer is due by then; zero: no limit
+	waited    bool                                  // something else had the keys when it came
+	ready     bool                                  // it takes keys (question_wait.go)
+	pauseEnds time.Time                             // until then only esc counts
+	early     string                                // digits typed until then: text may follow
+	scroll    int                                   // the first line shown of a workflow's script
+	page      int                                   // how far pgdown goes there; 0: all of it is shown
+	idle      time.Duration                         // askUserQuestionTimeout, 0: it waits for ever
+	idleSince time.Time                             // the last sign of the person
+	away      bool                                  // it was up
+	plan      *planSheet                            // of a question about a plan (plan_question.go)
+	choose    func(m *model, answer string) tea.Cmd // of a menu of this window (local_menu.go)
 }
 
 // questionAnsweredMsg reports the server's reply to an answer or decline.
@@ -364,6 +365,9 @@ func questionNumber(msg tea.KeyMsg) (int, bool) {
 func (m *model) submitAnswers() tea.Cmd {
 	s := m.question
 	m.question = nil
+	if s.choose != nil {
+		return s.choose(m, s.answer(0))
+	}
 	if s.plan != nil && s.plan.modes != nil {
 		return m.goOnWithPlan(s)
 	}
@@ -409,7 +413,7 @@ func (m *model) openLink(address string) {
 func (m *model) declineQuestions() tea.Cmd {
 	s := m.question
 	m.question = nil
-	if s.plan != nil && s.plan.modes != nil {
+	if s.choose != nil || s.plan != nil && s.plan.modes != nil {
 		return nil // nobody waits for the answer
 	}
 	m.history = append(m.history, renderDeclined(m.styles, s.questions, flowWidth))

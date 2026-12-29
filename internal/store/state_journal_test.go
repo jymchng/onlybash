@@ -171,8 +171,15 @@ func TestJournalReplay(t *testing.T) {
 			journals++
 		}
 		// The same store written whole.
-		whole := &Memory{path: filepath.Join(plain, "state.json"), logs: m.logs, agents: m.agents, sessions: m.sessions, tasks: m.tasks,
+		whole := &Memory{path: filepath.Join(plain, "state.json"), logs: m.logs, agents: m.agents, sessions: m.sessions, tasks: map[string]*core.Task{},
 			eventSeq: m.eventSeq, artifacts: m.artifacts, checkpoints: m.checkpoints, workflowRuns: m.workflowRuns, schedules: m.schedules, eventsByTask: map[string][]*core.Event{}}
+		all, err := m.ListTasks(t.Context(), TaskFilter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, one := range all {
+			whole.tasks[one.ID] = one
+		}
 		save(t, whole)
 		if got, want := records(t, dir), records(t, plain); got != want {
 			t.Fatalf("after step %d: %s\nwant %s", i, got, want)

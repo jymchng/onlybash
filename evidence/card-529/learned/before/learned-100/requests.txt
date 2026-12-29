@@ -1,0 +1,12 @@
+asks for 128000 tokens, temperature 0.7, pictures 0: hello
+  -> 400 max_tokens is too large: 128000. This model supports at most 16384 completion tokens, whereas you provided 128000.
+asks for 128000 tokens, temperature 0.7, pictures 0: hello
+  -> 400 max_tokens is too large: 128000. This model supports at most 16384 completion tokens, whereas you provided 128000.
+asks for 16384 tokens, temperature 0.7, pictures 0: hello
+asks for 16384 tokens, temperature 0.7, pictures 0: hello again
+asks for 16384 tokens, temperature 0.7, pictures 0: my credit
+  -> 402 This request requires more credits, or fewer max_tokens. You requested up to 16384 tokens, but can only afford 5123.
+asks for 5123 tokens, temperature 0.7, pictures 0: my credit
+asks for 5123 tokens, temperature 0.7, pictures 2: look at @pic.png  <mentioned-files> Read
+  -> 404 No endpoints found that support image input
+asks for 5123 tokens, temperature 0.7, pictures 0: look at @pic.png  <mentioned-files> Read

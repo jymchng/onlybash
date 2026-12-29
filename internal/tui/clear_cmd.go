@@ -152,7 +152,26 @@ func (m *model) enterConversation() tea.Cmd {
 		m.rootTasks, m.subagents = p.roots, p.agents
 		delete(m.parked, m.sessionID)
 	}
-	return tea.Batch(m.loadTeamTasks(), m.pollShells(), m.fetchGoal(m.sessionID), m.findFlow(nil, true), m.loadSubagents(), m.ensurePolling())
+	return tea.Batch(m.tellOpened(), m.loadTeamTasks(), m.pollShells(), m.fetchGoal(m.sessionID), m.findFlow(nil, true), m.loadSubagents(), m.ensurePolling())
+}
+
+// tellOpened tells the server the flags of this terminal when they take
+// something away: until the person sends a prompt with them, a schedule, a
+// message or a browser could start a turn there that does not know them. An
+// older server has no use for them.
+func (m *model) tellOpened() tea.Cmd {
+	c, id, o := m.opts.Client, m.sessionID, &m.opts
+	if c == nil || id == "" || !(o.Restricted || o.Bare || o.SafeMode || o.RequireHooks || o.RefusePrompts || o.StrictMCPConfig || o.DisableSlashCommands ||
+		o.Tools != "" || len(o.DisallowedTools) > 0 || o.Settings != "" || o.SettingSources != "") {
+		return nil
+	}
+	flags := taskMetadata(o)
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+		defer cancel()
+		_ = c.Opened(ctx, id, flags)
+		return nil
+	}
 }
 
 // schedulesIn says which schedules go on in session id.

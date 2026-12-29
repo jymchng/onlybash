@@ -31,7 +31,7 @@ func PaidFrom(ctx context.Context, m *BudgetMeter) context.Context {
 // ctx was made from.
 func withBudget(ctx context.Context, m *BudgetMeter) context.Context {
 	if _, limit := m.budget(); limit <= 0 {
-		m = m.within
+		m = m.above()
 	}
 	return PaidFrom(ctx, m)
 }
@@ -97,7 +97,7 @@ func (m *BudgetMeter) addAgent(usd float64) (err error) {
 
 // exhausted says that a budget the run works within is used up, "" for none.
 func (m *BudgetMeter) exhausted() string {
-	for up := m.within; up != nil; up = up.within {
+	for up := m.above(); up != nil; up = up.above() {
 		if used, limit := up.spent(); used >= limit {
 			return up.usedUp(used, limit)
 		}

@@ -1177,3 +1177,9 @@ func (c *Client) AnswerFrom(ctx context.Context, id, by string, answers map[stri
 	}
 	return c.do(ctx, "POST", "/v1/approvals/"+id+"/answer", in, nil)
 }
+
+// Opened tells the server the flags with which a terminal opened a
+// conversation, as the metadata of a prompt.
+func (c *Client) Opened(ctx context.Context, sessionID string, metadata map[string]string) error {
+	return c.do(ctx, "POST", "/v1/sessions/"+url.PathEscape(sessionID)+"/opened", map[string]any{"metadata": metadata}, nil)
+}
