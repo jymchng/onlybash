@@ -14,6 +14,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -51,7 +52,7 @@ func (m *model) startTips() {
 	t, set := &m.aside.tips, m.opts.screen().SpinnerTipsOverride
 	list, err := set.List()
 	if err != nil {
-		m.toast, m.toastUntil = "No tips from tipsFile: "+m.errText(err, ""), time.Now().Add(tipInterval)
+		m.toast, m.toastUntil = i18n.T("No tips from tipsFile: ")+m.errText(err, ""), time.Now().Add(tipInterval)
 	}
 	if len(list) == 0 {
 		t.list, m.tip = nil, WorkingTips[0]

@@ -18,8 +18,11 @@ type RewindPrompt struct {
 	Insertions      int    `json:"insertions"`
 	Deletions       int    `json:"deletions"`
 	CanRestoreFiles bool   `json:"can_restore_files"`
-	Reason          string `json:"reason"`
-	Summarized      bool   `json:"summarized"` // it is among messages that a summary stands for
+	// Unfinished: the turn was cut short before it was known what it changed,
+	// as when the daemon was killed.
+	Unfinished bool   `json:"unfinished,omitempty"`
+	Reason     string `json:"reason"`
+	Summarized bool   `json:"summarized"` // it is among messages that a summary stands for
 }
 
 // RewindInfo is what a session can be rewound to.
@@ -79,6 +82,12 @@ type SessionDiff struct {
 	Patch  string `json:"patch"`
 	Cut    bool   `json:"cut"`    // its last files are missing
 	Reason string `json:"reason"` // why there is none
+	// Sizes has the bytes of the binary files.
+	Sizes map[string]int64 `json:"sizes"`
+	// Withheld are the files that a Read rule is about.
+	Withheld []string `json:"withheld"`
+	// RulesAsked is missing from a daemon that does not know of Withheld.
+	RulesAsked bool `json:"rules_asked"`
 }
 
 // SessionDiff reads what a session changed, or with a task one turn.

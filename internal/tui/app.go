@@ -24,6 +24,7 @@ import (
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -38,7 +39,10 @@ var modeOrder = []core.AutonomyMode{core.ModeGuided, core.ModeAdaptive, core.Mod
 
 type (
 	// turnStartedMsg carries the task id returned by submission.
-	turnStartedMsg struct{ taskID, program string } // see client.TaskRef.TakenForProgram
+	turnStartedMsg struct {
+		taskID, program string // see client.TaskRef.TakenForProgram
+		sent            int    // on another computer: 1 + the turn that sent it
+	}
 	// streamOpenedMsg carries an open SSE stream.
 	streamOpenedMsg struct {
 		stream *client.EventStream
@@ -503,10 +507,15 @@ func (m *model) setUp(o *Options) {
 	if f, err := readKeybindings(); err == nil && !o.SafeMode {
 		m.keymap = f.keys
 	}
+	m.aside.keys.watched = !o.SafeMode
+	m.aside.keys.changed()
 	m.histPos = -1
 	m.typed = new(typedHistory)
 	m.loadPrompts()
 	m.history = append(m.history, headerMarker)
+	if o.FromClaudeCode && !o.SafeMode && !o.RemoteServer {
+		m.history = append(m.history, newcomerLine)
+	}
 	if n := len(o.Announcements); n > 0 {
 		m.history = append(m.history, announcement(m.styles, o.Announcements[rand.IntN(n)]))
 	}
@@ -892,6 +901,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m.update(msg.msg)
 
+	case lastPlanMsg:
+		m.lastPlanEdited(msg)
+		return m, nil
 	case memoryEditorMsg:
 		if m.memoryPanel != nil && msg.err != nil {
 			m.memoryPanel.problem = m.errText(msg.err, "")
@@ -905,6 +917,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if msg.Type == tea.KeyEsc {
 			escs, msg.Alt = msg.Alt, false // two fast Escs that came as one
 		}
+		m.freshKeys()
 		bound := false // keybindings.json gave the key an action: not vim's
 		if len(m.keymap) > 0 {
 			var cmd tea.Cmd
@@ -1072,7 +1085,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
 				m.menuOpen, m.mentionOpen = false, false
-			} else if m.leaveLimit() {
+			} else if m.leaveLimit() || m.leaveGoalRetry() {
 				return m, nil
 			}
 			return m, m.confirmExit(false)
@@ -1189,7 +1202,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				// after it, as when main's turn is interrupted.
 				return m, m.interrupt()
 			}
-			if m.leaveLimit() {
+			if m.leaveLimit() || m.leaveGoalRetry() {
 				return m, nil
 			}
 			if cmd, done := m.endLoop(); done {
@@ -1372,7 +1385,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			// While an agent is viewed, typed text goes to that agent.
 			if e := m.viewedEntry(); e != nil && text != "" {
 				if len(m.picturesIn(text)) > 0 {
-					m.pictureNotice("A pasted picture goes to the main conversation only; esc returns to it")
+					m.pictureNotice(i18n.T("A pasted picture goes to the main conversation only; esc returns to it"))
 					return m, nil
 				}
 				m.input.Reset()
@@ -1426,7 +1439,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	case goalRemoteMsg:
 		m.applyRemoteGoal(msg)
-		return m, nil
+		return m, m.offerGoal()
+	case takeGoalMsg:
+		return m, m.takeGoal(msg)
+	case goalRetryMsg:
+		return m, m.applyGoalRetry(msg)
 
 	case serverWakesMsg:
 		m.serverWakes = msg.on
@@ -1493,7 +1510,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.takeFocusDiff(msg)
 		return m, nil
 
+	case answerSilentMsg:
+		return m, m.answerSilent(msg)
+
 	case questionAnsweredMsg:
+		m.answerArrived()
 		if msg.err != nil {
 			m.planMove = nil
 			m.history = append(m.history, m.errorLine("Your answer did not arrive. "+m.errText(msg.err, "")))
@@ -1536,7 +1557,15 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.shellAid.listed(msg)
 		return m, nil
 
+	case hostSilentMsg:
+		return m, m.hostSilent(msg)
+
 	case turnStartedMsg:
+		if cmd, late := m.startedLate(msg); late {
+			return m, cmd
+		}
+		m.clearReconnect()
+		m.reconnects, m.aside.wait = 0, nil
 		m.shellAid.sent()
 		m.takenForProgram(msg.program)
 		m.taskID, m.aside.limits.task = msg.taskID, msg.taskID
@@ -1591,7 +1620,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case viewersGoneMsg:
 		m.applyViewersGone(msg)
-		return m, nil
+		return m, m.fetchGoal(m.sessionID)
 
 	case notifyReconnectMsg:
 		return m, m.openNotes()
@@ -1668,7 +1697,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		m.stream = msg.stream
 		m.cancel = msg.cancel
-		m.reconnects = 0
+		m.reconnects, m.aside.wait = 0, nil
 		m.clearReconnect()
 		return m, m.readEvent()
 
@@ -1833,11 +1862,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.picker = nil
 		// A short notification, not a transcript line: the switch shows above
 		// the prompt for a few seconds and the conversation stays clean.
-		notice := fmt.Sprintf("Set model to %s (%s)", msg.model, msg.provider)
+		notice := i18n.F("Set model to %s (%s)", msg.model, msg.provider)
 		if msg.scope == modelScopeSession {
-			notice += " · this session only"
+			notice += i18n.T(" · this session only")
 		} else {
-			notice += " · default for new sessions"
+			notice += i18n.T(" · default for new sessions")
 		}
 		m.toast, m.toastUntil = notice, time.Now().Add(4*time.Second)
 		// The conversation the picker targeted: the main one updates its
@@ -1987,6 +2016,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	case permissionPushedMsg:
 		return m, m.permissionPushed(msg)
+	case permissionAgainMsg:
+		return m, m.pushPermissionAgain(msg)
 	case interruptFailMsg:
 		// The local view already says interrupted; telling the operator the
 		// server could not stop it keeps the two from diverging silently.
@@ -2006,7 +2037,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if m.compactedIdle(&msg) {
 			return m, nil
 		}
-		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf(
+		m.history = append(m.history, m.styles.dim.Render(i18n.F(
 			"✻ Conversation compacted · %s → %s tokens · the next turn starts from the summary",
 			humanTokens(int64(msg.res.TokensBefore)), humanTokens(int64(msg.res.TokensAfter))))+"\n\n")
 		for _, s := range msg.res.HookMessages {
@@ -2058,16 +2089,16 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.mcpPanel.err = mcpAuthErrText(msg, " Choose Sign in to try again.")
 				return m, nil
 			} else {
-				verb := "Signed out of"
+				said := i18n.F("Signed out of %s", msg.name)
 				if msg.signIn {
-					verb = "Signed in to"
+					said = i18n.F("Signed in to %s", msg.name)
 				}
 				m.mcpPanel.err = ""
 				m.mcpPanel.page = ""
 				if msg.secret { // the toast is behind the panel
 					m.history = append(m.history, "  "+m.styles.dim.Render("Signed out of "+shownText(msg.name)+". Its client secret is deleted too: to sign in again, remove the server and add it with --client-secret.")+"\n\n")
 				}
-				m.toast, m.toastUntil = verb+" "+msg.name, time.Now().Add(4*time.Second)
+				m.toast, m.toastUntil = said, time.Now().Add(4*time.Second)
 			}
 		}
 		return m, m.loadMCP(true, false)
@@ -2422,7 +2453,7 @@ func (m *model) interrupt() tea.Cmd {
 	m.stream = nil
 	m.cancel = nil
 	m.clearReconnect()
-	taskID, c := m.taskID, m.opts.Client
+	taskID := m.taskID
 	m.dropQuestion(taskID)
 	// What is on screen stays: the text so far, or the command's output.
 	m.flushAnswer()
@@ -2438,6 +2469,13 @@ func (m *model) interrupt() tea.Cmd {
 	m.interrupts++
 	m.pauseGoal()
 	m.history = append(m.history, stoppedMark(&m.opts))
+	m.leaveHostWait()
+	return m.interruptTask(taskID)
+}
+
+// interruptTask cancels a turn on the server.
+func (m *model) interruptTask(taskID string) tea.Cmd {
+	c := m.opts.Client
 	if taskID == "" || c == nil {
 		return nil
 	}
@@ -2520,7 +2558,8 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 	}
 	m.shellAid.send(metadata)
 	metadata, ending := startMetadata(metadata, m.startSource), m.ending
-	return func() tea.Msg {
+	key := m.submitKey()
+	return m.sendToHost(func() tea.Msg {
 		if c == nil {
 			return turnErrMsg{err: errs.Errorf("no API client configured")}
 		}
@@ -2560,26 +2599,29 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 			SessionID: sessionID,
 			// The project's skills and MCP servers (see extensions.go).
 			Metadata: metadata,
-		}, "")
+		}, key)
 		if err != nil {
 			undo()
 			unmake()
 			return turnErrMsg{err: err}
 		}
 		return turnStartedMsg{taskID: ref.TaskID, program: ref.TakenForProgram()}
-	}
+	})
 }
 
 // openStream opens the SSE stream for a task.
 //
 //go:noinline
 func (m *model) openStream(taskID string) tea.Cmd {
-	c := m.opts.Client
+	c, onHost := m.opts.Client, m.host() != ""
 	return func() tea.Msg {
 		ctx, cancel := context.WithCancel(context.Background())
 		s, err := c.StreamEvents(ctx, taskID)
 		if err != nil {
 			cancel()
+			if onHost && client.Unanswered(err) { // the turn runs there
+				return streamReconnectFailedMsg{err: err, taskID: taskID}
+			}
 			return turnErrMsg{err: err}
 		}
 		return streamOpenedMsg{stream: s, cancel: cancel, taskID: taskID}
@@ -2637,18 +2679,24 @@ func readStream(s *client.EventStream) (*core.Event, error, bool) {
 	return nil, nil, true
 }
 
-// fetchResult retrieves the final task result after a terminal event.
+// fetchResult is the task's answer after a terminal event: the event's own, or
+// one that is asked for.
 func (m *model) fetchResult(ev *core.Event) tea.Cmd {
 	c := m.opts.Client
 	taskID := m.taskID
 	return func() tea.Msg {
+		if ev != nil {
+			if out, _ := ev.Data["output"].(string); out != "" {
+				return resultMsg{res: &client.TaskResult{Output: out}, final: ev}
+			}
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		res, err := c.Result(ctx, taskID)
 		if err != nil && ev != nil {
-			// The completion event carries the answer: a daemon that sent
-			// it before saving the state refuses the result (409, task not
-			// finished), and that is no reason to show the turn as failed.
+			// A daemon that sent the event before saving the state refuses
+			// the result (409, task not finished): no reason to show the turn
+			// as failed.
 			if out, ok := ev.Data["output"].(string); ok {
 				return resultMsg{res: &client.TaskResult{Output: out}, final: ev}
 			}
@@ -2750,7 +2798,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 			m.toolActs[i].Declined, m.toolActs[i].Failed = no, !no
 			if strings.Contains(summary, "Auto mode blocked this action") {
 				m.turnBlocked = true
-				m.toast, m.toastUntil = m.toolActs[i].Name+" blocked by auto mode · /permissions"+blockRule(summary), time.Now().Add(8*time.Second)
+				m.toast, m.toastUntil = i18n.F("%s blocked by auto mode · /permissions", m.toolActs[i].Name)+blockRule(summary), time.Now().Add(8*time.Second)
 			}
 			if isPermBlock(summary) {
 				a := m.toolActs[i]
@@ -2804,11 +2852,11 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case core.EventHostRefused:
 		host, _ := ev.Data["host"].(string)
 		m.turnBlocked = true
-		m.toast, m.toastUntil = "The sandbox refused a connection to "+shownText(host)+" · /permissions", time.Now().Add(8*time.Second)
+		m.toast, m.toastUntil = i18n.F("The sandbox refused a connection to %s · /permissions", shownText(host)), time.Now().Add(8*time.Second)
 	case core.EventPathClosed:
 		path, _ := ev.Data["path"].(string)
 		m.turnBlocked = true
-		m.toast, m.toastUntil = "The sandbox closes "+shownText(path)+" to commands · /permissions", time.Now().Add(8*time.Second)
+		m.toast, m.toastUntil = i18n.F("The sandbox closes %s to commands · /permissions", shownText(path)), time.Now().Add(8*time.Second)
 	case "session.notice_delivered":
 		// A session this one spawned finished its turn (spawn_session).
 		m.showSessionNotice(ev)
@@ -2902,7 +2950,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		}
 	case "model.reasoning_off", "snapshot.waiting", "snapshot.failed": // its reason can be many lines of git's
 		m.history = append(m.history, RenderEvent(&m.opts, ev))
-	case "budget.unpriced", "budget.warning", "storage.failed":
+	case "budget.unpriced", "budget.warning", "storage.failed", "permission.unsaved":
 		// All of it: what to do about it stands at the end.
 		text := strings.TrimSpace(stripANSI(RenderEvent(&m.opts, ev)))
 		m.history = append(m.history, m.styles.yellow.Render(strings.ReplaceAll(text, "\n", "\n  "))+"\n")
@@ -2922,8 +2970,12 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.notify.turnEnd = turnFailed
 		m.history = append(m.history, m.errorLine(msg))
 		wait := m.waitForLimit(ev, time.Now())
-		m.pauseGoalAfterFailure(msg)
-		return m, tea.Batch(wait, m.readEvent())
+		failure, _ := ev.Data["failure"].(string)
+		retry, waits := m.retryGoal(failure, false)
+		if !waits {
+			m.pauseGoalAfterFailure(msg)
+		}
+		return m, tea.Batch(wait, retry, m.readEvent())
 	case "task.cancelled":
 		m.pauseGoal()
 		m.flushNotices()
@@ -3024,9 +3076,12 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 		m.notify.reply = noticeLine(res.Output)
 		output = res.Output
 	}
-	elapsed := time.Since(m.started)
+	elapsed, ended := time.Since(m.started), time.Now()
 	if final != nil {
 		m.readUsage(final)
+		if !final.At.IsZero() {
+			ended = final.At // of a turn that is only shown again, too
+		}
 		if ms, ok := final.Data["elapsed_ms"].(float64); ok && ms > 0 {
 			elapsed = time.Duration(ms) * time.Millisecond
 		}
@@ -3056,7 +3111,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 		if summary != "" {
 			summary += " · "
 		}
-		summary += fmt.Sprintf("%d/%d todos", done, total)
+		summary += i18n.F("%d/%d todos", done, total)
 	}
 	said := ""
 	if !declined {
@@ -3064,7 +3119,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 	}
 	m.history = append(m.history,
 		RenderStatusSummary(&m.opts, "Thought", elapsed, summary)+said+
-			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, m.stillRunning(), m.runningRuns(), m.runningCalls()))
+			renderTurnEnd(&m.opts, m.opts.clock(ended), CostVerb(m.turn), elapsed, m.tokens, m.cost, m.stillRunning(), m.runningRuns(), m.runningCalls()))
 }
 
 func (m *model) closeStream() {
@@ -3106,8 +3161,9 @@ func (m *model) flowCells() int {
 	return width
 }
 
-// defaultPlaceholder is the prompt placeholder on the main conversation.
-const defaultPlaceholder = `Try "how does <filepath> work?"`
+// defaultPlaceholder is the prompt placeholder on the main conversation. The
+// model keeps a placeholder in English and layout shows it in the language.
+var defaultPlaceholder = i18n.Mark(`Try "how does <filepath> work?"`)
 
 // View implements tea.Model. The bottom block (menus, prompt box, footer and
 // agent panel) is laid out first so the transcript gets exactly the rows
@@ -3160,10 +3216,10 @@ func (m *model) layout() (string, []footerSpan) {
 		// It takes the prompt box's place.
 		bottom.WriteString(p.view(m, width))
 		if m.stray {
-			bottom.WriteString("  " + m.styles.yellow.Render("Enter once more to choose · what you typed is no answer") + "\n")
+			bottom.WriteString("  " + m.styles.yellow.Render(i18n.T("Enter once more to choose · what you typed is no answer")) + "\n")
 		}
 		if m.clickWaits(nil) {
-			bottom.WriteString("  " + m.styles.yellow.Render("Click it once more, or press Enter, to choose") + "\n")
+			bottom.WriteString("  " + m.styles.yellow.Render(i18n.T("Click it once more, or press Enter, to choose")) + "\n")
 		}
 		if note := m.questionBehind(); note != "" {
 			bottom.WriteString(note + "\n")
@@ -3184,17 +3240,18 @@ func (m *model) layout() (string, []footerSpan) {
 		} else {
 			if m.viewKey == "" && len(m.queued) == 0 && m.goal != nil {
 				if m.goal.paused && m.input.Placeholder == defaultPlaceholder {
-					m.input.Placeholder = "Send a message to resume"
+					m.input.Placeholder = i18n.Mark("Send a message to resume")
 					if m.goal.quotaExhausted {
-						m.input.Placeholder = "Check provider limits or use /model"
+						m.input.Placeholder = i18n.Mark("Check provider limits or use /model")
 					} else if m.goal.rateLimited {
-						m.input.Placeholder = "Resend your message to try again"
+						m.input.Placeholder = i18n.Mark("Resend your message to try again")
 					}
 				} else if m.running && m.input.Placeholder == defaultPlaceholder {
 					m.input.Placeholder = ""
 				}
 			}
-			input := &m.input                                // the model is View's own copy
+			input := &m.input // the model is View's own copy
+			input.Placeholder = i18n.Look(input.Placeholder)
 			input.PlaceholderStyle = m.styles.dim.lipgloss() // textinput's own is too dark
 			if text := m.shownSuggestion(); text != "" {
 				if input.Placeholder = text; input.Width > 0 {
@@ -3315,17 +3372,17 @@ func (m *model) layout() (string, []footerSpan) {
 			fs.Hint = m.panelHint()
 		}
 		if fs.Hint == "" && m.hasPasteToken() {
-			fs.Hint = m.styles.dim.Render("paste again to expand")
+			fs.Hint = m.styles.dim.Render(i18n.T("paste again to expand"))
 		}
 		if fs.Hint == "" && m.keywordOn() {
-			fs.Hint = m.styles.accent.Render(ultracode) + m.styles.dim.Render(" asks for a workflow · alt+w to skip")
+			fs.Hint = m.styles.accent.Render(ultracode) + m.styles.dim.Render(i18n.T(" asks for a workflow · alt+w to skip"))
 		}
 		if m.shellMode {
-			fs.Hint = m.styles.accent.Render("! for shell mode")
+			fs.Hint = m.styles.accent.Render(i18n.T("! for shell mode"))
 		}
 		if !m.exitArmed.IsZero() {
 			if m.detachArmed {
-				fs.Hint = m.styles.yellow.Render("ctrl+c again to detach (the session keeps running) · esc to interrupt")
+				fs.Hint = m.styles.yellow.Render(i18n.T("ctrl+c again to detach (the session keeps running) · esc to interrupt"))
 			} else {
 				fs.Hint = m.styles.yellow.Render(m.exitHint())
 			}
@@ -3395,7 +3452,7 @@ func (m *model) addPrompt(text string) {
 func (m *model) notesLine(width int) string {
 	var notes []string
 	if m.stashedDraft != nil {
-		notes = append(notes, m.styles.dim.Render("draft stashed"))
+		notes = append(notes, m.styles.dim.Render(i18n.T("draft stashed")))
 	}
 	if n := m.notice(); n != "" {
 		notes = append(notes, m.styles.dim.Render(flatRow(n)))
@@ -3472,17 +3529,18 @@ func (m *model) liveView() string {
 	// The reference draws the spinner at column 0 with the tip hung under a
 	// ⎿ connector: "✽ Pondering…" / "  ⎿  Tip: …".
 	status := m.verb + "…" + m.workingStatus(time.Since(m.started))
-	if m.compacting && !m.running && m.verb != "Compacting conversation" { // a turn that ran meanwhile had words of its own
-		m.started, m.verb, m.outChars = m.commandStart, "Compacting conversation", 0
+	if verb := i18n.T("Compacting conversation"); m.compacting && !m.running && m.verb != verb { // a turn that ran meanwhile had words of its own
+		m.started, m.verb, m.outChars = m.commandStart, verb, 0
 		status = m.verb + "…" + m.workingStatus(time.Since(m.started))
 	}
-	tip := m.tip
+	tip := i18n.Look(m.tip)
+	own := tip
 	if line := m.retryLine(time.Now()); line != "" {
 		tip = line
 	} else if m.hooksOf != "" {
-		tip = "Running the " + m.hooksOf + " hooks…"
+		tip = i18n.F("Running the %s hooks…", m.hooksOf)
 	}
-	if tip == m.tip && (m.compacting || turnedOff(m.opts.screen().SpinnerTipsEnabled)) {
+	if tip == own && (m.compacting || turnedOff(m.opts.screen().SpinnerTipsEnabled)) {
 		tip = ""
 	}
 	if m.plain {
@@ -3494,7 +3552,7 @@ func (m *model) liveView() string {
 		b.WriteString("\n" + st.accent.Render(glyph) + st.dim.Render(" "+status) + "\n")
 		if tip == "" {
 			return b.String()
-		} else if tip != m.tip {
+		} else if tip != own {
 			b.WriteString(st.yellow.Render("  ⎿  "+tip) + "\n" + m.waitHint(st.dim))
 		} else {
 			b.WriteString(st.dim.Render("  ⎿  "+tip) + "\n")
@@ -3547,6 +3605,7 @@ func Run(ctx context.Context, opts Options) error {
 			programOpts = append(programOpts, tea.WithOutput(&keyboardFile{File: file, on: on, off: off}))
 		}
 	}
+	useLanguage(&opts)
 	m := new(model)
 	m.setUp(&opts)
 	m.background = background
@@ -3658,11 +3717,14 @@ func runPlain(ctx context.Context, opts *Options) error {
 	}
 	if opts.PrintResult {
 		if said, ours, err := printCommand(ctx, opts, &text); ours {
-			return printSaid(opts, said, err)
+			return printSaid(ctx, opts, said, err)
 		}
 	}
-	ctx, opts.outputLost = context.WithCancelCause(ctx)
-	defer opts.outputLost(nil)
+	ctx, done := opts.untilUnread(ctx)
+	defer done()
+	if opts.PrintResult && strings.HasSuffix(opts.OutputFormat, "json") {
+		watchOutput(ctx, opts)
+	}
 	execution := opts.turnExecution()
 	md := taskMetadata(opts)
 	if words := ArgumentMentions(opts.PromptArgument, opts.Workspace, opts.AddDirs, opts.PrintResult); words != "" {
@@ -3675,7 +3737,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 		Metadata:  startMetadata(md, opts.SessionStart),
 	})
 	if err != nil {
-		return err
+		return notSent(ctx, opts, "error_during_execution", err)
 	}
 	defer endPrinted(ctx, opts, opts.SessionID, ref.TaskID)
 	stream, stop := followStream(ctx, opts.Client, ref.TaskID)
@@ -3743,7 +3805,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 			}
 		case "model.retry":
 			printLimit(os.Stderr, ev)
-		case "budget.unpriced", "budget.warning", "storage.failed", "model.effort_off", "model.fallback":
+		case "budget.unpriced", "budget.warning", "storage.failed", "permission.unsaved", "model.effort_off", "model.fallback":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "skill.model":
 			if said, problem := SkillModel(ev.Data); problem {
@@ -3993,7 +4055,7 @@ func (m *model) workingStatus(elapsed time.Duration) string {
 		}
 		return " (" + shortDuration(elapsed) + ")"
 	}
-	return " (" + shortDuration(elapsed) + " · ↓ " + humanTokens(out) + " tokens)"
+	return i18n.F(" (%s · ↓ %s tokens)", shortDuration(elapsed), humanTokens(out))
 }
 
 // workingQuiet is how long the working line goes without a timer while no

@@ -11,7 +11,6 @@ package remote
 // that socket. Nothing listens on the remote machine but its loopback.
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -23,6 +22,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -44,8 +44,9 @@ var (
 	installScript = func(version string) string {
 		return "curl -fsSL https://onlybash.uvwx.ai/install.sh | ONLYBASH_VERSION=" + shQuote(version) + " sh"
 	}
-	// tunnelWait bounds how long a new tunnel may take to come up.
-	tunnelWait = 15 * time.Second
+	// tunnelWait bounds how long a new tunnel may take to come up. On a line
+	// with 2 s of delay the handshake of ssh alone takes 20 to 30 s.
+	tunnelWait = 60 * time.Second
 )
 
 // sshBin is the ssh client binary; tests swap it (SetSSHCommand) while
@@ -143,6 +144,10 @@ type sshState struct {
 	// masters is every host whose shared connection (ControlMaster) this
 	// registry may have started, so Close ends them all.
 	masters map[string]config.RemoteHost
+	// life ends, by end, with Close: the connections being made (connectSSH).
+	life       context.Context
+	end        context.CancelFunc
+	connecting sync.WaitGroup
 }
 
 func (r *Registry) hostLock(name string) chan struct{} {
@@ -272,20 +277,26 @@ func (r *Registry) run(ctx context.Context, h config.RemoteHost, script string) 
 	r.ssh.masters[h.SSH+"\x00"+strings.Join(h.SSHOptions, "\x00")] = h
 	r.ssh.mu.Unlock()
 	args = append(args, h.SSH, "sh -c "+shQuote(script))
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	cmd := exec.CommandContext(ctx, sshCommand(), args...)
-	var stdout, stderr bytes.Buffer
+	stdout, stderr := capped{most: maxSSHAnswer, over: cancel}, capped{most: maxSSHSaid}
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	cmd.Stdin = nil
 	cmd.Cancel = func() error { return endSSH(cmd.Process) }
 	cmd.WaitDelay = sshEndWait
 	// ErrWaitDelay: the command ended well, a helper of ssh still has its output.
-	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) {
+	err = cmd.Run()
+	if stdout.cut {
+		return "", errs.Errorf("%s sent more than %d KB where a short answer was expected; it was not read further. Does its shell write something at login?", h.SSH, maxSSHAnswer>>10)
+	}
+	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 		exit := -1
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
 			exit = ee.ExitCode()
 		}
-		return stdout.String(), &remoteError{exit: exit, stderr: capText(stderr.String(), 600), err: err}
+		return stdout.String(), &remoteError{exit: exit, stderr: capText(sshSays(stderr.String(), h.SSH), 600), err: err}
 	}
 	return stdout.String(), nil
 }
@@ -331,6 +342,7 @@ type ensured struct {
 	URL     string `json:"url"`
 	Version string `json:"version"`
 	PID     int    `json:"pid"`
+	Socket  string `json:"socket"` // "" from an older version
 }
 
 // bootstrap connects a host: binary, daemon, key, tunnel. It returns the
@@ -429,19 +441,48 @@ func (r *Registry) bootstrap(ctx context.Context, name string, h config.RemoteHo
 	}
 	steps = append(steps, Step{Name: "key", OK: true, Detail: "read over ssh, kept in memory"})
 
-	t, err := r.openTunnel(ctx, name, h, u.Port())
-	if err != nil {
-		return fail("tunnel", err.Error())
+	to := "127.0.0.1:" + u.Port()
+	var t *sshTunnel
+	if path.IsAbs(en.Socket) && !strings.ContainsAny(en.Socket, ":%\\ ") {
+		// The daemon knows who connects there: at its port, sshd cannot be
+		// told from a program that hides.
+		if t, err = r.openTunnel(ctx, name, h, en.Socket); err == nil && !t.answers(ctx) {
+			t.close() // sshd may forbid sockets (AllowStreamLocalForwarding)
+			t = nil
+		} else if err == nil {
+			to = en.Socket
+		}
+	}
+	if t == nil {
+		if t, err = r.openTunnel(ctx, name, h, to); err != nil {
+			return fail("tunnel", err.Error())
+		}
 	}
 	t.key, t.version, t.url = key, en.Version, en.URL
-	steps = append(steps, Step{Name: "tunnel", OK: true, Detail: t.sock + " → 127.0.0.1:" + u.Port()})
+	steps = append(steps, Step{Name: "tunnel", OK: true, Detail: t.sock + " → " + to})
 	return t, steps, nil
 }
 
-// openTunnel forwards the host's 127.0.0.1:port to a Unix socket here. It
+// answers reports whether something at the other end speaks HTTP.
+func (t *sshTunnel) answers(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, sshBaseURL+"/healthz", nil)
+	if err != nil {
+		return false
+	}
+	resp, err := t.tr.RoundTrip(req)
+	if err != nil {
+		return false
+	}
+	_ = resp.Body.Close()
+	return true
+}
+
+// openTunnel forwards to, a port or a socket on the host, to a Unix socket here. It
 // uses its own connection (not the ControlMaster), so ending the process
 // ends the forward.
-func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteHost, port string) (*sshTunnel, error) {
+func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteHost, to string) (*sshTunnel, error) {
 	dir, err := r.sshDir()
 	if err != nil {
 		return nil, err
@@ -454,9 +495,9 @@ func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteH
 	for _, o := range h.SSHOptions {
 		args = append(args, "-o", o)
 	}
-	args = append(args, "-N", "-L", sock+":127.0.0.1:"+port, h.SSH)
+	args = append(args, "-N", "-L", sock+":"+to, h.SSH)
 	cmd := exec.Command(sshCommand(), args...)
-	var stderr bytes.Buffer
+	stderr := capped{most: maxSSHSaid}
 	cmd.Stderr = &stderr
 	cmd.WaitDelay = sshEndWait
 	if err := cmd.Start(); err != nil {
@@ -476,7 +517,7 @@ func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteH
 		}
 		select {
 		case <-t.done:
-			return nil, errs.Errorf("ssh -L exited: %s", strings.TrimSpace(capText(stderr.String(), 400)))
+			return nil, errs.Errorf("ssh -L exited: %s", capText(sshSays(stderr.String(), h.SSH), 600))
 		case <-ctx.Done():
 			t.close()
 			return nil, ctx.Err()
@@ -484,7 +525,7 @@ func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteH
 		}
 		if time.Now().After(deadline) {
 			t.close()
-			return nil, errs.Errorf("the tunnel did not come up within %s: %s", tunnelWait, strings.TrimSpace(capText(stderr.String(), 400)))
+			return nil, errs.Errorf("the tunnel did not come up within %s; the connection is too slow, or something in between holds it. %s", tunnelWait, capText(sshSays(stderr.String(), h.SSH), 600))
 		}
 	}
 }
@@ -588,7 +629,7 @@ func sameHost(a, b config.RemoteHost) bool {
 
 // sshClient is the API client over a host's tunnel.
 func (r *Registry) sshClient(ctx context.Context, name string, h config.RemoteHost) (*client.Client, error) {
-	t, _, err := r.ensureSSH(ctx, name, h, false)
+	t, err := r.connectSSH(ctx, name, h)
 	if err != nil {
 		return nil, errs.Errorf("host %q: %w", name, err)
 	}
@@ -597,7 +638,7 @@ func (r *Registry) sshClient(ctx context.Context, name string, h config.RemoteHo
 	if cc, ok := r.clients[name]; ok && cc.tok == t.key {
 		return cc.c, nil
 	}
-	c := client.New(sshBaseURL, client.WithToken(t.key), client.WithHTTPClient(&http.Client{Transport: t.tr, Timeout: requestTimeout}))
+	c := client.New(sshBaseURL, client.WithToken(t.key), client.WithHTTPClient(&http.Client{Transport: t.tr, Timeout: requestTimeout}), client.WithAnswerLimit(client.FollowedHost))
 	r.dropClient(name)
 	r.clients[name] = cachedClient{cfg: h, tok: t.key, c: c}
 	return c, nil
@@ -614,7 +655,7 @@ func (r *Registry) sshHandshake(ctx context.Context, name string, h config.Remot
 			out.Status, out.Reason = sshStatus(err), err.Error()
 			return out
 		}
-		c := client.New(sshBaseURL, client.WithToken(t.key), client.WithHTTPClient(&http.Client{Transport: t.tr, Timeout: 10 * time.Second}))
+		c := client.New(sshBaseURL, client.WithToken(t.key), client.WithHTTPClient(&http.Client{Transport: t.tr, Timeout: 10 * time.Second}), client.WithAnswerLimit(client.FollowedHost))
 		hctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		info, err := c.RuntimeInfo(hctx)
 		cancel()
@@ -713,6 +754,7 @@ func (r *Registry) Tunnels() []string {
 
 // Close ends every tunnel and shared SSH connection.
 func (r *Registry) Close() {
+	r.endConnecting()
 	r.ssh.mu.Lock()
 	tunnels := r.ssh.tunnels
 	r.ssh.tunnels = nil
@@ -737,9 +779,7 @@ func (r *Registry) Close() {
 
 // sshTransport is the proxy transport of an SSH host.
 func (r *Registry) sshTransport(ctx context.Context, name string, h config.RemoteHost) (http.RoundTripper, error) {
-	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
-	defer cancel()
-	t, _, err := r.ensureSSH(ctx, name, h, false)
+	t, err := r.connectSSH(ctx, name, h)
 	if err != nil {
 		return nil, err
 	}

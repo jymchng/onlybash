@@ -7,6 +7,8 @@ try { key = localStorage.getItem(keyName) || ''; } catch { /* a browser that kee
 
 let signedOut = () => {};
 export const onSignedOut = (act) => { signedOut = act; };
+let signedIn = () => {};
+export const onSignedIn = (act) => { signedIn = act; };
 export const hasKey = () => key !== '';
 
 function keep(value) {
@@ -17,7 +19,7 @@ function keep(value) {
 addEventListener('storage', (e) => {
   if (e.key !== keyName) return;
   key = e.newValue || '';
-  if (!key) signedOut();
+  key ? signedIn() : signedOut();
 });
 
 // Problem is a request that did not work. message is a sentence to show.
@@ -31,14 +33,14 @@ export class Problem extends Error {
   get offline() { return this.code === 'offline'; }
 }
 
-async function request(method, path, { body, headers = {}, signal } = {}) {
+async function request(method, path, { body, bytes, headers = {}, signal } = {}) {
   const used = key;
   let res;
   try {
     res = await fetch(path, {
       method, signal, credentials: 'same-origin', cache: 'no-store', redirect: 'error',
       headers: { 'X-OnlyBash-Web': used || '1', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: bytes || (body === undefined ? undefined : JSON.stringify(body)),
     });
   } catch {
     throw new Problem(0, 'offline', 'OnlyBash on your computer cannot be reached.');
@@ -76,24 +78,55 @@ async function write(path, body = {}) {
 
 const id = encodeURIComponent;
 
+// A sign-in that began is kept with its tab until it is answered: when the
+// page is loaded again in its middle, or the answer is lost, the same tab can
+// ask for it once more. Nobody else can: attempt is a secret of the tab.
+const beganName = 'onlybash-web-signing-in';
+export function began() {
+  try { return JSON.parse(sessionStorage.getItem(beganName))?.code || ''; } catch { return ''; }
+}
+function attemptOf(code) {
+  try {
+    const was = JSON.parse(sessionStorage.getItem(beganName));
+    if (was?.code === code) return was.attempt;
+  } catch { /* none */ }
+  const attempt = newId() + newId();
+  try { sessionStorage.setItem(beganName, JSON.stringify({ code, attempt })); } catch { /* then a lost answer is lost */ }
+  return attempt;
+}
 export async function signIn(code) {
-  const answer = await write('/web/sign-in', { code });
-  keep(answer.key);
-  return answer;
+  try {
+    const answer = await write('/web/sign-in', { code, attempt: attemptOf(code) });
+    if (!answer?.key) throw new Problem(0, 'offline', 'The connection ended before the answer was complete.');
+    keep(answer.key);
+    sessionStorage.removeItem(beganName);
+  } catch (err) {
+    if (err.status === 401) try { sessionStorage.removeItem(beganName); } catch { /* nothing is there */ }
+    throw err;
+  }
 }
 export async function signOut() {
-  try { await write('/web/sign-out'); } finally { keep(''); }
+  await write('/web/sign-out'); // until it is done, the key still opens everything
+  keep('');
 }
 export const me = () => read('/web/me');
 
 export const sessions = (query) => read('/v1/sessions', query);
 export const session = (s) => read(`/v1/sessions/${id(s)}`);
 export const transcript = (s, query) => read(`/v1/sessions/${id(s)}/transcript`, query);
+export const folders = () => read('/web/folders');
+export const begin = (like, text, attempt) => write('/web/conversations', { like, text, id: attempt });
+export const changed = (s, path) => read(`/web/sessions/${id(s)}/changes`, { path });
 export const tasks = (query) => read('/v1/tasks', query);
 export const task = (t) => read(`/v1/tasks/${id(t)}`);
 export const approvals = () => read('/v1/approvals', { state: 'pending' });
 
-export const send = (s, text, message) => write(`/web/sessions/${id(s)}/send`, { text, id: message });
+// again: it was sent before, and the answer did not come.
+export const send = (s, text, message, again, pictures) => write(`/web/sessions/${id(s)}/send`, { text, id: message, ...(again ? { again } : {}), ...(pictures?.length ? { pictures } : {}) });
+export async function addPicture(blob) {
+  const res = await request('POST', '/web/pictures', { bytes: blob, headers: { 'Content-Type': 'application/octet-stream' }, signal: AbortSignal.timeout(90000) });
+  return res.json();
+}
 export const stop = (t) => write(`/v1/tasks/${id(t)}/cancel`);
 export const answer = (a, body) => write(`/v1/approvals/${id(a)}/answer`, body);
 export const decline = (a) => write(`/v1/approvals/${id(a)}/decision`, { decision: 'denied' });

@@ -45,8 +45,9 @@ func IsDaemonHandover(err error) bool {
 }
 
 // Reconnects reports a client of the per-user daemon, which it can start and
-// follow, and not of a server elsewhere.
-func (c *Client) Reconnects() bool { return c.reconnect != nil }
+// follow, and not of a server elsewhere: one of the settings' hosts is reached
+// through that daemon, and is elsewhere all the same.
+func (c *Client) Reconnects() bool { return c.reconnect != nil && c.RemoteHost() == "" }
 
 // Error implements error.
 func (e *APIError) Error() string {
@@ -112,6 +113,7 @@ type Client struct {
 	strict    bool // http is the caller's: its limit is no default
 	reconnect func(ctx context.Context) (string, error)
 	terminal  string
+	limit     AnswerLimit // of what a host sends, zero for the server here
 
 	insideTurn bool
 }
@@ -134,8 +136,9 @@ func (c *Client) setTerminal(req *http.Request) {
 // baseLoc is the server's address, shared by a client and its Rebase
 // copies so a rebind moves them all.
 type baseLoc struct {
-	mu  sync.RWMutex
-	url string
+	mu     sync.RWMutex
+	url    string
+	unsure map[[32]byte]unsureKey // submit.go
 }
 
 // New builds a client for the given base URL (e.g. http://localhost:8080).
@@ -204,6 +207,11 @@ func (c *Client) Reconnect(ctx context.Context) error {
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
+	return c.doKeyed(ctx, method, path, "", body, out)
+}
+
+// doKeyed is do with an Idempotency-Key, unless key is empty.
+func (c *Client) doKeyed(ctx context.Context, method, path, key string, body, out any) error {
 	var raw []byte
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -214,7 +222,7 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	}
 	deadline := time.Now().Add(HandoverRetryLimit)
 	for {
-		err := c.doOnce(ctx, method, path, raw, body != nil, out)
+		err := c.doOnce(ctx, method, path, key, raw, body != nil, out)
 		if c.insideTurn && IsDaemonHandover(err) {
 			return errs.Errorf("the daemon starts nothing new until its running turns have ended, because another version of OnlyBash takes over then. This command is part of a turn, so waiting would hold up both: run it again after the turn: %w", err)
 		}
@@ -248,7 +256,7 @@ func (c *Client) patient(ctx context.Context) *http.Client {
 	return &hc
 }
 
-func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, hasBody bool, out any) error {
+func (c *Client) doOnce(ctx context.Context, method, path, key string, raw []byte, hasBody bool, out any) error {
 	var rdr io.Reader
 	if hasBody {
 		rdr = bytes.NewReader(raw)
@@ -262,6 +270,9 @@ func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, ha
 		calls.SetHeader(req.Header, "Content-Type", "application/json")
 	}
 	calls.SetHeader(req.Header, "Accept", "application/json")
+	if key != "" {
+		calls.SetHeader(req.Header, "Idempotency-Key", key)
+	}
 	sayProgram(req)
 	c.setTerminal(req)
 	if c.token != "" {
@@ -284,12 +295,12 @@ func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, ha
 		return nil
 	}
 	if read, ok := out.(func(io.Reader) error); ok {
-		if err := read(resp.Body); err != nil {
+		if err := read(c.answer(resp.Body)); err != nil {
 			return errs.Errorf("decode %s %s: %w", method, path, err)
 		}
 		return nil
 	}
-	if err := json.NewDecoder(resp.Body).Decode(out); err != nil && !errors.Is(err, io.EOF) {
+	if err := json.NewDecoder(c.answer(resp.Body)).Decode(out); err != nil && !errors.Is(err, io.EOF) {
 		return errs.Errorf("decode %s %s: %w", method, path, err)
 	}
 	return nil
@@ -311,18 +322,28 @@ func decodeError(resp *http.Response) error {
 	e := &APIError{Status: resp.StatusCode}
 	if envelope.Error.Code != "" {
 		e.Code = envelope.Error.Code
-		e.Message = envelope.Error.Message
+		e.Message = shortMessage(envelope.Error.Message)
 		e.RequestID = envelope.Error.RequestID
 		e.RetryAfterMS = envelope.Error.RetryAfterMS
 		e.Usage = envelope.Error.Usage
 	} else {
 		e.Code = http.StatusText(resp.StatusCode)
-		e.Message = strings.TrimSpace(string(body))
+		e.Message = shortMessage(strings.TrimSpace(string(body)))
 		if e.Message == "" {
 			e.Message = http.StatusText(resp.StatusCode)
 		}
 	}
 	return e
+}
+
+// shortMessage bounds what a server says about an error: it goes into logs,
+// into the records of sessions and to the model.
+func shortMessage(s string) string {
+	const most = 8 << 10
+	if len(s) <= most {
+		return s
+	}
+	return strings.ToValidUTF8(s[:most], "") + "…"
 }
 
 func query(values map[string]string) string {

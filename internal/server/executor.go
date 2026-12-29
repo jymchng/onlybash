@@ -6,12 +6,14 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
@@ -52,6 +54,10 @@ type Executor struct {
 
 	mu       sync.Mutex
 	inflight map[string]context.CancelFunc
+	// stopsWait counts the stops the store has not taken (stop_unstored.go).
+	stopsWait atomic.Int32
+	stopsCtx  context.Context
+	stopsEnd  context.CancelFunc
 	// leased stops each run that holds a task lease, subagents' too.
 	leased map[string]func()
 	// children are the subagents' runs, apart from inflight, which counts
@@ -76,8 +82,9 @@ type Executor struct {
 	askedSwitch map[string]bool              // by session and model
 	interrupts  map[string]api.InterruptedBy // by task
 	asyncHooks  hooks.Async
-	usedSkills  hooks.InUse // for their hooks
-	closed      bool        // under mu
+	usedSkills  hooks.InUse       // for their hooks
+	unsaved     map[string]string // by session: why the last turn's files could not be saved, until it is told
+	closed      bool              // under mu
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -93,7 +100,9 @@ func (s *Server) NewExecutor() *Executor {
 		toldSwitches: map[string]string{},
 		endDue:       map[string]*sessionEnd{},
 		ended:        map[string]*sessionEnd{},
+		unsaved:      map[string]string{},
 	}
+	e.stopsCtx, e.stopsEnd = context.WithCancel(context.Background())
 	e.usedSkills.Load, e.usedSkills.Save = e.loadSkillHooks, e.saveSkillHooks
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
 	return e
@@ -594,7 +603,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		}
 	}
 	if !takenUp || !e.hasMode(session.ID) {
-		e.adoptTurnMode(task, session)
+		e.adoptTurnMode(ctx, task, session)
 	}
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)
@@ -685,7 +694,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Unsaved:        s.transcripts,
 		Conversations:  e.conversations(task),
 		// Read per run so /autocompact applies from the next turn.
-		AutoCompactTokens: config.AutoCompactThreshold(flag),
+		AutoCompactTokens: config.AutoCompactWindow(agent.Model, flag),
 		CompactWarm:       config.CompactWarm(flag),
 		CompactKeepTokens: config.CompactKeepTokens(flag),
 		NoThinking:        config.ThinkingOff(settingsDir(task), ruleSources(task), flag),
@@ -726,6 +735,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Checkpoints:       &checkpointAdapter{st: s.Store},
 		Approvals:         e.approvalGate(task),
 		OnlyReads:         task.Metadata[onlyReadsKey] == "true",
+		ConversationPlans: e.conversationPlans(ctx, task, conversation),
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
 		Network:           network,
 		NetworkOff:        !network && config.SandboxNetworkOff(taskFlag(task)),
@@ -897,8 +907,6 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if depth == 0 {
 		e.noteInterrupted(ctx, session, task.ID)
 	}
-	// Before and after are taken here, inside the turn, so the next one
-	// cannot start in between (PRD-059).
 	// The turn takes messages from here on: a snapshot can take seconds, and
 	// a message refused meanwhile would start a second turn.
 	s.shells.OpenInbox(session.ID, task.ID)
@@ -908,13 +916,19 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			e.recordEvent(ctx, &as, session, core.Event{Type: "storage.failed", Data: map[string]any{"reason": reason, "remedy": remedy}})
 		})()
 	}
-	snap, began := e.snapshotBeside(ctx, task, session, depth, &cfg), projectWorkdir(task)
+	snap, saved := e.snapshotBeside(ctx, task, session, depth, &cfg)
+	defer func(began string) {
+		// Whoever waited for the turn may go on; the snapshot of what it left
+		// makes the session's next one wait before it changes a file (card #499).
+		s.turns.release(session.ID, task.ID)
+		saved()
+		e.endSnapshot(ctx, task, session, snap, began)
+		inserted, deleted := snap.Lines()
+		cfg.Telemetry.Changed(inserted, deleted, cfg.Agent.Model)
+	}(projectWorkdir(task))
 	result, err := engine.Run(runCtx, cfg)
 	s.shells.DropInbox(session.ID, task.ID) // when the run ended before it took over
-	taken := snap()
-	e.endSnapshot(ctx, task, session, taken, began)
-	inserted, deleted := taken.Lines()
-	cfg.Telemetry.Changed(inserted, deleted, cfg.Agent.Model)
+	s.snapshots.Over(snap)
 	settle()
 	e.interruptHooks(ctx, task, session, err != nil && ctx.Err() != nil)
 	switch {
@@ -1536,7 +1550,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		Running:           s.shells.StillRunning(session.ID),
 		Folder:            projectWorkdir(last),
 		KeepTokens:        config.CompactKeepTokens(flag),
-		AutoCompactTokens: config.CompactAt(config.AutoCompactThreshold(flag), s.providers.contextWindow(ctx, providerName, modelName)),
+		AutoCompactTokens: config.CompactAt(config.AutoCompactWindow(modelName, flag), s.providers.contextWindow(ctx, providerName, modelName)),
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},
 	})
 	if err != nil {
@@ -1580,6 +1594,9 @@ func (e *Executor) CheckGoal(ctx context.Context, sessionID, goal string) (*runt
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
 	res, err := runtime.CheckGoal(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, goal)
+	if model.Passes(model.Failure(err)) {
+		return nil, api.NewError(http.StatusBadGateway, core.CodeProviderAway, err.Error())
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -1673,7 +1690,7 @@ func (e *Executor) askUser(task *core.Task, session *core.Session, depth int) ru
 	if task.Metadata[forkKey] != "" && task.Metadata[PromptUserKey] == "true" {
 		return e.questionAsker(task, session) // it has the conversation's tools
 	}
-	if depth > 0 || task.Metadata[InteractiveKey] != "true" {
+	if depth > 0 || task.Metadata[InteractiveKey] != "true" && task.Metadata[core.MetaPromptHost] != "true" {
 		return nil
 	}
 	return e.questionAsker(task, session)
@@ -1694,6 +1711,7 @@ func (e *Executor) permissionAsk(task *core.Task, session *core.Session, depth i
 // and blocks until they are answered or declined.
 func (e *Executor) questionAsker(task *core.Task, session *core.Session) runtime.AskFunc {
 	return func(ctx context.Context, questions []core.Question) (map[string]string, error) {
+		questions[0].ToolUseID = runtime.CallID(ctx)
 		apr := &core.Approval{
 			ID:          core.NewID(core.PrefixApproval),
 			TaskID:      task.ID,

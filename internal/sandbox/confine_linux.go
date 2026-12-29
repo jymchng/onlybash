@@ -252,7 +252,7 @@ func (g *guard) started() error {
 		if f.Stage == stageMounts && (f.Errno == int(unix.EPERM) || f.Errno == int(unix.EACCES)) {
 			cause = errs.Errorf("this system does not allow unprivileged user namespaces to mount (%s: %s)", f.Stage, f.Err)
 		}
-		cause = missing{cause}
+		cause = missing{failedWith{cause, unix.Errno(f.Errno)}}
 	}
 	return unavailable(g.plan, cause)
 }

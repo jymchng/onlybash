@@ -400,3 +400,18 @@ func TestRewindListScrolls(t *testing.T) {
 		t.Errorf("home:\n%s", out)
 	}
 }
+
+// A turn that was cut short, as by a kill, changed nobody knows what: its files
+// are offered all the same (card #499).
+func TestRewindOffersTheFilesOfATurnCutShort(t *testing.T) {
+	m, s := rewindModel(t)
+	s.info["prompts"].([]map[string]any)[1] = map[string]any{"n": 2, "task_id": "tsk_2", "text": "second", "can_restore_files": true, "unfinished": true}
+	m = do(t, m, m.rewindCommand(""))
+	if out := stripANSI(m.View()); strings.Count(out, "code changes unknown") != 1 || strings.Count(out, "no code changes") != 1 {
+		t.Fatalf("list:\n%s", out)
+	}
+	m = pressKey(t, m, tea.KeyEnter)
+	if out := stripANSI(m.View()); !strings.Contains(out, "3. Restore files") {
+		t.Fatalf("menu:\n%s", out)
+	}
+}

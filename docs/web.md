@@ -83,6 +83,31 @@ phone a conversation takes the whole page; from 860 pixels on the list stands be
   go to the terminal.
 * **A message** to a turn that runs is read after its present step. One that could not be sent, or that no turn has read,
   stays with *Send again*; it is never sent twice.
+* **Pictures**: `+` beside the message line takes them from the camera or the files of the phone, and pasting works too; at
+  most 10 with one message. The page draws each anew before it is sent, at most 2576 pixels wide or high. So nothing that a
+  camera writes into a file goes along, such as the place where it was taken, and an animation is its first picture. As in the
+  terminal they go with a new turn: while one runs, the message waits on the page until it is over, and goes back into the
+  message line when you leave the conversation. Reload the page and pictures that were not sent are gone.
+* **New** begins a conversation, once you allowed it on your computer: `"webUINewConversations": true` in your own
+  settings; the page cannot turn it on, a project's file has no say, and the managed settings can forbid it. It offers the
+  folders in which you had a conversation in a terminal on this computer, links followed. Left out are your home folder and
+  those above it, worktrees that OnlyBash made, folders whose settings name an `agent`, and conversations that ran as an
+  agent of the server or that you did not begin. So is a git repository that you have not trusted, and a folder with
+  settings that need your trust and do not have it: a browser is not asked about that. Any other folder has nothing to
+  trust, and is offered. It begins in manual mode, or in plan or dontAsk where the settings there say so, never in a wider
+  one, and with the model of the conversation that you had there last but without its flags; the page names those. After that
+  it is a conversation as any other, for the terminal too.
+* **Changes**, at the top of a conversation, are the files that changed in its project folder since it began, by its turns,
+  by you or by another program; tap one for its diff. It is to read only. The files are those of OnlyBash's
+  [snapshots](api.md#rewind), so what git ignores and folders that were added are not there. A file that may hold secrets is
+  only named: by its name or folder (`.env`, `*.pem`, `secrets/`, `db-password.txt` and the like), by an old name of it, by
+  the same content as such a file, or by a `Read` rule under `deny` or `ask`. That goes by names: a secret in another file is
+  shown, and what the agent read or wrote stands in the conversation. At most 500 files and 256 KiB of one; `/diff` in the
+  terminal shows more.
+* **When a question waits** its conversation is counted in the page's title, and a phone vibrates shortly while the page is
+  open (an iPhone cannot do that for a page). Nothing is sent when the page is closed: a browser is then reached only
+  through the push service of its maker, so your computer would have to send to an outside service each time.
+  A [`Notification` hook](configuration.md#hooks) can call a service that you choose yourself.
 * **Without a connection** the page says so and goes on by itself where it was. A page that you do not look at holds no
   connection; it catches up when you come back.
 * **Long conversations** open at the end; earlier entries come as you scroll up.
@@ -112,10 +137,18 @@ end of a turn and a message that was not sent are read out, the text of an answe
 | Who has a lost phone | going on | `onlybash web devices revoke`; a device not used for 7 days, or 30 days old, is signed out |
 | A conversation with hostile text | running as a script in the page | a Content-Security-Policy without inline scripts, styles or other sites, and with Trusted Types; the page puts text in as text |
 | | hiding what is to be approved | the server writes invisible and direction characters out, as the terminal does |
+| A signed-in browser | reading files through the changes | the diff is made of snapshots; the name it asks for is only compared; what may hold secrets stays on the server |
+| | filling the disk, or reading files, with pictures | the limits [below](#writing); a picture is checked before it is kept, under a name that the server makes; a message takes only names that its own device got |
+| | beginning conversations where it likes | off unless your settings allow it; the browser names a conversation, never a folder; the folder and the trust in it are looked at again right before the start; no mode is taken from the browser; each start is in the log |
 | A stolen device | doing more than you would | the list of routes below; no approval that lasts; no messages to a conversation without permission checks |
 | A flood | filling memory, or keeping you out | limits on connections, streams, sizes and tries; the daemon is another process, with limits of its own |
 
 What it does not stop: a program that runs as you on this computer can read OnlyBash's files, with or without this.
+What this server is told counts as your word, so whoever has a browser's cookie and key speaks as you. OnlyBash keeps neither in
+a file, its log, the arguments or the environment of a process, only their hashes. But when that browser runs on this
+computer, both are in its own profile folder, and the address to sign in with stands in the terminal that printed it, good for one
+use within 5 minutes. A command of the agent that runs outside the [sandbox](configuration.md#command-sandbox) could read them
+there; the sandbox does not hide a browser's profile unless you name it under `filesystem.denyRead`.
 
 The limits: 512 connections and 64 from one address of another computer, 200 open streams and 32 of one device; 10 wrong codes a minute from one address (a right one
 always works); 120 requests a minute from one address without signing in, 1,200 of one device. Behind a proxy, all come from
@@ -134,7 +167,7 @@ show.
 * A POST has an `Origin` of its own, else `403 wrong_origin`; `Content-Type: application/json`, else `415`; and at most
   256 KiB, else `413`.
 * All of `/web` and `/v1` but `POST /web/sign-in` needs the session cookie **and** the header `X-OnlyBash-Web` with the
-  key from the sign-in, else `401 signed_out`. A stream too: read it with `fetch`, as `EventSource` cannot send the header.
+  key from the sign-in, else `401 signed_out`; `503 devices` when the list of devices cannot be read, which opens nothing but does not mean signed out. A stream too: read it with `fetch`, as `EventSource` cannot send the header.
 * What is not listed here is `403 not_allowed`, whatever the daemon can do.
 * `429 slow_down` has `Retry-After`, in seconds.
 
@@ -144,9 +177,9 @@ The address is `http://HOST/#code=XXXX`. The page removes the code from the addr
 
 | Request | Answer |
 | --- | --- |
-| `POST /web/sign-in {"code"}`, with `X-OnlyBash-Web: 1` | `200 {"key","device"}` and the cookie (`HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` over https; its name has the port). `401 bad_code` for a wrong, used or old code, all with the same words; `429` |
+| `POST /web/sign-in {"code","attempt"}`, with `X-OnlyBash-Web: 1` | `200 {"key","device"}` and the cookie (`HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` over https; its name has the port). `401 bad_code` for a wrong, used or old code, all with the same words; `429`. `attempt` (optional) is a secret of 32 to 64 letters and digits that the page makes for its try: with the same code and the same secret the same answer comes again for a minute, for a page whose answer was lost |
 | `GET /web/me` | `200 {"device","version"}` or `401` |
-| `POST /web/sign-out {}` | `204`; the device is forgotten and its streams end |
+| `POST /web/sign-out {}` | `204`; the device is forgotten and its streams end. `500` when that could not be written down: the browser is still signed in, and the page says so |
 
 The page keeps `key` in `localStorage`, and removes it on `401`. The key alone opens nothing either.
 
@@ -155,8 +188,10 @@ The page keeps `key` in `localStorage`, and removes it on `401`. The key alone o
 | Request | Query | Notes |
 | --- | --- | --- |
 | `GET /v1/sessions` | `limit`, `after`, `order` | always slim |
+| `GET /web/folders` | | `{"folders":[{"like","folder","mode","left"}]}`: where a conversation can begin. `like` is your last one there, `left` the flags of it that the new one begins without. `"off"` with a sentence when the setting does not allow any |
 | `GET /v1/sessions/{id}` | | with `permission_mode`, and `cannot_send`, a sentence, when a message is refused |
 | `GET /v1/sessions/{id}/transcript` | `tail`, `offset`, `limit`; at most 200 entries, and 50 without any | `{"entries","total","offset"}` |
+| `GET /web/sessions/{id}/changes` | `path` | see below; `503 busy` when another one takes long |
 | `GET /v1/tasks` | `session_id`, `state`, `roots`, `latest_per_session`, `limit`, `after`, `order` | always slim |
 | `GET /v1/tasks/{id}` | | with `result` and `error` |
 | `GET /v1/approvals` | `state=pending`, `task_id`, `session_id` | |
@@ -173,6 +208,12 @@ Another parameter is `400`. An answer has the names of the [API](api.md), and on
   what the run added for the model, instructions among it, is not sent. `files` and `notices` are those of `shown`;
 * event: as it is, but `question.asked` has the questions as below.
 
+`GET /web/sessions/{id}/changes` answers `{"files":[{"path","was","state","added","removed","bytes","secret"}],"more","reason"}`:
+`state` is `new`, `deleted`, `renamed`, `binary`, `link`, `submodule` or two of them, or absent; `bytes` is the size of a binary
+file; of one with `"secret": true` nothing else is told; `"more": true` says that files are missing; `reason` says why nothing is known. With
+`path`, exactly as in the list, it answers that file with `lines`, those of its patch from the first `@@` on, and `cut` when some or
+the ends of some are missing. Another name is `404`: it is only looked for in the patch, never on the disk.
+
 A browser opens six connections to one address over plain http. A page that is not visible should close its streams, and go
 on with `Last-Event-ID` when it is.
 
@@ -180,7 +221,9 @@ on with `Last-Event-ID` when it is.
 
 | Request | Answer |
 | --- | --- |
-| `POST /web/sessions/{id}/send {"text","id"}` | `202 {"task_id","queued"}`. The running turn reads it (`queued: true`), or a new turn starts, with the conversation's own agent, permission mode, folder and flags. `id` is made by the page, 8 to 64 letters, digits, `-` and `_`; the same one again sends nothing more and answers the same. At most 100,000 characters. `403 not_from_browser` with a sentence for a conversation in `bypassPermissions` |
+| `POST /web/sessions/{id}/send {"text","id"}` | `202 {"task_id","queued"}`. The running turn reads it (`queued: true`), or a new turn starts, with the conversation's own agent, permission mode, folder and flags. `id` is made by the page, 8 to 64 letters, digits, `-` and `_`; the same one again sends nothing more and answers the same, and is `409 conflict` with another text. With `"again": true`, for a message whose answer did not come, that holds also when `onlybash web` was started anew meanwhile. At most 100,000 characters. `403 not_from_browser` with a sentence for a conversation in `bypassPermissions` |
+| `POST /web/pictures`, the bytes of one | `201 {"name"}`, for `"pictures": [names]` in `send`, at most 10. `Content-Type: application/octet-stream`; a PNG, JPEG, GIF or WebP of at most 32 MB, with its `Content-Length`, else `413 too_large`, `422 bad_picture` or `411`. One at a time for a device and three for all, else `429`; at most 10 pictures and 64 MB of a device that are not sent, else `409 too_many`. A name is good for one message of the same device, for an hour and until it signs out or `onlybash web` ends; then the file is deleted. `send` answers `409 turn_runs` while a turn runs, `409 picture_gone` for a name that is not good, and `409 no_pictures` when the model cannot see them |
+| `POST /web/conversations {"like","text","id"}` | `202 {"task_id","session_id"}`. Begins a conversation in the folder of the conversation `like`; the setting, the folder and the trust are looked at again. `id` as in `send`; with another text or folder it is `409 conflict`. `403 off`, or `403 folder` with the reason. Five in 10 minutes for a device, else `429` |
 | `POST /v1/tasks/{id}/cancel {}` | `200`, or `409` when it is over |
 | `POST /v1/approvals/{id}/answer {"answers","comment","confirmed"}` | `200`; `409 conflict` when it was answered already, here or elsewhere; `403 not_from_browser` for an answer that is not offered; `409 confirm_required` when `confirmed` is missing |
 | `POST /v1/approvals/{id}/decision {"decision":"denied"}` | `200`; only `denied` |
@@ -214,11 +257,18 @@ The page is plain HTML, CSS and JavaScript modules, without a build step and wit
 
 | File | What it does |
 | --- | --- |
+| `index.html`, `boot.js` | the page says that it loads before any script or style is there; `boot.js` starts the rest, and says what did not come |
 | `api.js` | the only one that knows the server's addresses; reads streams and comes back after a loss |
 | `store.js`, `list.js` | the conversations and what waits for you; the list |
 | `talk.js`, `entries.js`, `question.js` | one conversation; what entries and events say; the questions |
+| `changes.js` | what a conversation changed |
+| `pictures.js` | pictures of a message: drawn anew, shown, sent |
+| `new.js` | a new conversation |
+| `words.js` | what `changes.js`, `new.js` and `pictures.js` say; words of new parts go there |
 | `markdown.js`, `dom.js`, `text.js` | elements from an agent's text, which only ever goes in as text |
 
 `go test ./internal/webui` checks the headers and the files (nothing inline, no other address, no way to make markup from a
 string, the contrast of the colours) and runs the modules' tests when `node` is installed. `testdata/walk.mjs` is a walk
-through the page in a browser, against the stand-in server of `standin_test.go`; it says how to start both.
+through the page in a browser, against the stand-in server of `standin_test.go`; it says how to start both. `browser_test.go`
+opens the page in the Chrome that is installed, with files that are slow or do not come; `TestBrowserUI` in `test/e2e` walks
+through it with the built program.

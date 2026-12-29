@@ -167,11 +167,6 @@ func decodeAnew(data []byte, s *Settings) error {
 	s.Hooks, s.DisableAllHooks = hooks.Hooks, hooks.DisableAllHooks
 	s.AllowManagedHooksOnly, s.EnableHooks = hooks.AllowManagedHooksOnly, hooks.EnableHooks
 	s.AllowedHTTPHookURLs, s.HTTPHookAllowedEnvVars = hooks.AllowedHTTPHookURLs, hooks.HTTPHookAllowedEnvVars
-	for name, m := range s.ModelSettings {
-		if m.AutoCompactWindow != nil {
-			ignored = append(ignored, "modelSettings."+name+".autoCompactWindow")
-		}
-	}
 	sort.Strings(ignored)
 	s.Ignored, s.limits = ignored, limits
 	return nil

@@ -6,16 +6,30 @@
 <meta name="color-scheme" content="dark light">
 <title>OnlyBash</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="app.css">
-<script type="module" src="app.js"></script>
+<script async src="boot.js"></script>
+<link rel="modulepreload" href="app.js">
+<link rel="modulepreload" href="api.js">
+<link rel="modulepreload" href="changes.js">
+<link rel="modulepreload" href="dom.js">
+<link rel="modulepreload" href="entries.js">
+<link rel="modulepreload" href="list.js">
+<link rel="modulepreload" href="markdown.js">
+<link rel="modulepreload" href="new.js">
+<link rel="modulepreload" href="pictures.js">
+<link rel="modulepreload" href="question.js">
+<link rel="modulepreload" href="store.js">
+<link rel="modulepreload" href="talk.js">
+<link rel="modulepreload" href="text.js">
+<link rel="modulepreload" href="words.js">
 </head>
 <body data-view="start">
 <p id="net" class="net" role="status"></p>
 <div class="app">
 <nav id="list" class="list" aria-label="Conversations"></nav>
-<main id="main" class="main" tabindex="-1"><noscript><p class="note">This page needs JavaScript.</p></noscript></main>
+<main id="main" class="main" tabindex="-1"><div class="note" role="status"><p class="wait">OnlyBash is loading…</p><p class="dim">If this stays, load the page again.</p><noscript><p>This page needs JavaScript.</p></noscript></div></main>
 </div>
 <p id="say" class="unseen" role="status"></p>
 <p id="alert" class="unseen" role="alert"></p>
+<link rel="stylesheet" href="app.css">
 </body>
 </html>

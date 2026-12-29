@@ -54,7 +54,7 @@ func TestFlowEventRows(t *testing.T) {
 		{flowEv("goal.plan_mutated", map[string]any{"operation": "bring_forward", "index": 3.0, "reason": "by the person"}), "■  Goal 4 moved first\n\n"},
 		{flowEv("workflow.phase_retry", map[string]any{"phase": "implement_goal", "kind": "idle", "count": 2.0, "limit": 5.0, "expected_tool": "goal_implemented"}),
 			"⟳ implement · retry 2 of 5 · the turn ended before goal_implemented was called\n\n"},
-		{flowEv("workflow.paused", map[string]any{"reason": "rate_limited"}), "∷ Goal-max paused · rate limited · /goal-max resume\n\n"},
+		{flowEv("workflow.paused", map[string]any{"reason": "rate_limited"}), "∷ Goal-max paused · the provider's rate limit is reached · /goal-max resume\n\n"},
 		{flowEv("workflow.failed", map[string]any{"fail_reason": "clarify phase ended 5 times"}), "✗ Goal-max stopped · /goal-max resume tries again\n     clarify phase ended 5 times\n\n"},
 		{flowEv("workflow.cancelled", nil), "✗ Goal-max cancelled · goals stay listed (/goal-max goals)\n\n"},
 		{flowEv("workflow.completed", map[string]any{"goals": map[string]any{"verified": 3.0, "skipped": 1.0}}), "✔ Goal-max complete (42m · 3 phase turns) · 3 verified, 1 skipped\n\n"},

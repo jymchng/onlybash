@@ -409,6 +409,10 @@ type Session struct {
 	// ControlSocket is the session's control-socket address (uds:…), set
 	// in API responses by the per-user daemon; never stored.
 	ControlSocket string `json:"control_socket,omitempty"`
+	// PermissionModeUnsaved says for a person that the mode applies but is not
+	// stored yet. Only the answer to a change of it has it.
+	PermissionModeUnsaved string `json:"permission_mode_unsaved,omitempty"`
+
 	// ControlSocketError says why the session has no control socket
 	// although the server opens them (response only).
 	ControlSocketError string `json:"control_socket_error,omitempty"`
@@ -472,6 +476,10 @@ const (
 	GoalChecking = "checking"
 	GoalPaused   = "paused"
 )
+
+// CodeProviderAway is the error code of a goal check that the provider failed
+// in a way that ends by itself.
+const CodeProviderAway = "provider_away"
 
 // SessionGoal is a /goal set on a session. The client named by Driver runs
 // its check-and-continue loop; any client may read or clear it, and the
@@ -663,6 +671,9 @@ type Question struct {
 	// Action names what a permission prompt is about when that is more than
 	// the tool's usual use: "bash_unsandboxed" (PRD-061).
 	Action string `json:"action,omitempty"`
+	// ToolUseID is the call that waits for the answer: the tool_call_id of its
+	// tool.start event. Only on a call's first question.
+	ToolUseID string `json:"tool_use_id,omitempty"`
 	// TimeoutSeconds is how long the question waits for an answer; 0: until
 	// there is one. POST /v1/approvals/{id}/hold lifts it.
 	TimeoutSeconds int `json:"timeout_seconds,omitempty"`

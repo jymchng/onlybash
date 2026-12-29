@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -233,6 +234,38 @@ func TestAzureDeployments(t *testing.T) {
 		got := NewAzure(AzureOptions{Endpoint: endpoint}).projectURL()
 		if want == "" && got != nil || want != "" && got.String() != want {
 			t.Errorf("%s: %v", endpoint, got)
+		}
+	}
+}
+
+// A deployment that takes tools only by way of the Responses API is asked
+// there: at the resource's own address with the current API.
+func TestAzureNamesTheResponsesAPI(t *testing.T) {
+	var asked []string
+	_, config := azureStandIn(t, func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.RequestURI()+" "+r.Header.Get("Authorization"))
+		if !strings.HasSuffix(r.URL.Path, "/responses") {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"error":{"message":"Function tools with reasoning_effort are not supported for m in /v1/chat/completions. To use function tools, use /v1/responses or set reasoning_effort to 'none'.","type":"invalid_request_error"}}`)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, `data: {"type":"response.completed","response":{"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"hi"}]}]}}`+"\n\n")
+	})
+	t.Setenv("AZURE_OPENAI_AD_TOKEN", "tok")
+	for _, c := range []struct {
+		path, version string
+		works         bool
+	}{{"", "", true}, {"/openai/v1", "preview", true}, {"", "2024-10-21", false}, {"/gateway/v1", "", false}} {
+		asked = nil
+		p, err := NewFromConfig(config(AzureOptions{Endpoint: c.path, APIVersion: c.version, TokenEnv: "AZURE_OPENAI_AD_TOKEN"}, WireOpenAI))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := p.Complete(context.Background(), Request{Model: "dep" + c.path + c.version, Effort: "high", Messages: []Message{{Role: RoleUser, Content: "hello"}}})
+		last := asked[len(asked)-1]
+		if works := err == nil && out.Message.Content == "hi"; works != c.works || works != strings.HasPrefix(last, "/openai/v1/responses") || !strings.HasSuffix(last, "Bearer tok") {
+			t.Errorf("%+v: %v, asked %q", c, err, asked)
 		}
 	}
 }

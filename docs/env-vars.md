@@ -90,7 +90,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_DISABLE_GOAL_FLOW` | (OnlyBash's own) | set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable) |
 | `ONLYBASH_GOAL_FLOW_MAX_PHASE_ATTEMPTS` | (OnlyBash's own) | goal-max idle attempts per phase visit (default 5, at most 20); overrides settings goalFlow.maxPhaseAttempts |
 | `ONLYBASH_GOAL_FLOW_MAX_GOALS` | (OnlyBash's own) | most goals in a goal-max list (default 1000, at most 10000); overrides settings goalFlow.limits.maxGoals |
-| `ONLYBASH_HANDOVER_MAX_WAIT` | (OnlyBash's own) | how long a daemon handover waits for running tasks and background shells (a Go duration, default 30m; 0 for no limit); past it, idle-but-for-shells exits and busy gives the handover up |
+| `ONLYBASH_HANDOVER_MAX_WAIT` | (OnlyBash's own) | after how long a daemon that makes way for another version ends background shells that still run (a Go duration; 0, the default: it waits for them) |
 | `ONLYBASH_DISABLE_FILE_MENTIONS` | `CLAUDE_CODE_DISABLE_FILE_MENTIONS` | `@file` in a prompt only names the file: its content is not sent along (from the environment or your own or managed settings, not a project's) |
 | `ONLYBASH_AX_SCREEN_READER` | `CLAUDE_AX_SCREEN_READER` | `1` starts the TUI for a screen reader ([Accessibility](tui.md#accessibility)), `0` never; wins over the setting `axScreenReader`; Claude Code's own name is read too (not from a project's settings) |
 | `ONLYBASH_AX_STARTUP_QUIET_MS` | `CLAUDE_AX_STARTUP_QUIET_MS` | with a screen reader: how long the first prompt waits, in ms (default 3000, at most 600000; 0 for no wait) |
@@ -139,6 +139,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_BASH_EDIT_DIFF` | `CLAUDE_CODE_BASH_EDIT_DIFF` | show which files a command changed, in every permission mode (1) or in none (0); goes before `bashEditDiffEnabled` |
 | `ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS` | `CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS` | a command of the main conversation goes on in the background after this time, in ms, if that is before its timeout (at least 2000; default: at its timeout) |
 | `ONLYBASH_MCP_AUTO_BACKGROUND_MS` | `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` | a call to an MCP server goes on in the background after this time, in ms (default 120000; 0: never) |
+| `ONLYBASH_PERMISSION_PROMPT_TIMEOUT_MS` | (OnlyBash's own) | -p --permission-prompts host: how long a permission question waits for the answer of the program that runs OnlyBash, in ms, before it is refused (default 600000; 0: no limit) |
 | `ONLYBASH_PRINT_BG_WAIT_CEILING_MS` | `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` | -p: how long the run waits for subagents and workflows after its latest answer, in ms, before it stops them (default 600000; 0: no limit) |
 | `ONLYBASH_DISABLE_WEB_FETCH` | `CLAUDE_CODE_DISABLE_WEB_FETCH` | no web_fetch tool |
 | `ONLYBASH_DISABLE_WORKFLOWS` | `CLAUDE_CODE_DISABLE_WORKFLOWS` | no workflow scripts (settings disableWorkflows) |
@@ -228,6 +229,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_FABRIC_KEYS` | (OnlyBash's own) | cluster keys that sign and verify fabric envelopes: `key_id=base64` pairs, comma-separated, the signing key first (PRD-014; required on NATS for the inbox consumers) |
 | `ONLYBASH_FABRIC_ACCEPT_SPAWN` | (OnlyBash's own) | `1` lets other machines start sessions here through the fabric (settings `fabric.acceptSpawn`; default off) |
 | `ONLYBASH_DB_URL` | (OnlyBash's own) | Postgres URL (default: in memory) |
+| `ONLYBASH_DB_CONNECTIONS` | (OnlyBash's own) | most connections one server opens to Postgres (default 16) |
 | `ONLYBASH_LOG_LEVEL` | (OnlyBash's own) | debug, info, warn or error |
 | `ONLYBASH_LOG_FORMAT` | (OnlyBash's own) | json or text |
 | `ONLYBASH_LEASE_TTL` | (OnlyBash's own) | session lease lifetime (default 30s) |

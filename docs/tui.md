@@ -26,15 +26,17 @@ first 15 are offered, in its order. It has five seconds, and one runs at a time.
 `"respectGitignore": false` keeps OnlyBash's own list and adds the files that
 `.gitignore` names.
 `/plan` turns on plan mode (text after it is sent as a prompt in plan mode)
-and, when already on, shows the latest plan the agent proposed. `/color`
+and, when already on, shows the latest plan the agent proposed. `/plan open` shows that plan beside
+the conversation from 110 columns; in a narrower window it turns on plan mode and opens the plan in your
+editor, and what you change comes into the prompt. `/color`
 colours the prompt bar for this session. [`/tasks`](#tasks) lists the
 background work. `/reload-skills` refetches skills. `/doctor` runs
 `onlybash doctor` and prints its report under the command, without a model. `/doctor fix`
 has the agent go through what it found: it shows each change and asks about it, one question
 for one change. Sign-ins, keys and restarts it leaves to you.
 `/doctor prompt-audit` looks for [stale or contradicting instructions](skills-and-mcp.md#doctor-prompt-audit).
-`/import` lists what you set up for Codex, Gemini CLI or Cursor, to mark with Space and
-[bring over](skills-and-mcp.md#importing-from-codex-gemini-cli-and-cursor) with Enter.
+`/import` lists what you set up for Claude Code, Codex, Gemini CLI or Cursor, to mark with Space and
+[bring over](skills-and-mcp.md#importing-from-claude-code-codex-gemini-cli-and-cursor) with Enter.
 `/changelog` (also `/release-notes`) lists the releases
 with what each brought, as Claude Code; see "Updating" in
 [configuration.md](configuration.md#updating). `/keybindings` creates `~/.onlybash/keybindings.json`,
@@ -224,7 +226,7 @@ The footer shows `◎ /goal active` while the turn runs. After a successful turn
 
 A condition has at most 8,000 characters and may name a limit of its own: `/goal all tests pass, or stop after 20 turns`. The checker is told how many turns and how much time went by. When only the limit was reached, the transcript shows `◎ Goal ended by its own stop rule` with what is still missing.
 
-The goal belongs to the session, not to the terminal: it is stored on the session (`PUT /v1/sessions/{id}/goal`), so another terminal showing it (`onlybash agents` → the session, `onlybash attach`, `--resume`) shows `◎ /goal active` and the `/goal` sheet ("driven by another terminal"), and `/goal clear` there stops the loop in the terminal that set it at its next check (`◎ Goal cleared from another terminal`). `/goal <condition>` in a session opened from `onlybash agents` sets that session's goal, and that terminal runs its loop: when the session's turn ends it checks the goal and sends the next `Goal check: …` turn; its notes appear under the session's transcript. Leaving the session pauses that goal until a message is sent there. `/goal`, `/goal clear` and `/goal <condition>` act at once during a turn. Quitting a terminal that drives a goal marks it `paused`. Open `/goal` during a turn to inspect the condition. Esc closes that sheet. In the main conversation, Esc interrupts the turn and pauses the goal. After a temporary provider rate limit, the transcript explains the pause and the composer reads `Resend your message to try again`. Quota exhaustion (`usage_limit_reached` or `insufficient_quota`) instead tells you to check provider limits, wait for the reset, or use `/model`; resending immediately does not restore quota. Send a message to resume, or use `/goal clear` to discard the condition. Clearing a goal ends its automatic continuation and leaves the conversation available.
+The goal belongs to the session, not to the terminal: it is stored on the session (`PUT /v1/sessions/{id}/goal`), so another terminal showing it (`onlybash agents` → the session, `onlybash attach`, `--resume`) shows `◎ /goal active` and the `/goal` sheet ("driven by another terminal"), and `/goal clear` there stops the loop in the terminal that set it at its next check (`◎ Goal cleared from another terminal`). `/goal <condition>` in a session opened from `onlybash agents` sets that session's goal, and that terminal runs its loop: when the session's turn ends it checks the goal and sends the next `Goal check: …` turn; its notes appear under the session's transcript. Leaving the session pauses that goal until a message is sent there. `/goal`, `/goal clear` and `/goal <condition>` act at once during a turn. Quitting a terminal that drives a goal marks it `paused`. The terminal that opens the conversation next (`--continue`, `--resume`), while no other has it open, takes the goal over, also after the first one was killed: it says so, and goes on with your next message; turns and time count anew. Open `/goal` during a turn to inspect the condition. Esc closes that sheet. In the main conversation, Esc interrupts the turn and pauses the goal. When the provider fails or cannot be reached, the goal stays active and tries again by itself after 30 seconds, 2 and 5 minutes (`◎ /goal waits · tries again at …`; Esc pauses it); then it pauses. After a temporary provider rate limit, the transcript explains the pause and the composer reads `Resend your message to try again`. Quota exhaustion (`usage_limit_reached` or `insufficient_quota`) instead tells you to check provider limits, wait for the reset, or use `/model`; resending immediately does not restore quota. Send a message to resume, or use `/goal clear` (`stop`, `off`, `reset`, `none` and `cancel` too) to discard the condition. Clearing a goal ends its automatic continuation and leaves the conversation available.
 
 ## Goal-max (`/goal-max`)
 
@@ -455,6 +457,8 @@ halfway.
 
 An event stream ending before a terminal task event is a disconnect, not a successful answer. The turn reconnects from the last event it rendered (a single `Reconnecting… (n/3)` row shows while it retries), so a dropped connection does not end a healthy turn; after three failed reconnects the error preserves any transport diagnostic and advises reattaching to check status: the task may still be running on the daemon. Partial answer text remains above the error. Attached session views also recover failed/cancelled task state when the terminal event is missing, so an old failure cannot leave a permanent working spinner or block later turns. Provider failures show their diagnostic even when no answer was generated; nested ChatGPT stream errors retain the quota/error code and message.
 
+In a conversation on another computer (`onlybash attach box:demo`) the network may be away for longer. The turn goes on there, and the terminal waits for it without a limit: `box has not answered for 40s. The turn goes on there, and this terminal shows it when the connection is back. Esc stops waiting.` A prompt that got no answer is sent again until one comes, under the same key, so the host runs it once. Esc gives it up; it then says that the prompt may have arrived all the same, and stops the turn if it turns out to have started. The answer to a question is sent again in the same way, until the turn is stopped. A stream on which not even the sign of life of every 15 s arrives for a minute counts as cut.
+
 **Compaction rows.** `✻ Compacting conversation…` and `✻ Conversation
 compacted · N → M tokens` are block openers like the turn summary: at column
 0, never indented under a tool row. While `/compact` works, the working line says so with its time:
@@ -500,7 +504,7 @@ descriptions, `t` sorts by tokens, `esc` closes and saves the changes to
 `skillOverrides` in `.onlybash/settings.local.json` (`⎿  Updated 1 skill in
 this project`, or `No changes`). `/mcp` lists the MCP
 servers (`✔ connected · N tools`, with `· on-demand` for such a server, `✘ failed: …`, `needs approval · /mcp approve
-NAME`, `approved · starts with its agent` for one of an [agent file](agents.md#servers-of-its-own)); `/mcp approve|deny NAME` records the decision for a project server;
+NAME`, `approved · starts with its agent` for one of an [agent file](agents.md#servers-of-its-own)); `/mcp approve NAME` opens the page of a project server with what an approval lets run and the choice, `/mcp deny NAME` refuses it;
 `/mcp reconnect|enable|disable NAME` (or `all`) acts on [any server](skills-and-mcp.md#reconnect-enable-disable). At
 start-up a dim line such as `1 MCP server failed · /mcp` points at servers that
 need attention, and `2 project hooks need approval · /hooks` at hooks waiting
@@ -562,7 +566,9 @@ stderr (30 lines, then `… +N lines`), then sends the command and its output
 to the model as the next turn in `<bash-input>` / `<bash-stdout>` /
 `<bash-stderr>` tags, at most 30,000 bytes of each. `Esc` or `Ctrl+C` stops a
 running command, and the model hears nothing of it. A line pasted as `!cmd` runs
-the same way.
+the same way. In a conversation on a [remote host](configuration.md#remote-hosts)
+(`onlybash attach box:demo`) `!` runs nothing and says so: the shell would be this
+computer's, not the host's.
 
 A command that ends while a turn runs (you sent a prompt meanwhile, or a
 background command woke the agent) joins that turn, which reads the output at its
@@ -826,7 +832,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `externalEditorContext` | `true`: `Ctrl+G` opens the editor with the agent's last answer above your prompt, as lines that begin with `#`, at most its last 50. Only what is below the marker line becomes your prompt. Your own and the managed settings only |
 | `idleCompaction` | `false`: a long conversation that you leave alone is not [compacted while idle](#compaction-while-you-are-away); a project's file can only turn it off |
 | `showTurnDuration` | `false`: no line with the time, tokens and cost after an answer |
-| `timeFormat` | times in the [transcript view](#transcript-view) and of the next [reminder](#repeating-a-prompt): `12-hour`, `24-hour`, `24-hour-utc` or a strftime pattern such as `%Y-%m-%d %H:%M`; without it, 24 hours |
+| `timeFormat` | when a turn was `done`, times in the [transcript view](#transcript-view) and of the next [reminder](#repeating-a-prompt): `12-hour`, `24-hour`, `24-hour-utc` or a strftime pattern such as `%Y-%m-%d %H:%M`; without it, 24 hours |
 | `timeZone` | the zone of those times, such as `Europe/Dublin` |
 | `terminalProgressBarEnabled` | `false`: does not tell ConEmu, Ghostty 1.2 or iTerm2 3.6.6 (and later) that a turn is running; not told in tmux |
 | `terminalTitleFromRename` | `false`: a name that you give does not change the [title of the terminal](#titles) |
@@ -1021,7 +1027,8 @@ so a copy of its file works:
 * `Ctrl+C`, `Ctrl+D`, `Ctrl+M`, `Ctrl+[`, `Ctrl+I` and `Ctrl+H` cannot be bound.
 * What OnlyBash does not have (another context or action, a key that terminals
   do not send) changes nothing, and `/keybindings` and `onlybash doctor` name it.
-* The file is read at the start and by `/keybindings`.
+* A change counts at the next key, in every open session. While the file has a
+  mistake, the keys from before stay and the line below the prompt says so.
 
 The form from before keeps working: `{"bindings": {"ctrl+g": "submit",
 "ctrl+l": "none"}}` maps a key to an action (submit, interrupt, cycle-mode,
@@ -1581,7 +1588,7 @@ others are described [at the top](#starting-a-conversation).
 | `/model` | Choose a provider and model for the conversation on screen (a session opened from the agents hub included, not the launch agent): every provider from `GET /v1/models` with its models underneath, the running servers of this computer first ([Local models](configuration.md#local-models)), then the ready providers, the current model marked and selected; type to filter, ↑/↓ to select. Enter applies the choice and saves it as the default for new sessions (`provider` and `model` in user settings); Tab toggles the scope so Enter applies to this session only, and ctrl+s applies to this session only at once. The result is a short notification above the prompt, not a transcript line. Esc clears the filter then closes. Providers that need a key or sign-in are collapsed to one line saying what they need. The command menu and the help sheet name the current model in the description (`Choose a Provider and Model (currently gpt-6-luna)`), as Claude Code's `Switch model (currently …)` does. |
 | `/memory` | On the per-user daemon, view user and project instruction files and the project's `MEMORY.md`, each followed by what it [imports](configuration.md#importing-files) (`from CLAUDE.md`, or `not loaded:` and why), with a note on a file that is large, cut or left out, then the scoped instruction files under **For some files (load when one is used)** with the paths they cover ("not listed in the prompt" when it has no room for them). The [learned notes](configuration.md#learned-notes) are below `MEMORY.md`, with kind, time and what they are about; `d` twice deletes one. Use ↑/↓ to select, Enter to view or edit in your editor, and Esc to close. Tab focuses Auto-memory and Space toggles learned notes for the project. The folder action opens the notes directory. |
 | `/compact [instructions]` | Summarise the conversation so the next turn starts from the summary (`POST /v1/sessions/{id}/compact`); text after the command steers the summary. Refused while a turn runs. |
-| `/autocompact [on\|off\|<tokens>]` | With no argument, opens the **Auto-compact window** slider (as in Claude Code): `←/→` move the `▲` along `auto · 100k … 1m`, Enter saves it (and turns auto-compaction on), Esc prints `⎿ … unchanged`. `auto` removes the saved window (default 400k). Compaction starts 33,000 tokens before it is full ([Compaction](configuration.md#context-output-cap-prompt-caching-compaction)). With an argument it sets the state directly: `on`, `off`, or a threshold (`300k`). Writes `autoCompact` / `autoCompactTokens` to the user settings file; the daemon reads it before each run. `/usage` shows the share of that threshold in use; the footer warns only past 80% (`Context left until auto-compact: N%`). |
+| `/autocompact [on\|off\|<tokens>]` | With no argument, opens the **Auto-compact window** slider (as in Claude Code): `←/→` move the `▲` along `auto · 100k … 1m`, Enter saves it (and turns auto-compaction on), Esc prints `⎿ … unchanged`. The window is saved for the model in use. `auto` stands for 400,000 tokens. Compaction starts 33,000 tokens before it is full ([Compaction](configuration.md#context-output-cap-prompt-caching-compaction)). With an argument it sets the state directly: `on`, `off`, or a threshold (`300k`). Writes `autoCompact` / `autoCompactTokens` to the user settings file; the daemon reads it before each run. `/usage` shows the share of that threshold in use; the footer warns only past 80% (`Context left until auto-compact: N%`). |
 | `/goal [condition\|clear]` | Set, inspect or clear a goal. See [Working with a goal](#working-with-a-goal) for status and retry behavior. |
 | `/status` | The **Settings** sheet (`Settings  Status  Config  Usage  Stats`, `←/→` to switch, esc to close) on Status: version, session id and kind, cwd, server, control socket (the session's `uds:` address other agents reach it at: `onlybash msg`, Codex, Claude Code; `unavailable: <why>` when the daemon could not open it, `(opens with the session)` before the first message, `none` on a server without sockets), agent, model, effort and where it comes from, mode, MCP servers (`2 connected, 1 failed · /mcp`), skills, setting sources, how often the server sends a failed model request again, the fallback models, the budget of conversations, goal, and instruction files that are large, cut or left out. When a session is on screen (opened from the agents hub, or `onlybash agents`), the id, agent, directory and goal are that session's, and the kind reads `background job · attached`. |
 | `/config` | The Settings sheet on Config: a row for each setting that people change, saved in `~/.onlybash/settings.json`. Type to search; Enter changes a row, opens the command that chooses (`/model`, `/output-style`), or puts `/config key=` into the prompt; `←/→` steps through a row with `‹ ›`. A row says when another file or a variable counts more. What your organization set cannot be changed. |
@@ -1858,11 +1865,20 @@ Measured in tmux with Claude Code 2.1.346:
   line per conversation says what is not saved and what to do: `⚠ this
   conversation cannot be saved: the disk is full. It goes on in memory. …`.
   `onlybash run` and `-p` print it on stderr.
+* A permission mode that could not be stored (`permission_mode_unsaved`, or
+  `permission.unsaved` in a turn) applies all the same: `⚠ The permission mode
+  manual applies now, but it could not be stored: …`. A stricter mode that did
+  not reach the server at all stays in the footer and is sent again every 3 s
+  until it has.
 * A turn that waits more than 2 s for a file snapshot (`snapshot.waiting`)
   shows `✻ Saving the project's files for /rewind…`. The model reads the prompt
   meanwhile; what it then runs waits for the snapshot. One that could not be
   taken (`snapshot.failed`) shows `⚠ /rewind cannot put this turn's files
   back: REASON` once per project and reason.
+* The prompt is free as soon as the answer is whole. The snapshot of what the
+  turn left is taken after that; what the next prompt runs, `/rewind` and
+  `/diff` wait for it. A file you edit in the meantime counts as yours:
+  `/rewind` names it and asks before it puts it back.
 * A running foreground Bash row shows the command's newest output (up to 5
   dimmed lines under a `⎿` connector, from `tool.output`), replaced in place
   and removed when the result row is drawn. The Background dialog's shell page

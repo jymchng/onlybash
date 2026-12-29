@@ -78,6 +78,8 @@ func NewFromConfig(cfg ProviderConfig) (Provider, error) {
 		return NewAnthropic(cfg)
 	case WireOpenAI:
 		return NewOpenAI(cfg)
+	case WireResponses:
+		return &Responses{cfg: cfg}, nil
 	case WireCodex:
 		return NewCodex(cfg)
 	case WireFake:
@@ -87,7 +89,7 @@ func NewFromConfig(cfg ProviderConfig) (Provider, error) {
 		return nil, errs.Errorf("model: provider name is required")
 	}
 	if cfg.Wire != "" {
-		return nil, errs.Errorf("model: provider %q: unknown api %q (want openai, anthropic or codex)", cfg.Name, cfg.Wire)
+		return nil, errs.Errorf("model: provider %q: unknown api %q (want openai, responses, anthropic or codex)", cfg.Name, cfg.Wire)
 	}
 	return nil, errs.Errorf("model: unknown provider %q (define it in settings with an \"api\")", cfg.Name)
 }
@@ -421,6 +423,9 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 				io.Reader
 				io.Closer
 			}{io.MultiReader(bytes.NewReader(head), resp.Body), resp.Body}
+			if resp.Header.Get("X-Should-Retry") == "false" {
+				return resp, nil, nil // OpenRouter knows that it does not help
+			}
 			if unsupportedImageInput(string(head)) {
 				return resp, nil, nil // no wait gives the model eyes (PRD-073)
 			}
@@ -492,6 +497,8 @@ func retryAfter(status int, h http.Header, now time.Time) time.Duration {
 			if t, err := time.Parse(time.RFC3339, v); err == nil {
 				out = max(out, t.Sub(now))
 			}
+		case lower == "x-ratelimit-reset":
+			out = max(out, resetAt(v, now))
 		case strings.HasPrefix(lower, "x-ratelimit-reset-"):
 			if d, err := time.ParseDuration(v); err == nil {
 				out = max(out, d)

@@ -55,7 +55,7 @@ var flagUses = map[string]flagUse{
 	"vimInsertModeRemaps": flagClient, "mcpServers": flagClient, "axScreenReader": flagClient, "prefersReducedMotion": flagClient,
 	"localModelDetection": flagClient, "companyAnnouncements": flagClient, "respectGitignore": flagClient, "copyFullResponse": flagClient, "copyOnSelect": flagClient, "fileSuggestion": flagClient,
 	"spinnerVerbs": flagClient, "spinnerTipsEnabled": flagClient, "spinnerTipsOverride": flagClient, "footerLinksRegexes": flagClient, "spellcheck": flagClient, "externalEditorContext": flagClient, "idleCompaction": flagClient, "showTurnDuration": flagClient,
-	"timeFormat": flagClient, "timeZone": flagClient, "terminalProgressBarEnabled": flagClient, "terminalTitleFromRename": flagClient, "showNotificationPreviews": flagClient, "emojiCompletionEnabled": flagClient, "respondToBashCommands": flagClient, "showClearContextOnPlanAccept": flagClient,
+	"interfaceLanguage": flagClient, "timeFormat": flagClient, "timeZone": flagClient, "terminalProgressBarEnabled": flagClient, "terminalTitleFromRename": flagClient, "showNotificationPreviews": flagClient, "emojiCompletionEnabled": flagClient, "respondToBashCommands": flagClient, "showClearContextOnPlanAccept": flagClient,
 	"viewMode": flagClient, "verbose": flagClient, "autoScrollEnabled": flagClient, "wheelScrollAccelerationEnabled": flagClient, "maxProseWidth": flagClient,
 	"syntaxHighlightingDisabled": flagClient, "promptSuggestionEnabled": flagClient, "awaySummaryEnabled": flagClient, "autoContinueAtUsageLimit": flagClient,
 	"ultracode": flagClient, "workflowKeywordTriggerEnabled": flagClient,
@@ -66,7 +66,7 @@ var flagUses = map[string]flagUse{
 	"logLevel": flagDaemon, "logFormat": flagDaemon, "daemonIdleMinutes": flagDaemon, "daemonAutoUpgrade": flagDaemon,
 	"agentRetentionDays": flagDaemon, "cleanupPeriodDays": flagDaemon, "goalFlow": flagDaemon, "modelPricing": flagDaemon,
 	"apiKeyHelper": flagDaemon, "gcpAuthRefresh": flagDaemon, "awsAuthRefresh": flagDaemon, "awsCredentialExport": flagDaemon, "enabledPlugins": flagDaemon, "pluginConfigs": flagDaemon, "extraKnownMarketplaces": flagDaemon,
-	"allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "allowedHttpHookUrls": flagDaemon, "httpHookAllowedEnvVars": flagDaemon, "budgetExceededCommand": flagDaemon, "disableWebUI": flagDaemon,
+	"allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "allowedHttpHookUrls": flagDaemon, "httpHookAllowedEnvVars": flagDaemon, "budgetExceededCommand": flagDaemon, "disableWebUI": flagDaemon, "webUINewConversations": flagDaemon,
 
 	"$comment": flagNote, "$schema": flagNote, "autoUpdatesChannel": flagNote, "minimumVersion": flagNote, // of `onlybash update`
 	"deniedModels": flagNote, "requiredMinimumVersion": flagNote, "claudeMd": flagNote, "allowManagedMcpServersOnly": flagNote,
@@ -222,7 +222,7 @@ func (s *Settings) TaskFlag() (string, error) {
 			env := maps.Clone(s.Env)
 			maps.DeleteFunc(env, func(name, _ string) bool { return ownVariable(name) })
 			out[key] = env
-		case key == "sandbox" && s.Sandbox.implied:
+		case key == "sandbox" && s.Sandbox.implied && s.Sandbox.On():
 			out[key], wrong = s.Sandbox.asEnabled()
 		default:
 			out[key] = v.Interface()
@@ -280,7 +280,7 @@ func (s *SandboxSettings) looserThan(want *SandboxSettings) bool {
 		return false
 	}
 	off := func(p *bool) bool { return p != nil && !*p }
-	return want.Mode != "" && modeRank(want.Mode) < modeRank(s.Mode) ||
+	return (want.On() || !want.implied) && want.Mode != "" && modeRank(want.Mode) < modeRank(s.Mode) ||
 		want.Backend != "" && want.Backend != "auto" && want.Backend != s.Backend ||
 		s.ProtectGit == "all" && want.ProtectGit == "hooks" ||
 		off(s.AllowUnsandboxed) && want.AllowUnsandboxed != nil && *want.AllowUnsandboxed ||

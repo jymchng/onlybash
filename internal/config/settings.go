@@ -110,6 +110,10 @@ type Settings struct {
 	// DisableWebUI forbids `onlybash web`, the browser UI. Read from the
 	// managed settings and the person's own only.
 	DisableWebUI *bool `json:"disableWebUI,omitempty"`
+	// WebUINewConversations lets a browser begin conversations in folders
+	// that the person has worked in and trusts (default off). Read from the
+	// same two files only.
+	WebUINewConversations *bool `json:"webUINewConversations,omitempty"`
 	// DisableWorkflows switches workflow scripts off (PRD-081).
 	DisableWorkflows *bool `json:"disableWorkflows,omitempty"`
 	// EnableWorkflows false switches them off too (Claude Code's key for
@@ -207,6 +211,10 @@ type Settings struct {
 	// reader (docs/tui.md, Accessibility). Only the user's and the managed
 	// file count, as in Claude Code.
 	AxScreenReader *bool `json:"axScreenReader,omitempty"`
+	// InterfaceLanguage is the language of the TUI's own texts, unlike Claude
+	// Code's language, which is that of the answers: one of
+	// InterfaceLanguages (docs/i18n.md). A repository cannot set it.
+	InterfaceLanguage string `json:"interfaceLanguage,omitempty"`
 	// PrefersReducedMotion keeps the working line still.
 	PrefersReducedMotion *bool `json:"prefersReducedMotion,omitempty"`
 	// What the TUI shows, with Claude Code's names (docs/tui.md, "Screen").
@@ -499,8 +507,8 @@ type PermissionSettings struct {
 type ProviderSettings struct {
 	Title string `json:"title,omitempty"`
 	// API is the wire protocol: "openai" (Chat Completions, also every
-	// OpenAI-compatible server), "anthropic" (Messages) or "codex"
-	// (ChatGPT subscription).
+	// OpenAI-compatible server), "responses" (OpenAI's Responses API),
+	// "anthropic" (Messages) or "codex" (ChatGPT subscription).
 	API string `json:"api,omitempty"`
 	// BaseURL is the API root. OpenAI-style roots include the version
 	// ("https://host/v1"); Anthropic-style roots do not.
@@ -565,6 +573,16 @@ type ReasoningSettings struct {
 	// Off holds the request fields that turn thinking off for one request,
 	// used when an earlier reply has no reasoning to send back.
 	Off map[string]any `json:"off,omitempty"`
+}
+
+// apiAt is the provider's API at another address. A gateway in front of a
+// provider with the Responses API is asked for Chat Completions, which every
+// one has, unless "api" says otherwise.
+func (p ProviderSettings) apiAt(address string) string {
+	if p.API == string(model.WireResponses) && !model.SameService(p.BaseURL, address) {
+		return string(model.WireOpenAI)
+	}
+	return p.API
 }
 
 // LooksFor reports whether /model finds this server by looking, without a key:
@@ -994,6 +1012,9 @@ func (s *Settings) merge(o *Settings) {
 	if o.DisableWebUI != nil {
 		s.DisableWebUI = o.DisableWebUI
 	}
+	if o.WebUINewConversations != nil {
+		s.WebUINewConversations = o.WebUINewConversations
+	}
 	if o.DisableWorkflows != nil {
 		s.DisableWorkflows = o.DisableWorkflows
 	}
@@ -1061,6 +1082,7 @@ func (s *Settings) merge(o *Settings) {
 		s.StatusLine = o.StatusLine
 	}
 	str(&s.PreferredNotifChannel, o.PreferredNotifChannel)
+	str(&s.InterfaceLanguage, o.InterfaceLanguage)
 	if o.AxScreenReader != nil {
 		s.AxScreenReader = o.AxScreenReader
 	}
@@ -1201,6 +1223,9 @@ func (s *Settings) merge(o *Settings) {
 		}
 		cur := s.Providers[name]
 		str(&cur.Title, p.Title)
+		if p.API == "" && p.BaseURL != "" {
+			p.API = cur.apiAt(p.BaseURL)
+		}
 		str(&cur.API, p.API)
 		str(&cur.BaseURL, p.BaseURL)
 		str(&cur.APIVersion, p.APIVersion)

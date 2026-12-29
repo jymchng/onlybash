@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -127,5 +128,6 @@ func firstSignIn(in io.Reader, out *os.File, stdout, stderr io.Writer) (code int
 	if _, code = providerLogin([]string{c.provider}, stdout, stderr); code != exitOK {
 		return code, false
 	}
+	loadedConfig = sync.OnceValue(readConfig) // what was read before knows no sign-in
 	return exitOK, true
 }

@@ -1,0 +1,26 @@
+
+[38;5;245m✻ Saving the project's files for /rewind…[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":114,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed
+  _out":false}
+
+[38;5;245m✻ Pondered for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mnext prompt [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: next prompt
+
+[38;5;245m✻ Noodled for 0s · 120 tokens[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mRewind to before a prompt[0m
+
+    hello[38;5;245m · no code changes[39m
+    run: echo two > a.txt; touch ~/…[38;5;245m · 1 file +1 -1[39m
+  ❯ [1mnext prompt[0m[38;5;245m · no code changes[39m
+
+  [38;5;245m↑/↓ to choose · enter to go on · esc to leave[39m
+

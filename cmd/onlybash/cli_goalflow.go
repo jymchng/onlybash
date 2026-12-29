@@ -152,6 +152,9 @@ func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, f
 		if forget && fresh {
 			forgetGoalFlow(c, sessionID, "", stderr)
 		}
+		if outputFormat != "text" {
+			return failJSON(stdout, stderr, errs.Errorf("start goal-max: %w", err))
+		}
 		return fail(stderr, errs.Errorf("start goal-max: %w", err))
 	}
 	if forget {
@@ -191,6 +194,9 @@ func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, f
 		cctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		_, err := c.CancelWorkflowRun(cctx, run.ID)
 		cancel()
+		if outputFormat != "text" {
+			_ = tui.PrintNotStarted(stdout, "Interrupted")
+		}
 		if err != nil && !client.IsConflict(err) { // a conflict: it has ended
 			fmt.Fprintf(stderr, "goal-max interrupted; the run was not cancelled: %v\n", err)
 			return exitInterrupted
@@ -198,7 +204,9 @@ func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, f
 		fmt.Fprintln(stderr, "goal-max interrupted; the run was cancelled")
 		return exitInterrupted
 	}
-	if err != nil {
+	if err != nil && outputFormat != "text" {
+		return failJSON(stdout, stderr, err)
+	} else if err != nil {
 		return fail(stderr, err)
 	}
 	res := goalFlowSummary(context.WithoutCancel(ctx), c, end)
@@ -428,6 +436,9 @@ func goalFlowEventLine(ev *core.Event) string {
 		if r := str("reason"); r != "" {
 			line += ": " + clip(r, 120)
 		}
+		if d := str("detail"); d != "" {
+			line += ": " + clip(d, 200)
+		}
 		return line
 	}
 	return ""
@@ -453,6 +464,9 @@ func goalFlowCell(run *core.WorkflowRun) string {
 	case core.WorkflowCancelled:
 		return "cancelled"
 	case core.WorkflowPaused, core.WorkflowFailed:
+		if run.ResumeAt != nil {
+			return "waits until " + core.ClockTime(*run.ResumeAt, time.Now())
+		}
 		return string(run.State)
 	}
 	phase := strings.TrimSuffix(strings.TrimSuffix(run.Phase, "_goal"), "_goals")
@@ -572,9 +586,9 @@ func goalFlowList(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "no goal-max runs")
 		return exitOK
 	}
-	fmt.Fprintf(stdout, "%-24s %-28s %-16s %s\n", "RUN", "SESSION", "STATE", "INTENT")
+	fmt.Fprintf(stdout, "%-24s %-28s %-18s %s\n", "RUN", "SESSION", "STATE", "INTENT")
 	for _, r := range runs {
-		fmt.Fprintf(stdout, "%-24s %-28s %-16s %s\n", r.ID, r.SessionID, goalFlowCell(r), clip(r.Intent, 60))
+		fmt.Fprintf(stdout, "%-24s %-28s %-18s %s\n", r.ID, r.SessionID, goalFlowCell(r), clip(r.Intent, 60))
 	}
 	return exitOK
 }
@@ -615,6 +629,12 @@ func goalFlowShow(sub string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "intent: %s\n", run.Intent)
 		if run.PauseReason != "" {
 			fmt.Fprintf(stdout, "reason: %s\n", run.PauseReason)
+		}
+		if run.PauseDetail != "" {
+			fmt.Fprintf(stdout, "detail: %s\n", run.PauseDetail)
+		}
+		if run.ResumeAt != nil {
+			fmt.Fprintf(stdout, "goes on by itself at %s\n", run.ResumeAt.Local().Format("2006-01-02 15:04"))
 		}
 		if gc, err := goalflow.Decode(run.Context); err == nil && gc.Summary != "" {
 			fmt.Fprintf(stdout, "summary: %s\n", gc.Summary)
@@ -681,6 +701,9 @@ func goalFlowAction(sub string, args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	fmt.Fprintf(stdout, "%s: %s\n", run.ID, run.State)
+	if run.Unsaved != "" {
+		fmt.Fprintln(stderr, "⚠ "+run.Unsaved)
+	}
 	return exitOK
 }
 

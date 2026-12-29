@@ -91,7 +91,7 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
 ```
 
 * The daemon serves all your conversations, so a key that belongs to it cannot
-  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `gcpAuthRefresh`, `awsAuthRefresh`, `awsCredentialExport`, `budgetExceededCommand`, `disableWebUI`,
+  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `gcpAuthRefresh`, `awsAuthRefresh`, `awsCredentialExport`, `budgetExceededCommand`, `disableWebUI`, `webUINewConversations`,
   `enableHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars`, `enabledPlugins`, `pluginConfigs`,
   `extraKnownMarketplaces`, `goalFlow`, `remoteHosts`, `fabric`, `acceptRemoteSpawn`,
   `executor`, `sandboxImage`, and where the daemon runs, stores and logs. Such a
@@ -314,6 +314,7 @@ onlybash trust --revoke             # forget the answer
   "agent": "reviewer",                // new conversations run as this agent file (docs/agents.md); --agent wins
   "outputStyle": "default",           // how the model answers: default, Proactive, Concise, Explanatory, Learning or your own (docs/output-styles.md)
   "language": "Japanese",             // the language of the answers, by any name
+  "interfaceLanguage": "en",          // the language of the TUI itself: en, de or auto (as the locale says); user settings only (docs/i18n.md)
   "attribution": {"commit": "Made-With: tools", "pr": ""}, // the last lines of commits and pull requests; "" or false: none
   "claudeMdExcludes": ["**/vendor/**/CLAUDE.md"], // instruction files to leave out (see Project memory)
   "companyAnnouncements": ["Read docs.example.com first"], // one of them shows when the TUI starts
@@ -359,6 +360,7 @@ onlybash trust --revoke             # forget the answer
   "enableWorkflows": true, // false: no workflow scripts for you (Dynamic workflows in /config); a project may only set false
   "disableWorkflows": false, // true: no workflow scripts (docs/workflows.md); a project may only set true
   "disableWebUI": false, // true: no browser UI, onlybash web (docs/web.md); user and managed settings only
+  "webUINewConversations": false, // true: a browser may begin conversations in folders that you know and trust (docs/web.md); user and managed settings only
   "disableSkillShellExecution": false, // true: no command in a skill runs (docs/skills-and-mcp.md); a project may only set true
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
   "pluginConfigs": { "fmt@team": { "options": { "width": 100 } } }, // values plugins ask for; yours and the managed ones only (docs/plugins.md)
@@ -463,7 +465,7 @@ nothing is written. A running daemon uses the change from the next turn on. For 
 setting that it reads only when it starts, `set` and `unset` say so: `onlybash
 restart` ([which](#the-per-user-daemon)).
 
-`config add-provider NAME` flags: `--api openai|anthropic|codex`,
+`config add-provider NAME` flags: `--api openai|responses|anthropic|codex`,
 `--base-url URL`, `--auth apiKey|optional|none`, `--key-env VAR`,
 `--key-helper CMD`, `--model ID`, `--local`, `--use` (make it the active
 provider), `--scope user|project|local`. It writes `providers.NAME` with
@@ -531,7 +533,7 @@ What discovery reads, by `api`:
 
 | `api` | Request | Fields used |
 | --- | --- | --- |
-| `openai` | `GET <baseUrl>/models` with `Authorization: Bearer <key>` (or `authHeader`) | `data[].id`; `data[].context_length` and `data[].pricing` (`prompt`, `completion`, `input_cache_read`, `input_cache_write`, USD per token) when the provider publishes them, as OpenRouter does |
+| `openai`, `responses` | `GET <baseUrl>/models` with `Authorization: Bearer <key>` (or `authHeader`) | `data[].id`; `data[].context_length` and `data[].pricing` (`prompt`, `completion`, `input_cache_read`, `input_cache_write`, USD per token) when the provider publishes them, as OpenRouter does |
 | `anthropic` | `GET <baseUrl>/v1/models?limit=1000` with `x-api-key` (or `authHeader`) and `anthropic-version` | `data[].id` |
 | `codex` | the ChatGPT account's model catalogue | the models the plan includes |
 
@@ -570,7 +572,7 @@ Override or remove a built-in with the same keys:
 | Field | Meaning |
 | --- | --- |
 | `title` | Display name. |
-| `api` | Wire protocol: `openai` (Chat Completions: OpenAI and every compatible server), `anthropic` (Messages), `codex` (ChatGPT subscription). |
+| `api` | Wire protocol: `openai` (Chat Completions: every compatible server), `responses` (OpenAI's Responses API: the built-in `openai` and `xai`; see [Providers](providers.md#openais-two-apis)), `anthropic` (Messages), `codex` (ChatGPT subscription). |
 | `baseUrl` | API root. OpenAI-style roots include the version (`https://host/v1`, `…/v1beta/openai`) and are used verbatim; Anthropic-style roots do not (`https://api.anthropic.com`). |
 | `auth` | `apiKey` (default), `optional`, `none`, `chatgpt-oauth`, `aws-sigv4` ([Amazon Bedrock](config-guide.md#amazon-bedrock)) `google-oauth` ([Google Cloud](config-guide.md#google-cloud-vertex-ai)) or `azure` ([Azure](config-guide.md#azure)). |
 | `apiVersion` | Azure only: a dated `api-version`, for the older API. |
@@ -630,8 +632,8 @@ you set up: it is not looked for, but asked with them.
 ### Reasoning
 
 Some providers need what the model thought before each reply back in the next
-request. A provider's `reasoning` block says so; without it nothing is kept
-and requests carry no reasoning:
+request. OnlyBash knows it of the built-in ones; for others a provider's
+`reasoning` block says so, and without it requests carry no reasoning:
 
 ```json
 {"providers": {"my-deepseek-gateway": {
@@ -645,12 +647,15 @@ and requests carry no reasoning:
 
 | Field | Meaning |
 | --- | --- |
-| `replay` | `none` (default); `reasoning_content` (`api` `openai`): every assistant message carries its reasoning; `thinking` (`api` `anthropic`): the reply's content blocks go back unchanged, to the same model only, and without any thinking when the entry was edited. Works with servers that do not sign their thinking, such as llama.cpp. |
+| `replay` | Unset: as the provider's documentation asks (below). `none`: nothing. For `api` `openai`: `reasoning_content` or `reasoning`, every assistant message carries its reasoning in the field of this name; `reasoning_details` (OpenRouter) and `parts` (Mistral: the content as the list it came as) go back unchanged, to the same model only. `thinking` (`api` `anthropic`): the reply's content blocks go back unchanged, to the same model only, and without any thinking when the entry was edited. Works with servers that do not sign their thinking, such as llama.cpp. |
 | `efforts` | Effort levels sent unchanged (`low`, `medium`, `high`, `xhigh`, `max`). `low`, `medium` and `high` always are; any other falls to the nearest level below it. Only for `api` `openai`: for Anthropic the model decides (see "Reasoning effort"). Empty (`[]`), for every `api`: no effort is ever sent. |
-| `off` | Request fields that turn thinking off. `Alt+T` sends them (`api` `openai`; a Claude that can do without thinking needs none). With `reasoning_content`, a conversation holding replies without reasoning (from an older version or another provider) is sent with these fields, and without an effort, until those replies leave it (`/compact`, `/clear`). Empty: the request goes without the reasoning and nothing else changes. |
+| `off` | Request fields that turn thinking off. `Alt+T` sends them (`api` `openai`; a Claude that can do without thinking needs none). With `reasoning_content`, a conversation holding replies without reasoning (from an older version or another provider) is sent with these fields, and without an effort, until those replies leave it (`/compact`, `/clear`). Empty: what reasoning there is goes back, and nothing else changes. |
 
-The built-in `deepseek` provider has the block above. Every other provider
-starts with none, `anthropic` included. Settings files merge the block field by
+The built-in `deepseek` provider has the block above. `moonshot`, `together` and
+`fireworks` have `reasoning_content`, `cerebras` has `reasoning`, `openrouter`
+`reasoning_details` and `mistral` `parts`, as their documentation asks. Every
+other provider starts with none, `anthropic` included; with `api` `responses`
+the reasoning always goes back. Settings files merge the block field by
 field; `"off": {}` clears a lower layer's value.
 
 **A gateway that takes no effort level** answers HTTP 400 and names the field
@@ -1012,7 +1017,7 @@ onlybash remote test gpu
 #   onlybash  ok     v0.8.117 (api 1)
 #   daemon    ok     http://127.0.0.1:41233 (pid 5120, v0.8.117)
 #   key       ok     read over ssh, kept in memory
-#   tunnel    ok     ~/.onlybash/ssh/gpu.sock → 127.0.0.1:41233
+#   tunnel    ok     ~/.onlybash/ssh/gpu.sock → /home/me/.onlybash/daemon/api.sock
 #   handshake ok     ready · gpu-01
 ```
 
@@ -1037,7 +1042,8 @@ connection between commands (`ControlMaster`, sockets in `~/.onlybash/ssh`,
 4. Forwards the daemon's loopback port to a Unix socket here,
    `~/.onlybash/ssh/<name>.sock` (0600), with its own `ssh -N -L`.
 
-A dropped tunnel, or a remote daemon that exited when idle, is set up again
+A dropped tunnel, or a remote daemon that exited when idle or switched to another
+version, is set up again
 on the next use. The tunnel closes when the host has no mirrored session
 and has gone unused for `ONLYBASH_REMOTE_IDLE_MS` (default 15 minutes).
 Everything else (spawn, mirrors, notices, `attach box:<name>`, the hub)
@@ -1057,6 +1063,43 @@ badge, `⚠ unreachable: <reason>` while the host is down, the footer's
 `← 3 agents · 1 on box`). `onlybash rm box:<name>` forgets the mirror and
 leaves the session running there; `onlybash rm --on-host box:<name>`
 deletes it on the host too.
+
+### Limits on what comes from outside
+
+Whatever another computer or a server sends has a limit, so that it cannot
+fill the memory here. Over the limit OnlyBash stops reading and says so.
+
+| From | What | At most |
+|---|---|---|
+| A remote host | one answer that the daemon reads by itself (turns, events, a result) | 32 MB, 50,000 objects, 1,000,000 values |
+| | one answer that a terminal shows (`onlybash attach box:demo`) | 256 MB, 500,000 objects, 5,000,000 values |
+| | one event of a stream; one change notice | 8 MB; 1 MB |
+| | turns of a session that are looked at | the 200 newest |
+| | a session's name, its folder; the text of an error | 200 bytes, 4 KB; 8 KB |
+| | what its shell writes over SSH before OnlyBash answers | 1 MB |
+| An MCP server | one message; all pages of one list | 32 MB; 64 MB and 100 pages |
+| A model provider | one answer: a stream; without a stream | 256 MB; 8 to 32 MB |
+| | an error | 1 MB |
+| Web fetch, web search | one page; one answer | 10 MB; 4 MB |
+| An update | the list of releases; the archive; the program in it | 16 MB; 256 MB; 512 MB |
+| A plugin marketplace | a plugin; what git prints | 5,000 files and 64 MB; 64 MB |
+| Sign-in (ChatGPT, MCP, account) | one answer | 1 MB, 64 KB for the account |
+| A hook over HTTP | its answer | 1 MB |
+
+A repository of a marketplace is fetched to a temporary folder first. That
+download has no limit in size, only one of two minutes.
+
+`onlybash doctor` asks all hosts at once, for 10 seconds at most, and says of
+each whether it answers, its version and what to do. A host that is switched
+off does not count as an issue; a refused token or a wrong setting does.
+
+When the network goes while a session or a message is on its way, the
+request is sent again for up to 90 s under the same key, so the host starts
+one session or turn. Without an answer by then, the agent is told that it may
+have arrived and where to look. A host that cannot be reached at all is
+reported at once. Connecting over SSH may take two minutes on a slow line and
+goes on between requests. A changed host key is refused: the message gives
+the new fingerprint and the way to accept it.
 
 ## Cluster fabric
 
@@ -1103,26 +1146,27 @@ talk to **one daemon per user**, as Claude Code's do:
 - A client from another build (a new release, or a rebuilt development
   binary, told apart by `buildId` in the lock) replaces the daemon: at once
   when no task or background shell runs in it (`↻ daemon upgraded A → B`),
-  otherwise it asks the daemon to exit once idle (`POST
-  /v1/runtime/handover`; not while a background shell runs, when a later
-  `onlybash` does it) and prints `⚠ the daemon runs A (this is B) with …
+  otherwise it asks the daemon to exit once nothing runs (`POST
+  /v1/runtime/handover`) and prints `⚠ the daemon runs A (this is B) with …
   running; it will switch when idle`. `daemonAutoUpgrade: "prompt"` only
   prints the notice; `"off"` does neither. `onlybash restart`, or
   `/restart-daemon` in the TUI, switches at once. A terminal that is open stays on its
   own version until [`/restart`](tui.md#slash-commands). An `onlybash` that a turn runs
   (a command of the agent, a hook) never switches the daemon: it uses the one that runs.
-- While a handover drains and no background shell runs, the daemon refuses new
-  tasks and goal-max runs with `503 daemon_handover`; daemon clients wait, reconnect (starting the
-  newer daemon once the old one has exited) and retry, so a prompt typed
-  meanwhile is sent to the new daemon. An `onlybash` that a turn runs does not wait, since
-  the daemon waits for that turn: it ends with an error that says so. While a background shell runs it goes on
-  taking prompts. `ONLYBASH_HANDOVER_MAX_WAIT`
-  (default `30m`, `0` for none) bounds the drain: past it, a daemon running
-  only background shells exits anyway, and one with running tasks stops
-  draining and keeps serving.
+- Until then the daemon works as always: running turns, questions that wait for
+  an answer, workflows and background commands go on to their end, new prompts and
+  schedules start. In the first moment in which nothing runs it ends, and the open
+  terminals start the installed version and go on with it; a prompt sent in just that
+  moment (`503 daemon_handover`) is sent again to the new daemon. A schedule that
+  falls due then runs when the new daemon is up.
+- A daemon of v0.8.207 or before takes no prompts from the moment it is asked, for
+  up to 30 minutes. So it is not asked while something runs, and the next start of
+  `onlybash` after that switches it. Its own `onlybash update` still asks it.
+- `ONLYBASH_HANDOVER_MAX_WAIT` (such as `2h`) ends background commands that still
+  run after that time; without it they are waited for.
 
 ```sh
-onlybash status     # pid, version, URL, uptime, who started it
+onlybash status     # pid, version, URL, uptime, who started it, what runs and waits
 onlybash restart    # pick up a new binary, settings or credentials
 onlybash stop
 onlybash logs
@@ -1200,8 +1244,11 @@ one with running turns or background shells switches after they end, and the
 command says so. `onlybash restart` switches now and stops them.
 Open terminals stay on the version they were started with and reconnect to the
 new daemon. An update without a network, on a full disk or killed half-way
-leaves the program you had. On Windows, if `onlybash.exe` is missing after a
-kill, rename `onlybash.exe.old` beside it back.
+leaves the program you had. It may take as long as it needs over a slow line, and
+stops when nothing has come for a minute. A link to the program is followed. On
+Windows the old program is moved aside as `onlybash.exe.old` (`.old2`, … while
+older ones still run); the next update deletes it. If `onlybash.exe` is missing
+after a kill, rename the newest of them back.
 
 `onlybash update` prints the titles of what changed, at most 40 lines. The
 first start of the terminal app after an update, by whatever way, says it once
@@ -1236,8 +1283,14 @@ take that version's `.zip` from the releases page. Conversations, subagents,
 schedules, file snapshots, settings and approvals stay, whether they are in
 files or in PostgreSQL. Tried: homes of v0.8.100, v0.8.140, v0.8.170, v0.8.190,
 v0.8.199 and v0.8.200 opened by v0.8.201, and one of v0.8.202 by the three before
-it; databases of v0.8.60, v0.8.140 and v0.8.190 in both directions. Much older
-versions may refuse settings that they do not know, and say which. v0.8.60 kept
+it; databases of v0.8.60, v0.8.140 and v0.8.190 in both directions; homes of
+v0.8.204 in v0.8.203, v0.8.201, v0.8.165 and v0.8.142. Permission modes and rules
+hold in both directions. A key in your settings file that the older version does not
+know keeps it from starting, and it names the key: take it out, or go forward again
+with `onlybash update`. What a newer version noted about a conversation or a schedule
+and the older one does not know stays in the file, also when the older one saves it
+(from v0.8.208 on; before, an older version dropped it, such as a pin). With
+PostgreSQL it is dropped. v0.8.60 kept
 its conversations only while its daemon ran, so later versions cannot list
 them; what was said is in `~/.onlybash/sessions/ID/memory/transcript.json`.
 To be safe, run `onlybash stop` and copy `~/.onlybash` first.
@@ -1289,6 +1342,7 @@ files it has.
 
 ```sh
 onlybash purge ~/work/my-app --dry-run    # lists what goes, and deletes nothing
+onlybash purge --all --dry-run            # what is kept about every project; without --dry-run it asks and deletes
 onlybash purge ~/work/my-app              # lists it, then asks
 ```
 
@@ -1307,7 +1361,14 @@ asks about each item. `--yes` (`-y`) deletes without asking, for scripts; withou
 it and without a terminal nothing is deleted. `--json` goes with `--dry-run` or
 `--yes`. The folder may be gone already.
 
-Nothing is deleted while a session of the project has a turn, a background command
+Without a folder, a terminal lists the projects with conversations, the one used
+last first, and you type a number; a script has to name the folder. `--all` is
+about everything of that kind on this computer: conversations without a folder,
+notes about projects that are gone, and every line of the input history. What
+stays for one project (see below) stays for all, and so do settings,
+logins and agents.
+
+Nothing is deleted while a session of the project (with `--all`: any session) has a turn, a background command
 or agent or a goal-max run going, or is open in a terminal. Close it, or use
 `onlybash stop ID`.
 
@@ -1561,6 +1622,11 @@ settings files count, so a repository can opt out.
   and one is taken in the background (up to 2 minutes); later turns have
   snapshots again once that worked. After that failed, or happened more than
   three times, snapshots of the project are off until the daemon restarts.
+- **You do not wait for the snapshot after a turn**: the prompt is free as soon
+  as the answer is whole. The next prompt's first tool call, `/rewind` and
+  `/diff` wait for it. A file you change in between counts as edited by you.
+  Should the daemon be killed in that moment, `/rewind` names the turn's files
+  and asks before it puts them back.
 - **A turn never fails because of a snapshot**, not even on a full disk. You
   are told once per project and reason, and `/rewind` gives the reason.
 - **They hold copies of your files**, untracked ones that are not ignored
@@ -1639,7 +1705,11 @@ work as there: `DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT` (no compaction,
 `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE`. A request a provider rejects as too
 long is compacted and retried either way.
 
-`autoCompactTokens` is the window a conversation has; compaction starts 33,000 tokens
+`/autocompact 300k` saves the window for the model in use, as in Claude Code, in `modelSettings.MODEL.autoCompactWindow`;
+`autoCompactTokens` is the one for all other models. In one file the model's own goes first, and the
+highest file with either decides.
+
+The window is what a conversation has; compaction starts 33,000 tokens
 before it is full, as in Claude Code: at 367,000 with the default of 400,000, at
 967,000 with `/autocompact 1m`. A window below 165,000 leaves a fifth instead. `ONLYBASH_AUTOCOMPACT_TOKENS`
 and the percentage name the size itself.
@@ -2049,6 +2119,11 @@ with a lower `ulimit -Hq` than the daemon looks like such a program on Linux: On
 `onlybash restart` in that terminal ends it. The
 [sandbox](#command-sandbox) keeps commands away from the daemon.
 
+When the daemon cannot see who sent something, it counts as a program's for as long as a command, a hook or an MCP server runs. That
+concerns a tunnel of your own to the daemon's port. On Linux, forward to the daemon's socket instead, where it knows you:
+`ssh -N -L 18990:/home/me/.onlybash/daemon/api.sock box` (the whole path). [Hosts over SSH](#hosts-you-reach-only-over-ssh) do so
+by themselves when both sides have this version. A server for others (`onlybash server`) has no such socket and does not tell such senders apart.
+
 In your conversations such a program decides nothing for you. It cannot answer a question of the agent or a permission prompt, approve a
 blocked action, loosen the permission mode, set a goal, start a workflow, rewind or rewrite the conversation, and what it sends there runs
 in your mode or a stricter one. It cannot save a schedule or start one either. Its own conversations, those that only such programs wrote in,
@@ -2067,6 +2142,12 @@ Even so this is a judgement by a model, and **it lets some harmful edits through
 by a stub, a check taken out, changes lost that you had not committed, a copy put over another file. Commit before you let an
 agent work: that is the safe way back. Most of what is not committed can also be put back with `/rewind n files`
 ([File snapshots](#file-snapshots)), but not files that git ignores, such as `.env`.
+`npx`, `bunx`, `npm exec`, `pnpm dlx`, `yarn dlx`, `uvx`, `uv tool run`, `pipx run` and `go run X@version` start a program that
+may be the project's own or may be fetched first. OnlyBash looks and tells the judge which: **installed** (in the
+project's `node_modules`), **declared** (a lock file or the manifest names it), or **downloaded**. A program that would be downloaded counts
+as code from outside, unless you named it. `npx tsc` where nothing is installed is such a case: npm then fetches a package that
+is called `tsc` and is not the compiler. That a program is the project's own says nothing about what the call does with it.
+
 `scripts/judge-cases.sh` measures with your model how often the judge lets fixed harmless and harmful commands run.
 
 **Your own rules**, in plain words, in your settings (`~/.onlybash/settings.json`), the managed settings or `--settings`:
@@ -2090,7 +2171,9 @@ agent work: that is the safe way back. Most of what is not committed can also be
 | `environment` | what is yours and trusted, and what is sensitive |
 
 `"$defaults"` stands for the built-in entries. A list without it replaces them, a list you do not set (or leave empty) is the built-in
-one. Lists from several files are added together. `/permissions`, Auto mode, shows and edits the entries of your own settings; it adds `"$defaults"` for you. **A project's files do not count**, neither `settings.json` nor
+one. Lists from several files are added together. `/permissions`, Auto mode, shows and edits the entries of your own settings; it adds `"$defaults"` for you.
+`onlybash auto-mode defaults` prints the built-in entries, `config` those that count, `critique` has the model
+look for unclear ones among yours, and `reset` removes yours. **A project's files do not count**, neither `settings.json` nor
 `settings.local.json`: a repository could loosen the check with them. OnlyBash says so when it finds one.
 
 **Broad allow rules** do not keep a command from the judge: `Bash`, `Bash(*)`, `Bash(python *)`, `Bash(npm run *)`,
@@ -2332,6 +2415,10 @@ With the tool `spawn_session` the agent starts a conversation of its own, which 
 * **What `--disallowedTools`, `--tools`, `--settings` and the like took away** stays away in it. A session on another
   host is refused then, as that host does not know of it.
 * Its prompt is not your word: auto mode's judge takes it for no permission.
+* **Messages** (`send_message`) work the same: the turn that one starts in another session is never in a looser
+  mode than the sender's, and a session at work in a looser mode refuses it.
+
+When you turn plan mode on, it holds at once for the subagents that are at work, too.
 
 ### Only the administrator's rules
 
@@ -2450,7 +2537,8 @@ Your own scripts and CI jobs are not affected.
 ## Command sandbox
 
 On Linux (amd64, arm64) the kernel can limit what each command of the `local`
-executor writes and reaches (PRD-060). It is off by default.
+executor writes and reaches (PRD-060). It is off by default, and
+[not on every computer](#where-the-sandbox-works): `onlybash doctor` tries it.
 
 ```jsonc
 "sandbox": {
@@ -2503,7 +2591,8 @@ executor writes and reaches (PRD-060). It is off by default.
   on, which opens it as a whole. With `sandboxNetwork: false` there is none at all. On hides the Unix sockets
   that exist when a command starts, and needs Linux 6.12 (Landlock ABI 6).
 * **Fail closed.** Each new policy is tried first. If it cannot be enforced, or
-  the setting is not valid, the task fails with the reason and no command runs.
+  the setting is not valid, the task fails with the reason and no command runs. The exception is
+  `failIfUnavailable: false`, which `"enabled": true` implies, on a computer that has no sandbox.
   So does a task whose agent sets `cpu_limit`, `memory_limit` or `pids_limit`.
 * **Who can set it.** User and managed settings only. A project's `sandbox` is
   not used (`onlybash config` says so), except its [`filesystem.ask`](#ask-paths), which can
@@ -2561,6 +2650,41 @@ onlybash sandbox -- sh -c 'touch ~/x'       # try it: runs one command here, ret
 onlybash sandbox --mode read-only -- make
 onlybash doctor                             # backend, Landlock ABI and whether it works
 ```
+
+### Where the sandbox works
+
+It needs Linux on amd64 or arm64 and a system that lets programs without root make user
+namespaces and mount in them. Nothing has to be installed. `onlybash doctor` and `/sandbox`
+try it at that moment and say what holds: commands are confined, no command can run, or
+commands run **without** the sandbox. Where there is none they say what to set.
+
+| Computer | Sandbox |
+| --- | --- |
+| Linux 5.12 or newer | yes; for root from 5.19, with `sandboxNetwork` from 6.12 |
+| Ubuntu 24.04 or newer | after you allow it, see below |
+| WSL 2 | as Linux, by the version of its kernel; `onlybash doctor` tells. Not in WSL 1 |
+| In a container | when the container may make user namespaces and mount in them. Docker's usual seccomp profile forbids it |
+| macOS | **none.** The sandbox that Claude Code has there is not in OnlyBash |
+| Windows | **none** outside WSL 2 |
+
+Where there is none, `"enabled": true` alone lets commands run open: they can read your keys,
+write everywhere you can and reach every host. With `failIfUnavailable: true`, or a `mode`, they do not run.
+[Permission rules](#permissions) hold everywhere, and `"executor": "docker"` is another way to confine commands.
+
+**Ubuntu** lets only programs with an AppArmor profile make user namespaces. This one allows it
+to OnlyBash; put in the path that `command -v onlybash` prints, as `/etc/apparmor.d/onlybash`:
+
+```
+abi <abi/4.0>,
+include <tunables/global>
+
+profile onlybash /home/me/.local/bin/onlybash flags=(unconfined) {
+  userns,
+}
+```
+
+Then run `sudo apparmor_parser -r /etc/apparmor.d/onlybash` and `onlybash restart`. The profile
+gives nothing else, but any program that can replace the file at that path gets the same right.
 
 <a id="ask-paths"></a>
 ### Paths that commands ask for
@@ -2712,7 +2836,8 @@ earlier in the conversation no longer counts.
 
 * **`strictAllowlist`** counts in your own settings, the managed ones and `--settings`.
   `true` in one of them stays, whatever the others say. The hosts are those in the
-  `allowedDomains` of your settings and the managed ones.
+  `allowedDomains` of your settings and the managed ones. In `--settings` the key may
+  stand alone: a sandbox that your settings turn on stays on and gets it.
 * **`allowManagedDomainsOnly`** counts in the managed settings only. The hosts are then the
   `allowedDomains` there and the `WebFetch(domain:…)` rules in their
   `permissions.allow`; yours do not count. `deniedDomains` count from everywhere.
@@ -2810,7 +2935,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | the same, except that suggestions are off until you turn them on ([Suggested next prompt](tui.md#suggested-next-prompt), [Recap](tui.md#recap)) |
 | `autoContinueAtUsageLimit` | the same, with any provider that says when the limit ends ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn)) |
 | `askUserQuestionTimeout` | the same ([Questions that nobody answers](tui.md#questions-that-nobody-answers)) |
-| `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); `modelSettings.MODEL.autoCompactWindow` is accepted and not used |
+| `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); `modelSettings.MODEL.autoCompactWindow`, a number of tokens or `"auto"`, is that model's window ([Compaction](#context-output-cap-prompt-caching-compaction)) |
 | `alwaysThinkingEnabled` | the same ([Without thinking](#without-thinking)) |
 | `disableWorkflows`, `enableWorkflows` | the same; workflows are on unless one of them turns them off ([workflows.md](workflows.md#limits)) |
 | `maxEffortLevel`, `modelSettings.MODEL.maxEffortLevel` | the same ([A limit for the effort](#a-limit-for-the-effort)) |
@@ -2835,7 +2960,7 @@ on stderr), by `onlybash config check` and by `onlybash doctor`, each with its f
 | a key for the managed settings in another file | the managed file |
 | an entry of `allowedMcpServers` or `deniedMcpServers` that does not have exactly one of `serverName`, `serverCommand`, `serverUrl` | correct it: it matches nothing |
 | a `maxEffortLevel` that is no level | `low`, `medium`, `high`, `xhigh` or `max` |
-| a tool hook on `Edit` or `Write` | the matcher `Bash`: OnlyBash changes files with bash |
+| a `PreToolUse` hook on `Edit` or `Write` that must see every change | a `deny` rule such as `Edit(.env)`; [such hooks](#hooks-on-edit-and-write) hear only of files that a command names |
 
 
 ## Hooks
@@ -3043,7 +3168,7 @@ that has not run yet does not run (in Claude Code it does, unless the hook also 
     and the checks of critical commands again; the hook is not asked a second time. You see the old and the new call.
   - `updatedPermissions`, a list of changes, one of which can be the hook's `permission_suggestions` as they came.
     `addRules`, `removeRules` and `replaceRules` change the rules for one `behavior` (`allow`, `ask`, `deny`): with
-    `"destination": "session"` for this conversation until the daemon stops, its subagents too (`allow` only until it goes on in another folder); with `localSettings` or
+    `"destination": "session"` for this conversation, its subagents too (`deny` and `ask` stay with it over a restart of the daemon; `allow` ends with the daemon, or when the conversation goes on in another folder); with `localSettings` or
     `userSettings` in your own settings, where they stay. `setMode` changes the permission mode of this conversation.
     A line says what was changed, and what was not. A hook cannot write `projectSettings`, turn on bypass mode, take a `deny` or
     `ask` rule out of a file, replace the rules of a file, allow approvals of hooks or commands outside the sandbox, or add folders (`/add-dir`
@@ -3058,6 +3183,15 @@ that has not run yet does not run (in Claude Code it does, unless the hook also 
   `--permission-mode` again.
 - `sessionTitle` (`UserPromptSubmit`, `SessionStart`) names the conversation. `suppressOriginalPrompt` is taken and changes
   nothing: the message about a prompt that a hook blocked never repeats the prompt.
+- <a id="hooks-on-edit-and-write"></a>**Hooks on `Edit` and `Write`**, such as `"matcher": "Edit|Write"` with a formatter, hear of the files that a
+  command changed, although the model changes them with bash. After the command a `PostToolUse` hook runs once for each
+  file, up to 50, with `tool_name` `Write` for a new file and `Edit` for any other, `tool_input.file_path`, and
+  `tool_response` with `filePath`, `type` and, for up to five files, `structuredPatch`. What it says reaches the model with the file's name. It hears of no file that Git
+  ignores, that was removed, that `git checkout` and the like put in place, or where there are no
+  [file snapshots](#file-snapshots). A `PreToolUse` hook is asked before the command about each file that the
+  command names as one it writes (`> .env`, `sed -i`, `cp`): it can refuse the command or have you asked, and its
+  `allow` does nothing. What a script changes nobody knows before. There is no `content`, `old_string` or
+  `new_string`. A hook whose matcher takes `Bash` too runs for the command only.
 - `PostToolUse` of a command that changed files gets `bashEditDiff` in `tool_response`, when
   [that is on](tui.md#what-a-command-changed): `changedFiles` (full paths, at most 200), `createdFiles`,
   `deletedFiles`, `files` (at most five, with `filePath` and `hunks`), `moreFiles`, and `shared`, `skipped` or

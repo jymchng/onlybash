@@ -147,6 +147,7 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	}
 
 	issues = append(issues, printWeb(context.Background(), stdout)...)
+	issues = append(issues, printHosts(context.Background(), stdout)...)
 	for _, kept := range store.KeptJournals(filepath.Join(mgr.Home, "daemon", "state.json")) {
 		issues = append(issues, "a journal that belonged to another list of conversations is kept as "+kept+": the last changes before that may be missing. When you miss nothing, delete it")
 	}
@@ -259,7 +260,13 @@ func checkProvider(cfg *config.Config, daemonRuns bool, stdout io.Writer) []stri
 		return issues
 	}
 	start := time.Now()
-	ids, err := model.ListModels(ctx, cfg.ProviderConfig())
+	list, err := model.ListModelInfo(ctx, cfg.ProviderConfig())
+	ids := make([]string, len(list))
+	for i, m := range list {
+		if ids[i] = m.ID; m.NoTools && m.ID == cfg.Model {
+			issues = append(issues, cfg.Provider+" says that the model "+m.ID+" takes no tools, and OnlyBash needs them. Pick another with /model, or start with onlybash --model ID.")
+		}
+	}
 	var p *model.Problem
 	switch {
 	case errors.As(err, &p) && p.NoAPI():

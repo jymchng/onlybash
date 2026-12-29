@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -210,6 +211,14 @@ func (c *CompactHooks) done(ctx context.Context, trigger CompactTrigger, summary
 	req := c.Request(hooks.PostCompact)
 	req.Kind, req.Summary = kind, summary
 	c.Hooks.Run(ctx, req, c.Emit)
+}
+
+// reloaded tells the InstructionsLoaded hooks which files the conversation
+// goes on with. Nothing waits for them.
+func (c *CompactHooks) reloaded(ctx context.Context, files []memory.Loaded) {
+	if c != nil && !c.Agent && c.Hooks != nil {
+		inBackground(ctx, c.Hooks, c.Emit, instructionsLoaded(c.Hooks, c.Request, "compact", files))
+	}
 }
 
 // after runs SessionStart for the compacted conversation and returns the text

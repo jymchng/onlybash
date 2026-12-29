@@ -5,11 +5,13 @@
 | [Quick start](../README.md#quick-start) | You want to start a conversation or pipe input to a model. |
 | [config-guide.md](config-guide.md) | You are signing in, selecting a model or connecting a gateway: short recipes. |
 | [configuration.md](configuration.md) | You want every setting: providers, permissions, sandbox, hooks, memory, budgets. |
+| [providers.md](providers.md) | You want to know what a provider was checked against, and how the providers differ. |
 | [env-vars.md](env-vars.md) | You want to know which environment variables count. |
 | [guides/questions-answered.md](guides/questions-answered.md) | You have a question somebody may have asked before. |
 | [account.md](account.md) | You want to sign in with Google or GitHub, or use OnlyBash in CI. |
 | [network.md](network.md) | You are behind a company proxy, or your company has its own certificates. |
 | [monitoring.md](monitoring.md) | You want usage and cost of a team in your own OpenTelemetry collector. |
+| [programs.md](programs.md) | You are writing a program, an editor plugin or a CI job that runs OnlyBash. |
 | [reference.md](reference.md) | You want the list of every command, slash command and tool. |
 | [workflows.md](workflows.md) | You want a script to start many agents and combine their answers. |
 | [tui.md](tui.md) | You want to resume a session, follow a goal or navigate the agents hub. |
@@ -20,6 +22,7 @@
 | [web.md](web.md) | You want to read and answer conversations in a browser or on a phone. |
 | [web-tools.md](web-tools.md) | You want to know how the agent searches and reads the web. |
 | [parity.md](parity.md) | You come from Claude Code and want to know what is the same, different or missing. |
+| [i18n.md](i18n.md) | You want the terminal interface in German, or to translate it. |
 | [output-styles.md](output-styles.md) | You want shorter answers, explanations, or a role and tone of your own. |
 | [github-action.md](github-action.md) | You want reviews of pull requests, or notes on failed CI runs, from GitHub Actions. |
 | [prompts.md](prompts.md) | You want to read or change what OnlyBash tells the model: system prompt, tool and parameter descriptions. |

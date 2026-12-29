@@ -42,6 +42,7 @@ type Memory struct {
 	eventSeq        map[string]int64
 	artifacts       map[string]*core.Artifact
 	checkpoints     map[string]*core.Checkpoint
+	checkpointsOf   checkpointOrder // checkpoints_kept.go
 	approvals       map[string]*core.Approval
 	idempotency     map[string]time.Time
 	workflowRuns    map[string]*core.WorkflowRun
@@ -92,6 +93,7 @@ type Memory struct {
 	// encode. Guarded by save: a write to a record never touches them.
 	encodeCache map[encKey]encoded
 	encodeSpare map[encKey]encoded
+	unknown     *unknownRecords // of a newer version; set when the store is opened
 	encBuf      []byte
 	encodes     int
 	journal     stateJournal // state_journal.go
@@ -643,6 +645,7 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 	for cid, c := range m.checkpoints {
 		if sessions[c.SessionID] || tasks[c.TaskID] {
 			delete(m.checkpoints, cid)
+			delete(m.checkpointsOf, c.TaskID)
 		}
 	}
 	for aid, a := range m.approvals {
@@ -1384,6 +1387,7 @@ func (m *Memory) PutCheckpoint(ctx context.Context, c *core.Checkpoint) error {
 		cp.ID = core.NewID(core.PrefixCheckpoint)
 	}
 	m.checkpoints[cp.ID] = cp
+	m.noteCheckpointLocked(cp)
 	return nil
 }
 

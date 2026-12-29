@@ -11,6 +11,83 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.209] - 2026-12-29
+
+### Security
+
+- What a host, an MCP server, a provider, a marketplace, a page or a hook sends has a limit, so that none can fill this computer's memory. The guide lists them. (card #508)
+- When the daemon is killed, its commands end with it (macOS, Linux). They went on before, with nobody who could stop them. The conversation says which background commands and workflows were lost. (card #505)
+
+### Added
+
+- **`/import claude` and `onlybash import claude`** bring over settings, permission rules, hooks, MCP servers, keys and memory from Claude Code. Hooks and servers wait for your approval, and what does not come over is named with the reason. (card #504)
+- **`onlybash status`** lists what runs and what waits in all projects: questions, turns, goals, goal-max, background commands, workflows and schedules, with the command that goes on with each. (card #505)
+- **Browser UI:** "Changes" shows the files that a conversation changed, with their diff; files that may hold secrets are only named. Pictures can go with a message, drawn anew first, so the place where they were taken is not sent. A new conversation can begin in a folder where you had one in a terminal, in manual mode or a narrower one; off until `webUINewConversations: true`. A phone vibrates shortly when a question waits and the page is open. (card #507)
+- A program that runs `onlybash -p` with stream-json input and `--permission-prompts host` gets permission prompts and the agent's questions, answers them, and can interrupt a turn. No answer in ten minutes means no. docs/programs.md says what programs can read and what may change in which version, with examples in Python and TypeScript. (card #506)
+- `onlybash auto-mode` shows the rules of auto mode, has the model review yours, and goes back to the built-in ones. (card #503)
+- `onlybash purge --all`, and `onlybash purge` without a folder lists the projects to pick from. (card #504)
+- `/scroll-speed` sets how far the mouse wheel goes, and `/plan open` opens the last plan. (cards #503, #504)
+- `onlybash doctor` says of each other computer whether it answers, its version and what to do. (card #508)
+- `ONLYBASH_DB_CONNECTIONS`: how many connections a server opens to PostgreSQL, 16 unless set. All servers together must fit into the database's `max_connections`. (card #500)
+
+### Changed
+
+- **Goal-max waits for a provider that is away** and says until when, instead of spending its attempts within seconds; also after a restart. A refused key, no credit or a missing model pauses it with the provider's words. `/goal` tries again by itself after 30 seconds, 2 and 5 minutes. (card #505)
+- A changed `keybindings.json` counts at the next key. `modelSettings.MODEL.autoCompactWindow` counts, and `/autocompact` saves the window for the model in use. (card #504)
+- Hooks on `Edit` and `Write` run for the files that a command changed, too; before a command they are asked about the files it names, and can refuse it. (card #504)
+- The first words of an answer appear without waiting for the next batch. (card #499)
+
+### Fixed
+
+- A `/goal` whose terminal was closed or killed goes on in the terminal that opens the conversation next. A goal-max question that was open when the daemon stopped is asked again. (card #505)
+- An outage of the provider no longer pauses a schedule for good, and schedules follow the computer's time zone and a clock that is set back (macOS, Linux). (card #505)
+- When the way to another computer breaks, a prompt or an answer is sent again until it arrives and counts once. The same holds for `spawn_session` and `send_message`, and for a prompt to a server. (cards #498, #500)
+- `onlybash -p` with JSON output ends with a whole result line also after half a line, a line that is too long, or a start that failed. A turn no longer goes on when its reader has gone. (card #506)
+- Sandbox: a command no longer fails when one of the protected files is replaced as it starts. (card #503)
+- `/restart` finds a new version behind a link, and `onlybash config set env.NAME` takes numbers. (card #503)
+- A task's event stream says how the task ended before it closes, and the daemon no longer keeps every checkpoint in memory. (card #500)
+
+### What scripts will notice
+
+- The last line of a turn on the screen has `· done 18:05`. `InstructionsLoaded` hooks also run after a compaction, with `load_reason: compact`. (card #504)
+- Every message of `-p` with stream-json has a `result`; a line that is not JSON ends the run with one and exit code 1; when the reader closes stdout, the turn stops (exit code 141 on Linux). The turn of an `onlybash -p` that was killed ends after a minute. (card #506)
+- Tasks in the API and in `--json` output have `idempotency_key` when the request brought one. (card #500)
+- `purge` without a folder asks in a terminal; without one it is a usage error as before. (card #504)
+
+## [0.8.208] - 2026-12-29
+
+### Security
+
+- **A program of the agent that hides from the daemon does not pass for you any more.** Since v0.8.206 it could not approve or loosen anything openly, but one built to hide still could, on Linux. A sender on this computer that cannot be made out is now refused while anything the agent started runs. Over a hand-made SSH tunnel, forward the socket `~/.onlybash/daemon/api.sock` in place of the port; hosts added with `onlybash remote add` do it by themselves once both sides have this version. (card #497)
+- What a host, a schedule or a message brings in is shown first and approved once, never "for later". (card #497)
+- A message from the agent cannot reach a session with a looser permission mode without your approval, and subagents already at work follow a switch to plan mode. (card #497)
+- A conversation in `dontAsk` mode keeps it when it is continued with `-p --resume`; it went on in auto mode before. (card #501)
+- A stricter permission mode, a stop and new deny rules hold when the database cannot save them. (card #500)
+- In a conversation on another computer, `!` no longer runs a command on this one, and `/memory` no longer opens this computer's files. A redirect from a host is not followed. (card #498)
+- Browser UI: "Sign out" said that it had worked when it had not. It now says so and offers to try again. (card #494)
+- Subagents of a conversation in plan mode follow its rules: they may run tests and builds that the judge allows, and change nothing. (card #491)
+
+### Added
+
+- **The interface in German** (`"interfaceLanguage": "de"`, or `auto`): the prompt, notices, commands, shortcuts, settings, status and permissions. The rest follows; English stays the default. (card #496)
+- **OpenAI and xAI use the Responses API.** Newer OpenAI models take no tools by way of Chat Completions, so turns with them failed. Gateways stay on Chat Completions; `"api": "responses"` and `"api": "openai"` choose. (card #502)
+- Models that take no tools are marked in `/model` and reported by `onlybash doctor`, where the provider's list says so. (card #502)
+- `onlybash doctor`, `/sandbox` and the start say what to set where there is no sandbox. The guide says where it works, with an AppArmor profile for Ubuntu 24.04, which needs one. `--settings` may close the hosts of a sandbox that is on. (card #503)
+
+### Changed
+
+- **An update holds up nothing any more.** A question that nobody answered blocked every other conversation and schedule for up to 30 minutes after an update. Background shells may finish under the old daemon; `ONLYBASH_HANDOVER_MAX_WAIT` sets for how long. (card #501)
+- The prompt is free as soon as the answer is whole, and the project's files are not listed again after every Enter. (card #499)
+- Auto mode knows whether `npx`, `uvx` and the like run the project's own program or fetch one, and allows the first. (card #504)
+
+### Fixed
+
+- First start: after signing in to a provider other than Anthropic, the conversation opens. Since v0.8.205 it ended with "anthropic has no API key", and only the second start worked. (card #510)
+- **Every built-in provider was checked against its documentation.** Repaired: Mistral's thinking and call ids, reasoning sent back to OpenRouter, Moonshot, Together, Fireworks and Cerebras, the output limit for Mistral, DeepSeek, Together and LM Studio, errors inside an answer, reset times, and Command Code's Claude models. xAI, Together, OpenCode and DeepSeek have their new addresses. See docs/providers.md. (card #502)
+- `onlybash update` can run again while older programs still run on Windows, a slow download only ends after 60 seconds of silence, and install.sh keeps links. (card #501)
+- A conversation on another computer survives an update there, and going back to an older version keeps settings and fields it does not know. (card #501)
+- Browser UI: the page could stay blank when a file was slow; a message could be carried out twice when `onlybash web` was stopped; on Windows a browser could be signed out by itself. (card #494)
+
 ## [0.8.207] - 2026-12-29
 
 ### Security

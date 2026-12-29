@@ -148,3 +148,14 @@ func TestNewScheduleValidates(t *testing.T) {
 		t.Fatalf("never: %v %v", s, err)
 	}
 }
+
+// A clock that was wrong when an interval schedule was made and then went back
+// does not stop it until the wrong time comes.
+func TestIntervalBeforeItsStart(t *testing.T) {
+	at := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	s := Schedule{EverySeconds: 600, CreatedAt: at}
+	now := at.Add(-31 * 24 * time.Hour)
+	if next, ok := s.Next(now, time.UTC); !ok || !next.After(now) || next.Sub(now) > 10*time.Minute {
+		t.Fatalf("next %v after %v", next, now)
+	}
+}

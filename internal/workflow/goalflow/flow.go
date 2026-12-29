@@ -11,6 +11,7 @@ import (
 	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/workflow"
 )
 
@@ -413,8 +414,12 @@ func (f *Flow) After(out workflow.PhaseOutcome) (workflow.Verdict, error) {
 		return workflow.Verdict{Pause: "cancelled"}, nil // no attempt counted
 	case out.Person:
 		return workflow.Verdict{}, nil // the person's own prompt is not an attempt
-	case out.State == core.TaskFailed && (strings.Contains(errText, "429") || strings.Contains(errText, "rate limit")):
-		return workflow.Verdict{Pause: "rate_limited"}, nil
+	case out.State == core.TaskFailed && (out.Failure == "rate_limit" || out.Failure == "" && (strings.Contains(errText, "429") || strings.Contains(errText, "rate limit"))):
+		return workflow.Verdict{Pause: "rate_limited", Detail: out.Error, Wait: true, After: out.RetryAt}, nil
+	case out.State == core.TaskFailed && model.Passes(out.Failure):
+		return workflow.Verdict{Pause: "provider_away", Detail: out.Error, Wait: true}, nil // not the phase's fault
+	case out.State == core.TaskFailed && (out.Failure == "authentication_failed" || out.Failure == "billing_error" || out.Failure == "model_not_found"):
+		return workflow.Verdict{Pause: "provider_refused", Detail: out.Error}, nil // until the person mends it
 	case out.State == core.TaskFailed && strings.Contains(errText, "permission rules of a settings file cannot be read"):
 		return workflow.Verdict{Pause: "settings_unreadable"}, nil // another attempt would fail too
 	}
@@ -452,6 +457,14 @@ func (f *Flow) giveUp() (workflow.Verdict, error) {
 		return workflow.Verdict{Fail: "gave_up"}, f.saved()
 	}
 	return workflow.Verdict{Ask: f.giveUpQuestion(reason)}, f.saved()
+}
+
+// Pending is the give-up question that was open when the daemon stopped.
+func (f *Flow) Pending() *core.Question {
+	if f.c.FailReason == "" {
+		return nil
+	}
+	return f.giveUpQuestion(f.c.FailReason)
 }
 
 // Answers to the give-up question.

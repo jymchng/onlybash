@@ -3,11 +3,17 @@ package remote
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"reflect"
+	"strings"
+	"sync/atomic"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/netenv"
 )
 
 // hostTransport carries all requests to a host while its connection and
@@ -18,6 +24,9 @@ type hostTransport struct {
 	base    http.RoundTripper
 	retired context.Context
 	cancel  context.CancelFunc
+	// doubt: a request failed or an event stream ended, so the daemon there may
+	// have made way for another version.
+	doubt atomic.Bool
 }
 
 func newHostTransport(base http.RoundTripper) *hostTransport {
@@ -61,11 +70,68 @@ func (t *hostTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	resp, err := t.base.RoundTrip(r.WithContext(ctx))
 	if err != nil {
+		if r.Context().Err() == nil {
+			t.doubt.Store(true)
+		}
 		done()
 		return nil, err
 	}
+	if to := resp.Header.Get("Location"); to != "" && resp.StatusCode/100 == 3 {
+		// Followed, it would turn a request for the host into one to this
+		// computer, with this daemon's token: the proxy hands answers on.
+		_ = resp.Body.Close()
+		done()
+		return nil, &netenv.Error{What: fmt.Sprintf("the host answers with a redirect to %.200q, which is not followed", to), Do: "If it has moved, set its url to the new address"}
+	}
+	if strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
+		resp.Body = streamBody{resp.Body, r.Context(), &t.doubt}
+	}
 	resp.Body = endBody{resp.Body, done}
+	watchStream(resp, cancel)
 	return resp, nil
+}
+
+// streamBody notes that a stream ended from the other side.
+type streamBody struct {
+	io.ReadCloser
+	ctx   context.Context
+	doubt *atomic.Bool
+}
+
+func (b streamBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if err != nil && b.ctx.Err() == nil {
+		b.doubt.Store(true)
+	}
+	return n, err
+}
+
+// Revive finds a host's daemon again after a sign that it is gone, before a
+// request is lost on it: a daemon reached over SSH has another port, and is
+// started, when it switched to another version or ended while idle (card #501).
+func (r *Registry) Revive(ctx context.Context, name string) error {
+	t := r.tunnel(name)
+	if t == nil || !t.tr.doubt.Load() {
+		return nil
+	}
+	one := r.hostLock(name + "\x00revive") // the host's own lock is for the handshake
+	select {
+	case one <- struct{}{}:
+		defer func() { <-one }()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	h, ok := r.Config(name)
+	if t = r.tunnel(name); !ok || t == nil || !t.tr.doubt.Load() {
+		return nil // another request did it
+	}
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	if chk := r.sshHandshake(ctx, name, h); chk.Status == StatusUnreachable {
+		return errs.Errorf("host %q: %s", name, chk.Reason)
+	}
+	t.tr.doubt.Store(false)
+	return nil
 }
 
 type endBody struct {

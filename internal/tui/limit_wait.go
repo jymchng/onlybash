@@ -11,6 +11,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 const (
@@ -142,12 +143,12 @@ func (m *model) limitLines(width int) string {
 		return ""
 	}
 	at := m.opts.clock(w.ends)
-	first, then := "Rate limit reached · it ends "+at, "Continuing automatically at "+at+" · esc to cancel"
+	first, then := i18n.F("Rate limit reached · it ends %s", at), i18n.F("Continuing automatically at %s · esc to cancel", at)
 	switch {
 	case w.asks:
-		first, then = "The rate limit has ended", "Enter to continue · esc to cancel"
+		first, then = i18n.T("The rate limit has ended"), i18n.T("Enter to continue · esc to cancel")
 	case !time.Now().Before(w.ends):
-		then = "Continuing shortly · esc to cancel"
+		then = i18n.T("Continuing shortly · esc to cancel")
 	}
 	room := max(10, width-2)
 	return "  " + m.styles.yellow.Render(fitWidth(first, room)) + "\n  " + m.styles.dim.Render(fitWidth(then, room)) + "\n"

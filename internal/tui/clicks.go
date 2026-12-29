@@ -275,6 +275,8 @@ func (m *model) listCursor() int {
 // press is a key that a click stands for. What keybindings.json makes of the
 // key does not count.
 func (m *model) press(key tea.KeyMsg) tea.Cmd {
+	m.freshKeys()
+	m.aside.keys.looked = time.Now() // not again below
 	bound, draft := m.keymap, m.draftState()
 	m.keymap = nil
 	_, cmd := m.update(key)
