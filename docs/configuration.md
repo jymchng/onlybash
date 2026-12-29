@@ -1008,7 +1008,8 @@ connection between commands (`ControlMaster`, sockets in `~/.onlybash/ssh`,
 4. Forwards the daemon's loopback port to a Unix socket here,
    `~/.onlybash/ssh/<name>.sock` (0600), with its own `ssh -N -L`.
 
-A dropped tunnel, or a remote daemon that exited when idle, is set up again
+A dropped tunnel, or a remote daemon that exited when idle or switched to another
+version, is set up again
 on the next use. The tunnel closes when the host has no mirrored session
 and has gone unused for `ONLYBASH_REMOTE_IDLE_MS` (default 15 minutes).
 Everything else (spawn, mirrors, notices, `attach box:<name>`, the hub)
