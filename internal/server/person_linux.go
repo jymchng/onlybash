@@ -8,10 +8,10 @@ import (
 	"net"
 	"net/netip"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"unsafe"
 
 	"golang.org/x/sys/unix"
 
@@ -191,13 +191,13 @@ func socketOf(client, server string) (link string, seen bool) {
 	}
 	for range 3 { // a line can be missing when connections come and go
 		table, _ := os.ReadFile("/proc/net/tcp")
-		for line := range strings.Lines(string(table)) {
-			if f := strings.Fields(line); len(f) > 9 && f[1] == from && f[2] == to {
-				if f[9] == "0" {
-					return "", true
-				}
-				return "socket:[" + f[9] + "]", true
+		if at := bytes.Index(table, []byte(" "+from+" "+to+" ")); at >= 0 {
+			line, _, _ := bytes.Cut(table[at:], []byte("\n"))
+			f := strings.Fields(string(line))
+			if len(f) < 9 || f[8] == "0" {
+				return "", true
 			}
+			return "socket:[" + f[8] + "]", true
 		}
 	}
 	a, err := netip.ParseAddrPort(client)
@@ -206,15 +206,72 @@ func socketOf(client, server string) (link string, seen bool) {
 
 // holder is a process that has the socket open, and where; 0 when there is none
 // that this user may look at.
-func holder(link string) (pid int, fd string) {
-	fds, _ := filepath.Glob("/proc/[0-9]*/fd/*")
-	for _, fd := range fds {
-		if at, err := os.Readlink(fd); err == nil && at == link {
-			pid, _ := strconv.Atoi(strings.Split(fd, "/")[2])
-			return pid, fd
+func holder(link string) (pid int, at string) {
+	want := []byte(link)
+	procs, err := unix.Open("/proc", unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return 0, ""
+	}
+	defer func() { _ = unix.Close(procs) }()
+	// There are thousands of open files on a computer and this runs for each
+	// connection: names stay in the buffers they were read into.
+	var outer, inner [8 << 10]byte
+	eachName(procs, outer[:], func(name []byte) bool {
+		if name[0] < '0' || name[0] > '9' {
+			return true
+		}
+		dir := string(name[:len(name)-1])
+		fds, err := unix.Openat(procs, dir+"/fd", unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
+		if err != nil {
+			return true // somebody else's
+		}
+		defer func() { _ = unix.Close(fds) }()
+		eachName(fds, inner[:], func(fd []byte) bool {
+			var to [64]byte
+			if n := readLinkAt(fds, fd, to[:]); n == len(want) && bytes.Equal(to[:n], want) {
+				pid, _ = strconv.Atoi(dir)
+				at = "/proc/" + dir + "/fd/" + string(fd[:len(fd)-1])
+			}
+			return pid == 0
+		})
+		return pid == 0
+	})
+	return pid, at
+}
+
+// eachName calls fn with the names in an open folder, each with the 0 behind
+// it, until fn returns false.
+func eachName(dir int, buf []byte, fn func(name []byte) bool) {
+	for {
+		n, err := unix.Getdents(dir, buf)
+		if err != nil || n <= 0 {
+			return
+		}
+		// linux_dirent64: number and offset (8 bytes each), the entry's size
+		// (2), its type (1), the name and a 0.
+		const start = 19
+		for rest := buf[:n]; len(rest) > start; {
+			size := int(binary.NativeEndian.Uint16(rest[16:]))
+			if size <= start || size > len(rest) {
+				return
+			}
+			name := rest[start:size]
+			end := bytes.IndexByte(name, 0)
+			if end > 0 && !fn(name[:end+1]) {
+				return
+			}
+			rest = rest[size:]
 		}
 	}
-	return 0, ""
+}
+
+// readLinkAt reads the link name (with the 0 behind it) into to.
+func readLinkAt(dir int, name, to []byte) int {
+	n, _, errno := unix.Syscall6(unix.SYS_READLINKAT, uintptr(dir), uintptr(unsafe.Pointer(&name[0])), uintptr(unsafe.Pointer(&to[0])), uintptr(len(to)), 0, 0)
+	if errno != 0 {
+		return 0
+	}
+	return int(n)
 }
 
 // procAddr writes an IPv4 address as /proc/net/tcp does: the machine's own
