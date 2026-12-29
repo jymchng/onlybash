@@ -165,3 +165,49 @@ func (c *client) seen(text string, there bool) {
 		}
 	}
 }
+
+// TestTranscriptPeak says what the detailed transcript of 5,000 messages needs
+// at its highest, three times in a new client: opened once, and ten times.
+func TestTranscriptPeak(t *testing.T) {
+	d := newScreenDay(t)
+	defer d.stopAll()
+	d.env = append(d.env, "ONLYBASH_MEMDAY_PEAK=1")
+	c := d.start(0)
+	c.turns(0, 10)
+	time.Sleep(3 * time.Second)
+	d.stopAll()
+	entries := d.lengthen(number("SCREEN_LONGER", 125))
+	d.args = []string{"-c"}
+	for run := range number("SCREEN_RUNS", 3) {
+		c = d.start(0)
+		c.wait("end-of-turn-0-9", 60*time.Second)
+		time.Sleep(5 * time.Second)
+		for i := range 10 {
+			_, _ = c.tty.WriteString("\x0f")
+			c.seen("Transcript ·", true)
+			time.Sleep(200 * time.Millisecond)
+			_, _ = c.tty.WriteString("\x0f")
+			c.seen("Transcript ·", false)
+			if i != 0 && i != 9 {
+				continue
+			}
+			base := filepath.Join(d.dir, strconv.Itoa(c.pid)) + ".peak"
+			var most struct{ Live, Objects, Inuse uint64 }
+			b, err := os.ReadFile(base + ".json")
+			if err == nil {
+				err = json.Unmarshal(b, &most)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			fmt.Printf("%d entries, run %d, opened %2d times: at most alive %6.1f MB, with garbage %6.1f MB, in use %6.1f MB, resident %6.1f MB\n", entries, run+1, i+1,
+				float64(most.Live)/1e6, float64(most.Objects)/1e6, float64(most.Inuse)/1e6, float64(statusKB(c.pid, "VmHWM"))/1e3)
+			if out := os.Getenv("MEMDAY_OUT"); out != "" {
+				b, _ := os.ReadFile(base + ".pprof")
+				_ = os.WriteFile(filepath.Join(out, fmt.Sprintf("peak-%d-%d.pprof", run+1, i+1)), b, 0o600)
+			}
+		}
+		d.report("after ten", "client", c.pid)
+		d.stopAll()
+	}
+}
