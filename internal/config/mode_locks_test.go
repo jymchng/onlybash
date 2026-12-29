@@ -228,6 +228,7 @@ func TestUnknownDefaultMode(t *testing.T) {
 		{user: mode(`"x"`), managed: mode(`"plan"`), want: core.PermPlan},
 		{managed: mode(`"paln"`), want: core.PermManual},
 		{managed: mode(`5`), want: core.PermManual},
+		{managed: mode(`""`), want: core.PermManual},
 		{user: mode(`"plan"`), managed: mode(`"x"`), want: core.PermManual}, // the administrator's counts, as "default"
 		{user: mode(`"plan"`), managed: mode(`null`), want: core.PermPlan},
 		{user: `{}`, want: ""},
@@ -239,7 +240,7 @@ func TestUnknownDefaultMode(t *testing.T) {
 		if got := startsIn(t, dir); got != c.want {
 			t.Errorf("%+v starts in %q", c, got)
 		}
-		wrong := strings.Contains(c.user+c.local+c.managed, `"x"`) || strings.Contains(c.user+c.managed, "paln") || strings.Contains(c.managed, "5")
+		wrong := strings.Contains(c.user+c.local+c.managed, `"x"`) || strings.Contains(c.user+c.managed, "paln") || strings.Contains(c.managed, "5") || strings.Contains(c.managed, `""`)
 		if start, check := said(t); strings.Contains(start, "permissions.defaultMode in ") != wrong || strings.Contains(check, "permissions.defaultMode") != wrong {
 			t.Errorf("%+v: at the start %q, by config check %q", c, start, check)
 		}

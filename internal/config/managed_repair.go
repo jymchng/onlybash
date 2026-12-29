@@ -70,7 +70,7 @@ func readable(path string, data []byte) ([]byte, []repair) {
 		p.each("defaultMode", func(k string, v json.RawMessage) {
 			var mode string
 			if json.Unmarshal(v, &mode) == nil {
-				if _, ok := core.ParsePermissionMode(mode); ok {
+				if m, ok := core.ParsePermissionMode(mode); ok && m != "" {
 					return
 				}
 			}

@@ -3,7 +3,6 @@ package config
 import (
 	"encoding/json"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -71,7 +70,19 @@ func (s *Settings) misread() (keys []string) {
 	return keys
 }
 
-var aVersion = regexp.MustCompile(`^\s*v?\d+\.\d+\.\d+([-+].*)?\s*$`)
+// isVersion reports whether v is a version with three numbers, as
+// update.Newer reads it.
+func isVersion(v string) bool {
+	v = strings.TrimPrefix(strings.TrimSpace(v), "v")
+	if i := strings.IndexAny(v, "-+"); i >= 0 {
+		v = v[:i]
+	}
+	parts := strings.Split(v, ".")
+	return len(parts) == 3 && !slices.ContainsFunc(parts, func(p string) bool {
+		n, err := strconv.Atoi(p)
+		return err != nil || n < 0
+	})
+}
 
 // managedOnly are the restrictions in s that count in the managed settings
 // alone.
@@ -221,7 +232,7 @@ func Limits(files bool, sources []string) (out []string) {
 			if (source == SourceProject || source == SourceLocal) && s.Sandbox != nil && s.Sandbox.Network.StrictAllowlist {
 				s.limits = append(s.limits, strictHostsKey)
 			}
-		} else if s.RequiredMinimumVersion != "" && !aVersion.MatchString(s.RequiredMinimumVersion) {
+		} else if s.RequiredMinimumVersion != "" && !isVersion(s.RequiredMinimumVersion) {
 			s.limits = append(s.limits, minimumKey)
 		}
 		for _, r := range s.repairs {
