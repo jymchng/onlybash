@@ -377,7 +377,7 @@ func (m *model) submitAnswers() tea.Cmd {
 	if c == nil {
 		return nil
 	}
-	if q := &s.questions[0]; asksSignIn(q) && s.answer(0) == core.AnswerSignIn {
+	if q := &s.questions[0]; asksSignIn(q) && s.answer(0) == core.AnswerSignIn && m.signInPlace() == "" {
 		return m.signInForCall(q, id, answers)
 	}
 	return func() tea.Msg {
@@ -585,6 +585,9 @@ func (m *model) renderQuestionSheet(width int) string {
 		text = append(s.scriptWindow(st, text[:end], room-len(text)+end), text[end:]...)
 	}
 	b.WriteString(strings.Join(text, "\n") + "\n")
+	if note := m.signInNote(&q); note != "" {
+		b.WriteString("\n  " + strings.Join(wrapExact(note, max(10, width-4)), "\n  ") + "\n")
+	}
 	b.WriteString("\n")
 	box := func(i int) string {
 		if !q.MultiSelect {
@@ -601,7 +604,7 @@ func (m *model) renderQuestionSheet(width int) string {
 	}
 	for i, o := range q.Options {
 		on := cur == i
-		label := shownText(o.Label)
+		label := shownText(m.signInLabel(&q, o.Label))
 		if !q.MultiSelect && s.picked[s.tab][i] {
 			label += " ✔"
 		}
