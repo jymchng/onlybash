@@ -62,6 +62,7 @@ func TestPanelsLeaveNothingBehind(t *testing.T) {
 				seen("start", "You said: hello")
 				say("ask: Which colour is it?")
 				seen("question", "Which colour is it?", "Blue")
+				time.Sleep(time.Second) // keys right behind a question are not its answer
 				if mode.name == "screen-reader" {
 					p.keys("2")
 				} else {
@@ -73,6 +74,7 @@ func TestPanelsLeaveNothingBehind(t *testing.T) {
 				seen("answered", "You chose blue.")
 				say("plan: read the file again and change it")
 				seen("plan-question", "4.")
+				time.Sleep(time.Second)
 				p.keys("Escape")
 				p.settled()
 				say("/plan open")
