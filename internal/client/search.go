@@ -21,8 +21,18 @@ var ErrSearchUnsupported = errors.New("this server cannot search messages")
 // that order, and calls visit with each line of the answer as it comes.
 // Cancel ctx to stop the server's reading.
 func (c *Client) SearchSessions(ctx context.Context, query string, ids []string, visit func(core.SearchLine)) error {
+	return c.search(ctx, map[string]any{"query": query, "session_ids": ids}, visit)
+}
+
+// SearchSeen is SearchSessions in what a person sees of the prompts: not in
+// what a run added to them for the model. An older server refuses it.
+func (c *Client) SearchSeen(ctx context.Context, query string, ids []string, visit func(core.SearchLine)) error {
+	return c.search(ctx, map[string]any{"query": query, "session_ids": ids, "seen": true}, visit)
+}
+
+func (c *Client) search(ctx context.Context, body map[string]any, visit func(core.SearchLine)) error {
 	const path = "/v1/sessions/search"
-	raw, err := json.Marshal(map[string]any{"query": query, "session_ids": ids})
+	raw, err := json.Marshal(body)
 	if err != nil {
 		return err
 	}

@@ -34,6 +34,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -395,11 +396,11 @@ var openLinkWith = openInBrowser // tests replace it
 // openLink opens the address a server asked for, which the person has seen and
 // agreed to. It checks the address itself: the daemon can be another one.
 func (m *model) openLink(address string) {
-	said := "Opened in your browser. If nothing shows, open it yourself:"
+	said := i18n.T("Opened in your browser. If nothing shows, open it yourself:")
 	if _, err := mcp.CheckLink(address); err != nil {
-		said = "Not opened: " + err.Error() + "."
+		said = i18n.F("Not opened: %s.", err)
 	} else if openLinkWith(address) != nil {
-		said = "No browser could be started here. Open it yourself:"
+		said = i18n.T("No browser could be started here. Open it yourself:")
 	}
 	m.history = append(m.history, "  "+m.styles.dim.Render(said)+"\n  "+shownText(address)+"\n\n")
 }
@@ -454,14 +455,16 @@ func shownText(s string) string {
 func (m *model) renderQuestionSheet(width int) string {
 	s, st := m.question, m.styles
 	waits := m.questionWaits()
+	said := m.saidQuestion(s)
+	say := s.tongue()
 	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("─", max(1, width))) + "\n")
 	// Tab bar.
-	ask, ofServer := st.bold.Render("Ask"), s.questions[0].Kind == core.QuestionServer
+	ask, ofServer := st.bold.Render(say.say(i18n.Mark("Ask"))), s.questions[0].Kind == core.QuestionServer
 	if ofServer {
-		ask = "MCP server " + shownText(s.questions[0].From) + " asks"
+		ask = say.sayf(i18n.Mark("MCP server %s asks"), shownText(s.questions[0].From))
 		if asksSignIn(&s.questions[0]) {
-			ask = "MCP server " + shownText(s.questions[0].From) + " needs you to sign in"
+			ask = say.sayf(i18n.Mark("MCP server %s needs you to sign in"), shownText(s.questions[0].From))
 		}
 		ask = st.yellow.Render(ask)
 		if s.agent != "" {
@@ -469,14 +472,14 @@ func (m *model) renderQuestionSheet(width int) string {
 		}
 		b.WriteString("  " + ask + "\n")
 		if s.questions[0].URL == "" {
-			b.WriteString("  " + st.dim.Render("Answers go to this server. Do not enter passwords.") + "\n")
+			b.WriteString("  " + st.dim.Render(say.say(i18n.Mark("Answers go to this server. Do not enter passwords."))) + "\n")
 		}
 		ask = ""
 	}
 	if s.single() && s.questions[0].Kind != "" && !ofServer {
 		// Permission and plan prompts are titled by what they are about,
 		// and by the agent that asks when it is not main.
-		title := st.bold.Render(s.questions[0].Header)
+		title := st.bold.Render(said.header)
 		if s.agent != "" {
 			title += st.dim.Render(" · ") + st.cyan.Render("@"+shownText(s.agent))
 		}
@@ -494,7 +497,7 @@ func (m *model) renderQuestionSheet(width int) string {
 			}
 			bar += tabLabel(st, label, i == s.tab) + " "
 		}
-		bar += tabLabel(st, "Submit", s.tab == len(s.questions))
+		bar += tabLabel(st, say.say(i18n.Mark("Submit")), s.tab == len(s.questions))
 		b.WriteString(bar + "\n\n")
 	}
 	selected := func(on bool, text string) string {
@@ -524,22 +527,22 @@ func (m *model) renderQuestionSheet(width int) string {
 			label := q.Header + ":"
 			a := s.answer(i)
 			if a == "" {
-				a = st.dim.Render("(not answered)")
+				a = st.dim.Render(say.say(i18n.Mark("(not answered)")))
 			}
 			b.WriteString("  " + st.bold.Render(label) + strings.Repeat(" ", w-lipgloss.Width(label)+2) + a + "\n")
 		}
 		b.WriteString("\n")
-		for i, l := range []string{"Submit answers", "Cancel"} {
+		for i, l := range []string{say.say(i18n.Mark("Submit answers")), say.say(i18n.Mark("Cancel"))} {
 			b.WriteString(hit(hitEnter, i, s.reviewSel == i) + cursor(s.reviewSel == i) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + selected(s.reviewSel == i, l) + "\n")
 		}
-		b.WriteString("\n" + m.questionHint("↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"))
+		b.WriteString("\n" + m.questionHint(say.say(i18n.Mark("↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"))))
 		return b.String()
 	}
 	q := s.questions[s.tab]
 	cur := s.cursor[s.tab]
 	var text []string
 	inScript := false // of a workflow: from the first empty line on
-	for _, para := range strings.Split(m.planAsked(s, q.Question), "\n") {
+	for _, para := range strings.Split(said.text, "\n") {
 		if q.Action == actionWorkflow {
 			para = shownText(para)
 			inScript = inScript || para == ""
@@ -559,16 +562,16 @@ func (m *model) renderQuestionSheet(width int) string {
 			text = append(text, "  "+line)
 		}
 	}
-	comment := s.commentLines(st, width)
+	comment := s.commentLines(st, width, say)
 	room := max(12, m.height-12-len(comment))
 	if waits {
 		room = max(12, room-4) // the prompt line is drawn too
 	}
 	if q.Kind == core.QuestionPermission { // rows that take more than a line
-		for _, o := range q.Options {
-			room -= len(wrapExact(shownText(o.Label), max(10, width-7))) - 1
+		for i, o := range q.Options {
+			room -= len(wrapExact(shownText(said.labels[i]), max(10, width-7))) - 1
 			if o.Description != "" {
-				room -= len(wrapExact(shownText(o.Description), max(10, width-9)))
+				room -= len(wrapExact(shownText(said.about[i]), max(10, width-9)))
 			}
 		}
 		room = max(5, room)
@@ -606,7 +609,7 @@ func (m *model) renderQuestionSheet(width int) string {
 	}
 	for i, o := range q.Options {
 		on := cur == i
-		label := shownText(m.signInLabel(&q, o.Label))
+		label := shownText(m.signInLabel(&q, o.Label, said.labels[i], say))
 		if !q.MultiSelect && s.picked[s.tab][i] {
 			label += " ✔"
 		}
@@ -616,7 +619,7 @@ func (m *model) renderQuestionSheet(width int) string {
 			head = strings.Repeat(" ", lipgloss.Width(head))
 		}
 		if o.Description != "" {
-			desc := shownText(o.Description)
+			desc := shownText(said.about[i])
 			lines := []string{truncate(desc, max(10, width-len(descIndent)-2))}
 			if q.Kind == core.QuestionPermission { // the rule it saves: all of it
 				lines = wrapExact(desc, max(10, width-len(descIndent)-2))
@@ -633,13 +636,13 @@ func (m *model) renderQuestionSheet(width int) string {
 	}
 	otherRow := s.otherRow(s.tab)
 	otherText := s.other[s.tab]
-	esc := "esc to cancel"
+	esc := say.say(i18n.Mark("esc to cancel"))
 	if otherRow < 0 {
 		// No free-text row (permission prompt).
 	} else if cur == otherRow && s.vim != nil && otherText != "" {
-		otherText, esc = s.vimOtherText()
+		otherText, esc = s.vimOtherText(say)
 	} else if otherText == "" {
-		otherText = "Type something else"
+		otherText = say.say(i18n.Mark("Type something else"))
 		if cur == otherRow {
 			// The typing cursor sits on the free-text row as soon as it is
 			// selected, even before anything is typed.
@@ -656,31 +659,31 @@ func (m *model) renderQuestionSheet(width int) string {
 		if m.opts.ScreenReader != "" {
 			number = fmt.Sprintf("%d. ", s.nextRow()+1) // chosen by it (screen_reader.go)
 		}
-		b.WriteString(hit(hitEnter, s.nextRow(), cur == s.nextRow()) + cursor(cur == s.nextRow()) + number + selected(cur == s.nextRow(), "Next") + "\n")
+		b.WriteString(hit(hitEnter, s.nextRow(), cur == s.nextRow()) + cursor(cur == s.nextRow()) + number + selected(cur == s.nextRow(), say.say(i18n.Mark("Next"))) + "\n")
 	}
 	if s.counting() {
 		b.WriteString("\n")
-		for _, line := range wrapText(s.countdown(time.Now()), max(10, width-2)) {
+		for _, line := range wrapText(s.countdown(time.Now(), say), max(10, width-2)) {
 			b.WriteString("  " + st.yellow.Render(line) + "\n")
 		}
 	}
-	hint := "↑/↓ to navigate · "
+	hint := say.say(i18n.Mark("↑/↓ to navigate · "))
 	if !s.single() {
-		hint += "←/→ to switch · "
+		hint += say.say(i18n.Mark("←/→ to switch · "))
 	}
 	switch {
 	case q.MultiSelect:
-		hint += "space to toggle · "
+		hint += say.say(i18n.Mark("space to toggle · "))
 	case s.single():
-		hint += "enter to submit · "
+		hint += say.say(i18n.Mark("enter to submit · "))
 	default:
-		hint += "enter to select · "
+		hint += say.say(i18n.Mark("enter to select · "))
 	}
-	hint += s.planHint() + esc
+	hint += s.planHint(say) + esc
 	if s.takesComment() {
-		hint = s.commentHint(width)
+		hint = s.commentHint(width, say)
 	} else if s.noComment {
-		hint = s.whyNoComment()
+		hint = s.whyNoComment(say)
 	}
 	b.WriteString("\n" + m.questionHint(hint))
 	return b.String()
@@ -689,26 +692,27 @@ func (m *model) renderQuestionSheet(width int) string {
 // questionHint is the sheet's last line: its keys, or how to get to them
 // while the person is writing something else.
 func (m *model) questionHint(keys string) string {
+	say := m.question.tongue()
 	if s := m.question; s.idle > 0 {
 		if left := time.Until(s.idleSince.Add(s.idle)).Round(time.Second); left <= idleShown {
-			return m.styles.yellow.Render(fmt.Sprintf("  OnlyBash goes on without an answer in 0:%02d · any key to wait", max(0, int(left.Seconds())))) + "\n"
+			return m.styles.yellow.Render("  "+say.sayf(i18n.Mark("OnlyBash goes on without an answer in 0:%02d · any key to wait"), max(0, int(left.Seconds())))) + "\n"
 		}
 	}
 	switch {
 	case !m.questionWaits() && m.clickWaits(m.question):
-		return "  " + m.styles.yellow.Render("Click it once more, or press Enter, to answer") + "\n"
+		return "  " + m.styles.yellow.Render(say.say(i18n.Mark("Click it once more, or press Enter, to answer"))) + "\n"
 	case !m.questionWaits() && m.stray:
-		return "  " + m.styles.yellow.Render("Enter once more to answer · esc to cancel") + "\n"
+		return "  " + m.styles.yellow.Render(say.say(i18n.Mark("Enter once more to answer · esc to cancel"))) + "\n"
 	case !m.questionWaits():
 		return "  " + m.styles.dim.Render(keys) + "\n"
 	case m.searching():
-		return "  " + m.styles.yellow.Render("Close the search to answer") + "\n"
+		return "  " + m.styles.yellow.Render(say.say(i18n.Mark("Close the search to answer"))) + "\n"
 	case m.confirming():
-		return "  " + m.styles.yellow.Render("Answer the (y/n) above first") + "\n"
+		return "  " + m.styles.yellow.Render(say.say(i18n.Mark("Answer the (y/n) above first"))) + "\n"
 	case !m.hasDraft(): // a list has the focus
-		return "  " + m.styles.yellow.Render("Press esc to answer") + "\n"
+		return "  " + m.styles.yellow.Render(say.say(i18n.Mark("Press esc to answer"))) + "\n"
 	}
-	return "  " + m.styles.yellow.Render("Send, clear or stash your draft (ctrl+s) to answer") + "\n"
+	return "  " + m.styles.yellow.Render(say.say(i18n.Mark("Send, clear or stash your draft (ctrl+s) to answer"))) + "\n"
 }
 
 func tabLabel(st *styles, label string, active bool) string {
@@ -724,12 +728,12 @@ func tabLabel(st *styles, label string, active bool) string {
 //go:noinline
 func whoAsked(qs []core.Question) string {
 	if qs[0].Kind == core.QuestionServer {
-		return "the MCP server " + shownText(qs[0].From)
+		return i18n.F("the MCP server %s", shownText(qs[0].From))
 	}
 	if qs[0].Kind == core.QuestionPlan {
-		return "OnlyBash's plan"
+		return i18n.T("OnlyBash's plan")
 	}
-	return "OnlyBash's questions"
+	return i18n.T("OnlyBash's questions")
 }
 
 // renderAnswered is the transcript block after the user answers.
@@ -740,12 +744,12 @@ func renderAnswered(st *styles, qs []core.Question, answers map[string]string, w
 		return ""
 	}
 	if len(qs) == 1 && qs[0].Kind == core.QuestionPlan && strings.HasPrefix(answers[qs[0].Question], "Yes") {
-		return st.accent.Render("●") + " User approved OnlyBash's plan " + st.dim.Render("("+answers[qs[0].Question]+")") + "\n\n"
+		return st.accent.Render("●") + " " + i18n.T("User approved OnlyBash's plan") + " " + st.dim.Render("("+saidAnswer(&qs[0], answers[qs[0].Question])+")") + "\n\n"
 	}
 	if asksSignIn(&qs[0]) {
 		return "" // what follows says it
 	}
-	b.WriteString(st.accent.Render("●") + " Answered " + whoAsked(qs) + ":\n")
+	b.WriteString(st.accent.Render("●") + " " + i18n.F("Answered %s:", whoAsked(qs)) + "\n")
 	for i, q := range qs {
 		asked := "· " + oneLine(q.Question) + " → "
 		if q.Kind == core.QuestionPlan {
@@ -755,7 +759,7 @@ func renderAnswered(st *styles, qs []core.Question, answers map[string]string, w
 		if i == 0 {
 			prefix = "  " + st.dim.Render("⎿ ") + " "
 		}
-		b.WriteString(prefix + st.dim.Render(truncate(asked+answers[q.Question], max(10, width-6))) + "\n")
+		b.WriteString(prefix + st.dim.Render(truncate(asked+saidAnswer(&q, answers[q.Question]), max(10, width-6))) + "\n")
 	}
 	return b.String() + "\n"
 }
@@ -763,10 +767,10 @@ func renderAnswered(st *styles, qs []core.Question, answers map[string]string, w
 // renderDeclined is the transcript block after the user declines.
 func renderDeclined(st *styles, qs []core.Question, width int) string {
 	if qs[0].Kind == core.QuestionPlan {
-		return st.accent.Render("●") + " User rejected OnlyBash's plan\n\n"
+		return st.accent.Render("●") + " " + i18n.T("User rejected OnlyBash's plan") + "\n\n"
 	}
 	var b textBuilder
-	b.WriteString(st.accent.Render("●") + " Declined to answer " + whoAsked(qs) + ":\n")
+	b.WriteString(st.accent.Render("●") + " " + i18n.F("Declined to answer %s:", whoAsked(qs)) + "\n")
 	for i, q := range qs {
 		prefix := "     "
 		if i == 0 {
@@ -774,7 +778,7 @@ func renderDeclined(st *styles, qs []core.Question, width int) string {
 		}
 		labels := make([]string, len(q.Options))
 		for j, o := range q.Options {
-			labels[j] = o.Label
+			labels[j] = saidAnswer(&q, o.Label)
 		}
 		b.WriteString(prefix + st.dim.Render(truncate("· "+oneLine(q.Question)+" ("+strings.Join(labels, " / ")+")", max(10, width-6))) + "\n")
 	}
@@ -870,7 +874,7 @@ func (m *model) askingAgent(taskID string) string {
 			if e.Teammate != "" || e.Name != "" {
 				return e.displayName()
 			}
-			return "agent"
+			return i18n.T("agent")
 		}
 	}
 	return ""
@@ -894,7 +898,7 @@ func renderRuleSaved(st *styles, ev *core.Event) string {
 	rule, _ := ev.Data["rule"].(string)
 	file, _ := ev.Data["file"].(string)
 	if why, _ := ev.Data["error"].(string); why != "" {
-		return st.yellow.Render("⚠ "+plainLine(rule)+" was not saved, so you will be asked again: "+plainLine(why)) + "\n"
+		return st.yellow.Render("⚠ "+i18n.F("%s was not saved, so you will be asked again: %s", plainLine(rule), plainLine(why))) + "\n"
 	}
-	return st.dim.Render("  Saved "+plainLine(rule)+" in "+plainLine(file)+" · /permissions to remove it") + "\n"
+	return st.dim.Render("  "+i18n.F("Saved %s in %s · /permissions to remove it", plainLine(rule), plainLine(file))) + "\n"
 }

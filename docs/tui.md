@@ -1557,6 +1557,7 @@ activity and tokens) and its session transcript.
 
 Both start work that has this conversation, while you stay in it. They run
 at once, also during a turn: the copy then ends before the step the turn is in.
+`/fork` gives up after 15 seconds and says whether git or the daemon was slow.
 
 | | `/fork [prompt]` | `/subtask <task>` |
 | --- | --- | --- |

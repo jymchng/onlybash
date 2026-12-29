@@ -243,5 +243,5 @@ func (m *model) terminalSetup() {
 		return
 	}
 	text, ok := termsetup.Run(termsetup.Env{Get: os.Getenv, GOOS: runtime.GOOS, Home: home})
-	m.sessionReply("/terminal-setup", termtext.Printable(text), !ok)
+	m.sessionReply("/terminal-setup", termtext.Filter(text), !ok) // it has several lines
 }
