@@ -26,9 +26,8 @@ first 15 are offered, in its order. It has five seconds, and one runs at a time.
 `"respectGitignore": false` keeps OnlyBash's own list and adds the files that
 `.gitignore` names.
 `/plan` turns on plan mode (text after it is sent as a prompt in plan mode)
-and, when already on, shows the latest plan the agent proposed. `/plan open` shows that plan beside
-the conversation from 110 columns; in a narrower window it turns on plan mode and opens the plan in your
-editor, and what you change comes into the prompt. `/color`
+and, when already on, shows the latest plan the agent proposed. `/plan open` opens that plan in
+[its panel](#the-plan-beside-the-conversation). `/color`
 colours the prompt bar for this session. [`/tasks`](#tasks) lists the
 background work. `/reload-skills` refetches skills. `/doctor` runs
 `onlybash doctor` and prints its report under the command, without a model. `/doctor fix`
@@ -665,7 +664,8 @@ itself before a larger change; when it did so in auto mode, the first answer goe
 takes the plan's place in the box, so you see it again before you answer, and that
 version is what you approve; the agent gets it with your answer, also when you ask
 for changes. Saving nothing new, or an empty file, leaves the plan as it was. A plan
-longer than the box pages with `PgUp`/`PgDn`. With `showClearContextOnPlanAccept: true`
+longer than the box pages with `PgUp`/`PgDn`; from 110 columns it is
+[beside the conversation](#the-plan-beside-the-conversation). With `showClearContextOnPlanAccept: true`
 in the settings the first answer is `Yes, clear context (42% used) and auto-accept edits`:
 it approves the plan and carries it out in a new conversation that starts with nothing
 but the plan, in the permission mode the answer names. The conversation before is
@@ -713,6 +713,34 @@ the agent list. It stays as it is and says `A question is waiting · close this
 to answer`. The question comes when it is closed, and then not even Esc counts
 for the first 0.7 seconds. The keys that scroll the conversation work while a
 question is open.
+
+### The plan beside the conversation
+
+When the agent presents a plan, a window of 110 columns or more shows it to the right of the
+conversation, and the question on the left keeps only its answers. In a narrower window the plan
+stays in the question, and `→` opens it on the whole screen.
+
+| Key | Does |
+| --- | --- |
+| `→` (at the question, or in the empty prompt) | go to the plan's lines |
+| `↑` `↓` `PgUp` `PgDn` `Home` `End`, a click | choose a line |
+| any text, or `Enter` | write a comment on that line; `Enter` keeps it, `Esc` drops it, an empty one is removed |
+| `Ctrl+G` | change the plan in your editor; comments stay with their lines |
+| `Tab` | on to the answers |
+| `Esc` | back to the question; without one, close the plan |
+| `Ctrl+↑` `Ctrl+↓`, the wheel | scroll the plan while you are at the question or in the prompt |
+
+All comments go to the agent as one answer, each with the number and the text of its line. Once there
+are any, the question stands on `No, keep planning`: `Enter` there sends them and the agent presents a
+new plan. With a `Yes` they go along, and the agent follows them while it carries the plan out.
+
+`/plan open` opens the last plan the same way, with the comments you had not sent, also in a conversation that you
+opened again (there without them, and only when the plan is among the messages that were loaded). It changes neither
+the permission mode nor anything else. From there `Tab`, or `Enter` in the empty prompt, asks how to go
+on: carry the plan out, or send your comments and changes. The first answer keeps the permission mode
+that is on; every other mode is an answer of its own that names it. In plan mode, which cannot carry
+anything out, you choose between accepting edits and approving each one. While a turn runs the plan can be read
+and commented on, and goes on after it.
 
 ### Wide tables
 
@@ -839,6 +867,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `autoContinueAtUsageLimit` | `false`: a turn that a rate limit stopped does [not go on by itself](#when-a-rate-limit-stops-the-turn) |
 | `syntaxHighlightingDisabled` | `true` draws code in answers and in [`/diff`](#the-changes-diff) without the colours of its language; added and removed lines keep theirs. `ONLYBASH_SYNTAX_HIGHLIGHT=false` in the environment does so in `/diff` only |
 | `respondToBashCommands` | `false`: a `!` command starts no answer; the model reads its output with your next prompt, see [Shell mode](#elements) |
+| `defaultShell` | `bash` or `powershell`: what runs your `!` commands. Where that one is not installed the other does. Unset it is `$SHELL`, on Windows the Bash of Git, else PowerShell. The model's own commands always run in Bash; a repository's file does not count |
 | `showClearContextOnPlanAccept` | `true`: a first answer to a [plan](#elements) carries it out in a new conversation |
 | `viewMode` | the view a conversation starts in: `default`, `verbose` (the tool calls are unfolded) or `focus`, see [The focus view](#the-focus-view). It goes before `verbose` and the last `/focus`; `--verbose` goes before it, once |
 | `verbose` | `true`: tool calls are shown one by one with their output, as if unfolded; long output is still cut, `Ctrl+O` has all of it |
@@ -911,7 +940,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `Shift+Tab` | The next permission mode: auto → manual → accept edits → plan → bypass permissions → auto (see "Footer" above). |
 | `Ctrl+C` | Interrupt the running turn (a draft in the prompt is kept); on an idle prompt, clear the text (`↑` restores it); press again to exit. |
 | Paste | As in Claude Code 2.1.353, a paste stays in the prompt and nothing is sent until Enter. Short text (up to 2 line breaks and 800 characters) goes in at the cursor as typed, with `❯` on the first row and later rows indented. Its indentation and its blank lines stay, on the screen and in what is sent (in the row you edit a tab becomes four spaces); only the blank lines before and after the whole prompt go. Longer text becomes one `[Pasted text #N +K lines]` token (`[Pasted text #N]` for a single long line; `N` counts up for the session, `K` counts line breaks), and the footer says `paste again to expand`. Pasting the same text again swaps the token for the text. The token acts as one character: Backspace just after it deletes it, and `←`/`→` step over it. Enter sends the pasted text in the token's place. A dropped file is a paste of its path: a picture then opens from anywhere; a path inside other pasted text does not have that effect. `↑` history recalls the prompt with the token. A newline inside an unbracketed burst of keys is still taken as Enter. |
-| `Ctrl+V` | Paste a picture from the clipboard, as in Claude Code (on Windows and WSL also `Alt+V`, for terminals that keep `Ctrl+V`). It shows as `[Image #N]` at the cursor, acts as one character, and is sent with the prompt if the token is still there on Enter. A clipboard that has plain text pastes the text, as before. Needs `wl-clipboard` (Wayland) or `xclip` (X11) on Linux and nothing on macOS (`pngpaste` is used when installed), Windows and WSL; a missing tool is named with the command that installs it. Over SSH the clipboard is on the other computer: copy the file over and paste its path. Not with a server on another computer, in shell mode or in a subagent's view; while a turn runs, the prompt waits for its end. [Limits](guides/questions-answered.md#how-do-i-show-the-agent-a-picture). |
+| `Ctrl+V` | Paste a picture from the clipboard, as in Claude Code (on Windows and WSL also `Alt+V`, for terminals that keep `Ctrl+V`). It shows as `[Image #N]` at the cursor, acts as one character, and is sent with the prompt if the token is still there on Enter. A clipboard that has plain text pastes the text, as before. Needs `wl-clipboard` (Wayland) or `xclip` (X11) on Linux and nothing on macOS (`pngpaste` is used when installed), Windows and WSL; a missing tool is named with the command that installs it. Over SSH the clipboard is on the other computer: copy the file over and paste its path. For a conversation on another computer it says that the file has to be copied there (as for a file dropped on the terminal). Not in shell mode or in a subagent's view; while a turn runs, the prompt waits for its end. [Limits](guides/questions-answered.md#how-do-i-show-the-agent-a-picture). |
 | Invisible characters | As in Claude Code, Enter removes characters that a terminal draws as nothing (tag characters, bidirectional controls, zero-width spaces, control characters) from the prompt and from the pastes in it, so what you send is what you saw. It says `Removed 3 invisible characters from your prompt`, and history keeps the cleaned text. A command or `!` line is not run at once: it goes back into the prompt with `Removed 3 invisible characters · review · enter to send`, and a second Enter runs it. The joiners of Persian and Indic scripts, emoji sequences and the variants of Chinese characters stay. The same holds for the agents hub's task and reply lines and for `onlybash "prompt"`. `-p`, `--bg` and a piped prompt are sent as given: a script says exactly what it means. |
 | Prompt of several lines | Edited as in Claude Code 2.1.353. `Ctrl+J` breaks the line at the cursor, and so do `Alt+Enter`, [`Shift+Enter`](#shiftenter) and Enter after a `\`. Backspace at the start of a line joins it to the line above, and Delete at its end joins the line below. `←` at a line's start goes to the end of the line above, and `→` at its end goes to the start of the next. `↑`/`↓` move between lines and keep the column; `↑` on the first line recalls history, and `↓` comes back to the whole draft. Home/End go to the start or end of the current line. Enter sends every line. |
 | `Ctrl+D` | On an empty prompt: `ctrl+d again to exit`; a second one within 800 ms [leaves](#leaving-a-conversation). With text in the prompt it deletes the character after the cursor. |
@@ -948,8 +977,8 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 ### Transcript view
 
 `Ctrl+O` shows the conversation in full: each command and its whole output, the
-arguments of other tools, what the model thought where the provider sends it, and
-for each answer the time and the model. Answers are shown as the model wrote them,
+arguments of other tools, what the model thought where the provider sends it (for Claude see
+[showThinkingSummaries](configuration.md#what-claude-thinks)), and for each answer the time and the model. Answers are shown as the model wrote them,
 with their Markdown marks. It is read from the stored conversation
 and follows a turn that runs. Your draft and the place in the conversation stay.
 
@@ -1302,6 +1331,8 @@ ends the wait, and `ONLYBASH_AX_STARTUP_QUIET_MS` changes it (in ms).
   number is answered with the range. Tab after a number adds a comment.
 - **Lists and sheets** (`/model`, `/config`, `/resume` …) are read once; an arrow key
   reads the row it goes to, a page only what is new on it. Claude Code numbers these too.
+- **A plan.** The right arrow key at its question leads to its lines: ↑ and ↓ read them, what you type is a
+  comment on the line, Tab goes back to the answers. A plan is never beside the conversation here.
 - **Permission mode.** Shift+Tab says the new one: `[plan mode on]`.
 - **Bell.** It rings when a turn ends, a question waits, or a tool that ran longer than
   five seconds is done.

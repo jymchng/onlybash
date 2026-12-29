@@ -11,6 +11,41 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.210] - 2026-12-29
+
+### Security
+
+- `onlybash config get`, `mcp list`, `mcp get` and messages about failing MCP servers no longer show headers, tokens or other credentials. `onlybash purge` also deletes the debug logs that tell of a deleted conversation, and a key in the first prompt no longer becomes the conversation's name. SECURITY.md says where each of your keys is kept and sent, and the guide what to do when a secret got into a conversation. (card #511)
+- A stricter permission mode, not only plan mode, holds at once for subagents already at work. A message to a session at work on another computer joins its turn only when that session's mode is no looser than the sender's. (card #511)
+- On Windows, commands, hooks and MCP servers end with their daemon, and ctrl+c ends all that a command started. (card #516)
+- Sandbox: when another program replaces a protected file while a command runs, the conversation says that its cover is gone. The guide has a table of what is confined and what is not; hooks are not. (card #512)
+
+### Added
+
+- **The plan stands beside the conversation** in a window of 110 columns or more, and takes comments on its lines, which go to the agent as one answer. `→` opens it in a narrower one, `ctrl+g` changes it in your editor. (card #509)
+- **`/insights`** writes a report on how you work with OnlyBash, and **`/team-onboarding`** a guide for others in this project. Both ask first and say what goes to the model: shortened prompts and counts, no answers, output or files. (card #515)
+- `/run-skill-generator` gets the app to run in a clean copy and writes down what worked. (card #515)
+- German: the agents hub, background work, workflows, `/resume`, MCP, plugins, skills, hooks, memory and the model picker. (card #496)
+- `defaultShell` chooses what runs `!` commands; `showThinkingSummaries` shows a summary of an Anthropic model's thinking with ctrl+o. (card #515)
+- Skills and commands may have names in any alphabet, such as `/prüfen`. (card #509)
+- `MessageDisplay` hooks change how an answer looks, in the terminal, with `-p` and in the browser UI. The model and the transcript keep the original. (card #512)
+- `Notification` hooks hear of a sign-in (`auth_success`, `auth_storage_failure`). (card #509)
+
+### Changed
+
+- A lost connection to a remote MCP server is made again in the background, up to five times. (card #509)
+- **The first question, "How do you want to sign in?", offers what is there:** a local Ollama or LM Studio that runs, the keys in your environment, and a list of all other providers. A key that the provider refuses is asked for again instead of being stored. (card #510)
+- The installer names an older `onlybash` that would be started instead of the new one, says before the download when the folder cannot be written, and ends with one thing to do. (card #510)
+- On Windows without Git's Bash, `!` uses PowerShell instead of cmd.exe. (card #515)
+
+### Fixed
+
+- On Windows, commands of the agent no longer open windows of their own. (card #516)
+- In a conversation on another computer, an MCP sign-in no longer signs in here: the question names the command to run there. A pasted picture and a dropped file say that they are on this computer. (card #508)
+- The model hears which tools of an MCP server it does not get, so that it can say why. (card #509)
+- On Windows, settings and other files are read again when another process is just replacing them. A second summary made at the same moment no longer drops messages. (card #512)
+- "Commands run without the sandbox" is said once, not twice. (card #512)
+
 ## [0.8.209] - 2026-12-29
 
 ### Security

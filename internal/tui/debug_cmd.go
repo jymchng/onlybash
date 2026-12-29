@@ -15,6 +15,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 const (
@@ -154,22 +155,20 @@ func namesOne(line string, ids []string) bool {
 	return false
 }
 
-// logSecrets find what does not leave a log: headers, values with a secret's
-// name, and what looks like a key wherever it stands.
+// logSecrets find what does not leave a log besides keys (termtext.HideKeys):
+// headers, and values with a secret's name.
 var logSecrets = []struct {
 	re   *lazyregexp.Regexp
 	with string
 }{
-	{lazyregexp.New(`-----BEGIN [A-Z ]*PRIVATE KEY-----.*`), `(hidden)`},
 	{lazyregexp.New(`(?i)(\\?"[a-z_-]*headers\\?"\s*:\s*)\{[^}]*\}?`), `${1}(hidden)`},
 	{lazyregexp.New(`(?i)\b((?:proxy-)?authorization|(?:set-)?cookie)(\\?["']?\s*[:=]\s*).*`), `${1}${2}(hidden)`},
 	{lazyregexp.New(`(?i)\b(bearer|basic)\s+[a-z0-9._~+/=-]{8,}`), `${1} (hidden)`},
 	{lazyregexp.New(`(?i)([a-z0-9_.-]*(?:api[_-]?key|token|secret|passw(?:or)?d|passphrase|credentials?|private[_-]?key))(\\?["']?\s*[:=]\s*)(\\?"[^"]*"?|'[^']*'?|[^\s,;&}\])]+)`), `${1}${2}(hidden)`},
-	{lazyregexp.New(`\b(?:sk|pk|rk|ghp|gho|ghu|ghs|ghr|github_pat|glpat|xox[abeoprs]|AIza|AKIA|ASIA|eyJ)[-_A-Za-z0-9.]{12,}`), `(hidden)`},
-	{lazyregexp.New(`://[^/\s@"]+@`), `://(hidden)@`},
 }
 
 func redactLog(line string) string {
+	line = termtext.HideKeys(line)
 	for _, s := range logSecrets {
 		line = s.re.ReplaceAllString(line, s.with)
 	}

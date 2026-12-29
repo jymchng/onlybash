@@ -367,6 +367,8 @@ func (m *model) keyContexts() (names string, dialog, field bool) {
 		return "Task Chat DiffPanel Scroll Global", false, false
 	case m.stopped != nil && !m.running:
 		return "PermissionPrompt Chat DiffPanel Scroll Global", false, false
+	case m.planBeside() && m.side.plan.focus:
+		return "Scroll Global", true, true
 	case m.sideShown():
 		return "Chat DiffPanel Scroll Global", false, false
 	}

@@ -137,6 +137,7 @@ func (m *model) leaveConversation() {
 	m.shells, m.bgFocus, m.fgShell = nil, false, ""
 	m.flow, m.mainRemote = nil, nil
 	m.answers, m.todos, m.teamList, m.lastPlan = nil, nil, false, ""
+	m.side.plan = nil
 	m.ctxUsed, m.ctxPercent, m.ctxParts, m.imports = 0, 0, nil, nil
 	m.answered, m.switchAsk = nil, nil
 	m.toolGroups, m.toolActsByCall, m.toolRun, m.liveTails = nil, nil, toolRun{}, nil

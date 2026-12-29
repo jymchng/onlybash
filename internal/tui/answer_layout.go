@@ -1,7 +1,5 @@
 package tui
 
-import "strings"
-
 // answerIndent hangs an answer's lines under its first one.
 const answerIndent = "  "
 
@@ -10,7 +8,7 @@ const answerIndent = "  "
 // it, and a different answer starts a new builder.
 func (m *model) addAnswer(text string) {
 	if m.answerBuf == nil || m.answerBuf.String() != m.answer {
-		m.answerBuf = &strings.Builder{}
+		m.answerBuf = &answerText{}
 		m.answerBuf.WriteString(m.answer)
 	}
 	m.answerBuf.WriteString(text)

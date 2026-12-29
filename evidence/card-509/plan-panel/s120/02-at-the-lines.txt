@@ -1,0 +1,34 @@
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║       │ Plan                                         ✕
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║       │ ↑/↓ choose a line, type a comment · tab to
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝       │ answer · ctrl+g to edit
+                                                                        │
+                ── THE BASH-POWERED WORKSPACE ──                        │ ❯ 1 # Mend the parser
+                                                                        │   2
+OnlyBash v0.1.0-dev · standin-1                                         │   3 1. Read `parse.go` and list where it stops
+/tmp/demo/proj                                │     at an empty line
+                                                                        │   4 2. Change `next()` so that it goes on
+❯ /plan                                                                 │   5 3. Add a test for a file with two empty
+  ⎿  Turned on plan mode                                                │     lines in a row, one at the start and one
+                                                                        │     at the end
+❯ make a plan                                                           │   6 4. Run the tests
+────────────────────────────────────────────────────────────────────────│
+  Plan                                                                  │
+                                                                        │
+  OnlyBash's plan is beside the conversation.                           │
+                                                                        │
+  Would you like to proceed?                                            │
+                                                                        │
+    1. Yes, and auto-accept edits                                       │
+       Leave plan mode; file edits run without asking                   │
+    2. Yes, and manually approve edits                                  │
+       Leave plan mode; each edit asks first                            │
+    3. No, keep planning                                                │
+       Stay in plan mode                                                │
+    4. Type something else                                              │
+                                                                        │
+  Press esc to answer                                                   │
+────────────────────────────────────────────────────────────────────────│
+❯ Try "how does <filepath> work?"                                       │
+────────────────────────────────────────────────────────────────────────│
+  ⏸ plan mode on (shift+tab to cycle) · esc to interrupt · ← for agents │
+                                                                        │

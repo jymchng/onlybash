@@ -1,0 +1,38 @@
+"/tmp/demo/proj" is a git repository you have not trusted yet.
+OnlyBash works with its files and runs git there. A repository's own git configuration can start
+programs.
+
+Yes works here and does not ask again, no starts nothing.
+Do you trust this folder? [y/n]y
+Trusted.
+[Screen Reader Mode: on via env]
+OnlyBash v0.1.0-dev, standin-1, in /tmp/demo/proj
+you: /plan
+  Turned on plan mode
+[plan mode on]
+you: make a plan
+OnlyBash is working…
+Plan
+Here is OnlyBash's plan:
+# Mend the parser
+1. Read `parse.go` and list where it stops at an empty line
+2. Change `next()` so that it goes on
+3. Add a test for a file with two empty lines in a row, one at the start and one at the end
+4. Run the tests
+Would you like to proceed?
+  1. Yes, and auto-accept edits
+  Leave plan mode; file edits run without asking
+  2. Yes, and manually approve edits
+  Leave plan mode; each edit asks first
+  3. No, keep planning
+  Stay in plan mode
+  4. Type something else
+enter to submit · → to comment · ctrl+g to edit the plan · esc to cancel
+↑/↓ choose a line, type a comment, tab to answer, ctrl+g to edit
+selected: 1 # Mend the parser
+2
+3 1. Read `parse.go` and list where it stops at an empty line
+4 2. Change `next()` so that it goes on
+5 3. Add a test for a file with two empty lines in a row, one at the start and one at the end
+6 4. Run the tests
+Arrow keys move, Enter chooses, Escape closes:

@@ -113,27 +113,35 @@ func (e *EngineImpl) exitPlanModeTool(cfg *Config) tool {
 				return errorResult("%v", err)
 			}
 			edited := changedPlan(answers[core.PlanAnswer], args.Plan)
+			comments := answers[core.PlanCommentsAnswer]
+			noted := ""
+			if comments != "" {
+				noted = planNotes + comments + "\n"
+			}
 			switch a := answers[q.Question]; a {
 			case yes:
 				e.setPermissionMode(cfg, next)
 				if answers[core.PlanClearAnswer] != "" {
-					return toolResult{stop: true, hookStop: planMoved, Data: map[string]any{"approved": true, "mode": string(next), "message": planMoved + edited}}
+					return toolResult{stop: true, hookStop: planMoved, Data: map[string]any{"approved": true, "mode": string(next), "message": planMoved + noted + edited}}
 				}
 				told := "Plan mode is off and file edits are accepted automatically."
 				if next != core.PermAcceptEdits {
 					told = "Plan mode is off; the permission mode is again the one from before."
 				}
-				return toolResult{Data: map[string]any{"approved": true, "mode": string(next), "message": "The user approved your plan. " + told + edited + carryOutPlan}}
+				return toolResult{Data: map[string]any{"approved": true, "mode": string(next), "message": "The user approved your plan. " + told + noted + edited + carryOutPlan}}
 			case planManual:
 				e.setPermissionMode(cfg, core.PermManual)
-				return toolResult{Data: map[string]any{"approved": true, "mode": string(core.PermManual), "message": "The user approved your plan. Plan mode is off; each edit asks the user first." + edited + carryOutPlan}}
+				return toolResult{Data: map[string]any{"approved": true, "mode": string(core.PermManual), "message": "The user approved your plan. Plan mode is off; each edit asks the user first." + noted + edited + carryOutPlan}}
 			case planKeep, "":
+				if comments != "" {
+					return errorResult("The user did not approve the plan yet. %s\n%s%s\nRevise the plan (still in plan mode) and present it again.", PlanCommentsHead, comments, edited)
+				}
 				r := errorResult("The user wants to keep planning. Stay in plan mode and wait for their feedback.%s", edited)
 				r.stop = true
 				return r
 			default:
 				// "Type something else": feedback on the plan.
-				return errorResult("The user did not approve the plan yet. Their feedback: %s%s\nRevise the plan (still in plan mode) and present it again.", a, edited)
+				return errorResult("The user did not approve the plan yet. Their feedback: %s%s%s\nRevise the plan (still in plan mode) and present it again.", a, noted, edited)
 			}
 		},
 	}
@@ -151,7 +159,11 @@ func changedPlan(plan, own string) string {
 	return changedPlanHead + plan + "\n\n"
 }
 
+// PlanCommentsHead comes before the person's comments on lines of a plan.
+const PlanCommentsHead = "The user's comments on lines of the plan:"
+
 const (
+	planNotes       = "\n" + PlanCommentsHead + "\n"
 	changedPlanHead = "\nThe user changed the plan before answering. This version replaces yours:\n\n"
 	carryOutPlan    = " Carry out the plan now."
 )
@@ -161,6 +173,28 @@ const (
 func planIn(message string) string {
 	_, plan, _ := strings.Cut(message, changedPlanHead)
 	return strings.TrimSpace(strings.TrimSuffix(plan, carryOutPlan))
+}
+
+// ChangedPlanIn is the person's version of a plan in a result of
+// exit_plan_mode, whatever they answered, "" when they changed nothing.
+func ChangedPlanIn(result string) string {
+	var res struct{ Message, Error string }
+	if json.Unmarshal([]byte(result), &res) != nil {
+		res.Message = result
+	}
+	plan, _, _ := strings.Cut(planIn(res.Message+res.Error), "\n\n\nRevise the plan (")
+	return strings.TrimSpace(plan)
+}
+
+// planNotesIn are the comments in what the model was told of an approved plan,
+// with their heading, "" without any.
+func planNotesIn(message string) string {
+	message, _, _ = strings.Cut(message, changedPlanHead)
+	_, notes, ok := strings.Cut(strings.TrimSuffix(message, carryOutPlan), planNotes)
+	if !ok {
+		return ""
+	}
+	return "\n" + planNotes + strings.TrimSpace(notes)
 }
 
 // planReminder tells the model it is in plan mode.

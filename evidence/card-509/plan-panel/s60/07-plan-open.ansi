@@ -1,0 +1,12 @@
+[1mPlan[0m
+[38;5;245m↑/↓ choose a line, type a comment · tab to go on · ctrl+g[39m
+[38;5;245mto edit · esc to close[39m
+
+[38;5;205m❯ 1[39m [1m# Mend the parser[0m
+  [38;5;245m2[39m
+  [38;5;245m3[39m 1. Read `parse.go` and list where it stops at an empty
+    line
+  [38;5;245m4[39m 2. Change `next()` so that it goes on
+  [38;5;245m5[39m 3. Add a test for a file with two empty lines in a row,
+    one at the start and one at the end
+  [38;5;245m6[39m 4. Run the tests with the race detector

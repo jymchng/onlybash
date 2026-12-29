@@ -398,11 +398,14 @@ func TestFollowerCatchesUpAfterDisconnect(t *testing.T) {
 // 016 S8: send_message from A to B's session, idle and running; the
 // answer comes back as a notice, not as a turn on A.
 func TestSendMessageForwardsToRemote(t *testing.T) {
+	flags := filepath.ToSlash(t.TempDir()) // in a command, in JSON
+	runs, over := flags+"/runs", flags+"/over"
 	p := newRemotePair(t, nil, []model.FakeTurn{
 		{Text: "first done"},
 		{Text: "answer to your message"},
-		{ToolCalls: []model.ToolCall{{ID: "c1", Name: "bash", Arguments: `{"command":"sleep 2"}`}}},
+		{ToolCalls: []model.ToolCall{{ID: "c1", Name: "bash", Arguments: `{"command":"touch ` + runs + `; while [ ! -e ` + over + ` ]; do sleep 0.05; done"}`}}},
 		{Text: "third done"},
+		{Text: "fourth done"},
 	})
 	ctx := context.Background()
 	res, err := p.sp.Spawn(ctx, runtime.SpawnRequest{Prompt: "p", Name: "peer", Host: "box", Notify: true, Workspace: &runtime.SpawnWorkspace{Dir: t.TempDir()}})
@@ -449,16 +452,29 @@ func TestSendMessageForwardsToRemote(t *testing.T) {
 		t.Fatalf("second send: %+v %v", d, err)
 	}
 	remoteTask := strings.TrimPrefix(d.TaskID, "box:")
-	waitFor(t, "B running", func() bool {
-		tk, err := p.b.Store.GetTask(ctx, remoteTask)
-		return err == nil && tk.State == core.TaskRunning
-	})
-	time.Sleep(200 * time.Millisecond)
+	// Not only RUNNING: a turn that still prepares takes no message, which then
+	// gets a turn of its own.
+	waitFor(t, "B runs the command", func() bool { _, err := os.Stat(runs); return err == nil })
 	d, err = m.Send(ctx, "box:peer", "also check the logs")
 	if err != nil || d.Status != "queued" {
 		t.Fatalf("running send: %+v %v", d, err)
 	}
-	p.notices(t, 1)
+	// In a looser mode than the sender's it cannot join: a turn of its own,
+	// with the sender's mode as its limit, waits.
+	if err := p.a.modes.Set("ses_spawner", core.PermManual); err != nil {
+		t.Fatal(err)
+	}
+	d, err = m.Send(ctx, "box:peer", "and what I may not do myself")
+	if err != nil || d.Status != "started" || d.TaskID == "box:"+remoteTask {
+		t.Fatalf("send from a stricter mode: %+v %v", d, err)
+	}
+	if tk, err := p.b.Store.GetTask(ctx, strings.TrimPrefix(d.TaskID, "box:")); err != nil || tk.Metadata[metaModeCeiling] != string(core.PermManual) {
+		t.Fatalf("its limit: %+v %v", tk, err)
+	}
+	if err := os.WriteFile(over, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p.notices(t, 2)
 }
 
 // 016 S9: no secret of A appears in any request B receives.

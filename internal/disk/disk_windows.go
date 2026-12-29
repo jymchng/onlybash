@@ -21,6 +21,10 @@ func isFull(err error) bool {
 
 func isReadOnly(err error) bool { return errors.Is(err, errWriteProtect) }
 
+// isShut: another program has the file open and lets nobody else open it, as
+// for the moment in which it is replaced.
+func isShut(err error) bool { return errors.Is(err, errSharingViolation) }
+
 func inUse(err error) bool {
 	return errors.Is(err, errAccessDenied) || errors.Is(err, errSharingViolation) || errors.Is(err, errNotReplaced)
 }
