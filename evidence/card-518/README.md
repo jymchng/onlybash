@@ -29,9 +29,9 @@ listed with the other keys that OnlyBash does not use.
 
 v0.8.210 on Linux. `cli.sh` and `cli2.sh` with `model.py` as the model print `cli.txt` and `cli2.txt`; `tui1.txt` and
 `tui2.txt` are screens of tmux at 100 columns (`tui2.steps`). In `tui1.txt` the commands from `/permissions` to `/copy` went wrong
-as the first repair below says, so they were tried again in `tui2.txt`.
+as the second point below says, so they were tried again in `tui2.txt`.
 
-Right (48):
+Right (53 names; a few share a row):
 
 - **Flags**: `-p`, `-c`, `-r` from another folder, `--session-id`, `--append-system-prompt-file`, `--permission-mode`, `--effort`
   and `--setting-sources` with an unknown word, `--json-schema`, `--max-turns`, `--disable-slash-commands`,
@@ -40,8 +40,8 @@ Right (48):
 - **Subcommands**: `mcp add`, `list`, `get` (the header is hidden), `remove`; `agents --json`, `auto-mode`, `purge --dry-run`,
   `respawn`, `logs`, `import`.
 - **Settings, memory, hooks**: CLAUDE.md with `@import`, rules with `paths`, `claudeMdExcludes`, `availableModels`, `deniedModels`,
-  `PreToolUse` with exit 2, `PostToolBatch`, `SessionEnd`, `UserPromptSubmit`; the arguments of a skill.
-- **Screen**: `/rename`, `/diff`, `/status`, `/stats`, `/context`, `/skills`, `/memory`, `/goal`, `/copy`, `/export`, `/branch`, `/btw`, `:emoji:`, `!`, `Ctrl+R`,
+  `PostToolBatch`, `SessionEnd`, `UserPromptSubmit`; the arguments of a skill.
+- **Screen**: `/rename`, `/diff`, `/status`, `/stats`, `/context`, `/skills`, `/memory`, `/goal`, `/copy`, `/export`, `/branch`, `:emoji:`, `!`, `Ctrl+R`,
   `Ctrl+O`, `Shift+Tab`.
 
 Of `respawn`, `import` and `/permissions`, `/hooks`, `/mcp` and `/tasks` only the first screen or the help was looked at.
