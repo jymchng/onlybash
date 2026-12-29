@@ -145,7 +145,7 @@ func (m *model) changelogTab(width int) []string {
 		} else {
 			l = "  " + l
 		}
-		l = st.hit(hitEnter, i, i == v.sel) + l + " " + st.dim.Render(changelog.Summary(rows[i]))
+		l = st.hit(hitEnter, i, i == v.sel) + l + " " + st.dim.Render(releaseSummary(rows[i]))
 		if room == 1 {
 			l = clipMark + l // no place for a second line
 		}
@@ -196,9 +196,24 @@ func announcement(st *styles, text string) string {
 // updateNotice is what the first start after an update says.
 func updateNotice(st *styles, from, version string) string {
 	rels := changelog.Between(changelog.Releases(), from, version)
-	what := changelog.Summary(rels...)
+	what := releaseSummary(rels...)
 	if what == "" {
 		return ""
 	}
 	return "  " + i18n.F("Updated from %s: %s", from, what) + "\n" + st.dim.Render("  "+i18n.T("/changelog for details")) + "\n\n"
+}
+
+// releaseSummary is changelog.Summary in the language of the interface.
+func releaseSummary(rs ...changelog.Release) string {
+	n := changelog.Counts(rs...)
+	var parts []string
+	for k, said := range []string{
+		i18n.N(n[0], "%d feature", "%d features"), i18n.N(n[1], "%d fix", "%d fixes"),
+		i18n.N(n[2], "%d security fix", "%d security fixes"), i18n.N(n[3], "%d other change", "%d other changes"),
+	} {
+		if n[k] > 0 {
+			parts = append(parts, said)
+		}
+	}
+	return strings.Join(parts, ", ")
 }
