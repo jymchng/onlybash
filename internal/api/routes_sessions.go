@@ -378,6 +378,10 @@ func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
 // FromCommand is the person check's answer for a process below a session.
 const FromCommand = "this one was started by a command, a hook or an MCP server that OnlyBash runs"
 
+// FromHidden is its answer when nobody can be seen at the other end while such
+// programs run: it may be one of them.
+const FromHidden = "the sender of this cannot be told from a command, a hook or an MCP server that OnlyBash runs now; with a tunnel of your own, forward to the socket ~/.onlybash/daemon/api.sock instead of the port"
+
 // agentMayDelete refuses to delete a conversation for a process below a
 // session: bypass mode ends, and what it deleted stays deleted. Such a process
 // may be OnlyBash itself, cleaning up: a run with --no-session-persistence,
@@ -908,23 +912,22 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			}{sess, answer.Messages})
 		}
 	}
+	var unsaved string
+	if in.PermissionMode != nil {
+		if unsaved, err = s.setSessionPermissionMode(r.Context(), id, *in.PermissionMode); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if in.Title == nil && in.Background == nil && in.Pinned == nil && in.Archived == nil && in.CopyOf == "" && in.Model == nil && in.Provider == nil {
+			s.replyMode(w, r, id, *in.PermissionMode, unsaved)
+			return
+		}
+	}
 	// Retry on a concurrent heartbeat bumping the version.
 	for attempt := 0; ; attempt++ {
 		sess, err := s.deps.Store.GetSession(r.Context(), id)
 		if err != nil {
 			respondError(w, r, err)
-			return
-		}
-		if in.Title == nil && in.Background == nil && in.Pinned == nil && in.Archived == nil && in.CopyOf == "" && in.Model == nil && in.Provider == nil {
-			if err := s.setSessionPermissionMode(r.Context(), id, *in.PermissionMode); err != nil {
-				respondError(w, r, err)
-				return
-			}
-			if sess, err = s.deps.Store.GetSession(r.Context(), id); err != nil {
-				respondError(w, r, err)
-				return
-			}
-			writeJSON(w, http.StatusOK, sess)
 			return
 		}
 		if in.Title != nil {
@@ -951,15 +954,8 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		err = s.deps.Store.UpdateSession(r.Context(), sess, sess.Version)
 		if err == nil {
 			sess.Version++
-			if in.PermissionMode != nil {
-				if err := s.setSessionPermissionMode(r.Context(), id, *in.PermissionMode); err != nil {
-					respondError(w, r, err)
-					return
-				}
-				if sess, err = s.deps.Store.GetSession(r.Context(), id); err != nil {
-					respondError(w, r, err)
-					return
-				}
+			if unsaved != "" {
+				sess.PermissionMode, sess.PermissionModeUnsaved = *in.PermissionMode, unsaved
 			}
 			reply(sess)
 			return
@@ -986,20 +982,6 @@ func (s *Server) unarchive(ctx context.Context, id string) {
 			return
 		}
 	}
-}
-
-// setSessionPermissionMode changes and stores a session's mode. A change made while
-// a workflow is active overrides that run's phase permission ceilings; a
-// mode set before the run starts still respects them.
-func (s *Server) setSessionPermissionMode(ctx context.Context, id string, m core.PermissionMode) error {
-	set := s.modes.Set
-	if s.workflowActive(ctx, id) {
-		set = s.modes.SetDuringWorkflow
-	}
-	if err := set(id, m); err != nil {
-		return errs.Errorf("%s applies now but could not be stored, so a restart may lose it: %w", m, err)
-	}
-	return nil
 }
 
 func (s *Server) workflowActive(ctx context.Context, sessionID string) bool {

@@ -1,0 +1,40 @@
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.8.901[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-501/w/after/repo[39m
+
+[38;5;205m[48;5;236m❯ [39mtool: bash {"command":"sleep 70; echo shell >> shell.txt","run_in_background":true} [49m
+
+[38;5;205m● [39mI do it.
+
+[38;5;205m● [39mBash[38;5;245m(sleep 70; echo shell >> shell.txt)[39m
+  [38;5;245m⎿ [39m [38;5;245mRunning in the background (↓ to manage)[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe tool said: {"background":true,"message":"Command running in background with ID: sh_5914_2. You
+  will be told when it ends, so do not poll it; carry on, or end your turn. Read its output with
+  shell_output.","ok":true,"shell_id":"sh_5914_2"}
+
+[38;5;245m✻ Brewed for 0s · 240 tokens · 1 shell still running[39m
+
+[38;5;42m●[39m Background command "sleep 70; echo shell >> shell.txt" completed (exit code 0)
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mAnswer to prompt 2.
+
+[38;5;245m✻ Pondered for 0s · 120 tokens[39m
+
+[38;5;245m  ↻ the daemon is switching to the installed version…[39m
+
+[38;5;245m  ↻ daemon switched to the installed version · http://127.0.0.1:40017[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;203m⏵⏵ bypass permissions on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

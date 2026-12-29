@@ -1,0 +1,7 @@
+== v0.8.901
+Answer to prompt 1.
+✓ daemon stopped
+Answer to prompt 2.
+✓ daemon stopped
+colour after saving: {'name': 'teal'}
+onlybash: settings /data/workspace/wt/tmp-501/w/keep/ob/settings.json: unknown field someNewKey. If a newer version wrote it there, `onlybash update` installs one that knows it; else take it out of the file (`onlybash config check` shows every problem in the settings files)

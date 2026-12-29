@@ -5,7 +5,6 @@ package tui
 // /config key=value does.
 
 import (
-	"fmt"
 	"os"
 	"slices"
 	"strconv"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -72,7 +72,7 @@ var switchValues = []string{"on", "off"}
 //go:noinline
 func shownOr(v, def string) string {
 	if v == "" || v == "0" {
-		return def + " (default)"
+		return def + i18n.T(" (default)")
 	}
 	return termtext.Printable(v)
 }
@@ -93,51 +93,52 @@ func (m *model) configRows() ([]configRow, error) {
 		themeValues = append(themeValues, themes[i].name)
 	}
 
-	rows.onOff("autoCompact", "Auto-compact", s.AutoCompact, true, false)
-	rows.add("autoCompactTokens", "Auto-compact window", shownOr(strconv.Itoa(s.AutoCompactTokens), "auto"), "/autocompact", nil, false)
-	rows.onOff("idleCompaction", "Idle compaction", s.IdleCompaction, true, true)
-	rows.onOff("spinnerTipsEnabled", "Show tips", s.SpinnerTipsEnabled, true, true)
-	rows.onOff("prefersReducedMotion", "Reduce motion", &m.opts.ReduceMotion, false, true)
-	rows.add("alwaysThinkingEnabled", "Thinking mode", m.thinkingState(), "", switchValues, true)
-	rows.onOff("promptSuggestionEnabled", "Prompt suggestions", &m.opts.Suggestions, false, true)
-	rows.onOff("awaySummaryEnabled", "Session recap", &m.opts.Recap, true, true)
-	rows.onOff("autoContinueAtUsageLimit", "Continue automatically at usage limit", s.AutoContinueAtUsageLimit, true, true)
-	rows.add("askUserQuestionTimeout", "Question auto-continue timeout", shownOr(s.AskUserQuestionTimeout, "never"), "", []string{"never", "60s", "5m", "10m"}, true)
-	rows.onOff("useAutoModeDuringPlan", "Use auto mode during plan", s.UseAutoModeDuringPlan, true, false)
-	rows.onOff("fileSnapshots", "Rewind code (snapshots)", s.FileSnapshots, true, false)
-	rows.add("permissions.defaultMode", "Default permission mode", shownOr(perm, "auto"), "", []string{"auto", "default", "acceptEdits", "plan", "dontAsk"}, false)
-	modelNow := "the provider's default"
+	rows.onOff("autoCompact", i18n.Mark("Auto-compact"), s.AutoCompact, true, false)
+	rows.add("autoCompactTokens", i18n.Mark("Auto-compact window"), shownOr(strconv.Itoa(s.AutoCompactTokens), "auto"), "/autocompact", nil, false)
+	rows.onOff("idleCompaction", i18n.Mark("Idle compaction"), s.IdleCompaction, true, true)
+	rows.onOff("spinnerTipsEnabled", i18n.Mark("Show tips"), s.SpinnerTipsEnabled, true, true)
+	rows.onOff("prefersReducedMotion", i18n.Mark("Reduce motion"), &m.opts.ReduceMotion, false, true)
+	rows.add("alwaysThinkingEnabled", i18n.Mark("Thinking mode"), m.thinkingState(), "", switchValues, true)
+	rows.onOff("promptSuggestionEnabled", i18n.Mark("Prompt suggestions"), &m.opts.Suggestions, false, true)
+	rows.onOff("awaySummaryEnabled", i18n.Mark("Session recap"), &m.opts.Recap, true, true)
+	rows.onOff("autoContinueAtUsageLimit", i18n.Mark("Continue automatically at usage limit"), s.AutoContinueAtUsageLimit, true, true)
+	rows.add("askUserQuestionTimeout", i18n.Mark("Question auto-continue timeout"), shownOr(s.AskUserQuestionTimeout, "never"), "", []string{"never", "60s", "5m", "10m"}, true)
+	rows.onOff("useAutoModeDuringPlan", i18n.Mark("Use auto mode during plan"), s.UseAutoModeDuringPlan, true, false)
+	rows.onOff("fileSnapshots", i18n.Mark("Rewind code (snapshots)"), s.FileSnapshots, true, false)
+	rows.add("permissions.defaultMode", i18n.Mark("Default permission mode"), shownOr(perm, "auto"), "", []string{"auto", "default", "acceptEdits", "plan", "dontAsk"}, false)
+	modelNow := i18n.T("the provider's default")
 	if s.Model != "" {
 		modelNow = termtext.Printable(s.Model)
 	}
-	rows.onOff("enableWorkflows", "Dynamic workflows", s.EnableWorkflows, true, false)
-	rows.add("model", "Model", modelNow, "/model", nil, false)
-	rows.add("outputStyle", "Output style", m.styleShown[1], "/output-style", nil, false)
-	rows.add("theme", "Theme", shownOr(s.Theme, "dark"), "", themeValues, true)
-	rows.add("editorMode", "Editor mode", m.editorMode(), "", []string{"normal", "vim"}, true)
-	rows.onOff("externalEditorContext", "Show last response in external editor", s.ExternalEditorContext, false, true)
-	rows.add("preferredNotifChannel", "Local notifications", shownOr(s.PreferredNotifChannel, "auto"), "", config.NotifChannels, true)
-	rows.onOff("showNotificationPreviews", "Show previews in local notifications", s.ShowNotificationPreviews, true, true)
-	rows.onOff("terminalProgressBarEnabled", "Terminal progress bar", s.TerminalProgressBarEnabled, true, true)
-	rows.onOff("showTurnDuration", "Show turn duration", s.ShowTurnDuration, true, true)
-	rows.onOff("autoScrollEnabled", "Auto-scroll", s.AutoScrollEnabled, true, true)
-	rows.onOff("verbose", "Verbose output", s.Verbose, false, true)
-	rows.onOff("respectGitignore", "Respect .gitignore in file picker", s.RespectGitignore, true, true)
-	rows.onOff("copyOnSelect", "Copy on select", s.CopyOnSelect, true, true)
-	rows.onOff("copyFullResponse", "Skip the /copy picker", s.CopyFullResponse, false, true)
-	rows.onOff("promptCaching", "Prompt caching", s.PromptCaching, true, false)
-	rows.add("promptCacheTTL", "Prompt cache TTL", shownOr(s.PromptCacheTTL, "5m"), "", []string{"5m", "1h"}, false)
-	rows.add("maxOutputTokens", "Max output tokens", shownOr(strconv.Itoa(s.MaxOutputTokens), "128000"), "", nil, false)
-	rows.add("provider", "Provider", shownOr(s.Provider, "auto"), "", nil, false)
-	rows.add("mode", "Autonomy mode", shownOr(s.Mode, "autonomous"), "", nil, false)
-	rows.add("executor", "Executor", shownOr(s.Executor, "local"), "", nil, false)
-	rows.add("", "Sandbox", confined, "/sandbox", nil, false)
-	rows.add("", "Network", network, "/sandbox", nil, false)
-	rows.add("transport", "Transport", shownOr(s.Transport, "memory"), "", nil, false)
-	rows.add("daemonIdleMinutes", "Daemon idle minutes", shownOr(strconv.Itoa(s.DaemonIdleMinutes), "30"), "", nil, false)
-	rows.add("logLevel", "Log level", shownOr(s.LogLevel, "info"), "", []string{"debug", "info", "warn", "error"}, false)
-	rows.add("", "MCP servers (user)", strconv.Itoa(len(s.MCPServers)), "/mcp", nil, false)
-	rows.add("", "Skill overrides", strconv.Itoa(len(s.SkillOverrides)), "/skills", nil, false)
+	rows.onOff("enableWorkflows", i18n.Mark("Dynamic workflows"), s.EnableWorkflows, true, false)
+	rows.add("model", i18n.Mark("Model"), modelNow, "/model", nil, false)
+	rows.add("outputStyle", i18n.Mark("Output style"), m.styleShown[1], "/output-style", nil, false)
+	rows.add("theme", i18n.Mark("Theme"), shownOr(s.Theme, "dark"), "", themeValues, true)
+	rows.add("interfaceLanguage", i18n.Mark("Interface language"), shownOr(s.InterfaceLanguage, "en"), "", config.InterfaceLanguages(), true)
+	rows.add("editorMode", i18n.Mark("Editor mode"), m.editorMode(), "", []string{"normal", "vim"}, true)
+	rows.onOff("externalEditorContext", i18n.Mark("Show last response in external editor"), s.ExternalEditorContext, false, true)
+	rows.add("preferredNotifChannel", i18n.Mark("Local notifications"), shownOr(s.PreferredNotifChannel, "auto"), "", config.NotifChannels, true)
+	rows.onOff("showNotificationPreviews", i18n.Mark("Show previews in local notifications"), s.ShowNotificationPreviews, true, true)
+	rows.onOff("terminalProgressBarEnabled", i18n.Mark("Terminal progress bar"), s.TerminalProgressBarEnabled, true, true)
+	rows.onOff("showTurnDuration", i18n.Mark("Show turn duration"), s.ShowTurnDuration, true, true)
+	rows.onOff("autoScrollEnabled", i18n.Mark("Auto-scroll"), s.AutoScrollEnabled, true, true)
+	rows.onOff("verbose", i18n.Mark("Verbose output"), s.Verbose, false, true)
+	rows.onOff("respectGitignore", i18n.Mark("Respect .gitignore in file picker"), s.RespectGitignore, true, true)
+	rows.onOff("copyOnSelect", i18n.Mark("Copy on select"), s.CopyOnSelect, true, true)
+	rows.onOff("copyFullResponse", i18n.Mark("Skip the /copy picker"), s.CopyFullResponse, false, true)
+	rows.onOff("promptCaching", i18n.Mark("Prompt caching"), s.PromptCaching, true, false)
+	rows.add("promptCacheTTL", i18n.Mark("Prompt cache TTL"), shownOr(s.PromptCacheTTL, "5m"), "", []string{"5m", "1h"}, false)
+	rows.add("maxOutputTokens", i18n.Mark("Max output tokens"), shownOr(strconv.Itoa(s.MaxOutputTokens), "128000"), "", nil, false)
+	rows.add("provider", i18n.Mark("Provider"), shownOr(s.Provider, "auto"), "", nil, false)
+	rows.add("mode", i18n.Mark("Autonomy mode"), shownOr(s.Mode, "autonomous"), "", nil, false)
+	rows.add("executor", i18n.Mark("Executor"), shownOr(s.Executor, "local"), "", nil, false)
+	rows.add("", i18n.Mark("Sandbox"), confined, "/sandbox", nil, false)
+	rows.add("", i18n.Mark("Network"), network, "/sandbox", nil, false)
+	rows.add("transport", i18n.Mark("Transport"), shownOr(s.Transport, "memory"), "", nil, false)
+	rows.add("daemonIdleMinutes", i18n.Mark("Daemon idle minutes"), shownOr(strconv.Itoa(s.DaemonIdleMinutes), "30"), "", nil, false)
+	rows.add("logLevel", i18n.Mark("Log level"), shownOr(s.LogLevel, "info"), "", []string{"debug", "info", "warn", "error"}, false)
+	rows.add("", i18n.Mark("MCP servers (user)"), strconv.Itoa(len(s.MCPServers)), "/mcp", nil, false)
+	rows.add("", i18n.Mark("Skill overrides"), strconv.Itoa(len(s.SkillOverrides)), "/skills", nil, false)
 	return rows, nil
 }
 
@@ -151,7 +152,10 @@ func (v *configView) shown() []*configRow {
 		if r.key == "model" {
 			words += " effort"
 		}
-		switch label := strings.ToLower(r.label); {
+		if i18n.Current() != "en" {
+			words += " " + r.label // the documentation says it in English
+		}
+		switch label := strings.ToLower(i18n.Look(r.label)); {
 		case strings.HasPrefix(label, q):
 			first = append(first, r)
 		case strings.Contains(label+" "+strings.ToLower(words), q):
@@ -222,10 +226,10 @@ func (m *model) changeConfig(r *configRow, step int) tea.Cmd {
 	v := m.info.config
 	switch {
 	case r.fixed:
-		v.note = r.label + " is set by your organization (" + r.by + ")."
+		v.note = i18n.F("%s is set by your organization (%s).", i18n.Look(r.label), r.by)
 		return nil
 	case m.opts.RemoteServer && !r.here && r.command != "/model":
-		v.note = "This session's server has settings of its own: change them there."
+		v.note = i18n.T("This session's server has settings of its own: change them there.")
 		return nil
 	case r.command == "/output-style": // the list, and the command to choose with
 		m.info = nil
@@ -237,10 +241,10 @@ func (m *model) changeConfig(r *configRow, step int) tea.Cmd {
 		m.info = nil
 		return m.execCommandArgs(r.command, "")
 	case r.key == "alwaysThinkingEnabled" && !m.thinkingStops():
-		v.note = noThinkingSwitch
+		v.note = i18n.Look(noThinkingSwitch)
 	case len(r.values) == 0:
 		if m.hasDraft() {
-			v.note = "Change it with /config " + r.key + "=…; your prompt has a text now."
+			v.note = i18n.F("Change it with /config %s=…; your prompt has a text now.", r.key)
 			return nil
 		}
 		m.info = nil
@@ -259,7 +263,7 @@ func (m *model) changeConfig(r *configRow, step int) tea.Cmd {
 		}
 		text, err := m.setOne(configPair{r.key, next})
 		if err != nil {
-			text = r.label + " is not saved. " + m.errText(err, "/config")
+			text = i18n.F("%s is not saved. ", i18n.Look(r.label)) + m.errText(err, "/config")
 		}
 		v.note = text
 	}
@@ -275,6 +279,7 @@ func (m *model) configChanged() tea.Cmd {
 	if s, err := config.LoadSettings(); err == nil {
 		m.opts.Screen = s
 		codeOff.Store(syntaxOff(&m.opts))
+		useLanguage(&m.opts)
 		m.setProseWidth()
 		if s.ViewMode == "" && !m.opts.Verbose && m.opts.ScreenReader == "" {
 			m.expandTools = s.Verbose != nil && *s.Verbose
@@ -321,32 +326,32 @@ func (m *model) configTab(width int) []string {
 	v.row()
 	var out []string
 	if v.searching {
-		out = append(out, st.dim.Render("Search: ")+termtext.Printable(v.query)+"▏", "")
+		out = append(out, st.dim.Render(i18n.T("Search: "))+termtext.Printable(v.query)+"▏", "")
 	}
 	if len(shown) == 0 {
-		out = append(out, st.dim.Render("No setting has that name. /config --help lists all keys."))
+		out = append(out, st.dim.Render(i18n.T("No setting has that name. /config --help lists all keys.")))
 	}
 	wide := 0
 	for i := range v.rows {
-		wide = max(wide, lipgloss.Width(v.rows[i].label))
+		wide = max(wide, lipgloss.Width(i18n.Look(v.rows[i].label)))
 	}
 	from, to := window(v.sel, len(shown), m.configRoom())
 	if from > 0 {
-		out = append(out, st.hit(hitMove, 0, false)+st.dim.Render(fmt.Sprintf("  ↑ %d more", from)))
+		out = append(out, st.hit(hitMove, 0, false)+st.dim.Render(i18n.F("  ↑ %d more", from)))
 	}
 	for i := from; i < to; i++ {
 		r := shown[i]
-		mark, label, now := "  ", r.label+":", r.now
+		mark, label, now := "  ", i18n.Look(r.label)+":", r.now
 		if len(r.values) > 2 {
 			now = "‹ " + now + " ›"
 		}
 		switch {
 		case r.fixed:
-			now += st.dim.Render(" · set by your organization")
+			now += st.dim.Render(i18n.T(" · set by your organization"))
 		case r.by != "":
-			now += st.dim.Render(" · " + r.by + " counts more")
+			now += st.dim.Render(i18n.F(" · %s counts more", r.by))
 		case envCounts(r.key) != "":
-			now += st.dim.Render(" · " + envCounts(r.key) + " counts more")
+			now += st.dim.Render(i18n.F(" · %s counts more", envCounts(r.key)))
 		}
 		pad := strings.Repeat(" ", max(0, wide+1-lipgloss.Width(label)))
 		if i == v.sel {
@@ -361,7 +366,7 @@ func (m *model) configTab(width int) []string {
 		}
 	}
 	if to < len(shown) {
-		out = append(out, st.hit(hitMove, len(shown)-1, false)+st.dim.Render(fmt.Sprintf("  ↓ %d more", len(shown)-to)))
+		out = append(out, st.hit(hitMove, len(shown)-1, false)+st.dim.Render(i18n.F("  ↓ %d more", len(shown)-to)))
 	}
 	if v.note != "" {
 		out = append(out, "", st.dim.Render(v.note))
@@ -372,16 +377,16 @@ func (m *model) configTab(width int) []string {
 // configHint names the keys for the selected row.
 func (v *configView) hint() string {
 	if v == nil {
-		return "tab to switch · esc to close"
+		return i18n.T("tab to switch · esc to close")
 	}
-	do := "enter to change"
+	do := i18n.T("enter to change")
 	if r := v.row(); r != nil && len(r.values) > 2 {
-		do = "enter or ←/→ to change"
+		do = i18n.T("enter or ←/→ to change")
 	} else if r != nil && len(r.values) == 0 {
-		do = "enter to choose"
+		do = i18n.T("enter to choose")
 	}
 	if v.searching {
-		return do + " · esc to end the search"
+		return do + i18n.T(" · esc to end the search")
 	}
-	return do + " · type to search · tab to switch · esc to close"
+	return do + i18n.T(" · type to search · tab to switch · esc to close")
 }

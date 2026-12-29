@@ -1,0 +1,8 @@
+make tidy
+    -> Plan mode is on: only read-only commands run (this one may change something). Finish researching, then present your plan with exit_plan_mode.
+make test
+    -> Plan mode is on: only read-only commands run (this one may change something). Finish researching, then present your plan with exit_plan_mode.
+python3 -c 1; echo three >> notes.txt
+    -> Plan mode is on: only read-only commands run (this one may change something). Finish researching, then present your plan with exit_plan_mode.
+notes.txt: one 
+the judge was asked 0 times

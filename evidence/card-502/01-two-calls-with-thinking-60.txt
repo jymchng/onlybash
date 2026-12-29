@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.250
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  thinker
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /run/w…
+
+❯ run two commands
+
+● Two at once.
+
+● Ran 2 shell commands (ctrl+o to expand)
+  ⎿  Bash(echo one)
+Thought for 0s
+
+● Both commands ran. The reasoning came back with the calls.
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+

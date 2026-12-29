@@ -19,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -188,7 +189,11 @@ func (m *model) handleHooksKey(msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		p.page, p.loading = nil, true
-		m.toast, m.toastUntil = "Hooks "+decision+"; this counts from the next turn", time.Now().Add(4*time.Second)
+		said := i18n.T("Hooks approved; this counts from the next turn")
+		if decision == hooks.Denied {
+			said = i18n.T("Hooks denied; this counts from the next turn")
+		}
+		m.toast, m.toastUntil = said, time.Now().Add(4*time.Second)
 		return m.loadHooks(false)
 	}
 	return nil

@@ -1,0 +1,78 @@
+* cut
+Downloading onlybash_0.8.204_linux_amd64.tar.gz…
+onlybash: the download of onlybash_0.8.204_linux_amd64.tar.gz broke off after 2929 KiB (unexpected EOF); nothing was changed. Try again
+   program: onlybash 0.8.203 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.203
+* sum
+Downloading onlybash_0.8.204_linux_amd64.tar.gz…
+onlybash: checksum mismatch for onlybash_0.8.204_linux_amd64.tar.gz: the download is damaged or was changed; nothing was installed. Try again
+   program: onlybash 0.8.203 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.203
+* limit
+onlybash: GitHub answers no more requests from this address for now (HTTP 403); nothing was changed. Wait an hour, or set GITHUB_TOKEN
+   program: onlybash 0.8.203 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.203
+* signin
+onlybash: something else answers in GitHub's place, such as a network's sign-in page; nothing was changed. Open https://github.com/jymchng/onlybash/releases in a browser, then try again
+   program: onlybash 0.8.203 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.203
+* no network
+onlybash: Get "https://api.github.com/repos/jymchng/onlybash/releases/latest": The proxy 127.0.0.1:1 does not answer (connection refused). Correct HTTPS_PROXY, then run: onlybash restart
+   program: onlybash 0.8.203 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.203
+* network goes away in the middle (hang), ctrl+c after 4 s
+Downloading onlybash_0.8.204_linux_amd64.tar.gz…
+onlybash: interrupt signal received
+   program: onlybash 0.8.203 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.203
+* folder read-only
+Downloading onlybash_0.8.204_linux_amd64.tar.gz…
+onlybash: cannot write to /data/workspace/wt/tmp-501/w/f/home/.local/bin (open /data/workspace/wt/tmp-501/w/f/home/.local/bin/.onlybash-new-2912542298: permission denied); nothing was changed. Re-run the installer or use sudo
+   program: onlybash 0.8.203 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.203
+* the program itself read-only
+✓ updated 0.8.203 → v0.8.204 (/data/workspace/wt/tmp-501/w/f/home/.local/bin/onlybash)
+   program: onlybash 0.8.204 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.204
+-rwxr-xr-x
+* two at once
+✓ updated 0.8.203 → v0.8.204 (/data/workspace/wt/tmp-501/w/f/home/.local/bin/onlybash)
+✓ updated 0.8.203 → v0.8.204 (/data/workspace/wt/tmp-501/w/f/home/.local/bin/onlybash)
+   program: onlybash 0.8.204 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.204
+* a link to the program
+✓ updated 0.8.203 → v0.8.204 (/data/workspace/wt/tmp-501/w/f/home/opt/onlybash)
+/data/workcal/bin:
+total 0
+lrwxrwxrwxonlybash -> ../../opt/onlybash
+
+/data/work:
+total 3165
+-rwxr-xr-x00:49 onlybash
+   program: onlybash 0.8.204 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.204
+  install.sh:
+✓ Installed onlybash 0.8.203 (commit 9746c8158906d676d712af7b5685742b24b4aef3, built 2026-12-28T23:07:46Z) to /data/workspace/wt/tmp-501/w/f/home/.local/bin/onlybash
+/data/workcal/bin:
+total 3144
+-rwxr-xr-x00:50 onlybash
+
+/data/work:
+total 3165
+-rwxr-xr-x00:49 onlybash
+* killed after 0.3 s
+   program: onlybash 0.8.203 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.203
+* killed after 0.6 s
+/data/workspace/wt/tmp-501/env.sh: line 6: 1470931 Killed                  ( cd $D/repo && env -i PATH=$D/home/.local/bi
+   program: onlybash 0.8.203 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.203
+* killed after 0.9 s
+/data/workspace/wt/tmp-501/env.sh: line 6: 1471363 Killed                  ( cd $D/repo && env -i PATH=$D/home/.local/bi
+   program: onlybash 0.8.203 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.203
+* killed after 1.2 s
+/data/workspace/wt/tmp-501/env.sh: line 6: 1471904 Killed                  ( cd $D/repo && env -i PATH=$D/home/.local/bi
+   program: onlybash 0.8.203 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.203
+* killed after 1.5 s
+/data/workspace/wt/tmp-501/env.sh: line 6: 1472263 Killed                  ( cd $D/repo && env -i PATH=$D/home/.local/bi
+   program: onlybash 0.8.203 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.203
+* killed after 1.8 s
+/data/workspace/wt/tmp-501/env.sh: line 6: 1472716 Killed                  ( cd $D/repo && env -i PATH=$D/home/.local/bi
+   program: onlybash 0.8.203 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.203
+* killed after 2.1 s
+/data/workspace/wt/tmp-501/env.sh: line 6: 1473104 Killed                  ( cd $D/repo && env -i PATH=$D/home/.local/bi
+   program: onlybash 0.8.203 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.203
+* killed after 2.5 s
+/data/workspace/wt/tmp-501/env.sh: line 6: 1473452 Killed                  ( cd $D/repo && env -i PATH=$D/home/.local/bi
+   program: onlybash 0.8.203 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.203
+* killed after 3 s
+/data/workspace/wt/tmp-501/env.sh: line 6: 1473925 Killed                  ( cd $D/repo && env -i PATH=$D/home/.local/bi
+   program: onlybash 0.8.203 (co · left in the folder: onlybash  · -p: Answer to prompt 2. · daemon 0.8.203

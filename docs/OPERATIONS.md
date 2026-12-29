@@ -360,6 +360,7 @@ a slow or busy machine does not fail them. `-short` skips them.
 | `Transcript.Prune`, 1,000 entries to half | 0 allocs/op, no kept entry looked at or moved | ~20 µs | PRD-004 |
 | `Transcript.SaveAsync` burst, 1,000 entries, 100 calls | ≤ 1 MB/op, ≤ 2 file writes | ~707 KB, 2 writes | PRD-031 save coalescing |
 | SSE delivery of an appended event | pushed: arrives with every timer at one hour | push, ms | PRD-002 |
+| Between Enter and the request, project unchanged, no nested instruction files | 0 folders read, 0 Git processes (`TestTheIndexDoesNotListTheProjectAgain`) | 0, 0; one `git ls-files` over the whole project until card #499 | the wait after Enter in a large project |
 | Git processes that keep a turn's snapshots | 2: one before, one after | 2 (3 until card #357) | start of a turn |
 | Best of five starts: `version`, `-p` with a stand-in model, the terminal's first key | 2 s, 6 s, 6 s (`TestStartupCeiling`, `TestTerminalStartCeiling`, e2e) | see below | a start that waits for something |
 | Binary size, linux/amd64 | ≤ 50,000,000 B, against accidents only | 30,757,026 B (v0.8.198) | PRD-036, PRD-081 |

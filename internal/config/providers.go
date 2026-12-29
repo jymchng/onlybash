@@ -69,6 +69,8 @@ func (c *Config) resolveProvider() error {
 	c.baseFromEnv = c.BaseURL != ""
 	if c.BaseURL == "" {
 		c.BaseURL = ps.BaseURL
+	} else {
+		c.Wire = ps.apiAt(c.BaseURL)
 	}
 	c.Model = pick("ONLYBASH_MODEL", c.Settings().Model, ps.Model)
 	if v := os.Getenv("ONLYBASH_API_KEY"); v != "" {
@@ -275,7 +277,10 @@ func reasoningConfig(r *ReasoningSettings) model.ReasoningConfig {
 	if r == nil {
 		return model.ReasoningConfig{}
 	}
-	style, _ := model.ParseReplayStyle(r.Replay)
+	style := model.ReplayStyle("") // the provider's own
+	if r.Replay != "" {
+		style, _ = model.ParseReplayStyle(r.Replay)
+	}
 	return model.ReasoningConfig{Replay: style, Efforts: r.Efforts, Off: r.Off}
 }
 

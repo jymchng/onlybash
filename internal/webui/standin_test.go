@@ -41,6 +41,7 @@ type standIn struct {
 	mu       sync.Mutex
 	change   *sync.Cond
 	key      string
+	attempt  string // whose answer the key was
 	mode     string // "" or an error for all reads: "broken"
 	cut      int    // counts the times that all streams were cut
 	begun    time.Time
@@ -178,7 +179,9 @@ func (s *standIn) serve(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, http.StatusUnauthorized, "bad_code", "This address does not work any more. Run onlybash web link for a new one.")
 			return
 		}
-		s.key = fmt.Sprint("key-", time.Now().UnixNano())
+		if attempt, _ := body["attempt"].(string); attempt == "" || attempt != s.attempt {
+			s.key, s.attempt = fmt.Sprint("key-", time.Now().UnixNano()), attempt // the same try gets the same answer
+		}
 		reply(w, 200, obj{"key": s.key, "device": "Browser"})
 		return
 	}

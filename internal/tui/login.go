@@ -11,6 +11,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/account"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // The /login panel, after Claude Code's: the browser opens, and the address
@@ -229,7 +230,7 @@ func (m *model) logoutCommand() {
 func loginLabel() string {
 	a, err := account.Current(config.Home())
 	if errors.Is(err, account.ErrSignedOut) {
-		return "not signed in (optional) · /login"
+		return i18n.T("not signed in (optional) · /login")
 	}
 	if err != nil {
 		return err.Error() + " · /login"

@@ -86,6 +86,9 @@ func (c ProviderConfig) displayName() string {
 // refusal is an error body's code (or type) and message.
 func refusal(status int, body []byte) (code, msg string) {
 	text := strings.TrimSpace(string(body))
+	if list := []json.RawMessage(nil); json.Unmarshal(body, &list) == nil && len(list) == 1 {
+		return refusal(status, list[0])
+	}
 	var e struct {
 		Error   json.RawMessage `json:"error"`
 		Message string          `json:"message"`
@@ -111,6 +114,11 @@ func refusal(status int, body []byte) (code, msg string) {
 		}
 		if s, ok := e.Detail.(string); ok && s != "" {
 			return "", s
+		}
+		if l, _ := e.Detail.([]any); len(l) > 0 { // each a field and what is wrong with it
+			if d, _ := l[0].(map[string]any); d["msg"] != nil {
+				return "", fmt.Sprint(d["msg"], " (", d["loc"], ")")
+			}
 		}
 		return "", text
 	}
@@ -184,8 +192,14 @@ func statusProblem(cfg ProviderConfig, model, url string, status int, body []byt
 		}
 		p.What = who + " has no credit left for this key" + h
 		p.Do = "Add credit in your account there, or pick another provider with /model."
-	case status == http.StatusUnauthorized:
+	case status == http.StatusUnauthorized, status == http.StatusBadRequest && (strings.Contains(lower, "incorrect api key") || strings.Contains(lower, "api key not valid")):
 		p.What, p.Do = keyRefused(cfg, who, h)
+	case status < 500 && refusesTools(lower) != "":
+		p.What = who + " " + refusesTools(lower) + ", and OnlyBash needs them" + h
+		p.Do = anotherModel
+		if strings.Contains(lower, "tool-call-parser") {
+			p.Do = "Start the server with --enable-auto-tool-choice and --tool-call-parser NAME; its documentation has the name for your model."
+		}
 	case status == http.StatusForbidden:
 		p.What = who + " does not allow this with your key" + h
 		p.Do = "Check what the key may use. " + anotherModel

@@ -4,6 +4,8 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // The reference pulses outward and inward, resting at both ends.
@@ -21,17 +23,17 @@ type animTickMsg struct{}
 // The list mirrors the captured vocabulary; some entries are duplicated so the
 // rotation feels varied rather than strictly cyclic.
 var WorkingVerbs = []string{
-	"Pondering", "Brewing", "Noodling", "Cogitating", "Simmering",
-	"Marinating", "Boondoggling", "Orbiting", "Clauding", "Brewing",
-	"Mulling", "Crunching", "Herding", "Vibing", "Spelunking",
+	i18n.Mark("Pondering"), i18n.Mark("Brewing"), i18n.Mark("Noodling"), i18n.Mark("Cogitating"), i18n.Mark("Simmering"),
+	i18n.Mark("Marinating"), i18n.Mark("Boondoggling"), i18n.Mark("Orbiting"), i18n.Mark("Clauding"), i18n.Mark("Brewing"),
+	i18n.Mark("Mulling"), i18n.Mark("Crunching"), i18n.Mark("Herding"), i18n.Mark("Vibing"), i18n.Mark("Spelunking"),
 }
 
 // WorkingTips rotate under the spinner while a turn runs.
 var WorkingTips = []string{
-	`Tip: Say "fan out subagents" to run work in parallel`,
-	"Tip: Press shift+tab to cycle permission modes",
-	"Tip: Press esc to interrupt the current turn",
-	"Tip: Type /plan to see a plan before anything changes",
+	i18n.Mark(`Tip: Say "fan out subagents" to run work in parallel`),
+	i18n.Mark("Tip: Press shift+tab to cycle permission modes"),
+	i18n.Mark("Tip: Press esc to interrupt the current turn"),
+	i18n.Mark("Tip: Type /plan to see a plan before anything changes"),
 }
 
 // animTick schedules the next animation frame.

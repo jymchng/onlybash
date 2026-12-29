@@ -57,7 +57,7 @@ func TestPeerOrigin(t *testing.T) {
 		}
 		mu.Unlock()
 	}
-	if got := peerOrigin("127.0.0.1:1", "127.0.0.1:2", nobody); got != fromUnknown {
+	if got := peerOrigin("127.0.0.1:1", "127.0.0.1:2", nobody); got != fromHidden {
 		t.Errorf("no such connection: %q", got)
 	}
 }
@@ -90,6 +90,11 @@ func TestSocketOwnerIsCheap(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer func() { _ = f.Close() }()
+	}
+	socketOwner := func(client, server string) int {
+		link, _ := socketOf(client, server)
+		pid, _ := holder(link)
+		return pid
 	}
 	if pid := socketOwner(conn.LocalAddr().String(), ln.Addr().String()); pid != os.Getpid() {
 		t.Fatalf("owner %d, want %d", pid, os.Getpid())
