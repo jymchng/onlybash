@@ -284,7 +284,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `type: http`, `onFailure` | on purpose | the approval names the URL, the headers and their variables; no redirects ([Hooks](configuration.md#hooks), `internal/hooks/http_test.go`, `evidence/card-404`) |
 | `async` | same | `internal/server/async_hooks_test.go` |
 | `type: mcp_tool`, `prompt`; `asyncRewake` | partly | `mcp_tool` not on the events outside a turn; a `prompt` hook without `model` asks the conversation's model ([Hooks](configuration.md#hooks), `internal/hooks/model_test.go`) |
-| `type: agent` | missing | experimental in Claude Code, which prefers command hooks; listed as unsupported (run) |
+| `type: agent` | partly | without `model` it runs on the conversation's model; its subagent has no `agent` hooks itself ([Hooks](configuration.md#hooks), `internal/server/hook_agent_test.go`) |
 | `once` | same | in skills only, `internal/server/file_hooks_test.go` |
 | input `session_id`, `prompt_id`, `transcript_path`, `cwd`, `permission_mode`, `model`, `hook_event_name` | same | `internal/hooks/run.go` (run) |
 | input `scratchpad_dir`, `effort`, `context_window`, `agent_id`, `agent_type` | partly | `context_window` has the size, as there, but only when the provider's list says it (`internal/hooks/more_events_test.go`) |

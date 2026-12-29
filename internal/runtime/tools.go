@@ -67,6 +67,9 @@ type DelegationOptions struct {
 	// Effort is the level the call asks for; TurnEffort the one that a skill
 	// gave the parent's turn.
 	Effort, TurnEffort string
+	// Hook says that the child answers an agent hook: it asks nobody, starts
+	// no subagent and has only the hooks about its own tool calls.
+	Hook bool
 	// Script names the workflow the child works for: clients show it there.
 	Script string
 	// Started is called once the child is in the store.
