@@ -112,6 +112,9 @@ func runShell(ctx context.Context, command, directory string) tea.Cmd {
 
 // startShell echoes "! cmd" and runs it.
 func (m *model) startShell(command string) tea.Cmd {
+	if host := m.host(); host != "" {
+		return m.refuseShell(command, host)
+	}
 	m.shellAid.echo = RenderShellCommand(&m.opts, command)
 	m.history = append(m.history, m.shellAid.echo)
 	ctx, cancel := context.WithCancel(context.Background())
