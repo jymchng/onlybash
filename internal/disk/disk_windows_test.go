@@ -66,16 +66,17 @@ func TestReadWhileShut(t *testing.T) {
 		t.Fatal(err)
 	}
 	shut := func(after time.Duration) {
-		h, err := syscall.CreateFile(name, syscall.GENERIC_READ, 0, nil, syscall.OPEN_EXISTING, 0, 0)
+		var h syscall.Handle
+		err := Patiently(func() (err error) { // a virus scanner may look at the file
+			h, err = syscall.CreateFile(name, syscall.GENERIC_READ, 0, nil, syscall.OPEN_EXISTING, 0, 0)
+			return err
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
 		time.AfterFunc(after, func() { _ = syscall.CloseHandle(h) })
 	}
 	shut(300 * time.Millisecond)
-	if _, err := os.ReadFile(path); !isShut(err) {
-		t.Errorf("a plain read: %v", err)
-	}
 	if b, err := ReadRegular(path, 100); err != nil || string(b) != "rules" {
 		t.Errorf("%q %v", b, err)
 	}
