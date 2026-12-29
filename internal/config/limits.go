@@ -21,6 +21,11 @@ var limitAdvice = map[string]string{
 	"requiredMaximumVersion": "Install the version that you allow",
 }
 
+const (
+	strictHostsKey    = "sandbox.network.strictAllowlist"
+	managedDomainsKey = "sandbox.network.allowManagedDomainsOnly"
+)
+
 // misread are the restrictions that do nothing because of how they are
 // written.
 func (s *Settings) misread() (keys []string) {
@@ -62,6 +67,7 @@ func (s *Settings) managedOnly() (keys []string) {
 		{"strictPluginOnlyCustomization", len(s.StrictPluginOnlyCustomization) > 0 && restricts(s.StrictPluginOnlyCustomization)},
 		{"allowManagedMcpServersOnly", s.AllowManagedMcpServersOnly}, {"allowManagedPermissionRulesOnly", s.AllowManagedPermissionRulesOnly},
 		{"strictKnownMarketplaces", s.StrictKnownMarketplaces != nil}, {"blockedMarketplaces", len(s.BlockedMarketplaces) > 0},
+		{managedDomainsKey, s.Sandbox != nil && s.Sandbox.Network.AllowManagedDomainsOnly},
 	} {
 		if k.set {
 			keys = append(keys, k.key)
@@ -77,15 +83,27 @@ func restricts(v json.RawMessage) bool {
 
 // ownSandbox turns Claude Code's sandbox object, when it is enabled, into
 // OnlyBash's; nil when it is not. As there, commands run without a sandbox
-// where there is none, unless failIfUnavailable is set.
-func ownSandbox(v json.RawMessage) json.RawMessage {
+// where there is none, unless failIfUnavailable is set; implied says that nobody
+// wrote so (see MayBeMissing). Of one that is not enabled the keys of the network
+// stay when they close it: they count when the sandbox is turned on elsewhere.
+func ownSandbox(v json.RawMessage) (own json.RawMessage, implied bool) {
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(v, &obj) != nil || string(obj["enabled"]) != "true" {
-		return nil
+	if json.Unmarshal(v, &obj) != nil {
+		return nil, false
+	}
+	var network struct{ StrictAllowlist, AllowManagedDomainsOnly bool }
+	_ = json.Unmarshal(obj["network"], &network)
+	if string(obj["enabled"]) != "true" {
+		if !network.StrictAllowlist && !network.AllowManagedDomainsOnly {
+			return nil, false
+		}
+		out, _ := json.Marshal(map[string]any{"mode": sandboxOff, "network": obj["network"]})
+		return out, false
 	}
 	delete(obj, "enabled")
 	obj["mode"] = json.RawMessage(`"` + sandboxWorkspaceWrite + `"`)
-	if obj["failIfUnavailable"] == nil {
+	if v := obj["failIfUnavailable"]; v == nil || string(v) == "null" {
+		implied = true
 		obj["failIfUnavailable"] = json.RawMessage("false")
 	}
 	for _, n := range [][2]string{{"allowUnsandboxedCommands", "allowUnsandboxed"}, {"autoAllowBashIfSandboxed", "autoAllow"}} {
@@ -95,7 +113,24 @@ func ownSandbox(v json.RawMessage) json.RawMessage {
 		}
 	}
 	out, _ := json.Marshal(obj)
-	return out
+	return out, implied
+}
+
+// asEnabled is s in the words that ownSandbox reads, for a sandbox that has
+// an implied FailIfUnavailable: written as false it would be the person's.
+func (s *SandboxSettings) asEnabled() (map[string]json.RawMessage, error) {
+	data, err := json.Marshal(s)
+	if err != nil {
+		return nil, err
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(data, &obj); err != nil {
+		return nil, err
+	}
+	delete(obj, "mode")
+	delete(obj, "failIfUnavailable")
+	obj["enabled"] = json.RawMessage("true")
+	return obj, nil
 }
 
 // fit makes Claude Code's paths ones this sandbox takes, and returns those
@@ -158,11 +193,18 @@ func Limits(files bool, sources []string) (out []string) {
 		}
 		if source != "" {
 			s.limits = append(s.limits, s.managedOnly()...)
+			if (source == SourceProject || source == SourceLocal) && s.Sandbox != nil && s.Sandbox.Network.StrictAllowlist {
+				s.limits = append(s.limits, strictHostsKey)
+			}
 		}
 		sort.Strings(s.limits)
 		for _, k := range s.limits {
 			advice := limitAdvice[k]
 			switch {
+			case k == strictHostsKey:
+				advice = "It counts in your own and the managed settings only: " + SettingsPath()
+			case k == managedDomainsKey:
+				advice = "It counts in the managed settings only: " + ManagedSettingsPath()
 			case strings.HasPrefix(k, "sandbox.credentials."):
 				advice = "Name files in sandbox.filesystem.denyRead; variables that hold a secret are taken out by themselves"
 			case strings.HasPrefix(k, "sandbox."):

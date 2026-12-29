@@ -29,8 +29,8 @@ const (
 	defaultPathPrefix = "PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin"
 )
 
-// InCommand is set in the environment of the agent's commands, so that an
-// OnlyBash started by one knows it (server.fromCommand).
+// InCommand is set in the environment of the agent's commands, of hooks and of
+// MCP servers, so that an OnlyBash started by one knows it (server.fromCommand).
 const InCommand = "ONLYBASH_IN_COMMAND"
 
 // Local runs commands as child processes on the host. It uses a process group

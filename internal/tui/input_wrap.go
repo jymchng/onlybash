@@ -11,6 +11,7 @@ package tui
 // wrap the same way (promptRows).
 
 import (
+	"os"
 	"strings"
 	"unicode/utf8"
 
@@ -190,7 +191,27 @@ func insertCursor(row string, col int, plain bool) string {
 	if at == "" {
 		at = " "
 	}
-	return before + cursorStyle.Render(at) + after
+	cell := cursorStyle.Render(at)
+	if cell == at && os.Getenv("NO_COLOR") != "" {
+		cell = "\x1b[7m" + at + "\x1b[0m" // reverse video is no colour
+	}
+	return before + cell + after
+}
+
+// withCaret is a prompt that fits on one row. Its own view draws no cursor
+// when there are no colours.
+func (m *model) withCaret(input *promptInput) string {
+	if !m.plain || m.noCaret() || !input.Focused() {
+		return input.View()
+	}
+	typed := []rune(input.Value())
+	return insertCursor(input.View(), lipgloss.Width(input.Prompt+string(typed[:min(len(typed), input.Position())])), false)
+}
+
+// noCaret reports whether the prompt shows no cursor: the text is read out
+// line by line, or it goes to no terminal. NO_COLOR alone keeps it.
+func (m *model) noCaret() bool {
+	return m.plain && (m.opts.ScreenReader != "" || os.Getenv("NO_COLOR") == "")
 }
 
 // splitAtCol splits row into the text before display column col, the grapheme

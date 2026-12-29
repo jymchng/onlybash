@@ -141,8 +141,8 @@ func (e *EngineImpl) askOnce(ctx context.Context, cfg *Config, q onceQuestion) (
 		Header:   q.header,
 		Question: q.text + "\n\nDo you want to proceed?",
 		Options: []core.QuestionOption{
-			{Label: approveOnce},
-			{Label: "No, and tell OnlyBash what to do differently (esc)"},
+			{Label: approveOnce, Scope: core.ScopeOnce},
+			{Label: "No, and tell OnlyBash what to do differently (esc)", Scope: core.ScopeNo},
 		},
 	}
 	a, comment, err := askPermission(ctx, ask, question)

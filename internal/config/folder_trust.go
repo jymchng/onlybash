@@ -32,6 +32,14 @@ import (
 // never in a project.
 const FolderTrustFile = "folder-trust.json"
 
+// WebFolder, in the user's OnlyBash folder, has WebDevicesFile: the browsers
+// that `onlybash web` lets in. Both are the person's to change, as the files
+// with approvals; the name of the file is one that no project has.
+const (
+	WebFolder      = "web"
+	WebDevicesFile = "web-devices.json"
+)
+
 const (
 	folderTrustVersion = 1
 	maxFolderHashes    = 20

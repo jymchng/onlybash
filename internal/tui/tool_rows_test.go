@@ -144,8 +144,8 @@ func TestSubagentTranscriptLooksLikeMain(t *testing.T) {
 	for _, want := range []string{
 		"❯ Inspect the repo",
 		"● Bash(ls -1)\n  ⎿  a\n",
-		"… +1 lines\n\n● Bash(sed -n 1p README.md)\n  ⎿  Error",
-		"  ⎿  a\n     b\n     c\n     d\n     … +1 lines\n",
+		"… +1 line\n\n● Bash(sed -n 1p README.md)\n  ⎿  Error",
+		"  ⎿  a\n     b\n     c\n     d\n     … +1 line\n",
 		"  ⎿  Error: Exit code 2\n     sed: can't read README.md: No such file or directory\n",
 		"● Two files.",
 	} {

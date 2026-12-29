@@ -9,6 +9,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // maxListedSessions bounds /list-agents' other sessions, the newest first.
@@ -63,6 +64,9 @@ func (m *model) applyAgentsListed(msg *agentsListedMsg) {
 			continue
 		}
 		name := hubDisplayName(h)
+		if h.Title == "" && h.Brief != "" && strings.HasPrefix(h.Name, "onlybash-cli") { // so are all without a name of their own
+			name = "“" + ansi.Truncate(h.Brief, 40, "…") + "”"
+		}
 		if h.Host != "" {
 			name = h.Host + ":" + name
 		}

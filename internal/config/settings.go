@@ -107,6 +107,9 @@ type Settings struct {
 	// (Claude Code's key; default off). Any file can turn it on; a project's
 	// cannot turn it off again.
 	DisableSkillShellExecution *bool `json:"disableSkillShellExecution,omitempty"`
+	// DisableWebUI forbids `onlybash web`, the browser UI. Read from the
+	// managed settings and the person's own only.
+	DisableWebUI *bool `json:"disableWebUI,omitempty"`
 	// DisableWorkflows switches workflow scripts off (PRD-081).
 	DisableWorkflows *bool `json:"disableWorkflows,omitempty"`
 	// NotifySpawner is how a spawned session's finished turn reaches the
@@ -811,6 +814,10 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 		if s.DefaultSessionBudgetUSD < 0 {
 			return nil, errs.Errorf("settings %s: defaultSessionBudgetUsd must not be negative", p)
 		}
+		// Not of FlagPath: that sandbox is shared, and may be the merged one.
+		if s.Sandbox != nil && p == SettingsPath() {
+			s.Sandbox.Network.AllowManagedDomainsOnly = false // the managed file's alone
+		}
 		own := merged.Sandbox
 		merged.noteEnv(p, s)
 		merged.merge(s)
@@ -959,6 +966,9 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.SpawnSessions != nil {
 		s.SpawnSessions = o.SpawnSessions
+	}
+	if o.DisableWebUI != nil {
+		s.DisableWebUI = o.DisableWebUI
 	}
 	if o.DisableWorkflows != nil {
 		s.DisableWorkflows = o.DisableWorkflows
