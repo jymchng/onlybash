@@ -47,7 +47,7 @@ func TestUpgradeDaemonBusy(t *testing.T) {
 	if s := out.String(); !strings.Contains(s, "the daemon runs 0.0.1") || !strings.Contains(s, "1 task and 0 background shells running") || !strings.Contains(s, "will switch when idle") {
 		t.Fatalf("notice %q", s)
 	}
-	// Card #501: one up to v0.8.206 took no prompt once it was asked, not even
+	// Card #501: one up to v0.8.207 took no prompt once it was asked, not even
 	// while a question waited for its person, so it is not asked while it works.
 	open = ""
 	shells.Store(2)
@@ -82,7 +82,7 @@ func TestUpdateLeavesAWorkingDaemonAlone(t *testing.T) {
 		}
 		open := `,"capabilities":["handover.open"]`
 		if shells.Load() > 0 {
-			open = "" // a daemon up to v0.8.206
+			open = "" // a daemon up to v0.8.207
 		}
 		fmt.Fprintf(w, `{"version":"v0.0.1","running_tasks":1,"background_shells":%d%s}`, shells.Load(), open)
 	}))

@@ -1086,7 +1086,7 @@ talk to **one daemon per user**, as Claude Code's do:
   terminals start the installed version and go on with it; a prompt sent in just that
   moment (`503 daemon_handover`) is sent again to the new daemon. A schedule that
   falls due then runs when the new daemon is up.
-- A daemon of v0.8.206 or before takes no prompts from the moment it is asked, for
+- A daemon of v0.8.207 or before takes no prompts from the moment it is asked, for
   up to 30 minutes. So it is not asked while something runs, and the next start of
   `onlybash` after that switches it. Its own `onlybash update` still asks it.
 - `ONLYBASH_HANDOVER_MAX_WAIT` (such as `2h`) ends background commands that still
