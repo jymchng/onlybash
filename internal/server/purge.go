@@ -6,9 +6,12 @@ package server
 // OnlyBash folder: what is behind one is named and stays.
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -81,6 +84,7 @@ type purge struct {
 	all  bool              // every project: root is ""
 	only bool              // root is the home folder: those below it are projects of their own
 	dirs map[string]string // each folder seen: itself resolved, "" for one that is not the project's
+	gone []string          // the conversations deleted, with their subagents'
 }
 
 // in reports whether dir is the project's folder or below it.
@@ -173,6 +177,9 @@ func (s *Server) Purge(ctx context.Context, path string, items []string) (*core.
 			}
 		}
 	}
+	if err := p.debugLogs(); err != nil {
+		plan.Items = append(plan.Items, core.PurgeItem{ID: "debug", Kind: "logs", What: "debug logs of its conversations", Problem: err.Error()})
+	}
 	if st, ok := s.Store.(interface{ Save() error }); ok {
 		if err := st.Save(); err != nil {
 			return nil, errs.Errorf("save what is left: %w", err)
@@ -249,7 +256,7 @@ func (p *purge) plan(ctx context.Context) (*core.PurgePlan, error) {
 	stays(sandboxes, "The choice of a sandbox for %d folders: without it, commands could do more than you allowed.")
 	stays(servers, "What %d approved MCP servers were, so that a changed one asks again.")
 	stays(plugins, "Where %d plugins may run: onlybash plugin uninstall.")
-	out.Stays = append(out.Stays, "What was spent (onlybash usage).", "OnlyBash's logs and pasted images, which are not kept by project.")
+	out.Stays = append(out.Stays, "What was spent (onlybash usage).", "The daemon's log and pasted images, which are not kept by project.")
 	return out, nil
 }
 
@@ -463,10 +470,61 @@ func (p *purge) conversation(ctx context.Context, id string) error {
 	if err := s.API.PurgeSession(ctx, id); err != nil {
 		return err
 	}
+	p.gone = append(p.gone, ids...)
 	for _, i := range ids { // the task list it shared with its agents
 		if err := os.RemoveAll(filepath.Join(p.home, "tasks", i)); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// debugLogs deletes the logs of --debug that tell of a deleted conversation:
+// they hold what was said in it.
+func (p *purge) debugLogs() (err error) {
+	dir := filepath.Join(p.home, "debug")
+	if len(p.gone) == 0 || linked(p.home, "debug") != "" {
+		return nil
+	}
+	logs, _ := filepath.Glob(filepath.Join(dir, "*.log"))
+	for _, log := range logs {
+		if fi, serr := os.Lstat(log); serr != nil || !fi.Mode().IsRegular() {
+			continue
+		}
+		names, rerr := namesSession(log, p.gone)
+		if names {
+			rerr = os.Remove(log)
+		}
+		err = errors.Join(err, rerr)
+	}
+	return err
+}
+
+// namesSession reports whether one of ids is in the file at path.
+func namesSession(path string, ids []string) (bool, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = f.Close() }()
+	want := map[string]bool{}
+	for _, id := range ids {
+		want[id] = true
+	}
+	r := bufio.NewReaderSize(f, 64<<10)
+	for {
+		// An id stands between other signs than its own.
+		word, err := r.ReadSlice('"')
+		for _, w := range bytes.FieldsFunc(word, func(c rune) bool { return c != '_' && (c < '0' || c > '9') && (c < 'a' || c > 'z') }) {
+			if want[string(w)] {
+				return true, nil
+			}
+		}
+		switch {
+		case errors.Is(err, io.EOF):
+			return false, nil
+		case err != nil && !errors.Is(err, bufio.ErrBufferFull):
+			return false, err
+		}
+	}
 }

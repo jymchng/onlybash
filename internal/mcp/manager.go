@@ -348,6 +348,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	}
 	cfg, err := e.withHelper(cctx, cfg, dir, m.home())
 	if err != nil {
+		err = newGiven(cfg).from(err)
 		c.err, c.failedAt = err, time.Now()
 		return nil, key, err
 	}
