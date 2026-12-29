@@ -92,6 +92,13 @@ jobs:
       - name: the examples of the documentation
         run: go build -o "$RUNNER_TEMP/onlybash" ./cmd/onlybash && python3 scripts/docs-run.py "$RUNNER_TEMP/onlybash"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # runs TypeScript as it is
+
+      - name: the example programs that run OnlyBash (docs/programs.md)
+        run: test/programs/test.sh "$RUNNER_TEMP/onlybash"
+
       # The counted limits are the ones that mean something here; the times only
       # stop a turn that waits for others. docs/OPERATIONS.md has the numbers.
       - name: many conversations at once, and one with 60 subagents beside others

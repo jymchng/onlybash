@@ -1,0 +1,24 @@
+answer: hello
+allowed: touch notes.txt
+answer: the tool says {"duration_ms":215,"exit_code":0,"ok":
+true,"output_truncated":false,"stderr":"","stdout":"","timed
+_out":false}
+refused: mv notes.txt gone.txt
+answer: the tool says {"error":"The user declined this actio
+n; nothing was run or changed. Go on, and do as they told yo
+u: This program only lets you make files.","ok":false}
+exit code 0
+$
+
+
+
+
+
+
+
+
+
+
+
+
+

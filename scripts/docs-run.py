@@ -57,6 +57,7 @@ NOT_SETTINGS = {
     ("docs/plugins.md", "[]"),  # monitors of a plugin
     ("docs/tui.md", "name"),  # a theme
     ("docs/tui.md", "bindings"),  # keybindings.json
+    ("docs/reference.md", "type"),  # lines between OnlyBash and a program that runs it
 }
 # Pages whose json is what the API gets and answers.
 API_PAGES = {"docs/api.md", "docs/AGENT_LIFECYCLE.md", "docs/protocol.md", "docs/OPERATIONS.md"}

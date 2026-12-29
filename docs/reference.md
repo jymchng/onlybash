@@ -154,8 +154,8 @@ Accepted by `onlybash` and `onlybash chat`:
 
 | Flag | Meaning |
 |---|---|
-| `-p`, `--print` | Print the response and exit. Ctrl+C, `SIGTERM` or a closed terminal (not under `nohup`) stops the turn, its running command, and the subagents and background commands it started; JSON output still ends with a result (`is_error`, `Interrupted`), and the exit code is 128 plus the signal: 130, 143 or 129. A second Ctrl+C does not wait for the daemon, and one ends the run within about 10 seconds when the daemon does not answer. With no model provider set up, JSON output is one result with `is_error`; other reasons not to start are on stderr, as in Claude Code, with exit code 1. A `stream-json` run whose output is closed (`\| head -1`) or cannot be written stops too, at the next line it writes; until then a running command goes on. `kill -9` cannot be noticed: the turn goes on |
-| `--input-format text\|stream-json` | With `-p`: `stream-json` reads one user message per stdin line (`{"type":"user","message":{"role":"user","content":…}}`), each a turn of the same session; needs `--output-format stream-json` |
+| `-p`, `--print` | Print the response and exit. Ctrl+C, `SIGTERM` or a closed terminal (not under `nohup`) stops the turn, its running command, and the subagents and background commands it started; JSON output still ends with a result (`is_error`, `Interrupted`), and the exit code is 128 plus the signal: 130, 143 or 129. A second Ctrl+C does not wait for the daemon, and one ends the run within about 10 seconds when the daemon does not answer. A run that cannot start says why on stderr, and JSON output is then one result with `is_error`; only a wrong flag is on stderr alone. A run with JSON output that nobody reads any more (`\| head -1`, a program that ended) stops too, within a second, also in the middle of a command; on Windows, and when the output cannot be written, at the next line. After `kill -9` the daemon stops the turn a minute later, but not a goal-max run |
+| `--input-format text\|stream-json` | With `-p`: `stream-json` reads one user message per stdin line (`{"type":"user","message":{"role":"user","content":…}}`), each a turn of the same session ([what else counts](#what-a-script-sends-to--p)); needs `--output-format stream-json` |
 | `--output-format text\|json\|stream-json` | With `-p`: plain text, one Claude Code-style result object, or one JSON event per line (`system`/`init`, `assistant` text and `tool_use`, `user` `tool_result`, `result`; fields: [below](#what-a-script-reads-from--p)); `stream-json` needs `--verbose`. Background shells the run leaves running are named in one line on stderr (text) or in the result's `background_shells: [{id, command}]` (JSON), which is absent when there are none. On a terminal, control sequences other than colours are left out; a pipe or file gets the text unchanged |
 | `--verbose` | Start with the tool calls unfolded, whatever `viewMode` says. With `-p` and text output: a running command's new output lines on stderr, as they arrive (stdout is unchanged); with `--goal-max` each line names its goal or phase. Required by `stream-json`; changes nothing in `json` |
 | `-c`, `--continue` / `-r`, `--resume` | Continue or resume a conversation |
@@ -186,7 +186,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--plugin-dir PATH` | Load a plugin from this folder or `.zip` archive for this conversation, without installing it (repeatable). A folder that holds several plugins loads them all |
 | `--setting-sources LIST` | Where settings, skills, commands, agents and workflows are read from, with commas: `user`, `project`, `local` (a settings file only). The administrator's always count |
 | `--permission-prompt-tool TOOL` | An MCP tool (`mcp__server__tool`) answers permission prompts instead of the user: it gets `{"tool_name", "input"}` and returns JSON `{"behavior": "allow"}` or `{"behavior": "deny", "message": …}` |
-| `--permission-prompts host\|none` | With `-p`: `none` refuses what would ask, tells the model so and goes on; `--permission-prompt-tool` is not asked. For good: [`denyInsteadOfPrompting`](configuration.md#permissions) |
+| `--permission-prompts host\|none` | With `-p`: `host`, given with stream-json input, [asks the program that runs OnlyBash](#questions-to-the-program-and-interrupts); `none` refuses what would ask, tells the model so and goes on; `--permission-prompt-tool` is not asked. For good: [`denyInsteadOfPrompting`](configuration.md#permissions) |
 | `--safe-mode` | Start without what you have added, to find what breaks a session: no instruction files, skills, commands, plugins, hooks, MCP servers, agents, output style, key bindings, status line or auto memory, also not those from other flags. Permissions, provider, model and tools stay, and so do the managed settings with their hooks and status line. `ONLYBASH_SAFE_MODE=1` does the same, except with `--bg` |
 | `--bare` | Minimal mode: no skills, project instruction files, auto-memory, configured MCP servers (only `--mcp-config`), hooks, permission rules from settings files except the managed one, or web tools unless `--tools` names them |
 | `--require-hooks` | Fail before the first model call if a configured hook would not run |
@@ -214,13 +214,15 @@ Accepted by `onlybash` and `onlybash chat`:
 
 ### What a script reads from `-p`
 
+What may change in which version, exit codes and two example programs: [programs.md](programs.md).
+
 `--output-format stream-json` prints one JSON object per line, `json` only the
 last of them. The names are those of Claude Code's Agent SDK. Each line has a
 `uuid` and the `session_id`.
 
 | Line | Fields |
 | --- | --- |
-| `system`/`init`, the first one | `cwd`, `model`, `permissionMode`; `tools` (names); `mcp_servers` (`name`, `status`: `connected`, `failed`, `needs-auth`, `pending` while it waits for your approval, `disabled`, also when the settings block it); `mcp_server_errors` (`--mcp-config` entries that name no server: `name`, `type`, `message`); `slash_commands` (skills and commands a prompt can start with); `skills`; `agents`; `output_style`; `onlybash_version`; `plugins` (`name`, `path`); `plugin_errors` (`plugin`, `type`, `message`, and `path` for a `--plugin-dir`). The two error lists are absent when there is nothing to say |
+| `system`/`init`, the first one | `cwd`, `model`, `permissionMode`; `tools` (names); `mcp_servers` (`name`, `status`: `connected`, `failed`, `needs-auth`, `pending` while it waits for your approval, `disabled`, also when the settings block it); `mcp_server_errors` (`--mcp-config` entries that name no server: `name`, `type`, `message`); `slash_commands` (skills and commands a prompt can start with); `skills`; `agents`; `output_style`; `onlybash_version`; `capabilities` with stream-json input (`interrupt`, and `can_use_tool` when [questions](#questions-to-the-program-and-interrupts) come to you); `plugins` (`name`, `path`); `plugin_errors` (`plugin`, `type`, `message`, and `path` for a `--plugin-dir`). The two error lists are absent when there is nothing to say |
 | `system`/`api_retry` | A model request waits to be sent again: `attempt`, `max_retries`, `retry_delay_ms`, `error_status` (`null` without an answer), `error` (`rate_limit`, `overloaded`, `server_error`, `authentication_failed`, `unknown`); `no_response` (`waited_ms`, `retry_wait_ms`) when the provider did not begin to answer in time |
 | `system`/`compact_boundary` | The conversation was summarised: `compact_metadata` with `trigger` (`manual`, or `auto`, also for a request that was too long), `pre_tokens` and `post_tokens` |
 | `system`/`permission_denied` | A call was refused: `tool_name`, `tool_use_id`, `message` (what the model was told). Not for a refusal by a `PreToolUse` hook, and never with `--permission-prompt-tool` |
@@ -250,7 +252,79 @@ for the answer of a run that you stop while it waits for background work.
 Claude's own, says how large it is.
 
 The exit code is `0` when the run succeeded and not `0` when it failed, also when a
-skill or command could not build its prompt because a command in it failed.
+skill or command could not build its prompt because a command in it failed. With
+several messages it is `0` only when all succeeded.
+
+#### What a script sends to `-p`
+
+With `--input-format stream-json` every line of stdin is a message, and every
+message gets one `result`, in the order of the messages. Do not wait for it
+before you send the next: what comes during a turn waits (reading pauses at 32
+MB). When stdin ends, the run ends after the last message.
+
+`content` is a string or a list of parts: `{"type":"text","text":…}`, or a
+picture, `{"type":"image","source":{"type":"base64","media_type":"image/png","data":…}}`
+(PNG, JPEG, GIF, WebP; not with `--server`).
+
+| What comes | What happens |
+| --- | --- |
+| A message that cannot be sent: no text, a part of another type, too large for the daemon (4 MB) | Its `result` has `is_error` and says why; the next message is sent |
+| A line that is no JSON, also half a line at the end, or one longer than 16 MB | The messages before it run, then a `result` with `is_error` names the line, and the run ends: nobody knows where the next message begins |
+| A message after `--max-budget-usd` is spent | A `result` with `error_max_budget_usd`, and the run ends |
+| Fields that are not known | Left out |
+| A line of another `type` | Left out; stderr names each type once |
+
+#### Questions to the program, and interrupts
+
+With `--permission-prompts host` and stream-json input and output, what would ask
+a person at a terminal asks the program: permissions, the agent's own questions
+(`ask_user_question`), a plan, and a dangerous removal; also those of subagents,
+whose `parent_tool_use_id` names the call that started them. Without the flag
+nobody is asked and the call is refused, because a program that does not know
+of the questions would leave them open. The question is a line on stdout:
+
+```json
+{"type": "control_request", "request_id": "apr_1", "parent_tool_use_id": null,
+ "request": {"subtype": "can_use_tool", "tool_name": "bash", "tool_use_id": "call_1",
+             "input": {"command": "npm publish"}, "title": "Bash command", "description": "npm publish"}}
+```
+
+`tool_name`, `tool_use_id` and `input` are those of the `tool_use` line before it.
+The answer is a line on stdin:
+
+```json
+{"type": "control_response", "response": {"subtype": "success", "request_id": "apr_1",
+ "response": {"behavior": "allow"}}}
+```
+
+| `response` | What happens |
+| --- | --- |
+| `{"behavior": "allow"}` | The call runs, this once. For a plan: it is approved, and each edit asks. `updatedInput` may repeat the input; with another one the call is refused |
+| `{"behavior": "allow", "updatedInput": {"answers": {"Which colour?": "Red"}}}` | The answer to `ask_user_question`: for every question its text and a label, a list of labels, or words of your own |
+| `{"behavior": "deny", "message": "…"}` | Refused; the model reads the message and goes on. With `"interrupt": true` the turn ends |
+| Anything else, or `subtype` `error` | Refused, and the model reads why |
+
+**Nothing is allowed by silence.** After 10 minutes without an answer
+(`ONLYBASH_PERMISSION_PROMPT_TIMEOUT_MS`, `0` for no limit), or when stdin ends,
+the call is refused and the model and the `permission_denied` line say so: keep
+stdin open until you have read the `result`. An MCP server's request for input is
+declined. When a command of the agent runs such a program, its answers are not
+those of a person: what only a person decides stays refused.
+
+To stop the turn that runs, with its command and its subagents, send:
+
+```json
+{"type": "control_request", "request_id": "r1", "request": {"subtype": "interrupt"}}
+```
+
+The answer is a `control_response` with `response.request_id` `r1`; its
+`response.response.still_queued` lists the `uuid` of the messages that wait and
+run next. The turn ends with a `result` whose `terminal_reason` is
+`aborted_tools` or `aborted_streaming`. A request that is not known gets
+`subtype` `error` and `error`.
+
+Claude Code's public documents name these messages and the fields of the answers,
+but do not show the lines; the envelope here is OnlyBash's own.
 
 Unlike Claude Code: `modelUsage` has no `maxOutputTokens`, which providers do not
 all tell; `init` has `onlybash_version` where Claude Code has `claude_code_version`;
