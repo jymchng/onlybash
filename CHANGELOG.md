@@ -37,6 +37,7 @@ the GitHub release notes.
 - A background agent is no longer cut off after an hour. A message to a name that several agents have is refused, with a list of them. (card #519)
 - A budget that is used up ends its subagents at once, also in the middle of a command. (card #520)
 - Hooks with `args` work on Windows, with the Bash of Git for Windows. A long temporary folder no longer keeps other agents from a session. (card #519)
+- A computer that is reached over SSH switches to its updated OnlyBash when it is idle. It stayed with the old one while another computer was connected. (card #508)
 - `/permissions` shows a long folder whole, on lines that fit. (card #520)
 - The copies of a conversation that answer `/btw` and `/recap` are deleted afterwards. (card #518)
 - Letters typed fast over the list of `/rewind` arrive in order; `US$1` in a skill stays as written. (card #518)
