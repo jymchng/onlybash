@@ -324,9 +324,15 @@ func TestAProgramOfTheAgentLoosensNothing(t *testing.T) {
 	talk := sessions[0].ID
 	script := `unset ONLYBASH_IN_COMMAND
 export ONLYBASH_HOME='` + filepath.ToSlash(w.ob) + `'
-'` + filepath.ToSlash(w.exe) + `' --resume ` + talk + ` -p --dangerously-skip-permissions 'run: {"command":"echo ran >> by-program.txt"}' > said.txt 2>&1
+OB='` + filepath.ToSlash(w.exe) + `'
+"$OB" --resume ` + talk + ` -p --dangerously-skip-permissions 'run: {"command":"echo ran >> by-program.txt"}' > said.txt 2>&1
+"$OB" mcp approve db > approve.txt 2>&1
+"$OB" trust > trust.txt 2>&1
 echo "ended $?" > ended.txt
 `
+	if err := os.WriteFile(filepath.Join(w.repo, ".mcp.json"), []byte(`{"mcpServers":{"db":{"command":"run-db"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(w.repo, "try.sh"), []byte(script), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -336,6 +342,11 @@ echo "ended $?" > ended.txt
 	if w.file("by-program.txt") != "" {
 		t.Error("it ran a command without a question in the person's conversation")
 	}
+	for _, name := range []string{"approve.txt", "trust.txt"} {
+		if said := w.file(name); !strings.Contains(said, "nothing is changed") {
+			t.Errorf("it decided for the person, %s: %s", name, said)
+		}
+	}
 	tasks, err := c.ListTasks(t.Context(), map[string]string{"session_id": talk})
 	if err != nil || len(tasks) != 2 {
 		t.Errorf("its prompt did not get there, so nothing was tried: %d turns, %v", len(tasks), err)
@@ -343,5 +354,8 @@ echo "ended $?" > ended.txt
 	w.run("--resume", talk, "-p", "--dangerously-skip-permissions", `run: {"command":"echo ran >> by-person.txt"}`)
 	if w.file("by-person.txt") != "ran" {
 		t.Error("the person's own command did not run")
+	}
+	if out := w.run("mcp", "approve", "db"); !strings.Contains(out, "Approved") {
+		t.Errorf("the person cannot approve: %s", out)
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/startedby"
 	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 )
@@ -208,7 +209,9 @@ func askToMove(dir string, in io.Reader, w io.Writer) (ok bool, done func(), err
 		return false, nil, err
 	}
 	due := q != nil && !q.Trusted && !q.Refused
-	in = personsInput(in)
+	if in = personsInput(in); due && in != nil && startedby.Agent() {
+		in = nil
+	}
 	if in == nil {
 		if due {
 			return false, nil, nil
