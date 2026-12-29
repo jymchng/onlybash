@@ -102,4 +102,7 @@ type Policy struct {
 	SecretEnv []string // variables that hold a secret, whatever their name
 	HiddenEnv []string // variables that no command gets, whoever names them
 	Config    core.SandboxConfig
+	// Replaced hears of files that lost their cover while a confined command
+	// ran (uncovered.go).
+	Replaced func(paths []string)
 }

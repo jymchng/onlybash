@@ -2610,6 +2610,11 @@ executor writes and reaches (PRD-060). It is off by default, and
   effect. With `protectGit: "all"` these Git folders are read-only as a whole.
   Commands can still create `commondir` and `rebase-merge` there: see
   [SECURITY.md](../SECURITY.md#known-limitations).
+* **A protected file** in a folder where commands write (`.git/config`, a file in `denyWrite`) is
+  covered for each command anew. When a program outside the sandbox puts another file in its
+  place while a command runs, that command can write the new one until it ends. The conversation
+  then names the file: look at it before you go on. A protected folder stays covered
+  (`protectGit: "all"` covers all of `.git`).
 * **Network**: only the [hosts you allow](#allowed-hosts), unless `sandboxNetwork` or the agent's `sandbox.network` is
   on, which opens it as a whole. With `sandboxNetwork: false` there is none at all. On hides the Unix sockets
   that exist when a command starts, and needs Linux 6.12 (Landlock ABI 6).
@@ -2623,7 +2628,8 @@ executor writes and reaches (PRD-060). It is off by default, and
   looser; a managed `allowWrite` replaces the user's. Logins hidden by default and
   hosts are the exceptions: see [Hidden logins](#hidden-logins) and [Allowed hosts](#allowed-hosts).
 * **Where it applies.** Local runs and their subagents, in every permission
-  mode, bypass included. Docker, MCP servers and commands you type yourself are not affected.
+  mode, bypass included. Docker, MCP servers, hooks and commands you type yourself are not affected:
+  [What is confined](#what-is-confined).
 * Claude Code's `sandbox` object, which has no `mode`, counts when it says
   `"enabled": true`: that is `workspace-write`. `filesystem.allowWrite`, `denyWrite`,
   `denyRead` and `allowRead`, `credentials.preset`, `files` and `envVars`, `network.allowedDomains` and
@@ -2874,6 +2880,25 @@ earlier in the conversation no longer counts.
   command that [leaves the sandbox](#leaving-the-sandbox) reaches every host: an administrator who wants
   no way out sets `allowUnsandboxed: false`, `failIfUnavailable: true` and a `mode` too.
   Docker, MCP servers, hooks and commands you type yourself are not covered.
+
+### What is confined
+
+The sandbox is about what the agent runs. When it cannot confine a command, that command
+does not run (but see [`failIfUnavailable: false`](#only-listed-hosts)).
+
+| What runs | Confined | Why |
+| --- | --- | --- |
+| The agent's `bash` commands, also in the background, and its file tools | yes | |
+| Those of subagents, teammates, `/subtask`, the agents of a workflow, goal checks | yes | they have the policy of their conversation |
+| Those of a schedule's run | yes | it is a turn like any other |
+| `` !`command` `` in a skill or a command file | yes | |
+| The `bash` tool that `onlybash mcp serve` offers | yes | |
+| A command that you or a `BashUnsandboxed` rule [let out](#leaving-the-sandbox) | **no** | that is what was asked |
+| Hooks and the monitors of plugins | **no** | they are your own programs, or were approved, and often need what the agent may not have |
+| MCP servers over stdio, language servers | **no** | the same; what the agent asks them to do is not confined either. Permission rules such as `mcp__server__*` hold |
+| The status line, `fileSuggestion`, `apiKeyHelper` and other commands in settings | **no** | the same |
+| `!` and what you type in your own shell | **no** | it is you |
+| Commands with `"executor": "docker"` | by the container | the `sandbox` settings do not count |
 
 ### Leaving the sandbox
 

@@ -161,6 +161,14 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 			return nil, err
 		}
 		defer g.close()
+		if l.policy.Replaced != nil && !req.Background {
+			covered := plan.coveredFiles()
+			defer func() {
+				if paths := uncovered(covered); paths != nil {
+					l.policy.Replaced(paths)
+				}
+			}()
+		}
 		if plan.Proxy {
 			cmd.Env = append(slices.DeleteFunc(cmd.Env, isProxyVar), proxyEnv()...)
 		}

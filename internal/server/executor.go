@@ -1426,13 +1426,14 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	if policy.Hosts != nil {
 		policy.Network = false // not as a whole
 	}
+	policy.Replaced = ask.lost
 	dataDir, err := e.srv.DataDir()
 	if err != nil {
 		return nil, false, err
 	}
 	ex, err := ConfinedExecutor(ctx, st, policy, extraDirs, dataDir, e.srv.sandboxProber)
 	if errors.Is(err, sandbox.ErrMissing) && st.MayBeMissing() {
-		if problem := "Commands run without the sandbox: " + sandbox.Reason(err) + ". To have them refused instead, set sandbox.failIfUnavailable"; ask.open != nil {
+		if problem := sandbox.Unconfined + sandbox.Reason(err) + ". To have them refused instead, set sandbox.failIfUnavailable"; ask.open != nil {
 			ask.open(problem)
 		} else {
 			slog.Warn(problem)

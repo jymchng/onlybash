@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/i18n"
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -324,11 +325,16 @@ func (m *model) hookNote(note string) {
 // off: a settings file cannot be read.
 func (m *model) applySwitchesOff(ev *core.Event) {
 	msg, _ := ev.Data["message"].(string)
-	if msg == "" {
+	if msg == "" || m.opts.said(msg) {
 		return
 	}
 	m.flushAnswer()
 	m.history = append(m.history, m.styles.yellow.Render(termtext.Printable(msg))+"\n\n")
+}
+
+// said reports whether the start has told the person what msg says.
+func (o *Options) said(msg string) bool {
+	return o.SaidUnconfined && strings.HasPrefix(msg, sandbox.Unconfined)
 }
 
 // withheldNote collects a print-mode run's hooks.withheld events into one
@@ -343,6 +349,9 @@ type withheldNote struct {
 // something else.
 func (w *withheldNote) see(o *Options, ev *core.Event) {
 	if msg, _ := ev.Data["message"].(string); ev.Type == "settings.switches_off" && msg != "" {
+		if o.said(msg) {
+			return
+		}
 		out := o.Err
 		if out == nil {
 			out = os.Stderr
