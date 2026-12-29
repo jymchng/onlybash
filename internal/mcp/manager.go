@@ -49,9 +49,11 @@ type Status struct {
 	Tools []string `json:"tools,omitempty"`
 	// ToolProblems says why a model does not get some tools.
 	ToolProblems []string `json:"tool_problems,omitempty"`
-	Server       string   `json:"server_info,omitempty"`
-	Protocol     string   `json:"protocol,omitempty"` // the MCP revision spoken with it
-	Source       string   `json:"source,omitempty"`
+	// LeftOut are the tools that no model gets, by their names.
+	LeftOut  []string `json:"-"`
+	Server   string   `json:"server_info,omitempty"`
+	Protocol string   `json:"protocol,omitempty"` // the MCP revision spoken with it
+	Source   string   `json:"source,omitempty"`
 	// HeadersHelper and Cwd are as configured.
 	HeadersHelper string `json:"headers_helper,omitempty"`
 	Cwd           string `json:"cwd,omitempty"`
@@ -240,6 +242,11 @@ func (m *Manager) tools(ctx context.Context, entries []Entry, dir string, late f
 			for _, r := range live.Resources {
 				if Mentionable(r.URI) {
 					statuses[i].Resources = append(statuses[i].Resources, r)
+				}
+			}
+			for _, p := range leftOut {
+				if name, _, ok := strings.Cut(p, ": "); ok { // else it has none
+					statuses[i].LeftOut = append(statuses[i].LeftOut, SafeName(name))
 				}
 			}
 			for _, p := range append(slices.Clone(leftOut), toolProblems(&e, tools)...) {

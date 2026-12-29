@@ -363,7 +363,7 @@ func withEnv(entries []mcp.Entry, env map[string]string) []mcp.Entry {
 func connections(list []mcp.Status) (out []runtime.MCPServer) {
 	for i := range list {
 		if s := &list[i]; s.State == mcp.StateConnected || s.State == mcp.StateFailed {
-			out = append(out, runtime.MCPServer{Name: mcp.SafeName(s.Name), Missing: s.Why})
+			out = append(out, runtime.MCPServer{Name: mcp.SafeName(s.Name), Missing: s.Why, LeftOut: s.LeftOut})
 		} else if s.State == mcp.StateStarting {
 			out = append(out, runtime.MCPServer{Name: mcp.SafeName(s.Name), Starting: true})
 		} else if s.State == mcp.StateNeedsApproval {

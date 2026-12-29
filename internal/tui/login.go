@@ -11,6 +11,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/account"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/hooks"
 )
 
 // The /login panel, after Claude Code's: the browser opens, and the address
@@ -96,7 +97,7 @@ func (m *model) applyLogin(msg loginMsg) tea.Cmd {
 		if s.who, err = account.Save(config.Home(), msg.token); err == nil {
 			s.err = ""
 			s.flow.Close()
-			return nil
+			return m.authHook("auth_success", "OnlyBash login successful")
 		}
 	}
 	s.code = ""
@@ -105,7 +106,19 @@ func (m *model) applyLogin(msg loginMsg) tea.Cmd {
 	if errors.Is(err, context.DeadlineExceeded) {
 		s.err = "Nobody finished the sign-in within 15 minutes."
 	}
+	if account.NotSaved(err) {
+		return m.authHook("auth_storage_failure", s.err)
+	}
 	return nil
+}
+
+// authHook tells the Notification hooks of the end of a sign-in. Before the
+// first prompt there is no conversation to have hooks.
+func (m *model) authHook(kind, text string) tea.Cmd {
+	if m.opts.Client == nil || m.sessionID == "" {
+		return nil
+	}
+	return m.runSessionHook(m.sessionID, hooks.Notification, kind, text)
 }
 
 // capital starts a sentence; an address stays as it is.
