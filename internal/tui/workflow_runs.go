@@ -30,7 +30,8 @@ type runSheet struct {
 	inside bool
 	agent  int // the open agent's ID, 0 for none
 	scroll int
-	filter string // the state of the agents that are shown, "" for all
+	calls  runCalls // of the open agent
+	filter string   // the state of the agents that are shown, "" for all
 	save   *runSave
 	note   string // what became of the last key
 	failed string // why it did nothing
@@ -256,6 +257,14 @@ func (m *model) handleRunsKey(msg tea.KeyMsg) tea.Cmd {
 	if r.save != nil {
 		return m.handleRunSaveKey(key, w)
 	}
+	if r.agent != 0 { // as in Claude Code
+		switch key {
+		case "j":
+			key = "down"
+		case "k":
+			key = "up"
+		}
+	}
 	switch key {
 	case "esc", "ctrl+c":
 		m.runs = nil
@@ -285,13 +294,18 @@ func (m *model) handleRunsKey(msg tea.KeyMsg) tea.Cmd {
 		}
 	case "enter", "right", " ":
 		switch {
-		case r.agent != 0 || n == 0:
+		case r.agent != 0:
+			if key != "right" {
+				r.calls.whole, r.scroll = !r.calls.whole, 0
+			}
+		case n == 0:
 		case r.run == "":
 			id := m.allRuns()[r.cursor].ID
 			*r = runSheet{run: id}
 			return m.loadRun(id)
 		case r.inside:
-			r.agent, r.scroll = r.shownAgents(w)[r.cursor].ID, 0
+			r.openAgent(r.shownAgents(w)[r.cursor])
+			return m.loadCalls()
 		default:
 			r.phase, r.inside, r.cursor = phasesOf(w)[r.cursor].title, true, 0
 		}
@@ -563,11 +577,16 @@ func (m *model) renderRunsSheet(width int) string {
 			out.WriteString("  " + st.bold.Render(truncate(shownText(agentName(a)), max(10, width-4))) + "\n")
 			line(st.dim.Render(agentFacts(a, time.Now())))
 			out.WriteString("\n")
-			box(slices.Concat([]string{st.bold.Render(i18n.T("Prompt"))}, textLines(a.Prompt, width-4),
-				[]string{"", st.bold.Render(i18n.T("Result"))}, textLines(resultOf(a), width-4)), max(5, room-3))
-			hint = i18n.T("↑/↓ to scroll · ← to go back · esc to close")
-			if live && a.EndedAt == nil && a.TaskID != "" {
-				hint = i18n.T("↑/↓ to scroll · x to stop it · r to start it again · ← to go back · esc to close")
+			box(r.calls.agentLines(st, a, live && a.EndedAt == nil, width-4), max(5, room-3))
+			switch works := live && a.EndedAt == nil && a.TaskID != ""; {
+			case works && r.calls.whole:
+				hint = i18n.T("↑/↓ to scroll · enter to see less · x to stop it · r to start it again · ← to go back · esc to close")
+			case works:
+				hint = i18n.T("↑/↓ to scroll · enter to see all · x to stop it · r to start it again · ← to go back · esc to close")
+			case r.calls.whole:
+				hint = i18n.T("↑/↓ to scroll · enter to see less · ← to go back · esc to close")
+			default:
+				hint = i18n.T("↑/↓ to scroll · enter to see all · ← to go back · esc to close")
 			}
 			break
 		}

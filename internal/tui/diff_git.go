@@ -25,6 +25,7 @@ import (
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/gitpatch"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/snapshot"
 )
 
@@ -144,7 +145,7 @@ func diffRepositories(ctx context.Context, dir string, added []string) []string 
 func diffAgainst(ctx context.Context, root, base string) (commit, note string) {
 	head := diffGitLine(ctx, root, "rev-parse", "--verify", "--quiet", "HEAD")
 	if head == "" { // no commit yet: everything is new
-		return diffGitLine(ctx, root, "hash-object", "-t", "tree", "--stdin"), "no commits yet"
+		return diffGitLine(ctx, root, "hash-object", "-t", "tree", "--stdin"), i18n.T("no commits yet")
 	}
 	if base != diffBranch {
 		return head, ""
@@ -159,13 +160,13 @@ func diffAgainst(ctx context.Context, root, base string) (commit, note string) {
 		}
 	}
 	if from == "" {
-		return "", "No default branch found (origin's, main or master)."
+		return "", i18n.T("No default branch found (origin's, main or master).")
 	}
 	at := diffGitLine(ctx, root, "merge-base", from, "HEAD")
 	if at == "" {
-		return "", "This branch has no commit in common with " + from + "."
+		return "", i18n.F("This branch has no commit in common with %s.", from)
 	}
-	return at, "since it left " + from
+	return at, i18n.F("since it left %s", from)
 }
 
 // readRepository is the working tree of root against a base.
@@ -204,14 +205,14 @@ func readRepository(ctx context.Context, root, base string) (files []diffFile, n
 
 // newDiffFile is an untracked file as a patch shows it.
 func newDiffFile(root, name string) diffFile {
-	f := diffFile{path: name, state: "new", head: []string{"diff --git a/" + name + " b/" + name, "new file", "--- /dev/null", "+++ b/" + name}}
+	f := diffFile{path: name, state: i18n.Mark("new"), head: []string{"diff --git a/" + name + " b/" + name, "new file", "--- /dev/null", "+++ b/" + name}}
 	file := filepath.Join(root, filepath.FromSlash(name))
 	info, err := os.Lstat(file)
 	switch {
 	case err != nil || !info.Mode().IsRegular():
 		return f
 	case info.Size() > diffNewFile:
-		f.state = "new, too large to show"
+		f.state = i18n.Mark("new, too large to show")
 		return f
 	}
 	data, err := os.ReadFile(file)
@@ -219,7 +220,7 @@ func newDiffFile(root, name string) diffFile {
 		return f
 	}
 	if bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
-		f.state = "new, binary"
+		f.state = i18n.Mark("new, binary")
 		return f
 	}
 	if len(data) == 0 {

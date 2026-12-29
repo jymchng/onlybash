@@ -82,6 +82,27 @@ func WithoutTelemetry(environ []string) []string {
 // project's settings cannot set it.
 const TitleModel = "ONLYBASH_TITLE_MODEL"
 
+// MCPAllowlistEnv starts stdio MCP servers without the person's environment.
+const MCPAllowlistEnv = "ONLYBASH_MCP_ALLOWLIST_ENV"
+
+// plainNames are the variables that every program needs, and none holds a key.
+var plainNames = []string{"PATH", "HOME", "USER", "LOGNAME", "SHELL", "TERM", "LANG", "LANGUAGE", "TZ", "TMPDIR", "TMP", "TEMP",
+	"SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "USERNAME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA",
+	"PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "PROCESSOR_ARCHITECTURE"}
+
+// ForMCP is the part of environ that a stdio MCP server gets: all but the
+// telemetry's, as with Claude Code, or little with MCPAllowlistEnv.
+func ForMCP(environ []string) []string {
+	if !Truthy(MCPAllowlistEnv) {
+		return WithoutTelemetry(environ)
+	}
+	return slices.DeleteFunc(environ, func(kv string) bool {
+		name, _, _ := strings.Cut(kv, "=")
+		name = strings.ToUpper(name)
+		return !slices.Contains(plainNames, name) && !strings.HasPrefix(name, "LC_")
+	})
+}
+
 // DisableShip turns /ship and /steward off.
 const DisableShip = "ONLYBASH_DISABLE_SHIP"
 
@@ -254,6 +275,7 @@ var Vars = []Var{
 	{"ONLYBASH_DISABLE_BACKGROUND_TASKS", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "bash never runs in the background, nor does an MCP call; a command is stopped at its timeout"},
 	{"ONLYBASH_BASH_EDIT_DIFF", "CLAUDE_CODE_BASH_EDIT_DIFF", "show which files a command changed, in every permission mode (1) or in none (0); goes before `bashEditDiffEnabled`"},
 	{"ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS", "CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS", "a command of the main conversation goes on in the background after this time, in ms, if that is before its timeout (at least 2000; default: at its timeout)"},
+	{MCPAllowlistEnv, "CLAUDE_CODE_MCP_ALLOWLIST_ENV", "`1`: MCP servers on this computer get only `PATH`, `HOME`, the language and the like, and their own `env`, and not the whole environment"},
 	{"ONLYBASH_MCP_AUTO_BACKGROUND_MS", "CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS", "a call to an MCP server goes on in the background after this time, in ms (default 120000; 0: never)"},
 	{"ONLYBASH_PERMISSION_PROMPT_TIMEOUT_MS", "", "-p --permission-prompts host: how long a permission question waits for the answer of the program that runs OnlyBash, in ms, before it is refused (default 600000; 0: no limit)"},
 	{"ONLYBASH_PRINT_BG_WAIT_CEILING_MS", "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS", "-p: how long the run waits for subagents and workflows after its latest answer, in ms, before it stops them (default 600000; 0: no limit)"},

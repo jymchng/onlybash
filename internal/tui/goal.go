@@ -106,7 +106,7 @@ func (m *model) goalCommand(args string) tea.Cmd {
 		if m.goal == nil && m.mainRemote != nil {
 			// Set by another terminal: clearing it here stops that one's
 			// loop at its next check.
-			m.history = append(m.history, reply("Goal cleared: "+m.mainRemote.Condition))
+			m.history = append(m.history, reply(i18n.T("Goal cleared: ")+m.mainRemote.Condition))
 			m.mainRemote = nil
 			c, sid := m.opts.Client, m.sessionID
 			if c == nil || sid == "" {
@@ -122,19 +122,19 @@ func (m *model) goalCommand(args string) tea.Cmd {
 			}
 		}
 		if m.goal == nil {
-			m.history = append(m.history, reply("No goal set"))
+			m.history = append(m.history, reply(i18n.T("No goal set")))
 			return nil
 		}
-		m.history = append(m.history, reply("Goal cleared: "+m.goal.cond))
+		m.history = append(m.history, reply(i18n.T("Goal cleared: ")+m.goal.cond))
 		m.goal = nil
 		return nil
 	}
 	if m.flow.active() {
-		m.history = append(m.history, command, reply(fmt.Sprintf("A goal-max is running on this session (%s); /goal-max cancel first, then /goal", m.flowWhere())))
+		m.history = append(m.history, command, reply(i18n.F("A goal-max is running on this session (%s); /goal-max cancel first, then /goal", m.flowWhere())))
 		return nil
 	}
 	m.mainRemote = nil // replaced: its driver stops at its next check
-	m.history = append(m.history, command, reply("Goal set: "+args))
+	m.history = append(m.history, command, reply(i18n.T("Goal set: ")+args))
 	m.goal = &goalState{cond: args, set: time.Now()}
 	if m.running {
 		// The running turn goes on; the check follows it.
@@ -173,7 +173,7 @@ func (m *model) checkGoal() tea.Cmd {
 	c, sid := m.opts.Client, m.sessionID
 	if c == nil || sid == "" {
 		m.pauseGoal()
-		m.history = append(m.history, m.errorLine("Goal check unavailable: the conversation has no active session"))
+		m.history = append(m.history, m.errorLine(i18n.T("Goal check unavailable: the conversation has no active session")))
 		return nil
 	}
 	g.checking = true
@@ -191,6 +191,8 @@ func (m *model) checkGoal() tea.Cmd {
 
 // spent is the time and the turns that went into the goal.
 //
+// spent is read by the model, so it stays English.
+//
 //go:noinline
 func (g *goalState) spent() string {
 	return shortDuration(time.Since(g.set).Round(time.Second)) + " · " + plural(g.turns, "turn", "turns")
@@ -203,12 +205,12 @@ func (g *goalState) asked() string {
 
 // goalEnded says that the check ended the goal, and how.
 func (m *model) goalEnded(g *goalState, res *client.GoalCheck) string {
-	st, mark, how, why := m.styles.green, "✔", " Goal achieved ", ""
+	st, mark, how, why := m.styles.green, "✔", i18n.T(" Goal achieved "), ""
 	if res.Limit {
-		st, mark, how = m.styles.yellow, "◎", " Goal ended by its own stop rule "
+		st, mark, how = m.styles.yellow, "◎", i18n.T(" Goal ended by its own stop rule ")
 		why = "\n" + wrapPrompt(res.Reason, flowWidth)
 	}
-	return st.Render(mark) + how + m.styles.dim.Render("("+g.spent()+" · "+humanTokens(g.tokens)+" tokens)"+why) + "\n\n"
+	return st.Render(mark) + how + m.styles.dim.Render("("+shortDuration(time.Since(g.set).Round(time.Second))+" · "+i18n.N(g.turns, "%d turn", "%d turns")+" · "+i18n.F("%s tokens", humanTokens(g.tokens))+")"+why) + "\n\n"
 }
 
 // applyGoalCheck ends the goal or starts the next turn.
@@ -225,7 +227,7 @@ func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
 	}
 	g.checking = false
 	if msg.cleared {
-		m.history = append(m.history, m.styles.dim.Render(wrapPrompt("◎ Goal cleared from another terminal: "+g.cond, flowWidth))+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render(wrapPrompt("◎ "+i18n.T("Goal cleared from another terminal: ")+g.cond, flowWidth))+"\n\n")
 		m.forgetGoal(false)
 		return nil
 	}
@@ -234,7 +236,7 @@ func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
 			return cmd
 		}
 		g.paused = true
-		m.history = append(m.history, m.errorLine("The goal is paused: it could not be checked. "+m.errText(msg.err, "send a message.")))
+		m.history = append(m.history, m.errorLine(i18n.T("The goal is paused: it could not be checked. ")+m.errText(msg.err, i18n.T("send a message."))))
 		return nil
 	}
 	g.failures = 0
@@ -244,7 +246,7 @@ func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
 		m.goal = nil
 		return nil
 	}
-	m.history = append(m.history, m.styles.dim.Render("◎ Goal not met yet: "+msg.res.Reason)+"\n\n")
+	m.history = append(m.history, m.styles.dim.Render("◎ "+i18n.T("Goal not met yet: ")+msg.res.Reason)+"\n\n")
 	if m.running || m.question != nil {
 		return nil
 	}
@@ -268,7 +270,7 @@ func (m *model) goalIndicator() string {
 		state, set = remote.Status, remote.SetAt
 	}
 	if g != nil && m.goalRetries() {
-		return "◎ /goal waits · tries again at " + m.opts.clock(g.retryAt)
+		return "◎ /goal " + i18n.F("waits · tries again at %s", m.opts.clock(g.retryAt))
 	}
 	if state == core.GoalPaused {
 		return "◎ /goal " + i18n.Look(state)
@@ -291,34 +293,34 @@ func (m *model) goalTab(width int) []string {
 	g, remote := m.shownGoal()
 	if g == nil && remote != nil {
 		// Stored by another terminal, which runs its loop.
-		status := "running " + shortDuration(time.Since(remote.SetAt).Round(time.Second)) + " · driven by another terminal"
+		status := i18n.F("running %s · driven by another terminal", shortDuration(time.Since(remote.SetAt).Round(time.Second)))
 		switch remote.Status {
 		case core.GoalPaused:
-			status = "Paused in another terminal"
+			status = i18n.T("Paused in another terminal")
 		case core.GoalChecking:
-			status = "Checking the goal condition (another terminal)"
+			status = i18n.T("Checking the goal condition (another terminal)")
 		}
 		lines := []string{st.dim.Render(status), ""}
-		lines = append(lines, strings.Split(wrap("Goal:  "+remote.Condition, max(1, width-4)), "\n")...)
-		return append(lines, "", st.dim.Render("/goal clear to stop this goal early"))
+		lines = append(lines, strings.Split(wrap(i18n.T("Goal:  ")+remote.Condition, max(1, width-4)), "\n")...)
+		return append(lines, "", st.dim.Render(i18n.T("/goal clear to stop this goal early")))
 	}
 	if g == nil {
-		return []string{st.dim.Render("No goal set"), st.dim.Render("/goal <condition> to set one")}
+		return []string{st.dim.Render(i18n.T("No goal set")), st.dim.Render(i18n.T("/goal <condition> to set one"))}
 	}
-	status := "running " + shortDuration(time.Since(g.set).Round(time.Second))
+	status := i18n.F("running %s", shortDuration(time.Since(g.set).Round(time.Second)))
 	if g.paused {
-		status = "Send a message to resume"
+		status = i18n.T("Send a message to resume")
 		if g.quotaExhausted {
-			status = "Check provider limits, wait for reset, or use /model before resuming"
+			status = i18n.T("Check provider limits, wait for reset, or use /model before resuming")
 		}
 	} else if g.checking {
-		status = "Checking the goal condition"
+		status = i18n.T("Checking the goal condition")
 	} else if m.goalRetries() {
-		status = "The provider does not answer · tries again at " + m.opts.clock(g.retryAt) + " · esc to pause"
+		status = i18n.F("The provider does not answer · tries again at %s · esc to pause", m.opts.clock(g.retryAt))
 	}
 	lines := []string{st.dim.Render(status), ""}
-	lines = append(lines, strings.Split(wrap("Goal:  "+g.cond, max(1, width-4)), "\n")...)
-	return append(lines, "", st.dim.Render("/goal clear to stop this goal early"))
+	lines = append(lines, strings.Split(wrap(i18n.T("Goal:  ")+g.cond, max(1, width-4)), "\n")...)
+	return append(lines, "", st.dim.Render(i18n.T("/goal clear to stop this goal early")))
 }
 
 func (m *model) pauseGoal() {
@@ -345,7 +347,7 @@ func (m *model) pauseGoalAfterFailure(message string) {
 	if m.goal != nil {
 		m.goal.quotaExhausted = quota
 		m.goal.rateLimited = rateLimited
-		prefix = "Goal paused · "
+		prefix = i18n.T("Goal paused · ")
 	}
 	if m.limitWaiting() != nil {
 		return // the lines above the prompt say when it goes on
@@ -353,11 +355,11 @@ func (m *model) pauseGoalAfterFailure(message string) {
 	var hint string
 	switch {
 	case quota:
-		hint = "provider quota exhausted · check provider limits, wait for reset, or use /model"
+		hint = i18n.T("provider quota exhausted · check provider limits, wait for reset, or use /model")
 	case rateLimited:
-		hint = "the request was rate limited · wait before retrying or use /model"
+		hint = i18n.T("the request was rate limited · wait before retrying or use /model")
 	case worked:
-		hint = "send a message to go on, or /goal clear"
+		hint = i18n.T("send a message to go on, or /goal clear")
 	default:
 		return
 	}

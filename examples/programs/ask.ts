@@ -7,6 +7,11 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
+if (process.argv.includes("--help") || process.argv.includes("-h")) { // no message: nothing is started
+  console.log('node ask.ts "MESSAGE" ...');
+  process.exit(0);
+}
+
 type Ask = { subtype: "can_use_tool"; tool_name: string; tool_use_id: string; input: Record<string, unknown>; description: string };
 type Line =
   | { type: "control_request"; request_id: string; request: Ask }

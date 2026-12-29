@@ -8,6 +8,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	llm "github.com/jymchng/onlybash/internal/model"
 )
 
@@ -39,8 +40,9 @@ func (m *model) retryGoal(failure string, check bool) (tea.Cmd, bool) {
 	g.failures++
 	g.checking = false
 	g.retryAt = time.Now().Add(wait)
-	m.history = append(m.history, m.styles.dim.Render(wrapPrompt("◎ Goal still active · the provider does not answer · tries again in "+shortDuration(wait)+
-		" ("+plural(len(goalWaits)-g.failures, "try", "tries")+" left) · esc to pause", flowWidth))+"\n\n")
+	m.history = append(m.history, m.styles.dim.Render(wrapPrompt("◎ "+i18n.N(len(goalWaits)-g.failures,
+		"Goal still active · the provider does not answer · tries again in %[2]s (%[1]d try left) · esc to pause",
+		"Goal still active · the provider does not answer · tries again in %[2]s (%[1]d tries left) · esc to pause", shortDuration(wait)), flowWidth))+"\n\n")
 	msg := goalRetryMsg{goal: g, turn: m.turn, at: g.retryAt, check: check}
 	return msg.tick(), true
 }
@@ -77,7 +79,7 @@ func (m *model) leaveGoalRetry() bool {
 		return false
 	}
 	m.pauseGoal()
-	m.history = append(m.history, m.styles.dim.Render("∷ Goal paused · send a message to go on")+"\n\n")
+	m.history = append(m.history, m.styles.dim.Render("∷ "+i18n.T("Goal paused · send a message to go on"))+"\n\n")
 	return true
 }
 
@@ -117,6 +119,6 @@ func (m *model) takeGoal(msg takeGoalMsg) tea.Cmd {
 	}
 	m.mainRemote = nil
 	m.goal = &goalState{cond: r.Condition, set: time.Now(), paused: true}
-	m.history = append(m.history, m.styles.dim.Render(wrapPrompt("◎ This conversation has a goal: "+r.Condition+" · send a message to go on with it, /goal clear to drop it", flowWidth))+"\n\n")
+	m.history = append(m.history, m.styles.dim.Render(wrapPrompt("◎ "+i18n.F("This conversation has a goal: %s · send a message to go on with it, /goal clear to drop it", r.Condition), flowWidth))+"\n\n")
 	return nil
 }
