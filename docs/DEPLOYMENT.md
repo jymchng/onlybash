@@ -58,6 +58,23 @@ ports of all three, with a fixed database password and without an API token.
 * Sessions heartbeat, so crashed machines drop out of the registry after one
   lease TTL.
 
+## Limits for commands
+
+300 turns that run a command in the same moment need up to 4,000 open files, and about 850
+processes in the sandbox when each command is a short pipe; what your commands start comes on top. The daemon
+logs at its start when it may have fewer than 4,096 of either.
+
+* On Linux, where a limit on processes is below 16,000 (`ulimit -u`, or the pids limit of the
+  container or service), the daemon takes its threads at the start and runs only as many commands at once as
+  they suffice for: 41 with a limit of 1,000. The others wait. So a build with many processes makes
+  other commands wait or fail, but does not end the daemon.
+* A command that finds no process or open file waits for up to 30 seconds. Then the model is told that nothing
+  was run, which limit it was, and to try again.
+* Of each command the newest 1 MB of output stays in memory while it runs. Longer output is kept in a file, up
+  to 64 MB (`ONLYBASH_TOOL_OUTPUT_SPILL_MAX`), until the conversation is deleted. The file ends early, and says
+  so, when the disk has less than 512 MB free.
+* With 300 commands that print 5 MB each the daemon used up to 0.85 GB of memory, and 1.5 GB of disk.
+
 ## How much one server carries
 
 Measured on 4 processors that the server, PostgreSQL 16 and the test itself shared,

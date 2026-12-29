@@ -452,6 +452,12 @@ file whole, and 440 MB for a moment at its start (card #530, `evidence/card-530-
 in memory for each turn until its conversation is deleted; the prompts and answers do not. CI
 fails when 2,000 turns take the daemon, or the next one's start, above 150 MB.
 
+A daemon that has carried out 2,000 ordinary turns, however long ago, has 70 to 110 MB, and one that
+starts after them about 70 MB. After 20,000 turns it is 100 to 250 MB, the most while it writes the state
+file whole, and 440 MB for a moment at its start (card #530, `evidence/card-530-daemon-memory`). About 2.5 kB stay
+in memory for each turn until its conversation is deleted; the prompts and answers do not. CI
+fails when 2,000 turns take the daemon, or the next one's start, above 150 MB.
+
 The API of an otherwise idle daemon with 1,000 conversations of 100 events each, requests a second
 and p50 / p95 / p99 in ms (`test/load`, the same machine; an empty `net/http` server reached 3,100 /
 3,900 / 6,400 there):
