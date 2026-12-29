@@ -113,7 +113,7 @@ mark { background: none; color: var(--accent); font-weight: 600; }
 
 .top .more { min-width: 44px; text-decoration: none; font: 1.3rem/1 var(--mono); }
 
-.about { display: grid; gap: 24px; align-content: start; }
+.about { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-content: start; }
 .about h2, .goback h2 { font: 600 1rem/1.4 system-ui, sans-serif; margin-bottom: 6px; overflow-wrap: anywhere; }
 .about .one { display: flex; gap: 8px; align-items: stretch; }
 .about .told { min-height: 1.5rem; padding-top: 4px; font-size: .92rem; overflow-wrap: anywhere; }

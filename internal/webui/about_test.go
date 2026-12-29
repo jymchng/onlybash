@@ -49,7 +49,8 @@ func TestAboutOnThePage(t *testing.T) {
 		p.Sees("$1.83")
 		p.Sees("1,204,311")
 		p.Shot("about-" + name)
-		if bad := chrome.Eval[string](p, `[...document.querySelectorAll('#main button, #main select, #main input, #main a')].filter((n) => n.checkVisibility() && (n.getBoundingClientRect().height < 43.5 || n.getBoundingClientRect().right > innerWidth || !(n.innerText || n.getAttribute('aria-label') || n.labels?.length))).map((n) => n.outerHTML).join('\n') + (document.documentElement.scrollWidth > innerWidth ? 'too wide' : '')`); bad != "" {
+		chrome.Eval[any](p, `(document.querySelector('#name').value = 'a long name '.repeat(9), null)`)
+		if bad := chrome.Eval[string](p, `[...document.querySelectorAll('#main button, #main select, #main input, #main a')].filter((n) => n.checkVisibility() && (n.getBoundingClientRect().height < 43.5 || n.getBoundingClientRect().right > innerWidth || !(n.innerText || n.getAttribute('aria-label') || n.labels?.length))).map((n) => n.outerHTML).join('\n') + ([document.documentElement, document.querySelector('#main .scroll')].some((n) => n.scrollWidth > n.clientWidth) ? 'too wide' : '')`); bad != "" {
 			t.Errorf("%s: too small, too wide or without a name: %s", name, bad)
 		}
 
