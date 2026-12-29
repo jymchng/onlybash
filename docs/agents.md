@@ -276,12 +276,28 @@ of memory or less. Subagents of subagents count too. Over the limit a new one is
 with `Concurrent subagent limit reached`, and the model can start it when another has finished.
 `ONLYBASH_MAX_CONCURRENT_SUBAGENTS` sets another number; run `onlybash restart` after a change.
 
+When the provider limits the rate, they wait together: one asks again when the wait is over, and the others
+follow in turn, those that have waited longest first.
+
 `/subtask`, a skill that runs in a subagent and a finished subagent that goes on count, but are
 never refused. The agents of [workflows](workflows.md), which have a limit of their own, and
 [teammates](#agent-teams) do not count.
 
+A subagent that starts others waits for their answers before it gives its own. All of them run as long as
+they need.
+
 A subagent that fails or is stopped leaves what it changed in its worktree, and the conversation is
-told where. For a large change in many parts there is [`/batch`](skills-and-mcp.md#batch).
+told where. If git can make no worktree for one, as on a full disk, it works in your folder, and a line
+in the conversation says so. For a large change in many parts there is [`/batch`](skills-and-mcp.md#batch).
+
+## Writing to a finished one
+
+A finished subagent keeps what it knows. When the model writes to it with `send_message`, it goes on, in its
+worktree, which is made again if it was removed because nothing had changed. The answer comes back to the
+conversation like the first one, and what it costs counts in the budget of the turn that wrote.
+
+If several subagents have the same name, a message to that name is refused, and the model is told the
+session of each to choose from.
 
 ## Effort
 

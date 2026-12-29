@@ -172,6 +172,23 @@ func (f *filler) parts(list []Part) []Part {
 	return list
 }
 
+// afterCapitals reports a $1 behind one or two capitals, such as US$1 or ID$1:
+// money or a name, no argument, as in Claude Code since 2.1.347.
+func afterCapitals(s string, i int) bool {
+	if i+1 >= len(s) || s[i+1] < '0' || s[i+1] > '9' {
+		return false
+	}
+	n := 0
+	for n < i && s[i-1-n] >= 'A' && s[i-1-n] <= 'Z' {
+		n++
+	}
+	if n == 0 || n > 2 {
+		return false
+	}
+	before, _ := utf8.DecodeLastRuneInString(s[:i-n])
+	return i == n || !nameRune(before)
+}
+
 var placeholderRE = lazyregexp.New(`^\$(?:ARGUMENTS(?:\[([0-9]+)\])?|([0-9]+)\b)`)
 
 // argument reads a placeholder at the start of s. n is its length, 0 for
@@ -271,6 +288,9 @@ func (f *filler) fill(s string, command bool) (_ string, hasArgs bool, err error
 			continue
 		}
 		v, n, found := f.argument(s[i:])
+		if found && afterCapitals(s, i) {
+			v, found = s[i:i+n], false
+		}
 		f.used, hasArgs = f.used || found, hasArgs || found
 		plain := !found || plainRE.MatchString(v)
 		if n == 0 {

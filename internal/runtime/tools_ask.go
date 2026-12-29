@@ -87,7 +87,9 @@ func (e *EngineImpl) askTool(cfg *Config) tool {
 			}
 			answers, err := cfg.Ask(ctx, args.Questions)
 			if errors.Is(err, ErrDeclined) {
-				return errorResult("The user declined to answer your questions. Do not ask them again unless the user asks you to; continue with what you know, or stop and wait for the user.")
+				r := errorResult("The user declined to answer your questions. Do not ask them again unless the user asks you to; continue with what you know, or stop and wait for the user.")
+				r.asked = true
+				return r
 			}
 			if err != nil {
 				return errorResult("asking the user failed: %v", err)
@@ -99,6 +101,7 @@ func (e *EngineImpl) askTool(cfg *Config) tool {
 			}
 			agreed := cfg.batchAnswered(answers)
 			res := newResult()
+			res.asked = true
 			res.Data["answers"] = answers
 			res.Data["content"] = AnswerText(args.Questions, answers)
 			if byProgram {

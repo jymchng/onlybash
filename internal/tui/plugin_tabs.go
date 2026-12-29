@@ -154,7 +154,7 @@ func (s *pluginSheet) rows(st *styles) (out []pluginRow) {
 				}
 			}
 			row := pluginRow{kind: "market", id: k.Name, title: "● " + k.Name, about: k.Source + "\n" +
-				i18n.F("%d available · %d installed · Updated %s", len(k.Offers), have, k.UpdatedAt.Local().Format("2006-01-02"))}
+				i18n.F("%d available · %d installed · Updated %s", len(k.Offers), have, i18n.Day(k.UpdatedAt.Local()))}
 			if n := len(k.Problems); n > 0 {
 				row.warn = []string{i18n.N(n, "%d problem: see the Errors tab", "%d problems: see the Errors tab")}
 			}
@@ -703,7 +703,7 @@ func (m *model) renderPluginPage(b *textBuilder, s *pluginSheet, width int) {
 			b.WriteString("  " + st.bold.Render(k.Name) + "\n  " + st.dim.Render(truncate(k.Source, max(10, width-4))) + "\n")
 			para(k.Description)
 			field(i18n.T("Available"), i18n.N(len(k.Offers), "%d plugin", "%d plugins"))
-			field(i18n.T("Updated"), k.UpdatedAt.Local().Format("2006-01-02 15:04"))
+			field(i18n.T("Updated"), i18n.DayClock(k.UpdatedAt.Local()))
 		}
 		if s.ask == "remove" {
 			b.WriteString("\n  " + i18n.T("Remove this marketplace?") + "\n")

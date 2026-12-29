@@ -160,7 +160,7 @@ docs.
 - **Let `Bash(…)` allow rules run outside,** as Codex's rules do. Existing rules would turn into escapes when the sandbox is
   enabled.
 - **`autoAllow` on by default.** Convenient, but prompts would vanish on upgrade.
-- **Commands that always run outside** (Claude Code's `excludedCommands`). `BashUnsandboxed(…)` rules cover it.
+- **Commands that always run outside** (Claude Code's `excludedCommands`). `BashUnsandboxed(…)` rules cover it. (Revised in card #518: they count only when the agent asks to leave, so `sandbox.excludedCommands` was added.)
 
 ## Compatibility
 

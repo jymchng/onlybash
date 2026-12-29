@@ -125,4 +125,20 @@ func TestRestrictedBash(t *testing.T) {
 	}
 }
 
+// Neither the agent nor sandbox.excludedCommands takes a command of a
+// restricted run out of the sandbox.
+func TestRestrictedStaysInTheSandbox(t *testing.T) {
+	for _, on := range []bool{false, true} {
+		cfg := runtime.Config{Sandbox: &runtime.SandboxInfo{AllowUnsandboxed: true, Excluded: []string{"docker *"}}}
+		task := &core.Task{Metadata: map[string]string{"tools": "Bash"}}
+		if on {
+			task.Metadata[runtime.RestrictedKey] = "true"
+		}
+		applyRestricted(&cfg, task)
+		if got := cfg.Sandbox.AllowUnsandboxed || len(cfg.Sandbox.Excluded) > 0; got == on {
+			t.Errorf("restricted %v: %+v", on, cfg.Sandbox)
+		}
+	}
+}
+
 func wasMade(path string) bool { _, err := os.Stat(path); return err == nil }
