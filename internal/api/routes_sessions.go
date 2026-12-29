@@ -54,16 +54,16 @@ func (s *Server) mountSessionRoutes(r chi.Router) {
 	r.Get("/sessions/{session_id}", s.getSession)
 	r.Patch("/sessions/{session_id}", s.patchSession)
 	r.Get("/sessions/{session_id}/transcript", s.getTranscript)
-	r.Put("/sessions/{session_id}/transcript", s.putTranscript)
+	r.Put("/sessions/{session_id}/transcript", s.personsOwn(s.putTranscript))
 	r.Post("/sessions/{session_id}/compact", s.compactSession)
 	r.Post("/sessions/{session_id}/subtasks", s.postSubtask)
 	r.Post("/sessions/{session_id}/hooks", s.sessionHook)
 	r.Get("/sessions/{session_id}/rewind", s.getRewind)
-	r.Post("/sessions/{session_id}/rewind", s.postRewind)
+	r.Post("/sessions/{session_id}/rewind", s.personsOwn(s.postRewind))
 	r.Get("/sessions/{session_id}/diff", s.getDiff)
 	r.Post("/sessions/{session_id}/goal/check", s.checkGoal)
 	r.Post("/sessions/{session_id}/aside", s.askAside)
-	r.Put("/sessions/{session_id}/goal", s.putGoal)
+	r.Put("/sessions/{session_id}/goal", s.personsOwn(s.putGoal))
 	r.Patch("/sessions/{session_id}/goal", s.patchGoal)
 	r.Delete("/sessions/{session_id}/goal", s.deleteGoal)
 	r.Post("/sessions/{session_id}/heartbeat", s.heartbeatSession)
@@ -123,6 +123,9 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 		sess.Capabilities = agent.Capabilities
 	}
 	sess.Endpoint = core.Endpoint{Transport: transport, Subject: core.SubjectFor(sess.ID)}
+	if s.fromProgram(r) {
+		s.programs.add(sess.ID)
+	}
 	if err := s.deps.Store.CreateSession(r.Context(), sess); err != nil {
 		respondError(w, r, err)
 		return
@@ -382,7 +385,7 @@ const FromCommand = "this one was started by a command, a hook or an MCP server 
 // not start, which has no task and nobody's name. A mirror is no conversation.
 // Who is at another computer is not known here; its own daemon asks there.
 func (s *Server) agentMayDelete(r *http.Request, id string, onHost bool) error {
-	if s.notAPerson == nil || s.notAPerson(r) != FromCommand {
+	if !s.fromProgram(r) {
 		return nil
 	}
 	sess, err := s.deps.Store.GetSession(r.Context(), id)
@@ -470,11 +473,9 @@ func (s *Server) postPurge(w http.ResponseWriter, r *http.Request) {
 	if s.refuseWhileDraining(w, r) {
 		return
 	}
-	if s.notAPerson != nil {
-		if why := s.notAPerson(r); why != "" {
-			respondError(w, r, errUnprocessable("nothing is deleted: only you can do that, from a terminal or a script of your own, and "+why))
-			return
-		}
+	if why := s.whyNoPerson(r); why != "" {
+		respondError(w, r, errUnprocessable("nothing is deleted: only you can do that, from a terminal or a script of your own, and "+why))
+		return
 	}
 	var in struct {
 		Path  string   `json:"path"`
@@ -868,6 +869,12 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		*in.PermissionMode = m
+		if s.loosens(r.Context(), id, m) {
+			if err := s.decidesFor(r, id); err != nil {
+				respondError(w, r, err)
+				return
+			}
+		}
 	}
 	if in.Title != nil {
 		*in.Title = strings.TrimSpace(*in.Title)

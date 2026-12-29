@@ -719,6 +719,11 @@ const CommentAnswer = "comment"
 // the answers are what was selected until then, and some may be missing.
 const AwayAnswer = " away"
 
+// ProgramAnswer is the key of Approval.Answers that says that a program gave
+// them, which a command, a hook or an MCP server had started: they are not the
+// person's words.
+const ProgramAnswer = " program"
+
 // PlanAnswer and PlanClearAnswer are the keys of Approval.Answers with the
 // plan as the person changed it before answering, and with "true" when the
 // approved plan goes on in a new conversation, which the client starts.

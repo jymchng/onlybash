@@ -27,6 +27,9 @@ func (s *Server) mountApprovalRoutes(r chi.Router) {
 	r.Post("/approvals/{approval_id}/hold", func(w http.ResponseWriter, r *http.Request) {
 		id := pathID(r, "approval_id")
 		a, err := s.deps.Store.GetApproval(r.Context(), id)
+		if err == nil {
+			err = s.decidesAbout(r, a.TaskID)
+		}
 		if err == nil && a.State != core.ApprovalPending {
 			err = errConflict("approval already " + a.State)
 		}
@@ -50,7 +53,7 @@ func (s *Server) mountApprovalRoutes(r chi.Router) {
 		}
 		list(w, "blocks", blocks)
 	})
-	r.Post("/sessions/{session_id}/blocks/{block_id}/approve", s.approveBlock)
+	r.Post("/sessions/{session_id}/blocks/{block_id}/approve", s.onlyPerson(s.approveBlock))
 }
 
 // blockApproval is the body for POST /v1/sessions/{id}/blocks/{id}/approve.
@@ -146,6 +149,10 @@ func (s *Server) answerApproval(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
+	if err := s.decidesAbout(r, existing.TaskID); err != nil {
+		respondError(w, r, err)
+		return
+	}
 	if existing.Kind != core.ApprovalKindQuestion {
 		respondError(w, r, errBadRequest("approval is not a question; use /decision"))
 		return
@@ -168,6 +175,16 @@ func (s *Server) answerApproval(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		answers[q.Question] = a
+	}
+	if s.fromProgram(r) {
+		for _, q := range existing.Questions {
+			if q.Kind == "" {
+				answers[core.ProgramAnswer] = "true"
+			} else if strings.Contains(answers[q.Question], "don't ask again") { // may be kept for later conversations
+				respondError(w, r, NewError(http.StatusForbidden, "only_the_person", onlyThePerson))
+				return
+			}
+		}
 	}
 	if comment := strings.TrimSpace(in.Comment); comment != "" {
 		if !takesComment(existing.Questions, answers) {
@@ -241,6 +258,10 @@ func (s *Server) decideApproval(w http.ResponseWriter, r *http.Request) {
 	}
 	existing, err := s.deps.Store.GetApproval(r.Context(), id)
 	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	if err := s.decidesAbout(r, existing.TaskID); err != nil {
 		respondError(w, r, err)
 		return
 	}

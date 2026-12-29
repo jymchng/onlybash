@@ -56,7 +56,7 @@ func (e *Executor) copiedTurn(ctx context.Context, sessionID string) (*core.Task
 			Input: last.Input, Execution: last.Execution, Metadata: NextTurnMetadata(last),
 			CreatedAt: core.Now(), AcceptedAt: nowPtr(), StartedAt: nowPtr(), FinishedAt: nowPtr(), Version: 1,
 		}
-		for _, k := range []string{InteractiveKey, runtime.PipedInputKey} {
+		for _, k := range []string{InteractiveKey, runtime.PipedInputKey, core.MetaFromProgram} {
 			if v := last.Metadata[k]; v != "" {
 				t.Metadata[k] = v
 			}

@@ -153,6 +153,11 @@ func runDaemon() error {
 		defer release()
 	}
 	holds := err == nil
+	// What this daemon starts can be told from the programs of the person. The
+	// daemon itself speaks for whoever sends it something, also when a command
+	// of an agent started it.
+	server.MarkDescendants()
+	_ = os.Unsetenv(sandbox.InCommand)
 	interrupted, interruptedLog := "", ""
 	ending := m.LastEnding()
 	if e := ending; e != nil && !e.Told {

@@ -4,11 +4,15 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/hex"
+	"math"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
@@ -16,11 +20,15 @@ import (
 // peerOrigin looks at the process that holds the client's end of a loopback
 // connection, and at those that started it, up to the daemon (pid self). A
 // client cannot say it is another one. A process that cut itself loose from
-// its parent still has the mark in its environment.
+// its parent still has the mark in its environment, and when it took that away,
+// the daemon's limit (MarkDescendants).
 func peerOrigin(client, server string, self int) string {
 	pid := socketOwner(client, server)
 	if pid == 0 {
 		return fromUnknown // also sshd's end of a tunnel, which belongs to root
+	}
+	if at := ownLimit.Load(); at > 0 && pid != self && hardLimit(pid) < at {
+		return fromCommand
 	}
 	for at := pid; at > 1; at = parentOf(at) {
 		if at == self {
@@ -35,6 +43,50 @@ func peerOrigin(client, server string, self int) string {
 		}
 	}
 	return ""
+}
+
+// ownLimit is one more than the hard limit that MarkDescendants set, or 0.
+var ownLimit atomic.Uint64
+
+// limitEnv tells a daemon that this one starts which limit that was: it keeps
+// it, and still knows the programs that this one's agents left running.
+const limitEnv = "ONLYBASH_DAEMON_LIMIT"
+
+// MarkDescendants takes one byte from the hard limit of this process for
+// message queues, which OnlyBash does not use. Every process below it inherits
+// that, whatever it does to its environment and to its parents, and without
+// special rights none can raise it again. The programs of the person are not
+// below the daemon and have the limit it was started with. It is for the
+// per-user daemon, once.
+func MarkDescendants() {
+	var l unix.Rlimit
+	if err := unix.Getrlimit(unix.RLIMIT_MSGQUEUE, &l); err != nil || l.Max == 0 {
+		return
+	}
+	if os.Getenv(limitEnv) != strconv.FormatUint(l.Max, 10) {
+		l.Max--
+		l.Cur = min(l.Cur, l.Max)
+		if err := unix.Setrlimit(unix.RLIMIT_MSGQUEUE, &l); err != nil {
+			return
+		}
+		_ = os.Setenv(limitEnv, strconv.FormatUint(l.Max, 10))
+	}
+	ownLimit.Store(l.Max + 1)
+}
+
+// hardLimit reads that limit of a process, the highest number when it cannot.
+func hardLimit(pid int) uint64 {
+	data, _ := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/limits")
+	for line := range strings.Lines(string(data)) {
+		if rest, ok := strings.CutPrefix(line, "Max msgqueue size"); ok {
+			if f := strings.Fields(rest); len(f) > 1 {
+				if n, err := strconv.ParseUint(f[1], 10, 64); err == nil {
+					return n
+				}
+			}
+		}
+	}
+	return math.MaxUint64
 }
 
 // parentOf reads the parent from /proc/PID/stat, after the name in brackets.

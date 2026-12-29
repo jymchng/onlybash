@@ -24,7 +24,7 @@ func typedBy(cfg *Config) string {
 	case cfg.Task == nil:
 	case cfg.Task.Metadata[core.MetaReminder] != "":
 		return byModel
-	case isSubagent(cfg) || cfg.Task.Metadata["message_from"] != "":
+	case isSubagent(cfg) || cfg.Task.Metadata["message_from"] != "" || cfg.Task.Metadata[core.MetaFromProgram] != "":
 		return byOther
 	}
 	return byPerson
