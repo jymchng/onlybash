@@ -60,7 +60,7 @@ func (f *flaky) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = r.Header.Write(&hdr)
 	f.mu.Lock()
 	f.seen = append(f.seen, []byte(r.Method+" "+r.URL.String()+"\n"+hdr.String()+"\n"+string(body)))
-	gen := f.gen
+	gen, h := f.gen, f.h
 	f.mu.Unlock()
 	if f.down.Load() {
 		http.Error(w, `{"error":{"code":"down","message":"host down"}}`, http.StatusServiceUnavailable)
@@ -70,7 +70,14 @@ func (f *flaky) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	stop := context.AfterFunc(gen, cancel)
 	defer stop()
-	f.h.ServeHTTP(w, r.WithContext(ctx))
+	h.ServeHTTP(w, r.WithContext(ctx))
+}
+
+// answer puts fn in front of B while requests go on.
+func (f *flaky) answer(fn http.HandlerFunc) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.h = fn
 }
 
 func (f *flaky) setDown(down bool) {

@@ -51,6 +51,7 @@ the GitHub release notes.
 
 - The last line of a turn on the screen has `· done 18:05`. `InstructionsLoaded` hooks also run after a compaction, with `load_reason: compact`. (card #504)
 - Every message of `-p` with stream-json has a `result`; a line that is not JSON ends the run with one and exit code 1; when the reader closes stdout, the turn stops (exit code 141 on Linux). The turn of an `onlybash -p` that was killed ends after a minute. (card #506)
+- Tasks in the API and in `--json` output have `idempotency_key` when the request brought one. (card #500)
 - `purge` without a folder asks in a terminal; without one it is a usage error as before. (card #504)
 
 ## [0.8.208] - 2026-12-29

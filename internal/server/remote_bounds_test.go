@@ -15,7 +15,7 @@ import (
 // sendsWithoutEnd answers GET path with JSON that never ends.
 func (p *remotePair) sendsWithoutEnd(suffix, head, piece string) {
 	b, many := p.front.h, strings.Repeat(piece, 64<<10/len(piece)+1)
-	p.front.h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	p.front.answer(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || !strings.HasSuffix(r.URL.Path, suffix) {
 			b.ServeHTTP(w, r)
 			return
