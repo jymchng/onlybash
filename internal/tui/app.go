@@ -1487,6 +1487,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.applyExternalEdit(msg)
 		return m, nil
 
+	case runCallsMsg:
+		if m.runs != nil {
+			m.runs.calls.add(msg)
+		}
 	case runNoteMsg:
 		return m, m.ranOnRun(msg)
 	case shellDetailMsg:

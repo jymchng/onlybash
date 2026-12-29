@@ -125,6 +125,10 @@
     "other": "vor %d Tagen"
   },
   "%d declined": "%d abgelehnt",
+  "%d earlier calls": {
+    "one": "",
+    "other": ""
+  },
   "%d expected rebuilds (compaction)": {
     "one": "%d erwarteter Neuaufbau (Zusammenfassen)",
     "other": "%d erwartete Neuaufbauten (Zusammenfassen)"
@@ -532,6 +536,7 @@
   "It is not there yet.": "Noch nicht da.",
   "It keeps its name. ": "Sie behält ihren Namen. ",
   "It was stopped; the script got null.": "Er wurde beendet; das Skript bekam null.",
+  "Its list": "",
   "Its turn ends. The conversation is kept.": "Ihre Runde endet. Die Unterhaltung bleibt.",
   "Keep it": "Behalten",
   "Keys: %s": "Schlüssel: %s",
@@ -884,6 +889,7 @@
   "Tip: Type /plan to see a plan before anything changes": "Tipp: /plan zeigt einen Plan, bevor sich etwas ändert",
   "Tokens by model": "Token nach Modell",
   "Tool ": "Werkzeug ",
+  "Tool calls": "",
   "Tool calls refused in this conversation, newest first.": "In dieser Unterhaltung verweigerte Werkzeugaufrufe, neueste zuerst.",
   "Tool calls this session": "Werkzeugaufrufe dieser Sitzung",
   "Tools": "Werkzeuge",
@@ -1217,6 +1223,10 @@
   },
   "you: ": "du: ",
   "… %d lines not shown": "… %d Zeilen fehlen hier",
+  "… %d more lines": {
+    "one": "",
+    "other": ""
+  },
   "… %d more lines; the conversation has all of it": {
     "one": "… %d weitere Zeile; die Unterhaltung enthält alles",
     "other": "… %d weitere Zeilen; die Unterhaltung enthält alles"
@@ -1247,8 +1257,10 @@
   "↑/↓ to navigate · x to stop · enter to view · esc to close": "↑/↓ bewegt · x beendet · enter zeigt · esc schließt",
   "↑/↓ to navigate · ←/→ to switch · / to search · enter to select · esc to close": "↑/↓ bewegt · ←/→ wechselt · / sucht · enter wählt · esc schließt",
   "↑/↓ to navigate · ←/→ to switch · enter to select · esc to close": "↑/↓ bewegt · ←/→ wechselt · enter wählt · esc schließt",
-  "↑/↓ to scroll · x to stop it · r to start it again · ← to go back · esc to close": "↑/↓ blättert · x beendet ihn · r startet ihn neu · ← geht zurück · esc schließt",
-  "↑/↓ to scroll · ← to go back · esc to close": "↑/↓ blättert · ← geht zurück · esc schließt",
+  "↑/↓ to scroll · enter to see all · x to stop it · r to start it again · ← to go back · esc to close": "",
+  "↑/↓ to scroll · enter to see all · ← to go back · esc to close": "",
+  "↑/↓ to scroll · enter to see less · x to stop it · r to start it again · ← to go back · esc to close": "",
+  "↑/↓ to scroll · enter to see less · ← to go back · esc to close": "",
   "↑/↓ to select": "↑/↓ wählt",
   "↑/↓ to select · ctrl+x ctrl+k to stop all agents": "↑/↓ wählt · ctrl+x ctrl+k hält alle Agenten an",
   "↑/↓ to select · enter for its agents": "↑/↓ bewegt · enter zeigt die Agenten",
