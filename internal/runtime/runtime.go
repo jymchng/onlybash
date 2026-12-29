@@ -350,6 +350,8 @@ type Config struct {
 	// (outside.go), ManagedRulesOnly allowManagedPermissionRulesOnly,
 	// HooksLocked strictPluginOnlyCustomization for hooks.
 	BlockReads, BlockWrites, ManagedRulesOnly, HooksLocked bool
+	// Restricted is --restricted (restricted.go); Task is set then.
+	Restricted bool
 	// EffortCap is the highest effort a model may run at (maxEffortLevel), ""
 	// for no limit; may be nil.
 	EffortCap func(model string) string

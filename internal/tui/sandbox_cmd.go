@@ -16,6 +16,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -25,12 +26,12 @@ var sandboxChoices = []struct {
 	choice       config.Choice
 	label, words string
 }{
-	{config.SandboxAuto, "Sandbox commands, with auto-allow", "auto-allow"},
-	{config.SandboxAsk, "Sandbox commands, with regular permissions", "regular on"},
-	{"", "No sandbox", "off"},
+	{config.SandboxAuto, i18n.Mark("Sandbox commands, with auto-allow"), "auto-allow"},
+	{config.SandboxAsk, i18n.Mark("Sandbox commands, with regular permissions"), "regular on"},
+	{"", i18n.Mark("No sandbox"), "off"},
 }
 
-const sandboxUsage = "Usage: /sandbox [auto-allow|regular|off]"
+var sandboxUsage = i18n.Mark("Usage: /sandbox [auto-allow|regular|off]")
 
 // sandboxView is the open panel.
 type sandboxView struct {
@@ -59,13 +60,13 @@ func (m *model) sandboxCommand(args string) tea.Cmd {
 			return slices.Contains(strings.Fields(c.words), word)
 		})
 		if pick < 0 {
-			m.sessionReply(command, sandboxUsage, true)
+			m.sessionReply(command, i18n.Look(sandboxUsage), true)
 			return nil
 		}
 	}
 	dir, here := m.styleDir()
 	if !here {
-		m.sessionReply(command, "The sandbox is set on the computer the session runs on.", true)
+		m.sessionReply(command, i18n.T("The sandbox is set on the computer the session runs on."), true)
 		return nil
 	}
 	st, err := config.LoadSettings()
@@ -75,10 +76,10 @@ func (m *model) sandboxCommand(args string) tea.Cmd {
 	}
 	switch st.Executor {
 	case "docker":
-		m.sessionReply(command, "Commands run in a Docker container here (executor), so there is no sandbox to choose.", false)
+		m.sessionReply(command, i18n.T("Commands run in a Docker container here (executor), so there is no sandbox to choose."), false)
 		return nil
 	case "none":
-		m.sessionReply(command, "No commands run here (executor is none), so there is no sandbox to choose.", false)
+		m.sessionReply(command, i18n.T("No commands run here (executor is none), so there is no sandbox to choose."), false)
 		return nil
 	}
 	c, sid, try := m.opts.Client, m.sessionID, m.opts.TrySandbox
@@ -101,9 +102,9 @@ func (m *model) sandboxCommand(args string) tea.Cmd {
 		}
 		if try != nil {
 			if err := try(ctx); err != nil {
-				msg.missing = "the sandbox did not start just now: " + err.Error()
+				msg.missing = i18n.T("the sandbox did not start just now: ") + err.Error()
 				if errors.Is(err, sandbox.ErrMissing) {
-					msg.missing = "there is no sandbox on this computer: " + sandbox.Reason(err)
+					msg.missing = i18n.T("there is no sandbox on this computer: ") + sandbox.Reason(err)
 				}
 			}
 		}
@@ -119,7 +120,7 @@ func (m *model) applySandboxReady(msg sandboxReadyMsg) {
 	}
 	now, err := config.SandboxSettingIn(v.dirs)
 	if err != nil {
-		m.sessionReply("/sandbox", "No command runs until this is corrected: "+m.errText(err, "/sandbox"), true)
+		m.sessionReply("/sandbox", i18n.T("No command runs until this is corrected: ")+m.errText(err, "/sandbox"), true)
 		return
 	}
 	switch {
@@ -138,45 +139,45 @@ func (m *model) chooseSandbox(v *sandboxView, pick int) {
 	c := sandboxChoices[pick]
 	command := "/sandbox " + strings.Fields(c.words)[0]
 	if c.choice != "" && v.missing != "" {
-		m.sessionReply(command, "Not changed: "+termtext.Printable(v.missing), true)
+		m.sessionReply(command, i18n.T("Not changed: ")+termtext.Printable(v.missing), true)
 		return
 	}
 	if err := config.SetSandboxChoice(v.dirs[0], c.choice); err != nil {
-		m.sessionReply(command, "Not saved. "+m.errText(err, command), true)
+		m.sessionReply(command, i18n.T("Not saved. ")+m.errText(err, command), true)
 		return
 	}
 	now, err := config.SandboxSettingIn(v.dirs)
 	if err != nil {
-		m.sessionReply(command, "No command runs until this is corrected: "+m.errText(err, command), true)
+		m.sessionReply(command, i18n.T("No command runs until this is corrected: ")+m.errText(err, command), true)
 		return
 	}
 	by := strings.Join(config.SandboxedBy(v.dirs[0], v.dirs), ", ")
 	var text string
 	switch {
 	case !now.On():
-		text = "Sandbox off for this project: commands run with your own rights."
+		text = i18n.T("Sandbox off for this project: commands run with your own rights.")
 	case c.choice == "":
-		text = "The sandbox stays on (" + now.ModeName() + "): " + by + " asks for it. /sandbox off is kept for this project."
+		text = i18n.F("The sandbox stays on (%s): %s asks for it. /sandbox off is kept for this project.", now.ModeName(), by)
 	case now.AutoAllowed():
-		text = "✓ Sandbox enabled with auto-allow: commands in it run without a question."
+		text = i18n.T("✓ Sandbox enabled with auto-allow: commands in it run without a question.")
 	default:
-		text = "✓ Sandbox enabled with regular bash permissions"
+		text = i18n.T("✓ Sandbox enabled with regular bash permissions")
 		if c.choice == config.SandboxAuto {
-			text += ": your settings turn auto-allow off."
+			text += i18n.T(": your settings turn auto-allow off.")
 		}
 	}
 	if now.On() && v.closed != "" {
 		text += "\n" + closedHosts(v.closed)
 	}
 	if !now.On() || c.choice != "" {
-		text += "\nIt counts from the next turn, in every conversation in this project."
+		text += "\n" + i18n.T("It counts from the next turn, in every conversation in this project.")
 	}
 	m.sessionReply(command, text, false)
 }
 
 // closedHosts says why no host is offered after a turn.
 func closedHosts(by string) string {
-	return "Commands in it reach listed hosts only, and no other can be allowed from here: " + termtext.Printable(by) + "."
+	return i18n.F("Commands in it reach listed hosts only, and no other can be allowed from here: %s.", termtext.Printable(by))
 }
 
 func (m *model) handleSandboxKey(msg tea.KeyMsg) {
@@ -199,15 +200,15 @@ func (m *model) handleSandboxKey(msg tea.KeyMsg) {
 
 func (m *model) sandboxTab() []string {
 	v, st := m.info.sandbox, m.styles
-	out := []string{"Commands in the sandbox can write in the project folder only, and have no network unless sandboxNetwork is on.", ""}
+	out := []string{i18n.T("Commands in the sandbox can write in the project folder only, and have no network unless sandboxNetwork is on."), ""}
 	if v.closed != "" {
-		out = []string{"Commands in the sandbox can write in the project folder only. " + closedHosts(v.closed), ""}
+		out = []string{i18n.T("Commands in the sandbox can write in the project folder only. ") + closedHosts(v.closed), ""}
 	}
 	if v.missing != "" {
-		out = append(out, st.yellow.Render("T"+termtext.Printable(v.missing[1:])), "")
+		out = append(out, st.yellow.Render(capitalize(termtext.Printable(v.missing))), "")
 	}
 	for i, c := range sandboxChoices {
-		row := "  " + string(rune('1'+i)) + ". " + c.label
+		row := "  " + string(rune('1'+i)) + ". " + i18n.Look(c.label)
 		if i == v.sel {
 			row = "❯" + row[1:]
 		}
@@ -220,7 +221,7 @@ func (m *model) sandboxTab() []string {
 		out = append(out, st.hit(hitEnter, i, i == v.sel)+row)
 	}
 	if by := config.SandboxedBy(v.dirs[0], v.dirs); len(by) > 0 {
-		out = append(out, "", "Always on here, asked for by "+strings.Join(by, ", ")+". What you choose can only add to it.")
+		out = append(out, "", i18n.F("Always on here, asked for by %s. What you choose can only add to it.", strings.Join(by, ", ")))
 	}
-	return append(out, "", st.dim.Render("Kept for this project, in your OnlyBash folder"))
+	return append(out, "", st.dim.Render(i18n.T("Kept for this project, in your OnlyBash folder")))
 }

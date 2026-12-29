@@ -5,7 +5,6 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/snapshot"
 )
 
@@ -70,11 +70,11 @@ func (s *rewindSheet) preview(ctx context.Context, c *client.Client) error {
 }
 
 func (s *rewindSheet) choices() []rewindChoice {
-	leave := rewindChoice{label: "Leave everything as it is"}
+	leave := rewindChoice{label: i18n.T("Leave everything as it is")}
 	if len(s.plan.Conflicts) == 0 {
-		return []rewindChoice{{label: "Restore", onConflict: "refuse"}, leave}
+		return []rewindChoice{{label: i18n.T("Restore"), onConflict: "refuse"}, leave}
 	}
-	out := []rewindChoice{{label: "Restore the rest, keep these as they are now", onConflict: "skip"}}
+	out := []rewindChoice{{label: i18n.T("Restore the rest, keep these as they are now"), onConflict: "skip"}}
 	forced := 0
 	for _, c := range s.plan.Conflicts {
 		if c.CanForce {
@@ -82,7 +82,7 @@ func (s *rewindSheet) choices() []rewindChoice {
 		}
 	}
 	if forced > 0 {
-		out = append(out, rewindChoice{label: fmt.Sprintf("Restore them too, replacing what is there now (%s; /rewind undo brings it back)", countFiles(forced)), onConflict: "force"})
+		out = append(out, rewindChoice{label: i18n.F("Restore them too, replacing what is there now (%s; /rewind undo brings it back)", countFiles(forced)), onConflict: "force"})
 	}
 	return append(out, leave)
 }
@@ -95,7 +95,7 @@ func (s *rewindSheet) apply(ctx context.Context, c *client.Client, onConflict st
 	res, err := c.Rewind(ctx, s.session, req)
 	if client.IsRewindConflict(err) {
 		again := *s
-		again.note = "Files changed since the preview. Look again:"
+		again.note = i18n.T("Files changed since the preview. Look again:")
 		if perr := again.preview(ctx, c); perr == nil {
 			return rewindPreviewMsg{sheet: &again}
 		}
@@ -108,12 +108,12 @@ func (s *rewindSheet) apply(ctx context.Context, c *client.Client, onConflict st
 		return rewindFilesMsg{command: s.command, session: s.session, text: text, failed: failed}
 	}
 	msg := rewoundMsg{command: s.command, prompt: s.prompt, fresh: res.Conversation == "new_session",
-		note:   "Rewound the conversation to before this prompt; it is back in the input. " + text,
+		note:   i18n.T("Rewound the conversation to before this prompt; it is back in the input. ") + text,
 		target: rewindTarget{n: s.n, session: s.session, task: s.task}}
 	if !msg.fresh {
 		entries, _, err := transcriptPrompts(ctx, c, s.session)
 		if err != nil {
-			msg.note += " The conversation could not be drawn again; /resume opens it."
+			msg.note += i18n.T(" The conversation could not be drawn again; /resume opens it.")
 		}
 		msg.entries = entries
 	}
@@ -126,50 +126,48 @@ func restoredText(res *client.RewindResult) (text string, failed bool) {
 	if f == nil {
 		f = &snapshot.Result{}
 	}
-	var parts []string
-	if n := len(f.Restored); n > 0 {
-		parts = append(parts, "restored "+countFiles(n))
-	}
-	if n := len(f.Deleted); n > 0 {
-		parts = append(parts, "deleted "+countFiles(n))
-	}
-	if len(parts) == 0 {
-		text = "No files needed restoring."
-	} else {
-		text = strings.Join(parts, ", ")
-		text = strings.ToUpper(text[:1]) + text[1:] + ". /rewind undo takes that back."
+	back, gone := countFiles(len(f.Restored)), countFiles(len(f.Deleted))
+	switch {
+	case len(f.Restored)+len(f.Deleted) == 0:
+		text = i18n.T("No files needed restoring.")
+	case len(f.Deleted) == 0:
+		text = i18n.F("Restored %s. /rewind undo takes that back.", back)
+	case len(f.Restored) == 0:
+		text = i18n.F("Deleted %s. /rewind undo takes that back.", gone)
+	default:
+		text = i18n.F("Restored %s, deleted %s. /rewind undo takes that back.", back, gone)
 	}
 	if len(f.Failed) > 0 {
 		for i, name := range slices.Concat(f.Restored, f.Deleted) {
 			if i == 5 {
-				text += fmt.Sprintf("\n… and %d more", len(f.Restored)+len(f.Deleted)-i)
+				text += "\n" + i18n.F("… and %d more", len(f.Restored)+len(f.Deleted)-i)
 				break
 			}
-			how := "Restored"
-			if i >= len(f.Restored) {
-				how = "Deleted"
+			if i < len(f.Restored) {
+				text += "\n" + i18n.F("Restored: %s", showPath(name))
+			} else {
+				text += "\n" + i18n.F("Deleted: %s", showPath(name))
 			}
-			text += "\n" + how + ": " + showPath(name)
 		}
 	}
 	if n := len(f.Skipped); n > 0 {
-		text += fmt.Sprintf(" Left %s as they are.", countFiles(n))
+		text += i18n.F(" Left %s as they are.", countFiles(n))
 	}
 	for i, x := range f.Failed {
 		if i == 5 {
-			text += fmt.Sprintf("\n… and %d more", len(f.Failed)-i)
+			text += "\n" + i18n.F("… and %d more", len(f.Failed)-i)
 			break
 		}
-		text += fmt.Sprintf("\nNot restored: %s: %s", showPath(x.Path), x.Reason)
+		text += "\n" + i18n.F("Not restored: %s: %s", showPath(x.Path), x.Reason)
 	}
 	if len(f.Failed) > 0 && res.Scope == "both" {
-		text += "\nThe conversation was not rewound."
+		text += "\n" + i18n.T("The conversation was not rewound.")
 	}
 	if len(f.Failed) > 0 {
-		text += "\nThe same rewind again restores the rest."
+		text += "\n" + i18n.T("The same rewind again restores the rest.")
 	}
 	if res.ConversationError != "" {
-		text += "\nThe conversation was not rewound: " + res.ConversationError
+		text += "\n" + i18n.T("The conversation was not rewound: ") + res.ConversationError
 	}
 	return text, len(f.Failed) > 0 || res.ConversationError != ""
 }
@@ -178,27 +176,27 @@ func restoredText(res *client.RewindResult) (text string, failed bool) {
 func conflictText(reason string) string {
 	switch reason {
 	case snapshot.ReasonEditedSince:
-		return "changed after the agent's last turn"
+		return i18n.T("changed after the agent's last turn")
 	case snapshot.ReasonEditedBetween:
-		return "changed between two turns"
+		return i18n.T("changed between two turns")
 	case snapshot.ReasonShared:
-		return "another conversation was working here too"
+		return i18n.T("another conversation was working here too")
 	case snapshot.ReasonUnfinished:
-		return "the turn was cut off, so who changed it is not known"
+		return i18n.T("the turn was cut off, so who changed it is not known")
 	case snapshot.ReasonMissingBlob:
-		return "git no longer has the old content; stays as it is"
+		return i18n.T("git no longer has the old content; stays as it is")
 	case snapshot.ReasonWasIgnored:
-		return "git ignored it before, so the old content is not known; stays as it is"
+		return i18n.T("git ignored it before, so the old content is not known; stays as it is")
 	case snapshot.ReasonNotCaptured:
-		return "no snapshot holds what is there now; stays as it is"
+		return i18n.T("no snapshot holds what is there now; stays as it is")
 	case snapshot.ReasonSymlinkParent:
-		return "its folder is a symlink now; stays as it is"
+		return i18n.T("its folder is a symlink now; stays as it is")
 	case snapshot.ReasonTooLarge:
-		return "too large for snapshots; stays as it is"
+		return i18n.T("too large for snapshots; stays as it is")
 	case snapshot.ReasonNested:
-		return "in a repository of its own; stays as it is"
+		return i18n.T("in a repository of its own; stays as it is")
 	}
-	return "not covered by snapshots; stays as it is"
+	return i18n.T("not covered by snapshots; stays as it is")
 }
 
 // showPath makes a file name safe to print: names may hold escapes.
@@ -266,15 +264,15 @@ func (m *model) renderRewindSheet(width int) string {
 		}
 	}
 	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n")
-	title := fmt.Sprintf("Restore files to before prompt %d", s.n)
+	title := i18n.F("Restore files to before prompt %d", s.n)
 	if s.list != nil {
-		title = "Rewind to before a prompt"
+		title = i18n.T("Rewind to before a prompt")
 	} else if s.menu != nil {
-		title = fmt.Sprintf("Rewind to prompt %d", s.n)
+		title = i18n.F("Rewind to prompt %d", s.n)
 	} else if s.undo {
-		title = "Undo the last restore"
+		title = i18n.T("Undo the last restore")
 	} else if s.scope == "both" {
-		title = fmt.Sprintf("Rewind the conversation and files to before prompt %d", s.n)
+		title = i18n.F("Rewind the conversation and files to before prompt %d", s.n)
 	}
 	line(st.bold.Render(title))
 	if s.prompt != "" {
@@ -299,37 +297,37 @@ func (m *model) renderRewindSheet(width int) string {
 		line(head)
 		for i, n := range names {
 			if i == rewindRows && len(names) > rewindRows+1 {
-				line(st.dim.Render(fmt.Sprintf("  … and %d more", len(names)-i)))
+				line(st.dim.Render(i18n.F("  … and %d more", len(names)-i)))
 				break
 			}
 			line("  " + showPath(n))
 		}
 	}
-	paths(fmt.Sprintf("Restore %s:", countFiles(len(s.plan.Restored))), s.plan.Restored)
-	paths(fmt.Sprintf("Delete %s created since:", countFiles(len(s.plan.Deleted))), s.plan.Deleted)
+	paths(i18n.F("Restore %s:", countFiles(len(s.plan.Restored))), s.plan.Restored)
+	paths(i18n.F("Delete %s created since:", countFiles(len(s.plan.Deleted))), s.plan.Deleted)
 	if len(s.plan.Restored)+len(s.plan.Deleted)+len(s.plan.Conflicts) == 0 {
-		line("No files need restoring.")
+		line(i18n.T("No files need restoring."))
 	}
 	if len(s.plan.Conflicts) > 0 {
 		names := make([]string, len(s.plan.Conflicts))
 		for i, c := range s.plan.Conflicts {
 			names[i] = c.Path
 		}
-		line(st.yellow.Render(countFiles(len(names)) + " cannot be restored without asking:"))
+		line(st.yellow.Render(i18n.F("%s cannot be restored without asking:", countFiles(len(names)))))
 		for i, c := range s.plan.Conflicts {
 			if i == rewindRows && len(names) > rewindRows+1 {
-				line(st.dim.Render(fmt.Sprintf("  … and %d more", len(names)-i)))
+				line(st.dim.Render(i18n.F("  … and %d more", len(names)-i)))
 				break
 			}
 			line("  " + showPath(c.Path) + st.dim.Render(" · "+conflictText(c.Reason)))
 		}
 	}
 	if n := len(s.plan.NotCovered); n > 0 {
-		para(st.dim.Render(fmt.Sprintf("Not covered by snapshots, never touched: %s%s", showPath(s.plan.NotCovered[0].Path), andMore(n-1))))
+		para(st.dim.Render(i18n.F("Not covered by snapshots, never touched: %s%s", showPath(s.plan.NotCovered[0].Path), andMore(n-1))))
 	}
 	b.WriteString("\n")
 	if s.busy {
-		line("Restoring…")
+		line(i18n.T("Restoring…"))
 		return b.String()
 	}
 	for i, c := range s.choices() {
@@ -340,7 +338,7 @@ func (m *model) renderRewindSheet(width int) string {
 		line(st.hit(hitEnter, i, i == s.sel) + mark + text)
 	}
 	b.WriteString("\n")
-	line(st.dim.Render("↑/↓ to choose · enter to apply · esc to " + s.escWord()))
+	line(st.dim.Render(i18n.T("↑/↓ to choose · enter to apply · ") + s.escHint()))
 	return b.String()
 }
 
@@ -348,5 +346,5 @@ func andMore(n int) string {
 	if n <= 0 {
 		return ""
 	}
-	return fmt.Sprintf(" and %d more", n)
+	return i18n.F(" and %d more", n)
 }

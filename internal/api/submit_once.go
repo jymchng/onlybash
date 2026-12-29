@@ -38,7 +38,7 @@ func submittedID(key string) string {
 // submittedBefore answers a request that an earlier one with the same key
 // made a task of. It comes before the checks of what is asked: the turn that
 // runs may be the reason why they would fail now.
-func (s *Server) submittedBefore(w http.ResponseWriter, r *http.Request, key string) bool {
+func (s *Server) submittedBefore(w http.ResponseWriter, r *http.Request, key, agent string, in *taskSubmit) bool {
 	if key == "" {
 		return false
 	}
@@ -49,12 +49,19 @@ func (s *Server) submittedBefore(w http.ResponseWriter, r *http.Request, key str
 	case err != nil:
 		respondError(w, r, err)
 	default:
-		s.answerSubmitted(w, t)
+		s.answerSubmitted(w, r, t, agent, in)
 	}
 	return true
 }
 
-func (s *Server) answerSubmitted(w http.ResponseWriter, t *core.Task) {
+// answerSubmitted answers with the task that an earlier request with this key
+// made. A key that was used for something else is refused: the sender would
+// take the other's turn for its own, and nobody would do what it asked.
+func (s *Server) answerSubmitted(w http.ResponseWriter, r *http.Request, t *core.Task, agent string, in *taskSubmit) {
+	if t.AgentID != agent || t.Input != in.Input || in.SessionID != "" && t.SessionID != in.SessionID {
+		respondError(w, r, errConflict("the Idempotency-Key was used for another request; send a new one"))
+		return
+	}
 	if t.State == core.TaskAccepted {
 		s.launch(t) // the request that made it may not have got that far
 	}

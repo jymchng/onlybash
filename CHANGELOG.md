@@ -11,6 +11,66 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.213] - 2026-12-29
+
+### Added
+
+- **`--restricted`** (`ONLYBASH_RESTRICTED=1`) holds a conversation to a short list of tools inside the working folders, for work on files that you do not trust. Commands only with the sandbox, and only when `--tools` names them. It does not confine what a command may read. (card #515)
+- `--plugin-url` takes a plugin from an address for one conversation. You see what is in it and are asked; the yes holds for exactly these files. (card #515)
+- Plugins may bring MCP servers as bundles (`.mcpb`, `.dxt`). (card #515)
+- **Hooks of the type `agent`**: a subagent looks into the matter with tools before it says yes or no. Tried with a stand-in model only. (card #515)
+- `customHeadersHelper`: a command from your own settings gives the headers for the model's requests, for a gateway with short-lived tokens. (card #518)
+- `/help` begins with how to stop, go back, see the cost and find a conversation, and scrolls in a small window. (card #510)
+- German: the answers of small commands and screen reader mode. (card #496)
+
+### Changed
+
+- **A remote MCP server that is lost is tried again for up to a day**, at most five minutes apart; `/mcp` shows it, and disabling the server stops it. (card #520)
+- `onlybash plugin update` shows plugins with hooks once more for your approval, as OnlyBash now runs a kind of hook that it left out before. Until then they go on as you approved them. (card #515)
+
+### Fixed
+
+- A refused call to an MCP server no longer ends the other calls to it. (card #520)
+- `onlybash --continue` in a folder without a conversation says how to find those of other folders. (card #510)
+- After `go install ...@latest` the program knows its version. (card #510)
+
+### What scripts will notice
+
+- **`onlybash -p` waits for background commands** that its conversation started, for up to 30 minutes, 10 with one prompt as text, and answers again with their outcome. `-p "start the dev server"` used to end at once and leave the server running. (card #520)
+- A managed hook that gave no answer is a warning on stderr. (card #520)
+- `system/init` names the built-in commands that work with `-p`; a failed `result` has `api_error_status`; `permission_denials` has those of subagents too. (card #520)
+
+## [0.8.212] - 2026-12-29
+
+### Security
+
+- Auto mode no longer takes a program for the project's own when the call fetches it from another place. (card #517)
+- `PreToolUse` hooks on `Edit` and `Write` hear of a link's target. With such hooks, a command that names more than 50 files is refused. (card #517)
+- Goal-max keeps your flags and mode when a program of the agent wrote to the conversation. (card #517)
+- `/import claude` shows all permission rules of a repository that would go into your own file, not only the first five. (card #517)
+- `onlybash status` and the lists of goal-max show no control characters from titles and commands. (card #517)
+
+### Added
+
+- `ONLYBASH_MCP_ALLOWLIST_ENV=1` gives MCP servers only the basic variables and their own `env`, instead of all variables of your terminal. (card #517)
+- German: goals, goal-max, `/rewind`, `/export`, `/diff`, `/theme`, `/sandbox`, `/effort`, `/copy`, `/btw`, the transcript and more. (card #496)
+- `/workflows` shows an agent's tool calls and its list. `/skill-doctor` names plugins none of whose skills ran in the last 30 days. (card #520)
+
+### Changed
+
+- **`/plan` leaves the permission mode alone** in a window of 110 columns or more, where the plan stands beside the conversation, as in Claude Code: the agent is asked for a plan first and may do meanwhile what the mode allows. `Shift+Tab` turns on plan mode, in which nothing is changed. In a narrower window `/plan` turns it on as before. (card #520)
+
+### Fixed
+
+- **`onlybash attach` no longer crashes at its start**, as it did since v0.8.209. `onlybash agents` had the same fault in it. (card #508)
+- A conversation could look idle for a moment between the end of a turn and the messages that waited for it. (card #520)
+- A slow git no longer leaves the status line empty. (card #520)
+- A turn waits for a skill that runs apart (`context: fork`) while an earlier use of it still works. (card #520)
+
+### What scripts will notice
+
+- An `Idempotency-Key` that was used for another text, agent or conversation is refused with 409. (card #517)
+
 ## [0.8.211] - 2026-12-29
 
 ### Security

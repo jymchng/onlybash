@@ -9,10 +9,53 @@ import (
 )
 
 // Uses is how often each skill ran on this computer, by its name, since the
-// counting began. Nothing else about a use is kept.
+// counting began, and the day of the last time. Nothing else about a use is
+// kept.
 type Uses struct {
-	Since time.Time      `json:"since,omitzero"`
-	Count map[string]int `json:"count,omitempty"`
+	Since time.Time         `json:"since,omitzero"`
+	Count map[string]int    `json:"count,omitempty"`
+	Last  map[string]string `json:"last,omitempty"` // 2026-12-29
+}
+
+// idleAfter is after how long without a use a plugin is named.
+const idleAfter = 30 * 24 * time.Hour
+
+// Add counts one use.
+func (u *Uses) Add(name string, now time.Time) {
+	if u.Since.IsZero() {
+		u.Since = now.UTC().Truncate(time.Second)
+	}
+	if u.Count == nil {
+		u.Count = map[string]int{}
+	}
+	if u.Last == nil {
+		u.Last = map[string]string{}
+	}
+	u.Count[name]++
+	u.Last[name] = now.Format(time.DateOnly)
+}
+
+// IdlePlugins are the plugins none of whose skills ran lately. A skill whose
+// uses were counted before the day was kept says nothing, and so does a plugin
+// without skills.
+func IdlePlugins(costs []Cost, uses *Uses, now time.Time) (idle []string) {
+	if uses == nil || uses.Since.IsZero() || now.Sub(uses.Since) < idleAfter {
+		return nil
+	}
+	busy, from := map[string]bool{}, now.Add(-idleAfter).Format(time.DateOnly)
+	for i := range costs {
+		s := &costs[i].Skill
+		if s.Plugin != "" {
+			busy[s.Plugin] = busy[s.Plugin] || uses.Count[s.Name] > 0 && (uses.Last[s.Name] == "" || uses.Last[s.Name] >= from)
+		}
+	}
+	for p, b := range busy {
+		if !b {
+			idle = append(idle, p)
+		}
+	}
+	sort.Strings(idle)
+	return idle
 }
 
 // Cost is one skill in the report of /skill-doctor.
@@ -95,7 +138,11 @@ func CostSummary(costs []Cost, uses *Uses) string {
 	case uses.Since.IsZero():
 		return text + "\nNo skill has run on this computer since the counting began."
 	}
-	return text + fmt.Sprintf("\nNever used but listed: %d, counted on this computer since %s.", waste, uses.Since.Local().Format("2006-01-02"))
+	text += fmt.Sprintf("\nNever used but listed: %d, counted on this computer since %s.", waste, uses.Since.Local().Format("2006-01-02"))
+	if idle := IdlePlugins(costs, uses, time.Now()); len(idle) > 0 {
+		text += "\nPlugins with no skill used in the last 30 days: " + strings.Join(idle, ", ") + "."
+	}
+	return text
 }
 
 // CostReport is /skill-doctor as text.

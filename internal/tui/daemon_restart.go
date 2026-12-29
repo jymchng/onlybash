@@ -8,14 +8,13 @@ package tui
 
 import (
 	"context"
-	"fmt"
-	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // restartInfoMsg is what the daemon runs, read before asking to confirm.
@@ -36,7 +35,7 @@ type daemonReboundMsg struct {
 func (m *model) restartDaemonCommand() tea.Cmd {
 	c := m.opts.Client
 	if m.opts.RestartDaemon == nil || c == nil {
-		m.sessionReply("/restart-daemon", "This session does not use the per-user daemon (--server); restart that server yourself", true)
+		m.sessionReply("/restart-daemon", i18n.T("This session does not use the per-user daemon (--server); restart that server yourself"), true)
 		return nil
 	}
 	return func() tea.Msg {
@@ -57,11 +56,11 @@ func (m *model) restartDaemonCommand() tea.Cmd {
 func (m *model) applyRestartInfo(msg restartInfoMsg) tea.Cmd {
 	if msg.err == nil && msg.tasks+msg.shells > 0 {
 		m.confirmRestart = true
-		m.sessionReply("/restart-daemon", fmt.Sprintf("Restarting stops %s and %s. Restart the daemon? (y/n)",
-			plural(msg.tasks, "running task", "running tasks"), plural(msg.shells, "background shell", "background shells")), false)
+		m.sessionReply("/restart-daemon", i18n.F("Restarting stops %s and %s. Restart the daemon? (y/n)",
+			i18n.N(msg.tasks, "%d running task", "%d running tasks"), i18n.N(msg.shells, "%d background shell", "%d background shells")), false)
 		return nil
 	}
-	m.sessionReply("/restart-daemon", "Restarting the daemon…", false)
+	m.sessionReply("/restart-daemon", i18n.T("Restarting the daemon…"), false)
 	return m.restartDaemon()
 }
 
@@ -69,11 +68,11 @@ func (m *model) applyRestartInfo(msg restartInfoMsg) tea.Cmd {
 func (m *model) answerRestart(text string) tea.Cmd {
 	m.confirmRestart = false
 	m.addPrompt(text)
-	if a := strings.ToLower(strings.TrimSpace(text)); a == "y" || a == "yes" {
-		m.history = append(m.history, m.styles.dim.Render("  Restarting the daemon…")+"\n\n")
+	if saidYes(text) {
+		m.history = append(m.history, m.styles.dim.Render("  "+i18n.T("Restarting the daemon…"))+"\n\n")
 		return m.restartDaemon()
 	}
-	m.history = append(m.history, m.styles.dim.Render("  Kept the daemon running")+"\n\n")
+	m.history = append(m.history, m.styles.dim.Render("  "+i18n.T("Kept the daemon running"))+"\n\n")
 	return nil
 }
 
@@ -151,10 +150,10 @@ func awaitHost(c *client.Client) tea.Cmd {
 func (m *model) handleHandoverNote(n client.Notification) tea.Cmd {
 	switch n.State {
 	case "abandoned": // up to v0.8.207
-		m.history = append(m.history, m.styles.yellow.Render("⚠ the daemon kept running: tasks were still busy when the handover limit passed · /restart-daemon switches now")+"\n\n")
+		m.history = append(m.history, m.styles.yellow.Render("⚠ "+i18n.T("the daemon kept running: tasks were still busy when the handover limit passed · /restart-daemon switches now"))+"\n\n")
 		return nil
 	default:
-		m.history = append(m.history, m.styles.dim.Render("  ↻ the daemon is switching to the installed version…")+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render("  ↻ "+i18n.T("the daemon is switching to the installed version…"))+"\n\n")
 		return rebindAfterHandover(m.opts.Client)
 	}
 }
@@ -163,20 +162,20 @@ func (m *model) handleHandoverNote(n client.Notification) tea.Cmd {
 // the next daemon.
 func (m *model) applyRebound(msg daemonReboundMsg) tea.Cmd {
 	if msg.kept {
-		m.history = append(m.history, m.errorLine("Not restarted: "+msg.err.Error()))
+		m.history = append(m.history, m.errorLine(i18n.T("Not restarted: ")+msg.err.Error()))
 		return nil
 	}
 	if msg.err != nil {
 		text := m.errText(msg.err, "/restart-daemon")
 		if text == msg.err.Error() { // only the reason, not yet what to do
-			text += ". onlybash logs says more; /restart-daemon tries again."
+			text += i18n.T(". onlybash logs says more; /restart-daemon tries again.")
 		}
-		m.history = append(m.history, m.errorLine("The daemon is not back. "+text))
+		m.history = append(m.history, m.errorLine(i18n.T("The daemon is not back. ")+text))
 		return nil
 	}
-	verb := "switched to the installed version"
+	verb := i18n.T("switched to the installed version")
 	if msg.restarted {
-		verb = "restarted"
+		verb = i18n.T("restarted")
 	}
 	m.history = append(m.history, m.styles.dim.Render("  ↻ daemon "+verb+" · "+msg.url)+"\n\n")
 	if m.notes != nil {

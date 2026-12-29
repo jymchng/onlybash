@@ -150,6 +150,7 @@ type Client struct {
 	given  atomic.Pointer[given]
 	nextID atomic.Int64
 	tokens atomic.Int64 // of the calls that are followed
+	calls  atomic.Int64 // under way
 	// ServerName and ServerVersion come from the initialize result.
 	ServerName    string
 	ServerVersion string
@@ -403,6 +404,8 @@ func (c *Client) LeftOut() []string {
 
 // CallTool invokes a tool.
 func (c *Client) CallTool(ctx context.Context, name string, args json.RawMessage) (*CallResult, error) {
+	c.calls.Add(1)
+	defer c.calls.Add(-1)
 	if len(args) == 0 {
 		args = json.RawMessage("{}")
 	}
@@ -473,7 +476,7 @@ type stdioTransport struct {
 func startStdio(cfg ServerConfig, dir string, inbound receiver) (*stdioTransport, error) {
 	cmd := exec.Command(cfg.Command, cfg.Args...)
 	cmd.Dir = dir
-	cmd.Env = envvar.WithoutTelemetry(os.Environ())
+	cmd.Env = envvar.ForMCP(os.Environ())
 	for k, v := range cfg.Env {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}

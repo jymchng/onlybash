@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -84,17 +85,17 @@ func changesBlock(o *Options, v any, limit, width int) string {
 		}
 	}
 	if left > 0 {
-		more := fmt.Sprintf("… +%d %s", left, pluralWord(left, "line", "lines"))
+		more := i18n.N(left, "… +%d line", "… +%d lines")
 		if limit > 0 && !o.Plain {
-			more += " (ctrl+o to see them)"
+			more += i18n.T(" (ctrl+o to see them)")
 		}
 		write(st.dim.Render(more))
 	}
 	if n := num(c, "more"); n > 0 {
-		write(st.dim.Render(fmt.Sprintf("… and %d more %s changed (/diff)", n, pluralWord(n, "file", "files"))))
+		write(st.dim.Render(i18n.N(n, "… and %d more file changed (/diff)", "… and %d more files changed (/diff)")))
 	}
 	if c["shared"] == true {
-		write(st.dim.Render("Another command ran meanwhile: some of it may be that one's."))
+		write(st.dim.Render(i18n.T("Another command ran meanwhile: some of it may be that one's.")))
 	}
 	return b.String()
 }

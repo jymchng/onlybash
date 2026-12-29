@@ -104,7 +104,7 @@ func pickConversation(ctx context.Context, c *client.Client, ws string, latest, 
 			if skipped {
 				return nil, nil, 0, errs.Errorf("every conversation in %s is archived (choose one with --resume and ctrl+s)", ws)
 			}
-			return nil, nil, 0, errs.Errorf("no conversations in %s", ws)
+			return nil, nil, 0, errs.Errorf("no conversations in %s. Those of other folders: onlybash --resume, then ctrl+a", ws)
 		}
 		if latest {
 			id = rows[0].SessionID
@@ -144,7 +144,7 @@ func pickConversation(ctx context.Context, c *client.Client, ws string, latest, 
 				return nil, nil, 0, errs.Errorf("no conversation in %s has the title %q", ws, picker.query)
 			}
 			if picker.chosen == "" && len(rows) == 0 && !picker.trees && !(onTerminal(out) && terminalFile(os.Stdin)) {
-				return nil, nil, 0, errs.Errorf("no conversations in %s", ws)
+				return nil, nil, 0, errs.Errorf("no conversations in %s. Those of other folders: onlybash --resume, then ctrl+a", ws)
 			}
 			if picker.chosen == "" {
 				if f, ok := termtext.File(out); ok {

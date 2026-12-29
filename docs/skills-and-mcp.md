@@ -90,7 +90,8 @@ Research $ARGUMENTS in this project. Name the files.
   other name makes a new subagent with your conversation's settings; without the field it is
   `general-purpose`. [`Explore` and `Plan`](agents.md#built-in) are built in.
 - It works in the background and its answer comes back as a notification. With
-  `background: false`, with `-p` and in a subagent the turn waits for the answer instead.
+  `background: false`, with `-p`, in a subagent, and while an earlier use of the same skill
+  still works, the turn waits for the answer instead.
 - `effort`, `model`, `allowed-tools` and `disallowed-tools` of the skill are the subagent's, not the
   conversation's. The permission mode, the sandbox and the deny rules are the conversation's.
 - It works in the project folder, uncommitted changes included, unless the agent file
@@ -230,7 +231,7 @@ model has from the start does not change, so the provider's cache stays valid.
 - Not while the [sandbox](configuration.md#command-sandbox) is on, as in Claude Code: start in the
   folder itself then.
 - One result names at most 8,000 bytes of skills and says how many had no room.
-- `commands` folders below are not read. The `hooks` of such a skill run from your next
+- `commands` folders below are not read, as in Claude Code. The `hooks` of such a skill run from your next
   message on.
 - Files that a script opens by itself are not seen.
 
@@ -391,11 +392,12 @@ The line of every skill that the model may start is in every request. `/skill-do
 what each line costs and how often the skill ran, those that were never used first and the
 dearest of them at the top. In the terminal it is the Stats tab of `/plugin`; `Enter` leads to
 where the skill is turned off: `/skills`, or the page of its plugin. `onlybash -p /skill-doctor`
-prints the same as text, without asking a model.
+prints the same as text, without asking a model. Once the counting is 30 days old, the report also names the
+plugins none of whose skills ran in the last 30 days; one that has only hooks or servers is not judged.
 
 A use counts when you type `/name` or the model loads the skill, in every project and also
 with `-p`. The daemon keeps the numbers in `~/.onlybash/skill-uses.json`: the name of each
-skill, how often it ran, and the day the counting began. No prompt, argument or project is in
+skill, how often it ran, the day of the last time, and the day the counting began. No prompt, argument or project is in
 it, and it is not sent anywhere. Skills of the same name in two projects count together.
 Delete the file to start again. A shared server does not count.
 
@@ -934,7 +936,11 @@ tries those that are not connected. The first connection to a server by URL is t
 three more times, with short waits, when it cannot be reached or answers with a 5xx, 408 or
 429. A connection to one that is lost later is made again in the background: up to five tries, the
 first after a second, each wait twice as long as the one before. Until then `/mcp` shows the server as
-starting, and the model is told so. `/mcp disable NAME` switches a server off in this
+starting, and the model is told so. After the fifth it shows `failed`. If the last failure can pass (the
+server cannot be reached, answers with a 5xx, 408 or 429, or does not answer in time), OnlyBash goes on
+trying for up to a day, at most five minutes apart; `/mcp` then shows `failed · retrying`, and the
+tools are back as soon as a try succeeds. Disabling the server stops the tries. An `sse` or `ws` server that ends its connection while nobody uses it is noticed at once;
+one over Streamable HTTP keeps no connection, so the next call finds out. `/mcp disable NAME` switches a server off in this
 project and `/mcp enable NAME` on again; both take `all`. They write
 `disabledMcpServers` in the project's `settings.local.json`, or for a project's own
 server take back the approval. `enable` does not approve one: use `/mcp approve NAME`,
@@ -1282,7 +1288,7 @@ A client that cannot set the folder needs a small script that changes to it firs
 * Your [hooks](configuration.md#hooks) for `Bash` run before and after each command, once you
   approved them, and can refuse or change it. When a hook asks, the command is refused. So it is
   when a hook for it cannot run: it is not approved, its script changed or is gone, it takes too
-  long, or it is a `prompt` or `mcp_tool` hook, as there is no model and no server here. The
+  long, or it is a `prompt`, `agent` or `mcp_tool` hook, as there is no model and no server here. The
   answer says which hook. Hooks for other events, such as `SessionStart`, do not run.
 * Nothing stays in the background.
 

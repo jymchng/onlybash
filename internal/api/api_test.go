@@ -179,6 +179,14 @@ func TestTaskSubmissionAndIdempotency(t *testing.T) {
 	if second.TaskID != first.TaskID {
 		t.Fatalf("idempotency broken: %s vs %s", first.TaskID, second.TaskID)
 	}
+	// The key with something else in it is no second try.
+	other := createTestAgent(t, h, "other")
+	for agentID, input := range map[string]string{agent.ID: "delete it", other.ID: "hello"} {
+		rec = doReq(t, h, "POST", "/v1/agents/"+agentID+"/tasks", map[string]any{"input": input}, map[string]string{"Idempotency-Key": "k1"})
+		if rec.Code != http.StatusConflict || strings.Contains(rec.Body.String(), first.TaskID) {
+			t.Errorf("%s: %d %s", input, rec.Code, rec.Body)
+		}
+	}
 
 	// The task exists and is accepted.
 	task, err := mem.GetTask(context.Background(), first.TaskID)

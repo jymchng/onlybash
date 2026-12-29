@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"runtime/debug"
 
 	"github.com/jymchng/onlybash/internal/account"
 	"github.com/jymchng/onlybash/internal/sandbox"
@@ -29,6 +30,9 @@ func main() {
 	// This process only runs a workflow's script (PRD-081).
 	if len(os.Args) == 2 && os.Args[1] == script.EngineArg {
 		os.Exit(engine.Main(os.Stdin, os.Stdout))
+	}
+	if info, ok := debug.ReadBuildInfo(); ok {
+		version = versionOf(version, info)
 	}
 	account.TakeEnv()
 	os.Exit(runCLI(os.Args[1:], termtext.Terminal(os.Stdout), termtext.Terminal(os.Stderr)))

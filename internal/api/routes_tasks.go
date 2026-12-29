@@ -114,7 +114,7 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := idempotencyKey(r)
-	if s.submittedBefore(w, r, key) {
+	if s.submittedBefore(w, r, key, agent.ID, &in) {
 		return
 	}
 	if err := s.personal(r, in.Input, in.Metadata); err != nil {
@@ -170,6 +170,12 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				respondError(w, r, err)
 				return
+			}
+			if is {
+				if err := s.takesNoMessages(r.Context(), in.SessionID); err != nil {
+					respondError(w, r, err)
+					return
+				}
 			}
 			if is && s.loosens(r.Context(), in.SessionID, task.Execution.PermissionMode) {
 				task.Execution.PermissionMode = s.sessionPermissionMode(r.Context(), in.SessionID)
@@ -231,7 +237,7 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if existing != nil {
-		s.answerSubmitted(w, existing)
+		s.answerSubmitted(w, r, existing, agent.ID, &in)
 		return
 	}
 	if in.SessionID != "" {

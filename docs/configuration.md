@@ -91,7 +91,7 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
 ```
 
 * The daemon serves all your conversations, so a key that belongs to it cannot
-  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `gcpAuthRefresh`, `awsAuthRefresh`, `awsCredentialExport`, `budgetExceededCommand`, `disableWebUI`, `webUINewConversations`,
+  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `customHeadersHelper`, `gcpAuthRefresh`, `awsAuthRefresh`, `awsCredentialExport`, `budgetExceededCommand`, `disableWebUI`, `webUINewConversations`,
   `enableHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars`, `enabledPlugins`, `pluginConfigs`,
   `extraKnownMarketplaces`, `goalFlow`, `remoteHosts`, `fabric`, `acceptRemoteSpawn`,
   `executor`, `sandboxImage`, and where the daemon runs, stores and logs. Such a
@@ -271,6 +271,7 @@ onlybash trust --revoke             # forget the answer
   "modelPricing": {},                 // USD per million tokens, by model id (see below)
   "repeatCallNotice": [],             // e.g. [3, 5, 8]: say so in the result of the Nth identical tool call in a row
   "apiKeyHelper": "",                 // command printing the active provider's key
+  "customHeadersHelper": "",          // command printing headers for its requests as JSON (see below)
   "awsAuthRefresh": "",               // command that signs in to AWS again (config-guide.md, "Amazon Bedrock")
   "awsCredentialExport": "",          // command printing AWS credentials as JSON
   "gcpAuthRefresh": "",               // command that signs in to Google Cloud again
@@ -601,6 +602,30 @@ Built-in providers: Anthropic, [Amazon Bedrock](config-guide.md#amazon-bedrock),
 Command Code, Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter,
 Together, Fireworks, Cerebras, Moonshot, [Azure OpenAI, Microsoft Foundry](config-guide.md#azure), Ollama, LM Studio,
 vLLM, llama.cpp, and a generic `openai-compatible`.
+
+### Headers from a command
+
+A company's gateway may want a token in a header of its own that lives for minutes. `customHeadersHelper`
+is a command that prints such headers, as in Claude Code:
+
+```json
+{"customHeadersHelper": "/usr/local/bin/gateway-headers.sh"}
+```
+
+It prints a JSON object of strings, `{"X-Workspace-Token": "abc123"}`. They go with every request to
+the **active provider** (`provider`), for other models of it too. Requests to another provider do not get them, which
+in Claude Code they would. A header of the same name in `headers` gives way.
+
+* The command runs again when the headers are five minutes old
+  (`ONLYBASH_CUSTOM_HEADERS_HELPER_TTL_MS`, in milliseconds), when a JSON Web Token in them ends within
+  30 seconds, and when the provider answers 401 or 403; if it then prints other headers, the request is
+  sent once more.
+* It fails when it exits with an error, takes over 30 seconds, prints anything else, or sets
+  `Authorization`, `Host`, `x-api-key`, `If-…` or `anthropic-…`. After the five minutes the old headers then stay in
+  use; in the other cases requests go without, and the command is tried again after 10 seconds. The daemon's log has the
+  reason (`onlybash logs`), never what was printed.
+* Requests with these headers follow no redirect.
+* It counts in your own and the managed settings only. The key itself comes from [`apiKeyHelper`](#add-a-provider).
 
 ### Local models
 
@@ -1245,7 +1270,7 @@ anything older, also with `--force`, which on the stable channel can go back to 
 a value that is no version counts for nothing. An administrator's `requiredMinimumVersion` keeps it, too. Both are read from your settings and the managed ones,
 which go before yours, not from a repository's. OnlyBash updates only when you ask it to.
 
-or re-run the installer:
+Or run the installer again:
 
 ```sh
 curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
@@ -2546,13 +2571,14 @@ can run yourself:
 * `onlybash trust`, with `--hash` and `--revoke`, and the question about a folder when
   a session starts;
 * `onlybash plugin configure`, except for listing the options, and the answer that
-  `plugin install` and `plugin update` ask for;
+  `plugin install`, `plugin update` and `--plugin-url` ask for; a start with `--plugin-url` is yours as
+  a whole, as the digest in its address is a yes;
 * deleting a conversation: `onlybash rm --on-host`, and `DELETE /v1/sessions/ID`;
 * `onlybash purge` and `onlybash import`, except for `--dry-run`;
 * `onlybash web`, with `link` and `devices`.
 
-The files behind them are `hook-approvals.json`, `mcp-approvals.json`, `folder-trust.json`
-and the folder `web` with the browsers that are signed in, all in `~/.onlybash`. A command,
+The files behind them are `hook-approvals.json`, `mcp-approvals.json`, `folder-trust.json`,
+`plugin-urls.json` and the folder `web` with the browsers that are signed in, all in `~/.onlybash`. A command,
 an edit or an MCP tool that may change one, or that runs a command of the list above, asks
 you each time, whatever an allow rule, a hook, a skill or an earlier answer says; auto mode
 refuses it or asks. **Bypass mode does not ask, and there the agent can overwrite these files.**
@@ -2808,6 +2834,34 @@ where programs usually keep keys and sign-ins. They are Claude Code's:
 * With [`/sandbox`](tui.md) these keys count from your settings too, if the object
   there has a `mode` (`"off"` will do).
 
+### Restricted conversations
+
+`--restricted`, or `ONLYBASH_RESTRICTED=1`, is for a program that has the agent work on files it
+does not trust, such as a test harness:
+
+* The agent has the tools for files, images, its to-do list, questions, plans and subagents. What
+  starts a command or goes to the network is left out; `--tools "Read,Bash"` gives `bash` back, and
+  `WebFetch` and `WebSearch` in the same way. The other tools cannot be given back.
+* The file tools and `@` mentions stay in the working folder and those of `--add-dir`, in every
+  permission mode and whatever a rule allows. Where a link leads counts. `.git`, `.onlybash`,
+  `.claude` and `.mcp.json` can be read and not written, as programs are started from there. A folder
+  with `HEAD`, `objects`, `refs` and a `config` is a repository to git under any name: if you run git below
+  such a folder afterwards, set `safe.bareRepository` to `explicit`.
+* Only the managed settings and `--settings` count, except for what the server needs to reach
+  the model: provider, address and key. Skills, commands, plugins, agents of files, instruction files, notes,
+  schedules, workflows and language servers are left out, and no messages of other agents come or go.
+* **The servers of `--mcp-config`, the hooks of `--settings` and the managed hooks do run, outside the
+  sandbox:** you gave them. They are not held back by any of this.
+* `bypassPermissions` ends the start with a message.
+* With `bash`, commands run in the [sandbox](#command-sandbox) whatever the settings say, without the network
+  unless `sandboxNetwork` in the managed settings or in `--settings` is `true`, and none can ask to leave it. Where
+  there is no sandbox, nothing runs. **The sandbox confines what commands write. They can read
+  what you can**, except for logins and what `denyRead` names.
+
+The conversation stays restricted: when it is resumed, also without the flag, in its copies
+and in its subagents. A server that is older than this flag is refused. An older OnlyBash that opens
+the conversation later does not know of it.
+
 ### OnlyBash's own folder
 
 Sandboxed commands and the agent's file tools see only this of `~/.onlybash`, and
@@ -2909,7 +2963,7 @@ does not run (but see [`failIfUnavailable: false`](#only-listed-hosts)).
 | A command that you or a `BashUnsandboxed` rule [let out](#leaving-the-sandbox) | **no** | that is what was asked |
 | Hooks and the monitors of plugins | **no** | they are your own programs, or were approved, and often need what the agent may not have |
 | MCP servers over stdio, language servers | **no** | the same; what the agent asks them to do is not confined either. Permission rules such as `mcp__server__*` hold |
-| The status line, `fileSuggestion`, `apiKeyHelper` and other commands in settings | **no** | the same |
+| The status line, `fileSuggestion`, `apiKeyHelper`, `customHeadersHelper` and other commands in settings | **no** | the same |
 | `!` and what you type in your own shell | **no** | it is you |
 | Commands with `"executor": "docker"` | by the container | the `sandbox` settings do not count |
 
@@ -2963,6 +3017,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 
 | Claude Code key | In OnlyBash |
 | --- | --- |
+| `customHeadersHelper` | the same, for the active provider only ([Headers from a command](#headers-from-a-command)) |
 | `model`, `fallbackModel`, `env`, `apiKeyHelper`, `awsAuthRefresh`, `awsCredentialExport`, `gcpAuthRefresh`, `availableModels` | the same |
 | `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above); `disableAutoMode` also at the top |
 | `autoMode` (`environment`, `allow`, `soft_deny`, `hard_deny`, `classifyAllShell`) | the same: [Auto mode](#auto-mode) |
@@ -3192,6 +3247,24 @@ idle starts a turn for it. After `SessionEnd` there is no one to tell.
   warning, and the action goes ahead: `onFailure` has no effect here. A model can be talked
   into a yes by what it reads. For a rule that must hold, use a command.
 
+**A subagent looks into it.** `"type": "agent"` takes the same `prompt` and `model`, and
+starts a subagent that can use tools before it gives the same verdict:
+
+```jsonc
+{ "type": "agent", "prompt": "Run `npm test`. Did all tests pass? $ARGUMENTS", "timeout": 120 }
+```
+
+- It works in the mode `dontAsk`: it may read, and run what your allow rules allow, such as
+  `Bash(npm test *)`. What needs an approval is refused, whatever the mode of the conversation.
+  It has the tools for reading, commands and the web, and none for MCP servers, for changing files, for other
+  agents or for messages.
+- It has 60 seconds without `timeout`, and at most 50 turns. You see it like any subagent, and
+  it costs like one: on `PostToolUse` or `PreToolUse` one for every tool call that matches.
+- A no goes back to the agent with the reason, as with `"continueOnBlock": true`. When it
+  gives no verdict or runs out of time, everything goes on.
+- It runs on the events of `prompt` hooks but `PermissionRequest`. For its own tool calls your
+  other hooks run; `agent` hooks do not, and it starts no subagent.
+
 **What the input says.** Next to the event's own fields, every hook gets these when
 they are known: `agent_id` (in a subagent), `agent_type` (the subagent's name, or
 that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
@@ -3400,6 +3473,8 @@ sessions are not removed.
 - `Notification` hooks do not depend on `preferredNotifChannel`.
 - A session hook that fails, prints to stderr with an error, or takes too long
   is reported with its reason (not `Notification`, `StopFailure`, `PostCompact`, `InstructionsLoaded` and `Interrupt`), and the session goes on.
+- With `-p`, a hook of the managed settings that could not be started, took too long or printed JSON that cannot be used
+  while the run goes on is named in a warning on stderr, as in Claude Code.
 - A file approved before OnlyBash ran these events or a type of hook keeps its
   other hooks; the new ones wait until you approve it again.
 
@@ -3495,11 +3570,10 @@ execution policy `Bypass` for this process. Name a script as
 cannot allow what an ask rule sends to you; matchers are RE2 (no lookaround);
 the environment above; `enableHooks`; redirects of an HTTP hook, and a project's
 `allowedHttpHookUrls`; a
-prompt hook without `model` asks the conversation's model, not a small one. Refer to scripts with
+`prompt` or `agent` hook without `model` asks the conversation's model, not a small one. Refer to scripts with
 `$CLAUDE_PROJECT_DIR`: a relative path is looked up in the run's folder, which
 is another one in a worktree. Other events and hook types than those above are
-listed as unsupported, and so are not run: the type `agent` (Claude Code calls it
-experimental and prefers command hooks). `CwdChanged` is about `/cd` only, because every command
+listed as unsupported, and so are not run. `CwdChanged` is about `/cd` only, because every command
 starts in the project's folder. `InstructionsLoaded` does
 not run after a compaction. `context_window`
 has no figures about use. `StopFailure` never has the errors
@@ -3552,7 +3626,7 @@ over a variable by name.
 | the same in the [sandbox](#command-sandbox) | as above; `~` can be read, not written |
 | `docker` executor | the image's own; of yours only what `allowed_env` names and the call sets |
 | [hooks](#hooks) | the short list there |
-| MCP servers | all of the environment, **with keys**, and the server's `env` |
+| MCP servers | as in Claude Code, all of the environment, **with keys**, and the server's `env`; with `ONLYBASH_MCP_ALLOWLIST_ENV=1` only `PATH`, `HOME`, the language and the like beside that `env` |
 | `!` commands you type | your terminal's, whole |
 
 The environment is that of the terminal which started the background service;

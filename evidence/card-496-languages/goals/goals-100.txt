@@ -1,0 +1,557 @@
+=== en · /rewind
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":4,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false}
+
+✻ Brewed for 0s · done 08:06 · 0 tokens
+
+❯ run: touch two.txt
+
+● I run it.
+
+● Bash(touch two.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":17,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Pondered for 0s · done 08:06 · 0 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Rewind to before a prompt
+
+    run: touch one.txt · 1 file +0 -0
+  ❯ run: touch two.txt · 1 file +0 -0
+
+  ↑/↓ to choose · enter to go on · esc to leave
+
+=== en · /rewind, what to do
+  {"duration_ms":4,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false}
+
+✻ Brewed for 0s · done 08:06 · 0 tokens
+
+❯ run: touch two.txt
+
+● I run it.
+
+● Bash(touch two.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":17,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Pondered for 0s · done 08:06 · 0 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Rewind to prompt 1
+  “run: touch one.txt”
+
+  ❯ 1. Restore files and conversation
+    2. Restore conversation
+    3. Restore files
+    4. Summarize from here · add context (optional)
+    5. Never mind
+
+  ↑/↓ or a number · enter to apply · esc to go back
+
+=== en · /rewind, the files
+  ut":false}
+
+✻ Brewed for 0s · done 08:06 · 0 tokens
+
+❯ run: touch two.txt
+
+● I run it.
+
+● Bash(touch two.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":17,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Pondered for 0s · done 08:06 · 0 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Restore files to before prompt 1
+  “run: touch one.txt”
+
+  Delete 2 files created since:
+    one.txt
+    two.txt
+
+  ❯ Restore
+    Leave everything as it is
+
+  ↑/↓ to choose · enter to apply · esc to go back
+
+=== en · /rewind, afterwards
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":4,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false}
+
+✻ Brewed for 0s · done 08:06 · 0 tokens
+
+❯ run: touch two.txt
+
+● I run it.
+
+● Bash(touch two.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":17,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Pondered for 0s · done 08:06 · 0 tokens
+
+❯ /rewind 1 files
+  ⎿  Deleted 2 files. /rewind undo takes that back.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== en · /export
+  ut":false}
+
+✻ Brewed for 0s · done 08:06 · 0 tokens
+
+❯ run: touch two.txt
+
+● I run it.
+
+● Bash(touch two.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":17,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Pondered for 0s · done 08:06 · 0 tokens
+
+❯ /rewind 1 files
+  ⎿  Deleted 2 files. /rewind undo takes that back.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Export
+
+  ❯ 1. Copy to the clipboard
+    2. Save to a file
+
+    Long tool results: shortened
+
+  enter to choose · a for long results · esc to close
+
+=== en · /export, the name
+  ut":false}
+
+✻ Brewed for 0s · done 08:06 · 0 tokens
+
+❯ run: touch two.txt
+
+● I run it.
+
+● Bash(touch two.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":17,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Pondered for 0s · done 08:06 · 0 tokens
+
+❯ /rewind 1 files
+  ⎿  Deleted 2 files. /rewind undo takes that back.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Export
+
+  File name:
+  conversation-2026-12-29-080626.txt▏
+
+  Markdown when it ends in .md, else plain text.
+
+  enter to save · ctrl+u to clear · esc to go back
+
+=== en · /goal
+● The command said:
+  {"duration_ms":4,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false}
+
+✻ Brewed for 0s · done 08:06 · 0 tokens
+
+❯ run: touch two.txt
+
+● I run it.
+
+● Bash(touch two.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":17,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Pondered for 0s · done 08:06 · 0 tokens
+
+❯ /rewind 1 files
+  ⎿  Deleted 2 files. /rewind undo takes that back.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Goal
+
+  No goal set
+  /goal <condition> to set one
+
+  esc to close
+
+=== en · /goal, set
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":17,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Pondered for 0s · done 08:06 · 0 tokens
+
+❯ /rewind 1 files
+  ⎿  Deleted 2 files. /rewind undo takes that back.
+
+❯ /goal all files are there
+  ⎿  Goal set: all files are there
+
+Thought for 0s
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Noodled for 0s · done 08:06 · 0 tokens
+                                                                              ◎ /goal checking (1s)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== en · /goal, its sheet
+  {"duration_ms":17,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Pondered for 0s · done 08:06 · 0 tokens
+
+❯ /rewind 1 files
+  ⎿  Deleted 2 files. /rewind undo takes that back.
+
+❯ /goal all files are there
+  ⎿  Goal set: all files are there
+
+Thought for 0s
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Noodled for 0s · done 08:06 · 0 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Goal checking
+  Checking the goal condition
+
+  Goal: all files are there
+
+  /goal clear to stop this goal early
+
+  esc to close
+
+=== de · /rewind
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":91,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Gebraut · 0s · fertig um 08:06 · 0 Token
+
+❯ run: touch two.txt
+
+● I run it.
+
+● Bash(touch two.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":111,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed
+  _out":false}
+
+✻ Durchdacht · 0s · fertig um 08:07 · 0 Token
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Vor eine Eingabe zurückspulen
+
+    run: touch one.txt · 1 Datei +0 -0
+  ❯ run: touch two.txt · 1 Datei +0 -0
+
+  ↑/↓ bewegt · enter geht weiter · esc schließt
+
+=== de · /rewind, what to do
+  {"duration_ms":91,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Gebraut · 0s · fertig um 08:06 · 0 Token
+
+❯ run: touch two.txt
+
+● I run it.
+
+● Bash(touch two.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":111,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed
+  _out":false}
+
+✻ Durchdacht · 0s · fertig um 08:07 · 0 Token
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Zu Eingabe 1 zurückspulen
+  “run: touch one.txt”
+
+  ❯ 1. Dateien und Unterhaltung zurücksetzen
+    2. Unterhaltung zurücksetzen
+    3. Dateien wiederherstellen
+    4. Ab hier zusammenfassen · Hinweis dazu (freiwillig)
+    5. Doch nicht
+
+  ↑/↓ oder eine Ziffer · enter wählt · esc geht zurück
+
+=== de · /rewind, the files
+  out":false}
+
+✻ Gebraut · 0s · fertig um 08:06 · 0 Token
+
+❯ run: touch two.txt
+
+● I run it.
+
+● Bash(touch two.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":111,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed
+  _out":false}
+
+✻ Durchdacht · 0s · fertig um 08:07 · 0 Token
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Dateien wie vor Eingabe 1 wiederherstellen
+  “run: touch one.txt”
+
+  Gelöscht, weil seither entstanden, 2 Dateien:
+    one.txt
+    two.txt
+
+  ❯ Wiederherstellen
+    Alles lassen, wie es ist
+
+  ↑/↓ bewegt · enter wählt · esc geht zurück
+
+=== de · /rewind, afterwards
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":91,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Gebraut · 0s · fertig um 08:06 · 0 Token
+
+❯ run: touch two.txt
+
+● I run it.
+
+● Bash(touch two.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":111,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed
+  _out":false}
+
+✻ Durchdacht · 0s · fertig um 08:07 · 0 Token
+
+❯ /rewind 1 files
+  ⎿  2 Dateien gelöscht. /rewind undo nimmt das zurück.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten
+
+=== de · /export
+  out":false}
+
+✻ Gebraut · 0s · fertig um 08:06 · 0 Token
+
+❯ run: touch two.txt
+
+● I run it.
+
+● Bash(touch two.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":111,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed
+  _out":false}
+
+✻ Durchdacht · 0s · fertig um 08:07 · 0 Token
+
+❯ /rewind 1 files
+  ⎿  2 Dateien gelöscht. /rewind undo nimmt das zurück.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Export
+
+  ❯ 1. In die Zwischenablage kopieren
+    2. In eine Datei speichern
+
+    Lange Ergebnisse: gekürzt
+
+  enter wählt · a für lange Ergebnisse · esc schließt
+
+=== de · /export, the name
+  out":false}
+
+✻ Gebraut · 0s · fertig um 08:06 · 0 Token
+
+❯ run: touch two.txt
+
+● I run it.
+
+● Bash(touch two.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":111,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed
+  _out":false}
+
+✻ Durchdacht · 0s · fertig um 08:07 · 0 Token
+
+❯ /rewind 1 files
+  ⎿  2 Dateien gelöscht. /rewind undo nimmt das zurück.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Export
+
+  Dateiname:
+  conversation-2026-12-29-080720.txt▏
+
+  Markdown bei der Endung .md, sonst reiner Text.
+
+  enter speichert · ctrl+u leert · esc geht zurück
+
+=== de · /goal
+● The command said:
+  {"duration_ms":91,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Gebraut · 0s · fertig um 08:06 · 0 Token
+
+❯ run: touch two.txt
+
+● I run it.
+
+● Bash(touch two.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":111,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed
+  _out":false}
+
+✻ Durchdacht · 0s · fertig um 08:07 · 0 Token
+
+❯ /rewind 1 files
+  ⎿  2 Dateien gelöscht. /rewind undo nimmt das zurück.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Ziel
+
+  Kein Ziel gesetzt
+  /goal <Bedingung> setzt eins
+
+  esc schließt
+
+=== de · /goal, set
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":111,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed
+  _out":false}
+
+✻ Durchdacht · 0s · fertig um 08:07 · 0 Token
+
+❯ /rewind 1 files
+  ⎿  2 Dateien gelöscht. /rewind undo nimmt das zurück.
+
+❯ /goal all files are there
+  ⎿  Ziel gesetzt: all files are there
+
+Nachgedacht: 0s
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Ausgetüftelt · 0s · fertig um 08:07 · 0 Token
+                                                                          ◎ /goal wird geprüft (0s)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten
+
+=== de · /goal, its sheet
+  {"duration_ms":111,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed
+  _out":false}
+
+✻ Durchdacht · 0s · fertig um 08:07 · 0 Token
+
+❯ /rewind 1 files
+  ⎿  2 Dateien gelöscht. /rewind undo nimmt das zurück.
+
+❯ /goal all files are there
+  ⎿  Ziel gesetzt: all files are there
+
+Nachgedacht: 0s
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Ausgetüftelt · 0s · fertig um 08:07 · 0 Token
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Ziel wird geprüft
+  Die Bedingung des Ziels wird geprüft
+
+  Ziel: all files are there
+
+  /goal clear beendet das Ziel vorzeitig
+
+  esc schließt

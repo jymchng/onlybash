@@ -184,9 +184,11 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--mcp-config JSON\|FILE` | MCP servers for this conversation, `{"mcpServers": {…}}` as a JSON string or file (repeatable); they win over same-named configured servers |
 | `--strict-mcp-config` | Use only the `--mcp-config` servers |
 | `--plugin-dir PATH` | Load a plugin from this folder or `.zip` archive for this conversation, without installing it (repeatable). A folder that holds several plugins loads them all |
+| `--plugin-url URL` | Fetch a plugin's `.zip` archive from an `https` address for this conversation (repeatable, or several with spaces). You are shown what is in it and asked first; `#sha256=DIGEST` after the address answers for you ([plugins](plugins.md#from-an-address)) |
 | `--setting-sources LIST` | Where settings, skills, commands, agents and workflows are read from, with commas: `user`, `project`, `local` (a settings file only). The administrator's always count |
 | `--permission-prompt-tool TOOL` | An MCP tool (`mcp__server__tool`) answers permission prompts instead of the user: it gets `{"tool_name", "input"}` and returns JSON `{"behavior": "allow"}` or `{"behavior": "deny", "message": …}` |
 | `--permission-prompts host\|none` | With `-p`: `host`, given with stream-json input, [asks the program that runs OnlyBash](#questions-to-the-program-and-interrupts); `none` refuses what would ask, tells the model so and goes on; `--permission-prompt-tool` is not asked. For good: [`denyInsteadOfPrompting`](configuration.md#permissions) |
+| `--restricted` | A conversation for test harnesses: no commands and no web tools unless `--tools` names them, file tools only in the working folders, only the managed settings and `--settings`, no `bypassPermissions` ([more](configuration.md#restricted-conversations)) |
 | `--safe-mode` | Start without what you have added, to find what breaks a session: no instruction files, skills, commands, plugins, hooks, MCP servers, agents, output style, key bindings, status line or auto memory, also not those from other flags. Permissions, provider, model and tools stay, and so do the managed settings with their hooks and status line. `ONLYBASH_SAFE_MODE=1` does the same, except with `--bg` |
 | `--bare` | Minimal mode: no skills, project instruction files, auto-memory, configured MCP servers (only `--mcp-config`), hooks, permission rules from settings files except the managed one, or web tools unless `--tools` names them |
 | `--require-hooks` | Fail before the first model call if a configured hook would not run |
@@ -222,12 +224,12 @@ last of them. The names are those of Claude Code's Agent SDK. Each line has a
 
 | Line | Fields |
 | --- | --- |
-| `system`/`init`, the first one | `cwd`, `model`, `permissionMode`; `tools` (names); `mcp_servers` (`name`, `status`: `connected`, `failed`, `needs-auth`, `pending` while it waits for your approval, `disabled`, also when the settings block it); `mcp_server_errors` (`--mcp-config` entries that name no server: `name`, `type`, `message`); `slash_commands` (skills and commands a prompt can start with); `skills`; `agents`; `output_style`; `onlybash_version`; `capabilities` with stream-json input (`interrupt`, and `can_use_tool` when [questions](#questions-to-the-program-and-interrupts) come to you); `plugins` (`name`, `path`); `plugin_errors` (`plugin`, `type`, `message`, and `path` for a `--plugin-dir`). The two error lists are absent when there is nothing to say |
+| `system`/`init`, the first one | `cwd`, `model`, `permissionMode`; `tools` (names); `mcp_servers` (`name`, `status`: `connected`, `failed`, `needs-auth`, `pending` while it waits for your approval, `disabled`, also when the settings block it); `mcp_server_errors` (`--mcp-config` entries that name no server: `name`, `type`, `message`); `slash_commands` (what a prompt can start with: skills, commands, and OnlyBash's own that [work with `-p`](#slash-commands), such as `model`); `skills`; `agents`; `output_style`; `onlybash_version`; `capabilities` with stream-json input (`interrupt`, and `can_use_tool` when [questions](#questions-to-the-program-and-interrupts) come to you); `plugins` (`name`, `path`); `plugin_errors` (`plugin`, `type`, `message`, and `path` for a `--plugin-dir`). The two error lists are absent when there is nothing to say |
 | `system`/`api_retry` | A model request waits to be sent again: `attempt`, `max_retries`, `retry_delay_ms`, `error_status` (`null` without an answer), `error` (`rate_limit`, `overloaded`, `server_error`, `authentication_failed`, `unknown`); `no_response` (`waited_ms`, `retry_wait_ms`) when the provider did not begin to answer in time |
 | `system`/`compact_boundary` | The conversation was summarised: `compact_metadata` with `trigger` (`manual`, or `auto`, also for a request that was too long), `pre_tokens` and `post_tokens` |
-| `system`/`permission_denied` | A call was refused: `tool_name`, `tool_use_id`, `message` (what the model was told). Not for a refusal by a `PreToolUse` hook, and never with `--permission-prompt-tool` |
+| `system`/`permission_denied` | A call was refused: `tool_name`, `tool_use_id`, `message` (what the model was told), and `agent_id` when it was a subagent's. Not for a refusal by a `PreToolUse` hook, and never with `--permission-prompt-tool` |
 | `system`/`hook_started`, `system`/`hook_response` | A hook began or ended: `hook_id`, `hook_name` (`Setup:init`, `PreToolUse:Bash`), `hook_event`; the second also `stdout`, `stderr`, `output` (both), `exit_code` and `outcome` (`success`, `error`, `cancelled`) |
-| `result`, the last one | `subtype`, `is_error`, `result`, `num_turns`, `duration_ms`, `duration_api_ms`, `stop_reason` (why the model's last reply ended; `tool_deferred` when a hook put a call off, which `deferred_tool_use` names), `terminal_reason` (why the run ended), `usage`, `modelUsage`, `total_cost_usd`, `permission_denials` (`tool_name`, `tool_use_id`, `tool_input`; every refused call, by a hook too); after a success also `ttft_ms` (how long the first reply took) and [`earlier_results`](#answers-before-the-last-one); after a failure `errors`, a list with the text that is in `result` too |
+| `result`, the last one | `subtype`, `is_error`, `result`, `num_turns`, `duration_ms`, `duration_api_ms`, `stop_reason` (why the model's last reply ended; `tool_deferred` when a hook put a call off, which `deferred_tool_use` names), `terminal_reason` (why the run ended), `usage`, `modelUsage`, `total_cost_usd`, `permission_denials` (`tool_name`, `tool_use_id`, `tool_input`; every refused call, by a hook and of a subagent too); after a success also `ttft_ms` (how long the first reply took) and [`earlier_results`](#answers-before-the-last-one); after a failure `errors`, a list with the text that is in `result` too, and `api_error_status` when the provider answered with an HTTP error |
 
 `usage` counts the conversation's own requests, with
 `cache_read_input_tokens` and `cache_creation_input_tokens`. `modelUsage` and
@@ -249,7 +251,8 @@ same holds for an answer that the output limit or a content filter cut short, an
 for the answer of a run that you stop while it waits for background work.
 
 `contextWindow` in `modelUsage` is there when the provider's list of models, or
-Claude's own, says how large it is.
+Claude's own, says how large it is. `maxOutputTokens` is how long a reply may be: the
+setting `maxOutputTokens`, or less when the model said that it takes less.
 
 The exit code is `0` when the run succeeded and not `0` when it failed, also when a
 skill or command could not build its prompt because a command in it failed. With
@@ -326,10 +329,9 @@ run next. The turn ends with a `result` whose `terminal_reason` is
 Claude Code's public documents name these messages and the fields of the answers,
 but do not show the lines; the envelope here is OnlyBash's own.
 
-Unlike Claude Code: `modelUsage` has no `maxOutputTokens`, which providers do not
-all tell; `init` has `onlybash_version` where Claude Code has `claude_code_version`;
-a failed `result` line still has `result`; `slash_commands` leaves out built-in
-commands; and what a subagent was refused is in its own task, not in these lines.
+Unlike Claude Code: `init` has `onlybash_version` where Claude Code has
+`claude_code_version`, and no `apiKeySource`; a failed `result` line still has
+`result`.
 
 ```bash
 # Fail when a server did not load, or when anything was refused.
@@ -340,7 +342,7 @@ jq -e 'select(.type=="result") | .permission_denials == []' run.jsonl
 
 #### Answers before the last one
 
-A run with `-p` waits for the subagents and workflows that it started in the
+As in Claude Code, a run with `-p` waits for the subagents, workflows and commands that it started in the
 background, and for a command that went there at its timeout, and goes on when one ends. `result` is then only the last answer, often a
 short one; `earlier_results` lists those before it, oldest first, and is absent when
 there is none.
@@ -356,8 +358,11 @@ terminal, and with `json` and `stream-json` only when stdout is none.
 Ten minutes after the latest answer the run stops subagents and workflows that still work, and ends with the answer it has:
 the exit code stays that of the answer, stderr has a line that begins with `Background tasks still running` and names them, and
 the JSON result has the names in `stopped_background_tasks`. The time begins again with every answer. `ONLYBASH_PRINT_BG_WAIT_CEILING_MS`
-sets it in milliseconds, `0` for no limit. A command that went on in the background at its time limit is waited for longer, until
-it ends; one that the agent started in the background is not waited for. A subagent's own waits and a run in the terminal have no such limit.
+sets it in milliseconds, `0` for no limit. A command is waited for longer, until
+it ends or reaches the time limit of background commands: 30 minutes, 10 with one prompt as text, or what the agent asked for, two hours at most.
+So `-p "Start the dev server"` stays open that long and then stops the server; for one that should outlive the run, ask for a command
+that detaches itself (`setsid nohup … &`). A command with `notify_on` is a watch and is not waited for. Once `--max-budget-usd` or
+another limit of the run is reached, the commands are stopped. A subagent's own waits and a run in the terminal have no such limit.
 
 ## Slash commands
 
@@ -409,7 +414,7 @@ one and say its id. A value that is wrong, and a command that only the terminal 
 | `/permissions [list\|allow\|ask\|deny\|remove <rule> [--user]]` (`/allowed-tools`) | The permissions dialog (Recently blocked, Allow, Ask, Deny, Workspace: add, search and delete rules); `list` prints the mode and the rules in effect; with a verb, add or remove a rule in `.onlybash/settings.local.json` (`--user`: user settings) |
 | `/btw [question]` | [Ask aside](tui.md#side-questions): answered from a copy of the conversation without tools, and not added to it. Without a question: the last one again |
 | `/recap` | A one- or two-sentence recap of where the conversation stands (not added to it, at most 400 characters); one also comes [by itself](tui.md#recap) after an absence |
-| `/plan [open\|prompt]` | Turn on plan mode (and send the prompt in it), or show the agent's latest plan; `open` shows it beside the conversation or in your editor |
+| `/plan [open\|prompt]` | Have a plan written first, for the prompt or for your next one: from 110 columns in the permission mode that is on, else in plan mode. In plan mode without a prompt: show the agent's latest plan; `open` shows it beside the conversation or in your editor |
 | `/workflows` | The [workflows](workflows.md) of this session: phases, agents, stopping |
 | `/tasks` (`/bashes`) | This session's background shells, MCP calls, workflows, subagents, reminders, goal and copies made with `/fork`: open or stop one |
 | `/reload-plugins` | Say which plugins were added, removed, updated or switched since they were last read, and load them. An open conversation also does so with your next prompt |

@@ -69,6 +69,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ANTHROPIC_DEFAULT_OPUS_MODEL` | same name | anthropic provider: the model that "opus" means in an agent or skill file |
 | `ANTHROPIC_DEFAULT_FABLE_MODEL` | same name | anthropic provider: the model that "fable" means in an agent or skill file |
 | `ONLYBASH_FORWARD_SUBAGENT_TEXT` | `CLAUDE_CODE_FORWARD_SUBAGENT_TEXT` | `1` prints the messages of subagents with `-p --output-format stream-json`, as `--forward-subagent-text` |
+| `ONLYBASH_RESTRICTED` | `CLAUDE_CODE_RESTRICTED` | `1` starts a restricted conversation, as `--restricted`; no value switches the flag off |
 | `ONLYBASH_SAFE_MODE` | `CLAUDE_CODE_SAFE_MODE` | `1` starts in safe mode, as `--safe-mode` (not with `--bg`) |
 | `ONLYBASH_EFFORT_LEVEL` | `CLAUDE_CODE_EFFORT_LEVEL` | reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
 | `MAX_THINKING_TOKENS` | same name | `0`: the model answers without thinking, where it can ([Reasoning effort](configuration.md#reasoning-effort)); a positive number turns thinking on, whatever `alwaysThinkingEnabled` says. The number itself does nothing: the effort level says how much |
@@ -107,6 +108,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_ENABLE_GATEWAY_MODEL_DISCOVERY` | `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY` | turn on discoverModels for the active provider: /model lists <baseUrl>/models |
 | `ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS` | `CLAUDE_CODE_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS` | timeout of a <baseUrl>/models request in ms (default 4000) |
 | `ONLYBASH_API_KEY_HELPER_TTL_MS` | `CLAUDE_CODE_API_KEY_HELPER_TTL_MS` | how long an apiKeyHelper result is reused, in ms (default 300000) |
+| `ONLYBASH_CUSTOM_HEADERS_HELPER_TTL_MS` | `CLAUDE_CODE_CUSTOM_HEADERS_HELPER_TTL_MS` | how long the headers of customHeadersHelper are used, in ms (default 300000) |
 | `HTTP_PROXY` | same name | proxy for requests to http:// addresses, and to https:// ones when HTTPS_PROXY is not set (docs/network.md) |
 | `HTTPS_PROXY` | same name | proxy for requests to https:// addresses: http://HOST:PORT or http://USER:PASSWORD@HOST:PORT; lower case works too |
 | `NO_PROXY` | same name | hosts that are reached without the proxy, separated by commas or spaces; * for all |
@@ -138,6 +140,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_DISABLE_BACKGROUND_TASKS` | `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` | bash never runs in the background, nor does an MCP call; a command is stopped at its timeout |
 | `ONLYBASH_BASH_EDIT_DIFF` | `CLAUDE_CODE_BASH_EDIT_DIFF` | show which files a command changed, in every permission mode (1) or in none (0); goes before `bashEditDiffEnabled` |
 | `ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS` | `CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS` | a command of the main conversation goes on in the background after this time, in ms, if that is before its timeout (at least 2000; default: at its timeout) |
+| `ONLYBASH_MCP_ALLOWLIST_ENV` | `CLAUDE_CODE_MCP_ALLOWLIST_ENV` | `1`: MCP servers on this computer get only `PATH`, `HOME`, the language and the like, and their own `env`, and not the whole environment |
 | `ONLYBASH_MCP_AUTO_BACKGROUND_MS` | `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` | a call to an MCP server goes on in the background after this time, in ms (default 120000; 0: never) |
 | `ONLYBASH_PERMISSION_PROMPT_TIMEOUT_MS` | (OnlyBash's own) | -p --permission-prompts host: how long a permission question waits for the answer of the program that runs OnlyBash, in ms, before it is refused (default 600000; 0: no limit) |
 | `ONLYBASH_PRINT_BG_WAIT_CEILING_MS` | `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` | -p: how long the run waits for subagents and workflows after its latest answer, in ms, before it stops them (default 600000; 0: no limit) |
@@ -349,7 +352,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE` | ✅ `ONLYBASH_CLIENT_KEY_PASSPHRASE`: passphrase of an encrypted client key; Claude Code's own name is read too |
 | `CLAUDE_CODE_CONFIG_LOCK_WAIT_MS` | — Claude Code internals |
 | `CLAUDE_CODE_CONNECT_TIMEOUT_MS` | — a no-op in Claude Code |
-| `CLAUDE_CODE_CUSTOM_HEADERS_HELPER_TTL_MS` | — headers are static (providers.NAME.headers) |
+| `CLAUDE_CODE_CUSTOM_HEADERS_HELPER_TTL_MS` | ✅ `ONLYBASH_CUSTOM_HEADERS_HELPER_TTL_MS`: how long the headers of customHeadersHelper are used, in ms (default 300000) |
 | `CLAUDE_CODE_DEBUG_LOGS_DIR` | — see ONLYBASH_LOG_LEVEL and `onlybash logs` |
 | `CLAUDE_CODE_DEBUG_LOG_LEVEL` | — see ONLYBASH_LOG_LEVEL and `onlybash logs` |
 | `CLAUDE_CODE_DIM_BEHIND_DIALOGS` | — terminal behaviour of Claude Code's own UI |
@@ -479,7 +482,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY` | ✅ `ONLYBASH_MAX_TOOL_USE_CONCURRENCY`: most tool calls of one reply that run at once (default 8, in Claude Code no limit; 1 runs every call in order); only calls that read run side by side |
 | `CLAUDE_CODE_MAX_TURNS` | ✅ `ONLYBASH_MAX_TURNS`: cap on model turns per task |
 | `CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION` | — web searches are not capped per session |
-| `CLAUDE_CODE_MCP_ALLOWLIST_ENV` | — MCP connection details of Claude Code's client |
+| `CLAUDE_CODE_MCP_ALLOWLIST_ENV` | ✅ `ONLYBASH_MCP_ALLOWLIST_ENV`: `1`: MCP servers on this computer get only `PATH`, `HOME`, the language and the like, and their own `env`, and not the whole environment |
 | `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` | ✅ `ONLYBASH_MCP_AUTO_BACKGROUND_MS`: a call to an MCP server goes on in the background after this time, in ms (default 120000; 0: never) |
 | `CLAUDE_CODE_MCP_STARTUP_WAIT_MS` | — MCP connection details of Claude Code's client |
 | `CLAUDE_CODE_MCP_TOOL_DISCOVERY` | — MCP servers are not told that tools are loaded by name |
@@ -525,7 +528,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_REMOTE` | — no cloud sessions |
 | `CLAUDE_CODE_REMOTE_SESSION_ID` | — no cloud sessions |
 | `CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP` | — there is no ~/.claude.json; a damaged settings file is an error that names it |
-| `CLAUDE_CODE_RESTRICTED` | — no restricted mode (use permissions) |
+| `CLAUDE_CODE_RESTRICTED` | ✅ `ONLYBASH_RESTRICTED`: `1` starts a restricted conversation, as `--restricted`; no value switches the flag off |
 | `CLAUDE_CODE_RESUME_HINT_COMMAND` | ✅ `ONLYBASH_RESUME_HINT_COMMAND`: for a script that starts OnlyBash: the name to print instead of `onlybash` in `Resume this session with:` (letters, digits, `-` and `_`; not from a settings file) |
 | `CLAUDE_CODE_RESUME_INTERRUPTED_TURN` | — Agent SDK resume behaviour |
 | `CLAUDE_CODE_RESUME_INTERRUPTED_TURN_MAX_AGE_MS` | — Agent SDK resume behaviour |
@@ -702,4 +705,4 @@ OnlyBash does with it.
 | `OTEL_LOGRECORD_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 | `OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 
-152 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+155 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

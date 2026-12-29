@@ -1,0 +1,34 @@
+[38;5;245mThought for 4s, used 1 tool[39m
+
+[38;5;205m● [39mDone.
+
+[38;5;245m✻ Brewed for 4s · done 09:23 · 240 tokens · 1 workflow still
+[39m  [38;5;245mrunning[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;37m●[39m triage · running · 1/2 agents · 15s · 1.1k tokens
+
+  [1missue 14[0m
+  [38;5;245mrunning · 15s · 480 tokens[39m
+
+
+  [1mIts list[0m
+  ■ Read the issue
+  ▸ Trying it out
+
+  [1mTool calls[0m
+  [38;5;42m✔[39m bash printf 'title: empty name\nstate: open\nlabels:
+    bug\nbody: it panics\n'
+  [38;5;245m  ⎿ title: empty name[39m
+  [38;5;245m  ⎿ state: open[39m
+  [38;5;245m  ⎿ labels: bug[39m
+  [38;5;203m✗[39m bash ls no-such-file-14
+  [38;5;245m  ⎿ Error: Exit code 2[39m
+  [38;5;245m  ⎿ ls: cannot access 'no-such-file-14': No such file or…[39m
+  [38;5;37m●[39m bash sleep 60
+
+  [1mResult[0m
+  [38;5;245mLines 3 to 19 of 20[39m
+
+  [38;5;245m↑/↓ to scroll · enter to see less · x to stop it · r to[39m
+  [38;5;245mstart it again · ← to go back · esc to close[39m
+

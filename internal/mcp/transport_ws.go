@@ -218,14 +218,25 @@ func (c *wsConn) Close() error {
 	return c.conn.Close()
 }
 
-// gone reports a WebSocket that ended while nobody used it.
-func (c *Client) gone() bool {
-	t, ok := c.t.(*stdioTransport)
-	if !ok || t.cmd != nil {
-		return false
+// ended is closed when the one connection to a remote server is over: a
+// WebSocket, or the event stream of SSE. It is nil for the others: Streamable
+// HTTP has none that must stay, and a program is not started again unasked.
+func (c *Client) ended() <-chan struct{} {
+	switch t := c.t.(type) {
+	case *stdioTransport:
+		if t.cmd == nil {
+			return t.done
+		}
+	case *sseTransport:
+		return t.done
 	}
+	return nil
+}
+
+// gone reports such a connection that ended while nobody used it.
+func (c *Client) gone() bool {
 	select {
-	case <-t.done:
+	case <-c.ended():
 		return true
 	default:
 		return false

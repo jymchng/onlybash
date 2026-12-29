@@ -57,11 +57,12 @@ func (s *Server) Workflows() *workflow.Driver { return s.workflows }
 type workflowHost struct{ s *Server }
 
 // carriedKeys are the session's per-task settings a phase task inherits
-// from the session's newest task, as a typed prompt would send them.
+// from the person's newest turn, as a typed prompt would send them. What a
+// program of the agent sent meanwhile has flags of its own.
 var carriedKeys = []string{ProjectDirKey, SettingsDirKey, sandboxDirsKey, "add_dirs", "setting_sources", "worktree", "worktree_branch",
 	"mcp_config", "strict_mcp_config", "plugin_dirs", "settings", agentsKey, "tools", "disable_skills", "bare",
 	"allowed_tools", "disallowed_tools", disallowedFromKey, RequireHooksKey, runtime.UnattendedKey, runtime.SkipMountedRmKey,
-	safeModeKey, betasKey, "thinking", promptsKey, runtime.SubagentPromptKey, runtime.MovedSectionsKey, mainAgentWas}
+	safeModeKey, betasKey, "thinking", promptsKey, runtime.SubagentPromptKey, runtime.MovedSectionsKey, mainAgentWas, runtime.RestrictedKey}
 
 func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, spec workflow.PhaseSpec, meta map[string]string) error {
 	s := h.s
@@ -73,7 +74,7 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 	if err != nil {
 		return errs.Errorf("load agent %s: %w", sess.AgentID, err)
 	}
-	last := newestTopLevelTask(ctx, s.Store, sessionID)
+	newest, last := newestTopLevelTask(ctx, s.Store, sessionID), lastOfClient(ctx, s.Store, sessionID)
 	exec := ag.Execution
 	md := map[string]string{}
 	run, runErr := s.workflows.Get(meta[core.MetaWorkflowRunID])
@@ -99,7 +100,7 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 	if runErr == nil && run.Settings[NoSpendingKey] == "true" {
 		md[NoSpendingKey] = "true" // also when the run works on a copied conversation
 	}
-	if runErr == nil && (last == nil || last.Metadata[core.MetaWorkflowRunID] != run.ID) {
+	if runErr == nil && (newest == nil || newest.Metadata[core.MetaWorkflowRunID] != run.ID) {
 		if v := run.Settings[SessionStartKey]; v != "" { // its first phase
 			md[SessionStartKey] = v
 		}
@@ -260,6 +261,15 @@ func (h workflowHost) expireOld(ctx context.Context, taskID, question string) {
 			_ = h.s.Store.DecideApproval(ctx, a.ID, string(core.ApprovalExpired), "goal-flow", core.Now())
 		}
 	}
+}
+
+// lastOfClient is the session's newest turn whose flags hold for the session.
+func lastOfClient(ctx context.Context, st store.Store, sessionID string) *core.Task {
+	tasks, err := st.ListTasks(ctx, store.TaskFilter{SessionID: sessionID, Roots: true})
+	if err != nil {
+		return nil
+	}
+	return clientTask(tasks)
 }
 
 // newestTopLevelTask is the session's newest task that is not a subagent's.

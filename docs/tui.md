@@ -25,8 +25,12 @@ The setting `fileSuggestion` lists the files after `@` with a command of yours: 
 first 15 are offered, in its order. It has five seconds, and one runs at a time.
 `"respectGitignore": false` keeps OnlyBash's own list and adds the files that
 `.gitignore` names.
-`/plan` turns on plan mode (text after it is sent as a prompt in plan mode)
-and, when already on, shows the latest plan the agent proposed. `/plan open` opens that plan in
+`/plan` has the agent write a plan first: for the text after it, or else for your next prompt. In a
+window of 110 columns or more, where the plan stands beside the conversation, the permission mode
+stays as it is, as in Claude Code's sidebar: while it plans, the agent may do all that this mode
+allows, edits included. In a narrower window, and with a screen reader, `/plan` turns on plan mode,
+in which nothing can be changed; `Shift+Tab` and `--permission-mode plan` turn it on everywhere. In plan
+mode `/plan` alone shows the latest plan the agent proposed. `/plan open` opens that plan in
 [its panel](#the-plan-beside-the-conversation). `/color`
 colours the prompt bar for this session. [`/tasks`](#tasks) lists the
 background work. `/reload-skills` refetches skills. `/doctor` runs
@@ -736,6 +740,10 @@ stays in the question, and `→` opens it on the whole screen.
 All comments go to the agent as one answer, each with the number and the text of its line. Once there
 are any, the question stands on `No, keep planning`: `Enter` there sends them and the agent presents a
 new plan. With a `Yes` they go along, and the agent follows them while it carries the plan out.
+
+A plan that was made without plan mode is carried out in the permission mode that is on
+(`Yes, and carry it out`); the second answer has each edit ask first or, where that is so already, accepts
+edits.
 
 `/plan open` opens the last plan the same way, with the comments you had not sent, also in a conversation that you
 opened again (there without them, and only when the plan is among the messages that were loaded). It changes neither
@@ -1640,7 +1648,7 @@ others are described [at the top](#starting-a-conversation).
 
 | Command | Action |
 | --- | --- |
-| `/help` | Browse General, Commands and Custom commands. Left and Right switch tabs, Up and Down select a command, and Esc returns to the composer. |
+| `/help` | Browse General, Commands and Custom commands. General begins with how to stop, go back, see the cost and find an earlier conversation. Left and Right switch tabs, Up and Down select a command or scroll, and Esc returns to the composer. |
 | `/model` | Choose a provider and model for the conversation on screen (a session opened from the agents hub included, not the launch agent): every provider from `GET /v1/models` with its models underneath, the running servers of this computer first ([Local models](configuration.md#local-models)), then the ready providers, the current model marked and selected; type to filter, ↑/↓ to select. Enter applies the choice and saves it as the default for new sessions (`provider` and `model` in user settings); Tab toggles the scope so Enter applies to this session only, and ctrl+s applies to this session only at once. The result is a short notification above the prompt, not a transcript line. Esc clears the filter then closes. Providers that need a key or sign-in are collapsed to one line saying what they need. The command menu and the help sheet name the current model in the description (`Choose a Provider and Model (currently gpt-6-luna)`), as Claude Code's `Switch model (currently …)` does. |
 | `/memory` | On the per-user daemon, view user and project instruction files and the project's `MEMORY.md`, each followed by what it [imports](configuration.md#importing-files) (`from CLAUDE.md`, or `not loaded:` and why), with a note on a file that is large, cut or left out, then the scoped instruction files under **For some files (load when one is used)** with the paths they cover ("not listed in the prompt" when it has no room for them). The [learned notes](configuration.md#learned-notes) are below `MEMORY.md`, with kind, time and what they are about; `d` twice deletes one. Use ↑/↓ to select, Enter to view or edit in your editor, and Esc to close. Tab focuses Auto-memory and Space toggles learned notes for the project. The folder action opens the notes directory. |
 | `/compact [instructions]` | Summarise the conversation so the next turn starts from the summary (`POST /v1/sessions/{id}/compact`); text after the command steers the summary. Refused while a turn runs. |

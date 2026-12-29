@@ -5,17 +5,18 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // pauseWords is a goal-max run's pause reason for a person.
 func pauseWords(reason string) string {
 	switch reason {
 	case "rate_limited":
-		return "the provider's rate limit is reached"
+		return i18n.T("the provider's rate limit is reached")
 	case "provider_away":
-		return "the provider does not answer"
+		return i18n.T("the provider does not answer")
 	case "provider_refused":
-		return "the provider refuses it"
+		return i18n.T("the provider refuses it")
 	}
 	return strings.ReplaceAll(reason, "_", " ")
 }

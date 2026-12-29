@@ -4,7 +4,6 @@ package tui
 // of it. After Claude Code's documentation of /copy and copyFullResponse.
 
 import (
-	"fmt"
 	"os"
 	"strings"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -75,7 +75,7 @@ func (m *model) openCopy(answer string) bool {
 	if s, err := config.LoadSettings(); err == nil && s.CopyFullResponse != nil && *s.CopyFullResponse {
 		return false
 	}
-	m.info = &infoSheet{tabs: []string{"Copy"}, copy: &copyView{items: append([]copyItem{{name: "Full response", text: answer}}, parts...)}}
+	m.info = &infoSheet{tabs: []string{i18n.Mark("Copy")}, copy: &copyView{items: append([]copyItem{{name: i18n.T("Full response"), text: answer}}, parts...)}}
 	m.menuOpen, m.mentionOpen = false, false
 	return true
 }
@@ -99,16 +99,16 @@ func (m *model) handleCopyKey(msg tea.KeyMsg) {
 		it := v.items[v.sel%len(v.items)]
 		if v.sel == len(v.items) {
 			if err := config.SetSetting("copyFullResponse", "true"); err != nil {
-				m.sessionReply("/copy", "Not saved. "+m.errText(err, "/copy"), true)
+				m.sessionReply("/copy", i18n.T("Not saved. ")+m.errText(err, "/copy"), true)
 			}
 		}
 		if key == "w" {
 			path, err := writeCopy(&it)
 			if err != nil {
-				m.sessionReply("/copy", "Not written. "+m.errText(err, "/copy"), true)
+				m.sessionReply("/copy", i18n.T("Not written. ")+m.errText(err, "/copy"), true)
 				return
 			}
-			m.sessionReply("/copy", fmt.Sprintf("Wrote %d characters to %s", len([]rune(it.text)), path), false)
+			m.sessionReply("/copy", i18n.F("Wrote %d characters to %s", len([]rune(it.text)), path), false)
 			return
 		}
 		m.copyText("/copy", it.text)
@@ -135,10 +135,10 @@ func writeCopy(it *copyItem) (string, error) {
 func (m *model) copyText(command, text string) {
 	n := len([]rune(text))
 	if via := copyToClipboard(text); via != "" {
-		m.sessionReply(command, fmt.Sprintf("Copied %d characters to the clipboard%s.", n, via), false)
+		m.sessionReply(command, i18n.F("Copied %d characters to the clipboard%s.", n, via), false)
 		return
 	}
-	m.sessionReply(command, fmt.Sprintf("Copied %d characters through the terminal. Some terminals do not allow that; /export writes a file.", n), false)
+	m.sessionReply(command, i18n.F("Copied %d characters through the terminal. Some terminals do not allow that; /export writes a file.", n), false)
 }
 
 func (m *model) copyTab(width, room int) []string {
@@ -146,13 +146,13 @@ func (m *model) copyTab(width, room int) []string {
 	var out []string
 	from, to := window(v.sel, len(v.items)+1, room)
 	for i := from; i < to; i++ {
-		name, about := "Always copy the full response", "no more question; /config turns it back"
+		name, about := i18n.T("Always copy the full response"), i18n.T("no more question; /config turns it back")
 		if i < len(v.items) {
 			it := &v.items[i]
 			name = it.name
-			about = plural(strings.Count(it.text, "\n")+1, "line", "lines") + " · " + firstLine(strings.TrimSpace(it.text))
+			about = i18n.N(strings.Count(it.text, "\n")+1, "%d line", "%d lines") + " · " + firstLine(strings.TrimSpace(it.text))
 		}
-		name = fmt.Sprintf("%-13s", termtext.Printable(name))
+		name = padCells(termtext.Printable(name), 13)
 		mark := "  "
 		if i == v.sel {
 			mark, name = st.cyan.Render("❯")+" ", st.cyan.Render(name)

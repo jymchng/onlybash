@@ -58,7 +58,7 @@ Keys (camelCase, as in Claude Code's settings.json):
   effortLevel (low|medium|high|xhigh), modelSettings.MODEL.effortLevel (what /effort saves)
   fileSnapshots, repeatCallNotice ([3,5,8]: mark identical tool calls in a row; off by default)
   preferredNotifChannel (auto|terminal_bell|iterm2|iterm2_with_bell|ghostty|kitty|notifications_disabled)
-  maxOutputTokens, apiKeyHelper, awsAuthRefresh, awsCredentialExport, gcpAuthRefresh,
+  maxOutputTokens, apiKeyHelper, customHeadersHelper, awsAuthRefresh, awsCredentialExport, gcpAuthRefresh,
   availableModels (["prefix*", "id"]: what /model offers)
   permissions.allow|ask|deny     rules: Bash(npm run *), Read(./.env), Edit(src/**),
                                  WebFetch(domain:x.com), mcp__server__tool

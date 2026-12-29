@@ -14,6 +14,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/spell"
 )
 
@@ -96,7 +97,7 @@ func (m *model) spelled(msg spelledMsg) {
 	switch {
 	case errors.Is(msg.err, context.DeadlineExceeded): // the words stay unmarked
 		if s.slow++; s.slow >= spellTooSlow {
-			m.stopSpelling(errors.New("spelling is no longer checked: the checker takes too long"))
+			m.stopSpelling(errors.New(i18n.T("spelling is no longer checked: the checker takes too long")))
 		}
 	case msg.err != nil:
 		for _, w := range msg.words {

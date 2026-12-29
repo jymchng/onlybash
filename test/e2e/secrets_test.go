@@ -246,6 +246,8 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 	dotenv := secret("a .env that nobody read", "file:project/.env", "file:home/.onlybash/snapshots/**")
 	read := secret("a file that a command printed", append(conversation, "file:project/config.ini", "file:home/.onlybash/snapshots/**", "hook:body", "hook stdin:**")...)
 	pasted := secret("a secret in a prompt", append(conversation, "api told:/v1/spending", "out:purge", "title:terminal", "file:home/.onlybash/history.jsonl", "hook:body", "hook stdin:**")...)
+	flagged := secret("a server's header in --mcp-config", "file:home/.onlybash/daemon/state.json*", "mcp:header")
+	flagEnv := secret("a variable in --settings", "file:home/.onlybash/daemon/state.json*", "mcp env:**", "hook env:**")
 	child := secret("a secret in a subagent's prompt", append(conversation, "hook:body", "hook stdin:**")...)
 
 	model := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
@@ -389,6 +391,8 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 	turn("hello", "--provider", "refuses")
 	turn("call mcp__header__look {}")
 	turn("call mcp__oauth__look {}")
+	turn("call mcp__flagged__look {}", "--mcp-config", `{"mcpServers":{"flagged":{"type":"http","url":"`+mcp.URL+`/ok","headers":{"X-Key":"`+flagged+`"}}}}`,
+		"--settings", `{"env":{"FLAG_TOKEN":"`+flagEnv+`"}}`)
 	turn(`call task {"agent_id":"helper","isolation":"none","input":"say ` + child + `"}`)
 
 	p = w.open(100, "--dangerously-skip-permissions")
@@ -456,7 +460,8 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 
 	run("purge", "", "purge", "--yes", w.project) // the daemon goes on: nothing waits for its end
 	w.nothingLeft(map[string]string{"a file that a command printed": read, "a secret in a prompt": pasted,
-		"a secret in a subagent's prompt": child, "a .env that nobody read": dotenv})
+		"a secret in a subagent's prompt": child, "a .env that nobody read": dotenv,
+		"a server's header in --mcp-config": flagged, "a variable in --settings": flagEnv})
 	run("stop", "", "stop")
 	close(stop)
 	<-watched
