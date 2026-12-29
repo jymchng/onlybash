@@ -224,6 +224,7 @@ Commands:
   purge PATH  Delete what OnlyBash keeps about one project (--dry-run, --yes, --interactive)
   import     Bring over what you set up for Codex, Gemini CLI or Cursor (--dry-run, --yes)
   usage      Show what was spent per day, project and model (--days N, --json)
+  web        Read and answer conversations in a browser (link, devices)
   schedule   Start prompts at a time or repeatedly (add, list, show, pause, resume, run, rm)
   update     Install the latest release (--check to only look)
   changelog  What changed since the version before (also release-notes)

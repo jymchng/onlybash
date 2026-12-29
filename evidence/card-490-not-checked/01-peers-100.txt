@@ -1,0 +1,30 @@
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+DIR/proj/.onlybash/worktrees/feat
+
+❯ hello
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /list-agents
+  ⎿  This session: hello · ses_my7vtjds50b8b8aa8c45bca7
+     Other sessions
+       “run: echo mine > kept.txt” · idle · ses_my7vtms4460efe0ee046ed55 ·
+       DIR/proj/.onlybash/worktrees/feat/sub
+       “view: crc.png” · idle · ses_my7vt8t436fd537c6ebfc1ef · DIR/proj
+       “see @crc.png” · idle · ses_my7vt7q0554b0c277e811ae4 · DIR/proj
+       “view: cut.png” · idle · ses_my7vt6f8f24123faaedd4a1e · DIR/proj
+       “see @cut.png” · idle · ses_my7vt5es0c09fc52e74d3023 · DIR/proj
+       “view: good.png” · idle · ses_my7vt3v0fdd4070f3ddbb23d · DIR/proj
+       “see @good.png” · idle · ses_my7vt2h8692f8487fa98fdfc · DIR/proj
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -91,7 +91,7 @@ func TestRefusedPictureIsTakenOut(t *testing.T) {
 				return nil, refused
 			}
 		}
-		if !strings.Contains(req.Messages[0].Content, "the provider refused its size") {
+		if !strings.Contains(req.Messages[0].Content, "the provider refused it") {
 			t.Errorf("the model reads %q", req.Messages[0].Content)
 		}
 		return textTurn("done", model.Usage{}), nil

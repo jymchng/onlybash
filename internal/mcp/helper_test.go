@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/shell"
 )
 
@@ -47,6 +48,7 @@ func TestHeadersHelper(t *testing.T) {
 	}
 	t.Setenv("OB_TEST_TOKEN", "s3cret")
 	t.Setenv("OB_TEST_PLAIN", "plain")
+	t.Setenv(sandbox.InCommand, "")
 	dir := t.TempDir()
 	file := func(name, text string) {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
@@ -73,7 +75,7 @@ func TestHeadersHelper(t *testing.T) {
 		}
 		return string(b)
 	}
-	if got := env(); strings.Contains(got, "s3cret") || !strings.Contains(got, "OB_TEST_PLAIN=plain") ||
+	if got := env(); strings.Contains(got, "s3cret") || !strings.Contains(got, "OB_TEST_PLAIN=plain") || !strings.Contains(got, sandbox.InCommand+"=1\n") ||
 		!strings.Contains(got, "CLAUDE_CODE_MCP_SERVER_NAME=api\n") || !strings.Contains(got, "/?k=REDACTED\n") {
 		t.Errorf("a project's helper has the environment\n%s", got)
 	}
