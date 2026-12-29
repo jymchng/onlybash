@@ -1,0 +1,18 @@
+Purge plan for every project:
+
+Conversations, with snapshots, logs and task lists: 2
+  2026-12-29  ses_my84jycvda76ae53b9af2736  the first one
+              in /tmp/demo/proj
+  2026-12-29  ses_my84k0gfe843c6f9905003ea  look at the pages
+              in /tmp/demo/other/web
+
+From OnlyBash's folder:
+  history.jsonl: 1 prompt typed
+  folder-trust.json: 1 answer about trust in a folder
+
+Stays:
+  The project's own files.
+  What was spent (onlybash usage).
+  OnlyBash's logs and pasted images, which are not kept by project.
+
+Delete 4 items for every project from this computer? This can't be undone. [y/N]

@@ -1,0 +1,24 @@
+{"subtype":"success","is_error":false,"result":"hello"}
+{"subtype":"error_during_execution","is_error":true,"result":"stream-json input: line 2 is not JSON
+of a message (unexpected end of JSON input). Nothing after it was read"}
+{"subtype":"error_during_execution","is_error":true,"result":"not_found: session ses_none: not found
+ (status 404)"}
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,35 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.901 · standin-1
+/data/workspace/wt/tmp-501/w/after/repo
+
+❯ tool: bash {"command":"echo asked >> asked.txt"}
+
+● I do it.
+
+● Bash(echo asked >> asked.txt)
+  ⎿  (No output)
+Thought for 2m 32s, ran 1 shell command
+
+● The tool said:
+  {"duration_ms":187,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed
+  _out":false}
+
+✻ Brewed for 2m 32s · 240 tokens
+
+  ↻ the daemon is switching to the installed version…
+
+  ↻ daemon switched to the installed version · http://127.0.0.1:40017
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

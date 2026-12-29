@@ -3,7 +3,6 @@
 package tui
 
 import (
-	"errors"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -12,8 +11,6 @@ import (
 )
 
 const canSuspend = true
-
-var errNoShell = errors.New("there is no shell to go back to")
 
 // stopSelf stops the program and those it runs in this terminal, and returns
 // when they go on. It is false where the system does not stop them, as nobody

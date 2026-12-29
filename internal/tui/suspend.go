@@ -6,6 +6,9 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // suspendCommand is Ctrl+Z: the shell gets its terminal back until "fg", as
@@ -19,7 +22,7 @@ func (*suspendCommand) SetStderr(io.Writer) {}
 func (s *suspendCommand) Run() error {
 	_, _ = io.WriteString(os.Stdout, s.note)
 	if !stopSelf() {
-		return errNoShell
+		return errs.Errorf("not suspended")
 	}
 	return nil
 }
@@ -27,7 +30,7 @@ func (s *suspendCommand) Run() error {
 type backMsg struct{ err error }
 
 func (m *model) suspend() tea.Cmd {
-	note := "\r\nOnlyBash is suspended. `fg` brings it back.\r\n"
+	note := "\r\n" + i18n.T("OnlyBash is suspended. `fg` brings it back.") + "\r\n"
 	if m.progressOn {
 		note = progressOff + note
 	}
@@ -37,6 +40,6 @@ func (m *model) suspend() tea.Cmd {
 func (m *model) isBack(msg backMsg) {
 	m.progressOn = false // the terminal is told again
 	if msg.err != nil {
-		m.toast, m.toastUntil = "ctrl+z: "+msg.err.Error(), time.Now().Add(3*time.Second)
+		m.toast, m.toastUntil = i18n.T("There is no shell to go back to"), time.Now().Add(3*time.Second)
 	}
 }

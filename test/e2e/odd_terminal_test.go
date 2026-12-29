@@ -95,7 +95,7 @@ func TestNoSuspendWithoutAShell(t *testing.T) {
 	w.mustTmux("new-session", "-d", "-s", p.name, "-x", "100", "-y", "30", "-c", w.project, w.exe)
 	p.wait("auto mode on")
 	p.keys("C-z")
-	p.wait("there is no shell to go back to")
+	p.wait("There is no shell to go back to")
 	p.say("hello")
 	p.wait("You said: hello")
 }

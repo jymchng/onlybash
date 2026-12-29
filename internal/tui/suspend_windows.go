@@ -1,13 +1,8 @@
 package tui
 
-import (
-	"errors"
-	"os"
-)
+import "os"
 
 const canSuspend = false
-
-var errNoShell = errors.New("this system cannot suspend a program")
 
 func stopSelf() bool { return false }
 

@@ -143,7 +143,7 @@ func TestRemoteAnswerOfAJoinedTurn(t *testing.T) {
 func TestRemoteAnswerReadFails(t *testing.T) {
 	p := newRemotePair(t, nil, []model.FakeTurn{{Text: "the answer"}})
 	h, n := p.front.h, 0
-	p.front.h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	p.front.answer(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/result") {
 			p.front.mu.Lock()
 			n++

@@ -139,10 +139,15 @@ func unknownKeysError(keys []unknownKey) error {
 }
 
 func (s *Settings) unknownError(path string) error {
-	if err := unknownKeysError(s.unknown); err != nil {
-		return errs.Errorf("settings %s: %w", path, err)
+	err := unknownKeysError(s.unknown)
+	if err == nil {
+		return nil
 	}
-	return nil
+	if slices.ContainsFunc(s.unknown, func(k unknownKey) bool { return k.near == "" }) {
+		// Somebody who went back one version, more often than a typo.
+		return errs.Errorf("settings %s: %w. If a newer version wrote it there, `onlybash update` installs one that knows it; else take it out of the file", path, err)
+	}
+	return errs.Errorf("settings %s: %w", path, err)
 }
 
 func droppedUnknown(path string, keys []unknownKey) Dropped {

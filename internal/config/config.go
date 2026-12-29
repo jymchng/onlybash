@@ -187,9 +187,9 @@ func (c *Config) Validate() error {
 		c.Wire = ps.API
 	}
 	switch c.Wire {
-	case "openai", "anthropic", "codex", "fake":
+	case "openai", "responses", "anthropic", "codex", "fake":
 	default:
-		return errs.Errorf("provider %q: api %q: want openai, anthropic or codex", c.Provider, c.Wire)
+		return errs.Errorf("provider %q: api %q: want openai, responses, anthropic or codex", c.Provider, c.Wire)
 	}
 	switch c.Transport {
 	case "memory", "nats":

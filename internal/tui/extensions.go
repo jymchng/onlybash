@@ -29,6 +29,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -70,6 +71,7 @@ func taskMetadata(o *Options) map[string]string {
 		// Nobody wakes a print-mode run later: it waits for its
 		// background agents before it answers.
 		md["await_background_agents"] = "true"
+		md[core.MetaEndUnread] = "true"
 		md[runtime.WaitCeilingKey] = strconv.FormatInt(printWait().Milliseconds(), 10)
 		if o.InputFormat != "stream-json" {
 			md["one_prompt"] = "true" // runtime.OnePromptKey
@@ -140,6 +142,9 @@ func taskMetadata(o *Options) map[string]string {
 	}
 	if o.HookEvents {
 		md["hook_events"] = "true"
+	}
+	if o.HostAnswers {
+		md[core.MetaPromptHost] = "true"
 	}
 	if o.RefusePrompts {
 		md["permission_prompts"] = "none"
@@ -280,7 +285,7 @@ func skillCommands(list []skills.Skill) []slashCommand {
 		desc := strings.Join(strings.Fields(s.Description), " ")
 		c := slashCommand{Name: "/" + s.Name, Description: desc + " (" + cmp.Or(fromAdded(s.Added), string(s.Scope)) + ")", Skill: true, Hint: s.ArgumentHint}
 		if c.Replaces = s.Scope == skills.ScopeProject && (fullCommandName(c.Name) != c.Name || hasCommand(slashCommands, c.Name)); c.Replaces {
-			c.Description = "Replaces the built-in one · " + c.Description // first: a narrow menu cuts the end
+			c.Description = i18n.T("Replaces the built-in one · ") + c.Description // first: a narrow menu cuts the end
 		}
 		out = append(out, c)
 	}
@@ -336,6 +341,7 @@ func (m *model) applySkills(msg skillsLoadedMsg) {
 	m.showCosts(msg.list.Uses)
 	if msg.show && m.skillsPanel != nil { // not closed meanwhile
 		m.openSkillsSheet(m.allSkills(), msg.list.Problems)
+		m.skillsPanel.locked = msg.list.Locked
 	}
 }
 
@@ -526,7 +532,19 @@ func (m *model) mcpCommand(args string) tea.Cmd {
 	if len(fields) == 0 {
 		return m.openMCPSheet()
 	}
-	if (fields[0] == "approve" || fields[0] == "deny") && len(fields) == 2 {
+	if fields[0] == "approve" && len(fields) == 2 {
+		// The page says what an approval lets run, and has the answer; Back is
+		// chosen there, so that an Enter too many approves nothing.
+		i := slices.IndexFunc(m.mcpStatus, func(s mcp.Status) bool { return s.Name == fields[1] })
+		if i < 0 {
+			m.history = append(m.history, m.errorLine("No MCP server is called "+fields[1]+"."))
+			return nil
+		}
+		m.mcpPanel = &mcpSheet{page: fields[1], action: len(mcpActions(m.mcpStatus[i])) - 1}
+		m.menuOpen, m.mentionOpen = false, false
+		return nil
+	}
+	if fields[0] == "deny" && len(fields) == 2 {
 		dir := projectDir(&m.opts)
 		if dir == "" {
 			m.history = append(m.history, m.errorLine("The current folder cannot be read. Start onlybash in the project, then decide."))
@@ -538,12 +556,11 @@ func (m *model) mcpCommand(args string) tea.Cmd {
 				shown = s.ApprovalHash
 			}
 		}
-		if err := config.ApproveProjectMCP(dir, fields[1], fields[0] == "approve", shown); err != nil {
+		if err := config.ApproveProjectMCP(dir, fields[1], false, shown); err != nil {
 			m.history = append(m.history, m.errorLine("Not saved. "+m.errText(err, "/mcp "+args)))
 			return nil
 		}
-		verb := map[string]string{"approve": "Approved", "deny": "Refused"}[fields[0]]
-		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf("  %s project MCP server %q", verb, fields[1]))+"\n")
+		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf("  Refused project MCP server %q", fields[1]))+"\n")
 		return m.loadMCP(true, false)
 	}
 	if slices.Contains([]string{"reconnect", "enable", "disable"}, fields[0]) && len(fields) == 2 {

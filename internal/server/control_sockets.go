@@ -308,8 +308,25 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 		r.last = tasks[n-1]
 		r.agentID = r.last.AgentID
 	}
+	var extra map[string]string
+	if req.Mode != "" { // an agent of another daemon
+		if busy != nil {
+			r.State = "busy"
+		}
+		mode, ok := core.ParsePermissionMode(req.Mode)
+		if !ok {
+			mode = core.PermPlan
+		}
+		c, err := cs.srv.executor.senderCeiling(ctx, mode, r)
+		if err != nil {
+			return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
+		}
+		if c != "" {
+			extra = map[string]string{metaModeCeiling: string(c)}
+		}
+	}
 	text := runtime.CrossSessionText(req.From, req.ReplyTo, req.Message, req.Wait)
-	resp := ctlsock.Response{OK: true, SessionID: sessionID}
+	resp := ctlsock.Response{OK: true, SessionID: sessionID, PermissionMode: extra[metaModeCeiling]}
 	from := req.ReplyTo
 	if from == "" {
 		from = "uds-peer"
@@ -326,7 +343,7 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 			Row: core.SessionNotice("message", cmp.Or(strings.TrimSpace(req.From), "another agent"), "", req.Message)})
 		resp.Status, resp.TaskID = "queued", busy.ID
 	} else {
-		id, err := cs.srv.executor.startMessageTurn(ctx, r, text, from)
+		id, err := cs.srv.executor.startMessageTurnMeta(ctx, r, text, from, extra)
 		if err != nil {
 			return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
 		}

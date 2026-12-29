@@ -87,6 +87,11 @@ func sessionPrefix(cmd string) (prefix string, exact bool) {
 		}
 		return p + " " + of, false
 	}
+	if c := readCommands(cmd); len(c) == 1 && len(c[0].words) > 0 && runsInput(program, c[0].words[1:]) {
+		// What it runs is not in the line: nothing can be answered for later,
+		// but for a text that is there.
+		return "", c[0].input != nil
+	}
 	switch {
 	case strings.Contains(runners, " "+program+" "):
 		return "", true
@@ -160,7 +165,7 @@ func doesMore(program string, args []argument) bool {
 		case "status", "rev-parse", "ls-files", "describe", "ls-tree":
 		default:
 			if _, reads := optionsOf("git " + sub); !reads {
-				return runsAnything["git"][sub] || remoteRuns(sub, args)
+				return runsAnything()["git"][sub] || remoteRuns(sub, args)
 			}
 		}
 	case "go":
@@ -247,4 +252,14 @@ func needsOwnRule(cmd string) bool {
 		})
 	}
 	return false
+}
+
+// runsInput reports a shell or an interpreter that runs what it is given as
+// its input: curl … | sh.
+func runsInput(program string, args []shellWord) bool {
+	if shellPrograms[program] {
+		w, script := shellOperand(args)
+		return (w == nil || w.text == "-") && !script && !slices.ContainsFunc(args, func(a shellWord) bool { return a.text == "--version" || a.text == "--help" })
+	}
+	return runsOthers[program] && program != "find" && !slices.ContainsFunc(args, func(a shellWord) bool { return a.text != "-" })
 }

@@ -139,7 +139,7 @@ func (m *model) openModelPicker() tea.Cmd {
 		defer cancel()
 		cat, err := offeredModels(ctx, c, detect)
 		msg := modelCatalogMsg{picker: p, catalog: cat, err: err}
-		msg.currentProvider, msg.currentModel = conversationModel(ctx, c, targetSession, targetAgent)
+		msg.currentProvider, msg.currentModel = c.ConversationModel(ctx, targetSession, targetAgent)
 		return msg
 	}
 }
@@ -534,13 +534,16 @@ func (m *model) renderModelPicker(width, height int) string {
 			if r.provider.Name == curProvider && r.model == curModel {
 				mark = st.green.Render(" ✔")
 			}
-			label := fitWidth(r.model, width-8)
+			if slices.Contains(r.provider.NoTools, r.model) {
+				mark += st.dim.Render(" · takes no tools")
+			}
+			label := fitWidth(r.model, width-8-textWidth(mark))
 			at++
 			b.WriteString(st.hit(hitEnter, at, at == p.sel))
 			if r.provider == selRow.provider && r.model == selRow.model {
 				pickerLine(&b, st.accent.Render("❯ "+label)+mark)
 			} else if !r.provider.Configured {
-				pickerLine(&b, "  "+st.dim.Render(label))
+				pickerLine(&b, "  "+st.dim.Render(label)+mark)
 			} else {
 				pickerLine(&b, "  "+label+mark)
 			}

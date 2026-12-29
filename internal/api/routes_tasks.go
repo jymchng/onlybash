@@ -15,7 +15,6 @@ import (
 	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
-	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/store"
@@ -71,7 +70,9 @@ func (s *Server) whyNoPerson(r *http.Request) string {
 
 // fromProgram reports a request of a program that a command, a hook or an MCP
 // server started. Its words are not the person's.
-func (s *Server) fromProgram(r *http.Request) bool { return s.whyNoPerson(r) == FromCommand }
+func (s *Server) fromProgram(r *http.Request) bool { return ofProgram(s.whyNoPerson(r)) }
+
+func ofProgram(why string) bool { return why == FromCommand || why == FromHidden }
 
 // personal refuses the keys of --settings that only a person can give, when
 // the request comes from somewhere else. Everything else that starts a run
@@ -80,7 +81,7 @@ func (s *Server) fromProgram(r *http.Request) bool { return s.whyNoPerson(r) == 
 // refuses /ship and /steward too, when a command of an agent sends them.
 func (s *Server) personal(r *http.Request, prompt string, meta map[string]string) error {
 	if skills.Ships(prompt) && s.fromProgram(r) {
-		return errUnprocessable("Nothing started. /ship and /steward start only from a line that a person types, and " + FromCommand)
+		return errUnprocessable("Nothing started. /ship and /steward start only from a line that a person types, and " + s.whyNoPerson(r))
 	}
 	keys := config.PersonalKeys(meta["settings"])
 	if len(keys) == 0 {
@@ -112,6 +113,10 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, errBadRequest("input is required"))
 		return
 	}
+	key := idempotencyKey(r)
+	if s.submittedBefore(w, r, key) {
+		return
+	}
 	if err := s.personal(r, in.Input, in.Metadata); err != nil {
 		respondError(w, r, err)
 		return
@@ -141,10 +146,9 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	key := idempotencyKey(r)
 	now := core.Now()
 	task := &core.Task{
-		ID:             core.NewID(core.PrefixTask),
+		ID:             submittedID(key),
 		AgentID:        agent.ID,
 		IdempotencyKey: key,
 		State:          core.TaskCreated,
@@ -209,30 +213,25 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 
 	// create stores the task, or returns the one an earlier request with the
 	// same key made.
-	create := func() (*core.Task, error) {
-		if key != "" {
-			claimed, err := s.deps.Store.ClaimIdempotency(r.Context(), "task.submit:"+key, 24*time.Hour)
-			if err != nil {
-				return nil, err
-			}
-			if !claimed {
-				return s.findTaskByKey(r.Context(), key)
-			}
-		}
-		return nil, s.deps.Store.CreateTask(r.Context(), task)
-	}
+	create := func() (*core.Task, error) { return s.createSubmitted(r.Context(), task) }
 	var existing *core.Task
 	if s.turns != nil {
 		existing, err = s.turns.Submit(r.Context(), task, create)
 	} else {
 		existing, err = create()
 	}
+	if errors.Is(err, context.DeadlineExceeded) && task.IdempotencyKey != "" {
+		// Whether the task was made is not known. With the key it is found.
+		slog.Warn("store a submitted task", "task_id", task.ID, "err", err)
+		refuseBusy(w, "the store does not answer")
+		return
+	}
 	if err != nil {
 		respondError(w, r, err)
 		return
 	}
 	if existing != nil {
-		writeJSON(w, http.StatusAccepted, taskRef{TaskID: existing.ID, State: existing.State, SessionID: existing.SessionID})
+		s.answerSubmitted(w, existing)
 		return
 	}
 	if in.SessionID != "" {
@@ -240,19 +239,8 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 	}
 	s.PublishNotification(Notification{Type: "task.changed", TaskID: task.ID, SessionID: task.SessionID, AgentID: task.AgentID, State: string(task.State)})
 
-	if s.Exec != nil {
-		// Launch asynchronously; the executor records its own state changes.
-		t := *task
-		s.starts.Go(func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-			defer cancel()
-			if err := s.Exec(ctx, t.ID); err != nil {
-				s.taskNotStarted(ctx, &t, err)
-			}
-		})
-	}
-
-	writeJSON(w, http.StatusAccepted, taskRef{TaskID: task.ID, State: task.State, SessionID: task.SessionID, FromProgram: task.Metadata[core.MetaFromProgram] != ""})
+	s.launch(task)
+	writeJSON(w, http.StatusAccepted, submittedRef(task))
 }
 
 // WaitForStarts returns when no submitted task is about to start any more. The
@@ -282,26 +270,6 @@ func (s *Server) taskNotStarted(ctx context.Context, t *core.Task, cause error) 
 		Data: map[string]any{"error": t.Error},
 	})
 	s.PublishNotification(Notification{Type: "task.changed", TaskID: t.ID, SessionID: t.SessionID, AgentID: t.AgentID, State: string(t.State)})
-}
-
-func (s *Server) findTaskByKey(ctx context.Context, key string) (*core.Task, error) {
-	if l, ok := s.deps.Store.(store.TaskLookupStore); ok {
-		t, err := l.FindTaskByIdempotencyKey(ctx, key)
-		if errors.Is(err, store.ErrNotFound) {
-			return nil, errs.Errorf("%w: idempotent task", store.ErrNotFound)
-		}
-		return t, err
-	}
-	tasks, err := s.deps.Store.ListTasks(ctx, store.TaskFilter{})
-	if err != nil {
-		return nil, err
-	}
-	for _, t := range tasks {
-		if t.IdempotencyKey == key {
-			return t, nil
-		}
-	}
-	return nil, errs.Errorf("%w: idempotent task", store.ErrNotFound)
 }
 
 func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
@@ -458,48 +426,84 @@ func (s *Server) getTaskResult(w http.ResponseWriter, r *http.Request) {
 // under it. A turn changes its state a few times, seconds apart.
 const cancelTries = 10
 
+// cancelWait is how long it waits for the store before it stops the turn all
+// the same.
+const cancelWait = 2 * time.Second
+
+// notCancelled answers when the store did not mark a task as cancelled. A store
+// that is slow or refuses does not keep a turn of this process from being
+// stopped (card #500).
+func (s *Server) notCancelled(w http.ResponseWriter, r *http.Request, id string, err error) {
+	if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrConflict) || errors.Is(err, core.ErrInvalidTransition) || s.StopUnstored == nil {
+		respondError(w, r, err)
+		return
+	}
+	if by, ok := interruptedBy(r); ok && s.Interrupted != nil {
+		s.Interrupted(id, by)
+	}
+	if !s.StopUnstored(id) {
+		respondError(w, r, err)
+		return
+	}
+	slog.Warn("a turn is stopped, and the store does not take it yet", "task_id", id, "err", err)
+	writeJSON(w, http.StatusOK, map[string]any{"task_id": id, "state": core.TaskCancelled,
+		"unsaved": "The turn is stopped, but that could not be stored: " + err.Error() + ". OnlyBash goes on trying."})
+}
+
 func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r, "task_id")
+	task, err := s.cancel(r.Context(), id, func() {
+		if by, ok := interruptedBy(r); ok && s.Interrupted != nil {
+			s.Interrupted(id, by)
+		}
+	})
+	if err != nil {
+		s.notCancelled(w, r, id, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, task)
+}
+
+// cancel ends a task that runs or waits to; noted is called before its run is
+// stopped.
+func (s *Server) cancel(ctx context.Context, id string, noted func()) (*core.Task, error) {
+	stored, done := context.WithTimeout(ctx, cancelWait)
+	defer done()
 	var task *core.Task
 	var now time.Time
 	for try := 1; ; try++ {
 		var err error
-		if task, err = s.deps.Store.GetTask(r.Context(), id); err != nil {
-			respondError(w, r, err)
-			return
+		if task, err = s.deps.Store.GetTask(stored, id); err != nil {
+			return nil, err
 		}
 		next, err := task.State.TransitionTo(core.TaskCancelled)
 		if err != nil {
-			respondError(w, r, err)
-			return
+			return nil, err
 		}
 		prevState, prevVersion := task.State, task.Version
 		task.State = next
 		task.Version++
 		now = core.Now()
 		task.FinishedAt = &now
-		err = s.deps.Store.CompareAndSwapTask(r.Context(), task, prevState, prevVersion)
+		err = s.deps.Store.CompareAndSwapTask(stored, task, prevState, prevVersion)
 		if err == nil {
 			break
 		}
 		// The task moved on meanwhile, usually because its run just began: it
 		// is to be stopped all the same. One that ended is refused above.
 		if !errors.Is(err, store.ErrConflict) || try == cancelTries {
-			respondError(w, r, err)
-			return
+			return nil, err
 		}
 	}
-	if by, ok := interruptedBy(r); ok && s.Interrupted != nil {
-		s.Interrupted(id, by)
-	}
+	noted()
 	if s.CancelTask != nil {
 		s.CancelTask(id)
 	}
-	_ = s.deps.Store.AppendEvent(r.Context(), &core.Event{
+	_ = s.deps.Store.AppendEvent(ctx, &core.Event{
 		ID: core.NewID(core.PrefixEvent), TaskID: id, Type: "task.cancelled", At: now,
 	})
 	s.PublishNotification(Notification{Type: "task.changed", TaskID: task.ID, SessionID: task.SessionID, AgentID: task.AgentID, State: string(task.State)})
-	writeJSON(w, http.StatusOK, task)
+	return task, nil
 }
 
 func (s *Server) resumeTask(w http.ResponseWriter, r *http.Request) {

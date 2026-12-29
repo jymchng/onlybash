@@ -1,9 +1,12 @@
 // The page: signed out or in, and which conversation is open. The address is
-// #/ for the list and #/c/ID for a conversation.
+// #/ for the list, #/c/ID for a conversation, #/c/ID/changes for what it
+// changed and #/new for a new one.
 
 import * as api from './api.js';
+import { Changes } from './changes.js';
 import { button, el } from './dom.js';
 import { List } from './list.js';
+import { New } from './new.js';
 import { Store } from './store.js';
 import { Talk } from './talk.js';
 
@@ -12,8 +15,8 @@ const main = $('main'), net = $('net');
 let store = null, list = null, talk = null;
 
 // The code leaves the address bar before anything else happens.
-let code = codeIn(location.hash);
-if (code) history.replaceState(null, '', location.pathname + '#/');
+let code = codeIn(location.hash) || api.began();
+if (location.hash.includes('code=')) history.replaceState(null, '', location.pathname + '#/');
 
 function codeIn(text) {
   const m = /(?:^#|#)code=([A-Za-z0-9_-]{8,200})/.exec(text);
@@ -88,13 +91,24 @@ function signedOut(why = '') {
   if (why) field.focus();
 }
 
+// waiting says what is waited for, and after a while that it takes long.
+let long = 0;
+function waiting(text) {
+  const line = el('p', { class: 'wait' }, text);
+  note(el('div', { role: 'status' }, line));
+  clearTimeout(long);
+  long = setTimeout(() => { if (line.isConnected) line.after(el('p', {}, 'Your computer has not answered yet.')); }, 4000);
+}
+
 async function signIn(given) {
-  note(el('p', { class: 'wait', role: 'status' }, 'Signing in…'));
+  waiting('Signing in…');
   try {
     await api.signIn(given);
     start();
   } catch (err) {
-    if (err.offline) {
+    if (err.status === 401 && api.hasKey()) {
+      start(); // the address was used in this browser, which is signed in
+    } else if (err.offline) {
       note(el('h1', {}, 'No connection'), el('p', {}, err.message), button('Try again', () => signIn(given), 'main-one'));
     } else {
       signedOut(err.message);
@@ -102,28 +116,52 @@ async function signIn(given) {
   }
 }
 
+async function signOut() {
+  try {
+    await api.signOut();
+  } catch (err) {
+    if (err.status === 401) return; // it was already, and the page says so
+    leave();
+    note(el('h1', {}, 'Not signed out'), el('p', {}, err.message),
+      el('p', {}, 'This browser stays signed in until it works. On your computer, ', el('code', {}, 'onlybash web devices'), ' lists it and can sign it out.'),
+      button('Try again', signOut, 'main-one'), button('Back', start));
+    return;
+  }
+  signedOut();
+}
+
 async function start() {
   if (!api.hasKey()) return signedOut();
-  note(el('p', { class: 'wait', role: 'status' }, 'Connecting…'));
+  waiting('Connecting…');
+  let me;
   try {
-    await api.me();
+    me = await api.me();
   } catch (err) {
     if (err.status !== 401) note(el('h1', {}, err.offline ? 'No connection' : 'This did not work'), el('p', {}, err.message),
       err.offline && el('p', {}, 'Is ', el('code', {}, 'onlybash web'), ' still running there?'), button('Try again', start, 'main-one'));
     return;
   }
   store = new Store((err) => say(err.message, true));
-  list = new List($('list'), store, async () => {
-    await api.signOut().catch(() => {});
-    signedOut();
-  });
+  list = new List($('list'), store, signOut, me.new_conversations);
   let waited = '';
   store.addEventListener('counted', (e) => {
     title();
     if (e.detail !== waited && (waited = e.detail)) say(waited);
   });
+  let known = null; // the questions that were there
+  store.addEventListener('asks', () => {
+    const now = new Set(store.asks.keys());
+    if (known && [...now].some((id) => !known.has(id))) buzz();
+    known = now;
+  });
   store.start(lost('notices'));
   route();
+}
+
+// buzz is felt while the page is looked at; an iPhone cannot do it. A browser
+// refuses it, and says so, before the page was touched.
+function buzz() {
+  if (document.visibilityState !== 'hidden' && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(80);
 }
 
 function title() {
@@ -140,8 +178,9 @@ function route() {
     return;
   }
   if (!store) return;
-  const m = /^#\/c\/([^/]+)$/.exec(location.hash), id = m ? decodeURIComponent(m[1]) : '';
-  if (talk && talk.id === id) return;
+  const m = /^#\/c\/([^/]+)(\/changes)?$/.exec(location.hash), fresh = location.hash === '#/new';
+  const id = fresh ? 'new' : m ? decodeURIComponent(m[1]) : '', View = fresh ? New : m?.[2] ? Changes : Talk;
+  if (talk && talk.id === id && talk instanceof View) return;
   const back = talk;
   talk?.close();
   talk = null;
@@ -149,7 +188,7 @@ function route() {
   list.show(id);
   document.body.dataset.view = id ? 'talk' : 'list';
   if (id) {
-    talk = new Talk(main, store, id, { lost: lost('talk'), say, title });
+    talk = new View(main, store, id, { lost: lost('talk'), say, title });
     talk.focus();
   } else {
     main.replaceChildren(el('p', { class: 'wait note' }, 'Choose a conversation.'));
@@ -166,6 +205,7 @@ if (window.visualViewport) {
 }
 
 addEventListener('hashchange', route);
+api.onSignedIn(() => { if (!store) start(); });
 api.onSignedOut(() => signedOut(store ? 'You were signed out. Your computer ends a sign-in that was revoked or is too old.' : ''));
 code ? signIn(code) : start();
 code = '';

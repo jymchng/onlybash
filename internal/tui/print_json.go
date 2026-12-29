@@ -2,13 +2,11 @@ package tui
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
@@ -39,28 +37,22 @@ func printJSONTurn(ctx context.Context, opts *Options, taskID string, stream *cl
 }
 
 func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *client.EventStream, withInit bool) (sessionOut string, err error) {
-	out := termtext.Terminal(opts.Out)
 	streaming := opts.OutputFormat == "stream-json"
-	enc := json.NewEncoder(out)
-	enc.SetEscapeHTML(false)
-	var writing sync.Mutex // the forwarder writes, too
 	emit := func(v map[string]any) {
 		if !streaming || ctx.Err() != nil {
 			return
 		}
-		writing.Lock()
-		defer writing.Unlock()
 		if v["uuid"] == nil {
 			v["uuid"] = lineUUID()
 		}
-		if err := enc.Encode(v); err != nil && opts.outputLost != nil {
-			opts.outputLost(&lostOutput{err})
+		if err := opts.lineOut().write(ctx, v); err != nil && opts.lineOut().stop != nil {
+			opts.lineOut().stop(&lostOutput{err})
 		}
 	}
 
 	var forward *forwarder
 	if streaming && opts.Client != nil {
-		forward = newForwarder(ctx, opts.Client, opts.ForwardSubagents, emit)
+		forward = newForwarder(ctx, opts, emit)
 		defer forward.close()
 	}
 
@@ -175,7 +167,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		if shells := RunningShells(ctx, opts, sessionID); len(shells) > 0 {
 			obj["background_shells"] = shells
 		}
-		if err := enc.Encode(obj); err != nil {
+		if err := opts.lineOut().write(ctx, obj); err != nil {
 			return err
 		}
 		if isError {
@@ -215,7 +207,8 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		if ev.Type == "subagent.started" {
 			flush()
 		}
-		forward.see(ev)
+		forward.see(ev, false)
+		opts.lineOut().host.see(ev, "")
 		switch ev.Type {
 		case "task.started", "model.delta", "tool.start", "tool.end", "model.retry", "context.compacted", "task.completed", "task.failed", "task.cancelled":
 			if a, ok := ev.Data["about"].(map[string]any); ok {
@@ -260,7 +253,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		case "model.restart":
 			// A broken stream was sent again: its text is streamed afresh.
 			text.Reset()
-		case "budget.unpriced", "budget.warning", "storage.failed", "model.fallback":
+		case "budget.unpriced", "budget.warning", "storage.failed", "permission.unsaved", "model.fallback":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "review.scope":
 			if reused := ReviewReused(ev.Data); reused != "" {

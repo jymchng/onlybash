@@ -59,6 +59,9 @@ type memorySnapshot struct {
 	// a run that was running continues (PRD-022).
 	WorkflowRuns []*core.WorkflowRun `json:"workflow_runs,omitempty"`
 	Schedules    []*core.Schedule    `json:"schedules,omitempty"` // PRD-063
+	// Fields marks the fields that the writer knows (unknown_fields.go).
+	Fields  string `json:"fields,omitempty"`
+	unknown *unknownRecords
 }
 
 // rawSnapshot is the encoded form built from cached per-record JSON. It
@@ -66,6 +69,8 @@ type memorySnapshot struct {
 type rawSnapshot struct {
 	Version      int               `json:"version"`
 	SavedAt      time.Time         `json:"saved_at"`
+	Folded       *time.Time        `json:"folded,omitempty"`
+	Fields       string            `json:"fields,omitempty"`
 	Agents       []json.RawMessage `json:"agents"`
 	Sessions     []json.RawMessage `json:"sessions"`
 	Tasks        []json.RawMessage `json:"tasks"`
@@ -111,6 +116,7 @@ func openMemoryFile(path string) (*Memory, error) {
 		return m, nil
 	}
 	m.journal.stamped = snap.SavedAt
+	m.unknown = snap.unknown.tidy()
 	m.restore(snap)
 	m.keepGood(false)
 	return m, nil
@@ -144,6 +150,7 @@ func readSnapshot(path string) (*memorySnapshot, foundJournal, error) {
 	if journalErr != nil {
 		return nil, found, journalProblem(path, journalErr)
 	}
+	snap.findUnknown(data, snap.Fields)
 	found.compare(&snap)
 	if found.kind == journalGoesOn {
 		snap.replay(found.lines)
@@ -306,6 +313,7 @@ func (m *Memory) restore(snap *memorySnapshot) {
 	for _, c := range snap.Checkpoints {
 		m.checkpoints[c.ID] = c
 	}
+	m.noteCheckpointsLocked()
 	for _, r := range snap.WorkflowRuns {
 		m.workflowRuns[r.ID] = r
 	}
@@ -547,6 +555,9 @@ func (m *Memory) saveState() error {
 			return hit.raw, nil
 		}
 		raw, err := json.Marshal(v)
+		if err == nil {
+			raw, err = m.unknown.into(key, raw)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -569,6 +580,7 @@ func (m *Memory) saveState() error {
 	if m.journal.left != "" {
 		buf.WriteString(`,"folded":` + m.journal.left)
 	}
+	buf.WriteString(`,"fields":"` + m.unknown.mark() + `"`)
 	writeArray := func(name string, raws []json.RawMessage) {
 		if journal {
 			return
@@ -661,6 +673,9 @@ func (m *Memory) saveState() error {
 		raws = raws[:0]
 		for _, s := range schedules {
 			raw, e := json.Marshal(s)
+			if e == nil {
+				raw, e = m.unknown.into(encKey{'h', s.ID}, raw)
+			}
 			if e != nil {
 				return e
 			}
@@ -668,6 +683,7 @@ func (m *Memory) saveState() error {
 		}
 		writeArray("schedules", raws)
 	}
+	buf.Write(m.unknown.appendLists(nil))
 	buf.WriteByte('}')
 	data := buf.Bytes()
 	m.encBuf = data

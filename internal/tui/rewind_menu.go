@@ -53,7 +53,7 @@ func (m *model) openRewindMenu(command, sel string) tea.Cmd {
 		} else {
 			s.task = info.Prompts[n-1].TaskID
 			for _, p := range info.Prompts[n-1:] {
-				files = files || p.Files > 0
+				files = files || p.Files > 0 || p.Unfinished
 			}
 			files = files && info.Prompts[n-1].CanRestoreFiles
 		}

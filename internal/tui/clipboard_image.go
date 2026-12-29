@@ -27,6 +27,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
@@ -246,7 +247,7 @@ func (m *model) pasteClipboard() tea.Cmd {
 		return nil
 	}
 	m.pasting = true
-	m.toast, m.toastUntil = "Pasting…", time.Now().Add(clipboardWait)
+	m.toast, m.toastUntil = i18n.T("Pasting…"), time.Now().Add(clipboardWait)
 	rs := []rune(m.input.Value())
 	before := string(rs[:min(m.input.Position(), len(rs))])
 	sys, remote := systemClipboard, m.opts.RemoteServer
@@ -256,9 +257,9 @@ func (m *model) pasteClipboard() tea.Cmd {
 		msg := clipboardMsg{before: before}
 		if msg.picture, msg.why = sys.picture(ctx); msg.picture != nil {
 			if err := runtime.CheckImage(msg.picture); err != nil {
-				msg.picture, msg.why = nil, "The picture cannot be sent: "+err.Error()+"."
+				msg.picture, msg.why = nil, i18n.F("The picture cannot be sent: %s.", err)
 			} else if remote {
-				msg.picture, msg.why = nil, "A picture can be pasted only when OnlyBash's daemon runs on this computer. Copy it there and paste its full path."
+				msg.picture, msg.why = nil, i18n.T("A picture can be pasted only when OnlyBash's daemon runs on this computer. Copy it there and paste its full path.")
 			}
 			return msg
 		}
@@ -287,7 +288,7 @@ func (m *model) applyClipboard(msg clipboardMsg) tea.Cmd {
 		m.notePaste(normalizePaste(msg.text))
 		return m.typeText([]rune(msg.text))
 	case msg.picture != nil && m.shellMode:
-		msg.why = "A shell command takes no picture."
+		msg.why = i18n.T("A shell command takes no picture.")
 		fallthrough
 	case msg.picture == nil:
 		m.pictureNotice(msg.why)
@@ -347,12 +348,17 @@ func handOver(ctx context.Context, c *client.Client, session, agent string, ids 
 			return "", undo, errs.Errorf("%s is no longer kept; paste it again", imageToken(ids[i]))
 		}
 	}
-	if name := blindModel(ctx, c, session, agent); name != "" {
+	if name := c.BlindModel(ctx, session, agent); name != "" {
 		return "", undo, errs.Errorf("the model %s cannot see pictures, so nothing was sent; choose another with /model, or press ↑ and delete %s", name, imageToken(ids[0]))
 	}
+	return keepPictures(pictures)
+}
+
+// keepPictures is the writing part of handOver.
+func keepPictures(pictures [][]byte) (names string, undo func(), err error) {
 	dir := config.PastedImagesDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", undo, errs.Errorf("keep the pasted picture: %w", err)
+		return "", func() {}, errs.Errorf("keep the pasted picture: %w", err)
 	}
 	config.SweepPastedImages()
 	var made []string
@@ -375,44 +381,4 @@ func handOver(ctx context.Context, c *client.Client, session, agent string, ids 
 		}
 	}
 	return strings.Join(made, "\n"), undo, nil
-}
-
-// blindModel is the conversation's model when it is known to take no
-// pictures, else "". Not knowing is no reason to hold a prompt back: a
-// refusal is handled when it comes (PRD-073, section 5).
-func blindModel(ctx context.Context, c *client.Client, session, agent string) string {
-	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
-	defer cancel()
-	provider, name := conversationModel(ctx, c, session, agent)
-	cat, err := c.FindModels(ctx, "off")
-	if err != nil {
-		return ""
-	}
-	if provider == "" {
-		provider = cat.Provider
-	}
-	if name == "" && provider == cat.Provider {
-		name = cat.Model
-	}
-	for _, p := range cat.Providers {
-		if p.Name == provider && slices.Contains(p.NoVision, name) {
-			return name
-		}
-	}
-	return ""
-}
-
-// conversationModel is the model the next turn runs on, as the server says.
-func conversationModel(ctx context.Context, c *client.Client, session, agent string) (provider, name string) {
-	if session != "" {
-		if s, err := c.GetSession(ctx, session); err == nil {
-			provider, name = s.Provider, s.Model
-		}
-	}
-	if name == "" && agent != "" {
-		if ag, err := c.GetAgent(ctx, agent); err == nil {
-			provider, name = ag.Provider, ag.Model
-		}
-	}
-	return provider, name
 }

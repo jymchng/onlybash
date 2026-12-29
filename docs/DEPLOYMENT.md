@@ -47,6 +47,8 @@ ports of all three, with a fixed database password and without an API token.
 
 * Use `ONLYBASH_TRANSPORT=nats` so sessions on different machines share one fabric.
 * Use `ONLYBASH_DB_URL` so the registry and tasks are durable across restarts.
+  Each server opens up to 16 connections (`ONLYBASH_DB_CONNECTIONS`); together
+  they have to fit into the database's `max_connections`.
 * Give each machine a stable `ONLYBASH_MACHINE_ID`.
 * Point every node at the same NATS cluster and the same PostgreSQL database.
 * Give all of them the same `ONLYBASH_FABRIC_KEYS`. Without keys a server on NATS does

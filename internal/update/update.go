@@ -32,7 +32,54 @@ const Repo = "jymchng/onlybash"
 // apiBase may be redirected in tests.
 var apiBase = "https://api.github.com"
 
-var httpClient = &http.Client{Transport: netenv.Default(), Timeout: 5 * time.Minute}
+var httpClient = &http.Client{Transport: netenv.Default()}
+
+// stall ends a request when nothing has come for so long. There is no limit for
+// the whole of it: over a slow line a release takes more than some minutes.
+var stall = time.Minute
+
+// steady is a body that ends the request when nothing comes for a while.
+type steady struct {
+	io.ReadCloser
+	quiet *time.Timer
+	end   context.CancelCauseFunc
+	ctx   context.Context
+}
+
+func (s *steady) Read(p []byte) (int, error) {
+	n, err := s.ReadCloser.Read(p)
+	if n > 0 {
+		s.quiet.Reset(stall)
+	}
+	if err != nil && err != io.EOF && s.ctx.Err() != nil {
+		err = context.Cause(s.ctx)
+	}
+	return n, err
+}
+
+func (s *steady) Close() error {
+	s.quiet.Stop()
+	s.end(nil)
+	return s.ReadCloser.Close()
+}
+
+func send(req *http.Request) (*http.Response, error) {
+	ctx, end := context.WithCancelCause(req.Context())
+	quiet := time.AfterFunc(stall, func() {
+		end(errs.Errorf("%s has sent nothing for %d s", req.URL.Host, int(stall.Seconds())))
+	})
+	resp, err := httpClient.Do(req.WithContext(ctx))
+	if err != nil {
+		quiet.Stop()
+		if req.Context().Err() == nil && ctx.Err() != nil {
+			err = errs.Errorf("%w; nothing was changed. Try again later", context.Cause(ctx))
+		}
+		end(nil)
+		return nil, err
+	}
+	resp.Body = &steady{resp.Body, quiet, end, ctx}
+	return resp, nil
+}
 
 // Release is the part of a GitHub release this package uses.
 type Release struct {
@@ -74,7 +121,7 @@ func ask(ctx context.Context, path string, v any) error {
 	if tok := os.Getenv("GITHUB_TOKEN"); tok != "" {
 		calls.SetHeader(req.Header, "Authorization", "Bearer "+tok)
 	}
-	resp, err := httpClient.Do(req)
+	resp, err := send(req)
 	if err != nil {
 		return err
 	}
@@ -86,7 +133,7 @@ func ask(ctx context.Context, path string, v any) error {
 	default:
 		return errs.Errorf("GitHub's list of releases answers HTTP %d; nothing was changed. Try again later", resp.StatusCode)
 	}
-	if err := json.NewDecoder(resp.Body).Decode(v); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(v); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -192,7 +239,7 @@ func download(ctx context.Context, url string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	resp, err := httpClient.Do(req)
+	resp, err := send(req)
 	if err != nil {
 		return nil, err
 	}
@@ -200,7 +247,10 @@ func download(ctx context.Context, url string) ([]byte, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, errs.Errorf("download %s: HTTP %d; nothing was changed. Try again later", filepath.Base(url), resp.StatusCode)
 	}
-	b, err := io.ReadAll(io.LimitReader(resp.Body, 256<<20))
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maxArchive+1))
+	if len(b) > maxArchive {
+		return nil, errs.Errorf("%s is larger than %d MB, which no release is; nothing was changed", filepath.Base(url), maxArchive>>20)
+	}
 	if err != nil && ctx.Err() == nil {
 		err = errs.Errorf("the download of %s broke off after %d KiB (%w); nothing was changed. Try again", filepath.Base(url), len(b)>>10, err)
 	}
@@ -232,8 +282,28 @@ var rename = os.Rename
 // replace swaps exe for bin. The new file is complete and on disk before it
 // takes the name, in one step, so an update that is killed or finds the disk
 // full leaves the old program. Windows cannot replace a running program: it
-// is moved aside to exe.old first, and back when the second step fails.
+// is moved aside first, and back when the second step fails.
 func replace(exe string, bin []byte) error {
+	return replaceAs(exe, bin, runtime.GOOS == "windows")
+}
+
+// asideName is a free name for the program that runs. The one before may still
+// run too, in a terminal that is open since then; its name is not free.
+func asideName(exe string) string {
+	old := exe + ".old"
+	left, _ := filepath.Glob(old + "*")
+	for _, p := range left {
+		_ = os.Remove(p) // one that runs stays
+	}
+	for n := 2; ; n++ {
+		if _, err := os.Lstat(old); err != nil {
+			return old
+		}
+		old = fmt.Sprintf("%s.old%d", exe, n)
+	}
+}
+
+func replaceAs(exe string, bin []byte, aside bool) error {
 	dir := filepath.Dir(exe)
 	if left, err := filepath.Glob(filepath.Join(dir, ".onlybash-new-*")); err == nil {
 		for _, p := range left { // of updates that were killed
@@ -251,13 +321,13 @@ func replace(exe string, bin []byte) error {
 	if err == nil {
 		err = os.Chmod(tmp.Name(), 0o755)
 	}
-	old := exe + ".old"
-	if err == nil && runtime.GOOS == "windows" {
-		_ = os.Remove(old)
+	old := ""
+	if err == nil && aside {
+		old = asideName(exe)
 		err = rename(exe, old)
 	}
 	if err == nil {
-		if err = rename(tmp.Name(), exe); err != nil && runtime.GOOS == "windows" {
+		if err = rename(tmp.Name(), exe); err != nil && aside {
 			_ = rename(old, exe)
 		}
 	}
@@ -266,4 +336,20 @@ func replace(exe string, bin []byte) error {
 		return errs.Errorf("%w; %s is unchanged", disk.Explain(err), exe)
 	}
 	return nil
+}
+
+// The most that is taken of a release: ten times what one has.
+const (
+	maxArchive = 256 << 20
+	maxProgram = 512 << 20
+)
+
+// readProgram reads the program out of an archive: a small one can unpack to
+// any size.
+func readProgram(r io.Reader) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(r, maxProgram+1))
+	if len(b) > maxProgram {
+		return nil, errs.Errorf("the program in the archive is larger than %d MB; nothing was changed", maxProgram>>20)
+	}
+	return b, err
 }

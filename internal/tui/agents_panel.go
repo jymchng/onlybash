@@ -15,6 +15,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // Panel
@@ -221,26 +222,26 @@ func (m *model) clampPanel() {
 func (m *model) panelHint() string {
 	rows := m.panelRows()
 	if m.panelSel < 0 || m.panelSel >= len(rows) {
-		return "↑/↓ to select"
+		return i18n.T("↑/↓ to select")
 	}
 	r := rows[m.panelSel]
 	if r.entry == idleRow {
-		return "↑/↓ to select · enter to expand"
+		return i18n.T("↑/↓ to select · enter to expand")
 	}
 	e := m.rowEntry(r)
 	if e == nil {
 		if m.viewKey == "" {
-			return "↑/↓ to select"
+			return i18n.T("↑/↓ to select")
 		}
-		return "↑/↓ to select · enter to view"
+		return i18n.T("↑/↓ to select · enter to view")
 	}
 	if m.viewKey != "" && (e.TaskID == m.viewKey || r.entry == -2) {
-		return "↑/↓ to select · ctrl+x ctrl+k to stop all agents"
+		return i18n.T("↑/↓ to select · ctrl+x ctrl+k to stop all agents")
 	}
 	if e.live() {
-		return "enter to view · x to stop"
+		return i18n.T("enter to view · x to stop")
 	}
-	return "enter to view · x to dismiss"
+	return i18n.T("enter to view · x to dismiss")
 }
 
 // renderAgentPanel renders the panel rows and their clickable spans (line
@@ -470,10 +471,10 @@ func (m *model) handleMouse(msg tea.MouseMsg) (*model, tea.Cmd) {
 		}
 		switch msg.Button {
 		case tea.MouseButtonWheelUp:
-			m.scrollBy(scrollLines)
+			m.scrollBy(m.wheelLines())
 			return m, nil
 		case tea.MouseButtonWheelDown:
-			m.scrollBy(-scrollLines)
+			m.scrollBy(-m.wheelLines())
 			return m, nil
 		}
 	}
@@ -620,7 +621,7 @@ func (m *model) viewAgent(e subagentEntry) tea.Cmd {
 // syncPlaceholder sets the prompt placeholder for the current view.
 func (m *model) syncPlaceholder() {
 	if e := m.viewedEntry(); e != nil {
-		m.input.Placeholder = "Message @" + e.displayName() + "…"
+		m.input.Placeholder = i18n.F("Message @%s…", e.displayName())
 		return
 	}
 	m.input.Placeholder = defaultPlaceholder

@@ -50,6 +50,10 @@ major (`v0.8.4` → `v1.0.0`) so a genuine break is never shipped silently as a
 patch. A `!` after the type (e.g. `feat!:`) is not treated as breaking; write
 the `BREAKING CHANGE:` footer explicitly when you mean it.
 
+What other programs read is a contract with rules of its own, whatever the number says:
+[What may change](programs.md#what-may-change). A change to one of the files named there
+goes into the changelog under `### What scripts will notice`, unless it only adds.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests.
@@ -110,6 +114,10 @@ read the screen, at 100 and 60 columns. They find what tests of the TUI's model
 cannot: lines the terminal breaks inside a word, a screen that is wrong after a
 resize, a process that stays behind. They need Linux and tmux and are skipped
 without it; in CI, `ONLYBASH_TEST_REQUIRE_TMUX=1` makes that a failure.
+
+`TestBrowserUI` also starts `onlybash web` and opens it in the Chrome or Chromium that is installed (`CHROMIUM` names
+another), headless and without a new dependency (`test/chrome`). It is skipped without one; in CI,
+`ONLYBASH_TEST_REQUIRE_CHROME=1` makes that a failure. `ONLYBASH_TEST_SHOTS=FOLDER` keeps its pictures.
 
 ```sh
 go test -tags e2e -count=1 -v -run TestTerminal ./test/e2e

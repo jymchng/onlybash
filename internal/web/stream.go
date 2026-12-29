@@ -215,7 +215,7 @@ func (n *news) follow(ctx context.Context, api *client.Client) {
 }
 
 // changes is GET /v1/events/stream.
-func (s *Server) changes(w http.ResponseWriter, r *http.Request) error {
+func (s *Server) notices(w http.ResponseWriter, r *http.Request) error {
 	session := r.URL.Query().Get("session_id")
 	ch := s.news.add() // first, so that who sees the answer misses nothing from then on
 	defer s.news.remove(ch)

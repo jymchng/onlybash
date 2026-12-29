@@ -10,6 +10,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -30,6 +31,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // Supported API versions of a remote host.
@@ -231,8 +233,6 @@ func (r *Registry) ClientContext(ctx context.Context, name string) (*client.Clie
 	}
 	if h.URL == "" {
 		if h.SSH != "" {
-			ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
-			defer cancel()
 			return r.sshClient(ctx, name, h)
 		}
 		return nil, errs.Errorf("host %q has no url", name)
@@ -263,7 +263,7 @@ func (r *Registry) ClientContext(ctx context.Context, name string) (*client.Clie
 		tr = newHostTransport(base)
 	}
 	hc := &http.Client{Transport: tr, Timeout: requestTimeout}
-	c := client.New(u.String(), client.WithToken(tok), client.WithHTTPClient(hc))
+	c := client.New(u.String(), client.WithToken(tok), client.WithHTTPClient(hc), client.WithAnswerLimit(client.FollowedHost))
 	r.clients[name] = cachedClient{cfg: h, tok: tok, c: c, tr: tr}
 	delete(r.checks, name)
 	return c, nil
@@ -372,7 +372,7 @@ func (r *Registry) handshake(ctx context.Context, name string) Check {
 
 // judge is a handshake's verdict on a host's runtime info.
 func (r *Registry) judge(out Check, info *client.RuntimeInfo) Check {
-	out.Version, out.MachineID, out.APIVersion, out.Capabilities = info.Version, info.MachineID, info.APIVersion, info.Capabilities
+	out.Version, out.MachineID, out.APIVersion, out.Capabilities = short(info.Version), short(info.MachineID), info.APIVersion, info.Capabilities[:min(len(info.Capabilities), 200)]
 	if info.APIVersion < MinAPIVersion || info.APIVersion > MaxAPIVersion {
 		out.Status, out.Reason = StatusIncompatible, fmt.Sprintf("incompatible api_version %d (this OnlyBash speaks %d)", info.APIVersion, MaxAPIVersion)
 		return out
@@ -404,7 +404,14 @@ func classify(err error) (string, string) {
 		if ae.Status == http.StatusUnauthorized || ae.Status == http.StatusForbidden {
 			return StatusUnauthorized, "unauthorized: the host refused the token"
 		}
+		if ae.Code == http.StatusText(ae.Status) { // no answer of the API: a proxy's page, another program
+			return StatusUnreachable, fmt.Sprintf("HTTP %d, and not from OnlyBash: %s", ae.Status, firstLine(ae.Message))
+		}
 		return StatusUnreachable, fmt.Sprintf("HTTP %d: %s", ae.Status, ae.Message)
+	}
+	var syntax *json.SyntaxError
+	if errors.As(err, &syntax) {
+		return StatusUnreachable, "something else than OnlyBash answers at this address"
 	}
 	var ua x509.UnknownAuthorityError
 	if errors.As(err, &ua) || strings.Contains(err.Error(), "certificate signed by unknown authority") {
@@ -419,6 +426,12 @@ func classify(err error) (string, string) {
 		return StatusUnreachable, known.What
 	}
 	return StatusUnreachable, netReason(err)
+}
+
+// firstLine is the start of a text that somebody else wrote.
+func firstLine(s string) string {
+	s, _, _ = strings.Cut(strings.TrimSpace(s), "\n")
+	return termtext.Printable(fmt.Sprintf("%.120s", s))
 }
 
 // wsaRefused is Windows' "connection refused", which it words at length.

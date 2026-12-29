@@ -11,12 +11,14 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -37,6 +39,7 @@ type scheduler struct {
 	srv   *Server
 	clock clock
 	id    string // this process, the owner of the runs it claims
+	zone  zone
 
 	// tick is held while slots are claimed and runs started, one at a time.
 	// recovered is set after the first: until then an unfinished run of
@@ -212,8 +215,11 @@ func (h *scheduler) step(ctx context.Context, s *core.Schedule) *core.Schedule {
 		}
 		return s
 	}
-	if s.Status != core.ScheduleActive || s.NextAt == nil || s.NextAt.After(now) {
+	if s.Status != core.ScheduleActive || s.NextAt == nil {
 		return s
+	}
+	if s.NextAt.After(now) {
+		return h.straighten(ctx, s, now)
 	}
 	if s.ExpiresAt != nil && now.After(*s.ExpiresAt) {
 		if s.Reminder != "" {
@@ -228,11 +234,30 @@ func (h *scheduler) step(ctx context.Context, s *core.Schedule) *core.Schedule {
 	if h.srv.API.Draining() {
 		return s
 	}
-	slot, _, late := s.Due(now, scheduleGrace, time.Local)
+	slot, _, late := s.Due(now, scheduleGrace, h.zone.now())
 	a := h.attempt(s, now)
 	a.run.Slot, a.run.Missed = slot, late
 	a.start(ctx)
 	return a.s
+}
+
+// straighten moves the next slot after the computer's clock was set back or its
+// time zone changed. While neither happens, the next slot seen from now is the
+// stored one until it has come.
+func (h *scheduler) straighten(ctx context.Context, s *core.Schedule, now time.Time) *core.Schedule {
+	next, ok := s.NextSlot(now, h.zone.now())
+	if !ok || next.Equal(*s.NextAt) || slices.ContainsFunc(s.Runs, func(r core.ScheduleRun) bool { return !r.Manual && r.Slot.Equal(next) }) {
+		return s // or it ran already, and the clock went back over it
+	}
+	slog.Info("schedule: the clock or the time zone changed", "schedule_id", s.ID, "was", s.NextAt, "next", next)
+	was := *s.NextAt
+	return h.amend(ctx, s, func(c *core.Schedule) bool {
+		if c.Status != core.ScheduleActive || c.NextAt == nil || !c.NextAt.Equal(was) {
+			return false
+		}
+		c.NextAt = &next
+		return true
+	})
 }
 
 // targetGone says why the schedule cannot run any more, "" when it can. A
@@ -277,7 +302,7 @@ func (a *attempt) claim(ctx context.Context) error {
 			return
 		}
 		c.NextAt = nil
-		if next, ok := c.NextSlot(a.now, time.Local); ok {
+		if next, ok := c.NextSlot(a.now, a.h.zone.now()); ok {
 			c.NextAt = &next
 			return
 		}
@@ -415,7 +440,7 @@ func (a *attempt) prompt() string {
 	if a.run.Manual || a.s.Reminder != "" || a.now.Sub(a.run.Slot) <= scheduleGrace {
 		return a.s.Prompt
 	}
-	return a.s.LatePrompt(a.run.Slot, a.now, time.Local)
+	return a.s.LatePrompt(a.run.Slot, a.now, a.h.zone.now())
 }
 
 // meta marks the task: nobody is there to answer or approve, and nobody wakes
@@ -506,6 +531,11 @@ func (h *scheduler) finish(ctx context.Context, s *core.Schedule, outcome, reaso
 			shells = append(shells, sh.ID+" ("+capText(sh.Title(), 200)+")")
 		}
 	}
+	away := false // a provider that is down for a while is no fault of the schedule
+	if outcome == core.ScheduleRunFailed {
+		failure, _ := workflowHost{h.srv}.Failure(ctx, taskID)
+		away = model.Passes(failure)
+	}
 	s = h.amend(ctx, s, func(c *core.Schedule) bool {
 		r := findRun(c, taskID)
 		if r == nil || r.Finished() {
@@ -517,7 +547,9 @@ func (h *scheduler) finish(ctx context.Context, s *core.Schedule, outcome, reaso
 		case core.ScheduleRunCompleted:
 			c.Failures = 0
 		case core.ScheduleRunFailed:
-			c.Failures++
+			if !away {
+				c.Failures++
+			}
 		}
 		if c.Failures >= scheduleFailures && c.Status == core.ScheduleActive {
 			c.Status, c.NextAt = core.SchedulePaused, nil
@@ -604,12 +636,12 @@ func (h *scheduler) taskEnded(t *core.Task) {
 
 //go:noinline
 func (h *scheduler) view(s *core.Schedule) *core.ScheduleView {
-	return s.View(scheduleNext, time.Local)
+	return s.View(scheduleNext, h.zone.now())
 }
 
 // Create implements api.Schedules.
 func (h *scheduler) Create(ctx context.Context, in core.ScheduleRequest, dryRun bool) (*core.ScheduleView, error) {
-	s, err := core.NewSchedule(in, h.clock.Now(), time.Local)
+	s, err := core.NewSchedule(in, h.clock.Now(), h.zone.now())
 	if err != nil {
 		return nil, err
 	}
@@ -742,7 +774,7 @@ func (h *scheduler) Resume(ctx context.Context, id string) (*core.ScheduleView, 
 		case core.ScheduleEnded:
 			return scheduleConflict("the schedule has ended (%s); add it again", s.StatusReason)
 		}
-		next, ok := s.NextSlot(h.clock.Now(), time.Local)
+		next, ok := s.NextSlot(h.clock.Now(), h.zone.now())
 		if !ok {
 			return scheduleConflict("the schedule has no time left to run at; add it again")
 		}
@@ -764,7 +796,7 @@ func (h *scheduler) RunNow(ctx context.Context, id string) (*core.ScheduleView, 
 		return nil, scheduleConflict("its last run is still going (session %s)", last.SessionID)
 	}
 	if h.srv.API.Draining() {
-		return nil, api.NewError(http.StatusServiceUnavailable, "daemon_handover", "the daemon is switching to a newer build; retry shortly")
+		return nil, api.NewError(http.StatusServiceUnavailable, "daemon_handover", "the daemon is switching to another version; retry shortly")
 	}
 	if reason := h.targetGone(ctx, s); reason != "" {
 		return nil, scheduleConflict("%s", reason)

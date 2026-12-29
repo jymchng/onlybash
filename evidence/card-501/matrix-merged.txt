@@ -1,0 +1,158 @@
+=== v0.8.206 -> v0.8.902 -> v0.8.206 -> v0.8.902
+--- $ onlybash -p hello
+Answer to prompt 1.
+--- $ onlybash schedule add every 2h look
+onlybash: schedule add asks you to confirm and needs a terminal
+--- $ onlybash update
+Downloading onlybash_0.8.902_linux_amd64.tar.gz…
+✓ updated 0.8.206 → v0.8.902 (/data/workspace/wt/tmp-501/w/m206/home/.local/bin/onlybash)
+
+Nothing is noted after 0.8.206; this is 0.8.902.
+
+onlybash changelog shows it in full.
+✓ daemon restarted on 0.8.902
+--- $ onlybash status
+daemon:  running
+pid:     1914737
+version: 0.8.902
+url:     http://127.0.0.1:36771
+--- $ onlybash --continue -p second
+Answer to prompt 2.
+--- $ install.sh, ONLYBASH_VERSION=v0.8.206
+Downloading onlybash v0.8.206 (linux/amd64)…
+✓ Installed onlybash 0.8.206 (commit 009d04ada77ceca876b149852ffb92d4075e775f, built 2026-12-29T01:17:47Z) to /data/workspace/wt/tmp-501/w/m206/home/.local/bin/onlybash
+↻ daemon upgraded 0.8.902 → 0.8.206
+
+--- $ onlybash status
+daemon:  running
+pid:     1915240
+--- $ onlybash --continue -p third
+Answer to prompt 3.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+--- $ onlybash update
+Downloading onlybash_0.8.902_linux_amd64.tar.gz…
+✓ updated 0.8.206 → v0.8.902 (/data/workspace/wt/tmp-501/w/m206/home/.local/bin/onlybash)
+
+Nothing is noted after 0.8.206; this is 0.8.902.
+
+onlybash changelog shows it in full.
+✓ daemon restarted on 0.8.902
+--- $ onlybash --continue -p fourth
+Answer to prompt 4.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+control.key
+running
+spending.jsonl
+state.json
+state.json.last
+stderr
+onlybash
+=== v0.8.204 -> v0.8.902 -> v0.8.204 -> v0.8.902
+--- $ onlybash -p hello
+Answer to prompt 1.
+--- $ onlybash schedule add every 2h look
+onlybash: schedule add asks you to confirm and needs a terminal
+--- $ onlybash update
+Downloading onlybash_0.8.902_linux_amd64.tar.gz…
+✓ updated 0.8.204 → v0.8.902 (/data/workspace/wt/tmp-501/w/m204/home/.local/bin/onlybash)
+
+Since 0.8.204: 4 features, 10 fixes, 6 security fixes
+
+0.8.206 · 2026-12-29
+Security
+  - What a program sends that the agent, a hook or an MCP server started is no longer your word.
+--- $ onlybash status
+daemon:  running
+pid:     1917056
+version: 0.8.902
+url:     http://127.0.0.1:36383
+--- $ onlybash --continue -p second
+Answer to prompt 2.
+--- $ install.sh, ONLYBASH_VERSION=v0.8.204
+Downloading onlybash v0.8.204 (linux/amd64)…
+✓ Installed onlybash 0.8.204 (commit 0bf1dce089e6c69314092c1d872797331377642d, built 2026-12-28T23:26:25Z) to /data/workspace/wt/tmp-501/w/m204/home/.local/bin/onlybash
+↻ daemon upgraded 0.8.902 → 0.8.204
+
+--- $ onlybash status
+daemon:  running
+pid:     1917647
+--- $ onlybash --continue -p third
+Answer to prompt 3.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+--- $ onlybash update
+Downloading onlybash_0.8.902_linux_amd64.tar.gz…
+✓ updated 0.8.204 → v0.8.902 (/data/workspace/wt/tmp-501/w/m204/home/.local/bin/onlybash)
+
+Since 0.8.204: 4 features, 10 fixes, 6 security fixes
+
+0.8.206 · 2026-12-29
+Security
+  - What a program sends that the agent, a hook or an MCP server started is no longer your word.
+--- $ onlybash --continue -p fourth
+Answer to prompt 4.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+control.key
+running
+spending.jsonl
+state.json
+state.json.last
+stderr
+onlybash
+=== v0.8.165 -> v0.8.902 -> v0.8.165 -> v0.8.902
+--- $ onlybash -p hello
+Answer to prompt 1.
+--- $ onlybash schedule add every 2h look
+onlybash: schedule add asks you to confirm and needs a terminal
+--- $ onlybash update
+Downloading onlybash_0.8.902_linux_amd64.tar.gz…
+✓ updated 0.8.165 → v0.8.902 (/data/workspace/wt/tmp-501/w/m165/home/.local/bin/onlybash)
+
+Since 0.8.165: 204 features, 147 fixes, 27 security fixes, 94 other changes
+
+0.8.206 · 2026-12-29
+Security
+  - What a program sends that the agent, a hook or an MCP server started is no longer your word.
+--- $ onlybash status
+daemon:  running
+pid:     1919121
+version: 0.8.902
+url:     http://127.0.0.1:40013
+--- $ onlybash --continue -p second
+Answer to prompt 2.
+--- $ install.sh, ONLYBASH_VERSION=v0.8.165
+Downloading onlybash v0.8.165 (linux/amd64)…
+✓ Installed onlybash 0.8.165 (commit 2cf2d416fffb5afcf79cd12af72093d6b8007d6f, built 2026-12-24T05:03:15Z) to /data/workspace/wt/tmp-501/w/m165/home/.local/bin/onlybash
+↻ daemon upgraded 0.8.902 → 0.8.165
+
+--- $ onlybash status
+daemon:  running
+pid:     1919515
+--- $ onlybash --continue -p third
+Answer to prompt 3.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+--- $ onlybash update
+Downloading onlybash_0.8.902_linux_amd64.tar.gz…
+✓ updated 0.8.165 → v0.8.902 (/data/workspace/wt/tmp-501/w/m165/home/.local/bin/onlybash)
+
+Since 0.8.165: 204 features, 147 fixes, 27 security fixes, 94 other changes
+
+0.8.206 · 2026-12-29
+Security
+  - What a program sends that the agent, a hook or an MCP server started is no longer your word.
+--- $ onlybash --continue -p fourth
+Answer to prompt 4.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+control.key
+running
+spending.jsonl
+state.json
+state.json.last
+stderr
+onlybash
+end

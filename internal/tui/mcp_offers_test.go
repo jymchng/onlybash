@@ -5,7 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/client"
+
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -109,5 +111,25 @@ func TestMCPHelperShownWhole(t *testing.T) {
 		HeadersHelper: "echo '{}'" + strings.Repeat(" ", 200) + "; ./the-end\x1b[2J"}, 60)
 	if !strings.Contains(strings.Join(strings.Fields(page), ""), "./the-end") || strings.Contains(page, "\x1b[2J") {
 		t.Errorf("page:\n%s", page)
+	}
+}
+
+// /mcp approve NAME shows what it is about; nothing is approved by the
+// command, nor by an Enter that comes after it.
+func TestMCPApproveShowsTheServer(t *testing.T) {
+	t.Chdir(t.TempDir())
+	m := newModel(plainOpts())
+	m.mcpStatus = []mcp.Status{{Name: "db", Scope: mcp.ScopeProject, State: mcp.StateNeedsApproval, Transport: "stdio", Target: "./the-program"}}
+	m.mcpCommand("approve db")
+	if m.mcpPanel == nil || m.mcpPanel.page != "db" || !strings.Contains(m.renderMCPPage(m.mcpStatus[0], 80), "./the-program") {
+		t.Fatalf("the page is not open: %+v", m.mcpPanel)
+	}
+	m.handleMCPKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if b, _ := os.ReadFile(config.LocalProjectSettingsPath(projectDir(&m.opts))); strings.Contains(string(b), "db") {
+		t.Errorf("approved by an Enter: %s", b)
+	}
+	m.mcpCommand("approve none")
+	if out, _ := m.expandErrors(strings.Join(m.history, "")); !strings.Contains(out, "No MCP server is called none") {
+		t.Errorf("unknown: %s", out)
 	}
 }

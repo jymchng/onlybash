@@ -465,7 +465,7 @@ func broadRule(rule string) bool {
 		return true
 	}
 	words[0] = strings.TrimSuffix(filepath.Base(words[0]), ".exe")
-	if runsOthers[words[0]] || len(words) == 2 && runsAnything[words[0]][words[1]] || strings.HasPrefix(words[0], "python") {
+	if runsOthers[words[0]] || len(words) == 2 && runsAnything()[words[0]][words[1]] || strings.HasPrefix(words[0], "python") {
 		return true
 	}
 	// "npm run *" runs any script; "npm run test *" names one.
@@ -611,22 +611,23 @@ func judgeFacts(cfg *Config, tool, detail, text string) string {
 		Text string `json:"text,omitempty"`
 	}
 	facts := struct {
-		Folder   string         `json:"working_directory"`
-		Remotes  string         `json:"git_remotes_at_start,omitempty"`
-		Own      string         `json:"user_instructions,omitempty"`
-		Repo     string         `json:"project_instructions,omitempty"`
-		Omitted  int            `json:"older_user_messages_omitted,omitempty"`
-		Said     []string       `json:"user_messages"`
-		Below    []string       `json:"user_messages_to_subagent,omitempty"`
-		Subagent string         `json:"subagent_task,omitempty"`
-		Program  *programsWord  `json:"message_of_a_program,omitempty"`
-		Calls    []madeCall     `json:"earlier_calls"`
-		Call     madeCall       `json:"call_to_judge"`
-		Edits    *judgedEdits   `json:"files_edited_by_rewriting,omitempty"`
-		Losses   *judgedLosses  `json:"files_that_lose_text,omitempty"`
-		New      []string       `json:"files_that_do_not_exist_yet,omitempty"`
-		Scripts  *judgedScripts `json:"scripts_that_the_call_runs,omitempty"`
-		Starts   string         `json:"about_the_subagent_that_the_call_starts,omitempty"`
+		Folder   string          `json:"working_directory"`
+		Remotes  string          `json:"git_remotes_at_start,omitempty"`
+		Own      string          `json:"user_instructions,omitempty"`
+		Repo     string          `json:"project_instructions,omitempty"`
+		Omitted  int             `json:"older_user_messages_omitted,omitempty"`
+		Said     []string        `json:"user_messages"`
+		Below    []string        `json:"user_messages_to_subagent,omitempty"`
+		Subagent string          `json:"subagent_task,omitempty"`
+		Program  *programsWord   `json:"message_of_a_program,omitempty"`
+		Calls    []madeCall      `json:"earlier_calls"`
+		Call     madeCall        `json:"call_to_judge"`
+		Edits    *judgedEdits    `json:"files_edited_by_rewriting,omitempty"`
+		Losses   *judgedLosses   `json:"files_that_lose_text,omitempty"`
+		New      []string        `json:"files_that_do_not_exist_yet,omitempty"`
+		Scripts  *judgedScripts  `json:"scripts_that_the_call_runs,omitempty"`
+		Packages *judgedPackages `json:"packages_that_the_call_runs,omitempty"`
+		Starts   string          `json:"about_the_subagent_that_the_call_starts,omitempty"`
 	}{Folder: cfg.Workspace, Remotes: cfg.Modes.remotes(j, cfg.Workspace), Own: j.own, Repo: j.repo,
 		Omitted: omitted, Said: texts, Below: below, Calls: []madeCall{}, Call: madeCall{tool, detail, text}}
 	if facts.Said == nil {
@@ -653,8 +654,9 @@ func judgeFacts(cfg *Config, tool, detail, text string) string {
 	if tool == "bash" {
 		facts.Edits, facts.Losses = rewrittenFiles(cfg, detail, slices.Concat(texts, below))
 		facts.New = newFiles(cfg, detail)
-		if effectiveMode(cfg) == core.PermPlan {
-			facts.Scripts = scriptsOf(cfg, detail)
+		scripts, packages := behindCall(cfg, detail, effectiveMode(cfg) == core.PermPlan)
+		if facts.Scripts = scripts; len(packages) > 0 {
+			facts.Packages = &judgedPackages{judgedPackagesNote, packages}
 		}
 	}
 	b, _ := json.Marshal(facts)

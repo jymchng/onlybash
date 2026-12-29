@@ -3,6 +3,7 @@ package webui
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"slices"
@@ -41,6 +42,7 @@ type standIn struct {
 	mu       sync.Mutex
 	change   *sync.Cond
 	key      string
+	attempt  string // whose answer the key was
 	mode     string // "" or an error for all reads: "broken"
 	cut      int    // counts the times that all streams were cut
 	begun    time.Time
@@ -166,11 +168,20 @@ func (s *standIn) serve(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 	body := obj{}
 	if r.Method == http.MethodPost {
-		if r.Header.Get("Content-Type") != "application/json" || r.Header.Get("Origin") != "http://"+r.Host {
+		want := "application/json"
+		if r.URL.Path == "/web/pictures" {
+			want = "application/octet-stream"
+		}
+		if r.Header.Get("Content-Type") != want || r.Header.Get("Origin") != "http://"+r.Host {
 			s.fail(w, http.StatusForbidden, "wrong_origin", "This request is not from this page.")
 			return
 		}
-		_ = json.NewDecoder(r.Body).Decode(&body)
+		if want == "application/json" {
+			_ = json.NewDecoder(r.Body).Decode(&body)
+		} else {
+			data, _ := io.ReadAll(r.Body)
+			body["bytes"], body["type"] = len(data), http.DetectContentType(data)
+		}
 		s.log = append(s.log, obj{"path": r.URL.Path, "body": body})
 	}
 	if r.URL.Path == "/web/sign-in" {
@@ -178,7 +189,9 @@ func (s *standIn) serve(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, http.StatusUnauthorized, "bad_code", "This address does not work any more. Run onlybash web link for a new one.")
 			return
 		}
-		s.key = fmt.Sprint("key-", time.Now().UnixNano())
+		if attempt, _ := body["attempt"].(string); attempt == "" || attempt != s.attempt {
+			s.key, s.attempt = fmt.Sprint("key-", time.Now().UnixNano()), attempt // the same try gets the same answer
+		}
 		reply(w, 200, obj{"key": s.key, "device": "Browser"})
 		return
 	}
@@ -198,7 +211,7 @@ func (s *standIn) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	switch route := r.Method + " " + strings.Replace(r.URL.Path, id, "ID", min(1, len(id))); route {
 	case "GET /web/me":
-		reply(w, 200, obj{"device": "Browser", "version": "stand-in"})
+		reply(w, 200, obj{"device": "Browser", "version": "stand-in", "new_conversations": true})
 	case "POST /web/sign-out":
 		s.key = ""
 		s.cut++
@@ -223,6 +236,25 @@ func (s *standIn) serve(w http.ResponseWriter, r *http.Request) {
 			from, to = min(n, len(all)), min(n+min(limit, 200), len(all))
 		}
 		reply(w, 200, obj{"entries": all[from:to], "total": len(all), "offset": from})
+	case "GET /web/sessions/ID/changes":
+		if id != "ses_done" {
+			reply(w, 200, obj{"files": []obj{}, "reason": map[bool]string{true: "no turn of this conversation has a snapshot yet"}[id == "ses_failed"]})
+			return
+		}
+		files := []obj{{"path": ".env.local", "state": "new", "added": 0, "removed": 0, "secret": true},
+			{"path": "docs/changes.md", "added": 3, "removed": 1}, {"path": "docs/shot.png", "state": "new, binary", "added": 0, "removed": 0, "bytes": 48213},
+			{"path": "src/" + hostile + "\u202egnp.exe", "was": "src/" + hostile, "state": "renamed", "added": 1, "removed": 1}}
+		if !q.Has("path") {
+			reply(w, 200, obj{"files": files})
+			return
+		}
+		if o := s.find(files, "path", q.Get("path")); o != nil {
+			o["lines"] = []string{"@@ -1,4 +1,6 @@ # Changes", " ", "-## Next", "+## 2.4", "+", "+* The archive can be searched, with `find:` and `from:`, and exports use the time zone of the reader", " ## 2.3", "+" + hostile}
+			o["cut"] = q.Get("path") != "docs/changes.md"
+			reply(w, 200, o)
+			return
+		}
+		s.fail(w, 404, "not_found", "The conversation did not change this file, or the change was taken back.")
 	case "GET /v1/tasks":
 		out := []obj{}
 		for _, t := range slices.Backward(s.tasks) {
@@ -238,6 +270,18 @@ func (s *standIn) serve(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, s.find(s.tasks, "task_id", id))
 	case "GET /v1/approvals":
 		reply(w, 200, obj{"approvals": s.asks})
+	case "GET /web/folders":
+		reply(w, 200, obj{"folders": []obj{
+			{"like": "ses_done", "folder": "/home/you/website", "mode": "manual"},
+			{"like": "ses_retry", "folder": "/home/you/a-folder-with-a-name-that-is-long/uploader", "mode": "plan", "left": []string{"--disallowedTools", "--settings"}}}})
+	case "POST /web/conversations":
+		if body["text"] == "too often" {
+			s.fail(w, 409, "conflict", "This did not begin.")
+			return
+		}
+		reply(w, 202, obj{"task_id": "tsk_done", "session_id": body["like"], "queued": false})
+	case "POST /web/pictures":
+		reply(w, 201, obj{"name": fmt.Sprintf("picture-%d", len(s.log))})
 	case "POST /web/sessions/ID/send":
 		message := body["id"].(string)
 		if s.sent[message] == nil {

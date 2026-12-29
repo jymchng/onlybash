@@ -64,11 +64,16 @@ type WorkflowRun struct {
 	Workflow    string           `json:"workflow"`
 	SessionID   string           `json:"session_id"`
 	State       WorkflowRunState `json:"state"`
-	PauseReason string           `json:"pause_reason,omitempty"` // person|cancelled|gave_up|budget|error|daemon_stopped
-	Intent      string           `json:"intent"`
-	Phase       string           `json:"phase"`
-	PhaseIter   int              `json:"phase_iteration"`
-	Attempt     int              `json:"attempt"`
+	PauseReason string           `json:"pause_reason,omitempty"` // person|cancelled|gave_up|rate_limited|provider_away|provider_refused|error|daemon_stopped
+	// PauseDetail is what the provider said. ResumeAt is when a run that waits
+	// for it goes on by itself, Waits how often it did so in a row.
+	PauseDetail string     `json:"pause_detail,omitempty"`
+	ResumeAt    *time.Time `json:"resume_at,omitempty"`
+	Waits       int        `json:"waits,omitempty"`
+	Intent      string     `json:"intent"`
+	Phase       string     `json:"phase"`
+	PhaseIter   int        `json:"phase_iteration"`
+	Attempt     int        `json:"attempt"`
 	// PhaseTaskID is the phase task running now, if any.
 	PhaseTaskID string `json:"phase_task_id,omitempty"`
 	// PhaseTaskIter is the phase iteration PhaseTaskID was submitted for:
@@ -85,6 +90,9 @@ type WorkflowRun struct {
 	CreatedAt   time.Time         `json:"created_at"`
 	UpdatedAt   time.Time         `json:"updated_at"`
 	FinishedAt  *time.Time        `json:"finished_at,omitempty"`
+	// Unsaved says for a person that the run is stopped but that this could not
+	// be stored yet. Only the answer to a stop has it.
+	Unsaved string `json:"unsaved,omitempty"`
 }
 
 // Clone is a deep copy.
@@ -103,6 +111,10 @@ func (r *WorkflowRun) Clone() *WorkflowRun {
 		}
 	}
 	c.Context = append(json.RawMessage(nil), r.Context...)
+	if r.ResumeAt != nil {
+		t := *r.ResumeAt
+		c.ResumeAt = &t
+	}
 	if r.FinishedAt != nil {
 		t := *r.FinishedAt
 		c.FinishedAt = &t
@@ -118,10 +130,10 @@ const (
 )
 
 // permissionRank orders modes from most to least restrictive, for
-// narrowing (PRD-018): plan < manual < acceptEdits < auto < dontAsk <
-// bypassPermissions.
+// narrowing (PRD-018): plan < dontAsk < manual < acceptEdits < auto <
+// bypassPermissions. dontAsk refuses what manual asks about.
 var permissionRank = map[PermissionMode]int{
-	PermPlan: 0, PermManual: 1, PermAcceptEdits: 2, PermAuto: 3, PermDontAsk: 4, PermBypass: 5,
+	PermPlan: 0, PermDontAsk: 1, PermManual: 2, PermAcceptEdits: 3, PermAuto: 4, PermBypass: 5,
 }
 
 // NarrowPermissionMode returns the more restrictive of m and ceiling; an
@@ -141,4 +153,13 @@ func NarrowPermissionMode(m, ceiling PermissionMode) PermissionMode {
 		return ceiling
 	}
 	return m
+}
+
+// ClockTime is t for a line on the screen: the time, with the day when it is
+// more than half a day away.
+func ClockTime(t, now time.Time) string {
+	if t.Sub(now).Abs() > 12*time.Hour {
+		return t.Local().Format("Mon Jan 2 15:04")
+	}
+	return t.Local().Format("15:04")
 }

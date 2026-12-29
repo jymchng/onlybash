@@ -83,13 +83,14 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_TITLE_MODEL` | (OnlyBash's own) | full id of the model of the conversation's provider that makes [titles](tui.md#titles) of conversations; `none` sends no request and takes the first words of the prompt (default: the newest Claude Haiku that the provider lists, for conversations with a Claude model only; not from a project's settings) |
 | `ONLYBASH_DISABLE_MOUSE` | `CLAUDE_CODE_DISABLE_MOUSE` | `1` leaves the mouse to the terminal, with its own selection; `PgUp` and `PgDn` scroll |
 | `ONLYBASH_DISABLE_MOUSE_CLICKS` | `CLAUDE_CODE_DISABLE_MOUSE_CLICKS` | `1` takes only the mouse wheel: no clicks and no selecting |
+| `ONLYBASH_SCROLL_SPEED` | `CLAUDE_CODE_SCROLL_SPEED` | how many lines a notch of the mouse wheel moves (default 3): any number above 0 up to 20, such as `0.5` where the terminal sends many notches; `/scroll-speed` sets it |
 | `ONLYBASH_HORIZONTAL_SCROLL` | (OnlyBash's own) | `0` makes [wide tables](tui.md#wide-tables) fit the window; else they go sideways with the mouse. Claude Code's changelog names `CLAUDE_CODE_HORIZONTAL_SCROLL` |
 | `ONLYBASH_DISABLE_SHIP` | `CLAUDE_CODE_DISABLE_SHIP` | set to 1 to turn off /ship and /steward; a watch that runs ends |
 | `ONLYBASH_DISABLE_CRON` | `CLAUDE_CODE_DISABLE_CRON` | set to 1 to turn off /loop and the tool reminder; reminders that are set do not come |
 | `ONLYBASH_DISABLE_GOAL_FLOW` | (OnlyBash's own) | set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable) |
 | `ONLYBASH_GOAL_FLOW_MAX_PHASE_ATTEMPTS` | (OnlyBash's own) | goal-max idle attempts per phase visit (default 5, at most 20); overrides settings goalFlow.maxPhaseAttempts |
 | `ONLYBASH_GOAL_FLOW_MAX_GOALS` | (OnlyBash's own) | most goals in a goal-max list (default 1000, at most 10000); overrides settings goalFlow.limits.maxGoals |
-| `ONLYBASH_HANDOVER_MAX_WAIT` | (OnlyBash's own) | how long a daemon handover waits for running tasks and background shells (a Go duration, default 30m; 0 for no limit); past it, idle-but-for-shells exits and busy gives the handover up |
+| `ONLYBASH_HANDOVER_MAX_WAIT` | (OnlyBash's own) | after how long a daemon that makes way for another version ends background shells that still run (a Go duration; 0, the default: it waits for them) |
 | `ONLYBASH_DISABLE_FILE_MENTIONS` | `CLAUDE_CODE_DISABLE_FILE_MENTIONS` | `@file` in a prompt only names the file: its content is not sent along (from the environment or your own or managed settings, not a project's) |
 | `ONLYBASH_AX_SCREEN_READER` | `CLAUDE_AX_SCREEN_READER` | `1` starts the TUI for a screen reader ([Accessibility](tui.md#accessibility)), `0` never; wins over the setting `axScreenReader`; Claude Code's own name is read too (not from a project's settings) |
 | `ONLYBASH_AX_STARTUP_QUIET_MS` | `CLAUDE_AX_STARTUP_QUIET_MS` | with a screen reader: how long the first prompt waits, in ms (default 3000, at most 600000; 0 for no wait) |
@@ -138,6 +139,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_BASH_EDIT_DIFF` | `CLAUDE_CODE_BASH_EDIT_DIFF` | show which files a command changed, in every permission mode (1) or in none (0); goes before `bashEditDiffEnabled` |
 | `ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS` | `CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS` | a command of the main conversation goes on in the background after this time, in ms, if that is before its timeout (at least 2000; default: at its timeout) |
 | `ONLYBASH_MCP_AUTO_BACKGROUND_MS` | `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` | a call to an MCP server goes on in the background after this time, in ms (default 120000; 0: never) |
+| `ONLYBASH_PERMISSION_PROMPT_TIMEOUT_MS` | (OnlyBash's own) | -p --permission-prompts host: how long a permission question waits for the answer of the program that runs OnlyBash, in ms, before it is refused (default 600000; 0: no limit) |
 | `ONLYBASH_PRINT_BG_WAIT_CEILING_MS` | `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` | -p: how long the run waits for subagents and workflows after its latest answer, in ms, before it stops them (default 600000; 0: no limit) |
 | `ONLYBASH_DISABLE_WEB_FETCH` | `CLAUDE_CODE_DISABLE_WEB_FETCH` | no web_fetch tool |
 | `ONLYBASH_DISABLE_WORKFLOWS` | `CLAUDE_CODE_DISABLE_WORKFLOWS` | no workflow scripts (settings disableWorkflows) |
@@ -227,6 +229,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_FABRIC_KEYS` | (OnlyBash's own) | cluster keys that sign and verify fabric envelopes: `key_id=base64` pairs, comma-separated, the signing key first (PRD-014; required on NATS for the inbox consumers) |
 | `ONLYBASH_FABRIC_ACCEPT_SPAWN` | (OnlyBash's own) | `1` lets other machines start sessions here through the fabric (settings `fabric.acceptSpawn`; default off) |
 | `ONLYBASH_DB_URL` | (OnlyBash's own) | Postgres URL (default: in memory) |
+| `ONLYBASH_DB_CONNECTIONS` | (OnlyBash's own) | most connections one server opens to Postgres (default 16) |
 | `ONLYBASH_LOG_LEVEL` | (OnlyBash's own) | debug, info, warn or error |
 | `ONLYBASH_LOG_FORMAT` | (OnlyBash's own) | json or text |
 | `ONLYBASH_LEASE_TTL` | (OnlyBash's own) | session lease lifetime (default 30s) |
@@ -533,7 +536,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_RETRY_WATCHDOG_USAGE_LIMIT_RECHECK_MS` | — retry watchdog for unattended Claude sessions (see ONLYBASH_MAX_RETRIES) |
 | `CLAUDE_CODE_SAFE_MODE` | ✅ `ONLYBASH_SAFE_MODE`: `1` starts in safe mode, as `--safe-mode` (not with `--bg`) |
 | `CLAUDE_CODE_SCRIPT_CAPS` | — no script caps |
-| `CLAUDE_CODE_SCROLL_SPEED` | — terminal behaviour of Claude Code's own UI |
+| `CLAUDE_CODE_SCROLL_SPEED` | ✅ `ONLYBASH_SCROLL_SPEED`: how many lines a notch of the mouse wheel moves (default 3): any number above 0 up to 20, such as `0.5` where the terminal sends many notches; `/scroll-speed` sets it |
 | `CLAUDE_CODE_SEND_FEEDBACK` | — no feedback drafts |
 | `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS` | ✅ `ONLYBASH_SESSIONEND_HOOKS_TIMEOUT_MS`: time limit in ms for SessionEnd hooks together, and for each without a timeout of its own (default 1500, or the longest timeout in a settings file, at most 60000) |
 | `CLAUDE_CODE_SESSION_ID` | — set by Claude Code for its own commands |
@@ -699,4 +702,4 @@ OnlyBash does with it.
 | `OTEL_LOGRECORD_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 | `OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 
-151 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+152 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

@@ -5,7 +5,6 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -13,6 +12,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -39,7 +39,7 @@ func (m *model) fetchRetries() tea.Cmd {
 func (m *model) policyRows() [][2]string {
 	var rows [][2]string
 	if r := m.info; r != nil && r.retries != nil {
-		rows = append(rows, [2]string{"Retries", retriesText(r.retries)})
+		rows = append(rows, [2]string{i18n.T("Retries"), retriesText(r.retries)})
 	}
 	if m.opts.RemoteServer { // its settings are not here
 		return rows
@@ -48,27 +48,27 @@ func (m *model) policyRows() [][2]string {
 	if err != nil {
 		return rows // the Config tab says it
 	}
-	chain, from := st.FallbackChain(m.opts.FallbackModel), " · --fallback-model"
+	chain, from := st.FallbackChain(m.opts.FallbackModel), " · --fallback-model" // both names stay
 	if m.opts.FallbackModel == "" {
-		from = " · setting fallbackModel"
+		from = i18n.T(" · setting fallbackModel")
 	}
-	text := "none · setting fallbackModel"
+	text := i18n.T("none · setting fallbackModel")
 	if len(chain) > 0 {
-		text = termtext.Printable(strings.Join(chain, ", then ")) + from
+		text = termtext.Printable(strings.Join(chain, i18n.T(", then "))) + from
 	}
-	rows = append(rows, [2]string{"Fallback models", text})
-	budget := "none · setting defaultSessionBudgetUsd"
+	rows = append(rows, [2]string{i18n.T("Fallback models"), text})
+	budget := i18n.T("none · setting defaultSessionBudgetUsd")
 	if usd := st.DefaultSessionBudgetUSD; usd > 0 {
-		budget = fmt.Sprintf("$%.2f for each conversation · setting defaultSessionBudgetUsd", usd)
+		budget = i18n.F("$%.2f for each conversation · setting defaultSessionBudgetUsd", usd)
 	}
-	return append(rows, [2]string{"Budget", budget})
+	return append(rows, [2]string{i18n.T("Budget"), budget})
 }
 
 func retriesText(r *client.Retries) string {
 	if r.Requests <= 0 {
-		return "none"
+		return i18n.T("none")
 	}
-	return fmt.Sprintf("%d of a refused request, %d of a broken answer · at most %s of waiting", r.Requests, r.Streams,
+	return i18n.F("%d of a refused request, %d of a broken answer · at most %s of waiting", r.Requests, r.Streams,
 		shortDuration(time.Duration(r.MaxWaitMS)*time.Millisecond))
 }
 

@@ -8,11 +8,11 @@ import (
 	"io"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
-	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -152,6 +152,10 @@ type Retries struct {
 	MaxWaitMS int64 `json:"max_wait_ms"` // in all, between the tries of one request
 }
 
+// StaysOpen reports whether a daemon that is asked to make way goes on taking
+// prompts until it goes (api.CapabilityHandover).
+func (i *RuntimeInfo) StaysOpen() bool { return slices.Contains(i.Capabilities, "handover.open") }
+
 // Handover asks the per-user daemon to exit once nothing runs, so the next
 // connect starts the newer binary (POST /v1/runtime/handover, PRD-052).
 func (c *Client) Handover(ctx context.Context) error {
@@ -194,28 +198,6 @@ type TaskRef struct {
 	// FromProgram says that the daemon took the caller for a program that it
 	// started itself, so the prompt does not count as the person's.
 	FromProgram bool `json:"from_program"`
-}
-
-// SubmitTask submits a task. An empty idempotency key disables replay
-// protection.
-func (c *Client) SubmitTask(ctx context.Context, agentID string, in TaskSubmit, idempotencyKey string) (*TaskRef, error) {
-	path := agentPath(agentID) + "/tasks"
-	var out TaskRef
-	if idempotencyKey == "" {
-		if err := c.do(ctx, "POST", path, in, &out); err != nil {
-			return nil, err
-		}
-		return &out, nil
-	}
-	req, err := c.newJSONRequest(ctx, "POST", path, in)
-	if err != nil {
-		return nil, err
-	}
-	calls.SetHeader(req.Header, "Idempotency-Key", idempotencyKey)
-	if err := c.send(req, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
 }
 
 // GetTask fetches a task.
@@ -843,6 +825,8 @@ type ProviderModels struct {
 	// NoVision are the models known to take no images: the provider's list
 	// says so, or one refused an image since the daemon started.
 	NoVision []string `json:"no_vision,omitempty"`
+	// NoTools are the models that take no tools, as the provider's list says.
+	NoTools []string `json:"no_tools,omitempty"`
 }
 
 // ListModels returns the server's model catalog.
@@ -919,6 +903,7 @@ func (c *Client) SessionHook(ctx context.Context, sessionID, event, kind, messag
 type SkillList struct {
 	Skills   []skills.Skill `json:"skills"`
 	Problems []string       `json:"problems,omitempty"`
+	Locked   bool           `json:"locked,omitempty"` // they come from plugins only
 	Uses     *skills.Uses   `json:"uses,omitempty"`
 }
 
@@ -1056,10 +1041,15 @@ func (c *Client) CleanupPlan(ctx context.Context) (*core.CleanupPlan, error) {
 	return &out, c.do(ctx, "GET", "/v1/cleanup", nil, &out)
 }
 
-// PurgePlan lists what is kept about the project in the folder path.
+// PurgePlan lists what is kept about the project in the folder path, or about
+// core.EveryProject.
 func (c *Client) PurgePlan(ctx context.Context, path string) (*core.PurgePlan, error) {
 	var out core.PurgePlan
-	return &out, c.do(ctx, "GET", "/v1/purge?path="+url.QueryEscape(path), nil, &out)
+	query := "path=" + url.QueryEscape(path)
+	if path == core.EveryProject {
+		query = "all=1"
+	}
+	return &out, c.do(ctx, "GET", "/v1/purge?"+query, nil, &out)
 }
 
 // Purge deletes items, by the ids of a PurgePlan, however long it takes.
@@ -1069,7 +1059,11 @@ func (c *Client) Purge(ctx context.Context, path string, items []string) (*core.
 	slow := *c
 	slow.http = &hc
 	var out core.PurgePlan
-	return &out, slow.do(ctx, "POST", "/v1/purge", map[string]any{"path": path, "items": items}, &out)
+	in := map[string]any{"path": path, "items": items}
+	if path == core.EveryProject {
+		in = map[string]any{"all": true, "items": items}
+	}
+	return &out, slow.do(ctx, "POST", "/v1/purge", in, &out)
 }
 
 // SetSessionBackground keeps a session listed between tasks and optionally sets its title.
@@ -1102,7 +1096,18 @@ func (c *Client) MarkBranch(ctx context.Context, id, from string, mode core.Perm
 // SetPermissionMode changes a session's permission mode (auto, manual,
 // acceptEdits, plan, bypassPermissions), effective at its next tool call.
 func (c *Client) SetPermissionMode(ctx context.Context, id, mode string) error {
-	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]string{"permission_mode": mode}, nil)
+	_, err := c.ChangePermissionMode(ctx, id, mode)
+	return err
+}
+
+// ChangePermissionMode is SetPermissionMode that also says what the person
+// should know: the mode applies, but could not be stored yet.
+func (c *Client) ChangePermissionMode(ctx context.Context, id, mode string) (unsaved string, err error) {
+	var sess struct {
+		Unsaved string `json:"permission_mode_unsaved"`
+	}
+	err = c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]string{"permission_mode": mode}, &sess)
+	return sess.Unsaved, err
 }
 
 // SetSessionModel stores the model and provider a session runs on for its

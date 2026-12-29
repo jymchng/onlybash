@@ -95,7 +95,7 @@ same internal path as `POST /v1/sessions/{id}/tasks` (no HTTP hop), with:
 | `workflow_phase` | e.g. `implement_goal` |
 | `workflow_attempt` | 1-based attempt within this phase visit |
 | `append_system_prompt` | the workflow's stable contract + phase prompt (stable part first, for prompt caching) |
-| `execution.permission_mode` | the phase's mode, **narrowed**: `min(session mode, phase mode)` on the order `plan < manual < acceptEdits < auto < dontAsk < bypassPermissions` |
+| `execution.permission_mode` | the phase's mode, **narrowed**: `min(session mode, phase mode)` on the order `plan < dontAsk < manual < acceptEdits < auto < bypassPermissions` (dontAsk moved down with card #501: it refuses what manual asks about) |
 | `model` (task model override) | per-phase override from settings, if any (026) |
 | `execution` | the agent/session execution limits, unchanged; phases set no turn cap of their own (updated 2026-12-20) |
 

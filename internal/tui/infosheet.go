@@ -23,12 +23,14 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
-var settingsTabs = []string{"Status", "Config", "Usage", "Stats"}
+// settingsTabs are names in the code too; the bar shows them in the language.
+var settingsTabs = []string{i18n.Mark("Status"), i18n.Mark("Config"), i18n.Mark("Usage"), i18n.Mark("Stats")}
 
 type infoSheet struct {
 	help    bool
@@ -41,6 +43,7 @@ type infoSheet struct {
 	copy    *copyView      // the Copy tab
 	imports *importView    // the Import tab
 	effort  *effortSlider  // the slider of /effort
+	speed   *speedSlider   // that of /scroll-speed
 	side    bool           // the sheet of /btw
 	config  *configView    // the Config tab, once shown
 	cut     []string       // instruction files the model gets in part, or large ones
@@ -100,6 +103,10 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	if s.effort != nil {
 		m.handleEffortKey(msg)
+		return nil
+	}
+	if s.speed != nil {
+		m.handleSpeedKey(msg)
 		return nil
 	}
 	if s.export != nil {
@@ -167,14 +174,14 @@ func (m *model) renderInfoSheet(width int) string {
 			title = "Goal-max"
 		}
 		if title == "Goal" && m.goal != nil {
-			b.WriteString("  " + st.bold.Render("Goal "+m.goal.status()) + "\n")
+			b.WriteString("  " + st.bold.Render(i18n.T("Goal")+" "+i18n.Look(m.goal.status())) + "\n")
 		} else {
-			b.WriteString("  " + st.bold.Render(title) + "\n\n")
+			b.WriteString("  " + st.bold.Render(i18n.Look(title)) + "\n\n")
 		}
 	} else {
-		bar := "  " + st.bold.Render("Settings") + "  "
+		bar := "  " + st.bold.Render(i18n.T("Settings")) + "  "
 		for i, t := range s.tabs {
-			bar += tabLabel(st, t, i == s.tab) + " "
+			bar += tabLabel(st, i18n.Look(t), i == s.tab) + " "
 		}
 		b.WriteString(bar + "\n\n")
 	}
@@ -194,6 +201,8 @@ func (m *model) renderInfoSheet(width int) string {
 		lines = append(m.activityLines(max(10, width-4)), m.statsTab()...)
 	case "Effort":
 		lines = m.effortTab(max(10, width-4))
+	case "Scroll speed":
+		lines = m.speedTab()
 	case "Side question":
 		lines = m.sideTab()
 	case "Copy":
@@ -223,25 +232,25 @@ func (m *model) renderInfoSheet(width int) string {
 		b.WriteString("  " + l + "\n")
 	}
 	if more > 0 {
-		b.WriteString("  " + st.dim.Render(fmt.Sprintf("↓ %d more", more)) + "\n")
+		b.WriteString("  " + st.dim.Render(i18n.F("↓ %d more", more)) + "\n")
 	}
-	hint := "←/→ to switch · esc to close"
+	hint := i18n.T("←/→ to switch · esc to close")
 	if s.tabs[s.tab] == "Config" {
 		hint = s.config.hint()
 	}
 	if (s.tabs[s.tab] == "Usage" || s.tabs[s.tab] == "Stats") && m.spending != nil { // here, as the list is longer than the window
-		hint = spendingHint + " · " + hint
+		hint = i18n.Look(spendingHint) + " · " + hint
 	}
 	if len(s.tabs) == 1 {
-		hint = "esc to close"
+		hint = i18n.T("esc to close")
 		if s.tabs[0] == "Goals" && m.flow != nil && m.flow.goals != nil {
 			hint = goalsHint
 		}
 		if s.sandbox != nil {
-			hint = "↑/↓ to select · enter to choose · esc to cancel"
+			hint = i18n.T("↑/↓ to select · enter to choose · esc to cancel")
 		}
 		if s.copy != nil {
-			hint = "enter to copy · w to write to a file · esc to close"
+			hint = i18n.T("enter to copy · w to write to a file · esc to close")
 		}
 		if s.imports != nil {
 			hint = s.imports.hint()
@@ -252,8 +261,11 @@ func (m *model) renderInfoSheet(width int) string {
 		if s.effort != nil {
 			hint = effortSliderHint
 			if len([]rune(hint))+2 > width {
-				hint = "←/→ adjust · s session only · Enter save · Esc cancel"
+				hint = i18n.T("←/→ adjust · s session only · Enter save · Esc cancel")
 			}
+		}
+		if s.speed != nil {
+			hint = speedSliderHint
 		}
 		if s.export != nil {
 			hint = s.export.hint()
@@ -329,18 +341,18 @@ func (m *model) statusTab() []string {
 	// The conversation on screen: a session opened from the agents hub is
 	// its own, so /status names it (and its directory and agent), not the
 	// main conversation's.
-	session, agentID, kind := m.sessionID, o.AgentID, "interactive"
+	session, agentID, kind := m.sessionID, o.AgentID, i18n.T("interactive")
 	if e := m.viewedEntry(); e != nil && e.SessionID != "" {
 		session, agentID = e.SessionID, e.AgentID
 		if e.Directory != "" {
 			cwd = e.Directory
 		}
 		if e.HubSession || m.opts.AgentHub {
-			kind = "background job · attached"
+			kind = i18n.T("background job · attached")
 		}
 	}
 	if session == "" {
-		session = "(starts with the first message)"
+		session = i18n.T("(starts with the first message)")
 	}
 	mode := string(o.Mode)
 	if mode == "" {
@@ -353,7 +365,7 @@ func (m *model) statusTab() []string {
 		}
 	}
 	if len(sources) == 0 {
-		sources = []string{"defaults only"}
+		sources = []string{i18n.T("defaults only")}
 	}
 	// The model the conversation on screen runs on: a viewed session keeps
 	// its own /model choice, which is not the launch default.
@@ -364,37 +376,37 @@ func (m *model) statusTab() []string {
 		shownProvider = firstNonEmptyStr(e.Provider, shownProvider)
 	}
 	rows := [][2]string{
-		{"Version", versionLabel(o.Version)},
-		{"Session ID", session},
-		{"Session kind", kind},
-		{"cwd", cwd},
-		{"Server", server},
-		{"Control socket", m.controlSocketLabel(session)},
-		{"Login", loginLabel()},
-		{"Agent", agentID},
-		{"Model", shownModel},
-		{"Effort", m.effortFor(shownProvider, shownModel).String()},
-		{"Mode", mode},
+		{i18n.T("Version"), versionLabel(o.Version)},
+		{i18n.T("Session ID"), session},
+		{i18n.T("Session kind"), kind},
+		{i18n.T("cwd"), cwd},
+		{i18n.T("Server"), server},
+		{i18n.T("Control socket"), m.controlSocketLabel(session)},
+		{i18n.T("Login"), loginLabel()},
+		{i18n.T("Agent"), agentID},
+		{i18n.T("Model"), shownModel},
+		{i18n.T("Effort"), m.effortFor(shownProvider, shownModel).String()},
+		{i18n.T("Mode"), mode},
 		m.styleShown,
-		{"MCP servers", mcpSummary(m.mcpStatus)},
-		{"Skills", fmt.Sprintf("%d · /skills", len(ownSkills(m.skillList)))},
-		{"Setting sources", strings.Join(sources, ", ")},
+		{i18n.T("MCP servers"), mcpSummary(m.mcpStatus)},
+		{i18n.T("Skills"), fmt.Sprintf("%d · /skills", len(ownSkills(m.skillList)))},
+		{i18n.T("Setting sources"), strings.Join(sources, ", ")},
 	}
 	rows = append(rows, m.policyRows()...)
 	if o.MainAgent != "" && m.viewedEntry() == nil {
-		rows = append(rows, [2]string{"Runs as", "@" + o.MainAgent})
+		rows = append(rows, [2]string{i18n.T("Runs as"), "@" + o.MainAgent})
 	}
 	if g, remote := m.shownGoal(); g != nil {
-		rows = append(rows, [2]string{"Goal", g.cond})
+		rows = append(rows, [2]string{i18n.T("Goal"), g.cond})
 	} else if remote != nil {
-		rows = append(rows, [2]string{"Goal", remote.Condition})
+		rows = append(rows, [2]string{i18n.T("Goal"), remote.Condition})
 	}
 	if m.info != nil {
 		if m.info.notes != "" {
-			rows = append(rows, [2]string{"Auto memory", m.info.notes})
+			rows = append(rows, [2]string{i18n.T("Auto memory"), m.info.notes})
 		}
 		for _, text := range m.info.cut {
-			rows = append(rows, [2]string{"Instructions", text})
+			rows = append(rows, [2]string{i18n.T("Instructions"), text})
 		}
 	}
 	return m.kvRows(rows)
@@ -412,18 +424,18 @@ func (m *model) infoError(text string) []string {
 func settingsSourceName(p string) string {
 	switch {
 	case p == config.SettingsPath():
-		return "User settings"
+		return i18n.T("User settings")
 	case p == config.ManagedSettingsPath():
-		return "Managed settings"
+		return i18n.T("Managed settings")
 	case strings.HasSuffix(p, config.LocalSettingsFile):
-		return "Project local settings"
+		return i18n.T("Project local settings")
 	}
-	return "Project settings"
+	return i18n.T("Project settings")
 }
 
 func mcpSummary(st []mcp.Status) string {
 	if len(st) == 0 {
-		return "none · /mcp"
+		return i18n.T("none · /mcp")
 	}
 	counts := map[string]int{}
 	for _, s := range st {
@@ -431,22 +443,22 @@ func mcpSummary(st []mcp.Status) string {
 	}
 	var parts []string
 	if n := counts[string(mcp.StateConnected)]; n > 0 {
-		parts = append(parts, fmt.Sprintf("%d connected", n))
+		parts = append(parts, i18n.F("%d connected", n))
 	}
 	if n := counts[string(mcp.StateStarting)]; n > 0 {
-		parts = append(parts, fmt.Sprintf("%d starting", n))
+		parts = append(parts, i18n.F("%d starting", n))
 	}
 	if n := counts[string(mcp.StateFailed)]; n > 0 {
-		parts = append(parts, fmt.Sprintf("%d failed", n))
+		parts = append(parts, i18n.F("%d failed", n))
 	}
 	if n := counts[string(mcp.StateNeedsApproval)]; n > 0 {
-		parts = append(parts, fmt.Sprintf("%d need approval", n))
+		parts = append(parts, i18n.F("%d need approval", n))
 	}
 	if n := counts[string(mcp.StateBlocked)]; n > 0 {
-		parts = append(parts, fmt.Sprintf("%d blocked", n))
+		parts = append(parts, i18n.F("%d blocked", n))
 	}
 	if len(parts) == 0 {
-		parts = append(parts, plural(len(st), "server", "servers"))
+		parts = append(parts, i18n.N(len(st), "%d server", "%d servers"))
 	}
 	return strings.Join(parts, ", ") + " · /mcp"
 }
@@ -457,23 +469,23 @@ func (m *model) usageTab(width int) []string {
 	fill := m.ctxPercent * barW / 100
 	bar := st.accent.Render(strings.Repeat("█", fill)) + st.dim.Render(strings.Repeat("░", barW-fill))
 	out := []string{
-		st.bold.Render("Context window"),
-		bar + "  " + fmt.Sprintf("%d%% used", m.ctxPercent),
-		st.dim.Render("/compact frees it · /autocompact sets when it happens by itself"),
+		st.bold.Render(i18n.T("Context window")),
+		bar + "  " + i18n.F("%d%% used", m.ctxPercent),
+		st.dim.Render(i18n.T("/compact frees it · /autocompact sets when it happens by itself")),
 		"",
-		st.bold.Render("Session"),
+		st.bold.Render(i18n.T("Session")),
 	}
 	wall := time.Duration(0)
 	if !m.launched.IsZero() {
 		wall = time.Since(m.launched).Round(time.Second)
 	}
 	out = append(out, m.kvRows([][2]string{
-		{"Estimated cost", costText(m.sessCost, m.sessTokens)},
-		{"Total duration (API)", shortDuration(m.sessAPI.Round(time.Second))},
-		{"Total duration (wall)", shortDuration(wall)},
-		{"Turns", fmt.Sprint(m.sessTurns)},
-		{"Usage", humanTokens(m.sessTokens) + " tokens"},
-		{"Prompt cache", m.cacheText()},
+		{i18n.T("Estimated cost"), costText(m.sessCost, m.sessTokens)},
+		{i18n.T("Total duration (API)"), shortDuration(m.sessAPI.Round(time.Second))},
+		{i18n.T("Total duration (wall)"), shortDuration(wall)},
+		{i18n.T("Turns"), fmt.Sprint(m.sessTurns)},
+		{i18n.T("Usage"), i18n.F("%s tokens", humanTokens(m.sessTokens))},
+		{i18n.T("Prompt cache"), m.cacheText()},
 	})...)
 	if m.spending != nil {
 		out = append(append(out, ""), m.spendingTab(width-4)...)
@@ -483,7 +495,7 @@ func (m *model) usageTab(width int) []string {
 
 func (m *model) statsTab() []string {
 	if len(m.sessTools) == 0 {
-		return []string{m.styles.dim.Render("No tool calls yet in this session.")}
+		return []string{m.styles.dim.Render(i18n.T("No tool calls yet in this session."))}
 	}
 	names := make([]string, 0, len(m.sessTools))
 	for n := range m.sessTools {
@@ -495,7 +507,7 @@ func (m *model) statsTab() []string {
 		}
 		return names[i] < names[j]
 	})
-	rows := [][2]string{{"", m.styles.bold.Render("Tool calls this session")}}
+	rows := [][2]string{{"", m.styles.bold.Render(i18n.T("Tool calls this session"))}}
 	for _, n := range names {
 		rows = append(rows, [2]string{toolDisplayName(n), fmt.Sprint(m.sessTools[n])})
 	}
@@ -509,9 +521,9 @@ func costText(c float64, tokens int64) string {
 	case c > 0:
 		return fmt.Sprintf("$%.4f", c)
 	case tokens == 0:
-		return "nothing yet"
+		return i18n.T("nothing yet")
 	}
-	return "price unknown (this model has none: set modelPricing)"
+	return i18n.T("price unknown (this model has none: set modelPricing)")
 }
 
 // sessionSocketMsg carries a session's control-socket address.
@@ -537,10 +549,10 @@ func (m *model) fetchControlSocket() tea.Cmd {
 		defer cancel()
 		sess, err := c.GetSession(ctx, id)
 		if err != nil {
-			return sessionSocketMsg{session: id, addr: "not known: the server did not answer"}
+			return sessionSocketMsg{session: id, addr: i18n.T("not known: the server did not answer")}
 		}
 		if sess.ControlSocket == "" && sess.ControlSocketError != "" {
-			return sessionSocketMsg{session: id, addr: "unavailable: " + sess.ControlSocketError}
+			return sessionSocketMsg{session: id, addr: i18n.F("unavailable: %s", sess.ControlSocketError)}
 		}
 		return sessionSocketMsg{session: id, addr: sess.ControlSocket}
 	})
@@ -549,15 +561,15 @@ func (m *model) fetchControlSocket() tea.Cmd {
 // controlSocketLabel is the /status row: the uds: address other agents
 // (onlybash msg, Codex, Claude Code) use to reach this session.
 func (m *model) controlSocketLabel(session string) string {
-	if session == "" || session == "(starts with the first message)" {
-		return "(opens with the session)"
+	if session == "" || session == i18n.T("(starts with the first message)") {
+		return i18n.T("(opens with the session)")
 	}
 	addr, ok := m.sockets[session]
 	switch {
 	case !ok:
 		return "…"
 	case addr == "":
-		return "none (no control socket on this server)"
+		return i18n.T("none (no control socket on this server)")
 	}
 	return addr
 }
@@ -567,10 +579,10 @@ func (m *model) controlSocketLabel(session string) string {
 func promptCacheText(in, read, write int64) string {
 	total := in + read + write
 	if total <= 0 {
-		return "no requests yet"
+		return i18n.T("no requests yet")
 	}
 	if read == 0 && write == 0 {
-		return "not reported by this provider"
+		return i18n.T("not reported by this provider")
 	}
-	return fmt.Sprintf("%d%% read from cache · %s read · %s written", read*100/total, humanTokens(read), humanTokens(write))
+	return i18n.F("%d%% read from cache · %s read · %s written", read*100/total, humanTokens(read), humanTokens(write))
 }

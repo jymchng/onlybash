@@ -8,7 +8,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -24,7 +26,7 @@ func (m *model) enqueue(text string) {
 func (m *model) queuePlaceholder() {
 	m.input.Placeholder = defaultPlaceholder
 	if len(m.queued)+len(m.posted) > 0 {
-		m.input.Placeholder = "Press up to edit queued messages"
+		m.input.Placeholder = i18n.Mark("Press up to edit queued messages")
 	}
 }
 
@@ -40,7 +42,7 @@ var immediateCommands = map[string]bool{
 	"/reload-plugins": true,
 	"/doctor":         true, "/import": true, "/keybindings": true, "/terminal-setup": true, "/statusline": true,
 	"/changelog": true, "/login": true, "/logout": true,
-	"/focus": true, "/theme": true, "/color": true, "/permissions": true,
+	"/focus": true, "/theme": true, "/scroll-speed": true, "/color": true, "/permissions": true,
 	"/output-style": true,
 	"/diff":         true, "/copy": true, "/btw": true,
 	"/autocompact": true, "/rename": true, "/export": true,
@@ -85,7 +87,7 @@ func (m *model) sendQueuedNow() tea.Cmd {
 	bg := m.fgShell != ""
 	if bg {
 		m.fgShell = ""
-		m.toast, m.toastUntil = "command moved to the background", time.Now().Add(3*time.Second)
+		m.toast, m.toastUntil = i18n.T("command moved to the background"), time.Now().Add(3*time.Second)
 	}
 	cmd := func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
@@ -209,8 +211,9 @@ type postedMsg struct {
 
 // postResultMsg reports whether the running turn took a posted prompt.
 type postResultMsg struct {
-	id string
-	ok bool
+	id      string
+	ok      bool
+	unknown bool // no answer: it may have arrived
 }
 
 // postResultsMsg carries the outcomes of a send-now's posts, in queue order.
@@ -243,12 +246,15 @@ func (m *model) postToTurn(text string) tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		ok, err := c.PostTyped(ctx, sid, taskID, id, text, mentions, named)
-		return postResultMsg{id: id, ok: ok && err == nil}
+		return postResultMsg{id: id, ok: ok && err == nil, unknown: client.Unanswered(err)}
 	}
 }
 
 // applyPostResult puts a prompt the turn refused back in the queue.
 func (m *model) applyPostResult(msg postResultMsg) {
+	if msg.unknown {
+		return // the turn may read it still: when it has ended without, it is sent again
+	}
 	for i, p := range m.posted {
 		if p.id == msg.id && msg.ok {
 			m.posted[i].arrived = true

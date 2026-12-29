@@ -205,6 +205,10 @@ func (s *Settings) onlyOwnScreen(path string) {
 		s.Spellcheck = nil
 		s.drop(path, why, "spellcheck")
 	}
+	if s.InterfaceLanguage != "" {
+		s.InterfaceLanguage = ""
+		s.drop(path, why, "interfaceLanguage")
+	}
 	if s.ExternalEditorContext != nil {
 		s.ExternalEditorContext = nil
 		s.drop(path, why, "externalEditorContext")
