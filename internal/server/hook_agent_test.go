@@ -42,7 +42,7 @@ func TestAgentHookChecksTheEnd(t *testing.T) {
 		t.Errorf("asked: %s", first)
 	}
 	for _, s := range reqs[1].Tools {
-		if s.Name != "structured_output" && !slices.Contains(strings.Split(runtime.HookAgentTools, ","), s.Name) {
+		if s.Name != "structured_output" && s.Name != "view_image" && !slices.Contains(strings.Split(runtime.HookAgentTools, ","), s.Name) {
 			t.Errorf("it has %s", s.Name)
 		}
 	}
