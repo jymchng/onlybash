@@ -1619,7 +1619,7 @@
   "cwd": "cwd",
   "d again deletes this note and its line in MEMORY.md · esc keep it": "noch einmal d löscht diese Notiz und ihre Zeile in MEMORY.md · esc behält sie",
   "d today · w 7 days · m 30 days · a all · p this project/all projects · r reload": "d heute · w 7 Tage · m 30 Tage · a alles · p dieses Projekt/alle Projekte · r neu laden",
-  "daily at %s": "täglich um %s",
+  "daily at %s": "täglich %s",
   "decide goals": "Ziele festlegen",
   "defaults only": "nur Standardwerte",
   "delete": "löschen",

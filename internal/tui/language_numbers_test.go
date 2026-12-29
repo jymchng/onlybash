@@ -18,7 +18,7 @@ func TestScheduleWords(t *testing.T) {
 	german := map[string][]string{
 		"once":   {"Wann:     einmal am 02.03.2026 09:05", "Ordner:   /p (jedes Mal eine neue Sitzung)", "Modus:    wie in deinen Einstellungen; was deine Erlaubnis braucht, wird abgelehnt", "Grenzen:  keine je Lauf", "Nächste:  Mo 02.03.2026 09:05"},
 		"every":  {"Wann:     alle 1h30m", "Endet:    nie", "bypassPermissions; jeder Befehl läuft ohne Frage", "Grenzen:  7 Runden, 60 s, 1,50 $ je Lauf"},
-		"daily":  {"Wann:     täglich um 09:00", "Endet:    Mo 02.03.2026 09:05"},
+		"daily":  {"Wann:     täglich 09:00", "Endet:    Mo 02.03.2026 09:05"},
 		"weekly": {"Wann:     wöchentlich Mo, Mi 09:00", "Sitzung:  ses_1 (behält Modell und Modus)"},
 	}
 	for name, change := range map[string]func(*core.Schedule){
