@@ -13,7 +13,8 @@ var (
 	// secretName is what /ship's list, made for a warning, lacks. It is about
 	// names in lower case.
 	secretName = lazyregexp.New(`^(\.env([-_. ].*)?|.*\.env|\.?envrc|\.git-credentials|\.dockercfg|\.netrc.*|_netrc|\.htpasswd|\.vault-token|\.terraformrc|\.yarnrc\.yml|\.?kubeconfig|auth\.json|service[-_]?account.*\.json|.*\.(tfstate|tfvars|tfvars\.json|jks|keystore|ppk|asc|gpg|ovpn|token)|id_(rsa|dsa|ecdsa|ed25519).*|(.*[-_. ])?(secret|password|passwd|credential)s?([-_. ].*)?)$`)
-	// codeName is of a program: "password_reset.go" is no password.
+	// codeName is of a program: "password_reset.go" is no password. But
+	// "secrets.py" is where some programs have them.
 	codeName = lazyregexp.New(`\.(go|js|jsx|mjs|cjs|ts|tsx|vue|svelte|py|rb|rs|java|kt|swift|c|h|cc|cpp|hpp|cs|php|sh|sql|html|css|scss|md|rst)$`)
 	// secretFolders hold keys and sign-ins, most of sandbox.Logins among them.
 	secretFolders = []string{".ssh", ".gnupg", ".aws", ".azure", ".okta", ".kube", "gcloud", "secret", "secrets"}
@@ -35,7 +36,7 @@ func MayHoldSecrets(path string) bool {
 		return true
 	}
 	for {
-		if secretFile.MatchString("/"+strings.ReplaceAll(name, "\x00", "")+"\x00") || secretName.MatchString(strings.ReplaceAll(name, "\n", " ")) && !codeName.MatchString(name) {
+		if secretFile.MatchString("/"+strings.ReplaceAll(name, "\x00", "")+"\x00") || secretName.MatchString(strings.ReplaceAll(name, "\n", " ")) && !(codeName.MatchString(name) && strings.ContainsAny(strings.TrimLeft(name[:strings.LastIndexByte(name, '.')], "."), "-_. ")) {
 			return true
 		}
 		cut := copyEnd.ReplaceAllString(name, "")

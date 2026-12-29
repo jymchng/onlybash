@@ -83,6 +83,8 @@ type SessionDiff struct {
 	Sizes map[string]int64 `json:"sizes"`
 	// Withheld are the files that a Read rule is about.
 	Withheld []string `json:"withheld"`
+	// RulesAsked is missing from a daemon that does not know of Withheld.
+	RulesAsked bool `json:"rules_asked"`
 }
 
 // SessionDiff reads what a session changed, or with a task one turn.

@@ -128,6 +128,11 @@ end of a turn and a message that was not sent are read out, the text of an answe
 | A flood | filling memory, or keeping you out | limits on connections, streams, sizes and tries; the daemon is another process, with limits of its own |
 
 What it does not stop: a program that runs as you on this computer can read OnlyBash's files, with or without this.
+What this server is told counts as your word, so whoever has a browser's cookie and key speaks as you. OnlyBash keeps neither in
+a file, its log, the arguments or the environment of a process, only their hashes. But when that browser runs on this
+computer, both are in its own profile folder, and the address to sign in with stands in the terminal that printed it, good for one
+use within 5 minutes. A command of the agent that runs outside the [sandbox](configuration.md#command-sandbox) could read them
+there; the sandbox does not hide a browser's profile unless you name it under `filesystem.denyRead`.
 
 The limits: 512 connections and 64 from one address of another computer, 200 open streams and 32 of one device; 10 wrong codes a minute from one address (a right one
 always works); 120 requests a minute from one address without signing in, 1,200 of one device. Behind a proxy, all come from

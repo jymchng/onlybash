@@ -13,7 +13,7 @@ type File struct {
 	State          string // new, deleted, renamed, binary …; "" when changed
 	Binary         bool
 	Kind           string    // link or submodule, whose lines are no text of a file
-	Blobs          [2]string // the ids before and after, shortened
+	Blobs          [2]string // the ids before and after, as long as git wrote them
 	Added, Removed int
 	Lines          []string // from the first @@ on
 	Head           []string // before it

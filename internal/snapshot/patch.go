@@ -91,7 +91,7 @@ func (m *Manager) Patch(ctx context.Context, session, task string) (*Patch, erro
 
 // patch is the git patch between two trees, of path alone unless it is "".
 func (s *store) patch(ctx context.Context, renames, a, b, path string) (patch string, cut bool, err error) {
-	args := []string{"--git-dir=" + s.path, "-c", "core.quotePath=false", "diff-tree", "-r", "-p", renames, "--no-color", "--no-ext-diff", "--no-textconv",
+	args := []string{"--git-dir=" + s.path, "-c", "core.quotePath=false", "diff-tree", "-r", "-p", renames, "--no-color", "--no-ext-diff", "--no-textconv", "--full-index",
 		"--src-prefix=a/", "--dst-prefix=b/", a, b}
 	if path != "" {
 		args = append(args, "--", path)

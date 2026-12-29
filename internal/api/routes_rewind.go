@@ -104,6 +104,8 @@ type SessionDiff struct {
 	// Withheld are the files, or old names of them, that a Read rule of the
 	// conversation keeps from being read without a question. The patch has them.
 	Withheld []string `json:"withheld,omitempty"`
+	// RulesAsked: Withheld is complete, also when it is empty.
+	RulesAsked bool `json:"rules_asked,omitempty"`
 	// Reason is why there is no patch.
 	Reason string `json:"reason,omitempty"`
 }

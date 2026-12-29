@@ -22,6 +22,9 @@ const (
 	maxChangedLine = 2000      // characters
 )
 
+// emptyBlobs are git's ids of an empty file, with SHA-1 and SHA-256.
+var emptyBlobs = []string{"e69de29bb2d1d6434b8b29ae775ad8c2e48c5391", "473a0f4c3be8a93681a267e3b1e9a7dcda1185436fe141f7749120a303721813"}
+
 type changes struct {
 	Files []changed `json:"files"`
 	// More: there are files that are not listed.
@@ -66,8 +69,13 @@ func (s *Server) changes(w http.ResponseWriter, r *http.Request) error {
 	}
 	files := gitpatch.Parse(got.Patch)
 	secret := secretFiles(files, got.Withheld)
+	if !got.RulesAsked { // a daemon of an older version: the rules are not known
+		for i := range secret {
+			secret[i] = true
+		}
+	}
 	if r.URL.Query().Has("path") {
-		path := r.URL.Query().Get("path")
+		path := r.URL.Query().Get("path") // also one that is not listed, behind the first 500
 		i := slices.IndexFunc(files, func(f gitpatch.File) bool { return f.Path == path })
 		if i < 0 {
 			return refuse(http.StatusNotFound, "not_found", "The conversation did not change this file, or the change was taken back.")
@@ -95,7 +103,7 @@ func secretFiles(files []gitpatch.File, withheld []string) []bool {
 	blobs := map[string]bool{}
 	of := func(f *gitpatch.File) []string {
 		return slices.DeleteFunc(slices.Clone(f.Blobs[:]), func(id string) bool {
-			return strings.Trim(id, "0") == "" || strings.HasPrefix(id, "e69de29") || strings.HasPrefix(id, "473a0f4") // none, or an empty file
+			return strings.Trim(id, "0") == "" || slices.Contains(emptyBlobs, id)
 		})
 	}
 	for i := range files {

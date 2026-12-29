@@ -370,7 +370,7 @@ after it (settings `fileSnapshots`, PRD-059).
 `?task_id=tsk_…` what one did: `{"patch": "diff --git …"}`, at most 2 MiB (`"cut": true` when its
 last files are missing), or a `reason` why there is none. `sizes` has the bytes of the binary
 files by name, and `withheld` the names in the patch that a `Read` rule under `deny` or `ask` is
-about, all of them when the rules cannot be read; the patch itself has their lines.
+about, all of them when the rules cannot be read (`rules_asked: true` says that they were asked for); the patch itself has their lines.
 
 `summaries`: a part can be summarised (`POST …/compact`). `undo_summary`: the last
 thing to undo is such a summary, not a restore of files.
