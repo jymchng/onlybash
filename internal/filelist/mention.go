@@ -1,11 +1,11 @@
 package filelist
 
-// The @ file index (PRD-050), for the terminal and for the browser UI. Every non-ignored file of the workspace, and
-// the directories that hold them, can be mentioned: in a git work tree the
-// list comes from `git ls-files` (tracked and untracked, honouring
-// .gitignore and the excludes git knows), elsewhere from a walk that honours
-// .gitignore files. Matching is fuzzy and ranked, so "@app.go" finds
-// internal/tui/app.go among thousands of paths.
+// The @ file index (PRD-050), for the terminal and for the browser UI. Every
+// file that is not ignored, and the directories that hold them, can be
+// mentioned: in a git work tree the list comes from `git ls-files` (tracked
+// and untracked, honouring .gitignore and the excludes git knows), elsewhere
+// from a walk that honours .gitignore files. Matching is fuzzy and ranked, so
+// "@app.go" finds internal/tui/app.go among thousands of paths.
 
 import (
 	"context"
@@ -182,4 +182,11 @@ func isSubsequence(q, c string, caseSensitive bool) bool {
 		}
 	}
 	return qi == len(q)
+}
+
+func lowerASCII(b byte) byte {
+	if b >= 'A' && b <= 'Z' {
+		b += 'a' - 'A'
+	}
+	return b
 }

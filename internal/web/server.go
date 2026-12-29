@@ -55,6 +55,7 @@ type Server struct {
 	differWait time.Duration
 	searches   chan struct{} // one searches at a time
 	searchTime time.Duration
+	lists      lists
 	every      time.Duration // watchEvery, when it was made
 }
 

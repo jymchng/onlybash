@@ -1,6 +1,7 @@
 // A new conversation, in a folder where the person had one in a terminal.
 
 import * as api from './api.js';
+import { Complete } from './complete.js';
 import { button, el, inPage } from './dom.js';
 import { oneLine, printable } from './text.js';
 import { words } from './words.js';
@@ -45,6 +46,7 @@ export class New {
     };
     this.field = el('textarea', { class: 'field', id: 'first', rows: 3, dir: 'auto', enterkeyhint: 'enter' });
     this.field.value = draft;
+    this.complete = new Complete(this.field, () => ({ id: this.place.like, fresh: true }), { say: this.say });
     this.wrong = el('p', { class: 'wrong', role: 'alert' });
     this.go = el('button', { type: 'submit', class: 'button main-one' }, words.start);
     this.field.addEventListener('keydown', (e) => {
@@ -52,7 +54,7 @@ export class New {
     });
     this.body.replaceChildren(el('form', { on: { submit: (e) => { e.preventDefault(); this.begin(); } } },
       el('fieldset', {}, el('legend', {}, words.folder), list.map(pick)),
-      this.about, el('label', { for: 'first' }, words.firstMessage), this.field, this.wrong, this.go));
+      this.about, el('label', { for: 'first' }, words.firstMessage), this.complete.node, this.field, this.wrong, this.go));
     this.chosen(list[0]);
   }
 
@@ -66,19 +68,20 @@ export class New {
     if (this.sending) return;
     if (!text) { this.field.focus(); return; }
     // The same try has the same id, so that it begins once.
-    if (this.tried !== like + '\n' + text) { this.tried = like + '\n' + text; this.id = api.newId(); }
+    if (this.tried !== like + '\n' + text) { this.tried = like + '\n' + text; this.id = api.newId(); this.files = this.complete.take(text); }
     this.sending = true;
     this.wrong.textContent = '';
     this.go.setAttribute('aria-disabled', 'true');
     this.go.textContent = words.starting;
     try {
-      const { session_id: session } = await api.begin(like, text, this.id);
+      const { session_id: session } = await api.begin(like, text, this.id, this.files);
       draft = this.field.value = '';
       if (this.gone) return;
       this.say(words.begun);
       location.replace('#/c/' + encodeURIComponent(session));
     } catch (err) {
       if (!this.gone) this.wrong.textContent = err.message;
+      this.complete.back(text, this.files); // what was named stays so when the text is changed
     } finally {
       this.sending = false;
       this.go.removeAttribute('aria-disabled');
