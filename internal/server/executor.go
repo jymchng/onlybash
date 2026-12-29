@@ -685,7 +685,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Unsaved:        s.transcripts,
 		Conversations:  e.conversations(task),
 		// Read per run so /autocompact applies from the next turn.
-		AutoCompactTokens: config.AutoCompactThreshold(flag),
+		AutoCompactTokens: config.AutoCompactWindow(agent.Model, flag),
 		CompactWarm:       config.CompactWarm(flag),
 		CompactKeepTokens: config.CompactKeepTokens(flag),
 		NoThinking:        config.ThinkingOff(settingsDir(task), ruleSources(task), flag),
@@ -1536,7 +1536,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		Running:           s.shells.StillRunning(session.ID),
 		Folder:            projectWorkdir(last),
 		KeepTokens:        config.CompactKeepTokens(flag),
-		AutoCompactTokens: config.CompactAt(config.AutoCompactThreshold(flag), s.providers.contextWindow(ctx, providerName, modelName)),
+		AutoCompactTokens: config.CompactAt(config.AutoCompactWindow(modelName, flag), s.providers.contextWindow(ctx, providerName, modelName)),
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},
 	})
 	if err != nil {

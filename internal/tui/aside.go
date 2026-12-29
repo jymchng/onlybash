@@ -36,6 +36,7 @@ type asides struct {
 	tips       tipShow            // spinnerTipsOverride (tips.go)
 	links      footerLinks        // footerLinksRegexes (footer_links.go)
 	idle       idleCompact        // idleCompaction (idle_compact.go)
+	keys       keysFile           // keybindings.json (keybindings_fresh.go)
 }
 
 // asideMsg is an answer, for the conversation as it was after turn.

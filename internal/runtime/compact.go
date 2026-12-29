@@ -265,6 +265,7 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	}
 	forgetTurnNotes(tr)
 	opts.Hooks.done(ctx, opts.Trigger, summary)
+	opts.Hooks.reloaded(ctx, opts.Memory)
 	if add := opts.Hooks.after(ctx); add != "" {
 		compacted[from].Content += add
 		if err := tr.Replace(compacted); err != nil {

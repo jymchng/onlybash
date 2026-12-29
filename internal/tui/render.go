@@ -715,11 +715,19 @@ func RenderToolResult(o *Options, line string, detail []string) string {
 // running is how many shells still run, and how many of them are workflows
 // and calls to MCP servers.
 func RenderCost(o *Options, verb string, elapsed time.Duration, tokens int64, cost float64, running ...int) string {
+	return renderTurnEnd(o, "", verb, elapsed, tokens, cost, running...)
+}
+
+// renderTurnEnd is RenderCost with the time at which the turn ended.
+func renderTurnEnd(o *Options, done, verb string, elapsed time.Duration, tokens int64, cost float64, running ...int) string {
 	if turnedOff(o.screen().ShowTurnDuration) {
 		return ""
 	}
 	st := stylesFor(o)
-	line := fmt.Sprintf("✻ %s for %s · %s tokens", verb, shortDuration(elapsed), humanTokens(tokens))
+	if done != "" {
+		done = " · done " + done
+	}
+	line := fmt.Sprintf("✻ %s for %s%s · %s tokens", verb, shortDuration(elapsed), done, humanTokens(tokens))
 	if cost > 0 {
 		// Unpriced models (no modelPricing, no price in /models) show none.
 		line += " · " + Dollars(cost)
