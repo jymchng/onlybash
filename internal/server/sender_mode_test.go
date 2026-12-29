@@ -17,12 +17,15 @@ func TestMessageStartsNothingLooser(t *testing.T) {
 	for _, c := range []struct {
 		sender, theirs, gets core.PermissionMode
 		refused, busy        bool
+		chosen               bool // by the person, during a workflow there
 	}{
 		{sender: core.PermPlan, theirs: core.PermBypass, gets: core.PermPlan},
 		{sender: core.PermManual, theirs: core.PermAuto, gets: core.PermManual},
 		{sender: core.PermAuto, theirs: core.PermManual, gets: same},
 		{sender: core.PermAuto, theirs: core.PermAuto, gets: same},
-		{sender: core.PermDontAsk, theirs: core.PermAuto, refused: true},
+		{sender: core.PermDontAsk, theirs: core.PermAuto, gets: core.PermDontAsk},
+		{sender: core.PermPlan, theirs: core.PermAuto, chosen: true, refused: true},
+		{sender: core.PermAuto, theirs: core.PermManual, chosen: true, gets: same},
 		{sender: core.PermPlan, theirs: core.PermAuto, busy: true, refused: true},
 		{sender: core.PermAuto, theirs: core.PermAuto, busy: true},
 	} {
@@ -49,6 +52,11 @@ func TestMessageStartsNothingLooser(t *testing.T) {
 			state = core.TaskRunning
 		}
 		other, _ := mk("other", c.theirs, state)
+		if c.chosen {
+			if err := srv.modes.SetDuringWorkflow(other.ID, c.theirs); err != nil {
+				t.Fatal(err)
+			}
+		}
 		m := &messenger{exec: exec, task: mine, session: me}
 		d, err := m.Send(ctx, "other", "do it")
 		if (err != nil) != c.refused {
