@@ -552,7 +552,9 @@ stderr (30 lines, then `… +N lines`), then sends the command and its output
 to the model as the next turn in `<bash-input>` / `<bash-stdout>` /
 `<bash-stderr>` tags, at most 30,000 bytes of each. `Esc` or `Ctrl+C` stops a
 running command, and the model hears nothing of it. A line pasted as `!cmd` runs
-the same way.
+the same way. In a conversation on a [remote host](configuration.md#remote-hosts)
+(`onlybash attach box:demo`) `!` runs nothing and says so: the shell would be this
+computer's, not the host's.
 
 A command that ends while a turn runs (you sent a prompt meanwhile, or a
 background command woke the agent) joins that turn, which reads the output at its

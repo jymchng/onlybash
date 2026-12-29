@@ -1,0 +1,34 @@
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245mDIR/proj/.onlybash/worktrees/session-c9e5475b[39m
+
+[38;5;205m[48;5;236m❯ [39mhello from here [49m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello from here
+
+[38;5;205m![39m cat where.txt; hostname
+  [38;5;245m⎿ [39m here
+     this-computer
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: x-fuzzy-comet-5062</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mMemory[0m
+
+    Auto-memory  on
+
+  [38;5;205m❯ [39mUser · ONLYBASH.md
+    [38;5;245mDIR/home/.onlybash/ONLYBASH.md[39m
+    Project · ONLYBASH.md
+    [38;5;245mDIR/proj/.onlybash/worktrees/session-c9e5475b/ONLYBASH.md[39m
+    Auto memory · MEMORY.md
+    [38;5;245mDIR/home/.onlybash/projects/[39m
+    [38;5;245m0e740f6fa66605cd25f36d24d33223b50a03539d5c5252f934bdf2f76fbf166c/memory/MEMORY.md[39m
+  [1mFor some files (load when one is used)[0m
+    Open learned notes folder
+
+  [38;5;245m↑/↓ choose file · enter open · tab auto-memory · esc close[39m
+

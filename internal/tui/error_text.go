@@ -37,6 +37,12 @@ func (m *model) errText(err error, again string) string {
 	if again != "" {
 		retry = "Try again: " + again
 	}
+	if host := m.host(); host != "" {
+		server, restart = "OnlyBash on "+host, "Check it: onlybash remote test "+host
+		if text := hostErrText(err, host, retry); text != "" {
+			return text
+		}
+	}
 	var api *client.APIError
 	var ue *url.Error
 	switch {

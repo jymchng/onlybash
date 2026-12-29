@@ -367,6 +367,13 @@ func remoteTarget(ctx context.Context, c *client.Client, ref string) (*client.Cl
 	return nil, "", "", false
 }
 
+// elsewhere reports that c's conversations run on another computer: with
+// --server, or on <host>:… of the settings' hosts. The folders that they name
+// are there. The same path here is another folder.
+func elsewhere(cf commonFlags, c *client.Client) bool {
+	return cf.server != "" || c.RemoteHost() != ""
+}
+
 // sayConnecting says on a terminal that ref's host is being reached, before
 // anything is asked: that can take seconds. done takes the line away again.
 func sayConnecting(out *os.File, ref string) (done func()) {
