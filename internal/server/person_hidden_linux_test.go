@@ -183,3 +183,74 @@ func TestHiddenProgram(t *testing.T) {
 		t.Errorf("the person at the socket: %q", got)
 	}
 }
+
+// At the daemon's socket counts who connected: not the process that has the
+// connection now, and nobody when that one had ended before.
+func TestSocketRemembersWhoConnected(t *testing.T) {
+	if path := os.Getenv("OB_TEST_CONNECT"); path != "" {
+		c, err := net.Dial("unix", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, err := c.(*net.UnixConn).File()
+		if err != nil {
+			t.Fatal(err)
+		}
+		next := exec.Command("sleep", "20")
+		next.ExtraFiles = []*os.File{f}
+		if err := next.Start(); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = fmt.Fprintf(os.Stdout, "PID=%d\n", next.Process.Pid)
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		return
+	}
+	dir, err := os.MkdirTemp("/tmp", "ob")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	l, err := net.Listen("unix", filepath.Join(dir, "s"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	for _, ended := range []bool{false, true} {
+		c := exec.Command(os.Args[0], "-test.run=^TestSocketRemembersWhoConnected$")
+		c.Env = append(os.Environ(), "OB_TEST_CONNECT="+filepath.Join(dir, "s"))
+		in, err := c.StdinPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := c.StdoutPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Start(); err != nil {
+			t.Fatal(err)
+		}
+		said, holds := bufio.NewScanner(out), 0
+		for holds == 0 && said.Scan() {
+			_, _ = fmt.Sscanf(said.Text(), "PID=%d", &holds)
+		}
+		want := fromCommand
+		if ended {
+			want = fromHidden
+			_ = in.Close()
+			_ = c.Wait()
+		}
+		conn, err := l.Accept()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := socketOrigin(conn.(*net.UnixConn), os.Getpid()); got != want {
+			t.Errorf("who connected has ended %v: %q", ended, got)
+		}
+		_ = conn.Close()
+		_ = in.Close()
+		_ = c.Wait()
+		if p, err := os.FindProcess(holds); err == nil && holds > 0 {
+			_ = p.Kill()
+		}
+	}
+}

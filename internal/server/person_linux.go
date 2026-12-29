@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"math"
 	"net"
 	"net/netip"
@@ -49,21 +50,43 @@ func peerOrigin(client, server string, self int) string {
 }
 
 // socketOrigin is peerOrigin for a connection to the daemon's own socket: the
-// kernel knows who connected, sshd too.
+// kernel knows who connected, sshd too. Who got the connection from that one
+// later does not count.
 func socketOrigin(conn *net.UnixConn, self int) string {
-	pid := 0
+	pid, alive := 0, func() bool { return true }
 	if raw, err := conn.SyscallConn(); err == nil {
 		_ = raw.Control(func(fd uintptr) {
 			if cred, err := unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED); err == nil {
 				pid = int(cred.Pid)
 			}
+			// From Linux 6.5 on it also has a hold on the process itself: its
+			// number may be another one's by now.
+			at, err := unix.GetsockoptInt(int(fd), unix.SOL_SOCKET, soPeerPIDFD)
+			switch {
+			case err == nil:
+				unix.CloseOnExec(at)
+				alive = func() bool {
+					defer func() { _ = unix.Close(at) }()
+					err := unix.PidfdSendSignal(at, 0, nil, 0)
+					return err == nil || errors.Is(err, unix.EPERM) // sshd is root's
+				}
+			case !errors.Is(err, unix.ENOPROTOOPT):
+				alive = func() bool { return false }
+			}
 		})
 	}
-	if pid <= 0 {
+	why := fromHidden
+	if pid > 0 {
+		why = originOf(pid, self)
+	}
+	if !alive() && why == "" {
 		return fromHidden
 	}
-	return originOf(pid, self)
+	return why
 }
+
+// soPeerPIDFD is SO_PEERPIDFD.
+const soPeerPIDFD = 77
 
 // originOf says whether a command, a hook or an MCP server started a process. A
 // process that cut itself loose from its parent still has the mark in its
