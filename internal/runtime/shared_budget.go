@@ -21,6 +21,11 @@ func BudgetOf(ctx context.Context) *BudgetMeter {
 	return m
 }
 
+// PaidFrom has the work of ctx paid from m, nil for none.
+func PaidFrom(ctx context.Context, m *BudgetMeter) context.Context {
+	return context.WithValue(ctx, budgetKey{}, m)
+}
+
 // withBudget makes the run's budget the one of the agents it starts: its own,
 // or else the one it works within. Without either, they have none, whatever
 // ctx was made from.
@@ -28,7 +33,7 @@ func withBudget(ctx context.Context, m *BudgetMeter) context.Context {
 	if _, limit := m.budget(); limit <= 0 {
 		m = m.within
 	}
-	return context.WithValue(ctx, budgetKey{}, m)
+	return PaidFrom(ctx, m)
 }
 
 // spent is budget, and right also when the run is over and later turns of the

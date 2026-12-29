@@ -119,6 +119,11 @@ func CrossSessionText(fromName, replyTo, message string, waiting bool) string {
 	return b.String()
 }
 
+// SubagentText is MessageText to a subagent of who writes.
+func SubagentText(fromName, fromSession, message string) string {
+	return fmt.Sprintf("Message from %s (session %s), which started you. Your last answer goes back to it when you are done; do not send it with send_message as well.\n\n%s", fromName, fromSession, message)
+}
+
 // MessageText frames a message for its recipient, saying who sent it and
 // how to answer.
 func MessageText(fromName, fromSession, message string) string {

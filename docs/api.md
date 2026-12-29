@@ -1551,6 +1551,7 @@ most recently updated). Without `to` it returns `recipients[]` of
 `{name, kind: subagent|parent|session, session_id, state: busy|idle}`.
 `to` is matched first as an exact session id, then as a name or alias,
 then as a unique name prefix, so a session id always reaches that session.
+A name that several subagents have is refused, with the session id and state of each.
 The `task` tool refuses a session, task, approval or message id as
 `agent_id` (an unknown name spawns a new subagent with that name).
 
@@ -1562,7 +1563,9 @@ turn it waits for the next one. An **idle** recipient gets a
 new task in its session whose input is the framed message and whose
 metadata carries `message_from` (the sender's session id) plus the
 recipient's last `project_dir` / worktree; `status` is `started` and
-`task_id` names it. The TUI polls its own session every 2 s for such tasks
+`task_id` names it. Of two messages at the same moment one starts the turn and the
+other is queued for it. When the agent that started a subagent writes to it after its
+end, the answer comes back to that agent as a notice. The TUI polls its own session every 2 s for such tasks
 (`GET /v1/tasks?session_id=…`) and streams them as turns.
 
 A turn that a message starts in another top-level session is never in a looser

@@ -18,23 +18,23 @@ func waitCeiling(cfg *Config) time.Duration {
 	return time.Duration(ms) * time.Millisecond
 }
 
-// waitWithin is Shells.WaitAgents up to the ceiling. Then the work that is left
+// waitWithin is Shells.waitNews up to the ceiling. Then the work that is left
 // is stopped and the run ends with the answer it has. A command that the
 // conversation itself runs is waited for longer: it has its own time limit.
 func (e *EngineImpl) waitWithin(ctx context.Context, cfg *Config, st *runState) bool {
 	id, most := cfg.Session.ID, waitCeiling(cfg)
 	if most == 0 {
-		return cfg.Shells.WaitAgents(ctx, id)
+		return cfg.Shells.waitNews(ctx, id, cfg.Task.ID)
 	}
 	within, cancel := context.WithTimeout(ctx, most)
 	defer cancel()
 	switch {
-	case cfg.Shells.WaitAgents(within, id):
+	case cfg.Shells.waitNews(within, id, cfg.Task.ID):
 		return true
 	case ctx.Err() != nil || within.Err() == nil:
 		return false
 	case cfg.Shells.Awaited(id) > cfg.Shells.RunningAgents(id):
-		return cfg.Shells.WaitAgents(ctx, id)
+		return cfg.Shells.waitNews(ctx, id, cfg.Task.ID)
 	}
 	if names := cfg.StopWaiting(ctx); len(names) > 0 {
 		st.stopped = append(st.stopped, names...)
