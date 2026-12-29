@@ -31,6 +31,7 @@ func TestResumeHint(t *testing.T) {
 		{"--model|gpt|--token|SECRET|--token=SECRET|-c|-n|a name|--worktree=x|--server=", "", "", "onlybash --resume ses_1"},
 		{"--settings|{\"a\": 'b'}|--add-dir|/a b|--effort|high|--dangerously-skip-permissions", "", "",
 			`onlybash --settings '{"a": '\''b'\''}' --add-dir '/a b' --effort high --dangerously-skip-permissions --resume ses_1`},
+		{"--plugin-url|https://a.b/x.zip|--plugin-url|https://a.b/y.zip?key=SECRET", "", "", "onlybash --plugin-url https://a.b/x.zip --resume ses_1"},
 		{"", "/other place", "", "cd '/other place' && onlybash --resume ses_1"},
 		{"", "", "my-tool", "my-tool --resume ses_1"},
 		{"", "", "rm -rf x;", "onlybash --resume ses_1"},

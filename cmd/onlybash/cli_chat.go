@@ -82,6 +82,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	var allowedTools, disallowedTools toolRuleList
 	var addDirs dirList
 	var pluginDirs pluginList
+	var pluginURLs urlList
 	var toolsFlag optionalString
 	var partialMessages, replayUser, suggestions, noPersistence, forkSession, noSlash, strictMCP, bare, requireHooks bool
 	var mcpConfigs stringList
@@ -135,6 +136,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		fs.StringVar(&effort, "effort", "", "reasoning effort for the conversation: low, medium, high, xhigh, max, or ultracode (xhigh, and workflows without being asked)")
 		fs.Var(&toolsFlag, "tools", `built-in tools to offer: "" for none, "default" for all, or names (e.g. "Bash,Edit,Read")`)
 		fs.Var(&pluginDirs, "plugin-dir", "load a plugin from this folder or .zip archive, or those in a folder of plugins, for this conversation, without installing it (repeatable; for plugin development)")
+		fs.Var(&pluginURLs, "plugin-url", "fetch a plugin's .zip archive from an https address for this conversation; you are shown what is in it and asked first (repeatable; #sha256=DIGEST after it answers for you)")
 		fs.Var(&addDirs, "add-dir", "another folder the file tools may use (repeatable)")
 		for _, n := range []string{"allowed-tools", "allowedTools"} {
 			fs.Var(&allowedTools, n, "permission rules allowed without asking, e.g. \"Bash(git *) Edit\"")
@@ -452,6 +454,16 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				}
 			}
 		}
+	}
+	if len(pluginURLs) > 0 {
+		if cf.server != "" || given.safe {
+			return usageError(stderr, "%s: --plugin-url works with neither --server nor --safe-mode", command)
+		}
+		more, ok := fetchPlugins(ctx, pluginURLs, printResult || cf.json, stdout, stderr)
+		if !ok {
+			return exitError
+		}
+		pluginDirs = append(pluginDirs, more...)
 	}
 	if noPrompt {
 		dir, _ := os.Getwd()

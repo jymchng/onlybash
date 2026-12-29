@@ -171,7 +171,7 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--permission-prompt-tool` | same | `internal/runtime/permissions_test.go` |
 | `--permission-prompts` | same | `internal/server/run_flags_test.go` |
 | `--plugin-dir` | same | a folder, a `.zip` or a folder of plugins ([Plugins](plugins.md#from-a-folder), `internal/plugins/session_dir_test.go`); its hooks, monitors and programs do not run, as nobody approved them |
-| `--plugin-url` | missing | |
+| `--plugin-url` | same | an archive is used only after you have seen what is in it and said yes, or with its digest in the address: this is our own ([Plugins](plugins.md#from-an-address), `internal/plugins/url_test.go`); its hooks, monitors and programs do not run |
 | `--restricted` | missing | |
 | `--safe-mode` | same | `internal/server/run_flags_test.go`, `evidence/card-p18` |
 | `--setting-sources` | same | an unknown word is refused (run) |

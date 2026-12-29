@@ -186,7 +186,8 @@ What is installed goes on working.
 `ref`, the default branch), one that blocks without `ref` about all. An entry that blocks
 also covers other spellings of the same address. `settings`, `file` and `skills-dir`
 entries match nothing here. A plugin that you install straight from an address or a
-folder is held to the lists too; `--plugin-dir` is not.
+folder is held to the lists too, and so is each `--plugin-url` at every start, with every
+address it is led on to; `--plugin-dir` is not.
 
 ## Where things are
 
@@ -194,7 +195,8 @@ Under `~/.onlybash/plugins`: `installed.json` (what you approved: source, commit
 and a hash of every file), `options.json` (sensitive [option](#options) values), `cache/` (the copies that run) and `data/` (what
 plugins keep, `${CLAUDE_PLUGIN_DATA}`). The copy is checked before every use. If a
 file in it changed, the plugin is not loaded and `plugin list` says which file;
-`plugin update` puts it right. Commands in the [sandbox](configuration.md#command-sandbox)
+`plugin update` puts it right. `urls/` has the copies of [`--plugin-url`](#from-an-address);
+what you approved there is in `~/.onlybash/plugin-urls.json`. Commands in the [sandbox](configuration.md#command-sandbox)
 cannot write there, so nor can an agent's command store data in `data/`.
 
 ## Write one
@@ -219,6 +221,24 @@ each folder in it that has a `.claude-plugin/plugin.json`, and no `.` at the sta
 plugin at its top or in one folder, and at most 5,000 files and 64 MiB; links in it are left out. Its name without `.zip` must be able to name a folder on every system:
 `..zip` and `con.zip` are refused. It is unpacked below
 `~/.onlybash/plugins/zips` and removed 30 days after it was last given.
+
+<a id="from-an-address"></a>`--plugin-url https://example.com/my-plugin.zip` fetches such an archive for one conversation. It can be
+given several times, or with several addresses in one value, separated by spaces.
+
+- It is fetched at every start, from `https` only, also when it is led on to another address. What
+  cannot be fetched is left out with a warning.
+- You are shown what the unpacked plugin runs and adds, and asked before it is used. The answer is
+  kept for this address and this content; other content asks again. Before every use the copy is
+  compared with what you approved, with every file and its executable bit.
+- Where nobody can be asked (`-p`), nothing starts until you have approved the plugin in a
+  terminal, or the address ends with the archive's SHA-256: `…/my-plugin.zip#sha256=DIGEST`. Take
+  that from the publisher: it stands for your yes. A digest that the agent gives, in a command, a
+  hook or an MCP server that OnlyBash runs, does not.
+- Its hooks, monitors and programs in `bin/` are not used, as with a folder. Its MCP servers are,
+  outside the sandbox and with your rights.
+- What follows a `?` in the address is sent but not shown or stored, as it can be a key. The
+  command to resume, which OnlyBash prints at the end, leaves such an address out.
+- The copy is removed 30 days after its last start.
 
 `/mcp` lists the servers of such a folder with their state, and can switch one off for the project.
 
@@ -318,7 +338,6 @@ it calls, what a file declares, and names in the whole project.
 ## Not supported yet
 
 - `.mcpb` bundles; options in a `headersHelper`.
-- `--plugin-url`.
 - Marketplace entries of type `npm` and `archive`: OnlyBash fetches with git or from
   a folder only. Type `command` runs a command before you have seen the plugin.
 - Looking for an older version of a dependency that would fit: only the version the
