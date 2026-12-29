@@ -850,6 +850,27 @@ func (p *Postgres) ReleaseTask(ctx context.Context, id, owner string) error {
 	return nil
 }
 
+// AbandonedTasks implements AbandonedTaskStore.
+func (p *Postgres) AbandonedTasks(ctx context.Context) (map[string]string, error) {
+	rows, err := p.on(ctx).QueryContext(ctx,
+		`SELECT id, COALESCE(lease_owner, '') || ' ' || COALESCE(lease_expiry::text, '') || ' ' || version FROM tasks
+		 WHERE state = ANY($1::text[]) AND (lease_expiry IS NULL OR lease_expiry <= now()) LIMIT 1000`,
+		pq.Array([]string{string(core.TaskRunning), string(core.TaskRecovering), string(core.TaskWaitingApproval), string(core.TaskWaitingAgent)}))
+	if err != nil {
+		return nil, errs.Errorf("look for abandoned tasks: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, lease string
+		if err := rows.Scan(&id, &lease); err != nil {
+			return nil, errs.Errorf("look for abandoned tasks: %w", err)
+		}
+		out[id] = lease
+	}
+	return out, rows.Err()
+}
+
 const leaseSQL = `UPDATE tasks SET lease_owner=$2::text, lease_expiry=now() + $3::bigint * interval '1 microsecond' WHERE id=$1 AND `
 
 // UpdateTask replaces a task when its stored version matches.
