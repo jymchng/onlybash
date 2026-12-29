@@ -184,6 +184,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--mcp-config JSON\|FILE` | MCP servers for this conversation, `{"mcpServers": {…}}` as a JSON string or file (repeatable); they win over same-named configured servers |
 | `--strict-mcp-config` | Use only the `--mcp-config` servers |
 | `--plugin-dir PATH` | Load a plugin from this folder or `.zip` archive for this conversation, without installing it (repeatable). A folder that holds several plugins loads them all |
+| `--plugin-url URL` | Fetch a plugin's `.zip` archive from an `https` address for this conversation (repeatable, or several with spaces). You are shown what is in it and asked first; `#sha256=DIGEST` after the address answers for you ([plugins](plugins.md#from-an-address)) |
 | `--setting-sources LIST` | Where settings, skills, commands, agents and workflows are read from, with commas: `user`, `project`, `local` (a settings file only). The administrator's always count |
 | `--permission-prompt-tool TOOL` | An MCP tool (`mcp__server__tool`) answers permission prompts instead of the user: it gets `{"tool_name", "input"}` and returns JSON `{"behavior": "allow"}` or `{"behavior": "deny", "message": …}` |
 | `--permission-prompts host\|none` | With `-p`: `host`, given with stream-json input, [asks the program that runs OnlyBash](#questions-to-the-program-and-interrupts); `none` refuses what would ask, tells the model so and goes on; `--permission-prompt-tool` is not asked. For good: [`denyInsteadOfPrompting`](configuration.md#permissions) |

@@ -9,6 +9,7 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/store"
 )
 
 func restricted(task *core.Task) bool {
@@ -23,6 +24,9 @@ func (e *Executor) restrict(ctx context.Context, task *core.Task, session *core.
 	on := restricted(task) || session.Restricted
 	if !on && session.CopyOf != "" {
 		from, err := e.srv.Store.GetSession(ctx, session.CopyOf)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return errs.Errorf("nothing was run: it could not be read whether the conversation this one was copied from is restricted: %w", err)
+		}
 		on = err == nil && from.Restricted
 	}
 	if !on {
@@ -91,7 +95,13 @@ func (e *Executor) restrictedExecutor(ctx context.Context, policy sandbox.Policy
 // noMessages refuses a message of another agent, program or machine to a
 // restricted session.
 func (e *Executor) noMessages(ctx context.Context, sessionID string) error {
-	if s, err := e.srv.Store.GetSession(ctx, sessionID); err == nil && s.Restricted {
+	s, err := e.srv.Store.GetSession(ctx, sessionID)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return nil
+	case err != nil:
+		return err
+	case s.Restricted:
 		return errors.New("this conversation is restricted (--restricted): it takes no messages from others")
 	}
 	return nil

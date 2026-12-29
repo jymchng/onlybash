@@ -234,7 +234,7 @@ func (s *sessionTrees) moveTo(ctx context.Context, dir string, wt *core.SessionW
 		return nil, err
 	}
 	flag := taskFlag(&next)
-	ex, network, err := e.executorFor(ctx, s.agent, dir, permissionModeWith(e, &next, s.session, perms), s.cfg.ExtraDirs, sandboxDirs(&next), flag, e.asksPerson(ctx, s.task, s.session), false)
+	ex, network, err := e.executorFor(ctx, s.agent, dir, permissionModeWith(e, &next, s.session, perms), s.cfg.ExtraDirs, sandboxDirs(&next), flag, e.asksPerson(ctx, s.task, s.session), restricted(&next) && runtime.NamesTool(next.Metadata["tools"], "bash"))
 	if err != nil {
 		return nil, err
 	}
