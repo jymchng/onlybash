@@ -43,20 +43,20 @@ func openPools(dsn string) (*Postgres, error) {
 		return nil, err
 	}
 	cfg.BinaryParameters = true // a []byte would be sent as binary: see jsonText
-	n := connectionLimit()
+	n, recent := connectionLimit(), newRecentWrites()
 	pool := func(n int) (*sql.DB, error) {
 		c, err := pq.NewConnectorConfig(cfg)
 		if err != nil {
 			return nil, err
 		}
-		db := sql.OpenDB(c)
+		db := sql.OpenDB(connector{c, recent})
 		db.SetMaxOpenConns(n)
 		db.SetMaxIdleConns(n)
 		db.SetConnMaxIdleTime(time.Minute) // a quiet server does not keep them
 		db.SetConnMaxLifetime(30 * time.Minute)
 		return db, nil
 	}
-	p := &Postgres{}
+	p := &Postgres{recent: recent}
 	if n < shareBelow {
 		p.db, err = pool(n)
 		return p, err
