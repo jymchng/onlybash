@@ -13,7 +13,7 @@ of them to the commands it runs, and they would leak into an OnlyBash
 started from inside Claude Code. The exceptions are `CLAUDE_AX_SCREEN_READER`,
 the client certificate
 (`CLAUDE_CODE_CLIENT_CERT`, `_KEY` and `_KEY_PASSPHRASE`) and the switches for the
-clouds (`CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_SKIP_BEDROCK_AUTH`), which a company
+clouds (`CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_SKIP_BEDROCK_AUTH` and the same with `VERTEX` and `FOUNDRY`), which a company
 sets itself; see [Company network](network.md) and
 [Cloud providers](config-guide.md#cloud-providers).
 
@@ -45,6 +45,23 @@ notes about the daemon and the network on stderr), and for the installer
 | `ANTHROPIC_BEDROCK_SERVICE_TIER` | same name | Bedrock's service tier: default, flex or priority |
 | `ONLYBASH_SKIP_BEDROCK_AUTH` | `CLAUDE_CODE_SKIP_BEDROCK_AUTH` | send requests to Bedrock unsigned, for a gateway that signs them; Claude Code's own name is read too |
 | `ONLYBASH_AWS_CHAIN_RESOLVE_TIMEOUT_MS` | `CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS` | how long finding AWS credentials may take, in ms (default 60000) |
+| `ONLYBASH_USE_VERTEX` | `CLAUDE_CODE_USE_VERTEX` | use Google Cloud's Agent Platform (Vertex AI) when no provider is named; Claude Code's own name is read too |
+| `ANTHROPIC_VERTEX_PROJECT_ID` | same name | the Google Cloud project that requests are addressed to, then `GOOGLE_CLOUD_PROJECT`, `GCLOUD_PROJECT` and the credentials file |
+| `CLOUD_ML_REGION` | (OnlyBash's own) | the location at Google Cloud: `global`, `us`, `eu` or a region (default us-east5) |
+| `VERTEX_REGION_*` | same name | another location for one model, such as `VERTEX_REGION_CLAUDE_HAIKU_4_5` |
+| `ANTHROPIC_VERTEX_BASE_URL` | same name | another address for Google Cloud, `/v1` included: a private endpoint or a gateway |
+| `ONLYBASH_SKIP_VERTEX_AUTH` | `CLAUDE_CODE_SKIP_VERTEX_AUTH` | send requests to Google Cloud without a token, for a gateway that adds it; Claude Code's own name is read too |
+| `ONLYBASH_GOOGLE_CREDENTIAL_HOSTS` | `CLAUDE_CODE_GOOGLE_CREDENTIAL_HOSTS` | hosts besides Google's that a Google credentials file may name, comma-separated (only from the environment onlybash is started in) |
+| `AZURE_OPENAI_ENDPOINT` | (OnlyBash's own) | azure provider: your resource's address, `https://NAME.openai.azure.com` |
+| `AZURE_OPENAI_API_KEY` | (OnlyBash's own) | azure provider: the resource's key |
+| `AZURE_OPENAI_AD_TOKEN` | (OnlyBash's own) | azure provider: a Microsoft Entra token that another program got, used instead of the key |
+| `OPENAI_API_VERSION` | (OnlyBash's own) | azure provider: a dated api-version such as 2024-10-21, for the older API (default: the v1 API, without one) |
+| `ONLYBASH_USE_FOUNDRY` | `CLAUDE_CODE_USE_FOUNDRY` | use Microsoft Foundry when no provider is named; Claude Code's own name is read too |
+| `ANTHROPIC_FOUNDRY_RESOURCE` | same name | foundry provider: the resource's name, not its address |
+| `ANTHROPIC_FOUNDRY_BASE_URL` | same name | foundry provider: the whole address instead, `https://NAME.services.ai.azure.com/anthropic` or a gateway's |
+| `ANTHROPIC_FOUNDRY_API_KEY` | same name | foundry provider: the resource's key |
+| `ANTHROPIC_FOUNDRY_AUTH_TOKEN` | same name | foundry provider: a Microsoft Entra token that another program got, used instead of the key |
+| `ONLYBASH_SKIP_FOUNDRY_AUTH` | `CLAUDE_CODE_SKIP_FOUNDRY_AUTH` | send requests to Foundry without credentials, for a gateway that adds them; Claude Code's own name is read too |
 | `ONLYBASH_SKIP_AWS_CRED_CACHE` | `CLAUDE_CODE_SKIP_AWS_CRED_CACHE` | look AWS credentials up for each request |
 | `ANTHROPIC_DEFAULT_MODEL` | same name | the model when no setting, no `/model` you saved and no `ANTHROPIC_MODEL` chooses one |
 | `ANTHROPIC_DEFAULT_HAIKU_MODEL` | same name | anthropic provider: the model that "haiku" means in an agent or skill file |
@@ -262,10 +279,10 @@ OnlyBash does with it.
 | `ANTHROPIC_DEFAULT_SONNET_MODEL_NAME` | — a label for Claude Code's own model menu; OnlyBash lists the provider's models |
 | `ANTHROPIC_DEFAULT_SONNET_MODEL_SUPPORTED_CAPABILITIES` | — a label for Claude Code's own model menu; OnlyBash lists the provider's models |
 | `ANTHROPIC_FEDERATION_RULE_ID` | — claude.ai organisation sign-in is not used |
-| `ANTHROPIC_FOUNDRY_API_KEY` | — Microsoft Foundry hosting is not offered |
-| `ANTHROPIC_FOUNDRY_AUTH_TOKEN` | — Microsoft Foundry hosting is not offered |
-| `ANTHROPIC_FOUNDRY_BASE_URL` | — Microsoft Foundry hosting is not offered |
-| `ANTHROPIC_FOUNDRY_RESOURCE` | — Microsoft Foundry hosting is not offered |
+| `ANTHROPIC_FOUNDRY_API_KEY` | ✅ read as is: foundry provider: the resource's key |
+| `ANTHROPIC_FOUNDRY_AUTH_TOKEN` | ✅ read as is: foundry provider: a Microsoft Entra token that another program got, used instead of the key |
+| `ANTHROPIC_FOUNDRY_BASE_URL` | ✅ read as is: foundry provider: the whole address instead, `https://NAME.services.ai.azure.com/anthropic` or a gateway's |
+| `ANTHROPIC_FOUNDRY_RESOURCE` | ✅ read as is: foundry provider: the resource's name, not its address |
 | `ANTHROPIC_GOOGLE_CLOUD_BASE_URL` | — Google Cloud hosting is not offered |
 | `ANTHROPIC_GOOGLE_CLOUD_LOCATION` | — Google Cloud hosting is not offered |
 | `ANTHROPIC_GOOGLE_CLOUD_PROJECT` | — Google Cloud hosting is not offered |
@@ -275,8 +292,8 @@ OnlyBash does with it.
 | `ANTHROPIC_PROFILE` | — claude.ai organisation sign-in is not used |
 | `ANTHROPIC_SMALL_FAST_MODEL` | — no separate small model |
 | `ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION` | — no separate small model |
-| `ANTHROPIC_VERTEX_BASE_URL` | — Google Cloud hosting is not offered |
-| `ANTHROPIC_VERTEX_PROJECT_ID` | — Google Cloud hosting is not offered |
+| `ANTHROPIC_VERTEX_BASE_URL` | ✅ read as is: another address for Google Cloud, `/v1` included: a private endpoint or a gateway |
+| `ANTHROPIC_VERTEX_PROJECT_ID` | ✅ read as is: the Google Cloud project that requests are addressed to, then `GOOGLE_CLOUD_PROJECT`, `GCLOUD_PROJECT` and the credentials file |
 | `ANTHROPIC_WORKSPACE_ID` | — claude.ai organisation sign-in is not used |
 | `API_FORCE_IDLE_TIMEOUT` | — streaming watchdogs of Claude Code's client (see API_TIMEOUT_MS) |
 | `API_TIMEOUT_MS` | ✅ read as is: how long a model request waits for its answer to begin, in ms (default 600000; 0: no limit). An answer that has begun may then be silent as long, without the variable for 5 minutes |
@@ -440,7 +457,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_GLOB_NO_IGNORE` | — OnlyBash searches with bash (rg, grep, find) |
 | `CLAUDE_CODE_GLOB_TIMEOUT_SECONDS` | — OnlyBash searches with bash (rg, grep, find) |
 | `CLAUDE_CODE_GOAL_CHECKIN_MINUTES` | — /goal checks after every turn |
-| `CLAUDE_CODE_GOOGLE_CREDENTIAL_HOSTS` | — Google Cloud hosting is not offered |
+| `CLAUDE_CODE_GOOGLE_CREDENTIAL_HOSTS` | ✅ `ONLYBASH_GOOGLE_CREDENTIAL_HOSTS`: hosts besides Google's that a Google credentials file may name, comma-separated (only from the environment onlybash is started in) |
 | `CLAUDE_CODE_GZIP_REQUEST_BODIES` | — requests are not compressed |
 | `CLAUDE_CODE_HIDE_CWD` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_IDE_HOST_OVERRIDE` | — no IDE integration |
@@ -531,11 +548,11 @@ OnlyBash does with it.
 | `CLAUDE_CODE_SKIP_BEDROCK_AUTH` | ✅ `ONLYBASH_SKIP_BEDROCK_AUTH`: send requests to Bedrock unsigned, for a gateway that signs them; Claude Code's own name is read too |
 | `CLAUDE_CODE_SKIP_FAST_MODE_NETWORK_ERRORS` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_SKIP_FAST_MODE_ORG_CHECK` | — cloud-provider and Claude-account checks OnlyBash does not make |
-| `CLAUDE_CODE_SKIP_FOUNDRY_AUTH` | — cloud-provider and Claude-account checks OnlyBash does not make |
+| `CLAUDE_CODE_SKIP_FOUNDRY_AUTH` | ✅ `ONLYBASH_SKIP_FOUNDRY_AUTH`: send requests to Foundry without credentials, for a gateway that adds them; Claude Code's own name is read too |
 | `CLAUDE_CODE_SKIP_MANTLE_AUTH` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_SKIP_MODEL_ACCESS_MEMORY` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_SKIP_PROMPT_HISTORY` | — use --no-session-persistence with -p, or the setting cleanupPeriodDays |
-| `CLAUDE_CODE_SKIP_VERTEX_AUTH` | — cloud-provider and Claude-account checks OnlyBash does not make |
+| `CLAUDE_CODE_SKIP_VERTEX_AUTH` | ✅ `ONLYBASH_SKIP_VERTEX_AUTH`: send requests to Google Cloud without a token, for a gateway that adds it; Claude Code's own name is read too |
 | `CLAUDE_CODE_STARTUP_FAILURE_RESULTS` | — Agent SDK behaviour |
 | `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` | ✅ `ONLYBASH_STOP_HOOK_BLOCK_CAP`: how often in a row a Stop hook may keep a run going (default 8; a tool call resets the count, and a run has at most 50) |
 | `CLAUDE_CODE_STRICT_INLINE_SHELL_RM_PROMPT` | — dangerous removals always ask (docs/configuration.md) |
@@ -561,10 +578,10 @@ OnlyBash does with it.
 | `CLAUDE_CODE_USE_ANTHROPIC_AWS` | — Bedrock/Vertex/Foundry/Mantle/PowerShell switches: choose a provider in settings instead |
 | `CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD` | — Bedrock/Vertex/Foundry/Mantle/PowerShell switches: choose a provider in settings instead |
 | `CLAUDE_CODE_USE_BEDROCK` | ✅ `ONLYBASH_USE_BEDROCK`: use Amazon Bedrock when no provider is named; Claude Code's own name is read too |
-| `CLAUDE_CODE_USE_FOUNDRY` | — Bedrock/Vertex/Foundry/Mantle/PowerShell switches: choose a provider in settings instead |
+| `CLAUDE_CODE_USE_FOUNDRY` | ✅ `ONLYBASH_USE_FOUNDRY`: use Microsoft Foundry when no provider is named; Claude Code's own name is read too |
 | `CLAUDE_CODE_USE_MANTLE` | — Bedrock/Vertex/Foundry/Mantle/PowerShell switches: choose a provider in settings instead |
 | `CLAUDE_CODE_USE_POWERSHELL_TOOL` | — Bedrock/Vertex/Foundry/Mantle/PowerShell switches: choose a provider in settings instead |
-| `CLAUDE_CODE_USE_VERTEX` | — Bedrock/Vertex/Foundry/Mantle/PowerShell switches: choose a provider in settings instead |
+| `CLAUDE_CODE_USE_VERTEX` | ✅ `ONLYBASH_USE_VERTEX`: use Google Cloud's Agent Platform (Vertex AI) when no provider is named; Claude Code's own name is read too |
 | `CLAUDE_CODE_WARN_DISK_FREE_GIB` | — no resource warnings |
 | `CLAUDE_CODE_WARN_MEMORY_FREE_GIB` | — no resource warnings |
 | `CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS` | ✅ `ONLYBASH_WEBFETCH_CACHE_TTL_MS`: how long a fetched page is reused, in ms (default 900000) |
@@ -659,7 +676,7 @@ OnlyBash does with it.
 | `SLASH_COMMAND_TOOL_CHAR_BUDGET` | — the list of skills has a fixed limit of 16,000 characters |
 | `TASK_MAX_OUTPUT_LENGTH` | — removed in Claude Code |
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
-| `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
+| `VERTEX_REGION_*` | ✅ read as is: another location for one model, such as `VERTEX_REGION_CLAUDE_HAIKU_4_5` |
 | `NODE_EXTRA_CA_CERTS` | ✅ read as is: PEM file with certificate authorities to trust besides the system's |
 | `OTEL_METRICS_EXPORTER` | ✅ read as is: `otlp` sends metrics, `none` or unset does not; `prometheus` and `console` do not exist here |
 | `OTEL_LOGS_EXPORTER` | ✅ read as is: `otlp` sends events, `none` or unset does not |
@@ -682,4 +699,4 @@ OnlyBash does with it.
 | `OTEL_LOGRECORD_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 | `OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 
-139 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+151 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
