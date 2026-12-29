@@ -155,6 +155,8 @@ found is kept for 3 minutes. `?detect=now` looks again, `?detect=off` does not
 look and leaves the two out; any other value is an HTTP 400 (`detect_invalid`).
 `no_vision` lists the provider's models known to take no images: its list says
 so, or one refused an image since the daemon started; most lists say nothing.
+`no_tools` lists the models that take no tools, as OpenRouter's and Mistral's
+lists say.
 The settings' `availableModels` filters every list (exact ids, or prefixes
 ending in `*`).
 

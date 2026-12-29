@@ -30,6 +30,8 @@ begun with another provider and moved over with `/model`.
 | `lmstudio` | 29 December 2026 | lmstudio.ai: OpenAI compatibility |
 | `vllm` | 29 December 2026 | docs.vllm.ai: OpenAI-compatible server, tool calling, reasoning outputs |
 | `llamacpp` | 29 December 2026 | the server's README at github.com/ggml-org/llama.cpp |
+| `opencode` | 29 December 2026 | opencode.ai: Zen, harnesses, list of models |
+| `commandcode` | 29 December 2026 | commandcode.ai: provider API |
 | `azure`, `foundry` | 28 and 29 December 2026 | learn.microsoft.com: reasoning models, Claude in Foundry; own tests |
 | `bedrock`, `vertex` | 28 December 2026 | AWS and Google Cloud documentation; own tests |
 | `anthropic` | 29 December 2026 | platform.claude.com: stop reasons, extended thinking; own tests |
@@ -77,7 +79,37 @@ goes by the provider's address, and for a gateway to it by the provider's name.
 | `moonshot` | `reasoning_content` goes back. A message with tool calls from another provider gets an empty one; the documentation asks for the field and does not say what an old conversation should do. |
 | `fireworks`, `cerebras` | `reasoning_content` and `reasoning` go back. |
 | `gemini` | A call's signature goes back; see [Google Gemini](configuration.md#providers-are-settings). |
+| `opencode` | Its documentation has a new address, `https://opencode.ai/inference`, with a path for each API and one list of models beside them; the older `/zen/v1` is not named any more. |
+| `commandcode` | Some models, the Claude models among them, answer only on `/messages`: refused on the one, OnlyBash asks on the other and remembers it for the model until it restarts. |
 | `vllm` | Takes tools only when started with `--enable-auto-tool-choice` and `--tool-call-parser NAME`. Without them the turn fails, and OnlyBash says so. |
 
 What only its writer can read (encrypted or signed thinking) goes back to the
 same provider and model. After `/model` the others get the text and the calls.
+
+## Models without tools
+
+OnlyBash works with tools only. Where the provider's list says that a model
+takes none (OpenRouter, Mistral), `/model` marks it "takes no tools" and
+`onlybash doctor` reports it. Other lists do not say; there the refusal of the
+first message is put in words.
+
+## Addresses and keys
+
+`onlybash config providers` shows the address and the key's variable in use.
+Changed on 29 December 2026, because the documentation did:
+
+| Provider | Now | Before |
+| --- | --- | --- |
+| `xai` | `https://api.grok.com/v1` | `https://api.x.ai/v1` |
+| `together` | `https://api.together.ai/v1` | `https://api.together.xyz/v1` |
+| `opencode` | `https://opencode.ai/inference/openai/v1` | `https://opencode.ai/zen/v1` |
+| `deepseek` | `https://api.deepseek.com` | `https://api.deepseek.com/v1` |
+| `commandcode` | also takes the key from `CMD_API_KEY` | only `COMMANDCODE_API_KEY` |
+
+None of the pages says that the old address has ended. To go back to one:
+
+```sh
+onlybash config set providers.xai.baseUrl https://api.x.ai/v1
+```
+
+No built-in provider is gone.

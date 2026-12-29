@@ -107,3 +107,51 @@ func TestCallIDs(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// Command Code answers for some models on /messages only, and says so.
+func TestServerNamesTheMessagesAPI(t *testing.T) {
+	var at []string
+	cfg := ProviderConfig{Name: "commandcode", Wire: WireOpenAI, BaseURL: "https://api.commandcode.ai/provider/v1", ExactBaseURL: true}
+	for range 2 {
+		out, _, err := asked(t, cfg, true, func(_ int, r *http.Request) (int, http.Header, string) {
+			at = append(at, r.URL.Path)
+			if !strings.HasSuffix(r.URL.Path, "/messages") {
+				return 400, nil, `{"error":{"message":"This model answers on /v1/messages only.","type":"invalid_request_error","code":"unsupported_model"}}`
+			}
+			return 200, nil, `{"role":"assistant","content":[{"type":"thinking","thinking":"so","signature":"c2ln"},{"type":"text","text":"ok"}],"stop_reason":"end_turn"}`
+		})
+		if err != nil || out.Message.Content != "ok" || out.Message.Reasoning == nil {
+			t.Fatalf("%+v %v", out, err)
+		}
+	}
+	if want := "/provider/v1/chat/completions /provider/v1/messages /provider/v1/messages"; strings.Join(at, " ") != want {
+		t.Errorf("asked %v", at)
+	}
+}
+
+func TestModelListSaysNoTools(t *testing.T) {
+	list, _, err := parseModelList([]byte(`{"data":[
+		{"id":"a","supported_parameters":["tools","reasoning"]},{"id":"b","supported_parameters":["max_tokens"]},
+		{"id":"c","capabilities":{"function_calling":true}},{"id":"d","capabilities":{"function_calling":false},"max_context_length":32768},{"id":"e"}]}`))
+	got := ""
+	for _, m := range list {
+		if m.NoTools {
+			got += m.ID
+		}
+	}
+	if err != nil || got != "bd" || list[3].ContextLength != 32768 {
+		t.Errorf("%q %+v %v", got, list, err)
+	}
+}
+
+func TestModelLists(t *testing.T) {
+	for base, want := range map[string]string{
+		"https://opencode.ai/inference/openai/v1": "https://opencode.ai/inference/v1/models",
+		"https://opencode.ai/zen/v1":              "https://opencode.ai/zen/v1/models",
+		"https://api.together.ai/v1":              "https://api.together.ai/v1/models",
+	} {
+		if got := (ProviderConfig{BaseURL: base, ExactBaseURL: true}).modelsURL(); got != want {
+			t.Errorf("%s: %s", base, got)
+		}
+	}
+}

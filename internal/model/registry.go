@@ -49,6 +49,8 @@ type ModelInfo struct {
 	ContextLength int `json:"context_length,omitempty"`
 	// NoVision is true when the provider says that the model takes no images.
 	NoVision bool `json:"no_vision,omitempty"`
+	// NoTools is true when the provider says that the model takes no tools.
+	NoTools bool `json:"no_tools,omitempty"`
 }
 
 // ListModels asks the provider for its model ids (GET {base}/models, which
@@ -85,7 +87,7 @@ func ListModelInfo(ctx context.Context, cfg ProviderConfig) ([]ModelInfo, error)
 	case WireAnthropic:
 		url = cfg.anthropicURL("models?limit=1000")
 	case WireOpenAI, WireResponses:
-		url = cfg.openaiURL("models")
+		url = cfg.modelsURL()
 	default:
 		return nil, errs.Errorf("provider %q does not list models", cfg.Name)
 	}
@@ -136,6 +138,7 @@ func parseModelList(raw []byte) (out []ModelInfo, isList bool, err error) {
 			Pricing      map[string]any  `json:"pricing"`
 			Architecture json.RawMessage `json:"architecture"`
 			Capabilities json.RawMessage `json:"capabilities"`
+			Parameters   json.RawMessage `json:"supported_parameters"` // OpenRouter's
 		} `json:"data"`
 		Models []struct { // Gemini native shape, for completeness
 			Name            string `json:"name"`
@@ -158,7 +161,7 @@ func parseModelList(raw []byte) (out []ModelInfo, isList bool, err error) {
 		}
 		input, _ := d.MaxInput.(float64)
 		context, _ := d.MaxContext.(float64)
-		add(ModelInfo{ID: d.ID, ContextLength: max(d.ContextLength, d.ContextWindow, int(input), int(context)), Pricing: perTokenPricing(d.Pricing), NoVision: noImageInput(d.Architecture, d.Capabilities)})
+		add(ModelInfo{ID: d.ID, ContextLength: max(d.ContextLength, d.ContextWindow, int(input), int(context)), Pricing: perTokenPricing(d.Pricing), NoVision: noImageInput(d.Architecture, d.Capabilities), NoTools: noToolUse(d.Parameters, d.Capabilities)})
 	}
 	for _, m := range body.Models {
 		add(ModelInfo{ID: strings.TrimPrefix(m.Name, "models/"), ContextLength: m.InputTokenLimit})

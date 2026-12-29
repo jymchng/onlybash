@@ -18,11 +18,11 @@
     },
     "opencode": {
       "title": "OpenCode Zen", "api": "openai", "aliases": ["opencode-zen", "zen"],
-      "baseUrl": "https://opencode.ai/zen/v1", "apiKeyEnv": ["OPENCODE_API_KEY"], "discoverModels": true
+      "baseUrl": "https://opencode.ai/inference/openai/v1", "apiKeyEnv": ["OPENCODE_API_KEY"], "discoverModels": true
     },
     "commandcode": {
       "title": "Command Code", "api": "openai", "aliases": ["command-code"],
-      "baseUrl": "https://api.commandcode.ai/provider/v1", "apiKeyEnv": ["COMMANDCODE_API_KEY"], "discoverModels": true
+      "baseUrl": "https://api.commandcode.ai/provider/v1", "apiKeyEnv": ["COMMANDCODE_API_KEY", "CMD_API_KEY"], "discoverModels": true
     },
     "gemini": {
       "title": "Google Gemini", "api": "openai", "aliases": ["google"],
@@ -56,7 +56,7 @@
     },
     "together": {
       "title": "Together AI", "api": "openai",
-      "baseUrl": "https://api.together.xyz/v1", "apiKeyEnv": ["TOGETHER_API_KEY"], "discoverModels": true,
+      "baseUrl": "https://api.together.ai/v1", "apiKeyEnv": ["TOGETHER_API_KEY"], "discoverModels": true,
       "reasoning": {"replay": "reasoning_content"}
     },
     "fireworks": {

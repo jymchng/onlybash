@@ -50,7 +50,7 @@ var services = map[string]service{
 	"openrouter": {at: "https://openrouter.ai/api/v1/chat/completions", thinks: "reasoning_details", back: true, callID: "call_", refuse: refuses(false, true, false), refusal: "content_filter",
 		midway: `{"id":"1","error":{"code":429,"message":"Rate limit exceeded"},"choices":[{"index":0,"delta":{"content":""},"finish_reason":"error"}]}`,
 		limit:  http.Header{"X-Ratelimit-Reset": {"1000000000000"}}},
-	"together":  {at: "https://api.together.xyz/v1/chat/completions", thinks: "reasoning_content", back: true, callID: "call_", refuse: refuses(true, false, false), cached: "top"},
+	"together":  {at: "https://api.together.ai/v1/chat/completions", thinks: "reasoning_content", back: true, callID: "call_", refuse: refuses(true, false, false), cached: "top"},
 	"fireworks": {at: "https://api.fireworks.ai/inference/v1/chat/completions", thinks: "reasoning_content", back: true, callID: "call_"},
 	"cerebras":  {at: "https://api.cerebras.ai/v1/chat/completions", thinks: "reasoning", back: true, whole: true, limit: http.Header{"X-Ratelimit-Reset-Tokens-Minute": {"0.01"}}},
 	"moonshot":  {at: "https://api.moonshot.ai/v1/chat/completions", thinks: "reasoning_content", back: true, callID: "bash:", refuse: reasonsInAll, cached: "top"},
@@ -59,7 +59,7 @@ var services = map[string]service{
 	"vllm":      {at: "http://localhost:8000/v1/chat/completions", callID: "chatcmpl-tool-"},
 	"llamacpp":  {at: "http://localhost:8080/v1/chat/completions"},
 
-	"opencode":    {at: "https://opencode.ai/zen/v1/chat/completions", callID: "call_"},
+	"opencode":    {at: "https://opencode.ai/inference/openai/v1/chat/completions", callID: "call_"},
 	"commandcode": {at: "https://api.commandcode.ai/provider/v1/chat/completions", callID: "call_"},
 }
 
