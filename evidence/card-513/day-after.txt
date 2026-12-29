@@ -1,0 +1,45 @@
+new                    client    heap     1.3 MB  rss   32.1 MB  peak   32.1 MB  allocated      4.1 MB  goroutines 24
+new             at rest                cpu    80 ms a minute       0 bytes a minute
+new             a key                  median   10 ms  slowest   112 ms     143 bytes each  cpu 0.5 ms each
+new             backspace              median   19 ms  slowest   117 ms     143 bytes each  cpu 0.5 ms each
+new             page up                median    0 ms  slowest     0 ms       0 bytes each  cpu 3.0 ms each
+new             to the end             first     0 ms  whole     0 ms       0 bytes  cpu 10 ms
+new             120 to 80 columns      first   180 ms  whole    88 ms    2269 bytes  cpu 0 ms
+new             80 to 120 columns      first    88 ms  whole    88 ms    2549 bytes  cpu 0 ms
+new             transcript open        first    98 ms  whole    96 ms     477 bytes  cpu 0 ms
+new             transcript page up     median    0 ms  slowest     0 ms       0 bytes each  cpu 3.0 ms each
+new             transcript close       first   104 ms  whole    16 ms    1022 bytes  cpu 0 ms
+new             /rewind                first    10 ms  whole     6 ms     289 bytes  cpu 10 ms
+new             /resume                first   184 ms  whole    92 ms     708 bytes  cpu 10 ms
+new             /search                first   204 ms  whole   112 ms     173 bytes  cpu 0 ms
+new             an answer comes        cpu 150 ms in 10 s  11826 bytes, 100 words
+1000 messages          client    heap     2.7 MB  rss   40.7 MB  peak   40.7 MB  allocated    855.6 MB  goroutines 70
+1000 messages   at rest                cpu    80 ms a minute       0 bytes a minute
+1000 messages   a key                  median   92 ms  slowest   304 ms     143 bytes each  cpu 1.0 ms each
+1000 messages   backspace              median  112 ms  slowest   204 ms     143 bytes each  cpu 0.5 ms each
+1000 messages   page up                median  108 ms  slowest   388 ms    1095 bytes each  cpu 1.0 ms each
+1000 messages   to the end             first   289 ms  whole   195 ms     703 bytes  cpu 0 ms
+1000 messages   120 to 80 columns      first    13 ms  whole    12 ms    3730 bytes  cpu 30 ms
+1000 messages   80 to 120 columns      first    82 ms  whole    80 ms    4038 bytes  cpu 20 ms
+1000 messages   transcript open        first   200 ms  whole   112 ms     564 bytes  cpu 40 ms
+1000 messages   transcript page up     median  204 ms  slowest   421 ms    1320 bytes each  cpu 26.0 ms each
+1000 messages   transcript close       first    92 ms  whole    92 ms    4034 bytes  cpu 0 ms
+1000 messages   /rewind                first   112 ms  whole   408 ms    1585 bytes  cpu 20 ms
+1000 messages   /resume                first   116 ms  whole    96 ms     933 bytes  cpu 10 ms
+1000 messages   /search                first    96 ms  whole     0 ms    1283 bytes  cpu 10 ms
+1000 messages   an answer comes        cpu 210 ms in 10 s  13958 bytes, 100 words
+5000 messages          client    heap     7.0 MB  rss   40.0 MB  peak   68.8 MB  allocated   6151.0 MB  goroutines 40
+5000 messages   at rest                cpu   100 ms a minute       0 bytes a minute
+5000 messages   a key                  median  105 ms  slowest   292 ms     143 bytes each  cpu 1.0 ms each
+5000 messages   backspace              median  108 ms  slowest   297 ms     143 bytes each  cpu 0.5 ms each
+5000 messages   page up                median  105 ms  slowest   200 ms    1153 bytes each  cpu 1.5 ms each
+5000 messages   to the end             first   302 ms  whole   301 ms     712 bytes  cpu 0 ms
+5000 messages   120 to 80 columns      first    95 ms  whole     0 ms    3738 bytes  cpu 80 ms
+5000 messages   80 to 120 columns      first   394 ms  whole   388 ms    6918 bytes  cpu 90 ms
+5000 messages   transcript open        first  1002 ms  whole   996 ms     564 bytes  cpu 60 ms
+5000 messages   transcript page up     median  204 ms  slowest   804 ms    1263 bytes each  cpu 23.0 ms each
+5000 messages   transcript close       first    97 ms  whole    97 ms    1312 bytes  cpu 30 ms
+5000 messages   /rewind                first   204 ms  whole   507 ms     367 bytes  cpu 70 ms
+5000 messages   /resume                first  1098 ms  whole  1394 ms    1032 bytes  cpu 140 ms
+5000 messages   /search                first   580 ms  whole   488 ms    1283 bytes  cpu 20 ms
+5000 messages   an answer comes        cpu 360 ms in 10 s  14929 bytes, 100 words
