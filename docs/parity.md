@@ -436,7 +436,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | elicitation | same | forms, also with several choices, and links to open ([Questions of a server](skills-and-mcp.md#questions-of-a-server)) (`internal/mcp/elicit_test.go`) |
 | roots | same | the project's and the additional folders ([Changed tools](skills-and-mcp.md#questions-of-a-server)) (`internal/server/mcp_roots_test.go`) |
 | `list_changed` | same | [Changed tools](skills-and-mcp.md#questions-of-a-server) (`internal/mcp/modern_test.go`) |
-| reconnecting | partly | a first connection by URL is tried again with growing waits; a lost one with the next call, once (`internal/mcp/hints.go`), and up to five times in the background (`internal/mcp/return_test.go`), then with the next prompt; Claude Code can go on in the background for up to a day |
+| reconnecting | partly | a first connection by URL is tried again with growing waits; a lost one with the next call, once (`internal/mcp/hints.go`), up to five times in the background, and after a failure that can pass for up to a day, as `retrying` in `/mcp` (`internal/mcp/return_test.go`, `unused_test.go`); with `-p` for as long as OnlyBash's daemon runs, up to a day too, where Claude Code stops after about half an hour for most servers |
 | protocol 2026-07-28 (no handshake) | same | [Versions of MCP](skills-and-mcp.md#versions-of-mcp); `MCP_PROTOCOL_NEGOTIATION`; `MCP_SDK_GENERATION=v1` does not weaken the checks when you sign in; a server that does not answer is asked again by the next daemon, not after 7 days; `internal/mcp/modern_test.go` |
 | channels, events, tasks on the server | missing | P24 |
 | claude.ai connectors | not for OnlyBash | |
