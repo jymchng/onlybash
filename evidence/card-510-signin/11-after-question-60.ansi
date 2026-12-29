@@ -1,0 +1,20 @@
+
+  [1mHow do you want to sign in?[0m
+
+  OnlyBash works with a model of your choice. You can
+  change it at any time.
+
+  [36m❯[39m [36m1. Ollama[2m[39m              runs on this computer, 2 models[0m
+    2. ChatGPT account
+    3. Anthropic API key
+    4. OpenAI API key
+    5. OpenRouter API key[2m  models of many companies[0m
+    6. Another provider[2m    lists them all, local ones too[0m
+
+[2m  ↑/↓ to choose · enter to confirm · esc to leave[0m
+
+
+
+
+
+

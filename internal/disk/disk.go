@@ -69,9 +69,11 @@ func Remove(path string) error {
 // Patiently does it again for a moment while it fails with inUse: Windows
 // neither replaces nor removes a file that any program has open, and does not
 // open one that is being replaced.
-func Patiently(do func() error) error {
+func Patiently(do func() error) error { return patiently(inUse, do) }
+
+func patiently(passing func(error) bool, do func() error) error {
 	err := do()
-	for wait, until := time.Millisecond, time.Now().Add(time.Second); inUse(err) && time.Now().Before(until); wait = min(2*wait, 50*time.Millisecond) {
+	for wait, until := time.Millisecond, time.Now().Add(time.Second); passing(err) && time.Now().Before(until); wait = min(2*wait, 50*time.Millisecond) {
 		time.Sleep(wait)
 		err = do()
 	}

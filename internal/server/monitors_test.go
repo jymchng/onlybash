@@ -225,14 +225,7 @@ func TestLeavingEndsMonitors(t *testing.T) {
 			t.Error("the daemon is idle while a monitor runs")
 		}
 		if background {
-			s, err := r.srv.Store.GetSession(context.Background(), sid)
-			if err != nil {
-				t.Fatal(err)
-			}
-			s.Background = true
-			if err := r.srv.Store.UpdateSession(context.Background(), s, s.Version); err != nil {
-				t.Fatal(err)
-			}
+			editSession(t, r.srv, sid, func(s *core.Session) { s.Background = true })
 		}
 		l, now := r.srv.leaving, time.Now()
 		if ids := l.watched(); len(ids) != 1 || ids[0] != sid {

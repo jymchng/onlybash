@@ -14,7 +14,7 @@ var settingSamples = map[string][]string{
 	"provider": {`"openai"`}, "mode": {`"guided"`, `"autonomous"`}, "webSearch": {`"provider"`}, "notifySpawner": {`"off"`, `"turn"`}, "transport": {`"nats"`}, "logLevel": {`"debug"`}, "logFormat": {`"text"`}, "autoUpdatesChannel": {`"stable"`}, "minimumVersion": {`"0.0.1"`},
 	"daemonAutoUpgrade": {`"off"`}, "compactMethod": {`"trim"`}, "effortLevel": {`"high"`}, "maxEffortLevel": {`"low"`}, "theme": {`"light"`},
 	"preferredNotifChannel": {`"kitty"`}, "workflowSizeGuideline": {`"small"`}, "timeFormat": {`"12-hour"`}, "timeZone": {`"UTC"`}, "viewMode": {`"focus"`},
-	"askUserQuestionTimeout": {`"60s"`}, "editorMode": {`"vim"`}, "promptCacheTTL": {`"1h"`}, "executor": {`"docker"`}, "maxProseWidth": {`90`},
+	"askUserQuestionTimeout": {`"60s"`}, "editorMode": {`"vim"`}, "defaultShell": {`"powershell"`}, "promptCacheTTL": {`"1h"`}, "executor": {`"docker"`}, "maxProseWidth": {`90`},
 	"repeatCallNotice": {`[3]`}, "requiredMinimumVersion": {`"0.0.1"`}, "backgroundWakeLimit": {`1`, `1000`}, "defaultSessionBudgetUsd": {`1`, `1000`},
 	"skillOverrides": {`{"x":"off"}`, `{"x":"on"}`}, "sandbox": {`{"mode":"off"}`, `{"enabled":true}`}, "remoteHosts": {`{"x":{"url":"https://x.example"}}`},
 	"footerLinksRegexes": {`[{"pattern":"x","url":"https://x.example"}]`}, "statusLine": {`{"type":"command","command":"x"}`}, "fileSuggestion": {`{"type":"command","command":"x"}`},
@@ -161,6 +161,8 @@ terminalTitleFromRename false
 emojiCompletionEnabled true
 emojiCompletionEnabled false
 respondToBashCommands false
+showThinkingSummaries true
+showThinkingSummaries false
 promptSuggestionEnabled false
 awaySummaryEnabled false
 autoContinueAtUsageLimit false

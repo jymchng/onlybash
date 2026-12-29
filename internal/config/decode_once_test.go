@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -167,9 +168,20 @@ func TestLoadSettingsAgainIsCheap(t *testing.T) {
 	}
 	load()
 	n := testing.AllocsPerRun(20, load)
-	t.Logf("%.0f allocations", n)
-	if n > 400 {
-		t.Errorf("LoadSettings allocates %.0f times, want at most 400", n)
+	// What it costs otherwise, on this system: how often opening and looking
+	// for files allocates differs.
+	i := 0
+	anew := testing.AllocsPerRun(20, func() {
+		i++
+		changed := strings.Replace(someSettingsKnown, `"A":"1"`, fmt.Sprintf(`"A":"%d again"`, i), 1)
+		if err := os.WriteFile(SettingsPath(), []byte(changed), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		load()
+	})
+	t.Logf("%.0f allocations, %.0f when the file has changed", n, anew)
+	if anew-n < 50 { // about 100, of which writing the file is 5
+		t.Errorf("LoadSettings allocates %.0f times, and %.0f times when the file has changed: it was taken apart again", n, anew)
 	}
 }
 

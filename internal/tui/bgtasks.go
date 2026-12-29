@@ -14,6 +14,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/schedule"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -89,21 +90,21 @@ func fetchCopies(ctx context.Context, c *client.Client, session string) ([]bgOth
 		if err != nil {
 			return nil, err
 		}
-		o := bgOther{kind: bgCopy, id: s.ID, name: firstNonEmptyStr(s.Title, s.ID), about: "waits for its first prompt",
+		o := bgOther{kind: bgCopy, id: s.ID, name: firstNonEmptyStr(s.Title, s.ID), about: i18n.T("waits for its first prompt"),
 			open: &subagentEntry{HubSession: true, SessionID: s.ID, AgentID: s.AgentID, Directory: s.Workspace, Model: s.Model, Provider: s.Provider, Started: s.CreatedAt}}
 		o.open.Name = o.name
 		if len(tasks) > 0 {
 			t := tasks[len(tasks)-1]
 			o.open.TaskID, o.open.State, o.open.Brief, o.open.Error = t.ID, t.State, previewOneLine(typedPrompt(t.Input)), t.Error
-			o.about, o.ended = strings.ToLower(string(t.State)), t.State.Terminal()
+			o.about, o.ended = stateWord(string(t.State)), t.State.Terminal()
 			switch {
 			case t.State == core.TaskWaitingApproval:
-				o.about = "needs input"
+				o.about = i18n.T("needs input")
 			case !o.ended:
-				o.about = "running"
+				o.about = i18n.T("running")
 			}
 		} else if !s.Background {
-			o.about, o.ended = "stopped", true
+			o.about, o.ended = i18n.T("stopped"), true
 		}
 		out = append(out, o)
 	}
@@ -118,22 +119,22 @@ func (m *model) otherRows() (out []bgOther) {
 			if s.NextAt != nil && time.Until(*s.NextAt) < 24*time.Hour {
 				next = m.opts.clock(*s.NextAt)
 			}
-			o := bgOther{kind: bgReminder, id: s.ID, name: s.Prompt, about: "next " + next}
+			o := bgOther{kind: bgReminder, id: s.ID, name: s.Prompt, about: i18n.F("next %s", next)}
 			if s.Reminder == core.ReminderWake {
 				o.kind = bgLoop
 			} else if s.At == nil {
 				o.about = s.When() + " · " + o.about
 			}
 			if s.Status != core.ScheduleActive {
-				o.about += " · " + string(s.Status)
+				o.about += " · " + stateWord(string(s.Status))
 			}
 			out = append(out, o)
 		}
 	}
 	if g, remote := m.shownGoal(); g != nil {
-		out = append(out, bgOther{kind: bgGoal, name: g.cond, about: g.status() + " · " + shortDuration(time.Since(g.set))})
+		out = append(out, bgOther{kind: bgGoal, name: g.cond, about: i18n.Look(g.status()) + " · " + shortDuration(time.Since(g.set))})
 	} else if remote != nil {
-		out = append(out, bgOther{kind: bgGoal, name: remote.Condition, about: remote.Status + " · another terminal"})
+		out = append(out, bgOther{kind: bgGoal, name: remote.Condition, about: stateWord(remote.Status) + i18n.T(" · another terminal")})
 	}
 	if m.bg != nil {
 		out = append(out, m.bg.copies...)
@@ -191,9 +192,10 @@ func (m *model) stopOther(o *bgOther) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		defer cancel()
-		said, err := "Removed the "+o.kind+": ", error(nil)
+		var err error
+		said := i18n.F("Removed the %s: ", stateWord(o.kind))
 		if o.kind == bgCopy {
-			said = "Stopped the copy (onlybash attach " + o.id + " opens it): "
+			said = i18n.F("Stopped the copy (onlybash attach %s opens it): ", o.id)
 			var s *core.Session
 			if s, err = c.GetSession(ctx, o.id); err == nil {
 				err = StopSession(ctx, c, s, io.Discard)
@@ -203,7 +205,7 @@ func (m *model) stopOther(o *bgOther) tea.Cmd {
 		}
 		return bgMsg(func(m *model) tea.Cmd {
 			if err != nil {
-				m.history = append(m.history, m.errorLine("Could not stop the "+o.kind+". "+m.errText(err, "")))
+				m.history = append(m.history, m.errorLine(i18n.F("Could not stop the %s. ", stateWord(o.kind))+m.errText(err, "")))
 			} else {
 				m.history = append(m.history, m.styles.dim.Render("  "+said+truncate(termtext.Printable(oneLine(o.name)), 60))+"\n\n")
 			}
@@ -217,14 +219,14 @@ func (m *model) renderOther(out *textBuilder, width int) {
 	b, st := m.bg, m.styles
 	o := b.other
 	line, pointer := cutLines(out, "  ", max(10, width-4)), pointedRows(st)
-	title, then := "Remove this "+o.kind+"?", "It does not come up again. A turn that runs goes on."
+	title, then := i18n.F("Remove this %s?", stateWord(o.kind)), i18n.T("It does not come up again. A turn that runs goes on.")
 	switch {
 	case !b.ask:
-		title = strings.ToUpper(o.kind[:1]) + o.kind[1:]
+		title = capitalize(stateWord(o.kind))
 	case o.kind == bgGoal:
-		title, then = "Clear this goal?", "No further turn starts for it. A turn that runs goes on."
+		title, then = i18n.T("Clear this goal?"), i18n.T("No further turn starts for it. A turn that runs goes on.")
 	case o.kind == bgCopy:
-		title, then = "Stop this copy?", "Its turn ends. The conversation is kept."
+		title, then = i18n.T("Stop this copy?"), i18n.T("Its turn ends. The conversation is kept.")
 	}
 	line(st.bold.Render(title))
 	line(st.dim.Render(termtext.Printable(o.about)))
@@ -241,12 +243,12 @@ func (m *model) renderOther(out *textBuilder, width int) {
 	}
 	line("")
 	if !b.ask {
-		line(st.dim.Render("← to go back · x to stop · esc to close"))
+		line(st.dim.Render(i18n.T("← to go back · x to stop · esc to close")))
 		return
 	}
 	line(then)
-	line(pointer(b.yes, "Yes, stop it"))
-	line(pointer(!b.yes, "No, keep it"))
+	line(pointer(b.yes, i18n.T("Yes, stop it")))
+	line(pointer(!b.yes, i18n.T("No, keep it")))
 	line("")
-	line(st.dim.Render("↑/↓ to choose · enter to confirm · esc to cancel"))
+	line(st.dim.Render(i18n.T("↑/↓ to choose · enter to confirm · esc to cancel")))
 }

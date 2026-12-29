@@ -145,6 +145,7 @@ settings:
   dataDir
   dbUrl
   defaultSessionBudgetUsd
+  defaultShell
   deniedMcpServers[]
   deniedMcpServers[]..serverCommand[]
   deniedMcpServers[]..serverCommand[].
@@ -399,6 +400,7 @@ settings:
   server
   showClearContextOnPlanAccept
   showNotificationPreviews
+  showThinkingSummaries
   showTurnDuration
   skillOverrides{}
   skillOverrides{}.

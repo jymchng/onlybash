@@ -93,7 +93,7 @@ func (m *model) notice() string {
 }
 
 // retryHint ends the hint line of a panel that could not be read.
-const retryHint = "ctrl+r to try again · esc to close"
+var retryHint = i18n.Mark("ctrl+r to try again · esc to close")
 
 // retryPanel is ctrl+r: the open panel is read again if it could not be.
 func (m *model) retryPanel() (tea.Cmd, bool) {

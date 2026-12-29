@@ -1,0 +1,79 @@
+
+### an older one earlier in PATH
+Downloading onlybash v0.8.207 (linux/amd64)…
+✓ Installed onlybash 0.8.207 (commit 5aa89a3bff901faee39c1a650bdf7c893814ad5a, built 2026-12-29T03:36:36Z) to /home/ann/.local/bin/onlybash
+
+⚠ Another onlybash starts first: /usr/local/bin/onlybash (onlybash 0.7.0)
+  To use the one just installed, remove it:
+  sudo rm '/usr/local/bin/onlybash'
+
+Tab completion (commands, flags, sessions, models):
+  echo 'eval "$(onlybash completion bash)"' >> ~/.bashrc
+
+Start it:
+  onlybash         # in the folder of a project; asks how to sign in
+now: onlybash 0.7.0
+
+### again, over the same version
+Downloading onlybash v0.8.207 (linux/amd64)…
+✓ Installed onlybash 0.8.207 (commit 5aa89a3bff901faee39c1a650bdf7c893814ad5a, built 2026-12-29T03:36:36Z) to /home/ann/.local/bin/onlybash
+
+Tab completion (commands, flags, sessions, models):
+  echo 'eval "$(onlybash completion bash)"' >> ~/.bashrc
+
+Start it:
+  onlybash         # in the folder of a project; asks how to sign in
+
+### no write permission
+onlybash install: you may not write to /usr/local/bin. Set ONLYBASH_INSTALL_DIR to a directory of your own, or leave it out for ~/.local/bin.
+exit 1
+
+### folder that cannot be made
+onlybash install: cannot create /usr/local/share/x (set ONLYBASH_INSTALL_DIR to a directory you can write to)
+exit 1
+
+### proxy that is not there
+onlybash install: cannot reach GitHub (curl: (7) Failed to connect to 127.0.0.1 port 9 after 0 ms: Could not connect to server). Check the network, and HTTPS_PROXY if you need a proxy, then run this again.
+exit 1
+
+### TMPDIR full
+Downloading onlybash v0.8.207 (linux/amd64)…
+onlybash install: cannot unpack onlybash_0.8.207_linux_amd64.tar.gz in /tiny/tmp.KGafFc (tar: write error: No space left on device). Nothing was changed. If the disk is full, free some space or set TMPDIR to a folder with room, then run this again.
+exit 1
+
+### version without v
+Downloading onlybash v0.8.207 (linux/amd64)…
+✓ Installed onlybash 0.8.207 (commit 5aa89a3bff901faee39c1a650bdf7c893814ad5a, built 2026-12-29T03:36:36Z) to /home/ann/.local/bin/onlybash
+
+Your shell does not look in /home/ann/.local/bin yet. Run:
+  echo 'export PATH="/home/ann/.local/bin:$PATH"' >> ~/.bashrc && export PATH="/home/ann/.local/bin:$PATH"
+
+Tab completion (commands, flags, sessions, models):
+  echo 'eval "$(onlybash completion bash)"' >> ~/.bashrc
+
+Start it:
+  onlybash         # in the folder of a project; asks how to sign in
+exit 0
+
+### zsh
+Downloading onlybash v0.8.207 (linux/amd64)…
+✓ Installed onlybash 0.8.207 (commit 5aa89a3bff901faee39c1a650bdf7c893814ad5a, built 2026-12-29T03:36:36Z) to /home/ann/.local/bin/onlybash
+
+Your shell does not look in /home/ann/.local/bin yet. Run:
+  echo 'export PATH="/home/ann/.local/bin:$PATH"' >> ~/.zshrc && export PATH="/home/ann/.local/bin:$PATH"
+
+Tab completion (commands, flags, sessions, models):
+  echo 'eval "$(onlybash completion zsh)"' >> ~/.zshrc
+
+Start it:
+  onlybash         # in the folder of a project; asks how to sign in
+
+### plain sh, no SHELL
+Downloading onlybash v0.8.207 (linux/amd64)…
+✓ Installed onlybash 0.8.207 (commit 5aa89a3bff901faee39c1a650bdf7c893814ad5a, built 2026-12-29T03:36:36Z) to /home/ann/.local/bin/onlybash
+
+Your shell does not look in /home/ann/.local/bin yet. Run:
+  echo 'export PATH="/home/ann/.local/bin:$PATH"' >> ~/.profile && export PATH="/home/ann/.local/bin:$PATH"
+
+Start it:
+  onlybash         # in the folder of a project; asks how to sign in
