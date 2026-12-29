@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.250
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work…
+
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier
+     one is kept; to go back to it:
+     /resume ses_SESSION
+
+❯ /insights
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+  Ask · Your data
+
+  /insights sends a digest of 1 conversation of all your
+  projects since 29 November to standin-1 (standin): up to
+  5 prompts of each, shortened, and counts of tools,
+  commands and errors; about 39 tokens. No answers, no
+  output of commands and no files are in it, nor prompts
+  that seem to have a key in them. It goes nowhere else.
+
+  ❯ 1. Send it
+       Your usual model reads it, at its usual price
+    2. Not now
+       Nothing is sent
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

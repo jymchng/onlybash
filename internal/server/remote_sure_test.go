@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
@@ -63,6 +66,51 @@ func TestAnswerLostOnTheWay(t *testing.T) {
 	all, _ := p.b.Store.ListTasks(ctx, store.TaskFilter{})
 	if len(all) != 2 {
 		t.Errorf("%d turns on the host, want the first and the message", len(all))
+	}
+}
+
+// The same for a message that joins a running turn.
+func TestAnswerToAJoiningMessageIsLost(t *testing.T) {
+	quickRepeats(t, 10*time.Second)
+	p := newRemotePair(t, nil, []model.FakeTurn{
+		{ToolCalls: []model.ToolCall{{ID: "c1", Name: "bash", Arguments: `{"command":"sleep 3"}`}}},
+		{Text: "done"}, {Text: "one too many"},
+	})
+	ctx := context.Background()
+	posts := p.losing("/messages", 2)
+	if _, err := p.sp.Spawn(ctx, runtime.SpawnRequest{Prompt: "p", Name: "peer", Host: "box", Notify: true, ToolCallID: "call_1", Workspace: &runtime.SpawnWorkspace{Dir: t.TempDir()}}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the turn runs", func() bool {
+		all, _ := p.b.Store.ListTasks(ctx, store.TaskFilter{})
+		return len(all) == 1 && all[0].State == core.TaskRunning
+	})
+	time.Sleep(200 * time.Millisecond)
+	m := &messenger{exec: p.a.executor, task: p.sp.task, session: p.sp.session}
+	d, err := m.Send(ctx, "box:peer", "also check the logs")
+	if err != nil || d.Status != "queued" || posts.Load() != 3 {
+		t.Fatalf("%+v %v, sent %d times", d, err, posts.Load())
+	}
+	p.notices(t, 1)
+	all, _ := p.b.Store.ListTasks(ctx, store.TaskFilter{})
+	if len(all) != 1 {
+		t.Fatalf("%d turns on the host, want one", len(all))
+	}
+	tr, err := client.New(p.hosts["box"].URL, client.WithToken(tokenB)).Transcript(ctx, all[0].SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(tr["entries"])
+	var entries []struct{ Content string } // "shown" has the text once more
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, e := range entries {
+		n += strings.Count(e.Content, "also check the logs")
+	}
+	if n != 1 {
+		t.Errorf("the message is there %d times: %s", n, raw)
 	}
 }
 

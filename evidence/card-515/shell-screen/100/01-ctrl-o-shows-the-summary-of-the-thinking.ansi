@@ -1,0 +1,30 @@
+[38;5;205m[48;5;236m❯ [39mwhy does the test pass although run() fails? [49m
+
+[38;5;245m                                                                               07:47 · claude-opus-5
+[39m  [38;5;245mThe question is about the exit code. The test file starts the program itself, so the fix belongs[39m
+  [38;5;245min run(), not in the test.[39m
+
+[38;5;205m● [39mThe exit code is lost in `run()`. I would return it there.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · ctrl+o or esc to close · ? for keys[39m
+

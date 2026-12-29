@@ -11,6 +11,30 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.211] - 2026-12-29
+
+### Security
+
+- **On Windows without Git for Windows**, a permission rule could take a line for one command where `cmd.exe` ran two. Rules now read a line as `cmd.exe` does. (card #516)
+
+### Added
+
+- **Without Git for Windows, OnlyBash says so** at the start and in `onlybash doctor`, with what to install. docs/windows.md says how to install and remove OnlyBash there, which shell runs what, and what does not work. Every change is now walked through on a real Windows in CI. (card #516)
+- An agent's file takes `autoCompactWindow` and `experimental.cacheTtl`. (card #515)
+
+### Changed
+
+- A mouse wheel that is turned fast goes up to three times as far. `wheelScrollAccelerationEnabled: false` turns that off. (card #515)
+- The README begins with one command and answers what one asks first: stop, go back, cost, continue, another model. (card #510)
+
+### Fixed
+
+- On Windows, commands no longer run in `C:\Windows` when the project is in a network folder and Git is not installed: they are refused, with the reason. (card #516)
+- `/copy` keeps umlauts and other characters on Windows and in WSL, and files with Windows line ends keep them when the agent edits with `sed`. (card #516)
+- **A schedule for one time waits for its provider.** If the provider is away when it is due, it is tried again for a day, unless its run had already used a tool. On Windows schedules follow a new time zone without a restart. (card #516)
+- A new conversation no longer starts with an embedding, speech or image model because the provider lists it first. (card #510)
+- A message to a session on another computer, from the agent or with `onlybash msg`, is sent again when its answer is lost, and counts once. (card #508)
+
 ## [0.8.210] - 2026-12-29
 
 ### Security

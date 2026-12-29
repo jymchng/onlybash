@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -90,10 +91,18 @@ func TestConfigSwitches(t *testing.T) {
 	}
 }
 
+// noClipboardTool leaves only the terminal to copy with.
+func noClipboardTool(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	old := windowsClipboard
+	t.Cleanup(func() { windowsClipboard = old })
+	windowsClipboard = func(string) error { return errors.New("no clipboard") }
+}
+
 func TestCopyPicker(t *testing.T) {
 	t.Setenv("ONLYBASH_HOME", t.TempDir())
 	t.Setenv("TMPDIR", t.TempDir())
-	t.Setenv("PATH", t.TempDir()) // no clipboard program
+	noClipboardTool(t)
 	var copied string
 	orig := osc52
 	t.Cleanup(func() { osc52 = orig })
