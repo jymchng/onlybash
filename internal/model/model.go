@@ -43,6 +43,9 @@ type ToolCall struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Arguments string `json:"arguments"` // raw JSON
+	// Extra is JSON that the provider wants back with the call, unchanged:
+	// the signature of Gemini's thoughts (extra_content).
+	Extra string `json:"extra,omitempty"`
 }
 
 // ToolSchema describes a tool available to the model.

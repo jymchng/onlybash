@@ -461,7 +461,7 @@ func (l *SessionLogs) LoadAll() (map[string][]*core.Event, error) {
 		return nil, err
 	}
 	for _, e := range entries {
-		if !e.IsDir() {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") { // on its way out
 			continue
 		}
 		path, err := l.Path(e.Name())

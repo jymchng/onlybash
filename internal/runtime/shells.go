@@ -56,6 +56,9 @@ type ShellInfo struct {
 	ExitCode    *int       `json:"exit_code,omitempty"`
 	StartedAt   time.Time  `json:"started_at"`
 	EndedAt     *time.Time `json:"ended_at,omitempty"`
+	// ElapsedMS is how long it ran, or runs so far. The two times are those of
+	// the computer's clock, which may have been set in between.
+	ElapsedMS int64 `json:"elapsed_ms"`
 	// Notified is true once the agent has been told the shell ended.
 	Notified bool `json:"notified"`
 	// WakeHeld is set in lists when the agent will only hear of the end
@@ -113,7 +116,8 @@ type shell struct {
 	script   *scriptRun    // of a workflow; nil for a command
 	call     *externalCall // of an MCP server's tool; nil for a command
 
-	startedNo, endedNo int64 // the order in which they were recorded
+	startedNo, endedNo int64     // the order in which they were recorded
+	began, ended       time.Time // with the reading that setting the clock does not change
 }
 
 // Shells is the server's registry of shells. The zero value is not usable;
@@ -395,7 +399,7 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 	}
 	req.Background = false
 	sh := &shell{
-		startedNo: no,
+		startedNo: no, began: time.Now(),
 		info: ShellInfo{ID: id, SessionID: sessionID, TaskID: taskID, ToolCallID: callID, Command: req.Command,
 			Description: description, State: ShellRunning, Background: background, StartedAt: time.Now().UTC(),
 			Unsandboxed: req.Unsandboxed, ReadOnly: req.ReadOnly},
@@ -416,7 +420,7 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 	}
 	call, _ := ex.(*externalCall)
 	if sh.call = call; call != nil {
-		sh.info.MCP, sh.info.StartedAt = true, call.from.UTC()
+		sh.info.MCP, sh.info.StartedAt, sh.began = true, call.from.UTC(), call.from
 	}
 	if s, ok := ex.(*scriptRun); ok {
 		sh.script, sh.info.Notified = s, true // it tells of its end itself
@@ -431,8 +435,10 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 		spilled := log.spill.close()
 		log.mu.Unlock()
 		sh.watch.flush()
-		now := time.Now().UTC()
+		ended := time.Now()
+		now := ended.UTC()
 		r.mu.Lock()
+		sh.ended = ended
 		sh.result, sh.err = res, err
 		if sh.call != nil {
 			spilled = sh.call.kept
@@ -489,16 +495,29 @@ func (r *Shells) forget(sh *shell) {
 
 // prune drops finished shells older than keep. r.mu is held.
 func (r *Shells) prune() {
-	cut := time.Now().Add(-r.keep)
 	for id, sh := range r.shells {
-		if sh.info.EndedAt != nil && sh.info.EndedAt.Before(cut) && sh.info.Notified {
+		if sh.info.EndedAt != nil && time.Since(sh.ended) > r.keep && sh.info.Notified {
 			delete(r.shells, id)
 		}
 	}
 }
 
+// ran is how long the shell ran, or runs so far.
+func (sh *shell) ran() time.Duration { return ranFor(sh.began, sh.ended) }
+
+func ranFor(began, ended time.Time) time.Duration {
+	switch {
+	case began.IsZero():
+		return 0
+	case ended.IsZero():
+		return time.Since(began)
+	}
+	return ended.Sub(began)
+}
+
 func (r *Shells) snapshot(sh *shell, withOutput bool) ShellInfo {
 	info := sh.info
+	info.ElapsedMS = sh.ran().Milliseconds()
 	info.OutputBytes = sh.log.Total()
 	if sh.watch != nil {
 		info.Matches = sh.watch.count()
@@ -517,23 +536,17 @@ func (r *Shells) snapshot(sh *shell, withOutput bool) ShellInfo {
 func (r *Shells) List(sessionID string) []ShellInfo {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := []ShellInfo{}
+	var list []*shell
 	for _, sh := range r.shells {
 		if sessionID == "" || sh.info.SessionID == sessionID {
-			out = append(out, r.snapshot(sh, false))
+			list = append(list, sh)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := out[i], out[j]
-		if !a.StartedAt.Equal(b.StartedAt) {
-			return a.StartedAt.Before(b.StartedAt)
-		}
-		// Started within one clock tick: ids end in a counter.
-		if len(a.ID) != len(b.ID) {
-			return len(a.ID) < len(b.ID)
-		}
-		return a.ID < b.ID
-	})
+	sort.Slice(list, func(i, j int) bool { return list[i].startedNo < list[j].startedNo })
+	out := []ShellInfo{}
+	for _, sh := range list {
+		out = append(out, r.snapshot(sh, false))
+	}
 	return out
 }
 

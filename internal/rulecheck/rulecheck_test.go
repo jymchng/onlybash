@@ -89,3 +89,15 @@ func TestExplain(t *testing.T) {
 		t.Errorf("allow: %q", got)
 	}
 }
+
+// Each start of a session is asked about, so a rule for all of them counts.
+func TestSpawnSessionRules(t *testing.T) {
+	for _, list := range []string{"deny", "ask", "allow"} {
+		if got := Explain(list, "spawn_session"); got != "" {
+			t.Errorf("%s: %s", list, got)
+		}
+	}
+	if got := Check("ask", "SpawnSession"); !strings.Contains(got, "Did you mean spawn_session?") {
+		t.Errorf("another spelling: %q", got)
+	}
+}

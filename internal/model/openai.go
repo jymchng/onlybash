@@ -112,6 +112,7 @@ type openAIToolCall struct {
 		Name      string `json:"name"`
 		Arguments string `json:"arguments"`
 	} `json:"function"`
+	Extra json.RawMessage `json:"extra_content,omitempty"`
 }
 
 type openAITool struct {
@@ -285,6 +286,13 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 	}
 	reqCtx, stop := context.WithCancel(ctx)
 	defer stop()
+	if o.cfg.Cloud != nil {
+		resp, err := cloudAnswer(reqCtx, o.cfg, client, body.Model, payload)
+		if err != nil {
+			return nil, err
+		}
+		return o.read(ctx, body, url, resp, nil, st, stop)
+	}
 	resp, gaveUp, err := doWithRetry(ctx, client, func() (*http.Request, error) {
 		httpReq, err := http.NewRequestWithContext(reqCtx, http.MethodPost, url, bytes.NewReader(payload))
 		if err != nil {
@@ -304,6 +312,11 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 		}
 		return nil, connectionProblem(o.cfg, err)
 	}
+	return o.read(ctx, body, url, resp, gaveUp, st, stop)
+}
+
+// read reads what send got.
+func (o *OpenAI) read(ctx context.Context, body openAIRequest, url string, resp *http.Response, gaveUp error, st *streamState, stop func()) (*Response, error) {
 	defer resp.Body.Close()
 
 	if st != nil && resp.StatusCode == http.StatusOK && strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
@@ -424,6 +437,7 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 			call.Type = "function"
 			call.Function.Name = tc.Name
 			call.Function.Arguments = objectArguments(tc.Arguments)
+			call.Extra = o.extraContent(tc, len(msg.ToolCalls) == 0)
 			msg.ToolCalls = append(msg.ToolCalls, call)
 		}
 		if text, ok := contentReasoning(m, o.cfg.Name); ok && replay && m.Role == RoleAssistant {
@@ -460,6 +474,7 @@ func fromOpenAIResponse(in *openAIResponse) *Response {
 	msg := Message{Role: RoleAssistant, Content: choice.Message.Content}
 	for _, tc := range choice.Message.ToolCalls {
 		msg.ToolCalls = append(msg.ToolCalls, ToolCall{
+			Extra:     keptExtra(tc.Extra),
 			ID:        tc.ID,
 			Name:      tc.Function.Name,
 			Arguments: tc.Function.Arguments,

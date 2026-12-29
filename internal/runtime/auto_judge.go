@@ -493,6 +493,9 @@ func (e *EngineImpl) autoJudge(ctx context.Context, cfg *Config, class permClass
 	}
 	if effectiveMode(cfg) != mode {
 		// The person changed the mode meanwhile: that mode decides.
+		if tool == spawnToolName {
+			return e.spawnAsks(ctx, cfg, detail, true)
+		}
 		if class == permCall && tool != "skill" {
 			return nil // no other mode asks about a subagent
 		}
@@ -563,6 +566,9 @@ type judgedText struct{}
 // does not say so itself. Without it the judge took some for an agent without
 // approvals.
 const subagentKeeps = "It has the approvals and the sandbox of this agent, never fewer, and each of its calls is judged like this one. So only its task is to be judged here."
+
+// sessionKeeps is the same for spawn_session.
+const sessionKeeps = "It is a conversation of its own that goes on by itself. It is never in a looser permission mode than this one, and its calls are judged or asked about in the same way. So its task, its folder and its host are to be judged here."
 
 // programsWord is what the judge gets of a turn that a program started, which
 // a command, a hook or an MCP server ran.
@@ -638,8 +644,11 @@ func judgeFacts(cfg *Config, tool, detail, text string) string {
 			facts.Calls = append(facts.Calls, madeCall{Tool: calls[i].Name, Input: input})
 		}
 	}
-	if tool == "task" {
+	switch tool {
+	case "task":
 		facts.Starts = subagentKeeps
+	case spawnToolName:
+		facts.Starts = sessionKeeps
 	}
 	if tool == "bash" {
 		facts.Edits, facts.Losses = rewrittenFiles(cfg, detail, slices.Concat(texts, below))

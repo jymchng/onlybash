@@ -20,6 +20,7 @@ type asked struct {
 	dir   string
 	host  askHost
 	paths func(path string) bool // allowed for the session
+	open  func(problem string)   // hears why commands run without a sandbox; "" when they do not
 }
 
 // sandboxHosts decides about hosts one by one: when the network was neither
@@ -83,5 +84,5 @@ func (e *Executor) asksPerson(ctx context.Context, task *core.Task, session *cor
 			e.recordEvent(context.WithoutCancel(ctx), task, session, core.Event{Type: core.EventHostRefused, Data: map[string]any{"host": host}})
 		}
 		return true
-	}, paths}
+	}, paths, func(problem string) { e.reportSettings(ctx, task, session, session.ID+" sandbox", problem) }}
 }

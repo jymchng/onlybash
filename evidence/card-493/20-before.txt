@@ -1,0 +1,17 @@
+   5000000 ob/bundles/0123456789abcdef.bundle
+        33 ob/daemon/control.key
+  12000402 ob/daemon.log
+         0 ob/daemon/running
+         0 ob/daemon/spending.jsonl
+   3000000 ob/daemon/.state-12345.tmp
+      2915 ob/daemon/state.json
+         0 ob/daemon/stderr
+      2180 ob/sessions/ses_my7yotxjacebc66525761655/events.jsonl
+    200000 ob/sessions/ses_my7yotxjacebc66525761655/memory/.transcript-7.tmp
+       463 ob/sessions/ses_my7yotxjacebc66525761655/memory/transcript.json
+       382 ob/sessions/ses_my7yotxjacebc66525761655/memory/turn-context.json
+       492 ob/sessions/ses_my7yotxjacebc66525761655/snapshots.json
+      1000 ob/sessions/ses_my7yotxjacebc66525761655/workspace/.mine-1.tmp
+         0 socks/ses_dead.sock
+       dir tmp/onlybash-workflow-77
+31000 ob/debug: 31 files

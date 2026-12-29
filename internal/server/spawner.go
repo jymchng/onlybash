@@ -32,7 +32,7 @@ import (
 
 // Task metadata recording who spawned a session's first task.
 const (
-	SpawnedBySessionKey  = "spawned_by_session"
+	SpawnedBySessionKey  = core.MetaSpawnedBy
 	SpawnedByTaskKey     = "spawned_by_task"
 	SpawnedByToolCallKey = "spawned_by_tool_call"
 )
@@ -63,11 +63,20 @@ func (s *Server) spawnEnabled(on config.Switches) bool {
 }
 
 func (sp *spawner) Spawn(ctx context.Context, req runtime.SpawnRequest) (*runtime.SpawnResult, error) {
+	// Once more: the person may have changed the mode while they were asked.
+	if err := sp.Settle(ctx, &req); err != nil {
+		return nil, err
+	}
 	if h := strings.TrimSpace(req.Host); h != "" && h != "local" {
+		start := sp.spawnRemote
 		if sp.exec.srv.fabricMachine(ctx, h) {
-			return sp.spawnFabric(ctx, req)
+			start = sp.spawnFabric
 		}
-		return sp.spawnRemote(ctx, req)
+		res, err := start(ctx, req)
+		if res != nil {
+			res.Mode = core.PermissionMode(req.PermissionMode)
+		}
+		return res, err
 	}
 	key := ""
 	if req.ToolCallID != "" {
@@ -77,6 +86,7 @@ func (sp *spawner) Spawn(ctx context.Context, req runtime.SpawnRequest) (*runtim
 		claimKey: key,
 		find:     func() *runtime.SpawnResult { return sp.findSpawned(ctx, req.ToolCallID) },
 		origin:   core.SpawnOrigin{SessionID: sp.session.ID, TaskID: sp.task.ID, ToolCallID: req.ToolCallID, Notify: req.Notify},
+		dir:      req.ProjectDir,
 	})
 	if err != nil || res.Existing {
 		return res, err
@@ -156,7 +166,7 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 		meta[SpawnedByToolCallKey] = how.origin.ToolCallID
 	}
 	if how.origin.Host != "" {
-		meta["spawned_by_host"] = how.origin.Host
+		meta[core.MetaSpawnedByHost] = how.origin.Host
 	}
 	if effort != "" {
 		meta["effort"] = effort
@@ -171,6 +181,12 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 		if d := strings.Join(sandboxedDirs(sandboxDirs(sp.task)), "\n"); d != "" {
 			meta[sandboxDirsKey] = d // another folder is no way out of the sandbox
 		}
+	}
+	if sp.task != nil {
+		// Its flags only take away; a session is no way around them. It is not
+		// the agent of a file, though.
+		inheritRestrictions(meta, sp.task)
+		delete(meta, agentDefinitionKey)
 	}
 	for k, v := range how.meta {
 		meta[k] = v
@@ -247,7 +263,7 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 	}
 	return &runtime.SpawnResult{
 		SessionID: sess.ID, TaskID: t.ID, Name: name, Host: "local",
-		ProjectDir: workspace, Status: "started", Worktree: wtPath,
+		ProjectDir: workspace, Status: "started", Worktree: wtPath, Mode: mode,
 	}, nil
 }
 

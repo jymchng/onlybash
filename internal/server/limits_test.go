@@ -167,8 +167,13 @@ func TestSandboxEnabledWhereThereIsNone(t *testing.T) {
 	} {
 		w := newWakeHarness(t, func(context.Context, model.Request) (*model.Response, error) { return answer("ok"), nil })
 		writeSettings(t, config.Home(), settings)
-		if got := waitTask(t, w.srv, w.mustSubmit("", "hi", nil)); (got.State == core.TaskCompleted) != runs {
+		id := w.mustSubmit("", "hi", nil)
+		if got := waitTask(t, w.srv, id); (got.State == core.TaskCompleted) != runs {
 			t.Errorf("%s: %s %q", settings, got.State, got.Error)
+		}
+		w.srv.executor.flushEvents(id)
+		if evs := taskEvents(t, w.srv, id, "settings.switches_off"); len(evs) == 1 != runs || runs && !strings.Contains(evs[0].Data["message"].(string), "Commands run without the sandbox: ") {
+			t.Errorf("%s: the conversation says %v", settings, evs)
 		}
 	}
 }

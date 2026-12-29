@@ -15,14 +15,21 @@ import (
 // is in must belong to the administrator.
 
 // SkillRoots are the folders with the skills and commands for a session in
-// dir: the administrator's, the person's, the project's.
+// dir: the administrator's, the person's, the project's, unless those of the
+// last two are locked.
 func SkillRoots(dir string) []skills.Root {
+	if PluginOnly(LockSkills) {
+		return skills.ManagedRoots(managedFolder(), byAdmin)
+	}
 	home, _ := os.UserHomeDir()
 	return append(skills.ManagedRoots(managedFolder(), byAdmin), skills.Roots(Home(), home, ProjectFolders(dir)...)...)
 }
 
 // AgentRoots are those with the agent files.
 func AgentRoots(dir string) []agentdefs.Root {
+	if PluginOnly(LockAgents) {
+		return agentdefs.ManagedRoots(managedFolder(), byAdmin)
+	}
 	home, _ := os.UserHomeDir()
 	return append(agentdefs.ManagedRoots(managedFolder(), byAdmin), agentdefs.Roots(Home(), home, ProjectFolders(dir)...)...)
 }

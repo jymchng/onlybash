@@ -39,6 +39,7 @@ var firstWait = 250 * time.Millisecond
 type Status struct {
 	Name      string `json:"name"`
 	Scope     Scope  `json:"scope"`
+	Managed   bool   `json:"-"` // of the managed settings
 	Transport string `json:"transport"`
 	Target    string `json:"target"` // command line or URL
 	State     string `json:"state"`
@@ -166,7 +167,7 @@ func (m *Manager) tools(ctx context.Context, entries []Entry, dir string, late f
 	bound := make([][]BoundTool, len(entries))
 	var wg sync.WaitGroup
 	for i, e := range entries {
-		st := Status{Name: e.Name, Scope: e.Scope, Transport: e.Config.Transport(), Target: target(e.Readable()), Source: e.Source, ApprovalHash: e.ApprovalHash,
+		st := Status{Name: e.Name, Scope: e.Scope, Managed: e.Managed, Transport: e.Config.Transport(), Target: target(e.Readable()), Source: e.Source, ApprovalHash: e.ApprovalHash,
 			HeadersHelper: e.Config.HeadersHelper, Cwd: e.hide(e.Config.Cwd)}
 		if e.Scope == ScopeProject {
 			st.Unpinned = e.Config.Unpinned()
