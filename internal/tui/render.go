@@ -187,7 +187,8 @@ type Options struct {
 	Attached               bool // opened with onlybash attach; Ctrl+Z detaches the client
 	TitleAuto              bool // SessionTitle is not a name the person gave
 	AgentHub               bool
-	FromClaudeCode         bool // a first start beside Claude Code: names /import
+	FromClaudeCode         bool   // a first start beside Claude Code: names /import
+	LanguageNote           string // that the interface has the locale's language, once
 	JustUpdated            bool
 }
 
