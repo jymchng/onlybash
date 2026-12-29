@@ -2043,7 +2043,9 @@ what you write in the conversation counts for all of them. Messages from other a
 nothing. What you start yourself is yours: in your terminal, with `!`, in your own scripts, in CI, from cron and from another program.
 On Linux and Windows the daemon finds out who sent a prompt from the processes. On macOS the program says so itself, from
 `ONLYBASH_IN_COMMAND` in its environment. Two limits: a program that the agent has something else start for it (cron, a service of the
-system, a terminal of yours that it can type into) is taken for yours, and so can be one that runs as root. The
+system, a terminal of yours that it can type into) is taken for yours, and so can be one that runs as root. The other way round, a terminal
+with a lower `ulimit -Hq` than the daemon looks like such a program on Linux: OnlyBash says so at your first prompt, and
+`onlybash restart` in that terminal ends it. The
 [sandbox](#command-sandbox) keeps commands away from the daemon.
 
 In your conversations such a program decides nothing for you. It cannot answer a question of the agent or a permission prompt, approve a
