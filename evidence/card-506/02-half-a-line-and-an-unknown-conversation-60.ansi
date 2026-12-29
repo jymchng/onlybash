@@ -1,0 +1,24 @@
+[1m{[34m"subtype"[39m:[0m[32m"success"[1m[39m,[34m"is_error"[39m:[0mfalse[1m,[34m"result"[39m:[0m[32m"hello"[1m[39m}[0m
+[1m{[34m"subtype"[39m:[0m[32m"error_during_execution"[1m[39m,[34m"is_error"[39m:[0mtrue[1m,[34m"result"
+[39m:[0m[32m"stream-json input: line 2 is not JSON of a message (unexpe
+cted end of JSON input). Nothing after it was read"[1m[39m}[0m
+[1m{[34m"subtype"[39m:[0m[32m"error_during_execution"[1m[39m,[34m"is_error"[39m:[0mtrue[1m,[34m"result"
+[39m:[0m[32m"not_found: session ses_none: not found (status 404)"[1m[39m}[0m
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
