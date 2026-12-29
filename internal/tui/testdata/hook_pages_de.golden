@@ -39,7 +39,12 @@
   7. Stop                                                                      |
      asks small, at your cost, with the event's data: Is it good?              |   7. Stop
                                                                                |      fragt small, auf deine Kosten, mit den Daten des Ereignisses: Is it g
-  Scripts this approval pins:                                                  |   ood?
+  8. Stop                                                                      |   ood?
+     starts a subagent on the conversation's model, at your cost, with the     |
+   event's data: Look at the tests                                             |   8. Stop
+     it may read, and use without asking what your allow rules allow           |      startet einen Subagenten, Modell: das Modell der Unterhaltung, auf de
+                                                                               |   ine Kosten, mit den Daten des Ereignisses: Look at the tests
+  Scripts this approval pins:                                                  |      er darf lesen und ohne Frage benutzen, was deine Regeln erlauben
      ./check.sh  sha256:2                                                      |
                                                                                |   Skripte, für die diese Erlaubnis genau so gilt:
   Changed since the last decision:                                             |      ./check.sh  sha256:2
