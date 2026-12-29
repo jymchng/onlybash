@@ -38,7 +38,7 @@ func TestAResumedConversationShowsWhatRuns(t *testing.T) {
 func TestReplayedRowsOfAgentsAndSkills(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, result, want string }{
-		{"task", `{"agent_id":"essay","ok":true,"status":"dispatched","message":"It works in the background."}`, "Backgrounded agent (↓ to manage · ctrl+o to view)"},
+		{"task", `{"agent_id":"essay","ok":true,"status":"dispatched","message":"It works in the background."}`, "Backgrounded agent (↓ to manage · ctrl+x a to view)"},
 		{"kill_shell", `{"message":"Stopped the subagent tsk_1 (Write).","ok":true}`, "Stopped the subagent tsk_1 (Write)."},
 		{"kill_shell", `{"error":"no shell sh_9","ok":false}`, "Error: no shell sh_9"},
 		{"skill", `{"name":"style","instructions":"# Rules","ok":true}`, "Successfully loaded skill"},

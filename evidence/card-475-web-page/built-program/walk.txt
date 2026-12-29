@@ -1,0 +1,9 @@
+ok sign in and see the list
+ok read it
+ok a message starts a turn, and the terminal follows it
+ok the yes counts once, for both
+ok asked by the terminal, answered there
+ok reloaded in the middle of a turn, nothing twice
+ok stop
+ok a long answer
+ok revoked

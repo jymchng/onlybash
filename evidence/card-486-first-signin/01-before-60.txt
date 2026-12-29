@@ -1,0 +1,20 @@
+onlybash: No model provider is set up. Sign in with ChatGPT:
+onlybash auth login codex · or store an API key:
+onlybash auth login anthropic · or see all providers:
+onlybash config providers
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

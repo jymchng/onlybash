@@ -255,6 +255,11 @@ func (s *Server) streamWithNotifier(ctx context.Context, sw *sseWriter, flusher 
 			flusher.Flush()
 			lastPing = time.Now()
 		}
+		// The state is saved before the event that tells of it: until then there
+		// is nothing to ask for at each piece of an answer.
+		if !sw.ended && time.Since(lastCheck) < sseTaskRefreshInterval {
+			continue
+		}
 		current, gerr := s.deps.Store.GetTask(ctx, taskID)
 		if gerr != nil {
 			return

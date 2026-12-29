@@ -1,0 +1,30 @@
+[38;5;205m[48;5;236m❯ [39mpair please [49m
+
+[38;5;205m● [39mTwo agents, and a command of my own.
+
+[38;5;205m● [39mAgent[38;5;245m(Kid two)[39m
+  [38;5;245m⎿ [39m [38;5;245mBackgrounded agent (↓ to manage · ctrl+x a to view)[39m
+
+[38;5;205m● [39mAgent[38;5;245m(Kid one)[39m
+  [38;5;245m⎿ [39m [38;5;245mBackgrounded agent (↓ to manage · ctrl+x a to view)[39m
+
+[38;5;205m● [39mBash[38;5;245m(mkdir -p c-three)[39m
+
+[38;5;245m[48;5;236m❯ and what now [39m[49m
+[38;5;245m  ⎿  Queued · ctrl+x ctrl+s to send now[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [1mBash command[0m
+
+  mkdir -p c-three
+
+  Do you want to proceed?
+
+  [38;5;37m❯[39m [38;5;245m1. [38;5;37mYes[39m
+    [38;5;245m2. [39mYes, and don't ask again for `mkdir` commands this session
+    [38;5;245m3. [39mYes, and don't ask again in this project
+       [38;5;245msaves Bash(mkdir -p c-three) in .onlybash/settings.local.json[39m
+    [38;5;245m4. [39mYes, and switch to auto mode
+    [38;5;245m5. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;245m↑/↓ to navigate · enter to submit · tab to add a comment · esc to cancel[39m
+

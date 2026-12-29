@@ -249,6 +249,10 @@ type Config struct {
 	// background (run_in_background, or ctrl+b through the API) and offers
 	// shell_output and kill_shell. Nil: bash runs and waits.
 	Shells *Shells
+	// Unread, when set, takes a message that the turn did not read and that no
+	// client sends again: it gets a turn of its own. Nil: it stays in the
+	// conversation, unanswered.
+	Unread func(*UserMessage)
 	// ProviderSearch has web_search ask the model provider, where its API can
 	// search (setting webSearch).
 	ProviderSearch bool

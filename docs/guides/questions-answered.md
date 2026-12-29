@@ -257,7 +257,7 @@ The message says what is wrong and which command gets further;
 
 | It says | What to do |
 | --- | --- |
-| `No model provider is set up` | `onlybash auth login codex` for a ChatGPT plan, `onlybash auth login anthropic` (or another name from `onlybash config providers`) for an API key |
+| `No model provider is set up` | `onlybash auth login codex` for a ChatGPT plan, `onlybash auth login anthropic` (or another name from `onlybash config providers`) for an API key. In a terminal, `onlybash` asks instead. |
 | `Several providers have a key` | `onlybash config set provider NAME` |
 | `… refused the API key (HTTP 401)` | Correct the key where the message says it comes from; a variable then needs `onlybash restart` |
 | `… has no credit left for this key` | Add credit in your account there. `onlybash doctor` cannot see this: only a real request does |

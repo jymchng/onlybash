@@ -17,6 +17,10 @@ type SessionMessage struct {
 	// Reply is where the answer of the turn that reads it goes, nil for
 	// nowhere: metadata for that turn.
 	Reply map[string]string
+	// Typed marks the words of a person whose terminal has left. A turn that
+	// they start is that person's; FileMentions and NamedFiles as in Config.
+	Typed                    bool
+	FileMentions, NamedFiles []string
 
 	// Guarded by Shells.mu.
 	read bool

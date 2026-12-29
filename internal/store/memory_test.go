@@ -731,6 +731,16 @@ func TestMemoryApprovals(t *testing.T) {
 		t.Fatalf("decided at = %v, want %v", got.DecidedAt, at)
 	}
 
+	if err := m.DecideApproval(ctx, "apr_1", core.ApprovalExpired, "bob", at); !errors.Is(err, ErrConflict) {
+		t.Fatalf("decided twice = %v, want ErrConflict", err)
+	}
+	if err := m.AnswerApproval(ctx, "apr_1", map[string]string{"q": "yes"}, "bob", at); !errors.Is(err, ErrConflict) {
+		t.Fatalf("answered after a decision = %v, want ErrConflict", err)
+	}
+	if got, _ := m.GetApproval(ctx, "apr_1"); got.State != core.ApprovalDenied || got.DecidedBy != "alice" {
+		t.Fatalf("the first decision was overwritten: %+v", got)
+	}
+
 	if err := m.DecideApproval(ctx, "missing", core.ApprovalDenied, "x", at); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("decide missing = %v, want ErrNotFound", err)
 	}

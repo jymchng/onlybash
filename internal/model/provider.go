@@ -642,9 +642,9 @@ func isContextOverflow(s string) bool {
 	return false
 }
 
-// ImageTooLarge reports whether a provider refused a request because of the
-// size of a picture in it.
-func ImageTooLarge(err error) bool {
+// ImageRefused reports whether a provider refused a request because of a
+// picture in it: its size, or that it is damaged.
+func ImageRefused(err error) bool {
 	if !errors.Is(err, ErrInvalidRequest) && !errors.Is(err, ErrContextOverflow) {
 		return false
 	}
@@ -653,7 +653,8 @@ func ImageTooLarge(err error) bool {
 		s = p.Says
 	}
 	s = strings.ToLower(s)
-	return strings.Contains(s, "image") && slices.ContainsFunc([]string{"exceed", "too large", "too big", "larger than", "maximum size", "max allowed", "dimensions"},
+	return strings.Contains(s, "image") && slices.ContainsFunc([]string{"exceed", "too large", "too big", "larger than", "maximum size", "max allowed", "dimensions",
+		"could not process image", "represent a valid image"},
 		func(words string) bool { return strings.Contains(s, words) })
 }
 

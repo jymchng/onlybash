@@ -739,7 +739,8 @@ type mdLayout struct {
 }
 
 // appendTo draws text and appends its lines to dst. spaced puts a blank line
-// before the first where spaceBlocks does. open says that more text can come.
+// before the first where spaceBlocks does. open says that more text can come; it
+// gets that line always, else it would jump down when it is whole.
 // With plain styles it only breaks the lines.
 func (a *mdLayout) appendTo(dst []string, text string, width int, mark string, st *styles, spaced, open bool) []string {
 	pens := pensOf(st)
@@ -775,7 +776,7 @@ func (a *mdLayout) appendTo(dst []string, text string, width int, mark string, s
 	if len(a.lines) == 0 {
 		a.add("")
 	}
-	if spaced && len(dst) > 0 && needsGap(dst[len(dst)-1], a.lines[0]) {
+	if (spaced || open) && len(dst) > 0 && needsGap(dst[len(dst)-1], a.lines[0]) {
 		dst = push(dst, "")
 	}
 	dst = push(dst, a.lines...)
@@ -919,11 +920,8 @@ func (a *mdLayout) draw(line string, next int, whole bool) int {
 	switch {
 	case c == '|' && short && (!whole || wait):
 		return a.hold() // it may be a table
-	case (c == '`' || c == '~') && short && runLen(bare, 0) >= 3:
-		r := runLen(bare, 0)
-		if c == '`' && strings.IndexByte(bare[r:], '`') >= 0 {
-			break
-		}
+	case short && fenceLen(bare) > 0:
+		r := fenceLen(bare)
 		if !whole {
 			return a.hold()
 		}
@@ -1055,6 +1053,18 @@ func mdCells(s string, n int) []string {
 	return cells
 }
 
+// fenceLen is how many marks open a code block with this line, 0 for none.
+func fenceLen(bare string) int {
+	if bare == "" || bare[0] != '`' && bare[0] != '~' {
+		return 0
+	}
+	r := runLen(bare, 0)
+	if r < 3 || bare[0] == '`' && strings.IndexByte(bare[r:], '`') >= 0 {
+		return 0
+	}
+	return r
+}
+
 // startTable starts a table when the line after line is its "|---|---|". wait
 // says that this cannot be told yet.
 func (a *mdLayout) startTable(line string, next int) (to int, wait bool) {
@@ -1064,6 +1074,9 @@ func (a *mdLayout) startTable(line string, next int) (to int, wait bool) {
 	under, to, whole := a.lineAt(next, next)
 	if len(under) > mdLine || !mdOnly(under, "-:|> \t\r") {
 		return 0, false
+	}
+	if _, at := mdQuotes(line, math.MaxInt); fenceLen(strings.TrimLeft(line[at:], " \t")) > 0 {
+		return 0, false // a code block, with a "|" in its first line
 	}
 	if !whole {
 		return 0, true

@@ -43,7 +43,7 @@ func TestLoginPanelNotSetUp(t *testing.T) {
 	loginSite.Set(func(s *accounttest.Site) { s.NotSetUp = true })
 	loginPage = func(*account.Login) bool { t.Error("a browser opened"); return true }
 	m, _ = openedLogin(t, m)
-	if view := strings.Join(strings.Fields(m.renderLogin(60)), " "); !strings.Contains(view, "Google and GitHub are not set up there") || !strings.Contains(view, "Enter to try again") {
+	if view := strings.Join(strings.Fields(m.renderLogin(60)), " "); !strings.Contains(view, "Google and GitHub are not set up there") || !strings.Contains(view, "enter to try again") {
 		t.Error(view)
 	}
 	loginSite.Set(func(s *accounttest.Site) { s.NotSetUp = false })

@@ -666,7 +666,7 @@ clears it (pasted rows too), and `↑` brings the text back from history.
 While a turn runs, ctrl+c stops it exactly as Esc does: the task is cancelled on
 the daemon, so a reattach shows it stopped rather than still at work. In an
 attached session (`onlybash attach`, or `-c`/`--resume` on a background session)
-ctrl+c detaches instead: the first shows `Press Ctrl-C again to detach (the
+ctrl+c detaches instead: the first shows `ctrl+c again to detach (the
 session keeps running) · esc to interrupt`, the second returns to the shell and
 the turn keeps running in the daemon. Esc still stops it.
 
@@ -729,7 +729,7 @@ tables with `ONLYBASH_HORIZONTAL_SCROLL=0`. Some terminals keep `Shift` and the 
 | Error | red |
 | Tool / thinking | cyan |
 
-Setting `NO_COLOR=1` keeps the interactive composer, menus and keyboard controls on a terminal. Use 256-colour-safe values and honour non-TTY output (plain text
+Setting `NO_COLOR=1` keeps the interactive composer, menus and keyboard controls on a terminal. The cursor of the prompt stays in reverse video. Use 256-colour-safe values and honour non-TTY output (plain text
 fallback, no box drawing).
 
 ### Themes
@@ -907,7 +907,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
 | `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model; `Tab` completes earlier lines and paths. |
 | `/<skill> [$ARGUMENTS]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits. Once a command name or skill is complete and a space is typed, its argument hint shows dim after the prompt — a skill's `argument-hint` frontmatter (`/deploy  [env]`) or a builtin's syntax (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`) — and disappears as soon as an argument is typed. |
-| `?` | Toggle the shortcut guide below the composer. Typing closes it and keeps the text as your draft. |
+| `?` | Toggle the shortcut guide below the composer. A low window shows its first rows; `/help` has all of them. Typing closes it and keeps the text as your draft. |
 
 ### Transcript view
 
@@ -1029,6 +1029,10 @@ along: `@shot.png`, `@paper.pdf`, `@analysis.ipynb`.
 | PDF, more pages | a picture of each page the agent asks for: `pages` is `"3"` or `"1-5"`, at most 20 in a call. `@` only says how many pages there are |
 | `.ipynb` | the cells with their outputs and pictures. If that is too much for one call, the agent asks for some of them: `offset` and `limit` count cells |
 
+* A damaged PNG file, such as one that was not downloaded to its end, is not
+  sent: the provider would refuse the conversation with it. When a provider
+  refuses a picture all the same, the pictures of the newest message that has
+  some are taken out and the turn goes on.
 * `pdftoppm` draws the pages. It is part of poppler: `apt-get install
   poppler-utils`, `brew install poppler`, or on Windows a build whose folder is in
   `PATH`. It runs as the agent's commands do, in the [sandbox](configuration.md#command-sandbox)
@@ -1528,9 +1532,9 @@ others are described [at the top](#starting-a-conversation).
 | `/search [text]` | Search the conversation, as `ctrl+f`: the query can be given at once, and the prompt stays open for editing. |
 | `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the [terminal title](#titles). Without a name, one is made from the first prompt. |
 | `/export [--all] [file]` | Save the conversation to a file, or without a name choose the clipboard or a file. See [Exporting a conversation](#exporting-a-conversation). |
-| `/background [prompt]` (`/bg`) | Keep the session in the agents hub and free the terminal; its work goes on. Reopen it with `onlybash attach <id>`. With a prompt that is given to it first: to the turn that runs, else as the next one. |
+| `/background [prompt]` (`/bg`) | Keep the session in the agents hub and free the terminal; its work goes on. Reopen it with `onlybash attach <id>`. With a prompt that is given to it first: to the turn that runs, or as the next one when no turn runs or a "no" to a question ends it. |
 | `/stop` | Stop this session's work, take it off the background list and leave; its conversation is kept (`onlybash --resume <id>`). In a session opened from the agents hub it returns to the hub. `/exit` leaves without stopping. |
-| `/list-agents` (`/peers`) | This session's name, its subagents, and your other sessions, newest first, with the name, state, ID and folder of each: those the agent can write to. |
+| `/list-agents` (`/peers`) | This session's name, its subagents, and your other sessions, newest first, with the name, state, ID and folder of each: those the agent can write to. One without a name shows what was asked last. Conversations of `-p` that ended are among them: a message goes on with them. |
 | `/workflows` | The [workflows](workflows.md) that ran or run in this session. Enter opens a run, a phase, an agent; ← goes back; `x` stops the run or the agent. |
 | `/tasks` (`/bashes`) | The Background dialog's list: this session's background work, reminders, goal and copies. See [`/tasks`](#tasks). |
 | `/stats` | The Settings sheet on Stats: on which days you were active, and what this session's tool calls were. See [Your activity](#your-activity). |
@@ -1758,7 +1762,7 @@ Measured in tmux with Claude Code 2.1.346:
   yellow countdown: `⎿  Rate limited · retrying in 8s · attempt 3/10` (also
   `Provider overloaded`, `Provider error 503`, `Connection failed`,
   `Response interrupted`), cleared when the model answers. For a rate limit a second line says how to end
-  the wait: `Esc to stop, then /model for another model`; no fallback model takes
+  the wait: `esc to stop, then /model for another model`; no fallback model takes
   over. For an overloaded server the second line names whom to ask:
   `Overloaded: gw.example · ask whoever runs it`, for Anthropic's own
   `see status.claude.com`. `-p` says it on stderr. `onlybash run`
@@ -1908,7 +1912,7 @@ What each place sees of the other:
 | Two terminals | Only its own prompts and answers. What the other did meanwhile is on screen after `/resume`; the model knows every turn that had ended when yours began | Both, at the same time |
 | A terminal opened (`--resume`, `attach`, the hub) while a turn runs | That turn, live, in both | The running one; a prompt typed in either is handed to it, and shows in both |
 | A terminal, then `--bg --resume ID` | The terminal nothing new | `--bg`, in the same session; while the terminal's turn runs, in a copy of the conversation |
-| A terminal, then `-p --continue` | The terminal nothing new | `-p`; while the terminal's turn runs it stops with `session … has an active task` |
+| A terminal, then `-p --continue` | The terminal nothing new | `-p`; while the terminal's turn runs it stops with `session … is still working` and says what to do |
 | Another machine (`--server URL`) | As two terminals | As two terminals |
 
 Nothing typed in either place is lost: two turns that run at the same time are
