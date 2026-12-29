@@ -26,9 +26,8 @@ first 15 are offered, in its order. It has five seconds, and one runs at a time.
 `"respectGitignore": false` keeps OnlyBash's own list and adds the files that
 `.gitignore` names.
 `/plan` turns on plan mode (text after it is sent as a prompt in plan mode)
-and, when already on, shows the latest plan the agent proposed. `/plan open` shows that plan beside
-the conversation from 110 columns; in a narrower window it turns on plan mode and opens the plan in your
-editor, and what you change comes into the prompt. `/color`
+and, when already on, shows the latest plan the agent proposed. `/plan open` opens that plan in
+[its panel](#the-plan-beside-the-conversation). `/color`
 colours the prompt bar for this session. [`/tasks`](#tasks) lists the
 background work. `/reload-skills` refetches skills. `/doctor` runs
 `onlybash doctor` and prints its report under the command, without a model. `/doctor fix`
@@ -654,7 +653,8 @@ itself before a larger change; when it did so in auto mode, the first answer goe
 takes the plan's place in the box, so you see it again before you answer, and that
 version is what you approve; the agent gets it with your answer, also when you ask
 for changes. Saving nothing new, or an empty file, leaves the plan as it was. A plan
-longer than the box pages with `PgUp`/`PgDn`. With `showClearContextOnPlanAccept: true`
+longer than the box pages with `PgUp`/`PgDn`; from 110 columns it is
+[beside the conversation](#the-plan-beside-the-conversation). With `showClearContextOnPlanAccept: true`
 in the settings the first answer is `Yes, clear context (42% used) and auto-accept edits`:
 it approves the plan and carries it out in a new conversation that starts with nothing
 but the plan, in the permission mode the answer names. The conversation before is
@@ -702,6 +702,34 @@ the agent list. It stays as it is and says `A question is waiting · close this
 to answer`. The question comes when it is closed, and then not even Esc counts
 for the first 0.7 seconds. The keys that scroll the conversation work while a
 question is open.
+
+### The plan beside the conversation
+
+When the agent presents a plan, a window of 110 columns or more shows it to the right of the
+conversation, and the question on the left keeps only its answers. In a narrower window the plan
+stays in the question, and `→` opens it on the whole screen.
+
+| Key | Does |
+| --- | --- |
+| `→` (at the question, or in the empty prompt) | go to the plan's lines |
+| `↑` `↓` `PgUp` `PgDn` `Home` `End`, a click | choose a line |
+| any text, or `Enter` | write a comment on that line; `Enter` keeps it, `Esc` drops it, an empty one is removed |
+| `Ctrl+G` | change the plan in your editor; comments stay with their lines |
+| `Tab` | on to the answers |
+| `Esc` | back to the question; without one, close the plan |
+| `Ctrl+↑` `Ctrl+↓`, the wheel | scroll the plan while you are at the question or in the prompt |
+
+All comments go to the agent as one answer, each with the number and the text of its line. Once there
+are any, the question stands on `No, keep planning`: `Enter` there sends them and the agent presents a
+new plan. With a `Yes` they go along, and the agent follows them while it carries the plan out.
+
+`/plan open` opens the last plan the same way, with the comments you had not sent, also in a conversation that you
+opened again (there without them, and only when the plan is among the messages that were loaded). It changes neither
+the permission mode nor anything else. From there `Tab`, or `Enter` in the empty prompt, asks how to go
+on: carry the plan out, or send your comments and changes. The first answer keeps the permission mode
+that is on; every other mode is an answer of its own that names it. In plan mode, which cannot carry
+anything out, you choose between accepting edits and approving each one. While a turn runs the plan can be read
+and commented on, and goes on after it.
 
 ### Wide tables
 
@@ -1291,6 +1319,8 @@ ends the wait, and `ONLYBASH_AX_STARTUP_QUIET_MS` changes it (in ms).
   number is answered with the range. Tab after a number adds a comment.
 - **Lists and sheets** (`/model`, `/config`, `/resume` …) are read once; an arrow key
   reads the row it goes to, a page only what is new on it. Claude Code numbers these too.
+- **A plan.** The right arrow key at its question leads to its lines: ↑ and ↓ read them, what you type is a
+  comment on the line, Tab goes back to the answers. A plan is never beside the conversation here.
 - **Permission mode.** Shift+Tab says the new one: `[plan mode on]`.
 - **Bell.** It rings when a turn ends, a question waits, or a tool that ran longer than
   five seconds is done.

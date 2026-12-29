@@ -80,6 +80,7 @@ func carriedFrom(entries []TranscriptEntry) []carried {
 				if plan = planIn(res.Message); plan == "" {
 					plan = plans[e.ToolCallID]
 				}
+				plan += planNotesIn(res.Message)
 			}
 		case e.Role == model.RoleTool && e.Name == "skill":
 			var res struct {

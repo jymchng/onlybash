@@ -390,6 +390,7 @@ func (m *model) takeFocusDiff(msg focusDiffMsg) {
 // focusResumed takes the calls since the last prompt of a conversation that
 // was read back.
 func (m *model) focusResumed(entries []map[string]any) {
+	m.lastPlan = planOf(entries)
 	v := &m.metrics.focus
 	v.earlier, m.toolActs, v.diff, v.asked = nil, nil, focusDiffMsg{}, ""
 	failed := map[string]bool{}

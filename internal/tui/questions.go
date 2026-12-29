@@ -206,6 +206,10 @@ func (m *model) handleQuestionKey(msg tea.KeyMsg) tea.Cmd {
 	if key == "ctrl+g" && s.plan != nil {
 		return m.editPlan()
 	}
+	if key == "right" && m.askedPlan() != nil && (s.vim == nil || s.cursor[0] != s.otherRow(0)) {
+		m.focusPlan()
+		return nil
+	}
 	if m.vimOtherKey(msg) {
 		return nil
 	}
@@ -359,6 +363,9 @@ func questionNumber(msg tea.KeyMsg) (int, bool) {
 func (m *model) submitAnswers() tea.Cmd {
 	s := m.question
 	m.question = nil
+	if s.plan != nil && s.plan.modes != nil {
+		return m.goOnWithPlan(s)
+	}
 	m.history = append(m.history, renderAnswered(m.styles, s.questions, s.answers(), flowWidth))
 	m.markAnswered(s)
 	if s.plan != nil {
@@ -405,6 +412,9 @@ func (m *model) openLink(address string) {
 func (m *model) declineQuestions() tea.Cmd {
 	s := m.question
 	m.question = nil
+	if s.plan != nil && s.plan.modes != nil {
+		return nil // nobody waits for the answer
+	}
 	m.history = append(m.history, renderDeclined(m.styles, s.questions, flowWidth))
 	m.markAnswered(s)
 	c, id, taskID := m.opts.Client, s.approvalID, s.taskID
@@ -537,7 +547,7 @@ func (m *model) renderQuestionSheet(width int) string {
 	cur := s.cursor[s.tab]
 	var text []string
 	inScript := false // of a workflow: from the first empty line on
-	for _, para := range strings.Split(q.Question, "\n") {
+	for _, para := range strings.Split(m.planAsked(s, q.Question), "\n") {
 		if q.Action == actionWorkflow {
 			para = shownText(para)
 			inScript = inScript || para == ""

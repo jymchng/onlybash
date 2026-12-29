@@ -1,0 +1,34 @@
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║       │ Plan                                         ✕
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝       │ enter to carry it out · → to comment on a line
+                                                                        │ · ctrl+↑/↓ to scroll
+                ── THE BASH-POWERED WORKSPACE ──                        │
+                                                                        │   1 # Mend the parser
+OnlyBash v0.1.0-dev · standin-1                                         │   2
+/tmp/demo/proj                                │   3 1. Read `parse.go` and list where it stops
+                                                                        │     at an empty line
+❯ /plan                                                                 │   4 2. Change `next()` so that it goes on
+  ⎿  Turned on plan mode                                                │   5 3. Add a test for a file with two empty
+                                                                        │     lines in a row, one at the start and one
+❯ make a plan                                                           │     at the end
+                                                                        │   6 4. Run the tests with the race detector
+● Answered OnlyBash's plan:                                             │
+  ⎿  No, keep planning                                                  │
+                                                                        │
+     - Line 4 ("2. Change `next()` so that it goes on"): keep the old   │
+     name                                                               │
+     - Line 6 ("4. Run the tests"): with the race detector              │
+                                                                        │
+● User approved OnlyBash's plan (Yes, and manually approve edits)       │
+                                                                        │
+Thought for 24s                                                         │
+                                                                        │
+● The command said: {"approved":true,"message":"The user approved your  │
+  plan. Plan mode is off; each edit asks the user first. Carry out the  │
+  plan now.","mode":"manual","ok":true}                                 │
+                                                                        │
+✻ Brewed for 24s · done 05:06 · 360 tokens                              │
+────────────────────────────────────────────────────────────────────────│
+❯ Try "how does <filepath> work?"                                       │
+────────────────────────────────────────────────────────────────────────│
+  ⏸ manual mode on · ? for shortcuts · ← for agents                     │
+                                                                        │

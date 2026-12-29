@@ -132,6 +132,9 @@ type approvalAnswer struct {
 	// it, ends the turn: the client starts a new conversation with the plan.
 	Plan         string `json:"plan"`
 	ClearContext bool   `json:"clear_context"`
+	// PlanComments are the person's comments on lines of the plan. They reach
+	// the model with whatever answer they come with.
+	PlanComments []core.PlanComment `json:"plan_comments"`
 }
 
 // answerApproval answers a question approval (the ask_user_question tool).
@@ -204,6 +207,15 @@ func (s *Server) answerApproval(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.ClearContext {
 			answers[core.PlanClearAnswer] = "true"
+		}
+	}
+	if len(in.PlanComments) > 0 {
+		if existing.Questions[0].Kind != core.QuestionPlan {
+			respondError(w, r, errBadRequest("plan_comments go with the answer to a plan"))
+			return
+		}
+		if text := core.PlanCommentsText(in.PlanComments); text != "" {
+			answers[core.PlanCommentsAnswer] = text
 		}
 	}
 	if in.By == "" {

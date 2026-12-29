@@ -769,6 +769,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 			m.scroll = max(1, min(m.scroll+grew, m.maxScroll()))
 		}
 	}
+	if fit := m.syncPlan(); fit != nil {
+		cmd = tea.Batch(cmd, fit)
+	}
 	if hold := m.settleQuestion(); hold != nil {
 		cmd = tea.Batch(cmd, hold)
 	}
@@ -897,9 +900,6 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m.update(msg.msg)
 
-	case lastPlanMsg:
-		m.lastPlanEdited(msg)
-		return m, nil
 	case memoryEditorMsg:
 		if m.memoryPanel != nil && msg.err != nil {
 			m.memoryPanel.problem = m.errText(msg.err, "")
@@ -971,7 +971,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				return m, cmd
 			}
 		}
-		if m.sideShown() {
+		if m.planBeside() {
+			if cmd, ok := m.planKey(msg); ok {
+				return m, cmd
+			}
+		} else if m.sideShown() {
 			if cmd, ok := m.sideKey(key, chord); ok {
 				return m, cmd
 			}
@@ -1339,7 +1343,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if (m.running || m.compacting) && m.viewKey == "" && !m.shellMode {
 				// /goal acts at once too: clear or replace the goal
 				// during the turn, as Claude Code does.
-				if name, args, ok := m.slashLine(text); ok && !hasCommand(m.skillCmds, name) && (immediateCommand(name) || name == "/goal" || name == "/goal-max") {
+				if name, args, ok := m.slashLine(text); ok && !hasCommand(m.skillCmds, name) && (immediateCommand(name) || name == "/plan" && args == "open" || name == "/goal" || name == "/goal-max") {
 					m.input.Reset()
 					m.pasteHead, m.pasteTail = nil, nil
 					m.menuOpen = false
@@ -2302,6 +2306,9 @@ func (m *model) typeText(runes []rune) tea.Cmd {
 // panel or menu is taking keys, no rune is rebound in keybindings.json, and
 // it cannot start shell mode ("!") or toggle help ("?") on an empty prompt.
 func (m *model) burstIsText(runes []rune) bool {
+	if m.planBeside() && m.side.plan.focus {
+		return false // a comment on its line
+	}
 	if _, open := m.openPanel(); open || m.overlay != nil || m.question != nil && !m.questionWaits() {
 		return false
 	}
