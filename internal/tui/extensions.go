@@ -467,7 +467,11 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 			if s.OAuth && !s.SignedIn {
 				state = st.yellow.Render(i18n.T("sign-in required")) + st.dim.Render(" · onlybash mcp login "+s.Name)
 			} else {
-				state = st.red.Render(truncate("✘ "+i18n.F("failed: %s", s.Error), max(10, width-nameW-20)))
+				text := i18n.F("failed: %s", s.Error)
+				if s.Retrying {
+					text = i18n.F("failed, retrying: %s", s.Error)
+				}
+				state = st.red.Render(truncate("✘ "+text, max(10, width-nameW-20)))
 			}
 		}
 		b.WriteString("  " + name + "  " + st.dim.Render(fmt.Sprintf("%-7s", s.Scope)) + "  " + state + "\n")

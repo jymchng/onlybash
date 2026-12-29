@@ -143,18 +143,19 @@ func TestWebSocketServer(t *testing.T) {
 			t.Fatalf("%d bytes: %v", size, err)
 		}
 	}
+	m.mu.Lock()
+	var client *Client
+	for _, c := range m.conns {
+		client = c.current()
+	}
+	m.mu.Unlock()
 	// The server ends the connection after this one; the next call dials again,
 	// since it never left.
 	if res, err := tools[1].Call(context.Background(), nil); err != nil || !res.IsError {
 		t.Fatalf("%+v %v", res, err)
 	}
-	m.mu.Lock()
-	var c *conn
-	for _, c = range m.conns {
-	}
-	m.mu.Unlock()
-	<-c.client.t.(*stdioTransport).done
-	if _, err := c.client.CallTool(context.Background(), "echo", nil); err == nil || !strings.Contains(err.Error(), "going away") {
+	<-client.t.(*stdioTransport).done
+	if _, err := client.CallTool(context.Background(), "echo", nil); err == nil || !strings.Contains(err.Error(), "going away") {
 		t.Fatalf("a call on the ended connection: %v", err)
 	}
 	if _, err := tools[0].Call(context.Background(), mustJSON(map[string]string{"text": "b"})); err != nil {
