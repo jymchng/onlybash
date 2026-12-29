@@ -125,12 +125,44 @@ daemon. Either mount the socket, grant the server user access, or switch to
   names its process. `onlybash restart` ends it; when it does not react to that
   either, `kill -9` does.
 - A daemon that cannot start says why at once, with the path of `daemon.log`.
-- A damaged `daemon/state.json`, or journal of it, stays as it is and the daemon does not start.
-  `onlybash daemon new-state` keeps the file as `state.json.bad-TIME`; the next
-  start has an empty list of conversations.
+- A damaged `daemon/state.json`, or journal of it, is kept as `state.json.bad-TIME`
+  and the start rebuilds the list ([how](#a-damaged-list-of-conversations)). It is only
+  rebuilt when it can be read: without the permission, or with a disk error, the
+  daemon does not start and nothing changes.
 - `onlybash doctor` shows when the last daemon ended unexpectedly, and its log.
 - Crash logs hold no text of a panic, because it could contain a prompt or a
   key. Nothing is sent anywhere.
+
+## A damaged list of conversations
+
+When `daemon/state.json` or its journal is damaged, the next start of the daemon
+rebuilds the list from, in this order:
+
+1. every record that is whole in the damaged file, and every readable line of its
+   journal;
+2. `state.json.last`, the last good copy. It is made at a start and a stop, once an hour, and
+   whenever a conversation was deleted, so that it holds nothing you deleted. It
+   is a second name of the file: it costs no writing, and at most the room of one
+   more `state.json`. A conversation whose folder is gone does not come back;
+3. the folders in `~/.onlybash/sessions`: turns, dates, model and answers, and the
+   project. Folders of older versions name the project only if files were changed
+   in it; `--resume` shows the others under all folders. Names that you gave,
+   and whether a conversation was archived, pinned or in the background, are in the
+   first two places only.
+
+What may not be the newest state takes the careful value: a conversation comes back
+in the permission mode `manual`, unless it was in `plan` or `dontAsk`; schedules and
+workflow runs come back paused. Resume them once you have looked at them. The next
+`onlybash` says once what came back, and `daemon/rebuilt.json` keeps it.
+`onlybash doctor` lists the damaged files that are kept; they can hold what you
+deleted since, so delete them when you miss nothing.
+
+`onlybash daemon new-state` still puts a damaged file aside for an empty list, if
+the rebuilding itself fails.
+
+A list that a version before this one had emptied comes back the same way:
+`onlybash stop`, copy `daemon/state.json.bad-TIME` over `daemon/state.json`, start
+`onlybash`. What was said since comes from the folders.
 
 ## Scheduled prompts
 

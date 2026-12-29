@@ -357,6 +357,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		cfg.About["tools"] = append([]string{}, st.tools.order...)
 		started["about"] = cfg.About
 	}
+	if from := runFrom(&cfg); from != nil {
+		started["from"] = from
+	}
 	e.emit(&cfg, "task.started", started)
 	st.meter.warnEarlier()
 	e.reportImports(&cfg, instructions)

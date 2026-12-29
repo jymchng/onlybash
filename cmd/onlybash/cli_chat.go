@@ -32,6 +32,7 @@ import (
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/server"
+	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 )
@@ -558,9 +559,14 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			warning += d.String()
 		}
 	}
+	state := filepath.Join(config.Home(), "daemon")
+	before := store.ReadRebuilt(state)
 	c := newAPIClient(cf)
 	if !printResult && cf.server == "" {
 		more := networkWarnings()
+		if text := rebuiltSince(state, before); text != "" {
+			more = append(more, text)
+		}
 		if dir, err := os.Getwd(); err == nil && !given.safe && !bare {
 			if text := tui.NotesOverLimit(dir); text != "" {
 				more = append(more, text)

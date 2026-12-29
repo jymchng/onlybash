@@ -163,7 +163,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 			// updates and idle exits (see store.OpenMemoryFile), and each
 			// session's events in its own log under ~/.onlybash/sessions
 			// (PRD-029, like Claude Code's per-session transcripts).
-			mem, err := store.OpenMemoryFileWithSessionLogs(opts.StatePath, filepath.Join(cfg.DataDir, "sessions"), store.DefaultDeltaBytes)
+			mem, err := s.openState(ctx, opts.StatePath)
 			if mem == nil {
 				return nil, errs.Errorf("session state: %w", err)
 			}
@@ -185,6 +185,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 			s.closers = append(s.closers, st.Close)
 		}
 	}
+	s.finishDeletions(ctx, st)
 	s.Store = st
 	s.ledger = newLedger(st)
 	s.closers = append(s.closers, func() error { s.ledger.flush(); return nil })

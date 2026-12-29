@@ -1121,11 +1121,12 @@ is marked failed with the reason; resume the conversation to go on. A
 conversation's own file that is damaged, as by a power cut, is mended when it is
 opened: what can be read stays, the prompts and answers after it come from the list
 above, and a line says that commands and their results may be missing. The damaged
-file stays beside it as `transcript.json.bak`. A list that is damaged, that a newer
-OnlyBash than yours wrote, or that cannot be read is left as it is: the daemon does
-not start and the command says why. To go on without a damaged one, run `onlybash daemon new-state`: it keeps the file
-as `state.json.bad-<time>` (and its journal as `state.json.bad-<time>.journal`), and the next start has an empty list of
-conversations. With `dbUrl` set, Postgres holds them instead.
+file stays beside it as `transcript.json.bak`. A
+damaged list is kept as `state.json.bad-<time>` (and its journal as
+`state.json.bad-<time>.journal`), and the list is
+[rebuilt](OPERATIONS.md#a-damaged-list-of-conversations). A file that a newer
+OnlyBash than yours wrote, or that cannot be read, is left as it is: the daemon does
+not start and the command says why. With `dbUrl` set, Postgres holds them instead.
 
 When the disk is full, over quota or read-only, a conversation goes on in
 memory, says so once, and is saved by itself when there is room again; no

@@ -1321,6 +1321,10 @@ is the time (RFC 3339, UTC). When the last answer broke off and no retry brought
 whole, or the output limit or a content filter cut it short, `partial_output` is
 the longest part that came; it is in the transcript too.
 
+`task.started` has `from`: `project_dir`, `provider`, `model`, `parent_task_id` and
+`workflow_run_id` as far as the task has them, so that a damaged list of conversations
+can be [rebuilt](OPERATIONS.md#a-damaged-list-of-conversations) from their logs.
+
 With the task metadata `describe` = `true`, which `onlybash -p` sets for JSON
 output, `task.started` has `about`: `tools`, `mcp_servers`, `mcp_server_errors`,
 `slash_commands`, `agents`, `plugins` and `plugin_errors`, as in the

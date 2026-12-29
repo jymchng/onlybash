@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,6 +24,7 @@ import (
 	"github.com/jymchng/onlybash/internal/daemon"
 	"github.com/jymchng/onlybash/internal/editdist"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -286,6 +288,7 @@ func daemonClient(ctx context.Context) (*client.Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	tellRebuilt(filepath.Join(mgr.Home, "daemon"), first.Notice)
 	c = upgradeDaemon(ctx, mgr, c, lock, os.Stderr)
 	warnNetwork(ctx, os.Stderr)
 	key, err := mgr.ControlKey()
@@ -311,6 +314,28 @@ func daemonClient(ctx context.Context) (*client.Client, error) {
 		options = append(options, client.InsideTurn())
 	}
 	return client.New(c.BaseURL(), options...), nil
+}
+
+// tellRebuilt tells once that a daemon had to rebuild the list of conversations.
+func tellRebuilt(dir string, tell func(string)) {
+	r := store.ReadRebuilt(dir)
+	if r == nil || r.Told || tell == nil {
+		return
+	}
+	tell(r.String())
+	r.Told = true
+	r.Write(dir)
+}
+
+// rebuiltSince is what tellRebuilt told since before, for the terminal's screen,
+// which hides what went to stderr.
+func rebuiltSince(dir string, before *store.Rebuilt) string {
+	r := store.ReadRebuilt(dir)
+	if r == nil || before != nil && before.Told && before.At.Equal(r.At) {
+		return ""
+	}
+	tellRebuilt(dir, func(string) {}) // it is told now, also with ONLYBASH_QUIET
+	return r.String()
 }
 
 // ownBuildID is this binary's build id, computed once.
