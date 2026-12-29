@@ -51,12 +51,20 @@ func (e *EngineImpl) beforeFiles(ctx context.Context, cfg *Config, st *runState,
 	_ = json.Unmarshal(input, &args)
 	var paths []string
 	for _, w := range commandWrites(args.Command, cfg.Workspace, written) {
-		if len(w.paths) > 0 && !slices.Contains(paths, w.paths[0]) {
-			paths = append(paths, w.paths[0])
+		// Of a link, the file behind it too; after "cd a || cd b", both.
+		for _, p := range w.paths {
+			if !slices.Contains(paths, p) {
+				paths = append(paths, p)
+			}
 		}
 	}
+	if len(paths) > hookedFiles { // the hook would not hear of the rest
+		r := errorResult("The command names more than %d files, and a PreToolUse hook on Edit or Write has to be asked about each. Change them in several commands.", hookedFiles)
+		r.refused = true
+		return hooks.None, &r, nil
+	}
 	d = hooks.None
-	for _, p := range paths[:min(len(paths), hookedFiles)] {
+	for _, p := range paths {
 		_, err := os.Stat(p)
 		out := e.runHooks(ctx, cfg, e.fileRequest(cfg, hooks.PreToolUse, call.ID, p, err != nil))
 		notes = append(notes, hookNotes(st.ws, hooks.PreToolUse, out.Context)...)

@@ -473,7 +473,7 @@ type stdioTransport struct {
 func startStdio(cfg ServerConfig, dir string, inbound receiver) (*stdioTransport, error) {
 	cmd := exec.Command(cfg.Command, cfg.Args...)
 	cmd.Dir = dir
-	cmd.Env = envvar.WithoutTelemetry(os.Environ())
+	cmd.Env = envvar.ForMCP(os.Environ())
 	for k, v := range cfg.Env {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
