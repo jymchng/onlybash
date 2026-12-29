@@ -41,8 +41,8 @@ func TestThinkingSummariesOfRuns(t *testing.T) {
 		write(config.SettingsPath(), c.user)
 		write(filepath.Join(project, config.ProjectDir, config.SettingsFile), c.shared)
 		md := withMode("bypassPermissions", ProjectDirKey, project)
-		if c.watched {
-			md[InteractiveKey] = "true"
+		if !c.watched {
+			delete(md, InteractiveKey)
 		}
 		waitTask(t, w.srv, w.start("", "go", md))
 		if asked.Load() != c.want {

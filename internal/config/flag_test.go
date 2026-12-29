@@ -80,6 +80,7 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	"disableWorkflows":           flagSwitch(func(w Switches) bool { return w.Workflows }),
 	"enableWorkflows":            flagSwitch(func(w Switches) bool { return w.Workflows }),
 	"alwaysThinkingEnabled":      func(dir string, f *Settings) any { return ThinkingOff(dir, nil, f) },
+	"showThinkingSummaries":      func(dir string, f *Settings) any { return ThinkingSummaries(dir, nil, f) },
 	"workflowSizeGuideline":      func(dir string, f *Settings) any { return WorkflowSize(dir, f) },
 	"agentDefinitions":           func(_ string, f *Settings) any { return loaded(f).AgentDefinitions },
 	"agentModels":                func(_ string, f *Settings) any { return loaded(f).AgentModels },
