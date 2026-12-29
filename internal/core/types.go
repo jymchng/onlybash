@@ -409,6 +409,10 @@ type Session struct {
 	// ControlSocket is the session's control-socket address (uds:…), set
 	// in API responses by the per-user daemon; never stored.
 	ControlSocket string `json:"control_socket,omitempty"`
+	// PermissionModeUnsaved says for a person that the mode applies but is not
+	// stored yet. Only the answer to a change of it has it.
+	PermissionModeUnsaved string `json:"permission_mode_unsaved,omitempty"`
+
 	// ControlSocketError says why the session has no control socket
 	// although the server opens them (response only).
 	ControlSocketError string `json:"control_socket_error,omitempty"`

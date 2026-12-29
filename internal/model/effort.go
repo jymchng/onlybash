@@ -25,7 +25,7 @@ func TakenEffort(wire Wire, efforts []string, id, want string) string {
 	switch wire {
 	case WireAnthropic:
 		taken = claudeEfforts(id)
-	case WireOpenAI:
+	case WireOpenAI, WireResponses:
 		taken = append(slices.Clone(efforts), EffortLevels[:3]...)
 	case WireCodex:
 		taken = EffortLevels[:3]

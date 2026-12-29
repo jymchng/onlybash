@@ -20,6 +20,7 @@ NOT_RUN = {
     "go install ": "downloads the source",
     "go build ": "CI builds the program itself",
     "go test ": "CI runs the tests",
+    "go run ./internal/i18n/texts": "needs the source; CI runs its test",
     "ONLYBASH_E2E_BINARY=": "CI runs the tests",
     'ONLYBASH_API_TOKEN="$TOKEN"': "needs the program that the line above builds",
     "make lint test e2e gate": "CI runs the same",

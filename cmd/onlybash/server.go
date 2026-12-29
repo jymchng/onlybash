@@ -9,8 +9,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
-	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -199,6 +197,11 @@ func runDaemon() error {
 		Telemetry:    srv.Exports(),
 		Holds:        holds,
 	}
+	if holds {
+		if l := m.Listen(); l != nil {
+			srv.Socket, lock.Socket = l, l.Addr().String()
+		}
+	}
 	for _, s := range netenv.InUse() {
 		lock.Network[s.Name] = s.Shown
 	}
@@ -225,72 +228,27 @@ func runDaemon() error {
 		m.EndingTold(*ending)
 	}
 
-	// A newer client may ask this daemon to make way (PRD-052): it refuses
-	// new tasks (503 daemon_handover, which clients retry), exits once
-	// nothing runs, and the retrying client's connect starts its binary.
-	var drainMu sync.Mutex
-	draining := false
+	// A client of another version may ask this daemon to make way (PRD-052): it
+	// exits once nothing runs, and the next client's connect starts its binary.
 	maxWait := handoverMaxWait()
+	give := &handover{activity: srv.Activity, shellMax: maxWait, tick: time.Second, settle: 200 * time.Millisecond, leave: func(shells int) {
+		slog.Info("handover: idle; exiting", "background_shells", shells)
+		successor = srv.HasSchedules() // no client may come to start the next one
+		srv.API.PublishNotification(api.Notification{Type: "daemon.handover", State: "exiting"})
+		time.Sleep(200 * time.Millisecond) // let streams send it
+		stop()
+	}}
 	srv.API.SetDaemonControl(&api.DaemonControl{
 		BuildID:  func() string { return buildID.Load().(string) },
 		Activity: srv.Activity,
 		Unsaved:  srv.Unsaved,
-		Draining: func() bool {
-			drainMu.Lock()
-			defer drainMu.Unlock()
-			if !draining {
-				return false
-			}
-			// A background shell (a dev server) can run for long: prompts
-			// are not held up for it.
-			_, shells := srv.Activity()
-			return shells == 0
-		},
+		Draining: give.refuses,
 		Handover: func() bool {
-			drainMu.Lock()
-			if draining {
-				drainMu.Unlock()
-				return true
+			already := give.ask(ctx)
+			if !already {
+				slog.Info("handover requested; exiting once idle", "background_shells_limit", maxWait.String())
 			}
-			draining = true
-			drainMu.Unlock()
-			slog.Info("handover requested; refusing new tasks and exiting once idle", "max_wait", maxWait.String())
-			go func() {
-				started := time.Now()
-				t := time.NewTicker(time.Second)
-				defer t.Stop()
-				for {
-					select {
-					case <-ctx.Done():
-						return
-					case <-t.C:
-					}
-					tasks, shells := srv.Activity()
-					over := maxWait > 0 && time.Since(started) > maxWait
-					switch {
-					case tasks == 0 && (shells == 0 || over):
-						// Background shells are not waited on past the
-						// limit; the notice listed them.
-						slog.Info("handover: idle; exiting", "background_shells", shells)
-						successor = srv.HasSchedules() // no client may come to start the next one
-						srv.API.PublishNotification(api.Notification{Type: "daemon.handover", State: "exiting"})
-						time.Sleep(200 * time.Millisecond) // let streams send it
-						stop()
-						return
-					case over:
-						// Tasks still run: give the drain up rather than
-						// refuse work forever; the next stale client asks
-						// again.
-						slog.Warn("handover: tasks still running after the limit; accepting work again", "tasks", tasks, "max_wait", maxWait.String())
-						drainMu.Lock()
-						draining = false
-						drainMu.Unlock()
-						srv.API.PublishNotification(api.Notification{Type: "daemon.handover", State: "abandoned"})
-						return
-					}
-				}
-			}()
-			return false
+			return already
 		},
 	})
 	if cfg.DaemonIdle > 0 {
@@ -314,22 +272,4 @@ func runDaemon() error {
 	slog.Info("onlybash daemon listening", "url", "http://"+ln.Addr().String(), "pid", os.Getpid(),
 		"provider", cfg.Provider, "version", version, "idle_exit", cfg.DaemonIdle.String())
 	return srv.Serve(ctx, ln)
-}
-
-// handoverMaxWait is ONLYBASH_HANDOVER_MAX_WAIT (a Go duration, default
-// 30m, 0 for no limit): how long a handover waits for running work.
-func handoverMaxWait() time.Duration {
-	v := strings.TrimSpace(os.Getenv("ONLYBASH_HANDOVER_MAX_WAIT"))
-	switch v {
-	case "":
-		return 30 * time.Minute
-	case "0":
-		return 0
-	}
-	d, err := time.ParseDuration(v)
-	if err != nil || d < 0 {
-		slog.Warn("ONLYBASH_HANDOVER_MAX_WAIT is not a duration; using 30m", "value", v)
-		return 30 * time.Minute
-	}
-	return d
 }

@@ -8,6 +8,8 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // waitTexts are the commands whose answer comes later under the command, so
@@ -17,19 +19,19 @@ var waitTexts = map[string]struct {
 	text  string
 	fixed bool
 }{
-	"/resume":         {"Reading the conversations…", false},
+	"/resume":         {i18n.Mark("Reading the conversations…"), false},
 	"/rewind":         {"", false}, // its own notice, which names the step
-	"/schedule":       {"Asking the daemon…", false},
-	"/reload-skills":  {"Reading the skills…", false},
-	"/restart-daemon": {"Asking the daemon what it runs…", false},
-	"/goal-max":       {"Asking the daemon…", true},
-	"/branch":         {"Copying the conversation…", true},
-	"/fork":           {"Copying the conversation…", true},
-	"/subtask":        {"Starting the subagent…", true},
-	"/stop":           {"Stopping the session…", true},
-	"/sandbox":        {"Trying the sandbox…", false},
-	"/list-agents":    {"Asking the daemon…", false},
-	"/background":     {"Moving the session to the background…", true},
+	"/schedule":       {i18n.Mark("Asking the daemon…"), false},
+	"/reload-skills":  {i18n.Mark("Reading the skills…"), false},
+	"/restart-daemon": {i18n.Mark("Asking the daemon what it runs…"), false},
+	"/goal-max":       {i18n.Mark("Asking the daemon…"), true},
+	"/branch":         {i18n.Mark("Copying the conversation…"), true},
+	"/fork":           {i18n.Mark("Copying the conversation…"), true},
+	"/subtask":        {i18n.Mark("Starting the subagent…"), true},
+	"/stop":           {i18n.Mark("Stopping the session…"), true},
+	"/sandbox":        {i18n.Mark("Trying the sandbox…"), false},
+	"/list-agents":    {i18n.Mark("Asking the daemon…"), false},
+	"/background":     {i18n.Mark("Moving the session to the background…"), true},
 }
 
 // waitDelay is how long a command may take before it says that it waits.
@@ -55,7 +57,7 @@ func (m *model) waitFor(name, args string, cmd tea.Cmd) tea.Cmd {
 		return cmd
 	}
 	fixed := t.fixed || name == "/rewind" && strings.TrimSpace(args) == "undo"
-	w := &waitState{command: strings.TrimSpace(name + " " + args), text: t.text, fixed: fixed}
+	w := &waitState{command: strings.TrimSpace(name + " " + args), text: i18n.Look(t.text), fixed: fixed}
 	if w.text == "" {
 		w.text = m.toast
 	}
@@ -72,7 +74,7 @@ func (m *model) leaveWait() bool {
 		return false
 	}
 	w.left, m.waiting, m.toast = true, nil, ""
-	m.sessionReply(w.command, "Cancelled.", false)
+	m.sessionReply(w.command, i18n.T("Cancelled."), false)
 	return true
 }
 
@@ -82,7 +84,7 @@ func (m *model) notice() string {
 		if w.fixed {
 			return w.text
 		}
-		return w.text + " esc to cancel"
+		return w.text + i18n.T(" esc to cancel")
 	}
 	if time.Now().Before(m.toastUntil) {
 		return m.toast

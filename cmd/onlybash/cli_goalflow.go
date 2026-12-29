@@ -689,6 +689,9 @@ func goalFlowAction(sub string, args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	fmt.Fprintf(stdout, "%s: %s\n", run.ID, run.State)
+	if run.Unsaved != "" {
+		fmt.Fprintln(stderr, "⚠ "+run.Unsaved)
+	}
 	return exitOK
 }
 

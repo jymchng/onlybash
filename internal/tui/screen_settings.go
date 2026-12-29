@@ -12,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -27,14 +28,18 @@ func turnedOff(b *bool) bool { return b != nil && !*b }
 
 // randomVerb is a word for the working line.
 func (o *Options) randomVerb() string {
-	list := WorkingVerbs
+	list, own := WorkingVerbs, len(WorkingVerbs)
 	if v := o.screen().SpinnerVerbs; v != nil && len(v.Verbs) > 0 {
 		if v.Mode == "replace" {
-			list = nil
+			list, own = nil, 0
 		}
 		list = append(list[:len(list):len(list)], v.Verbs...)
 	}
-	return termtext.Printable(list[rand.Intn(len(list))])
+	i := rand.Intn(len(list))
+	if i < own {
+		return i18n.Look(list[i])
+	}
+	return termtext.Printable(list[i])
 }
 
 // strftime has the directives of timeFormat, as layouts of the time package.

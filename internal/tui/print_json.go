@@ -253,7 +253,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		case "model.restart":
 			// A broken stream was sent again: its text is streamed afresh.
 			text.Reset()
-		case "budget.unpriced", "budget.warning", "storage.failed", "model.fallback":
+		case "budget.unpriced", "budget.warning", "storage.failed", "permission.unsaved", "model.fallback":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "review.scope":
 			if reused := ReviewReused(ev.Data); reused != "" {

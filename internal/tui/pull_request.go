@@ -14,6 +14,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/pullrequest"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
@@ -46,9 +47,9 @@ func (m *model) askPR() tea.Cmd {
 		var exit *exec.ExitError
 		switch {
 		case errors.Is(err, exec.ErrNotFound):
-			hint = "install gh for PR status"
+			hint = i18n.T("install gh for PR status")
 		case errors.As(err, &exit) && exit.ExitCode() == 4: // gh's code for a missing login
-			hint = "gh auth login for PR status"
+			hint = i18n.T("gh auth login for PR status")
 		default:
 			return statusPRMsg{}
 		}

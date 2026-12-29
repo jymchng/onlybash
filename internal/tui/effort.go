@@ -8,6 +8,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -85,15 +86,15 @@ func (m *model) effortFor(provider, id string) effortInForce {
 func (e effortInForce) String() string {
 	switch {
 	case e.level == "" && e.taken != "":
-		return "auto, which runs as " + e.taken + " (maxEffortLevel)"
+		return i18n.F("auto, which runs as %s (maxEffortLevel)", e.taken)
 	case e.level == "" && e.from != "":
-		return "auto: no level is sent (" + e.from + ")"
+		return i18n.F("auto: no level is sent (%s)", e.from)
 	case e.level == "":
-		return "auto (the provider's default)"
+		return i18n.T("auto (the provider's default)")
 	case e.taken == "":
-		return e.level + " (" + e.from + "), but this model takes no level, so none is sent"
+		return i18n.F("%s (%s), but this model takes no level, so none is sent", e.level, e.from)
 	case e.taken != e.level:
-		return e.level + " (" + e.from + "), which runs as " + e.taken + " on this model"
+		return i18n.F("%s (%s), which runs as %s on this model", e.level, e.from, e.taken)
 	}
 	return e.level + " (" + e.from + ")"
 }

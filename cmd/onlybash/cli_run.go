@@ -124,6 +124,9 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 			say(stderr, "⚠ %s\n", tui.BudgetWarning(ev.Data))
 		case "storage.failed":
 			say(stderr, "⚠ %s\n", tui.StorageFailed(ev))
+		case "permission.unsaved":
+			said, _ := ev.Data["message"].(string)
+			say(stderr, "⚠ %s\n", said)
 		case "task.failed":
 			failed = true
 			if part, _ := ev.Data["partial_output"].(string); part != "" && !newStyle(stdout).enabled && !cf.json {

@@ -5,11 +5,11 @@ package tui
 // nothing; they are removed on Enter, before anything is sent.
 
 import (
-	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -41,7 +41,7 @@ func (m *model) cleanDraft() bool {
 		m.pastes[id] = clean(m.pastes[id])
 	}
 	if removed == 0 {
-		if strings.HasSuffix(m.toast, reviewHint) {
+		if strings.HasSuffix(m.toast, reviewHint()) {
 			m.toast = "" // it has been looked at
 		}
 		return false
@@ -60,14 +60,13 @@ func runsSomething(text string) bool {
 
 // reviewHint is shorter than Claude Code's "review your prompt", to fit in 60
 // columns.
-const reviewHint = " · review · enter to send"
+func reviewHint() string { return i18n.T(" · review · enter to send") }
 
 func removedNotice(n int, again bool) string {
-	what := fmt.Sprintf("Removed %d invisible %s", n, plural1(n, "character", "characters"))
 	if again {
-		return what + reviewHint
+		return i18n.N(n, "Removed %d invisible character", "Removed %d invisible characters") + reviewHint()
 	}
-	return what + " from your prompt"
+	return i18n.N(n, "Removed %d invisible character from your prompt", "Removed %d invisible characters from your prompt")
 }
 
 func (m *model) noteRemoved(n int, again bool) {
