@@ -510,6 +510,9 @@ func (m *model) setUp(o *Options) {
 	m.typed = new(typedHistory)
 	m.loadPrompts()
 	m.history = append(m.history, headerMarker)
+	if o.FromClaudeCode && !o.SafeMode && !o.RemoteServer {
+		m.history = append(m.history, newcomerLine)
+	}
 	if n := len(o.Announcements); n > 0 {
 		m.history = append(m.history, announcement(m.styles, o.Announcements[rand.IntN(n)]))
 	}

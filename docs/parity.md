@@ -78,8 +78,8 @@ Cards and names such as P19 are explained under
 | `/help` | same | (run) |
 | `/hooks` | partly | also approves; shows what does not run as unsupported (run) |
 | `/ide` | not for OnlyBash | it speaks to Claude Code's own extension in the editor (P23) |
-| `/import` | same | also Cursor's rules. Imported servers stay off until you turn them on; what would replace something is asked about by itself ([Importing](skills-and-mcp.md#importing-from-codex-gemini-cli-and-cursor), `internal/importing/importing_test.go`) |
-| `/init` | partly | writes `AGENTS.md`, not `CLAUDE.md`; no interactive form; names `/import` when Codex or Gemini CLI has something new, as there (`internal/tui/init_import_test.go`) |
+| `/import` | same | also Claude Code's own settings and Cursor's rules. Imported servers stay off until you turn them on; what would replace something is asked about by itself ([Importing](skills-and-mcp.md#importing-from-claude-code-codex-gemini-cli-and-cursor), `internal/importing/importing_test.go`, `internal/importing/claude_test.go`) |
+| `/init` | partly | writes `AGENTS.md`, not `CLAUDE.md`; no interactive form; names `/import` when Claude Code, Codex or Gemini CLI has something new (`internal/tui/init_import_test.go`) |
 | `/insights` | missing | `/usage` has the spending; P24 |
 | `/keybindings` | same | [Keybindings](tui.md#keybindings) (`internal/tui/keybindings_test.go`) |
 | `/list-agents`, `/peers` | same | conversations that ended are listed too, since the daemon can go on with them; `internal/tui/list_agents.go` (`internal/tui/small_cmds_test.go`) |

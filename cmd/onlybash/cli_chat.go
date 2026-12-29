@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/importing"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/pin"
@@ -1200,6 +1201,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		SkipCriticalRm:       envvar.Truthy(envvar.SkipCriticalRm),
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
 		Announcements:        announcements,
+		FromClaudeCode:       importing.Newcomer(),
 		MentionIgnored:       ignoredFiles,
 		FileSuggestion:       suggestFiles.Run(),
 		StatusLine:           statusLine,
