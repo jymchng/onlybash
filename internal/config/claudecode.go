@@ -106,10 +106,10 @@ func decodeAnew(data []byte, s *Settings) error {
 		return err
 	}
 	var ignored, limits []string
-	theirs := false // the sandbox object is Claude Code's
+	theirs, implied := false, false // the sandbox object is Claude Code's; see ownSandbox
 	if v, ok := raw["sandbox"]; ok && !hasSandboxMode(v) {
-		if own := ownSandbox(v); own != nil {
-			raw["sandbox"], theirs = own, true
+		if own, may := ownSandbox(v); own != nil {
+			raw["sandbox"], theirs, implied = own, true, may
 		}
 	}
 	for k, v := range raw {
@@ -141,6 +141,7 @@ func decodeAnew(data []byte, s *Settings) error {
 	}
 	s.unknown = append(unknown, unknownKeys(clean, reflect.TypeFor[Settings](), "")...)
 	if theirs && s.Sandbox != nil {
+		s.Sandbox.implied = implied
 		limits = append(limits, s.Sandbox.fit()...)
 		s.unknown = slices.DeleteFunc(s.unknown, func(k unknownKey) bool {
 			not := strings.HasPrefix(k.path, "sandbox.")

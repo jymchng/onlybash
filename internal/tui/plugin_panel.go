@@ -381,7 +381,7 @@ func (m *model) renderPluginSheet(width int) string {
 	case s.busy != "":
 		m.renderPluginTabBar(&b, s, width)
 		b.WriteString("  " + st.dim.Render(s.busy) + "\n")
-		hint = "Esc to cancel"
+		hint = "esc to cancel"
 	case s.form != nil:
 		s.form.render(&b, st, width)
 		hint = "enter to save and go on · esc to stop"
@@ -397,13 +397,13 @@ func (m *model) renderPluginSheet(width int) string {
 			b.WriteString("  " + l + "\n")
 		}
 		if end < len(lines) && !s.seenEnd {
-			hint = fmt.Sprintf("↓ or space for %d more lines, then you can approve · Esc to go back", len(lines)-end)
+			hint = fmt.Sprintf("↓ or space for %d more lines, then you can approve · esc to go back", len(lines)-end)
 			break
 		}
 		b.WriteString("\n  " + st.yellow.Render(truncate("⚠ Make sure you trust a plugin before you install it: it runs with your rights.", max(20, width-4))) + "\n\n")
 		labels, _ := m.pluginInstallChoices(s)
 		writeChoices(&b, st, width, s.menu, labels)
-		hint = "↑/↓ to navigate · Enter to select · Esc to go back"
+		hint = "↑/↓ to navigate · enter to select · esc to go back"
 	default:
 		m.renderPluginTabBar(&b, s, width)
 		hint = m.renderPluginTab(&b, s, width)

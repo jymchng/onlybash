@@ -18,7 +18,7 @@ const (
 	// DeclinedComment starts the error of a declined action with a comment.
 	DeclinedComment = "The user declined this action; nothing was run or changed. Go on, and do as they told you: "
 
-	declinedSummary = "Declined"
+	DeclinedSummary = "Declined"
 )
 
 type commentKey struct{}
