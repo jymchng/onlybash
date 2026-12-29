@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 func bashRequest(event, cmd string) Request {
@@ -122,6 +124,7 @@ func TestHookInputAndEnvironment(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "sk-secret")
 	t.Setenv("ONLYBASH_API_TOKEN", "tok-secret")
 	t.Setenv("LC_TIME", "C")
+	t.Setenv(sandbox.InCommand, "")
 	in, env := filepath.Join(w.home, "in"), filepath.Join(w.home, "env")
 	r := w.ready(hook(PreToolUse, "", command(fmt.Sprintf("cat > %s; env > %s; pwd >> %s", in, env, env))))
 	req := bashRequest(PreToolUse, "git push")
@@ -145,7 +148,7 @@ func TestHookInputAndEnvironment(t *testing.T) {
 	if strings.Contains(string(got), "secret") {
 		t.Errorf("the hook saw a secret:\n%s", got)
 	}
-	for _, want := range []string{"CLAUDE_PROJECT_DIR=" + w.project, "ONLYBASH_PROJECT_DIR=" + w.project, "HOME=" + w.home, "LC_TIME=C"} {
+	for _, want := range []string{"CLAUDE_PROJECT_DIR=" + w.project, "ONLYBASH_PROJECT_DIR=" + w.project, "HOME=" + w.home, "LC_TIME=C", sandbox.InCommand + "=1"} {
 		if !strings.Contains(string(got), want) {
 			t.Errorf("no %s in\n%s", want, got)
 		}

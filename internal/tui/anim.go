@@ -29,9 +29,9 @@ var WorkingVerbs = []string{
 // WorkingTips rotate under the spinner while a turn runs.
 var WorkingTips = []string{
 	`Tip: Say "fan out subagents" to run work in parallel`,
-	"Tip: Press shift+tab to cycle autonomy modes",
+	"Tip: Press shift+tab to cycle permission modes",
 	"Tip: Press esc to interrupt the current turn",
-	"Tip: Ask for a plan first in guided mode to steer smaller models",
+	"Tip: Type /plan to see a plan before anything changes",
 }
 
 // animTick schedules the next animation frame.

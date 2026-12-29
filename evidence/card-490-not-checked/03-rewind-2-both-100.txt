@@ -1,0 +1,30 @@
+OnlyBash v0.1.0-dev · standin-1
+DIR/proj
+
+❯ first of B
+
+● Hello from the stand-in. You said: first of B
+
+❯ second of B
+
+● Hello from the stand-in. You said: second of B
+
+❯ /resume bee
+  ⎿  Resumed "bee" (ses_my7vtyq9471eea31e8e968cf).
+
+❯ third of B
+
+Thought for 0s
+
+● Hello from the stand-in. You said: third of B
+
+✻ Pondered for 0s · 120 tokens
+
+❯ /rewind 2 both
+  ⎿  files cannot be restored: no snapshot was taken for this prompt. /rewind 2 rewinds the
+     conversation only
+────────────────────────────────────────────────────────────────────────────────────────────── bee ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

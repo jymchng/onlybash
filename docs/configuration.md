@@ -110,7 +110,7 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
   `disableAllHooks` in your own file unless `--settings` has it as `false`. None run with `--bare`.
 * **`env` and `hooks` are taken from you only.** A command, hook or MCP server that OnlyBash runs
   cannot start a conversation with them: `onlybash -p --settings …` ends there with a message.
-  On Linux the daemon checks which process is connected; on other systems the
+  On Linux and Windows the daemon checks which process is connected; on macOS the
   program looks at `ONLYBASH_IN_COMMAND` in its environment. A schedule, a tool of the agent and
   another computer cannot send settings at all.
 * `sandbox` can turn the [command sandbox](#command-sandbox) on or make it stricter,
@@ -2001,6 +2001,18 @@ on a web page never reaches it from there. A project's instruction files can for
 conversation ("don't push until I have looked") and the judge holds the agent to it; for a limit that must hold, use a deny or ask rule.
 What you write to a subagent, in `/subtask` or in its view while it works, counts for that subagent and the ones it starts;
 what you write in the conversation counts for all of them. Messages from other agents and sessions, and a skill's text, are never your word.
+<a id="programs-of-the-agent"></a>Neither is what a program sends that a command of the agent, a hook or an MCP server started, such as
+`onlybash -p` in a script that the agent runs. Such a prompt works as before; the judge gets it as the text of a program, which authorizes
+nothing. What you start yourself is yours: in your terminal, with `!`, in your own scripts, in CI, from cron and from another program.
+On Linux and Windows the daemon finds out who sent a prompt from the processes. On macOS the program says so itself, from
+`ONLYBASH_IN_COMMAND` in its environment. Two limits: a program that the agent has something else start for it (cron, a service of the
+system, a terminal of yours that it can type into) is taken for yours, and so can be one that runs as root. The
+[sandbox](#command-sandbox) keeps commands away from the daemon.
+
+In your conversations such a program decides nothing for you. It cannot answer a question of the agent or a permission prompt, approve a
+blocked action, loosen the permission mode, set a goal, start a workflow, rewind or rewrite the conversation, and what it sends there runs
+in your mode or a stricter one. It cannot save a schedule or start one either. Its own conversations, those that only such programs wrote in,
+it can steer as a client does (`onlybash -p` with any flags, the SDK), but not approve for later ones.
 Of a `!` command the judge reads the command, not its output; of `/goal` your goal, not what a check says is missing; of `/debug` what you
 say is wrong, not the logs. Text that you paste is your word. In `-p` with text from standard input the judge is told that you may not have
 written that part.
@@ -2429,10 +2441,13 @@ executor writes and reaches (PRD-060). It is off by default.
   `denyRead` and `allowRead`, `credentials.preset`, `network.allowedDomains` and
   `network.deniedDomains` are used, with absolute paths and `~/`; `allowUnsandboxedCommands`
   and `autoAllowBashIfSandboxed` are `allowUnsandboxed` and `autoAllow` (off unless
-  set). What it has besides, such as `network.strictAllowlist` and `credentials.files`, is named at the start.
+  set), and [`network.strictAllowlist` and `network.allowManagedDomainsOnly`](#only-listed-hosts)
+  count also in an object that is not enabled, once the sandbox is on. What it has
+  besides, such as `credentials.files`, is named at the start.
 * `failIfUnavailable` says what happens where there is no sandbox. `true`: OnlyBash
   does not start. `false`, and with `enabled` also when it is not set, as in Claude
-  Code: commands run without one, and the start says so. With `mode` and without the
+  Code: commands run without one, and the start says so. Not so with
+  [`strictAllowlist`](#only-listed-hosts), which would then close nothing. With `mode` and without the
   key, commands are refused.
 * **`/sandbox`** turns it on for one project, from the next turn on: with
   auto-allow, or with the usual questions. The choice is kept in
@@ -2594,6 +2609,38 @@ that names the setting.
 * Not with `"backend": "landlock"`, where the network is on or off, nor for a command in
   a read-only sandbox in plan mode, which has none.
 
+### Only listed hosts
+
+Two keys of `sandbox.network` close every host that is not listed. Nobody is asked: no
+note offers the host, `/permissions` lists it with the reason, and what you allowed
+earlier in the conversation no longer counts.
+
+```json
+{
+  "sandbox": {
+    "mode": "workspace-write",
+    "network": { "strictAllowlist": true, "allowedDomains": ["github.com"] }
+  }
+}
+```
+
+* **`strictAllowlist`** counts in your own settings, the managed ones and `--settings`.
+  `true` in one of them stays, whatever the others say. The hosts are those in the
+  `allowedDomains` of your settings and the managed ones.
+* **`allowManagedDomainsOnly`** counts in the managed settings only. The hosts are then the
+  `allowedDomains` there and the `WebFetch(domain:…)` rules in their
+  `permissions.allow`; yours do not count. `deniedDomains` count from everywhere.
+* In a project's settings both do nothing, and the start names them.
+* They go before `sandboxNetwork: true` and an agent's `sandbox.network`. With `"backend":
+  "landlock"`, where hosts cannot be told apart, commands have no network at all.
+* Where there is no sandbox no command runs, also when `"enabled": true` is in one file and the
+  key in another. Only a written `"failIfUnavailable": false` lets commands run there, with every host open.
+* A change of these settings counts from the next turn on; the turn that runs keeps what it began with.
+* They are about commands in the sandbox. `WebFetch` follows its own permission rules. A
+  command that [leaves the sandbox](#leaving-the-sandbox) reaches every host: an administrator who wants
+  no way out sets `allowUnsandboxed: false`, `failIfUnavailable: true` and a `mode` too.
+  Docker, MCP servers, hooks and commands you type yourself are not covered.
+
 ### Leaving the sandbox
 
 While the sandbox is on, the agent can ask to run one command outside it, with
@@ -2655,6 +2702,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `disableBundledSkills` | the same: none of the [skills that come with OnlyBash](skills-and-mcp.md#bundled-code-review-and-security-review) |
 | `sandbox.enabled`, `sandbox.failIfUnavailable` | the same ([Command sandbox](#command-sandbox)) |
 | `sandbox.network.allowedDomains`, `deniedDomains` | the same, from your settings and the managed ones ([Allowed hosts](#allowed-hosts)) |
+| `sandbox.network.strictAllowlist`, `allowManagedDomainsOnly` | the same ([Only listed hosts](#only-listed-hosts)) |
 | `sandbox.filesystem.allowRead`, `sandbox.credentials.preset` | the same, from your settings and the managed ones ([Hidden logins](#hidden-logins)) |
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
@@ -3089,8 +3137,8 @@ here as `plugin NAME`. A project's settings cannot switch them off
 ([plugins.md](plugins.md#hooks)).
 
 **Permissions.** Deny beats ask beats allow, across hooks and rules. A hook's
-allow is an allow rule for that one call: a deny or ask rule and plan mode
-still win. A hook's deny holds in bypass mode, where its ask does nothing. Arguments a hook rewrites
+allow is an allow rule for that one call: a deny or ask rule still wins, and so
+does [plan mode](#plan-mode) for edits and for commands that are known to change something. A hook's deny holds in bypass mode, where its ask does nothing. Arguments a hook rewrites
 (`updatedInput`) pass every check again. Calls with a hook run one at a time.
 
 **Running.** Hooks run on your machine, outside any sandbox, in the run's

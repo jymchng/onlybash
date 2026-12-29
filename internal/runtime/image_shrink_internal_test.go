@@ -151,7 +151,7 @@ func TestPictureTooLargeToShrink(t *testing.T) {
 		"many bytes":      {append(pngHeader(10, 10, 8), make([]byte, MaxPictureBytes)...), "too large to be made smaller"},
 		"webp":            {webpOf("VP8X", 9000, 10), "limit is 8000 pixels a side, and only PNG and JPEG images are made smaller"},
 		"gif":             {[]byte("GIF89a\x41\x1f\x05\x00\x00\x00"), "8001×5 and the limit is 8000 pixels a side, and only PNG and JPEG images"},
-		"damaged":         {pngHeader(9000, 10, 8), "cannot be made smaller: "},
+		"damaged":         {pngHeader(9000, 10, 8), "damaged or incomplete"},
 	} {
 		var before, after goruntime.MemStats
 		goruntime.ReadMemStats(&before)

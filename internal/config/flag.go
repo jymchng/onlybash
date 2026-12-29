@@ -214,6 +214,7 @@ func PersonalKeys(raw string) []string {
 // the task; "" when there is none.
 func (s *Settings) TaskFlag() (string, error) {
 	out := map[string]any{}
+	var wrong error
 	s.eachKey(func(key string, v reflect.Value) {
 		switch {
 		case flagUses[key] != flagTask || v.IsZero():
@@ -221,10 +222,15 @@ func (s *Settings) TaskFlag() (string, error) {
 			env := maps.Clone(s.Env)
 			maps.DeleteFunc(env, func(name, _ string) bool { return ownVariable(name) })
 			out[key] = env
+		case key == "sandbox" && s.Sandbox.implied:
+			out[key], wrong = s.Sandbox.asEnabled()
 		default:
 			out[key] = v.Interface()
 		}
 	})
+	if wrong != nil {
+		return "", errs.Errorf("--settings: %w", wrong)
+	}
 	if len(out) == 0 {
 		return "", nil
 	}
@@ -314,16 +320,18 @@ func (s *SandboxSettings) tightened(f *SandboxSettings) *SandboxSettings {
 		out.opens(f, s)
 		out.Network.AllowedDomains = appendNew(slices.Clone(f.Network.AllowedDomains), s.Network.AllowedDomains...)
 		out.Network.DeniedDomains = appendNew(slices.Clone(f.Network.DeniedDomains), s.Network.DeniedDomains...)
+		out.Network.closeAs(&f.Network, &s.Network)
 		return &out
 	}
 	out := *s
+	out.Network.closeAs(&f.Network, &s.Network)
 	if modeRank(f.Mode) > modeRank(out.Mode) {
 		out.Mode = f.Mode
 	}
 	if f.ProtectGit == "all" {
 		out.ProtectGit = f.ProtectGit
 	}
-	out.FailIfUnavailable = requiredBy(s, f)
+	out.requiredBy(s, f)
 	no := false
 	if f.AllowUnsandboxed != nil && !*f.AllowUnsandboxed {
 		out.AllowUnsandboxed = &no
