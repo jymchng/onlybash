@@ -38,6 +38,7 @@ type transcriptView struct {
 	prompts []int // lines on which a prompt starts
 	width   int
 	errs    int
+	laid    []laidEntry // what lay drew of each entry
 }
 
 type transcriptMsg struct {
@@ -143,9 +144,14 @@ func (m *model) transcriptLines() []string {
 func (t *transcriptView) lay(m *model) {
 	t.lines, t.prompts = []string{}, nil
 	blank := true
-	add := func(text string, prompt bool) {
-		ce := newCachedEntry(text, false, t.width)
-		if len(ce.lines) == 0 {
+	laid := laidEntry{width: t.width}
+	put := func(s laidStep) {
+		ce, prompt := s.text, s.prompt
+		if ce == nil {
+			blank = true
+			return
+		}
+		if len(ce.lines) == 0 || s.gap && blank {
 			return
 		}
 		if !blank && (ce.startsOpener || prompt) {
@@ -155,6 +161,15 @@ func (t *transcriptView) lay(m *model) {
 			t.prompts = append(t.prompts, len(t.lines))
 		}
 		t.lines, blank = append(t.lines, ce.lines...), !ce.lastNonblank
+	}
+	step := func(s laidStep) {
+		laid.steps = append(laid.steps, s)
+		put(s)
+	}
+	add := func(text string, prompt bool) {
+		ce := newCachedEntry(text, false, t.width)
+		ce.raw = "" // kept no longer than needed
+		step(laidStep{text: &ce, prompt: prompt})
 	}
 	from := m // whose errors: a viewed agent's come from its replay, at the end
 	if m.viewKey != "" {
@@ -179,10 +194,25 @@ func (t *transcriptView) lay(m *model) {
 	st := stylesFor(o)
 	results, done := map[string]map[string]any{}, map[string]bool{}
 	(&transcriptPart{entries: t.entries}).addResults(results)
-	for _, en := range t.entries {
+	before := t.laid
+	t.laid = make([]laidEntry, 0, len(t.entries))
+	for i, en := range t.entries {
 		at, _ := time.Parse(time.RFC3339, str(en["timestamp"]))
 		if !at.IsZero() {
 			errorsBefore(at)
+		}
+		laid = laidEntry{en: en, width: t.width}
+		laid.uses(results, done)
+		if i < len(before) && before[i].same(&laid) {
+			laid = before[i]
+			for _, s := range laid.steps {
+				put(s)
+			}
+			for _, id := range laid.shows {
+				done[id] = true
+			}
+			t.laid = append(t.laid, laid)
+			continue
 		}
 		content := str(en["content"])
 		switch str(en["role"]) {
@@ -212,12 +242,11 @@ func (t *transcriptView) lay(m *model) {
 				add(st.yellow.Render(wrapPrompt(noticeMark+stripANSI(n), flowWidth))+"\n", false)
 			}
 			if s := answerStamp(o, at, str(en["model"]), t.width); s != "" {
-				if !blank {
-					add("\n", false)
-					blank = true
-				}
+				line := newCachedEntry("\n", false, t.width)
+				step(laidStep{text: &line, gap: true})
+				step(laidStep{})
 				add(st.dim.Render(s)+"\n", false)
-				blank = true
+				step(laidStep{})
 			}
 			if r, _ := en["reasoning"].(map[string]any); strings.TrimSpace(str(r["text"])) != "" {
 				add(renderLines(st.dim, "  ", strings.TrimSpace(str(r["text"]))), false)
@@ -240,6 +269,7 @@ func (t *transcriptView) lay(m *model) {
 		if en["stopped"] == true {
 			add(stoppedMark(o), false)
 		}
+		t.laid = append(t.laid, laid)
 	}
 	errorsBefore(time.Time{})
 	t.lines = trimTrailingBlank(t.lines)
