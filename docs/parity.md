@@ -244,8 +244,8 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 
 | Event | Status | Difference, and proof |
 | --- | --- | --- |
-| `PreToolUse` | partly | a matcher `Edit` or `Write` never fires, as there is no such tool; it is named with that reason (`internal/hooks/config.go`) |
-| `PostToolUse`, `PostToolUseFailure` | partly | no `classifierContext` (`internal/runtime/more_hooks_test.go`, `internal/runtime/hook_fields_test.go`) |
+| `PreToolUse` | partly | on `Edit` or `Write` it is asked about the files that a command names, with their path only; what a script changes is not known before ([Hooks on Edit and Write](configuration.md#hooks-on-edit-and-write), `internal/runtime/file_hooks_test.go`) |
+| `PostToolUse`, `PostToolUseFailure` | partly | on `Edit` or `Write` it runs for each file that a command changed, as far as snapshots see them (`internal/runtime/file_hooks_test.go`); no `classifierContext` (`internal/runtime/more_hooks_test.go`, `internal/runtime/hook_fields_test.go`) |
 | `PermissionRequest` | on purpose | cannot allow what an ask rule sends to you; `updatedPermissions` cannot write `projectSettings`, turn on bypass mode, take `deny` and `ask` rules out of a file or add folders (`internal/runtime/hook_updates_test.go`) |
 | `PreCompact` | same | `internal/hooks/run_test.go` |
 | `UserPromptSubmit` | same | `internal/hooks/run_test.go`, `internal/hooks/updates_test.go`; the message about a blocked prompt never has the prompt |
