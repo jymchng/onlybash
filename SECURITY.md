@@ -90,8 +90,8 @@ text can ask for anything. These do not give a yes:
   A program that the agent, a hook or an MCP server starts is told apart from you when it
   uses OnlyBash's daemon: what it sends is not your word, and in your conversations it
   answers no question and loosens no mode. Limits: on macOS this rests on a variable in the
-  program's environment, which it can remove. The check is no proof against a program
-  that hides from it on purpose. A program outside the sandbox can also have
+  program's environment, which it can remove; on Linux a sender that cannot be made out is
+  refused while anything the agent started runs. A program outside the sandbox can also have
   something else start it (cron, a system service, a terminal of yours), and can write the
   files that you can. [The sandbox](docs/configuration.md#command-sandbox) prevents that.
 
