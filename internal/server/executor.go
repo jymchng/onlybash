@@ -692,6 +692,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		TranscriptPath: filepath.Join(ws, "memory", "transcript.json"),
 		Unsaved:        s.transcripts,
 		Conversations:  e.conversations(task),
+		Past:           e.past(task),
 		// Read per run so /autocompact applies from the next turn.
 		AutoCompactTokens: config.AutoCompactThreshold(flag),
 		CompactWarm:       config.CompactWarm(flag),

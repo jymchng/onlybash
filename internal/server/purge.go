@@ -232,6 +232,9 @@ func (p *purge) plan(ctx context.Context) (*core.PurgePlan, error) {
 	stays(sandboxes, "The choice of a sandbox for %d of its folders: without it, commands could do more than you allowed.")
 	stays(servers, "What %d approved MCP servers of the project were, so that a changed one asks again.")
 	stays(plugins, "Where %d plugins may run: onlybash plugin uninstall.")
+	if exists(filepath.Join(config.ReportsDir(), "report.html")) {
+		out.Stays = append(out.Stays, "The reports of /insights, which are about all projects: "+config.ReportsDir())
+	}
 	out.Stays = append(out.Stays, "What was spent (onlybash usage).", "OnlyBash's logs and pasted images, which are not kept by project.")
 	return out, nil
 }

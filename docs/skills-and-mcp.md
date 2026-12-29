@@ -510,6 +510,31 @@ left out whole, and you see which. A line `@other-file.md` is not replaced by th
 - As above, only you can start them, a skill of your own with the name replaces
   one, `skillOverrides` switches one off, and `disableBundledSkills` all of them.
 
+### /insights and /team-onboarding
+
+| Command | What it does |
+| --- | --- |
+| `/insights` | Writes a report on how you work: which projects you work on, what you ask for, what got in the way and what may be worth a try |
+| `/team-onboarding [what to add]` | Has the agent write `ONBOARDING.md`, a guide that a new teammate pastes as their first message |
+
+Both go by the conversations of the last 30 days on this computer: `/insights` by those of
+all projects, `/team-onboarding` by those of this project only. The newest 200 with two prompts
+or more count, fewer when the model's context is small; the report then says "200 (412 total)".
+
+**You are asked before anything is sent**, with the model it goes to, how many conversations
+and about how many tokens. What goes there is up to five prompts of each conversation,
+shortened, and counts of tools, programs, commands, MCP servers and errors. The model's answers,
+the output of commands and files are not in it, and a prompt with a line that looks like a key
+or password is left out. Nothing goes anywhere else, and the tokens cost what they always do.
+With `-p` nobody can be asked: it says what it would send, and `onlybash -p "/insights yes"`
+does it. A command of the agent, another session and a subagent cannot start either.
+
+The report is `~/.onlybash/usage-data/report.html`, a page that loads nothing from elsewhere,
+with a copy for each run beside it. With `cleanupPeriodDays` set, old ones are deleted
+like [old conversations](configuration.md#deleting-old-conversations); else they stay. Read
+`ONBOARDING.md` before you pass it on: the model is told to leave out what is personal, and it can
+miss something. It is not committed.
+
 ### /batch
 
 `/batch migrate src/ from JavaScript to TypeScript` is for a change that touches the whole

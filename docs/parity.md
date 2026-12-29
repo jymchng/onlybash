@@ -80,7 +80,7 @@ Cards and names such as P19 are explained under
 | `/ide` | not for OnlyBash | it speaks to Claude Code's own extension in the editor (P23) |
 | `/import` | same | also Cursor's rules. Imported servers stay off until you turn them on; what would replace something is asked about by itself ([Importing](skills-and-mcp.md#importing-from-codex-gemini-cli-and-cursor), `internal/importing/importing_test.go`) |
 | `/init` | partly | writes `AGENTS.md`, not `CLAUDE.md`; no interactive form; names `/import` when Codex or Gemini CLI has something new, as there (`internal/tui/init_import_test.go`) |
-| `/insights` | missing | `/usage` has the spending; P24 |
+| `/insights` | partly | asks before anything is sent, and reads up to 200 conversations of the last 30 days, prompts and counts only; each run reads them again. No estimate for auto mode. How the report looks is our own ([`/insights`](skills-and-mcp.md#insights-and-team-onboarding), `internal/runtime/insights_test.go`) |
 | `/keybindings` | same | [Keybindings](tui.md#keybindings) (`internal/tui/keybindings_test.go`) |
 | `/list-agents`, `/peers` | same | conversations that ended are listed too, since the daemon can go on with them; `internal/tui/list_agents.go` (`internal/tui/small_cmds_test.go`) |
 | `/login`, `/logout` | partly | for the OnlyBash account ([account.md](account.md)); a model provider is `onlybash auth login` in a shell. `/logout` does not leave the program |
@@ -115,7 +115,7 @@ Cards and names such as P19 are explained under
 | `/subtask` | same | [`/fork` and `/subtask`](tui.md#fork-and-subtask) (`internal/server/fork_test.go`) |
 | `/ship`, `/steward` | partly | on GitHub with `gh`; the model makes the commit, the push and the pull request itself, so each asks or runs as your rules say, and there is no countdown before them. Not on GitLab, Bitbucket or Azure DevOps ([`/ship`](skills-and-mcp.md#bundled-ship-and-steward); `internal/runtime/ship_test.go`, `internal/server/ship_test.go`) |
 | `/tasks`, `/bashes` | same | names a subagent's model; also the goal and the copies made with `/fork`; asks before it removes a reminder or stops either of these ([`/tasks`](tui.md#tasks); `internal/tui/bgtasks_test.go`) |
-| `/team-onboarding` | missing | P24 |
+| `/team-onboarding` | partly | asks before anything is sent; goes by this project's conversations only, since the guide is for others; the parts of the guide are our own, written to `ONBOARDING.md`. No link to share, which is a service of claude.ai ([`/team-onboarding`](skills-and-mcp.md#insights-and-team-onboarding), `internal/runtime/insights_test.go`) |
 | `/terminal-setup` | partly | the binding for Shift+Enter in VS Code, Cursor, Devin Desktop, Alacritty and Zed; does not change `gpuAcceleration` or the wheel of the editor, and says for Apple's Terminal and iTerm2 what to turn on instead of doing it ([Shift+Enter](tui.md#shiftenter), `internal/termsetup/termsetup_test.go`) |
 | `/focus` | same | [The focus view](tui.md#the-focus-view), `internal/tui/focus_test.go`; the lines are counted from the file snapshots |
 | `/theme` | partly | [Themes](tui.md#themes): `auto`, files, a new one or a change with a live preview (`internal/tui/theme_editor_test.go`), a changed file counts at once; 15 of the tokens, the others colour what is not here or are ignored; the list shows the marked one, `Ctrl+T` switches the colours of code; two themes with high contrast are ours |

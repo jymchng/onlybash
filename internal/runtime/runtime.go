@@ -126,6 +126,10 @@ type Config struct {
 	// Conversations lists the transcripts of this project's latest
 	// conversations, for /fewer-permission-prompts. Optional.
 	Conversations func(ctx context.Context) []string
+	// Past lists the conversations used since then, the newest first, of this
+	// project or of all, for /insights and /team-onboarding. Nil: not for this
+	// run, which no person started here.
+	Past func(ctx context.Context, everywhere bool, since time.Time) ([]Past, error)
 	// AutoCompactTokens compacts the transcript (see Compact) before a turn
 	// whose context has reached this many tokens; 0 disables it. A request
 	// the provider rejects as too long is compacted and retried either way.

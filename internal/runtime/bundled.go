@@ -82,6 +82,11 @@ func (e *EngineImpl) bundledPrompt(ctx context.Context, cfg *Config, dir, name, 
 		return fewerPrompts(ctx, cfg)
 	case skills.StatusLine:
 		return statusLinePrompt(line), "", nil
+	case skills.Insights:
+		said, err = insights(ctx, cfg, line)
+		return "", said, err
+	case skills.TeamOnboarding:
+		return onboardingPrompt(ctx, cfg, line)
 	case skills.Batch:
 		prompt, err = cfg.batchPrompt(&reviewGit{ctx: ctx, cfg: cfg, dir: dir}, line)
 		return prompt, "", err
