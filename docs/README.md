@@ -1,5 +1,18 @@
 # OnlyBash documentation
 
+New here? [Install it and start](../README.md#install), then:
+
+| You ask | Answer |
+| --- | --- |
+| How do I sign in, or use a local model? | [Sign in](config-guide.md#chatgpt-sign-in), [Ollama and LM Studio](guides/questions-answered.md#how-do-i-use-my-local-models-ollama-lm-studio) |
+| The first start fails. What now? | [What to do](guides/questions-answered.md#the-first-start-fails-what-do-i-do) |
+| Why does it ask whether I trust the repository? | [Trust](guides/questions-answered.md#repository-trust) |
+| How do I undo what it changed? | [Undo](guides/questions-answered.md#how-do-i-undo-the-files-a-turn-changed) |
+| What did it cost? | [Spending](guides/questions-answered.md#spending) |
+| Where is my conversation? | `onlybash --resume` lists those of this folder |
+
+## All documents
+
 | Document | Read it when |
 | --- | --- |
 | [Quick start](../README.md#quick-start) | You want to start a conversation or pipe input to a model. |
