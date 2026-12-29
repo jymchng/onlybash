@@ -1205,6 +1205,7 @@
   "Not checked by auto mode": "Vom Auto-Modus nicht geprüft",
   "Not covered by snapshots, never touched: %s%s": "Nicht in den Snapshots, bleibt unberührt: %s%s",
   "Not deleted. ": "Nicht gelöscht. ",
+  "Not in the sandbox, by excludedCommands: %s": "Nicht in der Sandbox, wegen excludedCommands: %s",
   "Not installed with it: %s": "Nicht mit installiert: %s",
   "Not kept for later conversations: ": "Nicht für spätere Unterhaltungen gemerkt: ",
   "Not kept for this repository: ": "Nicht für dieses Repository gemerkt: ",
