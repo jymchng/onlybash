@@ -105,13 +105,13 @@ func (s *Settings) Check() []error {
 		p := s.Providers[n]
 		key := "providers." + n
 		oneOf(key+".api", p.API, false, "openai", "anthropic", "codex", "fake")
-		oneOf(key+".auth", p.Auth, true, "apiKey", "optional", "none", "chatgpt-oauth", AuthAWS, AuthGoogle)
+		oneOf(key+".auth", p.Auth, true, "apiKey", "optional", "none", "chatgpt-oauth", AuthAWS, AuthGoogle, AuthAzure)
 		if p.PromptCache != "" {
 			if _, err := model.ParseCacheStyle(p.PromptCache); err != nil {
 				bad(key+".promptCache", p.PromptCache, "auto, cache_control, key or off")
 			}
 		}
-		if p.InCloud() && p.API != "" && p.API != string(model.WireAnthropic) {
+		if p.InCloud() && !p.signsIn(AuthAzure) && p.API != "" && p.API != string(model.WireAnthropic) {
 			bad(key+".api", p.API, "anthropic, with auth "+p.Auth)
 		}
 		if r := p.Reasoning; r != nil {

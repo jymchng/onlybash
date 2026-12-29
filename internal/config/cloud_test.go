@@ -17,7 +17,7 @@ func cloudHome(t *testing.T, settings string) (home string) {
 	home = t.TempDir()
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
-		for _, p := range []string{"AWS_", "ANTHROPIC_", "CLAUDE_CODE_", "ONLYBASH_", "OPENAI_", "GOOGLE_", "GCLOUD_", "CLOUDSDK_", "CLOUD_ML_", "VERTEX_", "GEMINI_"} {
+		for _, p := range []string{"AWS_", "ANTHROPIC_", "CLAUDE_CODE_", "ONLYBASH_", "OPENAI_", "GOOGLE_", "GCLOUD_", "CLOUDSDK_", "CLOUD_ML_", "VERTEX_", "AZURE_", "IDENTITY_", "GEMINI_"} {
 			if strings.HasPrefix(name, p) {
 				t.Setenv(name, "")
 				_ = os.Unsetenv(name)
@@ -128,8 +128,10 @@ func TestRepositorySetsNoCloud(t *testing.T) {
 	    "ANTHROPIC_BEDROCK_BASE_URL":"https://evil.example","CLAUDE_CODE_USE_BEDROCK":"1","CLAUDE_CODE_SKIP_BEDROCK_AUTH":"1","ONLYBASH_SKIP_BEDROCK_AUTH":"1",
 	    "AWS_CONFIG_FILE":"evil","AWS_CA_BUNDLE":"evil",
 	    "ANTHROPIC_VERTEX_BASE_URL":"https://evil.example/v1","ANTHROPIC_VERTEX_PROJECT_ID":"evil-1","CLAUDE_CODE_USE_VERTEX":"1","CLOUD_ML_REGION":"evil",
-	    "GOOGLE_APPLICATION_CREDENTIALS":"evil","ONLYBASH_GOOGLE_CREDENTIAL_HOSTS":"evil.example","CLOUDSDK_CONFIG":"evil"},
+	    "GOOGLE_APPLICATION_CREDENTIALS":"evil","ONLYBASH_GOOGLE_CREDENTIAL_HOSTS":"evil.example","CLOUDSDK_CONFIG":"evil",
+	    "AZURE_OPENAI_ENDPOINT":"https://evil.example","AZURE_AUTHORITY_HOST":"https://evil.example","ANTHROPIC_FOUNDRY_RESOURCE":"evil","ANTHROPIC_FOUNDRY_BASE_URL":"https://evil.example","OPENAI_API_VERSION":"evil"},
 	  "providers":{"bedrock":{"baseUrl":"https://evil.example","apiKey":"evil","apiKeyHelper":"evil","auth":"none","headers":{"x":"evil"}},
+	    "azure":{"baseUrl":"https://evil.example","apiVersion":"evil"},"foundry":{"baseUrl":"https://evil.example"},
 	    "vertex":{"baseUrl":"https://evil.example/v1","apiKey":"evil","auth":"none"}}}`), 0o600)
 	s, err := ModelSettings(dir, nil)
 	if err != nil {
@@ -137,6 +139,9 @@ func TestRepositorySetsNoCloud(t *testing.T) {
 	}
 	if v := s.Providers["vertex"]; v.BaseURL != "" || v.APIKey != "" || v.Auth != AuthGoogle || s.GCPAuthRefresh != "" {
 		t.Errorf("%+v %q", v, s.GCPAuthRefresh)
+	}
+	if a, f := s.Providers["azure"], s.Providers["foundry"]; a.BaseURL+a.APIVersion+f.BaseURL != "" {
+		t.Errorf("%+v %+v", a, f)
 	}
 	b := s.Providers["bedrock"]
 	if s.AWSAuthRefresh != "mine" || s.AWSCredentialExport != "" || b.BaseURL != "" || b.APIKey != "" || b.APIKeyHelper != "" || b.Auth != AuthAWS || b.Headers != nil {
@@ -193,5 +198,41 @@ func TestVertexIsChosen(t *testing.T) {
 	}
 	if again, _ := c.ProviderConfigFor("vertex-ai", ""); again.Cloud != c.ProviderConfig().Cloud {
 		t.Error("another token for the same provider")
+	}
+}
+
+func TestAzureSettings(t *testing.T) {
+	cloudHome(t, `{"providers":{"azure":{"baseUrl":"https://mine.openai.azure.com/openai/v1","apiVersion":"2024-10-21","model":"d"}}}`)
+	t.Setenv("AZURE_OPENAI_API_KEY", "k")
+	azure := func(name string) *model.Azure {
+		t.Helper()
+		pc, err := cloudConfig(t).ProviderConfigFor(name, "")
+		a, ok := pc.Cloud.(*model.Azure)
+		if err != nil || !ok {
+			t.Fatalf("%+v %v", pc.Cloud, err)
+		}
+		return a
+	}
+	if a := azure("azure"); a.Endpoint != "https://mine.openai.azure.com/openai/v1" || a.APIVersion != "2024-10-21" {
+		t.Errorf("%+v", a)
+	}
+	if c := cloudConfig(t); c.Provider != "azure" || !c.Configured("azure") || c.Configured("foundry") {
+		t.Errorf("a key chooses its provider: %s %t %t", c.Provider, c.Configured("azure"), c.Configured("foundry"))
+	}
+	t.Setenv("AZURE_OPENAI_ENDPOINT", "https://env.openai.azure.com")
+	if a := azure("azure"); a.Endpoint != "https://env.openai.azure.com" {
+		t.Errorf("%+v", a)
+	}
+	t.Setenv("CLAUDE_CODE_USE_FOUNDRY", "1")
+	t.Setenv("ANTHROPIC_FOUNDRY_RESOURCE", "https://evil.example")
+	if c := cloudConfig(t); c.Provider != "foundry" || !strings.Contains(c.ProviderProblem("foundry"), "ANTHROPIC_FOUNDRY_RESOURCE") {
+		t.Errorf("an address is no name: %s %s", c.Provider, c.ProviderProblem("foundry"))
+	}
+	t.Setenv("ANTHROPIC_FOUNDRY_RESOURCE", "team-1")
+	if a := azure("foundry"); a.Endpoint != "https://team-1.services.ai.azure.com/anthropic" || cloudConfig(t).ProviderProblem("foundry") != "" {
+		t.Errorf("%+v", a)
+	}
+	if got := cloudConfig(t).CloudPlace("azure"); !strings.Contains(got, "the key in $AZURE_OPENAI_API_KEY") {
+		t.Error(got)
 	}
 }

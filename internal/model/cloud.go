@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/jymchng/onlybash/internal/cloud"
 	"github.com/jymchng/onlybash/internal/envvar"
@@ -12,7 +13,7 @@ import (
 )
 
 // Cloud hosts a model API at addresses of its own, with credentials of its
-// own: Amazon Bedrock. The API's bodies stay the ones of ProviderConfig.Wire.
+// own: Amazon Bedrock, Google Cloud, Azure. The API's bodies stay the ones of ProviderConfig.Wire.
 type Cloud interface {
 	// newAttempt starts one request; each has the credentials of its time.
 	newAttempt() cloudAttempt
@@ -24,7 +25,7 @@ type Cloud interface {
 
 // cloudAttempt is a request with one set of credentials.
 type cloudAttempt interface {
-	// messages builds the request for the body of the Messages API.
+	// messages builds the request for a body of the provider's API.
 	messages(ctx context.Context, cfg ProviderConfig, model string, body []byte) (*http.Request, error)
 	// stream makes the answer one of server-sent events, or says why not.
 	stream(cfg ProviderConfig, resp *http.Response) error
@@ -45,11 +46,25 @@ func CloudSwitch(name string) bool {
 	return envvar.Truthy("CLAUDE_CODE_" + name)
 }
 
-// sendCloud is send for an API that a cloud hosts. Credentials that the cloud
-// no longer takes are looked up again once, and then the person's own command
-// signs in again, once.
+// sendCloud is send for an API that a cloud hosts.
 func (a *Anthropic) sendCloud(ctx context.Context, modelName string, payload []byte, st *streamState) (*Response, error) {
-	c := a.cfg.Cloud
+	resp, err := cloudAnswer(ctx, a.cfg, streamClientOr(a.cfg.HTTPClient), modelName, payload)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	out, err := readAnthropicStream(ctx, resp, st)
+	if err != nil {
+		return nil, err
+	}
+	return a.response(out, modelName), nil
+}
+
+// cloudAnswer sends payload and returns the answer once there is a good one.
+// Credentials that the cloud no longer takes are looked up again once, and
+// then the person's own command signs in again, once.
+func cloudAnswer(ctx context.Context, cfg ProviderConfig, client *http.Client, modelName string, payload []byte) (*http.Response, error) {
+	c := cfg.Cloud
 	lookedUp, signedIn := false, false
 	signIn := func() bool {
 		if signedIn {
@@ -61,8 +76,8 @@ func (a *Anthropic) sendCloud(ctx context.Context, modelName string, payload []b
 	}
 	for {
 		try := c.newAttempt()
-		resp, gaveUp, err := doWithRetry(ctx, staying(streamClientOr(a.cfg.HTTPClient)), func() (*http.Request, error) {
-			return try.messages(ctx, a.cfg, modelName, payload)
+		resp, gaveUp, err := doWithRetry(ctx, staying(client), func() (*http.Request, error) {
+			return try.messages(ctx, cfg, modelName, payload)
 		})
 		if err != nil {
 			if ctx.Err() != nil {
@@ -72,17 +87,17 @@ func (a *Anthropic) sendCloud(ctx context.Context, modelName string, payload []b
 				if no.SignIn && signIn() {
 					continue
 				}
-				return nil, credentialProblem(a.cfg, no)
+				return nil, credentialProblem(cfg, no)
 			}
-			return nil, try.unreachable(a.cfg, err)
+			return nil, try.unreachable(cfg, err)
 		}
 		if resp.StatusCode != http.StatusOK {
 			raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 			_ = resp.Body.Close()
 			if err != nil {
-				return nil, errs.Errorf("%s: read response: %w", a.cfg.displayName(), err)
+				return nil, errs.Errorf("%s: read response: %w", cfg.displayName(), err)
 			}
-			problem, renew := try.refused(a.cfg, modelName, resp, raw)
+			problem, renew := try.refused(cfg, modelName, resp, raw)
 			if renew && !lookedUp {
 				lookedUp = true
 				continue
@@ -92,15 +107,11 @@ func (a *Anthropic) sendCloud(ctx context.Context, modelName string, payload []b
 			}
 			return nil, withGaveUp(problem, gaveUp)
 		}
-		defer resp.Body.Close()
-		if err := try.stream(a.cfg, resp); err != nil {
+		if err := try.stream(cfg, resp); err != nil {
+			_ = resp.Body.Close()
 			return nil, err
 		}
-		out, err := readAnthropicStream(ctx, resp, st)
-		if err != nil {
-			return nil, err
-		}
-		return a.response(out, modelName), nil
+		return resp, nil
 	}
 }
 
@@ -113,7 +124,9 @@ func staying(c *http.Client) *http.Client {
 }
 
 func credentialProblem(cfg ProviderConfig, err *cloud.CredentialError) error {
-	return &Problem{who: cfg.displayName(), What: err.What, Do: err.Do, cause: err, kind: ErrInvalidRequest, failure: "authentication_failed"}
+	// The packages of the clouds do not know the provider's name.
+	do := strings.Replace(err.Do, "onlybash auth login ·", "onlybash auth login "+cfg.Name+" ·", 1)
+	return &Problem{who: cfg.displayName(), What: err.What, Do: do, cause: err, kind: ErrInvalidRequest, failure: "authentication_failed"}
 }
 
 // signInNotice shows what a sign-in command prints where a person sees that

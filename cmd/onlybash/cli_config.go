@@ -75,7 +75,7 @@ Keys (camelCase, as in Claude Code's settings.json):
   disabledMcpServers             other MCP servers that are off
   providers.NAME.FIELD           define or override a provider. FIELD: title, api
                                  (openai|anthropic|codex), baseUrl, auth (apiKey|optional|
-                                 none|chatgpt-oauth|aws-sigv4|google-oauth), apiKey, apiKeyEnv, apiKeyHelper,
+                                 none|chatgpt-oauth|aws-sigv4|google-oauth|azure), apiVersion, apiKey, apiKeyEnv, apiKeyHelper,
                                  authHeader, headers.NAME, model, models, discoverModels,
                                  modelPricing, aliases, local, hidden, disabled
                                  discoverModels true: /model lists <baseUrl>/models.

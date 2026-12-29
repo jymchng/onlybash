@@ -138,6 +138,8 @@ tools. No model is named anywhere: `/model` lists what the cloud offers you.
 | --- | --- | --- |
 | `bedrock` | AWS credentials, or a Bedrock API key | **no** |
 | `vertex` | Google's Application Default Credentials | **no** |
+| `azure` | the resource's key, or Microsoft Entra (`az login`) | **no** |
+| `foundry` | the same, for Anthropic's models at Azure | **no** |
 
 "No" means: written from the vendor's public documentation, tested against
 stand-ins, with signatures checked against the vendor's published examples.
@@ -266,6 +268,55 @@ list is refused, name a model: `onlybash --model MODEL-ID`.
 `CLAUDE_CODE_SKIP_VERTEX_AUTH=1` when it adds the token itself.
 
 What was said above about mistakes and about what stays private is so here too.
+
+### Azure
+
+A resource of your own at Azure. `azure` is for OpenAI's models and others that
+speak Chat Completions, `foundry` for Anthropic's models at Microsoft Foundry.
+
+```sh
+export AZURE_OPENAI_ENDPOINT=https://my-resource.openai.azure.com
+export AZURE_OPENAI_API_KEY=…         # or none, after: az login
+onlybash --provider azure --model my-deployment
+```
+
+```sh
+export CLAUDE_CODE_USE_FOUNDRY=1
+export ANTHROPIC_FOUNDRY_RESOURCE=my-resource     # the name, not the address
+export ANTHROPIC_FOUNDRY_API_KEY=…    # or none, after: az login
+onlybash
+```
+
+A model is the name of one of your **deployments**. After `az login`, `/model` lists
+them. Azure does not tell them to a key; name them then:
+
+```json
+{
+  "provider": "azure",
+  "providers": {
+    "azure": { "baseUrl": "https://my-resource.openai.azure.com", "models": ["my-deployment"], "model": "my-deployment" }
+  }
+}
+```
+
+**The API's version.** Without one, OnlyBash uses Azure's v1 API, which needs none
+(`https://my-resource.openai.azure.com/openai/v1/`). For the older, dated API set
+`OPENAI_API_VERSION=2024-10-21` or `"apiVersion"` in the provider's settings; the
+deployment then goes into the address. An address that ends in `/v1` or names a deployment
+already is used as it is.
+
+**Credentials**, the first that there is: a token from another program
+(`AZURE_OPENAI_AD_TOKEN`, `ANTHROPIC_FOUNDRY_AUTH_TOKEN`); the resource's key
+(`AZURE_OPENAI_API_KEY`, `ANTHROPIC_FOUNDRY_API_KEY`, `onlybash auth login azure`);
+Microsoft Entra as in Azure's own libraries: a service principal (`AZURE_TENANT_ID`,
+`AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`), a workload identity
+(`AZURE_FEDERATED_TOKEN_FILE`), the machine's managed identity, `az login`. A service
+principal with a certificate is not supported. A token is renewed five minutes before
+it ends. Your identity needs the role Foundry User or Cognitive Services User on the
+resource, and the resource a name of its own (a custom subdomain).
+
+**A gateway:** its address in `AZURE_OPENAI_ENDPOINT` or `ANTHROPIC_FOUNDRY_BASE_URL`;
+`CLAUDE_CODE_SKIP_FOUNDRY_AUTH=1` when it adds the credentials itself.
 
 ## Several providers
 
