@@ -33,6 +33,7 @@ the GitHub release notes.
 
 ### Fixed
 
+- **`onlybash attach` no longer crashes at its start**, as it did since v0.8.209. `onlybash agents` had the same fault in it. (card #508)
 - A conversation could look idle for a moment between the end of a turn and the messages that waited for it. (card #520)
 - A slow git no longer leaves the status line empty. (card #520)
 - A turn waits for a skill that runs apart (`context: fork`) while an earlier use of it still works. (card #520)
