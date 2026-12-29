@@ -77,17 +77,12 @@ type Options struct {
 	Settings                      string   // --settings, as config.TaskFlag writes it
 	SettingSources                string   // --setting-sources: user,project,local
 	// SavedEffort are the levels in the settings files.
-	Ultracode   *bool // --effort or /effort ultracode; nil: as the settings say
-	SavedEffort *config.EffortSettings
-	// PipedInput says that InitialPrompt has text from standard input.
-	PipedInput bool
-	// SkipCriticalRm and SkipMountedRm turn off questions about removals
-	// (PRD-075); they come from the environment onlybash was started in.
-	SkipCriticalRm, SkipMountedRm bool
-	PromptArgument                string                // the part of InitialPrompt that was not piped in
-	StatusLine                    config.StatusLine     // its command's output shows under the footer
-	Worktree                      *StatusWorktree       // --worktree
-	InWorktree                    *core.SessionWorktree // the one the conversation went into
+	Ultracode      *bool // --effort or /effort ultracode; nil: as the settings say
+	SavedEffort    *config.EffortSettings
+	PromptArgument string                // the part of InitialPrompt that was not piped in
+	StatusLine     config.StatusLine     // its command's output shows under the footer
+	Worktree       *StatusWorktree       // --worktree
+	InWorktree     *core.SessionWorktree // the one the conversation went into
 	// Quit is called when the person has quit, with the terminal restored.
 	Quit         func(Quit)
 	Screen       *config.Settings // the settings of the screen (screen_settings.go)
@@ -126,8 +121,13 @@ type Options struct {
 	// DontAskPlan: plan mode was turned on in dontAsk mode.
 	DontAskPlan bool
 	// NoAuto takes auto mode out of it (permissions.disableAutoMode).
-	NoAuto  bool
-	Version string
+	NoAuto bool
+	// PipedInput says that InitialPrompt has text from standard input.
+	PipedInput bool
+	// SkipCriticalRm and SkipMountedRm turn off questions about removals
+	// (PRD-075); they come from the environment onlybash was started in.
+	SkipCriticalRm, SkipMountedRm bool
+	Version                       string
 	// UpdatedFrom is the version before the last update ("" when not known);
 	// JustUpdated is true at the first start since.
 	UpdatedFrom string
