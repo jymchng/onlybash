@@ -174,7 +174,7 @@ func (m *model) contextCommand(args string) tea.Cmd {
 		if p > 0 && p < 0.1 {
 			return "<0.1%"
 		}
-		return fmt.Sprintf("%.1f%%", p)
+		return i18n.Number(p, 1) + "%"
 	}
 	styleOf := []style{m.styles.dim, m.styles.cyan, m.styles.green, m.styles.accent}
 	// Each category gets cells in proportion, at least one if it is used.

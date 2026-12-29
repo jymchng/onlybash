@@ -226,7 +226,7 @@ func spendingCost(g core.SpendingGroup) string {
 	case g.CostUSD == nil:
 		return i18n.T("price unknown")
 	case g.UnpricedTokens > 0:
-		return i18n.F("$%.2f + price unknown", *g.CostUSD)
+		return i18n.F("%s + price unknown", i18n.Dollars(*g.CostUSD, 2))
 	}
 	return Dollars(*g.CostUSD)
 }
@@ -236,9 +236,9 @@ func spendingCost(g core.SpendingGroup) string {
 //go:noinline
 func Dollars(usd float64) string {
 	if usd > 0 && usd < 0.01 {
-		return "<$0.01"
+		return "<" + i18n.Dollars(0.01, 2)
 	}
-	return fmt.Sprintf("$%.2f", usd)
+	return i18n.Dollars(usd, 2)
 }
 
 // BudgetWarning words the budget.warning event.

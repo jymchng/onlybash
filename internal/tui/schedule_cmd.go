@@ -47,12 +47,12 @@ func (m *model) scheduleCommand(args string) tea.Cmd {
 		}
 	}
 	if words[0] != "add" {
-		m.sessionReply(command, "Usage: /schedule, or /"+schedule.AddUsage+"\nThe rest is on the command line: onlybash schedule show|pause|resume|run|rm ID", true)
+		m.sessionReply(command, i18n.F("Usage: /schedule, or /%s\nThe rest is on the command line: onlybash schedule show|pause|resume|run|rm ID", schedule.AddUsage), true)
 		return nil
 	}
 	in, err := schedule.ParseAdd(words[1:], m.opts.Workspace)
 	if err != nil {
-		m.sessionReply(command, err.Error()+"\nUsage: /"+schedule.AddUsage, true)
+		m.sessionReply(command, err.Error()+"\n"+i18n.F("Usage: /%s", schedule.AddUsage), true)
 		return nil
 	}
 	return func() tea.Msg {
@@ -73,15 +73,15 @@ func (m *model) applySchedule(msg scheduleMsg) {
 		m.sessionReply(msg.command, text+m.errText(msg.err, again), true)
 	case msg.ask != nil:
 		m.confirmSchedule = msg.ask
-		m.sessionReply(msg.command, schedule.Card(msg.view)+schedule.Reboot+"\nSave this schedule? (y/n)", false)
+		m.sessionReply(msg.command, scheduleCard(msg.view), false)
 	case msg.view != nil:
-		m.history = append(m.history, m.styles.dim.Render("  "+i18n.F("Saved %s · first run %s", msg.view.ID, schedule.Next(msg.view.Schedule)))+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render("  "+i18n.F("Saved %s · first run %s", msg.view.ID, nextRun(msg.view.Schedule)))+"\n\n")
 	case len(msg.list) == 0:
 		m.sessionReply(msg.command, i18n.T("No schedules. Add one with /schedule add --daily 09:00 PROMPT"), false)
 	default:
 		lines := make([]string, 0, len(msg.list))
 		for _, v := range msg.list {
-			lines = append(lines, fmt.Sprintf("%s  %s · %s · next %s · %s", v.ID, schedule.Clean(v.Name), v.When(), schedule.Next(v.Schedule), schedule.Status(v.Schedule)))
+			lines = append(lines, i18n.F("%s  %s · %s · next %s · %s", v.ID, schedule.Clean(v.Name), scheduleWhen(v.Schedule), nextRun(v.Schedule), scheduleStatus(v.Schedule)))
 		}
 		m.sessionReply(msg.command, strings.Join(lines, "\n"), false)
 	}

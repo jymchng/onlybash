@@ -519,7 +519,7 @@ func (m *model) statsTab() []string {
 func costText(c float64, tokens int64) string {
 	switch {
 	case c > 0:
-		return fmt.Sprintf("$%.4f", c)
+		return i18n.Dollars(c, 4)
 	case tokens == 0:
 		return i18n.T("nothing yet")
 	}
