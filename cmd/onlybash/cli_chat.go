@@ -268,7 +268,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	if given.restricted = given.restricted || envvar.Truthy(envvar.Restricted); given.restricted {
 		if given.safe || len(pluginDirs)+len(pluginURLs) > 0 {
-			return usageError(stderr, "%s: --restricted works with none of --safe-mode, --plugin-dir and --plugin-url", command)
+			return usageError(stderr, "--restricted works with none of --safe-mode, --plugin-dir and --plugin-url")
 		}
 		bare, strictMCP, settingSources, statusLine = true, true, ",", managedStatusLine()
 		suggestFiles = config.ManagedOnly().FileSuggestion
