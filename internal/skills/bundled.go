@@ -29,6 +29,7 @@ const (
 	Steward        = "steward"
 	Insights       = "insights"
 	TeamOnboarding = "team-onboarding"
+	RunSkill       = "run-skill-generator"
 )
 
 // WatchPrompt begins the prompt of a check-in of a watch, which only the
@@ -89,6 +90,7 @@ var bundled = []Skill{
 	{Name: Steward, Description: "Watch This Branch's Pull Request Until You Merge", ArgumentHint: "[pr] [+bot] | stop | terms"},
 	{Name: Insights, Description: "Write a Report on How You Work, From This Computer's Conversations"},
 	{Name: TeamOnboarding, Description: "Write a Guide for a New Teammate, From This Project's Conversations"},
+	{Name: RunSkill, Description: "Write Down How to Build and Start This Project's App, for /run and /verify", ArgumentHint: "[what to know]"},
 }
 
 // WithBundled adds the bundled skills to found. A skill of the person's own

@@ -449,6 +449,7 @@ one and say its id. A value that is wrong, and a command that only the terminal 
 | `/simplify [target]` | Clean up a change without changing what it does ([skills-and-mcp.md](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/verify [what]`, `/run [what]` | Start the app to see that a change works, or just to use it ([skills-and-mcp.md](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/fewer-permission-prompts` | Allow the harmless commands this project uses most; asks before it writes ([skills-and-mcp.md](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
+| `/run-skill-generator [what to know]` | Write a skill with the steps that build, start and use this project's app, for `/run` and `/verify` ([skills-and-mcp.md](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/insights` | Write a report on how you work, from the conversations on this computer; asks before it sends a digest to your model ([skills-and-mcp.md](skills-and-mcp.md#insights-and-team-onboarding)) |
 | `/team-onboarding [what to add]` | Write `ONBOARDING.md` for a new teammate, from this project's conversations; asks first too ([skills-and-mcp.md](skills-and-mcp.md#insights-and-team-onboarding)) |
 | `/update-config [request]` | Change a settings file in your own words; asks before it writes ([skills-and-mcp.md](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |

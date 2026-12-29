@@ -495,6 +495,7 @@ left out whole, and you see which. A line `@other-file.md` is not replaced by th
 | `/simplify [pr\|branch\|commit\|range\|path]` | Clean up the change, with the targets of `/code-review`: four subagents look for things that exist already, needless parts, wasted work and code in the wrong place, then it makes the changes in the working tree. It looks for no bugs and does not commit |
 | `/verify [what to check]` | Build and start the app, do what the change is for and compare. Tests and type checks are no proof. The steps that worked go into `.claude/skills/verify/SKILL.md`; from then on that skill is your `/verify` |
 | `/run [what to do]` | Start the app, use it and say what happened |
+| `/run-skill-generator [what to know]` | Get the app to run in a clean copy of the repository and write what worked to `.claude/skills/run-NAME/SKILL.md`, with a script when starting takes more than a few commands. `/run`, `/verify` and other agents go by it from then on. It is not committed. Once for each project, and again when building or starting it changes |
 | `/batch <what to change>` | [A large change in parts](#batch), each by an agent in a worktree of its own |
 | `/fewer-permission-prompts` | Allow harmless commands and MCP tools that this project's last 50 conversations used more than once. OnlyBash makes the list, each rule for exactly the call that ran; the model picks those that only read. The rules go into `.onlybash/settings.local.json` |
 | `/update-config [request]` | Change a settings file as you say it in words |

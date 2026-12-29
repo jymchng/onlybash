@@ -70,6 +70,8 @@ func (e *EngineImpl) bundledPrompt(ctx context.Context, cfg *Config, dir, name, 
 		return e.shipPrompt(ctx, cfg, dir, name, line)
 	case skills.Run:
 		return runText + wish("What to do in it", line) + "Answer with how you started it, what you did and what you saw.\n", "", nil
+	case skills.RunSkill:
+		return runSkillText + wish("What the person says about it", line), "", nil
 	case skills.Verify:
 		what := "what this branch and the uncommitted files change"
 		if line != "" {
