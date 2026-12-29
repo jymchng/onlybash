@@ -12,6 +12,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 func (l *lab) allowNew(yes string) {
@@ -162,7 +163,7 @@ func TestFoldersWithoutNewConversations(t *testing.T) {
 		"one that is gone":    in(gone, nil),
 	} {
 		if what == "one that is gone" {
-			if err := os.RemoveAll(gone); err != nil {
+			if err := disk.Patiently(func() error { return os.RemoveAll(gone) }); err != nil { // Windows: a program may still look at it
 				t.Fatal(err)
 			}
 		}
