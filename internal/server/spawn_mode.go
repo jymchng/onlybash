@@ -21,7 +21,7 @@ func (sp *spawner) Settle(ctx context.Context, req *runtime.SpawnRequest) error 
 		}
 		want = m
 	}
-	most := sp.modeNow(ctx)
+	most := sp.exec.modeNow(ctx, sp.task, sp.session)
 	if h := strings.TrimSpace(req.Host); h != "" && h != "local" {
 		if flag := sp.flagsThatStay(); flag != "" {
 			return errs.Errorf("this conversation was started with %s, which another computer would not know of: no session is started there. Do the work here, or tell the user", flag)
@@ -51,18 +51,6 @@ func (sp *spawner) Settle(ctx context.Context, req *runtime.SpawnRequest) error 
 	}
 	req.PermissionMode = string(mode)
 	return nil
-}
-
-// modeNow is the permission mode of the run; a subagent's is no looser than
-// that of the conversation above it.
-func (sp *spawner) modeNow(ctx context.Context) core.PermissionMode {
-	mode := runPermissionMode(sp.exec, sp.task, sp.session)
-	if main := sp.exec.conversation(ctx, sp.task, sp.session); main != sp.session.ID {
-		if m, ok := sp.exec.srv.modes.Get(main); ok {
-			mode = narrowMode(m, mode, "")
-		}
-	}
-	return mode
 }
 
 // flagsThatStay names a flag of the conversation that takes tools away or sets
