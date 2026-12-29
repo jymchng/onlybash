@@ -48,13 +48,38 @@ ports of all three, with a fixed database password and without an API token.
 * Use `ONLYBASH_TRANSPORT=nats` so sessions on different machines share one fabric.
 * Use `ONLYBASH_DB_URL` so the registry and tasks are durable across restarts.
   Each server opens up to 16 connections (`ONLYBASH_DB_CONNECTIONS`); together
-  they have to fit into the database's `max_connections`.
+  they have to fit into the database's `max_connections`. From 8 on, two are kept
+  for storing events and two for stops and leases, so that load does not hold
+  these up. See [how much one server carries](#how-much-one-server-carries).
 * Give each machine a stable `ONLYBASH_MACHINE_ID`.
 * Point every node at the same NATS cluster and the same PostgreSQL database.
 * Give all of them the same `ONLYBASH_FABRIC_KEYS`. Without keys a server on NATS does
   not act on its inbox ([how](OPERATIONS.md#cluster-fabric-keys)).
 * Sessions heartbeat, so crashed machines drop out of the registry after one
   lease TTL.
+
+## How much one server carries
+
+Measured on 4 processors that the server, PostgreSQL 16 and the test itself shared,
+with a stand-in for the model that streams each answer for 2 s, and turns that run
+no commands (your commands and builds need processors of their own):
+
+| Conversations at once | Turns finished per second | Until the model is asked, 50 / 95 of 100 turns |
+|---|---|---|
+| 100 | 42 | 0.15 s / 0.5 s |
+| 300 | 87 | 0.6 s / 2 s |
+| 1,000, all prompts in the same moment | 75 | 6 s / 14 s |
+| 300, the database 20 ms away | 24 | 6 s / 10 s |
+| 300, the database 20 ms away, 48 connections | 59 | 1.4 s / 3.8 s |
+
+* With a database near the server the processors are the limit, about 75 to 90
+  turns per second. Leave `ONLYBASH_DB_CONNECTIONS` at 16: more did not help.
+* A turn asks the database about 25 times. When it is in another zone or region,
+  raise `ONLYBASH_DB_CONNECTIONS` to 48 and PostgreSQL's `max_connections` with it.
+* The server used about 0.5 GB of memory with 1,000 conversations, and 0.3 GB with 300.
+* When the database is away (a restart, a failover), turns that run wait for it up to
+  5 minutes and then go on; nothing is stored twice. New requests get an error
+  meanwhile. After a longer absence some turns may be left unfinished.
 
 ## Hardening checklist
 

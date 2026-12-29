@@ -9,6 +9,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/plugins"
+	"github.com/jymchng/onlybash/internal/startedby"
 )
 
 // pluginForm asks for the options of plugins, one at a time.
@@ -40,6 +41,9 @@ func (m *model) pluginConfigure(s *pluginSheet, name string) tea.Cmd {
 	return m.openPluginForm(s, f, func(values map[string]map[string]any) tea.Cmd {
 		s.busy = i18n.T("Saving…")
 		return m.pluginAction(s, func(ctx context.Context) (string, error) {
+			if startedby.Agent() {
+				return "", startedby.Refusal()
+			}
 			return i18n.F("Saved the options of %s", id), config.SetPluginOptions(ctx, id, options, values[id])
 		})
 	})

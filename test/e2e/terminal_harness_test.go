@@ -186,7 +186,7 @@ func (w *walk) open(width int, args ...string) *terminal {
 	w.panes++
 	p := &terminal{walk: w, name: "t" + strconv.Itoa(w.panes)}
 	w.mustTmux(append([]string{"new-session", "-d", "-s", p.name, "-x", strconv.Itoa(width), "-y", "30", "-c", w.project,
-		"sh", "-c", `"$0" "$@"; echo "[exit $?]"; exec sleep 1000`, w.exe}, args...)...)
+		"sh", "-c", `trap : INT; "$0" "$@"; echo "[exit $?]"; exec sleep 1000`, w.exe}, args...)...)
 	return p
 }
 

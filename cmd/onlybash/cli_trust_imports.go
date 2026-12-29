@@ -14,6 +14,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/startedby"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -64,6 +65,10 @@ func askAboutImports(dir string, again bool, in *person, w, stderr io.Writer) bo
 		if !quiet {
 			fmt.Fprintln(w, "Not decided. They are left out for now.")
 		}
+		return true
+	}
+	if startedby.Agent() {
+		fmt.Fprintln(stderr, "onlybash:", startedby.Refusal())
 		return true
 	}
 	if err := config.AnswerOutsideImports(dir, answer == folderYes); err != nil {

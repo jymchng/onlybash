@@ -11,6 +11,36 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.215] - 2026-12-29
+
+### Security
+
+- **Approving, trusting, installing plugins, signing in and deleting for good ask who is speaking**, and refuse a program that the agent started. This also holds for the screens `/hooks`, `/mcp` and `/plugin`. On macOS, and on Windows without a running daemon, only the environment counts. (card #521)
+
+### Added
+
+- Browser UI: a search over all conversations; a conversation's name, model and effort, to see and to change, and what it cost; the plan and the task list beside the answer. (card #524)
+- The deployment guide says how much one server carries and what to set. (card #514)
+- German: the model's questions, the plan beside the conversation. (cards #496, #520)
+
+### Changed
+
+- **Servers on PostgreSQL ask the database about a third as often for each turn**, so hundreds of conversations at once start sooner, most of all when the database is far away. Stops and the renewal of leases have connections of their own. (card #514)
+
+### Fixed
+
+- **Tokens that are cached for an hour are counted at what they cost**, twice the price of input and not 1.25 times, so `--max-budget-usd` holds. The cache of five minutes was right. (card #526)
+- `onlybash run --json "…"` prints JSON again; the flag was sent to the model as part of the prompt. (card #522)
+- `/terminal-setup` shows its lines for tmux so that they can be copied, `--help` works after `web link` and `completion bash`, and completion knows `auto-mode` and `import claude`. (card #522)
+- **Replies cut after 400 tokens**: when a provider refused a request as too large and named no limit, the number in "HTTP 400" was taken for the model's limit until the daemon ended. (card #520)
+- **Turns no longer stay "running" for ever when PostgreSQL is away for a moment.** They wait for up to five minutes and go on, and what they spent is not lost. (card #514)
+- `onlybash import codex` no longer hangs on a prompt with a very long word in it, such as a picture. (card #521)
+- `/fork` says that git is slow in this folder, instead of blaming the daemon. (card #525)
+
+### What scripts will notice
+
+- A server that is behind with starting turns refuses new prompts at once with 503 and `Retry-After`. Commands such as `onlybash -p` try again for up to five minutes and say so. (card #514)
+
 ## [0.8.214] - 2026-12-29
 
 ### Added
@@ -23,7 +53,7 @@ the GitHub release notes.
 ### Changed
 
 - **Agents wait together for a rate limit and come back in turn**, instead of all at the same moment. The row of an agent says that it waits. (card #519)
-- **`/usage` and the status line count what subagents cost.** They showed the cost of the turns alone. (card #519)
+- **`/usage` and the status line count what subagents cost.** They showed the cost of the turns alone. The line "Session" still leaves out each agent's last reply; "All conversations" and `onlybash usage` are right. (card #519)
 - `x` on an agent also stops what that agent started. (card #519)
 - What the agent planned after a question in the same reply no longer runs; it decides again with your answer. (card #518)
 

@@ -1,0 +1,66 @@
+== plain
+bill    2 answers, in 10643, out 211, read 10368, write 5m 0, 1h 0, searches 0: $0.038204
+    big-1 turn · 2 answers, in 10643, out 211, read 10368, write 5m 0, 1h 0, searches 0: $0.038204
+json    in 10643, out 211, read 10368, write 0: $0.0382044 · success · done
+models  {'big-1': (10643, 211, 10368, 0, 0.0382044)}
+usage   in 10643, out 211, read 10368, write 0: $0.0382044
+
+== hour
+bill    2 answers, in 10631, out 211, read 10368, write 5m 0, 1h 0, searches 0: $0.038168
+    big-1 turn · 2 answers, in 10631, out 211, read 10368, write 5m 0, 1h 0, searches 0: $0.038168
+json    in 10631, out 211, read 10368, write 0: $0.03816839999999999 · success · done
+models  {'big-1': (10631, 211, 10368, 0, 0.03816839999999999)}
+usage   in 10631, out 211, read 10368, write 0: $0.03816839999999999
+
+== cut
+bill    3 answers, in 10713, out 212, read 20736, write 5m 0, 1h 0, searches 0: $0.041540
+    big-1 turn · 2 answers, in 268, out 211, read 20736, write 5m 0, 1h 0, searches 0: $0.010190
+    big-1 turn (cut off) · 1 answers, in 10445, out 1, read 0, write 5m 0, 1h 0, searches 0: $0.031350
+json    in 268, out 211, read 20736, write 0: $0.0101898 · success · done
+models  {'big-1': (268, 211, 20736, 0, 0.0101898)}
+usage   in 268, out 211, read 20736, write 0: $0.0101898
+
+== error
+bill    2 answers, in 10642, out 211, read 10368, write 5m 0, 1h 0, searches 0: $0.038201
+    big-1 turn · 2 answers, in 10642, out 211, read 10368, write 5m 0, 1h 0, searches 0: $0.038201
+json    in 10642, out 211, read 10368, write 0: $0.0382014 · success · done
+models  {'big-1': (10642, 211, 10368, 0, 0.0382014)}
+usage   in 10642, out 211, read 10368, write 0: $0.0382014
+
+== judge
+bill    3 answers, in 13068, out 21, read 10368, write 5m 0, 1h 0, searches 0: $0.042629
+    big-1 judge · 1 answers, in 2484, out 7, read 0, write 5m 0, 1h 0, searches 0: $0.007557
+    big-1 turn · 2 answers, in 10584, out 14, read 10368, write 5m 0, 1h 0, searches 0: $0.035072
+json    in 13068, out 21, read 10368, write 0: $0.0426294 · success · done
+models  {'big-1': (13068, 21, 10368, 0, 0.0426294)}
+usage   in 13068, out 21, read 10368, write 0: $0.0426294
+
+== hooks
+bill    2 answers, in 10628, out 13, read 10368, write 5m 0, 1h 0, searches 0: $0.035189
+    big-1 turn · 2 answers, in 10628, out 13, read 10368, write 5m 0, 1h 0, searches 0: $0.035189
+json    in 10628, out 13, read 10368, write 0: $0.0351894 · success · done
+models  {'big-1': (10628, 13, 10368, 0, 0.0351894)}
+usage   in 10628, out 13, read 10368, write 0: $0.0351894
+onlybash: 2 hooks were not run (/tmp/ob526/openai-hooks/ob/settings.json): see `onlybash hooks list`, then `onlybash hooks approve`
+
+== agent
+bill    5 answers, in 16962, out 364, read 33408, write 5m 0, 1h 0, searches 0: $0.066368
+    big-1 turn · 5 answers, in 16962, out 364, read 33408, write 5m 0, 1h 0, searches 0: $0.066368
+json    in 10895, out 53, read 20992, write 0: $0.0663684 · success · done
+models  {'big-1': (16962, 364, 33408, 0, 0.0663684)}
+usage   in 16962, out 364, read 33408, write 0: $0.0663684
+
+== flow
+bill    6 answers, in 22860, out 1584, read 36864, write 5m 0, 1h 0, searches 0: $0.103399
+    big-1 turn · 6 answers, in 22860, out 1584, read 36864, write 5m 0, 1h 0, searches 0: $0.103399
+json    in 10981, out 84, read 21248, write 0: $0.1033992 · success · done
+models  {'big-1': (22860, 1584, 36864, 0, 0.1033992)}
+usage   in 22860, out 1584, read 36864, write 0: $0.1033992
+
+== search
+bill    2 answers, in 10611, out 12, read 10368, write 5m 0, 1h 0, searches 0: $0.035123
+    big-1 turn · 2 answers, in 10611, out 12, read 10368, write 5m 0, 1h 0, searches 0: $0.035123
+json    in 10611, out 12, read 10368, write 0: $0.0351234 · success · done
+models  {'big-1': (10611, 12, 10368, 0, 0.0351234)}
+usage   in 10611, out 12, read 10368, write 0: $0.0351234
+

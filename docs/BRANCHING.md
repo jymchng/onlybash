@@ -137,6 +137,13 @@ without it; in CI, `ONLYBASH_TEST_REQUIRE_TMUX=1` makes that a failure.
 another), headless and without a new dependency (`test/chrome`). It is skipped without one; in CI,
 `ONLYBASH_TEST_REQUIRE_CHROME=1` makes that a failure. `ONLYBASH_TEST_SHOTS=FOLDER` keeps its pictures.
 
+The `TestEvery*` tests there start every command and subcommand that the
+program names (with `--help`, without arguments and in one sensible use), and
+open every screen and slash command at two sizes. A new command fails
+`TestEveryCommandStarts` until `uses` in `every_command_test.go` has a use of
+it, or `leftOut` says why there is none. `ONLYBASH_E2E_SHOTS=FOLDER` keeps the
+screens.
+
 ```sh
 go test -tags e2e -count=1 -v -run TestTerminal ./test/e2e
 # with a program that is built already, one case, ten times:

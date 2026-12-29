@@ -31,6 +31,7 @@ func newServer(deps Deps) *Server {
 		r.Use(s.heardFrom)
 		r.Get("/runtime/info", s.handleRuntimeInfo)
 		r.Post("/runtime/handover", s.handleHandover)
+		r.Get("/runtime/caller", s.handleCaller)
 		r.Get("/events/stream", s.streamNotifications)
 		s.mountRoutes(r)
 	})
@@ -201,4 +202,10 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 //go:noinline
 func errorBody(code, msg string) map[string]any {
 	return map[string]any{"error": map[string]any{"code": code, "message": msg}}
+}
+
+// handleCaller tells a program whether OnlyBash started it, before it lets
+// someone decide something that lasts (startedby.Agent).
+func (s *Server) handleCaller(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]bool{"from_program": s.fromProgram(r)})
 }

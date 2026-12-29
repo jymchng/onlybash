@@ -125,7 +125,7 @@ func managementInvocation(args []string) bool {
 }
 
 // hoistGlobalFlags lets `onlybash --server URL agent create ...` work by moving
-// global flags to just after the command words (at most two: command and
+// global flags to just after the command words (command and, if there is one,
 // subcommand), where each subcommand's flag parser expects them. Flags already
 // in the right place are left untouched, and so is everything after "--":
 // it belongs to someone else's command.
@@ -157,11 +157,11 @@ func hoistGlobalFlags(args []string) []string {
 	if len(globals) == 0 || len(positional) == 0 {
 		return args
 	}
-	// Command words are the leading non-flag tokens (at most two).
-	maxWords := 2
-	switch positional[0] {
-	case "stop", "kill", "attach", "rm", "logs", "respawn":
-		maxWords = 1
+	// Command words are the leading non-flag tokens: two where a command has
+	// commands of its own. What follows "run" is the prompt, "attach" a name.
+	maxWords := 1
+	if commandWords[positional[0]] != nil {
+		maxWords = 2
 	}
 	words := 0
 	for words < len(positional) && words < maxWords && !strings.HasPrefix(positional[words], "-") {
