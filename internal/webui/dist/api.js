@@ -131,13 +131,16 @@ export async function search(query, signal) {
     }
   }
 }
+export const about = (s) => read(`/web/sessions/${id(s)}/about`);
+export const rename = (s, title) => write(`/web/sessions/${id(s)}/title`, { title });
+export const setModel = (s, model, confirmed) => write(`/web/sessions/${id(s)}/model`, { model, ...(confirmed ? { confirmed } : {}) });
 export const changed = (s, path) => read(`/web/sessions/${id(s)}/changes`, { path });
 export const tasks = (query) => read('/v1/tasks', query);
 export const task = (t) => read(`/v1/tasks/${id(t)}`);
 export const approvals = () => read('/v1/approvals', { state: 'pending' });
 
 // again: it was sent before, and the answer did not come.
-export const send = (s, text, message, again, pictures) => write(`/web/sessions/${id(s)}/send`, { text, id: message, ...(again ? { again } : {}), ...(pictures?.length ? { pictures } : {}) });
+export const send = (s, text, message, again, pictures, effort) => write(`/web/sessions/${id(s)}/send`, { text, id: message, ...(again ? { again } : {}), ...(effort ? { effort } : {}), ...(pictures?.length ? { pictures } : {}) });
 export async function addPicture(blob) {
   const res = await request('POST', '/web/pictures', { bytes: blob, headers: { 'Content-Type': 'application/octet-stream' }, signal: AbortSignal.timeout(90000) });
   return res.json();

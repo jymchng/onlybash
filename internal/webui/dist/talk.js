@@ -2,6 +2,7 @@
 // write in. Entries come in windows of 200, the newest first. They stand in
 // parts, and one out of sight costs the browser nothing (.part in app.css).
 
+import { chosenEffort, effortSent } from './about.js';
 import * as api from './api.js';
 import { button, el, inPage } from './dom.js';
 import { fromEntries, stateWords, toolAbout, toolEnded, toolName, working } from './entries.js';
@@ -87,7 +88,8 @@ export class Talk {
     });
     this.foot = el('div', { class: 'foot' }, this.down, this.todos, this.asks, this.state, this.pictures.row, this.line, this.cannot);
     this.main.replaceChildren(
-      el('header', { class: 'top' }, inPage('/', { class: 'back', 'aria-label': 'All conversations' }, '←'), el('div', { class: 'names' }, this.name, this.under), inPage(`/c/${encodeURIComponent(this.id)}/changes`, { class: 'side' }, words.changes)),
+      el('header', { class: 'top' }, inPage('/', { class: 'back', 'aria-label': 'All conversations' }, '←'), el('div', { class: 'names' }, this.name, this.under), inPage(`/c/${encodeURIComponent(this.id)}/changes`, { class: 'side' }, words.changes),
+        inPage(`/c/${encodeURIComponent(this.id)}/about`, { class: 'side more', 'aria-label': words.about_, title: words.about_ }, el('span', { 'aria-hidden': 'true' }, '⋯'))),
       this.scroll, this.foot);
     this.drawTop();
     this.grow();
@@ -610,8 +612,10 @@ export class Talk {
     }
     u.fate.replaceChildren('Sending…');
     this.sending++;
+    const effort = chosenEffort(this.id);
     try {
-      const { task_id: task, queued } = await api.send(this.id, u.text, id, u.tried, await upload(u.pictures));
+      const { task_id: task, queued } = await api.send(this.id, u.text, id, u.tried, await upload(u.pictures), effort);
+      if (!queued) effortSent(this.id, effort);
       if (this.gone) return;
       if (queued) {
         if (this.unread.has(id)) {
@@ -631,6 +635,7 @@ export class Talk {
         if (!this.running) setTimeout(() => this.sendWaiting(), 2000);
         return;
       }
+      if (err.code === 'effort_fixed') effortSent(this.id, effort);
       if (err.code === 'picture_gone') sendAnew(u.pictures);
       u.tried = true;
       u.node.classList.add('lost');
