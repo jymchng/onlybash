@@ -17,8 +17,7 @@ import (
 // other file can be read or deleted.
 var pastedName = lazyregexp.New(`^[0-9a-f]{32}$`)
 
-// typed is typedHere, also on a server that others share: a picture is named
-// at random, so nobody can name one that somebody else has sent.
+// typed is typedHere, also on a server that others share.
 func (x *extensions) typed(task *core.Task) bool {
 	return x != nil && task.ParentTaskID == "" &&
 		!slices.ContainsFunc(notTyped, func(k string) bool { return task.Metadata[k] != "" })
@@ -36,7 +35,13 @@ func (x *extensions) pastedImages(task *core.Task, state string) (refs []runtime
 			lost++
 			continue
 		}
-		ref, err := takeImage(filepath.Join(config.PastedImagesDir(), name), state)
+		// On a server that others share only a picture that was sent to it: the
+		// sender chose its name at random.
+		path := filepath.Join(config.SentImagesDir(), name)
+		if _, err := os.Lstat(path); err != nil && x.localProjects {
+			path = filepath.Join(config.PastedImagesDir(), name)
+		}
+		ref, err := takeImage(path, state)
 		if err != nil {
 			slog.Warn("a pasted picture is not sent", "task_id", task.ID, "err", err)
 			lost++

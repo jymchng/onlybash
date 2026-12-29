@@ -9,9 +9,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
@@ -85,9 +90,14 @@ func TestPicturesAndFilesGoToTheHost(t *testing.T) {
 		t.Fatalf("pasted: %q %s %v", m.input.Value(), m.toast, m.errTexts)
 	}
 	file, other := dropped(t, "plan (new).pdf", "the plan"), "/srv/data/other.pdf"
-	m.notePaste("'" + file + "'")
-	text := "[Image #1] read '" + file + "', then " + other + "."
-	if !m.brings("read '"+file+"'") || m.brings("read "+other) {
+	m.input.SetValue("[Image #1] read ")
+	m.input.CursorEnd()
+	m = drop(t, m, "'"+file+"'")
+	if m.input.Value() != "[Image #1] read [File plan (new).pdf → gpu]" {
+		t.Fatalf("dropped: %q", m.input.Value())
+	}
+	text := m.input.Value() + ", then " + other + "."
+	if !m.brings("read [File plan (new).pdf → gpu]") || m.brings("read "+file) || m.brings("read "+other) {
 		t.Error("a prompt with a file is told to a running turn as text")
 	}
 	m.running = true
@@ -97,18 +107,22 @@ func TestPicturesAndFilesGoToTheHost(t *testing.T) {
 		t.Fatal("the lost answer is not a host that is silent")
 	}
 	started, ok := silent.send().(turnStartedMsg)
-	if !ok || started.taskID != "tsk_1" || len(started.stay) > 0 {
+	if !ok || started.taskID != "tsk_1" || len(started.told) != 1 || started.told[0] != file+" was sent to gpu." {
 		t.Fatalf("%+v", started)
 	}
 	if len(h.puts) != 2 || h.got[h.puts[0]] != string(testPNG(t, 9)) || h.got[h.puts[1]+"plan (new).pdf"] != "the plan" {
 		t.Errorf("sent %v", h.puts)
 	}
 	want := "[Image #1] read '/home/there/in here/plan (new).pdf', then /srv/data/other.pdf."
+	names := "/home/there/in here/plan (new).pdf"
+	if filepath.IsAbs(other) { // not on Windows
+		names = other + "\n" + names
+	}
 	for i, k := range h.tasks {
 		if k.Input != want || k.Metadata[core.MetaPastedImages] != filepath.Base(h.puts[0]) {
 			t.Errorf("prompt %d: %q %v", i+1, k.Input, k.Metadata)
 		}
-		if named := k.Metadata[core.MetaNamedFiles]; named != "/home/there/in here/plan (new).pdf\n"+other {
+		if named := k.Metadata[core.MetaNamedFiles]; named != names {
 			t.Errorf("prompt %d names %q", i+1, named)
 		}
 	}
@@ -126,18 +140,18 @@ func TestPicturesAndFilesForAnOlderHost(t *testing.T) {
 		t.Errorf("pasted: %q %s", m.input.Value(), said)
 	}
 	file := dropped(t, "plan.pdf", "x")
-	m.notePaste(file)
+	m = drop(t, m, file)
+	if m.input.Value() != file {
+		t.Errorf("an older host, and the prompt shows %q", m.input.Value())
+	}
 	m.running = true
 	started, _ := m.submitTyped("read " + file)().(turnStartedMsg)
 	m = update(t, m, started)
-	if said := fmt.Sprint(m.errTexts); strings.Count(said, "was not sent") != 1 || !strings.Contains(said, "looks for this path on gpu") {
+	if said := noticesOf(m); strings.Count(said, "was not sent") != 1 || !strings.Contains(said, "looks for this path on gpu") {
 		t.Errorf("%s %+v", said, started)
 	}
 	if len(h.puts) != 0 || h.tasks[0].Input != "read "+file {
 		t.Errorf("%v %q", h.puts, h.tasks[0].Input)
-	}
-	if s := m.droppedFiles("read /srv/data/other.pdf"); len(s.files) != 0 {
-		t.Error("a path that was typed counts as dropped")
 	}
 }
 
@@ -156,11 +170,12 @@ func TestFilesOverTheLimit(t *testing.T) {
 		}
 		return many
 	}()...) {
-		s.files = append(s.files, &sentFile{foundPath: foundPath{path: p, from: len(text), to: len(text) + len(p)}, id: newSendID()})
+		s.files = append(s.files, &sentFile{path: p, from: len(text), to: len(text) + len(p), id: newSendID()})
 		text += p + " "
 	}
-	sent, stay, err := s.send(context.Background(), c, text, map[string]string{})
-	if err != nil || len(h.puts) != 10 || len(stay) != 4 {
+	sent, told, err := s.send(context.Background(), c, text, map[string]string{})
+	stay := slices.DeleteFunc(slices.Clone(told), func(s string) bool { return strings.Contains(s, "was sent to") })
+	if err != nil || len(told) != 14 || len(h.puts) != 10 || len(stay) != 4 {
 		t.Fatalf("%d sent, %d stay, %v", len(h.puts), len(stay), err)
 	}
 	if !strings.Contains(stay[0], "big.bin was not sent") || !strings.Contains(stay[0], "10 files of 32 MB, together 64 MB") || !strings.Contains(stay[1], "Only a single file") {
@@ -168,5 +183,149 @@ func TestFilesOverTheLimit(t *testing.T) {
 	}
 	if !strings.Contains(sent, big) || strings.Count(sent, "/home/there") != 10 {
 		t.Errorf("%s", sent)
+	}
+}
+
+// drop pastes text into the prompt as a terminal does with a dropped file.
+func drop(t *testing.T, m model, text string) model {
+	t.Helper()
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(text), Paste: true})
+	m = next.(model)
+	for _, msg := range batched(cmd) {
+		if marks, ok := msg.(fileMarksMsg); ok {
+			m = update(t, m, marks)
+		}
+	}
+	return m
+}
+
+func batched(cmd tea.Cmd) []tea.Msg {
+	if cmd == nil {
+		return nil
+	}
+	switch msg := cmd().(type) {
+	case tea.BatchMsg:
+		var out []tea.Msg
+		for _, c := range msg {
+			out = append(out, batched(c)...)
+		}
+		return out
+	default:
+		return []tea.Msg{msg}
+	}
+}
+
+// noticesOf are the notices of the conversation, without their line breaks.
+func noticesOf(m model) string {
+	return strings.Join(strings.Fields(ansi.Strip(fmt.Sprint(m.errTexts))), " ")
+}
+
+func marksModel(t *testing.T) (model, *fileHost) {
+	t.Helper()
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	h := &fileHost{able: true}
+	o := plainOpts()
+	o.Client, o.AgentID, o.SessionID = h.client(t), "agt_1", "ses_1"
+	return newModel(o), h
+}
+
+// Only a file whose mark is in the prompt on Enter goes to the other computer.
+func TestOnlyAMarkSendsAFile(t *testing.T) {
+	m, h := marksModel(t)
+	file := dropped(t, "keys.txt", "secret")
+	mark := "[File keys.txt → gpu]"
+	m = drop(t, m, file)
+	if m.input.Value() != mark || !strings.Contains(m.toast+noticesOf(m), "keys.txt") {
+		t.Fatalf("%q %q", m.input.Value(), m.toast)
+	}
+	m = update(t, m, tea.KeyMsg{Type: tea.KeyBackspace})
+	if m.input.Value() != "" {
+		t.Errorf("backspace leaves %q", m.input.Value())
+	}
+	submit := func(text string) {
+		t.Helper()
+		m.running = true
+		if msg, ok := m.submitTyped(text)().(turnStartedMsg); !ok {
+			t.Fatalf("%+v", msg)
+		}
+	}
+	// Taken out and typed: a path is one of the other computer.
+	submit("read " + file)
+	if len(h.puts) != 0 || h.tasks[0].Input != "read "+file || strings.Contains(noticesOf(m), "was not sent") {
+		t.Errorf("a typed path sent %v; %q", h.puts, h.tasks[0].Input)
+	}
+	// A paste whose answer has not come yet stays a path.
+	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(file), Paste: true})
+	m = next.(model)
+	submit(m.input.Value())
+	if len(h.puts) != 0 {
+		t.Errorf("sent before the mark was seen: %v", h.puts)
+	}
+	// A mark inside a long paste is not seen either.
+	m.input.Reset()
+	m = drop(t, m, strings.Repeat("line\n", 9)+mark)
+	if strings.Contains(m.input.Value(), "File") {
+		t.Fatalf("%q", m.input.Value())
+	}
+	submit(m.expandPastes(m.composedInput()))
+	if len(h.puts) != 0 {
+		t.Errorf("a mark inside a paste sent %v", h.puts)
+	}
+	submit("read " + mark)
+	if len(h.puts) != 1 {
+		t.Errorf("the mark sent %v", h.puts)
+	}
+	// Among other text a path is no dropped file.
+	m.input.Reset()
+	if m = drop(t, m, "see "+file); m.input.Value() != "see "+file {
+		t.Errorf("%q", m.input.Value())
+	}
+	// In a conversation somewhere else the mark is a path again.
+	o := plainOpts()
+	o.Client, o.AgentID, o.SessionID = m.opts.Client.Rebase("/v1/remote/hosts/cpu"), "agt_1", "ses_2"
+	other := newModel(o)
+	other.sendMarks = m.sendMarks
+	if text, s := other.filesToSend("read " + mark); text != "read "+file || len(s.files) != 0 {
+		t.Errorf("another place: %q %v", text, s.files)
+	}
+}
+
+// Two files of one name have marks of their own.
+func TestMarksOfOneName(t *testing.T) {
+	m, _ := marksModel(t)
+	a, b := dropped(t, "a.txt", "1"), dropped(t, "a.txt", "2")
+	if m = drop(t, m, a+" "+b); m.input.Value() != "[File a.txt → gpu] [File a.txt #2 → gpu]" {
+		t.Fatalf("%q", m.input.Value())
+	}
+	files := m.filesIn(m.input.Value())
+	if len(files) != 2 || files[0].path != a || files[1].path != b {
+		t.Errorf("%+v", files)
+	}
+}
+
+// Files that the system makes as they are read are refused, also by a link.
+func TestSystemFilesStayHere(t *testing.T) {
+	if goruntime.GOOS != "linux" {
+		t.Skip("/proc is on Linux")
+	}
+	t.Setenv("ONLYBASH_TEST_KEY", "sk-secret")
+	link := filepath.Join(t.TempDir(), "notes.txt")
+	if err := os.Symlink("/proc/self/environ", link); err != nil {
+		t.Fatal(err)
+	}
+	m, h := marksModel(t)
+	for _, p := range []string{"/proc/self/environ", link, "/sys/kernel/uevent_seqnum", "/dev/null"} {
+		m.input.Reset()
+		if m = drop(t, m, p); len(m.filesIn(m.input.Value())) != 0 {
+			t.Errorf("%s has a mark", p)
+		}
+		s := &sending{place: "gpu", files: []*sentFile{{path: p, to: len(p), id: newSendID()}}}
+		text, told, err := s.send(context.Background(), m.opts.Client, p, map[string]string{})
+		if err != nil || text != p || len(told) != 1 || !strings.Contains(told[0], "was not sent") {
+			t.Errorf("%s: %q %q %v", p, text, told, err)
+		}
+	}
+	if len(h.puts) != 0 {
+		t.Errorf("sent %v", h.puts)
 	}
 }

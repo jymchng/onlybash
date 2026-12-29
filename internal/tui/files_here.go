@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -39,8 +40,10 @@ type sending struct {
 }
 
 type sentFile struct {
-	foundPath
-	id, there string
+	path     string
+	from, to int // of its mark in the text
+	id       string
+	there    string // its path there, once it is sent
 }
 
 func newSendID() string {
@@ -49,34 +52,10 @@ func newSendID() string {
 	return hex.EncodeToString(b)
 }
 
-// droppedFiles are the files of this computer that were dropped into text,
-// nil when the conversation is here too.
-func (m *model) droppedFiles(text string) *sending {
-	place := m.signInPlace()
-	if place == "" {
-		return nil
-	}
-	s := &sending{place: place}
-	paths, _ := findPaths(text)
-	for _, p := range paths {
-		if !slices.Contains(m.dropped, p.path) {
-			continue
-		}
-		if _, err := os.Stat(p.path); err == nil {
-			s.files = append(s.files, &sentFile{foundPath: p, id: newSendID()})
-		}
-	}
-	return s
-}
-
 // brings reports a prompt with pictures, or with files for another computer: it
 // waits for a turn of its own, for a running one takes text only.
 func (m *model) brings(text string) bool {
-	if len(m.picturesIn(text)) > 0 {
-		return true
-	}
-	s := m.droppedFiles(text)
-	return s != nil && len(s.files) > 0
+	return len(m.picturesIn(text)) > 0 || len(m.filesIn(text)) > 0
 }
 
 // with is send for the pictures of a prompt too, when the model can see them.
@@ -93,8 +72,8 @@ func (s *sending) with(c *client.Client, session, agent string, ids []int, pictu
 }
 
 // send sends the pictures and files, and changes the prompt to the paths that
-// they have there. stay says of each file that was not sent why.
-func (s *sending) send(ctx context.Context, c *client.Client, text string, metadata map[string]string) (sent string, stay []string, err error) {
+// they have there. told says of each file that it went, or why it did not.
+func (s *sending) send(ctx context.Context, c *client.Client, text string, metadata map[string]string) (sent string, told []string, err error) {
 	if len(s.pictures) == 0 && len(s.files) == 0 {
 		return text, nil, nil
 	}
@@ -120,27 +99,23 @@ func (s *sending) send(ctx context.Context, c *client.Client, text string, metad
 	if len(s.names) > 0 {
 		metadata[core.MetaPastedImages] = strings.Join(s.names, "\n")
 	}
-	keep := func(f *sentFile, why string) {
-		stay = append(stay, i18n.F("%s was not sent: it is on this computer, and the agent looks for this path on %s. %s", shownText(f.path), s.place, why))
+	var named []string
+	if was := metadata[core.MetaNamedFiles]; was != "" {
+		named = strings.Split(was, "\n")
 	}
-	named := strings.Split(metadata[core.MetaNamedFiles], "\n")
 	for _, f := range slices.Backward(s.files) { // backward, so that the places in text hold
-		if f.there == "" {
-			fi, err := os.Stat(f.path)
-			switch n++; {
-			case !able:
-				keep(f, i18n.T("Copy it there first."))
-				continue
-			case err != nil || !fi.Mode().IsRegular():
-				keep(f, i18n.T("Only a single file is sent along. Copy it there first."))
-				continue
-			case n > maxSent || fi.Size() > runtime.MaxPictureBytes || sum+int(fi.Size()) > maxSentBytes:
-				keep(f, i18n.F("At most %d files of %d MB, together %d MB, go with one prompt. Copy it there first.", maxSent, runtime.MaxPictureBytes>>20, maxSentBytes>>20))
-				continue
+		if n++; f.there == "" {
+			data, why := []byte(nil), i18n.T("Copy it there first.")
+			if able {
+				data, why = readToSend(f.path)
 			}
-			data, err := os.ReadFile(f.path)
-			if err != nil {
-				return "", nil, err
+			if why == "" && (n > maxSent || sum+len(data) > maxSentBytes) {
+				why = tooMuch()
+			}
+			if why != "" {
+				told = append(told, stayed(f.path, s.place, why))
+				text = text[:f.from] + promptPath(f.path) + text[f.to:]
+				continue
 			}
 			sum += len(data)
 			if err := timed(ctx, func(ctx context.Context) (err error) {
@@ -150,22 +125,82 @@ func (s *sending) send(ctx context.Context, c *client.Client, text string, metad
 				return "", nil, err
 			}
 		}
-		there := f.there
-		if strings.ContainsAny(there, " '\"()") {
-			there = "'" + strings.ReplaceAll(there, "'", `'\''`) + "'"
-		}
-		text = text[:f.from] + there + text[f.to:]
-		for i := range named {
-			if named[i] == f.path {
-				named[i] = f.there
-			}
+		told = append(told, i18n.F("%s was sent to %s.", shownText(f.path), s.place))
+		text = text[:f.from] + promptPath(f.there) + text[f.to:]
+		if len(named) < core.MaxNamedFiles && !slices.Contains(named, f.there) {
+			named = append(named, f.there)
 		}
 	}
-	if len(s.files) > 0 && metadata[core.MetaNamedFiles] != "" {
+	if len(named) > 0 {
 		metadata[core.MetaNamedFiles] = strings.Join(named, "\n")
 	}
-	slices.Reverse(stay)
-	return text, stay, nil
+	slices.Reverse(told)
+	return text, told, nil
+}
+
+func tooMuch() string {
+	return i18n.F("At most %d files of %d MB, together %d MB, go with one prompt. Copy it there first.", maxSent, runtime.MaxPictureBytes>>20, maxSentBytes>>20)
+}
+
+func stayed(path, place, why string) string {
+	return i18n.F("%s was not sent: it is on this computer, and the agent looks for this path on %s. %s", shownText(path), place, why)
+}
+
+func promptPath(p string) string {
+	if strings.ContainsAny(p, " '\"()") {
+		return "'" + strings.ReplaceAll(p, "'", `'\''`) + "'"
+	}
+	return p
+}
+
+// openToSend opens a file that may go to another computer, or says why not.
+// Links are followed first: what counts is where the file is.
+func openToSend(path string) (f *os.File, size int64, why string) {
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return nil, 0, i18n.T("It cannot be read.")
+	}
+	for _, dir := range []string{"/proc", "/sys", "/dev"} {
+		if real == dir || strings.HasPrefix(real, dir+"/") {
+			return nil, 0, i18n.T("Files below /proc, /sys and /dev are not sent.")
+		}
+	}
+	single := i18n.T("Only a single file is sent along. Copy it there first.")
+	if fi, err := os.Stat(real); err != nil || !fi.Mode().IsRegular() { // a pipe would block the open
+		return nil, 0, single
+	}
+	if f, err = os.Open(real); err != nil {
+		return nil, 0, i18n.T("It cannot be read.")
+	}
+	fi, err := f.Stat()
+	switch {
+	case err != nil || !fi.Mode().IsRegular():
+		why = single
+	case fi.Size() > runtime.MaxPictureBytes:
+		why = tooMuch()
+	default:
+		return f, fi.Size(), ""
+	}
+	_ = f.Close()
+	return nil, 0, why
+}
+
+// readToSend reads such a file. One that has more in it than its size says is
+// made by the system as it is read, wherever that is mounted, or still grows.
+func readToSend(path string) (data []byte, why string) {
+	f, size, why := openToSend(path)
+	if why != "" {
+		return nil, why
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, size+1))
+	if err != nil {
+		return nil, i18n.T("It cannot be read.")
+	}
+	if int64(len(data)) > size {
+		return nil, i18n.T("Its size is not the one that the system names.")
+	}
+	return data, ""
 }
 
 func timed(ctx context.Context, do func(context.Context) error) error {
@@ -174,9 +209,9 @@ func timed(ctx context.Context, do func(context.Context) error) error {
 	return do(ctx)
 }
 
-// sayStayed tells which files of a prompt stayed on this computer.
-func (m *model) sayStayed(stay []string) {
-	for _, text := range stay {
+// tellFiles says what became of the files of a prompt.
+func (m *model) tellFiles(told []string) {
+	for _, text := range told {
 		m.history = append(m.history, m.noticeLine(text))
 	}
 }

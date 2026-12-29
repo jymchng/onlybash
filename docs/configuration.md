@@ -1145,14 +1145,28 @@ the new fingerprint and the way to accept it.
 
 In a conversation on another computer (`onlybash attach box:demo`) a picture
 that you paste and a file that you drop on the terminal are sent there with the
-prompt. The picture is kept with the conversation, as here. The file goes to
+prompt. Before Enter the prompt shows what will go: `[Image #1]` for a picture
+and `[File plan.pdf → box]` for a file, whose full path stands above the prompt.
+Backspace behind such a mark takes it out as one character, and then nothing is
+sent. After Enter the conversation shows the mark and, for each file, its path
+and that it was sent.
+
+A terminal writes a dropped file as its path, so a path that you paste by itself
+gets the mark too, if there is such a file on this computer. A path without a
+mark is text: one that you type or paste among other words, or one that you send
+before the mark appears, is a path on the other computer. In some Windows
+terminals a dropped file arrives as single keys and stays text; copy its path and
+press Ctrl+V there.
+
+The picture is kept with the conversation, as here. The file goes to
 `~/.onlybash/received/` on that computer, the prompt names it there, and it is
 deleted after 30 days. With one prompt go at most 10, each up to 32 MB, together
-64 MB. A path that you type is taken as one on the other computer, as before.
+64 MB. Folders stay here, and so do files below `/proc`, `/sys` and `/dev`, also
+when a link leads to them.
 
 An OnlyBash there that is older, or that shares a database with other servers,
-does not take them: a picture is then refused when you paste it, and a file
-stays here while the prompt goes out. OnlyBash says so each time.
+does not take them: a picture is then refused when you paste it, and a file stays
+a path while the prompt goes out. OnlyBash says so each time.
 
 ## Cluster fabric
 

@@ -286,7 +286,8 @@ func (m *model) applyClipboard(msg clipboardMsg) tea.Cmd {
 	switch {
 	case msg.text != "":
 		m.notePaste(normalizePaste(msg.text))
-		return m.typeText([]rune(msg.text))
+		mark := m.markFiles(msg.text)
+		return tea.Batch(m.typeText([]rune(msg.text)), mark)
 	case msg.picture != nil && m.shellMode:
 		msg.why = i18n.T("A shell command takes no picture.")
 		fallthrough
@@ -330,10 +331,18 @@ func (m *model) picturesIn(text string) []int {
 	return ids
 }
 
+// isPrompt reports a command whose arguments are a prompt.
+func (m *model) isPrompt(name string) bool {
+	return name == "/plan" || slices.ContainsFunc(m.skillCmds, func(c slashCommand) bool { return c.Name == name })
+}
+
 // takesPictures says why a command cannot be given the pictures in args.
 func (m *model) takesPictures(name, args string) error {
-	if len(m.picturesIn(args)) == 0 || name == "/plan" || slices.ContainsFunc(m.skillCmds, func(c slashCommand) bool { return c.Name == name }) {
+	if !m.brings(args) || m.isPrompt(name) {
 		return nil
+	}
+	if files := m.filesIn(args); len(files) > 0 {
+		return errs.Errorf("%s takes no file; delete the %s token, or send it as a prompt", name, args[files[0].from:files[0].to])
 	}
 	return errs.Errorf("%s takes no picture; delete the %s token, or send it as a prompt", name, imageToken(m.picturesIn(args)[0]))
 }

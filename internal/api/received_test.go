@@ -49,7 +49,7 @@ func TestTakesPicturesAndFiles(t *testing.T) {
 		t.Errorf("one too many: %d %s", w.Code, w.Body)
 	}
 	// A turn takes one, and there is room again.
-	if err := os.Remove(filepath.Join(config.PastedImagesDir(), id(0))); err != nil {
+	if err := os.Remove(filepath.Join(config.SentImagesDir(), id(0))); err != nil {
 		t.Fatal(err)
 	}
 	if w := send("/v1/pictures/"+id(20), b.Bytes()); w.Code != http.StatusCreated {

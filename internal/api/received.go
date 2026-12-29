@@ -69,7 +69,7 @@ func (x *received) admit(name string, size int64) error {
 	defer x.mu.Unlock()
 	n, sum := 1, size
 	for other, p := range x.pictures {
-		path := filepath.Join(config.PastedImagesDir(), other)
+		path := filepath.Join(config.SentImagesDir(), other)
 		if time.Since(p.at) > receivedLife {
 			_ = os.Remove(path)
 		}
@@ -155,7 +155,7 @@ func (s *Server) mountReceived(r chi.Router) {
 			return NewError(http.StatusUnprocessableEntity, "bad_picture", "this picture cannot be sent: "+err.Error())
 		}
 		config.SweepPastedImages()
-		if err := keepReceived(filepath.Join(config.PastedImagesDir(), name), data); err != nil {
+		if err := keepReceived(filepath.Join(config.SentImagesDir(), name), data); err != nil {
 			return err
 		}
 		s.received.keep(name, int64(len(data)))

@@ -31,7 +31,8 @@ type provenance struct {
 	// Pasted pictures by the N of their [Image #N] (clipboard_image.go).
 	pictures   map[int][]byte
 	pictureSeq int
-	pasting    bool // ctrl+v is reading the clipboard
+	pasting    bool                  // ctrl+v is reading the clipboard
+	sendMarks  map[string]markedFile // by their marks (file_marks.go)
 
 	// planMove is the next prompt, taken from an approved plan (plan_question.go).
 	planMove *planMove
