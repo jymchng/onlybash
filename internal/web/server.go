@@ -93,6 +93,7 @@ func (s *Server) routes() {
 	s.handle("POST /web/sessions/{id}/title", nil, s.rename)
 	s.handle("POST /web/sessions/{id}/model", nil, s.setModel)
 	s.handle("GET /web/sessions/{id}/plan", nil, s.plan)
+	s.handle("POST /web/sessions/{id}/files", nil, s.files)
 	s.handle("GET /web/sessions/{id}/rewind", nil, s.rewindable)
 	s.handle("POST /web/sessions/{id}/rewind", nil, s.rewind)
 	s.handle("POST /web/search", nil, s.search)
