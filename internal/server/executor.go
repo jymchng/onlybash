@@ -1960,6 +1960,7 @@ func applyPermissionSettings(cfg *runtime.Config, p *config.PermissionSettings) 
 	cfg.NoBypass = p.DisableBypassPermissionsMode == "disable"
 	cfg.NoAuto = p.DisableAutoMode == "disable"
 	cfg.BlockReads, cfg.BlockWrites = p.BlockReads, p.BlockWrites
+	cfg.HooksLocked = config.PluginOnly(config.LockHooks)
 	if cfg.ManagedRulesOnly = p.ManagedRulesOnly; p.ManagedRulesOnly {
 		cfg.RuleStore = nil // it would not count
 	}

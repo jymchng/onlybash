@@ -66,8 +66,10 @@ func (x *extensions) projectDir(dir string) string {
 // metadata: the folders of --add-dir and --setting-sources.
 func (x *extensions) skills(projectDir string, flag *config.Settings, md map[string]string) ([]skills.Skill, []error) {
 	found, problems := skills.Discover(skillRoots(projectDir, md[sourcesKey]))
-	found, unread := skills.WithAdded(found, x.added(projectDir, md))
-	problems = append(problems, unread...)
+	if !config.PluginOnly(config.LockSkills) {
+		more, unread := skills.WithAdded(found, x.added(projectDir, md))
+		found, problems = more, append(problems, unread...)
+	}
 	on, bad := config.Plugins(projectDir)
 	found, problems = append(found, config.PluginSkills(on)...), append(problems, bad...)
 	// The user's /skills choices (skillOverrides) shape what runs see.
@@ -464,8 +466,9 @@ func (x *extensions) MCP(ctx context.Context, rawDir, reconnect string, pluginDi
 // When they cannot be read no skill is offered, as with the person's own.
 func serverSkills(dir string, flag *config.Settings, list []mcp.Status) []mcp.Status {
 	overrides, err := config.SkillOverrides(dir, flag)
+	locked := config.PluginOnly(config.LockSkills)
 	for i := range list {
-		if err != nil {
+		if err != nil || locked && !list[i].Managed && list[i].Scope != mcp.ScopePlugin {
 			list[i].Skills = nil
 		} else if len(list[i].Skills) > 0 {
 			list[i].Skills = skills.ApplyOverrides(list[i].Skills, overrides)

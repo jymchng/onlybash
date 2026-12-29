@@ -70,7 +70,7 @@ var flagUses = map[string]flagUse{
 
 	"$comment": flagNote, "$schema": flagNote,
 	"deniedModels": flagNote, "requiredMinimumVersion": flagNote, "claudeMd": flagNote, "allowManagedMcpServersOnly": flagNote,
-	"allowManagedPermissionRulesOnly": flagNote, "strictKnownMarketplaces": flagNote, "blockedMarketplaces": flagNote, // managed settings only
+	"allowManagedPermissionRulesOnly": flagNote, "strictPluginOnlyCustomization": flagNote, "strictKnownMarketplaces": flagNote, "blockedMarketplaces": flagNote, // managed settings only
 }
 
 var ownFlag atomic.Pointer[Settings]

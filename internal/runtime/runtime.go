@@ -336,8 +336,9 @@ type Config struct {
 	// disableAutoMode: such a mode runs as manual instead.
 	NoBypass, NoAuto bool
 	// BlockReads and BlockWrites are permissions.block…OutsideWorkingDirectories
-	// (outside.go), ManagedRulesOnly allowManagedPermissionRulesOnly.
-	BlockReads, BlockWrites, ManagedRulesOnly bool
+	// (outside.go), ManagedRulesOnly allowManagedPermissionRulesOnly,
+	// HooksLocked strictPluginOnlyCustomization for hooks.
+	BlockReads, BlockWrites, ManagedRulesOnly, HooksLocked bool
 	// EffortCap is the highest effort a model may run at (maxEffortLevel), ""
 	// for no limit; may be nil.
 	EffortCap func(model string) string
