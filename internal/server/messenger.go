@@ -227,6 +227,9 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 		if !queued && !unreachable(err) { // else it may have arrived
 			hub.unjoin(ctx, mirror.ID, m.session.ID, running.ID)
 		}
+		if client.Unanswered(err) { // not sent again: the host would take it twice
+			err = mayHaveArrived(err, host)
+		}
 		if err != nil {
 			return nil, errs.Errorf("message %s: %w", r.Name, err)
 		}
@@ -256,7 +259,12 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 	default: // which mode the session has there is not known here
 		meta[metaModeCeiling] = string(mode)
 	}
-	ref, err := c.SubmitTask(ctx, rs.AgentID, client.TaskSubmit{Input: text, SessionID: rs.ID, Metadata: meta}, "msg:"+randomHex(8))
+	var ref *client.TaskRef
+	key := "msg:" + randomHex(8)
+	err = hub.untilAnswered(ctx, host, func(ctx context.Context, c *client.Client) (err error) {
+		ref, err = c.SubmitTask(ctx, rs.AgentID, client.TaskSubmit{Input: text, SessionID: rs.ID, Metadata: meta}, key)
+		return err
+	})
 	if err != nil {
 		return nil, errs.Errorf("message %s: %w", r.Name, err)
 	}

@@ -22,6 +22,7 @@ import (
 type runFlags struct {
 	_ [0]func()
 
+	fs            *flag.FlagSet
 	safe          bool
 	restricted    bool
 	betas         string
@@ -35,10 +36,11 @@ type runFlags struct {
 }
 
 func (r *runFlags) define(fs *flag.FlagSet) {
+	r.fs = fs
 	fs.BoolVar(&r.safe, "safe-mode", false, "start without your own additions, to find what breaks a session: no instruction files, skills, plugins, hooks, MCP servers, agents, output style, key bindings, status line or auto memory; permissions, provider and model stay")
 	fs.BoolVar(&r.restricted, "restricted", false, "a conversation that starts no commands and stays in the working folders, for test harnesses: no bash and no web tools unless --tools names them, only the managed settings and --settings, no skills, plugins, instruction files or messages, no bypassPermissions. The hooks of --settings and the servers of --mcp-config still run")
 	fs.StringVar(&r.betas, "betas", "", "with --print: beta features for the anthropic-beta header, separated by commas")
-	fs.StringVar(&r.prompts, "permission-prompts", "host", "with --print: who answers permission prompts: host (--permission-prompt-tool) or none, which refuses what would ask")
+	fs.StringVar(&r.prompts, "permission-prompts", "host", "with --print: who answers permission prompts: host (--permission-prompt-tool or, when you give it with stream-json input, the program that writes there), or none, which refuses what would ask")
 	fs.StringVar(&r.subagents, "append-subagent-system-prompt", "", "with --print: add text to the end of every subagent's system prompt")
 	fs.StringVar(&r.subagentsFile, "append-subagent-system-prompt-file", "", "the same, with the text from a file")
 	fs.BoolVar(&r.apart, "exclude-dynamic-system-prompt-sections", false, "put what belongs to you, the folder and the computer into the first message instead of the system prompt, so that runs of many people share one; not with --system-prompt")
@@ -92,6 +94,11 @@ func (r *runFlags) options(o *tui.Options) {
 	if r.prompts == "none" { // the tool is not asked either
 		o.RefusePrompts, o.PermissionPromptTool = true, ""
 	}
+	r.fs.Visit(func(f *flag.Flag) { // a program that does not know of the questions would leave them open
+		if f.Name == "permission-prompts" && r.prompts == "host" && o.InputFormat == "stream-json" && o.PermissionPromptTool == "" {
+			o.HostAnswers = true
+		}
+	})
 	o.HookEvents = r.hookEvents
 	o.ForwardSubagents = r.forward || o.OutputFormat == "stream-json" && envvar.Truthy(envvar.ForwardSubagents)
 	switch {

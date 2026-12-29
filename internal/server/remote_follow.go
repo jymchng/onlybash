@@ -184,6 +184,7 @@ func (f *follower) watch(ctx context.Context, c *client.Client, ids []string, by
 }
 
 func (f *follower) markUnreachable(ctx context.Context, mirrors []*core.Session, reason string) {
+	reason = capText(reason, 500)
 	for _, m := range mirrors {
 		_, err := f.hub.updateMirror(ctx, m.ID, func(s *core.Session) bool {
 			if s.Remote.Status == mirrorUnreachable && s.Remote.Reason == reason {
@@ -246,11 +247,12 @@ func (f *follower) refreshWith(ctx context.Context, c *client.Client, mirrorID s
 	}
 	var top []*core.Task
 	for _, t := range all {
-		if t.ParentTaskID == "" {
+		if t.ParentTaskID == "" && isRemoteID(t.ID) {
 			top = append(top, t)
 		}
 	}
 	sort.SliceStable(top, func(i, j int) bool { return top[i].CreatedAt.Before(top[j].CreatedAt) })
+	top = top[max(0, len(top)-maxNotified):]
 	status := mirrorStatus(top)
 	var last *core.Task
 	if len(top) > 0 {
@@ -295,6 +297,8 @@ func (f *follower) refreshWith(ctx context.Context, c *client.Client, mirrorID s
 			}
 			if err == nil {
 				text = res.Output
+			} else {
+				text = "Its answer could not be read: " + err.Error()
 			}
 		}
 		// Record first, deliver second: a notice is never sent twice, even

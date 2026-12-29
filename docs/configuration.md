@@ -91,7 +91,7 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
 ```
 
 * The daemon serves all your conversations, so a key that belongs to it cannot
-  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `gcpAuthRefresh`, `awsAuthRefresh`, `awsCredentialExport`, `budgetExceededCommand`, `disableWebUI`,
+  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `gcpAuthRefresh`, `awsAuthRefresh`, `awsCredentialExport`, `budgetExceededCommand`, `disableWebUI`, `webUINewConversations`,
   `enableHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars`, `enabledPlugins`, `pluginConfigs`,
   `extraKnownMarketplaces`, `goalFlow`, `remoteHosts`, `fabric`, `acceptRemoteSpawn`,
   `executor`, `sandboxImage`, and where the daemon runs, stores and logs. Such a
@@ -359,6 +359,7 @@ onlybash trust --revoke             # forget the answer
   "enableWorkflows": true, // false: no workflow scripts for you (Dynamic workflows in /config); a project may only set false
   "disableWorkflows": false, // true: no workflow scripts (docs/workflows.md); a project may only set true
   "disableWebUI": false, // true: no browser UI, onlybash web (docs/web.md); user and managed settings only
+  "webUINewConversations": false, // true: a browser may begin conversations in folders that you know and trust (docs/web.md); user and managed settings only
   "disableSkillShellExecution": false, // true: no command in a skill runs (docs/skills-and-mcp.md); a project may only set true
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
   "pluginConfigs": { "fmt@team": { "options": { "width": 100 } } }, // values plugins ask for; yours and the managed ones only (docs/plugins.md)
@@ -1062,6 +1063,43 @@ badge, `⚠ unreachable: <reason>` while the host is down, the footer's
 leaves the session running there; `onlybash rm --on-host box:<name>`
 deletes it on the host too.
 
+### Limits on what comes from outside
+
+Whatever another computer or a server sends has a limit, so that it cannot
+fill the memory here. Over the limit OnlyBash stops reading and says so.
+
+| From | What | At most |
+|---|---|---|
+| A remote host | one answer that the daemon reads by itself (turns, events, a result) | 32 MB, 50,000 objects, 1,000,000 values |
+| | one answer that a terminal shows (`onlybash attach box:demo`) | 256 MB, 500,000 objects, 5,000,000 values |
+| | one event of a stream; one change notice | 8 MB; 1 MB |
+| | turns of a session that are looked at | the 200 newest |
+| | a session's name, its folder; the text of an error | 200 bytes, 4 KB; 8 KB |
+| | what its shell writes over SSH before OnlyBash answers | 1 MB |
+| An MCP server | one message; all pages of one list | 32 MB; 64 MB and 100 pages |
+| A model provider | one answer: a stream; without a stream | 256 MB; 8 to 32 MB |
+| | an error | 1 MB |
+| Web fetch, web search | one page; one answer | 10 MB; 4 MB |
+| An update | the list of releases; the archive; the program in it | 16 MB; 256 MB; 512 MB |
+| A plugin marketplace | a plugin; what git prints | 5,000 files and 64 MB; 64 MB |
+| Sign-in (ChatGPT, MCP, account) | one answer | 1 MB, 64 KB for the account |
+| A hook over HTTP | its answer | 1 MB |
+
+A repository of a marketplace is fetched to a temporary folder first. That
+download has no limit in size, only one of two minutes.
+
+`onlybash doctor` asks all hosts at once, for 10 seconds at most, and says of
+each whether it answers, its version and what to do. A host that is switched
+off does not count as an issue; a refused token or a wrong setting does.
+
+When the network goes while a session or a message is on its way, the
+request is sent again for up to 90 s under the same key, so the host starts
+one session or turn. Without an answer by then, the agent is told that it may
+have arrived and where to look. A host that cannot be reached at all is
+reported at once. Connecting over SSH may take two minutes on a slow line and
+goes on between requests. A changed host key is refused: the message gives
+the new fingerprint and the way to accept it.
+
 ## Cluster fabric
 
 Servers that share one Postgres (`ONLYBASH_DB_URL`) and one NATS
@@ -1127,7 +1165,7 @@ talk to **one daemon per user**, as Claude Code's do:
   run after that time; without it they are waited for.
 
 ```sh
-onlybash status     # pid, version, URL, uptime, who started it
+onlybash status     # pid, version, URL, uptime, who started it, what runs and waits
 onlybash restart    # pick up a new binary, settings or credentials
 onlybash stop
 onlybash logs
@@ -1303,6 +1341,7 @@ files it has.
 
 ```sh
 onlybash purge ~/work/my-app --dry-run    # lists what goes, and deletes nothing
+onlybash purge --all --dry-run            # what is kept about every project; without --dry-run it asks and deletes
 onlybash purge ~/work/my-app              # lists it, then asks
 ```
 
@@ -1321,7 +1360,14 @@ asks about each item. `--yes` (`-y`) deletes without asking, for scripts; withou
 it and without a terminal nothing is deleted. `--json` goes with `--dry-run` or
 `--yes`. The folder may be gone already.
 
-Nothing is deleted while a session of the project has a turn, a background command
+Without a folder, a terminal lists the projects with conversations, the one used
+last first, and you type a number; a script has to name the folder. `--all` is
+about everything of that kind on this computer: conversations without a folder,
+notes about projects that are gone, and every line of the input history. What
+stays for one project (see below) stays for all, and so do settings,
+logins and agents.
+
+Nothing is deleted while a session of the project (with `--all`: any session) has a turn, a background command
 or agent or a goal-max run going, or is open in a terminal. Close it, or use
 `onlybash stop ID`.
 
@@ -1658,7 +1704,11 @@ work as there: `DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT` (no compaction,
 `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE`. A request a provider rejects as too
 long is compacted and retried either way.
 
-`autoCompactTokens` is the window a conversation has; compaction starts 33,000 tokens
+`/autocompact 300k` saves the window for the model in use, as in Claude Code, in `modelSettings.MODEL.autoCompactWindow`;
+`autoCompactTokens` is the one for all other models. In one file the model's own goes first, and the
+highest file with either decides.
+
+The window is what a conversation has; compaction starts 33,000 tokens
 before it is full, as in Claude Code: at 367,000 with the default of 400,000, at
 967,000 with `/autocompact 1m`. A window below 165,000 leaves a fifth instead. `ONLYBASH_AUTOCOMPACT_TOKENS`
 and the percentage name the size itself.
@@ -2120,7 +2170,9 @@ is called `tsc` and is not the compiler. That a program is the project's own say
 | `environment` | what is yours and trusted, and what is sensitive |
 
 `"$defaults"` stands for the built-in entries. A list without it replaces them, a list you do not set (or leave empty) is the built-in
-one. Lists from several files are added together. `/permissions`, Auto mode, shows and edits the entries of your own settings; it adds `"$defaults"` for you. **A project's files do not count**, neither `settings.json` nor
+one. Lists from several files are added together. `/permissions`, Auto mode, shows and edits the entries of your own settings; it adds `"$defaults"` for you.
+`onlybash auto-mode defaults` prints the built-in entries, `config` those that count, `critique` has the model
+look for unclear ones among yours, and `reset` removes yours. **A project's files do not count**, neither `settings.json` nor
 `settings.local.json`: a repository could loosen the check with them. OnlyBash says so when it finds one.
 
 **Broad allow rules** do not keep a command from the judge: `Bash`, `Bash(*)`, `Bash(python *)`, `Bash(npm run *)`,
@@ -2908,7 +2960,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | the same, except that suggestions are off until you turn them on ([Suggested next prompt](tui.md#suggested-next-prompt), [Recap](tui.md#recap)) |
 | `autoContinueAtUsageLimit` | the same, with any provider that says when the limit ends ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn)) |
 | `askUserQuestionTimeout` | the same ([Questions that nobody answers](tui.md#questions-that-nobody-answers)) |
-| `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); `modelSettings.MODEL.autoCompactWindow` is accepted and not used |
+| `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); `modelSettings.MODEL.autoCompactWindow`, a number of tokens or `"auto"`, is that model's window ([Compaction](#context-output-cap-prompt-caching-compaction)) |
 | `alwaysThinkingEnabled` | the same ([Without thinking](#without-thinking)) |
 | `disableWorkflows`, `enableWorkflows` | the same; workflows are on unless one of them turns them off ([workflows.md](workflows.md#limits)) |
 | `maxEffortLevel`, `modelSettings.MODEL.maxEffortLevel` | the same ([A limit for the effort](#a-limit-for-the-effort)) |
@@ -2933,7 +2985,7 @@ on stderr), by `onlybash config check` and by `onlybash doctor`, each with its f
 | a key for the managed settings in another file | the managed file |
 | an entry of `allowedMcpServers` or `deniedMcpServers` that does not have exactly one of `serverName`, `serverCommand`, `serverUrl` | correct it: it matches nothing |
 | a `maxEffortLevel` that is no level | `low`, `medium`, `high`, `xhigh` or `max` |
-| a tool hook on `Edit` or `Write` | the matcher `Bash`: OnlyBash changes files with bash |
+| a `PreToolUse` hook on `Edit` or `Write` that must see every change | a `deny` rule such as `Edit(.env)`; [such hooks](#hooks-on-edit-and-write) hear only of files that a command names |
 
 
 ## Hooks
@@ -3156,6 +3208,15 @@ that has not run yet does not run (in Claude Code it does, unless the hook also 
   `--permission-mode` again.
 - `sessionTitle` (`UserPromptSubmit`, `SessionStart`) names the conversation. `suppressOriginalPrompt` is taken and changes
   nothing: the message about a prompt that a hook blocked never repeats the prompt.
+- <a id="hooks-on-edit-and-write"></a>**Hooks on `Edit` and `Write`**, such as `"matcher": "Edit|Write"` with a formatter, hear of the files that a
+  command changed, although the model changes them with bash. After the command a `PostToolUse` hook runs once for each
+  file, up to 50, with `tool_name` `Write` for a new file and `Edit` for any other, `tool_input.file_path`, and
+  `tool_response` with `filePath`, `type` and, for up to five files, `structuredPatch`. What it says reaches the model with the file's name. It hears of no file that Git
+  ignores, that was removed, that `git checkout` and the like put in place, or where there are no
+  [file snapshots](#file-snapshots). A `PreToolUse` hook is asked before the command about each file that the
+  command names as one it writes (`> .env`, `sed -i`, `cp`): it can refuse the command or have you asked, and its
+  `allow` does nothing. What a script changes nobody knows before. There is no `content`, `old_string` or
+  `new_string`. A hook whose matcher takes `Bash` too runs for the command only.
 - `PostToolUse` of a command that changed files gets `bashEditDiff` in `tool_response`, when
   [that is on](tui.md#what-a-command-changed): `changedFiles` (full paths, at most 200), `createdFiles`,
   `deletedFiles`, `files` (at most five, with `filePath` and `hunks`), `moreFiles`, and `shared`, `skipped` or

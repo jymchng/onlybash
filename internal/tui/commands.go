@@ -3,7 +3,6 @@ package tui
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -165,6 +164,9 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 	case "/focus":
 		m.focusCommand()
 		return nil
+	case "/scroll-speed":
+		m.scrollSpeedCommand(args)
+		return nil
 	case "/theme":
 		return m.themeCommand(args)
 	case "/output-style":
@@ -285,7 +287,7 @@ func (m *model) autocompactCommand(args string) {
 			m.history = append(m.history, m.styles.red.Render("  usage: /autocompact [on|off|<tokens>]")+"\n\n")
 			return
 		}
-		if err = config.SetSetting("autoCompactTokens", strconv.Itoa(n)); err == nil {
+		if err = config.SaveAutoCompactWindow(m.opts.Model, n); err == nil {
 			err = config.SetSetting("autoCompact", "true")
 		}
 	}
@@ -294,7 +296,7 @@ func (m *model) autocompactCommand(args string) {
 		return
 	}
 	state := "off"
-	if th := config.AutoCompactThreshold(); th > 0 {
+	if th := config.AutoCompactWindow(m.opts.Model); th > 0 {
 		state = fmt.Sprintf("on at %s tokens", windowLabel(th))
 	}
 	m.history = append(m.history, m.styles.dim.Render("  auto-compact "+state)+"\n\n")

@@ -12,13 +12,13 @@ func TestPatchOfATurnAndTheSession(t *testing.T) {
 	e.write("mine.txt", "changed before\n")
 	patch := func(task string) string {
 		t.Helper()
-		p, cut, err := e.m.Patch(context.Background(), "ses_a", task)
-		if err != nil || cut {
-			t.Fatalf("%q: cut %v, %v", task, cut, err)
+		p, err := e.m.Patch(context.Background(), "ses_a", task)
+		if err != nil || p.Cut {
+			t.Fatalf("%q: %+v, %v", task, p, err)
 		}
-		return p
+		return p.Text
 	}
-	if _, _, err := e.m.Patch(context.Background(), "ses_a", ""); err == nil {
+	if _, err := e.m.Patch(context.Background(), "ses_a", ""); err == nil {
 		t.Error("a session without turns has a patch")
 	}
 	e.turn("ses_a", "tsk_1", func() { e.write("a.txt", "two\n") })
@@ -52,8 +52,12 @@ func TestPatchOfATurnAndTheSession(t *testing.T) {
 		e.write("big1.txt", strings.Repeat("some text\n", patchLimit/20))
 		e.write("big2.txt", strings.Repeat("some text\n", patchLimit/10))
 	})
-	p, cut, err := e.m.Patch(context.Background(), "ses_a", "tsk_4")
-	if err != nil || !cut || !strings.Contains(p, "big1.txt") || strings.Contains(p, "big2.txt") {
-		t.Errorf("a patch that is too long: %d bytes, cut %v, %v", len(p), cut, err)
+	p, err := e.m.Patch(context.Background(), "ses_a", "tsk_4")
+	if err != nil || !p.Cut || !strings.Contains(p.Text, "big1.txt") || strings.Contains(p.Text, "big2.txt") {
+		t.Errorf("a patch that is too long: %+v, %v", p, err)
+	}
+	e.turn("ses_a", "tsk_5", func() { e.write("a b.bin", "\x00\x01\x02"); e.write("a.txt", "text\n") })
+	if p, err := e.m.Patch(context.Background(), "ses_a", "tsk_5"); err != nil || len(p.Sizes) != 1 || p.Sizes["a b.bin"] != 3 {
+		t.Errorf("the size of a binary file: %+v, %v", p, err)
 	}
 }

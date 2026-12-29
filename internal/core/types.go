@@ -480,6 +480,10 @@ const (
 	GoalPaused   = "paused"
 )
 
+// CodeProviderAway is the error code of a goal check that the provider failed
+// in a way that ends by itself.
+const CodeProviderAway = "provider_away"
+
 // SessionGoal is a /goal set on a session. The client named by Driver runs
 // its check-and-continue loop; any client may read or clear it, and the
 // driver stops once it is cleared or replaced.
@@ -670,6 +674,9 @@ type Question struct {
 	// Action names what a permission prompt is about when that is more than
 	// the tool's usual use: "bash_unsandboxed" (PRD-061).
 	Action string `json:"action,omitempty"`
+	// ToolUseID is the call that waits for the answer: the tool_call_id of its
+	// tool.start event. Only on a call's first question.
+	ToolUseID string `json:"tool_use_id,omitempty"`
 	// TimeoutSeconds is how long the question waits for an answer; 0: until
 	// there is one. POST /v1/approvals/{id}/hold lifts it.
 	TimeoutSeconds int `json:"timeout_seconds,omitempty"`

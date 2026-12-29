@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
-	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -199,28 +198,6 @@ type TaskRef struct {
 	// FromProgram says that the daemon took the caller for a program that it
 	// started itself, so the prompt does not count as the person's.
 	FromProgram bool `json:"from_program"`
-}
-
-// SubmitTask submits a task. An empty idempotency key disables replay
-// protection.
-func (c *Client) SubmitTask(ctx context.Context, agentID string, in TaskSubmit, idempotencyKey string) (*TaskRef, error) {
-	path := agentPath(agentID) + "/tasks"
-	var out TaskRef
-	if idempotencyKey == "" {
-		if err := c.do(ctx, "POST", path, in, &out); err != nil {
-			return nil, err
-		}
-		return &out, nil
-	}
-	req, err := c.newJSONRequest(ctx, "POST", path, in)
-	if err != nil {
-		return nil, err
-	}
-	calls.SetHeader(req.Header, "Idempotency-Key", idempotencyKey)
-	if err := c.send(req, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
 }
 
 // GetTask fetches a task.
@@ -926,6 +903,7 @@ func (c *Client) SessionHook(ctx context.Context, sessionID, event, kind, messag
 type SkillList struct {
 	Skills   []skills.Skill `json:"skills"`
 	Problems []string       `json:"problems,omitempty"`
+	Locked   bool           `json:"locked,omitempty"` // they come from plugins only
 	Uses     *skills.Uses   `json:"uses,omitempty"`
 }
 
@@ -1063,10 +1041,15 @@ func (c *Client) CleanupPlan(ctx context.Context) (*core.CleanupPlan, error) {
 	return &out, c.do(ctx, "GET", "/v1/cleanup", nil, &out)
 }
 
-// PurgePlan lists what is kept about the project in the folder path.
+// PurgePlan lists what is kept about the project in the folder path, or about
+// core.EveryProject.
 func (c *Client) PurgePlan(ctx context.Context, path string) (*core.PurgePlan, error) {
 	var out core.PurgePlan
-	return &out, c.do(ctx, "GET", "/v1/purge?path="+url.QueryEscape(path), nil, &out)
+	query := "path=" + url.QueryEscape(path)
+	if path == core.EveryProject {
+		query = "all=1"
+	}
+	return &out, c.do(ctx, "GET", "/v1/purge?"+query, nil, &out)
 }
 
 // Purge deletes items, by the ids of a PurgePlan, however long it takes.
@@ -1076,7 +1059,11 @@ func (c *Client) Purge(ctx context.Context, path string, items []string) (*core.
 	slow := *c
 	slow.http = &hc
 	var out core.PurgePlan
-	return &out, slow.do(ctx, "POST", "/v1/purge", map[string]any{"path": path, "items": items}, &out)
+	in := map[string]any{"path": path, "items": items}
+	if path == core.EveryProject {
+		in = map[string]any{"all": true, "items": items}
+	}
+	return &out, slow.do(ctx, "POST", "/v1/purge", in, &out)
 }
 
 // SetSessionBackground keeps a session listed between tasks and optionally sets its title.

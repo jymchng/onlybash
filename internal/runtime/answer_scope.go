@@ -165,7 +165,7 @@ func doesMore(program string, args []argument) bool {
 		case "status", "rev-parse", "ls-files", "describe", "ls-tree":
 		default:
 			if _, reads := optionsOf("git " + sub); !reads {
-				return runsAnything["git"][sub] || remoteRuns(sub, args)
+				return runsAnything()["git"][sub] || remoteRuns(sub, args)
 			}
 		}
 	case "go":
