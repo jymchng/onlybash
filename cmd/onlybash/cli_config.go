@@ -58,7 +58,8 @@ Keys (camelCase, as in Claude Code's settings.json):
   effortLevel (low|medium|high|xhigh), modelSettings.MODEL.effortLevel (what /effort saves)
   fileSnapshots, repeatCallNotice ([3,5,8]: mark identical tool calls in a row; off by default)
   preferredNotifChannel (auto|terminal_bell|iterm2|iterm2_with_bell|ghostty|kitty|notifications_disabled)
-  maxOutputTokens, apiKeyHelper, awsAuthRefresh, awsCredentialExport, availableModels (["prefix*", "id"]: what /model offers)
+  maxOutputTokens, apiKeyHelper, awsAuthRefresh, awsCredentialExport, gcpAuthRefresh,
+  availableModels (["prefix*", "id"]: what /model offers)
   permissions.allow|ask|deny     rules: Bash(npm run *), Read(./.env), Edit(src/**),
                                  WebFetch(domain:x.com), mcp__server__tool
   permissions.defaultMode        auto|default|acceptEdits|plan|dontAsk|bypassPermissions
@@ -74,7 +75,7 @@ Keys (camelCase, as in Claude Code's settings.json):
   disabledMcpServers             other MCP servers that are off
   providers.NAME.FIELD           define or override a provider. FIELD: title, api
                                  (openai|anthropic|codex), baseUrl, auth (apiKey|optional|
-                                 none|chatgpt-oauth|aws-sigv4), apiKey, apiKeyEnv, apiKeyHelper,
+                                 none|chatgpt-oauth|aws-sigv4|google-oauth), apiKey, apiKeyEnv, apiKeyHelper,
                                  authHeader, headers.NAME, model, models, discoverModels,
                                  modelPricing, aliases, local, hidden, disabled
                                  discoverModels true: /model lists <baseUrl>/models.

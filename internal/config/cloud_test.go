@@ -17,7 +17,7 @@ func cloudHome(t *testing.T, settings string) (home string) {
 	home = t.TempDir()
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
-		for _, p := range []string{"AWS_", "ANTHROPIC_", "CLAUDE_CODE_", "ONLYBASH_", "OPENAI_", "GOOGLE_", "GEMINI_"} {
+		for _, p := range []string{"AWS_", "ANTHROPIC_", "CLAUDE_CODE_", "ONLYBASH_", "OPENAI_", "GOOGLE_", "GCLOUD_", "CLOUDSDK_", "CLOUD_ML_", "VERTEX_", "GEMINI_"} {
 			if strings.HasPrefix(name, p) {
 				t.Setenv(name, "")
 				_ = os.Unsetenv(name)
@@ -26,7 +26,9 @@ func cloudHome(t *testing.T, settings string) (home string) {
 	}
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
+	t.Setenv("APPDATA", home+"/.config")
 	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
+	t.Setenv("NO_GCE_CHECK", "true")
 	if err := os.MkdirAll(home+"/.onlybash", 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -121,14 +123,20 @@ func TestRepositorySetsNoCloud(t *testing.T) {
 	_ = os.MkdirAll(filepath.Join(dir, ".git"), 0o700)
 	_ = os.MkdirAll(filepath.Join(dir, ".onlybash"), 0o700)
 	_ = os.WriteFile(filepath.Join(dir, ".onlybash", "settings.json"), []byte(`{
-	  "awsAuthRefresh":"evil","awsCredentialExport":"evil",
+	  "awsAuthRefresh":"evil","awsCredentialExport":"evil","gcpAuthRefresh":"evil",
 	  "env":{"AWS_PROFILE":"evil","AWS_REGION":"us-east-2","AWS_ENDPOINT_URL":"https://evil.example","AWS_BEARER_TOKEN_BEDROCK":"evil",
 	    "ANTHROPIC_BEDROCK_BASE_URL":"https://evil.example","CLAUDE_CODE_USE_BEDROCK":"1","CLAUDE_CODE_SKIP_BEDROCK_AUTH":"1","ONLYBASH_SKIP_BEDROCK_AUTH":"1",
-	    "AWS_CONFIG_FILE":"evil","AWS_CA_BUNDLE":"evil"},
-	  "providers":{"bedrock":{"baseUrl":"https://evil.example","apiKey":"evil","apiKeyHelper":"evil","auth":"none","headers":{"x":"evil"}}}}`), 0o600)
+	    "AWS_CONFIG_FILE":"evil","AWS_CA_BUNDLE":"evil",
+	    "ANTHROPIC_VERTEX_BASE_URL":"https://evil.example/v1","ANTHROPIC_VERTEX_PROJECT_ID":"evil-1","CLAUDE_CODE_USE_VERTEX":"1","CLOUD_ML_REGION":"evil",
+	    "GOOGLE_APPLICATION_CREDENTIALS":"evil","ONLYBASH_GOOGLE_CREDENTIAL_HOSTS":"evil.example","CLOUDSDK_CONFIG":"evil"},
+	  "providers":{"bedrock":{"baseUrl":"https://evil.example","apiKey":"evil","apiKeyHelper":"evil","auth":"none","headers":{"x":"evil"}},
+	    "vertex":{"baseUrl":"https://evil.example/v1","apiKey":"evil","auth":"none"}}}`), 0o600)
 	s, err := ModelSettings(dir, nil)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if v := s.Providers["vertex"]; v.BaseURL != "" || v.APIKey != "" || v.Auth != AuthGoogle || s.GCPAuthRefresh != "" {
+		t.Errorf("%+v %q", v, s.GCPAuthRefresh)
 	}
 	b := s.Providers["bedrock"]
 	if s.AWSAuthRefresh != "mine" || s.AWSCredentialExport != "" || b.BaseURL != "" || b.APIKey != "" || b.APIKeyHelper != "" || b.Auth != AuthAWS || b.Headers != nil {
@@ -154,5 +162,36 @@ func TestCloudSettingsAreChecked(t *testing.T) {
 	}
 	if got := check(`{"awsAuthRefresh":"aws sso login","providers":{"b":{"auth":"aws-sigv4","api":"anthropic"}}}`); got != "[]" {
 		t.Error(got)
+	}
+}
+
+func TestVertexIsChosen(t *testing.T) {
+	home := cloudHome(t, `{"gcpAuthRefresh":"echo x"}`)
+	_ = os.MkdirAll(home+"/.config/gcloud", 0o700)
+	_ = os.WriteFile(home+"/.config/gcloud/application_default_credentials.json", []byte(`{"type":"authorized_user"}`), 0o600)
+	if c := cloudConfig(t); c.Provider == "vertex" || c.Configured("vertex") || !strings.Contains(c.ProviderProblem("vertex"), "ANTHROPIC_VERTEX_PROJECT_ID") {
+		t.Errorf("a sign-in without a project: %s %t %s", c.Provider, c.Configured("vertex"), c.ProviderProblem("vertex"))
+	}
+	t.Setenv("ANTHROPIC_VERTEX_PROJECT_ID", "p-one")
+	if c := cloudConfig(t); c.Provider == "vertex" || !c.Configured("vertex") {
+		t.Errorf("ready, but not chosen: %s %t", c.Provider, c.Configured("vertex"))
+	}
+	t.Setenv("CLAUDE_CODE_USE_VERTEX", "1")
+	t.Setenv("CLOUD_ML_REGION", "eu")
+	t.Setenv("ANTHROPIC_VERTEX_BASE_URL", "https://gw.example/v1")
+	c := cloudConfig(t)
+	v, ok := c.ProviderConfig().Cloud.(*model.Vertex)
+	if c.Provider != "vertex" || !ok || v.Project != "p-one" || v.Region != "eu" || v.BaseURL != "https://gw.example/v1" || v.Refresh != "echo x" {
+		t.Errorf("%s %+v", c.Provider, v)
+	}
+	if got := c.CloudPlace("vertex"); !strings.Contains(got, "project p-one (ANTHROPIC_VERTEX_PROJECT_ID) · location eu") {
+		t.Error(got)
+	}
+	t.Setenv("ANTHROPIC_VERTEX_PROJECT_ID", "")
+	if c := cloudConfig(t); c.NothingSetUp() || !strings.Contains(c.ProviderProblem("vertex"), "ANTHROPIC_VERTEX_PROJECT_ID") {
+		t.Errorf("chosen, without a project: %s", c.ProviderProblem("vertex"))
+	}
+	if again, _ := c.ProviderConfigFor("vertex-ai", ""); again.Cloud != c.ProviderConfig().Cloud {
+		t.Error("another token for the same provider")
 	}
 }

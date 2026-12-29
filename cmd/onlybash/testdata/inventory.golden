@@ -64,6 +64,7 @@ providers:
   opencode
   openrouter
   together
+  vertex
   vllm
   xai
 settings:
@@ -188,6 +189,7 @@ settings:
   footerLinksRegexes[]..pattern
   footerLinksRegexes[]..type
   footerLinksRegexes[]..url
+  gcpAuthRefresh
   goalFlow.limits.maxGoalTextChars
   goalFlow.limits.maxGoals
   goalFlow.limits.maxReasonChars

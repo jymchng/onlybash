@@ -990,7 +990,7 @@ the provider refused it with 429, 408, a 5xx or 529 (`status`, with the
 provider's error type and message in `reason`), the connection failed
 (`status` 0), or its response stream broke (`status` 0, `reason` starting
 "response stream interrupted"). With `sign_in`, a line that
-the command `awsAuthRefresh` prints, the request waits for a person to sign in to the
+the command `awsAuthRefresh` or `gcpAuthRefresh` prints, the request waits for a person to sign in to the
 cloud. When no answer began within the request timeout,
 `waited_ms` is that time. `retry_after_ms` is the wait the provider
 asked for (`Retry-After`, or for a 429 its rate-limit reset headers), 0 when it named

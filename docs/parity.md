@@ -388,7 +388,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `MAX_THINKING_TOKENS`, `MAX_STRUCTURED_OUTPUT_RETRIES` | same | `0` and a positive number of the first; the number itself is for models with a fixed budget, where OnlyBash sends the effort (`cmd/onlybash/thinking_test.go`, `internal/runtime/structured_retries_test.go`) |
 | `ENABLE_TOOL_SEARCH` | same | unset means `true`. With a real model 36 of 36 tasks were solved by name and 36 of 36 with the tools sent whole ([evidence](../evidence/card-p42-by-name/README.md), `internal/runtime/mcp_loading_test.go`) |
 | Bedrock | partly | the InvokeModel API with the same variables and settings ([Amazon Bedrock](config-guide.md#amazon-bedrock)), never tried with a real account; no Mantle endpoint, no set-up wizard (`internal/model/bedrock_test.go`, `internal/cloud/aws/creds_test.go`) |
-| Vertex, Foundry | missing | a gateway is a provider in the settings |
+| Vertex | partly | the same variables and settings ([Google Cloud](config-guide.md#google-cloud-vertex-ai)), never tried with a real account; no certificate-based workload identity, no set-up wizard (`internal/model/vertex_test.go`, `internal/cloud/google/google_test.go`) |
+| Foundry | missing | a gateway is a provider in the settings |
 | OpenTelemetry | partly | metrics and eight kinds of events over OTLP/HTTP with the same names, turned on by `ONLYBASH_ENABLE_TELEMETRY`; no `code_edit_tool.decision` (there are no edit tools), other events, traces, gRPC, Prometheus or console; `service.name` is `onlybash`; a project can set none of the variables. [monitoring.md](monitoring.md), `internal/telemetry/telemetry_test.go`, `internal/telemetry/events_test.go`, `internal/server/telemetry_test.go` |
 
 ## Permission modes and rules

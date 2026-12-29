@@ -73,6 +73,11 @@
       "title": "Amazon Bedrock", "api": "anthropic", "auth": "aws-sigv4", "aliases": ["amazon-bedrock", "aws-bedrock"],
       "apiKeyEnv": ["AWS_BEARER_TOKEN_BEDROCK"], "discoverModels": true
     },
+    "vertex": {
+      "$comment": "Anthropic's models at Google Cloud's Agent Platform (Vertex AI). Sign in with gcloud auth application-default login or GOOGLE_APPLICATION_CREDENTIALS; ANTHROPIC_VERTEX_PROJECT_ID and CLOUD_ML_REGION say where. See docs/config-guide.md, Cloud providers.",
+      "title": "Google Cloud Agent Platform", "api": "anthropic", "auth": "google-oauth", "aliases": ["google-vertex", "vertex-ai", "agent-platform"],
+      "discoverModels": true
+    },
     "azure": {
       "title": "Azure OpenAI", "api": "openai", "aliases": ["azure-openai"],
       "apiKeyEnv": ["AZURE_OPENAI_API_KEY"], "authHeader": "api-key", "discoverModels": false
