@@ -358,6 +358,45 @@ func TestSettingsFlagSandbox(t *testing.T) {
 			t.Errorf("%s: %+v %v", text, s, err)
 		}
 	}
+	// An object without "enabled" does not ask for the sandbox to be off, one
+	// that says false does.
+	for text, ok := range map[string]bool{
+		`{"network":{"strictAllowlist":true}}`:                                      true,
+		`{"enabled":true,"network":{"strictAllowlist":true}}`:                       true,
+		`{"enabled":false,"network":{"strictAllowlist":true}}`:                      false,
+		`{"network":{"strictAllowlist":true,"allowedDomains":["new.example.com"]}}`: false,
+	} {
+		for _, own := range []string{`{"enabled":true}`, `{"mode":"workspace-write"}`, `{"mode":"read-only"}`} {
+			if ok && strings.Contains(text, "enabled") && strings.Contains(own, "read-only") {
+				continue // workspace-write is asked for
+			}
+			save(t, paths[SourceUser], `{"sandbox":`+own+`}`)
+			flag := parseFlag(t, `{"sandbox":`+text+`}`)
+			if err := FlagProblem(flag); (err == nil) != ok {
+				t.Errorf("%s over %s: %v", text, own, err)
+			}
+			raw, err := flag.TaskFlag()
+			if err != nil {
+				t.Fatal(err)
+			}
+			sent, err := ParseTaskFlag(raw, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s, err := SandboxSetting(sent); err != nil || !s.On() || !s.Network.Closed() {
+				t.Errorf("%s over %s: %+v %v", text, own, s, err)
+			}
+		}
+	}
+	// Alone it turns nothing on.
+	save(t, paths[SourceUser], `{}`)
+	raw, err := parseFlag(t, `{"sandbox":{"network":{"strictAllowlist":true}}}`).TaskFlag()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sent, err := ParseTaskFlag(raw, false); err != nil || sent.Sandbox.On() {
+		t.Errorf("%s: %+v %v", raw, sent, err)
+	}
 	if FlagProblem(parseFlag(t, `{"sandboxNetwork":false}`)) != nil {
 		t.Error("the network cannot be turned off")
 	}

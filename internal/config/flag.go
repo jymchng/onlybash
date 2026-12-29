@@ -222,7 +222,7 @@ func (s *Settings) TaskFlag() (string, error) {
 			env := maps.Clone(s.Env)
 			maps.DeleteFunc(env, func(name, _ string) bool { return ownVariable(name) })
 			out[key] = env
-		case key == "sandbox" && s.Sandbox.implied:
+		case key == "sandbox" && s.Sandbox.implied && s.Sandbox.On():
 			out[key], wrong = s.Sandbox.asEnabled()
 		default:
 			out[key] = v.Interface()
@@ -280,7 +280,7 @@ func (s *SandboxSettings) looserThan(want *SandboxSettings) bool {
 		return false
 	}
 	off := func(p *bool) bool { return p != nil && !*p }
-	return want.Mode != "" && modeRank(want.Mode) < modeRank(s.Mode) ||
+	return (want.On() || !want.implied) && want.Mode != "" && modeRank(want.Mode) < modeRank(s.Mode) ||
 		want.Backend != "" && want.Backend != "auto" && want.Backend != s.Backend ||
 		s.ProtectGit == "all" && want.ProtectGit == "hooks" ||
 		off(s.AllowUnsandboxed) && want.AllowUnsandboxed != nil && *want.AllowUnsandboxed ||
