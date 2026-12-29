@@ -12,6 +12,8 @@ allowedProviders M
 allowManagedHooksOnly M
 allowManagedMcpServersOnly M
 allowManagedPermissionRulesOnly M
+allowMobileSimulatorToolsOutsideSandbox M
+allowNestedModelAccessUnderForceLogin M
 alwaysThinkingEnabled
 apiKeyHelper
 askUserQuestionTimeout U/M
@@ -108,6 +110,7 @@ httpHookAllowedEnvVars
 idleCompaction
 includeCoAuthoredBy (deprecated)
 includeGitInstructions
+inferenceIdpOidc M
 inputNeededNotifEnabled
 isolatePeerMachines
 keybindingFlavor (deprecated)
@@ -150,6 +153,7 @@ respectGitignore
 respondToBashCommands
 sandbox
 showClearContextOnPlanAccept
+showNotificationPreviews
 showThinkingSummaries
 showTurnDuration
 skillListingBudgetFraction

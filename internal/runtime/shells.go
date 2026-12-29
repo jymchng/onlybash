@@ -111,7 +111,7 @@ type shell struct {
 	result   *sandbox.ExecResult
 	err      error
 	stopped  bool          // by kill
-	awaited  bool          // moved to the background at its limit: a run that nobody wakes later waits for it
+	awaited  bool          // a run that nobody wakes later waits for it: moved to the background at its limit, or started there in print mode
 	overdue  bool          // stopped at the time limit for background commands
 	script   *scriptRun    // of a workflow; nil for a command
 	call     *externalCall // of an MCP server's tool; nil for a command
@@ -823,8 +823,9 @@ func (r *Shells) RunningAgents(sessionID string) int {
 	return r.agents[sessionID]
 }
 
-// Awaited counts what WaitAgents waits for: background agents, and commands
-// that went to the background at their time limit.
+// Awaited counts what WaitAgents waits for: background agents, commands that
+// went to the background at their time limit, and in print mode those that
+// started there.
 func (r *Shells) Awaited(sessionID string) int {
 	if r == nil {
 		return 0

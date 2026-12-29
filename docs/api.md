@@ -239,7 +239,7 @@ they are decided with the plugin. An http hook (`"type":"http"`) has `url`,
 `header_names` (never the values) and `allowed_env_vars`; `"async":true` is a
 command nobody waits for, and `"async_rewake":true` one that tells the agent when it ends with
 exit code 2. `"type":"mcp_tool"` has `server`, `tool` and `input`, `"type":"prompt"` has `prompt`,
-`model` and `continue_on_block`. A hook with a `state` (`invalid`, `unsupported`, `not approved`) does not run
+`model` and `continue_on_block`, `"type":"agent"` has `prompt` and `model`. A hook with a `state` (`invalid`, `unsupported`, `not approved`) does not run
 and `problem` says why. A shared server runs no hooks and lists none.
 
 ## Sessions
@@ -904,7 +904,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn), `sandbox.path_closed` (`path`),
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
-`hook.started`, `hook.finished`, `hooks.withheld`, `monitor.started`, `session.titled` (`title`, given by a hook; a generated title comes as the notification `session.changed`), `session.worktree` (`folder` it works in now, `worktree` when that is one, `message`), `settings.switches_off`.
+`hook.started`, `hook.finished`, `hook.missed`, `hooks.withheld`, `monitor.started`, `session.titled` (`title`, given by a hook; a generated title comes as the notification `session.changed`), `session.worktree` (`folder` it works in now, `worktree` when that is one, `message`), `settings.switches_off`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
 before any command runs when the sandbox cannot be enforced, or when its agent
@@ -964,6 +964,8 @@ session event's or an http hook failed, with `failed: true` for the latter) and
 `invalid`, `cancelled`, or `cap_reached` when a `Stop` hook kept the run going
 too often. `terminal_sequence` is a checked `terminalSequence`, for the terminal that shows the conversation;
 check it again before you write it. The rest of a hook's output is not in the events.
+`hook.missed` (`event`, `source`, `name`, `why`) says that a hook of the managed settings gave no answer that counts, because
+it could not be started, took too long or printed JSON that cannot be used, and that the run goes on without it.
 `hooks.withheld` (`file`, `count`, `reason`: a source `status`) says hooks did
 not run: one per file as a run starts (for a skill's file when it is first used, with `kind`
 and `how`, the command that changes it), and one with `command` when a script
@@ -1183,8 +1185,12 @@ deny rule that names a whole tool (`WebSearch`, `Write`) removes the tool from
 the run's tool list instead of refusing each call.
 Subagents and turns started by a message inherit `disallowed_tools` and the
 other restricting keys (`tools`, `bare`, `disable_skills`, `setting_sources`,
-`mcp_config`, `strict_mcp_config`, `require_hooks`, `settings`), not
+`mcp_config`, `strict_mcp_config`, `require_hooks`, `settings`, `restricted`), not
 `allowed_tools`.
+
+Task metadata `restricted` (`"true"`) is `--restricted`. From the first task that has it on, the session
+does (`restricted` in `GET /v1/sessions/ID`), whatever later tasks say, and so do its copies. A server that
+holds sessions to it has the capability `restricted`.
 
 Task metadata `settings` is `--settings`: a JSON object with keys of
 `settings.json` that count for this run, over the settings files and under the
@@ -1389,7 +1395,7 @@ output, `task.started` has `about`: `tools`, `mcp_servers`, `mcp_server_errors`,
 [init line](reference.md#what-a-script-reads-from--p); and the last event has
 `model_usage`, one row for each model the turn, its subagents and its goal
 checks used (`name`, the token counts, `cost_usd`, which is `null` when no
-reply had a known price, and `unpriced_tokens`).
+reply had a known price, `unpriced_tokens`, `context_window` when it is known and `max_output_tokens`).
 
 ### Subagent lifecycle events
 

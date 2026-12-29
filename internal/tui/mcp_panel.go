@@ -253,6 +253,9 @@ func mcpStateCell(st *styles, s mcp.Status) (glyph, text string) {
 	if s.OAuth && !s.SignedIn {
 		return st.yellow.Render("⚠"), i18n.T("sign-in required")
 	}
+	if s.Retrying {
+		return st.red.Render("✘"), i18n.T("failed · retrying")
+	}
 	return st.red.Render("✘"), i18n.T("failed")
 }
 
@@ -429,7 +432,9 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 			label = i18n.T("Not started: ")
 		}
 		b.WriteString("\n" + errorRows(st, label+s.Error, width))
-		if s.State == mcp.StateFailed && (!s.OAuth || s.SignedIn) {
+		if s.Retrying {
+			b.WriteString("  " + st.dim.Render(i18n.T("OnlyBash keeps trying in the background. Disable stops that.")) + "\n")
+		} else if s.State == mcp.StateFailed && (!s.OAuth || s.SignedIn) {
 			b.WriteString("  " + st.dim.Render(i18n.T("Correct the server's entry or start what it needs, then Reconnect.")) + "\n")
 		}
 	}

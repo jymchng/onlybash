@@ -9,6 +9,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // permissionPush is a mode chosen here for a session.
@@ -56,10 +57,9 @@ func (m *model) permissionPushed(msg permissionPushedMsg) tea.Cmd {
 	switch {
 	case stays && (sent.again || len(m.permOut) > 0): // said, or another is next
 	case stays:
-		m.history = append(m.history, m.errorLine("The mode "+string(sent.mode)+" has not reached the server. It stays here and is sent again until it has; "+
-			"a turn that runs now may still be allowed more. "+m.errText(msg.err, "")))
+		m.history = append(m.history, m.errorLine(i18n.F("The mode %s has not reached the server. It stays here and is sent again until it has; a turn that runs now may still be allowed more. ", string(sent.mode))+m.errText(msg.err, "")))
 	case msg.err != nil && !stays:
-		m.history = append(m.history, m.errorLine("Could not change the permission mode. "+m.errText(msg.err, "")))
+		m.history = append(m.history, m.errorLine(i18n.T("Could not change the permission mode. ")+m.errText(msg.err, "")))
 	case msg.unsaved != "":
 		m.history = append(m.history, m.noticeLine(stripANSI(msg.unsaved)))
 	}

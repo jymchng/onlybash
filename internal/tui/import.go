@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/importing"
 )
 
@@ -128,4 +129,4 @@ func (m *model) importTab(room int) (out []string) {
 }
 
 // newcomerLine is for the first start of a person who has Claude Code.
-const newcomerLine = "  You have settings of Claude Code. /import claude lists what it can bring over; its files stay as they are.\n\n"
+var newcomerLine = i18n.Mark("You have settings of Claude Code. /import claude lists what it can bring over; its files stay as they are.")

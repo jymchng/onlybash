@@ -1,0 +1,783 @@
+──── renamed and answer
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/ob-518t/proj
+
+❯ /rename shop talk
+  ⎿  Session renamed to: shop talk
+
+❯ hello there
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello there
+
+✻ Brewed for 0s · done 08:29 · 120 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── command
+❯ hello there
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello there
+
+✻ Brewed for 0s · done 08:29 · 120 tokens
+
+❯ run: echo two > b.txt; echo done
+
+● Bash(echo two > b.txt; echo done)
+  ⎿  done
+     Created b.txt (+1 -0)
+        1 + two
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"done\n","t
+  imed_out":false}
+
+✻ Pondered for 0s · done 08:29 · 240 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── /diff
+
+✻ Brewed for 0s · done 08:29 · 120 tokens
+
+❯ run: echo two > b.txt; echo done
+
+● Bash(echo two > b.txt; echo done)
+  ⎿  done
+     Created b.txt (+1 -0)
+        1 + two
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"done\n","t
+  imed_out":false}
+
+✻ Pondered for 0s · done 08:29 · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Uncommitted changes · no commits yet
+  source Current
+
+  2 files changed  +2 -0
+  ❯    +1 -0    b.txt · new
+       +1 -0    main.go · new
+
+  enter to open · tab for a turn · ctrl+x b to compare · esc to close
+──── /status
+  imed_out":false}
+
+✻ Pondered for 0s · done 08:29 · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Version:          v0.1.0-dev
+  Session ID:       ses_my8g3e4941627ba14057c927
+  Session kind:     interactive
+  cwd:              /tmp/ob-518t/proj
+  Server:           http://127.0.0.1:42965
+  Control socket:   uds:/tmp/onlybash-socks-1000/ses_my8g3e4941627ba14057c927.sock
+  Login:            not signed in (optional) · /login
+  Agent:            agt_my8g3c41a42fff535b0b7f69
+  Model:            standin-1
+  Effort:           auto (the provider's default)
+  Mode:             autonomous
+  Output style:     default
+  MCP servers:      none · /mcp
+  Skills:           0 · /skills
+  Setting sources:  User settings
+  Retries:          9 of a refused request, 4 of a broken answer · at most 5m 0s of waiting
+  ↓ 2 more
+
+  ←/→ to switch · esc to close
+──── /stats
+
+✻ Pondered for 0s · done 08:29 · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  All conversations, the last 7 days
+
+      Feb Mar       Apr     May     Jun       Jul     Aug       Sep     Oct     Nov       Dec
+  Mon · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·
+  Tue · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · █
+  Wed · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·
+  Thu · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·
+  Fri · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·
+  Sat · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·
+  Sun · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·
+      Less · ░ ▒ ▓ █ More
+
+  Active days:      1 of 7
+  Longest streak:   1 day
+  Current streak:   1 day
+  Most active day:  2026-12-29 · 360 tokens
+  ↓ 7 more
+
+  d today · w 7 days · m 30 days · a all · p this project/all projects · r reload · ←/→ to switch ·
+  esc to close
+──── /usage
+
+✻ Pondered for 0s · done 08:29 · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Context window
+  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  0% used
+  /compact frees it · /autocompact sets when it happens by itself
+
+  Session
+  Estimated cost:         price unknown (this model has none: set modelPricing)
+  Total duration (API):   1s
+  Total duration (wall):  19s
+  Turns:                  2
+  Usage:                  360 tokens
+  Prompt cache:           not reported by this provider
+
+  All conversations, the last 7 days
+    Total                price unknown  360 tokens
+
+  By day
+  ↓ 15 more
+
+  d today · w 7 days · m 30 days · a all · p this project/all projects · r reload · ←/→ to switch ·
+  esc to close
+──── /context
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"done\n","t
+  imed_out":false}
+
+✻ Pondered for 0s · done 08:29 · 240 tokens
+
+❯ /context
+  ⎿  Context usage
+     ⛁ ⛁ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   standin-1
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   120/367k tokens (0%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Estimated tokens by category
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System prompt: 32 (<0.1%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System tools: 86 (<0.1%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛶ Free space: 366.9k (100.0%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Auto-compact at 367k tokens · /autocompact to change
+
+     /context all lists every part
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── /permissions
+     ⛁ ⛁ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   standin-1
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   120/367k tokens (0%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Estimated tokens by category
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System prompt: 32 (<0.1%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System tools: 86 (<0.1%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛶ Free space: 366.9k (100.0%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Auto-compact at 367k tokens · /autocompact to change
+
+     /context all lists every part
+
+❯ permissions/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: permissions/
+
+✻ Noodled for 0s · done 08:29 · 120 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── /skills
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Auto-compact at 367k tokens · /autocompact to change
+
+     /context all lists every part
+
+❯ permissions/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: permissions/
+
+✻ Noodled for 0s · done 08:29 · 120 tokens
+
+❯ skills/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: skills/
+
+✻ Brewed for 0s · done 08:29 · 120 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── /tasks
+Thought for 0s
+
+● Hello from the stand-in. You said: permissions/
+
+✻ Noodled for 0s · done 08:29 · 120 tokens
+
+❯ skills/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: skills/
+
+✻ Brewed for 0s · done 08:29 · 120 tokens
+
+❯ tasks/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: tasks/
+
+✻ Marinating for 0s · done 08:30 · 120 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── /hooks
+Thought for 0s
+
+● Hello from the stand-in. You said: skills/
+
+✻ Brewed for 0s · done 08:29 · 120 tokens
+
+❯ tasks/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: tasks/
+
+✻ Marinating for 0s · done 08:30 · 120 tokens
+
+❯ hooks/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hooks/
+
+✻ Simmering for 0s · done 08:30 · 120 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── /mcp
+Thought for 0s
+
+● Hello from the stand-in. You said: tasks/
+
+✻ Marinating for 0s · done 08:30 · 120 tokens
+
+❯ hooks/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hooks/
+
+✻ Simmering for 0s · done 08:30 · 120 tokens
+
+❯ mcp/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: mcp/
+
+✻ Cogitating for 0s · done 08:30 · 120 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── /memory
+Thought for 0s
+
+● Hello from the stand-in. You said: hooks/
+
+✻ Simmering for 0s · done 08:30 · 120 tokens
+
+❯ mcp/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: mcp/
+
+✻ Cogitating for 0s · done 08:30 · 120 tokens
+
+❯ memory/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: memory/
+
+✻ Brewed for 0s · done 08:30 · 120 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── /goal
+Thought for 0s
+
+● Hello from the stand-in. You said: mcp/
+
+✻ Cogitating for 0s · done 08:30 · 120 tokens
+
+❯ memory/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: memory/
+
+✻ Brewed for 0s · done 08:30 · 120 tokens
+
+❯ goal/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: goal/
+
+✻ Pondered for 0s · done 08:30 · 120 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── /recap
+Thought for 0s
+
+● Hello from the stand-in. You said: memory/
+
+✻ Brewed for 0s · done 08:30 · 120 tokens
+
+❯ goal/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: goal/
+
+✻ Pondered for 0s · done 08:30 · 120 tokens
+
+❯ recap/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: recap/
+
+✻ Noodled for 0s · done 08:30 · 120 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── /list-agents
+Thought for 0s
+
+● Hello from the stand-in. You said: goal/
+
+✻ Pondered for 0s · done 08:30 · 120 tokens
+
+❯ recap/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: recap/
+
+✻ Noodled for 0s · done 08:30 · 120 tokens
+
+❯ list-agents/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: list-agents/
+
+✻ Brewed for 0s · done 08:30 · 120 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── /statusline
+Thought for 0s
+
+● Hello from the stand-in. You said: recap/
+
+✻ Noodled for 0s · done 08:30 · 120 tokens
+
+❯ list-agents/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: list-agents/
+
+✻ Brewed for 0s · done 08:30 · 120 tokens
+
+❯ statusline/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: statusline/
+
+✻ Marinating for 0s · done 08:30 · 120 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── /output-style
+Thought for 0s
+
+● Hello from the stand-in. You said: list-agents/
+
+✻ Brewed for 0s · done 08:30 · 120 tokens
+
+❯ statusline/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: statusline/
+
+✻ Marinating for 0s · done 08:30 · 120 tokens
+
+❯ output-style/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: output-style/
+
+✻ Simmering for 0s · done 08:30 · 120 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── /color
+Thought for 0s
+
+● Hello from the stand-in. You said: statusline/
+
+✻ Marinating for 0s · done 08:30 · 120 tokens
+
+❯ output-style/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: output-style/
+
+✻ Simmering for 0s · done 08:30 · 120 tokens
+
+❯ color/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: color/
+
+✻ Cogitating for 0s · done 08:30 · 120 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── /copy
+Thought for 0s
+
+● Hello from the stand-in. You said: output-style/
+
+✻ Simmering for 0s · done 08:30 · 120 tokens
+
+❯ color/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: color/
+
+✻ Cogitating for 0s · done 08:30 · 120 tokens
+
+❯ copy/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: copy/
+
+✻ Brewed for 0s · done 08:30 · 120 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── /export
+
+✻ Simmering for 0s · done 08:30 · 120 tokens
+
+❯ color/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: color/
+
+✻ Cogitating for 0s · done 08:30 · 120 tokens
+
+❯ copy/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: copy/
+
+✻ Brewed for 0s · done 08:30 · 120 tokens
+
+❯ /export out.md
+  ⎿  Conversation exported to /tmp/ob-518t/proj/out.md (1.6 KB).
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── emoji
+✻ Simmering for 0s · done 08:30 · 120 tokens
+
+❯ color/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: color/
+
+✻ Cogitating for 0s · done 08:30 · 120 tokens
+
+❯ copy/
+
+Thought for 0s
+
+● Hello from the stand-in. You said: copy/
+
+✻ Brewed for 0s · done 08:30 · 120 tokens
+
+❯ /export out.md
+  ⎿  Conversation exported to /tmp/ob-518t/proj/out.md (1.6 KB).
+❯ 🚀  :rocket:
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ :rocket
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── shell mode
+
+● Hello from the stand-in. You said: copy/
+
+✻ Brewed for 0s · done 08:30 · 120 tokens
+
+❯ /export out.md
+  ⎿  Conversation exported to /tmp/ob-518t/proj/out.md (1.6 KB).
+
+! ls
+  ⎿  b.txt
+     main.go
+     out.md
+
+Thought for 0s
+
+● Hello from the stand-in. You said: txt
+  main.go
+  out.md</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Pondered for 0s · done 08:30 · 120 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── ctrl r
+  main.go
+  out.md</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Pondered for 0s · done 08:30 · 120 tokens
+Search prompts · this project
+Search: ▏
+❯ !ls · just now
+  /export out.md · just now
+  copy/ · just now
+  color/ · just now
+  output-style/ · just now
+  statusline/ · just now
+  1 of 23
+  !ls
+
+
+
+
+
+↑/↓ select · enter put in the prompt · ctrl+s all projects · esc cancel
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── ctrl o
+● Hello from the stand-in. You said: output-style/
+
+❯ color/
+
+                                                                                   08:30 · standin-1
+● Hello from the stand-in. You said: color/
+
+❯ copy/
+
+                                                                                   08:30 · standin-1
+● Hello from the stand-in. You said: copy/
+
+! ls
+  ⎿  b.txt
+     main.go
+     out.md
+
+
+                                                                                   08:30 · standin-1
+● Hello from the stand-in. You said: txt
+  main.go
+  out.md</bash-stdout>
+  <bash-stderr></bash-stderr>
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · ctrl+o or esc to close · ? for keys
+──── draft cleared
+
+● Hello from the stand-in. You said: copy/
+
+✻ Brewed for 0s · done 08:30 · 120 tokens
+
+❯ /export out.md
+  ⎿  Conversation exported to /tmp/ob-518t/proj/out.md (1.6 KB).
+
+! ls
+  ⎿  b.txt
+     main.go
+     out.md
+
+Thought for 0s
+
+● Hello from the stand-in. You said: txt
+  main.go
+  out.md</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Pondered for 0s · done 08:30 · 120 tokens
+──────────────────────────────────────────────────────────────────────────────────────── shop talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── rewind
+
+● Hello from the stand-in. You said: txt
+  main.go
+  out.md</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Pondered for 0s · done 08:30 · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Rewind to before a prompt
+
+    ↑ 4 more
+    tasks/ · no code changes
+    hooks/ · no code changes
+    mcp/ · no code changes
+    memory/ · no code changes
+    goal/ · no code changes
+    recap/ · no code changes
+    list-agents/ · no code changes
+    statusline/ · no code changes
+    output-style/ · no code changes
+    color/ · no code changes
+    copy/ · no code changes
+  ❯ !ls · no code changes
+
+  ↑/↓ to choose · enter to go on · esc to leave
+──── /branch
+
+❯ /export out.md
+  ⎿  Conversation exported to /tmp/ob-518t/proj/out.md (1.6 KB).
+
+! ls
+  ⎿  b.txt
+     main.go
+     out.md
+
+Thought for 0s
+
+● Hello from the stand-in. You said: txt
+  main.go
+  out.md</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Pondered for 0s · done 08:30 · 120 tokens
+
+❯ /branch
+  ⎿  Branched conversation. You're now in the new one (ses_my8g54zx6e13567a50b347f5). Back to the
+     original: onlybash --resume ses_my8g3e4941627ba14057c927 in a new terminal.
+───────────────────────────────────────────────────────────────────────────────────────────── side ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── /btw
+! ls
+  ⎿  b.txt
+     main.go
+     out.md
+
+Thought for 0s
+
+● Hello from the stand-in. You said: txt
+  main.go
+  out.md</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Pondered for 0s · done 08:30 · 120 tokens
+
+❯ /branch
+  ⎿  Branched conversation. You're now in the new one (ses_my8g54zx6e13567a50b347f5). Back to the
+     original: onlybash --resume ses_my8g3e4941627ba14057c927 in a new terminal.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Side question
+
+  ❯ what is this
+
+  ● Hello from the stand-in. You said: what is this
+
+  space to close · ↑/↓ to scroll · c to copy · f to fork
+──── shift tab
+
+❯ /export out.md
+  ⎿  Conversation exported to /tmp/ob-518t/proj/out.md (1.6 KB).
+
+! ls
+  ⎿  b.txt
+     main.go
+     out.md
+
+Thought for 0s
+
+● Hello from the stand-in. You said: txt
+  main.go
+  out.md</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Pondered for 0s · done 08:30 · 120 tokens
+
+❯ /branch
+  ⎿  Branched conversation. You're now in the new one (ses_my8g54zx6e13567a50b347f5). Back to the
+     original: onlybash --resume ses_my8g3e4941627ba14057c927 in a new terminal.
+───────────────────────────────────────────────────────────────────────────────────────────── side ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+──── exit
+Resume this session with: onlybash --resume ses_my8g54zx6e13567a50b347f5
+EXIT 0

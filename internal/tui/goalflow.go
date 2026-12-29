@@ -719,7 +719,7 @@ func (m *model) flowRunAction(verb string) tea.Cmd {
 func (m *model) confirmFlowCancel(text string) tea.Cmd {
 	m.flow.confirmCancel = false
 	m.addPrompt(text)
-	if a := strings.ToLower(strings.TrimSpace(text)); a == "y" || a == "yes" || i18n.Current() == "de" && (a == "j" || a == "ja") {
+	if saidYes(text) {
 		return m.flowRunAction("cancel")
 	}
 	m.history = append(m.history, m.flowReply(i18n.T("Kept the goal-max running"), false))

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -37,7 +38,7 @@ func importRows(data map[string]any) []importRow {
 func InstructionsCut(data map[string]any) string {
 	files, _ := data["files"].([]any)
 	var lines []string
-	advice := "/memory lists them all."
+	advice := i18n.T("/memory lists them all.")
 	for _, f := range files {
 		row, _ := f.(map[string]any)
 		path, _ := row["path"].(string)
@@ -45,17 +46,17 @@ func InstructionsCut(data map[string]any) string {
 		size, _ := row["bytes"].(float64)
 		loaded, _ := row["loaded_bytes"].(float64)
 		if why == "" || why == runtime.NoRoom {
-			advice = instructionsAdvice
+			advice = i18n.Look(instructionsAdvice)
 		}
 		lines = append(lines, termtext.Printable(path+": "+memory.CutText(int64(size), int64(loaded), why)))
 	}
 	if len(lines) == 0 {
 		return ""
 	}
-	return "The model does not get all instructions:\n" + strings.Join(lines, "\n") + "\n" + advice
+	return i18n.T("The model does not get all instructions:") + "\n" + strings.Join(lines, "\n") + "\n" + advice
 }
 
-const instructionsAdvice = "Shorten long files, or move what concerns only some files into a rule with paths. /memory lists them all."
+var instructionsAdvice = i18n.Mark("Shorten long files, or move what concerns only some files into a rule with paths. /memory lists them all.")
 
 // ImportsLeftOut is the warning for a run without a person about imports it
 // may not load, a line each. A missing file is no reason for one: many an @

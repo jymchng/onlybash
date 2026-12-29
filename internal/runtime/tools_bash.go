@@ -288,6 +288,9 @@ func (e *EngineImpl) runWatchedShell(ctx context.Context, cfg *Config, req sandb
 			return interruptedResult(ctx, sh.result, e.bashOutputBudget(cfg))
 		}
 		cfg.Shells.limit(sh, lim.started)
+		if lim.awaited && notify == nil { // a watch may never end
+			cfg.Shells.awaitStarted(sh)
+		}
 		return toolResult{Data: map[string]any{
 			"shell_id":   sh.info.ID,
 			"background": true,

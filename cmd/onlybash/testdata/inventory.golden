@@ -140,6 +140,7 @@ settings:
   companyAnnouncements[].
   copyFullResponse
   copyOnSelect
+  customHeadersHelper
   daemonAutoUpgrade
   daemonIdleMinutes
   dataDir

@@ -129,7 +129,7 @@ func TestTurnIsDescribedToAScript(t *testing.T) {
 	}
 	var in int64
 	for _, g := range end.Models {
-		if g.Name != "fake-1" || g.CostUSD == nil || g.ContextWindow != 0 { // nobody knows this one
+		if g.Name != "fake-1" || g.CostUSD == nil || g.ContextWindow != 0 || g.MaxOutputTokens != config.DefaultMaxOutputTokens { // nobody knows its window
 			t.Errorf("model %+v", g)
 		}
 		in += g.InputTokens

@@ -93,6 +93,9 @@ func (e *EngineImpl) hookRequest(cfg *Config, event string) hooks.Request {
 	req.Ask = func(ctx context.Context, name, prompt string) (string, error) {
 		return e.askHook(ctx, cfg, name, prompt)
 	}
+	req.Agent = func(ctx context.Context, name, prompt string) (string, error) {
+		return e.agentHook(ctx, cfg, event, name, prompt)
+	}
 	servers := cfg.HookTools
 	req.CallTool = func(ctx context.Context, server, name string, args json.RawMessage) (string, bool, error) {
 		known := false
@@ -139,7 +142,7 @@ func (e *EngineImpl) askHook(ctx context.Context, cfg *Config, name, prompt stri
 	if resp == nil {
 		return "", errors.New("the model did not answer")
 	}
-	return resp.Message.Content, nil
+	return plainVerdict(resp.Message.Content), nil
 }
 
 // agentType is the name of the definition a run works by, else a subagent's
