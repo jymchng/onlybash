@@ -100,9 +100,17 @@ func TestAnswerToAJoiningMessageIsLost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, _ := json.Marshal(tr)
-	if n := strings.Count(string(raw), "also check the logs"); n != 1 {
-		t.Errorf("the message is there %d times", n)
+	raw, _ := json.Marshal(tr["entries"])
+	var entries []struct{ Content string } // "shown" has the text once more
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, e := range entries {
+		n += strings.Count(e.Content, "also check the logs")
+	}
+	if n != 1 {
+		t.Errorf("the message is there %d times: %s", n, raw)
 	}
 }
 

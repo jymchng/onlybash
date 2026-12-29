@@ -56,13 +56,13 @@ func TestMsgToAHostIsSentAgain(t *testing.T) {
 				case strings.HasSuffix(path, "/runtime/info"):
 					answer(map[string]any{"capabilities": able})
 				case strings.HasSuffix(path, "/tasks"):
-					answer(map[string]any{"tasks": []any{map[string]string{"id": "tsk_1", "session_id": "ses_1", "state": state}}})
+					answer(map[string]any{"tasks": []any{map[string]string{"task_id": "tsk_1", "session_id": "ses_1", "state": state}}})
 				case strings.HasSuffix(path, "/sessions"):
-					answer(map[string]any{"sessions": []any{map[string]string{"id": "ses_1", "agent_id": "agt_1"}}})
+					answer(map[string]any{"sessions": []any{map[string]string{"session_id": "ses_1", "agent_id": "agt_1"}}})
 				case strings.HasSuffix(path, "/agents"):
 					answer(map[string]any{"agents": []any{}})
 				default:
-					answer(map[string]string{"id": "ses_1", "agent_id": "agt_1"})
+					answer(map[string]string{"session_id": "ses_1", "agent_id": "agt_1"})
 				}
 			}))
 			defer srv.Close()
