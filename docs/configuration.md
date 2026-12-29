@@ -2626,7 +2626,8 @@ earlier in the conversation no longer counts.
 
 * **`strictAllowlist`** counts in your own settings, the managed ones and `--settings`.
   `true` in one of them stays, whatever the others say. The hosts are those in the
-  `allowedDomains` of your settings and the managed ones.
+  `allowedDomains` of your settings and the managed ones. In `--settings` the key may
+  stand alone: a sandbox that your settings turn on stays on and gets it.
 * **`allowManagedDomainsOnly`** counts in the managed settings only. The hosts are then the
   `allowedDomains` there and the `WebFetch(domain:…)` rules in their
   `permissions.allow`; yours do not count. `deniedDomains` count from everywhere.

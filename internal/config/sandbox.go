@@ -32,7 +32,7 @@ type SandboxSettings struct {
 	// FailIfUnavailable: true stops the start where there is no sandbox,
 	// false lets commands run without one. Unset, no command runs there.
 	FailIfUnavailable *bool `json:"failIfUnavailable,omitempty"`
-	implied           bool  // nobody wrote this false: "enabled" stands for it
+	implied           bool  // nobody wrote this false ("enabled" stands for it), or the mode "off"
 	// Filesystem adds paths, absolute or starting with ~/.
 	Filesystem SandboxFilesystem `json:"filesystem,omitzero"`
 	// Credentials is Claude Code's key of that name.
