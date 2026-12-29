@@ -2902,6 +2902,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.channelStarted(ev)
 	case "channel.message":
 		m.addNotice(noticeRow(&m.opts, core.Notice{Text: str(ev.Data["text"])}) + "\n")
+	case "hook.missed":
+		m.flushAnswer()
+		m.history = append(m.history, m.noticeLine(HookMissed(ev.Data)))
 	case "hooks.withheld", "hook.finished", "skill.command":
 		m.hooksOf = ""
 		m.applyHookEvent(ev)

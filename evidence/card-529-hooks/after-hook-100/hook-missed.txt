@@ -1,0 +1,34 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-529/h1/project
+
+❯ hello
+
+⚠ Your administrator's UserPromptSubmit hook "/no/such/program" could not be started (exit code
+  127). The run goes on without it.
+
+⚠ Your administrator's UserPromptSubmit hook "sleep 30" took longer than 1s. The run goes on without
+  it.
+
+⚠ openai says that standin-1 writes at most 16.4k tokens in one reply. OnlyBash asks for no more
+  until 14:55, then it tries again.
+
+Thought for 1s
+
+● Hello from the stand-in.
+
+✻ Brewed for 1s · done 13:55 · 120 tokens · <$0.01
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ accept edits on (shift+tab to cycle) · ← for agents
+
