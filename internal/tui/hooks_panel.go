@@ -97,10 +97,10 @@ func hooksNotice(list *client.HookList) string {
 	}
 	var parts []string
 	if project > 0 {
-		parts = append(parts, plural(project, "project hook needs approval", "project hooks need approval"))
+		parts = append(parts, i18n.N(project, "%d project hook needs approval", "%d project hooks need approval"))
 	}
 	if user > 0 {
-		parts = append(parts, plural(user, "user hook needs approval", "user hooks need approval"))
+		parts = append(parts, i18n.N(user, "%d user hook needs approval", "%d user hooks need approval"))
 	}
 	if len(parts) == 0 {
 		return ""
@@ -204,6 +204,8 @@ func (m *model) renderHooksSheet(width int) string {
 	line := indentedLines(&b)
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
 	if p.page != nil {
+		// The hooks package describes the file in English. A question is never
+		// half in one language and half in another, so all of it is English.
 		line(st.bold.Render("Hooks in " + p.page.Label()))
 		b.WriteString("\n")
 		lines, rows := m.hookPageLines()
@@ -234,14 +236,14 @@ func (m *model) renderHooksSheet(width int) string {
 		line(st.dim.Render("↑/↓ to navigate · enter to select · esc to go back"))
 		return b.String()
 	}
-	line(st.bold.Render("Hooks"))
+	line(st.bold.Render(i18n.T("Hooks")))
 	switch {
 	case p.err != "":
 		b.WriteString(errorRows(st, p.err, width))
 	case p.list == nil:
-		line(st.dim.Render("Loading…"))
+		line(st.dim.Render(i18n.T("Loading…")))
 	case len(p.list.Sources) == 0:
-		line(st.dim.Render("No hooks. They go under \"hooks\" in .onlybash/settings.json."))
+		line(st.dim.Render(i18n.T("No hooks. They go under \"hooks\" in .onlybash/settings.json.")))
 	}
 	b.WriteString("\n")
 	if p.list != nil {
@@ -259,11 +261,11 @@ func (m *model) renderHooksSheet(width int) string {
 			if i == p.cursor {
 				prefix, name = st.cyan.Render("❯")+" ", st.cyan.Render(name)
 			}
-			status := s.Status.StatusText()
+			status := i18n.Look(s.Status.StatusText())
 			if n := s.PendingHooks(); n > 0 && s.Status == hooks.StatusApproved {
-				status += fmt.Sprintf(", %d need approval again", n)
+				status += i18n.F(", %d need approval again", n)
 			}
-			line(st.hit(hitEnter, i, i == p.cursor) + prefix + glyph + " " + name + "   " + st.dim.Render(plural(len(s.Handlers), "hook", "hooks")+" · "+status))
+			line(st.hit(hitEnter, i, i == p.cursor) + prefix + glyph + " " + name + "   " + st.dim.Render(i18n.N(len(s.Handlers), "%d hook", "%d hooks")+" · "+status))
 		}
 		for _, pr := range p.list.Problems {
 			for _, l := range strings.Split(ansi.Wrap(termtext.Printable(pr), max(20, width-6), ""), "\n") {
@@ -272,9 +274,9 @@ func (m *model) renderHooksSheet(width int) string {
 		}
 	}
 	b.WriteString("\n")
-	hint := "↑/↓ to navigate · enter to view · esc to close"
+	hint := i18n.T("↑/↓ to navigate · enter to view · esc to close")
 	if p.err != "" {
-		hint = retryHint
+		hint = i18n.Look(retryHint)
 	}
 	line(st.dim.Render(hint))
 	return b.String()
@@ -288,22 +290,22 @@ func (m *model) applyHookEvent(ev *core.Event) {
 	note := ""
 	switch {
 	case ev.Type == "hooks.withheld" && str("command") != "":
-		note = "hook not run, its script changed: " + str("command") + " · /hooks"
+		note = i18n.F("hook not run, its script changed: %s · /hooks", str("command"))
 	case ev.Type == "hooks.withheld" && str("kind") != "":
-		note = "the hooks in " + str("file") + " do not run · " + str("how")
+		note = i18n.F("the hooks in %s do not run · %s", str("file"), str("how"))
 		if !strings.HasPrefix(str("how"), "cd ") { // of a folder of --add-dir: /hooks shows this one's
-			note += " or /hooks"
+			note += i18n.T(" or /hooks")
 		}
 	case ev.Type == "hook.finished" && str("outcome") == "cap_reached":
-		note = str("event") + " hook kept the turn going too often; it ended anyway"
+		note = i18n.F("%s hook kept the turn going too often; it ended anyway", str("event"))
 	case ev.Type == "hook.finished" && str("message") != "":
-		m.hookNote(str("event") + " hook: " + str("message"))
+		m.hookNote(i18n.F("%s hook: %s", str("event"), str("message")))
 		return
 	case ev.Type == "skill.command" && str("not_run") != "":
-		m.hookNote("Not run in /" + str("skill") + ": " + str("command") + " (blocked by hook: " + str("not_run") + ")")
+		m.hookNote(i18n.F("Not run in /%s: %s (blocked by hook: %s)", str("skill"), str("command"), str("not_run")))
 		return
 	case ev.Type == "skill.command" && str("hook_failed") != "":
-		m.hookNote("Ran anyway in /" + str("skill") + ": " + str("command") + " (" + str("hook_failed") + ")")
+		m.hookNote(i18n.F("Ran anyway in /%s: %s (%s)", str("skill"), str("command"), str("hook_failed")))
 		return
 	}
 	if note != "" {

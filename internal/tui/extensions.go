@@ -325,7 +325,7 @@ func (m *model) applySkills(msg skillsLoadedMsg) {
 			s.loading, s.err = false, m.errText(msg.err, "")
 		}
 		if s := m.pluginPanel; s != nil {
-			s.summary = "Could not read the skills. " + m.errText(msg.err, "/skill-doctor")
+			s.summary = i18n.T("Could not read the skills. ") + m.errText(msg.err, "/skill-doctor")
 		}
 		return
 	}
@@ -353,7 +353,7 @@ func (m *model) applyMCP(msg mcpLoadedMsg) {
 	}
 	if msg.err != nil {
 		if msg.show && m.mcpPanel == nil {
-			m.history = append(m.history, m.errorLine("Could not read the MCP servers. "+m.errText(msg.err, "/mcp")))
+			m.history = append(m.history, m.errorLine(i18n.T("Could not read the MCP servers. ")+m.errText(msg.err, "/mcp")))
 		}
 		return
 	}
@@ -399,10 +399,10 @@ func mcpNotice(st []mcp.Status) string {
 	}
 	var parts []string
 	if failed > 0 {
-		parts = append(parts, plural(failed, "MCP server failed", "MCP servers failed"))
+		parts = append(parts, i18n.N(failed, "%d MCP server failed", "%d MCP servers failed"))
 	}
 	if pending > 0 {
-		parts = append(parts, plural(pending, "project MCP server needs approval", "project MCP servers need approval"))
+		parts = append(parts, i18n.N(pending, "%d project MCP server needs approval", "%d project MCP servers need approval"))
 	}
 	if len(parts) == 0 {
 		return ""
@@ -413,12 +413,12 @@ func mcpNotice(st []mcp.Status) string {
 // renderMCPList renders /mcp.
 func renderMCPList(st *styles, list *client.MCPList, width int) string {
 	var b textBuilder
-	b.WriteString("  " + st.bold.Render("MCP Servers") + "\n")
+	b.WriteString("  " + st.bold.Render(i18n.T("MCP Servers")) + "\n")
 	if list.Error != "" {
 		b.WriteString("  " + st.red.Render(list.Error) + "\n")
 	}
 	if len(list.Servers) == 0 {
-		b.WriteString(st.dim.Render("  No MCP servers. Add one with: onlybash mcp add NAME COMMAND [ARGS...]") + "\n")
+		b.WriteString(st.dim.Render(i18n.T("  No MCP servers. Add one with: onlybash mcp add NAME COMMAND [ARGS...]")) + "\n")
 	}
 	nameW := 0
 	for _, s := range list.Servers {
@@ -429,9 +429,9 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 		var state string
 		switch s.State {
 		case mcp.StateConnected:
-			label := plural(len(s.Tools), "tool", "tools")
+			label := i18n.N(len(s.Tools), "%d tool", "%d tools")
 			if n := len(s.ToolProblems); n > 0 {
-				label += " · " + plural(n, "tool problem", "tool problems")
+				label += " · " + i18n.N(n, "%d tool problem", "%d tool problems")
 			}
 			if s.OAuth {
 				label += " · oauth"
@@ -439,33 +439,33 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 			if s.ToolLoading != "" {
 				label += " · " + s.ToolLoading
 			}
-			state = st.green.Render("✔ connected") + st.dim.Render(" · "+label)
+			state = st.green.Render("✔ "+i18n.T("connected")) + st.dim.Render(" · "+label)
 		case mcp.StateNeedsApproval:
-			state = st.yellow.Render("needs approval") + st.dim.Render(" · /mcp approve "+s.Name)
+			state = st.yellow.Render(i18n.T("needs approval")) + st.dim.Render(" · /mcp approve "+s.Name)
 			if s.Error != "" {
 				state += st.dim.Render(" · " + previewOneLine(s.Error))
 			}
 		case mcp.StateStarting:
-			state = st.dim.Render("starting…")
+			state = st.dim.Render(i18n.T("starting…"))
 		case mcp.StateDisabled:
-			state = st.dim.Render("disabled")
+			state = st.dim.Render(i18n.T("disabled"))
 		case mcp.StateIdle:
-			state = st.green.Render("approved") + st.dim.Render(" · starts with its agent")
+			state = st.green.Render(i18n.T("approved")) + st.dim.Render(" · "+i18n.T("starts with its agent"))
 		case mcp.StateBlocked:
 			state = st.red.Render(truncate("✘ "+s.Error, max(10, width-nameW-20)))
 		default:
 			if s.OAuth && !s.SignedIn {
-				state = st.yellow.Render("sign-in required") + st.dim.Render(" · onlybash mcp login "+s.Name)
+				state = st.yellow.Render(i18n.T("sign-in required")) + st.dim.Render(" · onlybash mcp login "+s.Name)
 			} else {
-				state = st.red.Render(truncate("✘ failed: "+s.Error, max(10, width-nameW-20)))
+				state = st.red.Render(truncate("✘ "+i18n.F("failed: %s", s.Error), max(10, width-nameW-20)))
 			}
 		}
 		b.WriteString("  " + name + "  " + st.dim.Render(fmt.Sprintf("%-7s", s.Scope)) + "  " + state + "\n")
 		if len(s.Unset) > 0 {
-			b.WriteString("    " + st.yellow.Render("not set: "+strings.Join(s.Unset, ", ")) + "\n")
+			b.WriteString("    " + st.yellow.Render(i18n.T("not set: ")+strings.Join(s.Unset, ", ")) + "\n")
 		}
 		if len(s.HeldBack) > 0 {
-			b.WriteString("    " + st.yellow.Render("held back: "+strings.Join(s.HeldBack, ", ")) + "\n")
+			b.WriteString("    " + st.yellow.Render(i18n.T("held back: ")+strings.Join(s.HeldBack, ", ")) + "\n")
 		}
 	}
 	return b.String() + "\n"
@@ -504,7 +504,7 @@ func (m *model) switchMCP(verb, name string) tea.Cmd {
 		}
 	}
 	if !known {
-		problems = append(problems, "No MCP server is called "+name+".")
+		problems = append(problems, i18n.F("No MCP server is called %s.", name))
 	}
 	if len(problems) > 0 {
 		m.history = append(m.history, m.errorLine(strings.Join(problems, "\n")))
@@ -513,7 +513,7 @@ func (m *model) switchMCP(verb, name string) tea.Cmd {
 		}
 	}
 	if verb == "reconnect" {
-		m.history = append(m.history, m.styles.dim.Render("  Connecting again…")+"\n")
+		m.history = append(m.history, m.styles.dim.Render("  "+i18n.T("Connecting again…"))+"\n")
 		return m.reconnectMCP(name)
 	}
 	return m.loadMCP(true, false)
@@ -528,7 +528,7 @@ func (m *model) mcpCommand(args string) tea.Cmd {
 	if (fields[0] == "approve" || fields[0] == "deny") && len(fields) == 2 {
 		dir := projectDir(&m.opts)
 		if dir == "" {
-			m.history = append(m.history, m.errorLine("The current folder cannot be read. Start onlybash in the project, then decide."))
+			m.history = append(m.history, m.errorLine(i18n.T("The current folder cannot be read. Start onlybash in the project, then decide.")))
 			return nil
 		}
 		shown := ""
@@ -538,24 +538,27 @@ func (m *model) mcpCommand(args string) tea.Cmd {
 			}
 		}
 		if err := config.ApproveProjectMCP(dir, fields[1], fields[0] == "approve", shown); err != nil {
-			m.history = append(m.history, m.errorLine("Not saved. "+m.errText(err, "/mcp "+args)))
+			m.history = append(m.history, m.errorLine(i18n.T("Not saved. ")+m.errText(err, "/mcp "+args)))
 			return nil
 		}
-		verb := map[string]string{"approve": "Approved", "deny": "Refused"}[fields[0]]
-		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf("  %s project MCP server %q", verb, fields[1]))+"\n")
+		said := i18n.F("Approved project MCP server %q", fields[1])
+		if fields[0] == "deny" {
+			said = i18n.F("Refused project MCP server %q", fields[1])
+		}
+		m.history = append(m.history, m.styles.dim.Render("  "+said)+"\n")
 		return m.loadMCP(true, false)
 	}
 	if slices.Contains([]string{"reconnect", "enable", "disable"}, fields[0]) && len(fields) == 2 {
 		return m.switchMCP(fields[0], fields[1])
 	}
-	m.history = append(m.history, m.styles.red.Render("  usage: /mcp "+mcpHint)+"\n\n")
+	m.history = append(m.history, m.styles.red.Render(i18n.F("  usage: %s", "/mcp "+mcpHint))+"\n\n")
 	return nil
 }
 
 // runSkill sends "/<skill> args" as the turn; the runtime expands it.
 func (m *model) runSkill(name, args string) tea.Cmd {
 	if m.running {
-		m.history = append(m.history, m.styles.dim.Render("  wait for the turn to finish")+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render(i18n.T("  wait for the turn to finish"))+"\n\n")
 		return nil
 	}
 	text := strings.TrimSpace(name + " " + args)
@@ -565,7 +568,7 @@ func (m *model) runSkill(name, args string) tea.Cmd {
 			m.toldReplaced = map[string]bool{}
 		}
 		m.toldReplaced[name] = true
-		m.sessionReply(text, "This is the project's own "+name+", in place of the built-in one. /skills can switch it off.", false)
+		m.sessionReply(text, i18n.F("This is the project's own %s, in place of the built-in one. /skills can switch it off.", name), false)
 	} else {
 		m.addSent(text)
 	}

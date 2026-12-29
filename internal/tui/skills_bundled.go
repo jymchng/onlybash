@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -46,9 +47,9 @@ func (s *skillsSheet) openBundled(open bool) {
 }
 
 func (s *skillsSheet) bundledHeading(st *styles, on bool) string {
-	text, hint := plural(len(s.bundled), "bundled skill", "bundled skills"), " · → to open"
+	text, hint := i18n.N(len(s.bundled), "%d bundled skill", "%d bundled skills"), i18n.T(" · → to open")
 	if s.open {
-		hint = " · ← to close"
+		hint = i18n.T(" · ← to close")
 	}
 	if on {
 		return "  " + st.cyan.Render("❯") + " " + st.cyan.Render(text) + st.dim.Render(hint)
