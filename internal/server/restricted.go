@@ -49,6 +49,7 @@ func (e *Executor) restrict(ctx context.Context, task *core.Task, session *core.
 		task.Metadata[k] = v
 	}
 	delete(task.Metadata, "plugin_dirs")
+	delete(task.Metadata, "channels") // no messages from outside
 	return nil
 }
 
