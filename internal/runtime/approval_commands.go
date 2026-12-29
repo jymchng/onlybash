@@ -201,6 +201,18 @@ func commandChangesApprovals(line, root string) bool {
 	return false
 }
 
+// withHome fills in the variables with the home folders at the start of t.
+func withHome(t string) string {
+	for v, to := range map[string]string{"HOME": expandHome("~"), "ONLYBASH_HOME": config.Home(), "ONLYBASH_CONFIG_DIR": config.Home()} {
+		for _, v := range []string{"$" + v, "${" + v + "}"} {
+			if rest, ok := strings.CutPrefix(t, v); ok && (rest == "" || rest[0] == '/') {
+				return to + rest
+			}
+		}
+	}
+	return t
+}
+
 // kind is what a word is as a path, in the folders the line may be in.
 func (r *approvalReader) kind(w shellWord) int {
 	texts := []string{w.text}
@@ -220,13 +232,7 @@ func (r *approvalReader) kind(w shellWord) int {
 			continue
 		}
 		open := w.open && strings.ContainsAny(t, "*?[{$(")
-		for v, to := range map[string]string{"HOME": expandHome("~"), "ONLYBASH_HOME": config.Home(), "ONLYBASH_CONFIG_DIR": config.Home()} {
-			for _, v := range []string{"$" + v, "${" + v + "}"} {
-				if rest, ok := strings.CutPrefix(t, v); ok && (rest == "" || rest[0] == '/') {
-					t = to + rest
-				}
-			}
-		}
+		t = withHome(t)
 		if !w.quoted || t != w.text {
 			t = expandHome(t)
 		}
@@ -373,12 +379,16 @@ func (r *approvalReader) changes(c simpleCommand) bool {
 		return r.files(name, c)
 	case name == "tar", name == "bsdtar", name == "unzip", name == "rsync", name == "zip", name == "scp", name == "ditto":
 		return r.archives(name, args)
+	case name == "cpio", name == "patch", name == "7z", name == "7za", name == "7zz":
+		return saysHere(text) || slices.ContainsFunc(args, r.touches) || r.unpacks(name, args) || r.wroteFirst(c.words)
+	case name == "curl", name == "wget", name == "aria2c":
+		return saysHere(text) || slices.ContainsFunc(args, r.touches) || r.downloads(name, args) || r.wroteFirst(c.words)
 	case name == "find":
 		return r.finds(args)
 	case name == "git":
 		return r.git(c, text)
 	case name == "gh" && len(args) > 0 && hasWord(ghWords, args[0].text), name == "docker", name == "podman":
-		return slices.ContainsFunc(args, r.touches)
+		return slices.ContainsFunc(args, r.touches) || name == "gh" && len(args) > 1 && args[1].text == "download" && r.here()
 	case (readOnlyPrograms[name] || noContents[name]) && name != "go" && name != "fd":
 		return slices.ContainsFunc(outputFiles(c), r.record)
 	}
@@ -417,14 +427,14 @@ func (r *approvalReader) files(name string, c simpleCommand) (yes bool) {
 		// A script can write files and run commands.
 		return !plainSed(c.words[1:]) && saysHere(c.text)
 	}
-	return yes
+	return yes || (name == "cp" || name == "mv") && r.copiesAll(name, c.words[1:])
 }
 
 // archives is for the programs that copy whole folders: what they write
 // counts, not what they read.
 func (r *approvalReader) archives(name string, args []shellWord) bool {
 	var operands []shellWord
-	into, unpacks, takes := []shellWord{{text: ".", quoted: true}}, name == "unzip", false
+	into, unpacks, takes, anywhere := []shellWord{{text: ".", quoted: true}}, name == "unzip", false, false
 	for i, w := range args {
 		short := strings.HasPrefix(w.text, "-") && !strings.HasPrefix(w.text, "--")
 		mode := short || i == 0 && !strings.HasPrefix(w.text, "-")
@@ -432,6 +442,7 @@ func (r *approvalReader) archives(name string, args []shellWord) bool {
 		case name == "tar" || name == "bsdtar":
 			unpacks = unpacks || mode && strings.Contains(w.text, "x") && !strings.ContainsAny(w.text, "/.") || w.text == "--extract" || w.text == "--get"
 			takes = takes || w.text == "--remove-files"
+			anywhere = anywhere || w.text == "--absolute-names" || mode && strings.Contains(w.text, "P") && !strings.ContainsAny(w.text, "/.")
 			if i > 0 && (args[i-1].text == "--directory" || strings.HasPrefix(args[i-1].text, "-") && !strings.HasPrefix(args[i-1].text, "--") && strings.HasSuffix(args[i-1].text, "C")) {
 				into = append(into, w)
 			} else if v, ok := strings.CutPrefix(w.text, "--directory="); ok {
@@ -464,13 +475,132 @@ func (r *approvalReader) archives(name string, args []shellWord) bool {
 	switch name {
 	case "unzip", "tar", "bsdtar":
 		if unpacks {
-			return slices.ContainsFunc(into, r.touches)
+			if len(into) > 1 && !r.here() { // what it names, and not where it stands
+				into = into[1:]
+			}
+			return anywhere || slices.ContainsFunc(into, func(w shellWord) bool { return r.touches(w) || r.above(w) })
 		}
 		return slices.ContainsFunc(operands, r.record) // it makes the archive
 	case "zip":
 		return len(operands) > 0 && r.record(operands[0])
 	}
-	return len(operands) > 0 && r.touches(operands[len(operands)-1])
+	if len(operands) == 0 {
+		return false
+	}
+	to := operands[len(operands)-1]
+	return r.touches(to) || r.above(to) && (name == "ditto" || slices.ContainsFunc(operands[:len(operands)-1], func(w shellWord) bool {
+		return r.bringsHidden(w) || name == "rsync" && strings.HasSuffix(w.text, "/")
+	}))
+}
+
+// The programs below put files in a folder whose names are not in the line.
+// Where that is OnlyBash's folder, or the one that it is in, they may be the
+// approvals. The folder that the session works in does not count for the
+// second: whoever works in the home folder is not asked each time.
+
+// here reports whether the line may stand in OnlyBash's folder.
+func (r *approvalReader) here() bool {
+	return slices.ContainsFunc(r.dirs, func(d string) bool { return r.places.of(d, false) != apart })
+}
+
+// above reports whether a word is a folder that OnlyBash's folder is in.
+func (r *approvalReader) above(w shellWord) bool {
+	t := withHome(w.text)
+	if !w.quoted {
+		t = expandHome(t)
+	}
+	p, abs, ok := nativePath(t)
+	if !ok || t == "" || len(t) > 4096 {
+		return false
+	}
+	in := r.dirs
+	if abs {
+		in = []string{""}
+	}
+	root := placeText(followLinks(r.dirs[0], 0))
+	return slices.ContainsFunc(in, func(d string) bool {
+		if !abs {
+			d += string(filepath.Separator)
+		}
+		full := placeText(followLinks(d+p, 0))
+		return full != root && slices.ContainsFunc(r.places, func(place string) bool {
+			return strings.HasPrefix(place, strings.TrimSuffix(full, "/")+"/")
+		})
+	})
+}
+
+// bringsHidden reports whether a copy of w can bring OnlyBash's folder along:
+// it is called so, or it stands for all that is in a folder.
+func (r *approvalReader) bringsHidden(w shellWord) bool {
+	last := w.text[strings.LastIndexAny(strings.TrimRight(w.text, "/"), "/:")+1:]
+	last = strings.ToLower(strings.TrimRight(last, "/"))
+	return last == "." || slices.ContainsFunc(r.places, func(place string) bool {
+		return last == path.Base(place) || w.open && mayMatch(last, path.Base(place))
+	})
+}
+
+// copiesAll is for cp and mv into a folder that OnlyBash's folder is in.
+func (r *approvalReader) copiesAll(name string, args []shellWord) bool {
+	var operands []shellWord
+	var to *shellWord
+	folders, itself := name == "mv", false // -T: to is not a folder to copy into
+	for i := 0; i < len(args); i++ {
+		w := args[i]
+		short := strings.HasPrefix(w.text, "-") && !strings.HasPrefix(w.text, "--")
+		switch v, ok := strings.CutPrefix(w.text, "--target-directory="); {
+		case ok:
+			to = &shellWord{text: v, open: w.open}
+		case (w.text == "--target-directory" || short && strings.HasSuffix(w.text, "t")) && i+1 < len(args):
+			i++
+			to = &args[i]
+		case w.text == "--no-target-directory":
+			itself = true
+		case !strings.HasPrefix(w.text, "-"):
+			operands = append(operands, w)
+		}
+		folders = folders || w.text == "--recursive" || w.text == "--archive" || short && strings.ContainsAny(w.text, "rRa")
+		itself = itself || short && strings.Contains(w.text, "T")
+	}
+	if to == nil && len(operands) > 1 {
+		to, operands = &operands[len(operands)-1], operands[:len(operands)-1]
+	}
+	return to != nil && folders && r.above(*to) && (itself || slices.ContainsFunc(operands, r.bringsHidden))
+}
+
+// unpacks is for cpio, patch and 7z.
+func (r *approvalReader) unpacks(name string, args []shellWord) bool {
+	acts, into := name == "patch", shellWord{text: ".", quoted: true}
+	for i, w := range args {
+		short := strings.HasPrefix(w.text, "-") && !strings.HasPrefix(w.text, "--")
+		option := map[string]string{"cpio": "D", "patch": "d", "7z": "o", "7za": "o", "7zz": "o"}[name]
+		switch v, ok := strings.CutPrefix(w.text, "--directory="); {
+		case ok:
+			into = shellWord{text: v, open: w.open}
+		case name != "cpio" && short && strings.HasPrefix(w.text, "-"+option) && len(w.text) > 2:
+			into = shellWord{text: w.text[2:], open: w.open}
+		case (w.text == "--directory" || short && strings.HasSuffix(w.text, option)) && i+1 < len(args):
+			into = args[i+1]
+		case name == "cpio" && short && strings.Contains(w.text, "p"):
+			acts, into = true, args[len(args)-1]
+		}
+		acts = acts || name == "cpio" && (short && strings.Contains(w.text, "i") || w.text == "--extract") || strings.HasPrefix(name, "7z") && i == 0 && (w.text == "x" || w.text == "e")
+	}
+	return acts && (r.here() || r.above(into))
+}
+
+// downloads is for the programs that take the name of a file from the address
+// or the answer.
+func (r *approvalReader) downloads(name string, args []shellWord) bool {
+	names, all := name != "curl", false
+	for _, w := range args {
+		short := strings.HasPrefix(w.text, "-") && !strings.HasPrefix(w.text, "--")
+		names = names || strings.HasPrefix(w.text, "--remote-") || short && strings.ContainsAny(w.text, "OJ")
+		all = all || name == "wget" && (short && strings.ContainsAny(w.text, "rmx") || w.text == "--recursive" || w.text == "--mirror" || w.text == "--force-directories")
+	}
+	if !names {
+		return false
+	}
+	return r.here() || all && (r.above(shellWord{text: ".", quoted: true}) || slices.ContainsFunc(args, r.above))
 }
 
 // finds is for find: what it runs follows by itself, without the names of
@@ -491,9 +621,13 @@ func (r *approvalReader) finds(args []shellWord) bool {
 // git changes files where it works, and runs what some of its options say.
 func (r *approvalReader) git(c simpleCommand, text string) bool {
 	args, in := c.words[1:], slices.Clone(r.dirs)
+	home := false // it works in a folder that OnlyBash's folder is in
 	for len(args) > 0 && strings.HasPrefix(args[0].text, "-") {
 		if args[0].text == "-c" || strings.HasPrefix(args[0].text, "--config-env") || strings.HasPrefix(args[0].text, "--exec-path=") {
 			return saysHere(text)
+		}
+		if len(args) > 1 && (args[0].text == "-C" || args[0].text == "--work-tree") && r.above(args[1]) || strings.HasPrefix(args[0].text, "--work-tree=") && r.above(shellWord{text: args[0].text[len("--work-tree="):], open: args[0].open}) {
+			home = true
 		}
 		one := len(args) == 1 || args[0].text != "-C" && args[0].text != "--git-dir" && args[0].text != "--work-tree" && args[0].text != "--namespace"
 		for _, w := range args[:min(2, len(args))] {
@@ -515,9 +649,9 @@ func (r *approvalReader) git(c simpleCommand, text string) bool {
 	// Those that put other files in the place of those there.
 	switch args[0].text {
 	case "checkout", "switch", "restore", "reset", "clean", "pull", "merge", "rebase", "stash", "apply", "am", "cherry-pick", "revert", "rm", "mv", "read-tree", "checkout-index":
-		return slices.ContainsFunc(in, func(d string) bool { return r.places.of(d, false) != apart }) || slices.ContainsFunc(args[1:], r.record)
+		return home || r.above(shellWord{text: ".", quoted: true}) || slices.ContainsFunc(in, func(d string) bool { return r.places.of(d, false) != apart }) || slices.ContainsFunc(args[1:], r.record)
 	case "clone", "init", "worktree", "archive", "bundle":
-		return slices.ContainsFunc(args[1:], r.touches)
+		return args[0].text != "bundle" && r.here() || slices.ContainsFunc(args[1:], r.touches)
 	}
 	return false
 }
