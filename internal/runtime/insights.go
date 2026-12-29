@@ -276,6 +276,14 @@ func (w *pastWork) conversations() string {
 	return fmt.Sprintf("%d (%d total)", w.read, w.total)
 }
 
+// howMany is conversations with the word after it.
+func (w *pastWork) howMany() string {
+	if w.read == w.total {
+		return pluralWord(w.read, "conversation", "conversations")
+	}
+	return w.conversations() + " conversations"
+}
+
 // data is the block that goes to the model.
 func (w *pastWork) data() string {
 	var b calls.Builder
@@ -299,8 +307,8 @@ func maySend(ctx context.Context, cfg *Config, w *pastWork, command, of, line st
 	if cfg.Agent != nil && cfg.Agent.Provider != "" {
 		to += " (" + cfg.Agent.Provider + ")"
 	}
-	what := fmt.Sprintf("/%s sends a digest of %d conversations of %s since %s to %s: up to %d prompts of each, shortened, and counts of tools, commands and errors; about %d tokens. No answers, no output of commands and no files are in it, nor prompts that seem to have a key in them. It goes nowhere else.",
-		command, w.read, of, w.from.Local().Format("2 January"), to, insightPrompts, EstimateTokens(w.lines.Len()))
+	what := fmt.Sprintf("/%s sends a digest of %s of %s since %s to %s: up to %d prompts of each, shortened, and counts of tools, commands and errors; about %d tokens. No answers, no output of commands and no files are in it, nor prompts that seem to have a key in them. It goes nowhere else.",
+		command, pluralWord(w.read, "conversation", "conversations"), of, w.from.Local().Format("2 January"), to, insightPrompts, EstimateTokens(w.lines.Len()))
 	if line == insightYes {
 		return "", nil
 	}
@@ -382,7 +390,7 @@ func insights(ctx context.Context, cfg *Config, line string) (said string, err e
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%s\n\nThe report on %s conversations: %s", in.Summary, w.conversations(), path), nil
+	return fmt.Sprintf("%s\n\nThe report on %s: %s", in.Summary, w.howMany(), path), nil
 }
 
 // saveReport writes report.html and a copy with the time in its name.
@@ -431,7 +439,7 @@ code{font:.92em ui-monospace,monospace}
 </style></head><body>
 `)
 	put("h1", "OnlyBash insights")
-	put("p", fmt.Sprintf("%s conversations, %s to %s", w.conversations(), w.from.Local().Format("2 January 2006"), now.Local().Format("2 January 2006")))
+	put("p", fmt.Sprintf("%s, %s to %s", w.howMany(), w.from.Local().Format("2 January 2006"), now.Local().Format("2 January 2006")))
 	put("p", in.Summary)
 	section := func(title string, n int) bool {
 		if n > 0 {
