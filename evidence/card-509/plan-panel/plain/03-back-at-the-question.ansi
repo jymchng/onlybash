@@ -1,0 +1,34 @@
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║       │ Plan · 1 comment                             ✕
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║       │ → to comment on a line · ctrl+↑/↓ to scroll
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║       │
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝       │   1 # Mend the parser
+                                                                        │   2
+                ── THE BASH-POWERED WORKSPACE ──                        │   3 1. Read `parse.go` and list where it stops
+                                                                        │     at an empty line
+OnlyBash v0.1.0-dev · standin-1                                         │   4 2. Change `next()` so that it goes on
+/tmp/demo/proj                               │     Comment: keep the old name
+                                                                        │   5 3. Add a test for a file with two empty
+❯ /plan                                                                 │     lines in a row, one at the start and one
+  ⎿  Turned on plan mode                                                │     at the end
+                                                                        │   6 4. Run the tests
+❯ make a plan                                                           │
+────────────────────────────────────────────────────────────────────────│
+  Plan                                                                  │
+                                                                        │
+  OnlyBash's plan is beside the conversation.                           │
+                                                                        │
+  1 comment on the plan goes with your answer.                          │
+                                                                        │
+  Would you like to proceed?                                            │
+                                                                        │
+    1. Yes, and auto-accept edits                                       │
+       Leave plan mode; file edits run without asking                   │
+    2. Yes, and manually approve edits                                  │
+       Leave plan mode; each edit asks first                            │
+  ❯ 3. No, keep planning                                                │
+       Stay in plan mode                                                │
+    4. Type something else                                              │
+                                                                        │
+  ↑/↓ to navigate · enter to submit · → to comment · ctrl+g to edit the │
+  plan · esc to cancel                                                  │
+                                                                        │

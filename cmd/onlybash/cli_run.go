@@ -83,7 +83,7 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 		case "model.delta":
 			// Streaming deltas are shown as they arrive only on a TTY;
 			// piped output receives the final result once.
-			if text, ok := ev.Data["text"].(string); ok && newStyle(stdout).enabled {
+			if text, _ := tui.ShownDelta(ev); newStyle(stdout).enabled {
 				fmt.Fprint(stdout, text)
 			}
 		case "model.retry":

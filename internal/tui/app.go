@@ -111,7 +111,7 @@ type model struct {
 	// rc caches each history entry's spaced line layout (PRD-001).
 	rc *renderCache
 	// answerBuf is what addAnswer grows m.answer in.
-	answerBuf *strings.Builder
+	answerBuf *answerText
 	// lead is a line drawn above the history: the agent view's origin.
 	lead string
 	// find is the transcript search (ctrl+f), kept behind a pointer like
@@ -773,6 +773,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 			m.scroll = max(1, min(m.scroll+grew, m.maxScroll()))
 		}
 	}
+	if fit := m.syncPlan(); fit != nil {
+		cmd = tea.Batch(cmd, fit)
+	}
 	if hold := m.settleQuestion(); hold != nil {
 		cmd = tea.Batch(cmd, hold)
 	}
@@ -901,9 +904,6 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m.update(msg.msg)
 
-	case lastPlanMsg:
-		m.lastPlanEdited(msg)
-		return m, nil
 	case memoryEditorMsg:
 		if m.memoryPanel != nil && msg.err != nil {
 			m.memoryPanel.problem = m.errText(msg.err, "")
@@ -975,7 +975,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				return m, cmd
 			}
 		}
-		if m.sideShown() {
+		if m.planBeside() {
+			if cmd, ok := m.planKey(msg); ok {
+				return m, cmd
+			}
+		} else if m.sideShown() {
 			if cmd, ok := m.sideKey(key, chord); ok {
 				return m, cmd
 			}
@@ -1343,7 +1347,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if (m.running || m.compacting) && m.viewKey == "" && !m.shellMode {
 				// /goal acts at once too: clear or replace the goal
 				// during the turn, as Claude Code does.
-				if name, args, ok := m.slashLine(text); ok && !hasCommand(m.skillCmds, name) && (immediateCommand(name) || name == "/goal" || name == "/goal-max") {
+				if name, args, ok := m.slashLine(text); ok && !hasCommand(m.skillCmds, name) && (immediateCommand(name) || name == "/plan" && args == "open" || name == "/goal" || name == "/goal-max") {
 					m.input.Reset()
 					m.pasteHead, m.pasteTail = nil, nil
 					m.menuOpen = false
@@ -2324,6 +2328,9 @@ func (m *model) typeText(runes []rune) tea.Cmd {
 // panel or menu is taking keys, no rune is rebound in keybindings.json, and
 // it cannot start shell mode ("!") or toggle help ("?") on an empty prompt.
 func (m *model) burstIsText(runes []rune) bool {
+	if m.planBeside() && m.side.plan.focus {
+		return false // a comment on its line
+	}
 	if _, open := m.openPanel(); open || m.overlay != nil || m.question != nil && !m.questionWaits() {
 		return false
 	}
@@ -2528,6 +2535,7 @@ func (m *model) submit(text string) tea.Cmd { return m.submitWith(text, "", "", 
 // files it mentions.
 func (m *model) submitTyped(text string) tea.Cmd {
 	m.aside.limits.runs = 0
+	m.sayFilesHere(text)
 	return m.submitWith(text, m.namedFiles(text), strings.Join(m.fileMentions(text), "\n"), m.picturesIn(text))
 }
 
@@ -2886,13 +2894,13 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case "model.delta":
 		m.modelStarted()
 		if text, ok := ev.Data["text"].(string); ok {
-			m.addAnswer(text)
+			m.showDelta(ev)
 			m.outChars += len(text)
 		}
 	case "model.restart":
 		// The provider sent the call again after its stream broke: drop
 		// the text streamed so far; the retry streams it afresh.
-		m.answer = ""
+		m.answer, m.answerBuf = "", nil
 	case "turn.start":
 		// A new model call: the previous call's text is a block of its own
 		// (it used to run on into this one's: "…matrix.I found…").
@@ -3114,7 +3122,9 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 		summary += i18n.F("%d/%d todos", done, total)
 	}
 	said := ""
-	if !declined {
+	if shown, other := m.shownInstead(); other && strings.TrimSpace(shown) != "" {
+		said = RenderAssistant(&m.opts, shown, flowWidth)
+	} else if !declined && !other {
 		said = RenderAssistant(&m.opts, output, flowWidth)
 	}
 	m.history = append(m.history,
@@ -3821,7 +3831,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 				if err != nil {
 					return err
 				}
-				_, err = fmt.Fprintln(out, res.Output) // unbroken: it is there to be copied
+				_, err = fmt.Fprintln(out, given.shown(res.Output)) // unbroken: it is there to be copied
 				return err
 			}
 			var tokens int64
@@ -3845,12 +3855,12 @@ func runPlain(ctx context.Context, opts *Options) error {
 			}
 			fmt.Fprint(out,
 				RenderStatusSummary(opts, "Thought", elapsed, ToolSummary(tools, names))+
-					RenderAssistant(opts, output, width)+
+					RenderAssistant(opts, given.shown(output), width)+
 					RenderCost(opts, CostVerb(0), elapsed, tokens, cost))
 			return nil
 		case "task.failed":
 			if part, _ := ev.Data["partial_output"].(string); part != "" {
-				fmt.Fprintln(out, strings.TrimRight(part, "\n"))
+				fmt.Fprintln(out, strings.TrimRight(given.shown(part), "\n"))
 			}
 			msg, _ := ev.Data["error"].(string)
 			return errs.Errorf("%s", msg)
@@ -4092,7 +4102,7 @@ func (m *model) flushAnswer() {
 		m.history = append(m.history, RenderAssistant(&m.opts, m.answer, flowWidth))
 		m.findFooterLinks(m.answer)
 	}
-	m.answer = ""
+	m.answer, m.answerBuf = "", nil
 }
 
 func plural1(n int, one, many string) string {

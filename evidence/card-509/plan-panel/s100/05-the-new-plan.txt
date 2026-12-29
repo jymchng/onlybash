@@ -1,0 +1,29 @@
+
+● Answered OnlyBash's plan:
+  ⎿  No, keep planning
+
+     - Line 4 ("2. Change `next()` so that it goes on"): keep the old name
+     - Line 6 ("4. Run the tests"): with the race detector
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Plan
+
+  Here is OnlyBash's plan:
+
+  # Mend the parser
+
+  1. Read `parse.go` and list where it stops at an empty line
+  2. Change `next()` so that it goes on
+  3. Add a test for a file with two empty lines in a row, one at the start and one at the end
+  4. Run the tests with the race detector
+
+  Would you like to proceed?
+
+  ❯ 1. Yes, and auto-accept edits
+       Leave plan mode; file edits run without asking
+    2. Yes, and manually approve edits
+       Leave plan mode; each edit asks first
+    3. No, keep planning
+       Stay in plan mode
+    4. Type something else
+
+  ↑/↓ to navigate · enter to submit · → to comment · ctrl+g to edit the plan · esc to cancel

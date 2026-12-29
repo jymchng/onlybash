@@ -1,0 +1,177 @@
+### alpine:3.20: untouched image, the README's line
+sh: curl: not found
+exit 0
+### after: apk add -q curl
+ok
+### as a new user
+Downloading onlybash v0.8.207 (linux/amd64)…
+✓ Installed onlybash 0.8.207 (commit 5aa89a3bff901faee39c1a650bdf7c893814ad5a, built 2026-12-29T03:36:36Z) to /home/ann/.local/bin/onlybash
+
+Your shell does not look in /home/ann/.local/bin yet. Run:
+  export PATH="/home/ann/.local/bin:$PATH"
+
+Get started:
+  onlybash auth login codex        # use your ChatGPT subscription, or
+  onlybash auth login anthropic    # an API key; other providers: onlybash config providers
+  onlybash                           # start the TUI
+exit 0
+### a new login shell finds it?
+NOT FOUND
+onlybash 0.8.207 (commit 5aa89a3bff901faee39c1a650bdf7c893814ad5a, built 2026-12-29T03:36:36Z)
+onlybash: No model provider is set up. Sign in with ChatGPT: onlybash auth login codex · or store an API key: onlybash auth login anthropic · or see all providers: onlybash config providers
+exit 1
+OnlyBash doctor
+
+Running: 0.8.207
+Commit: 5aa89a3bff901faee39c1a650bdf7c893814ad5a
+Platform: linux-amd64
+Path: /home/ann/.local/bin/onlybash
+Home: /home/ann/.onlybash
+
+Account
+- Not signed in, which is optional (onlybash login)
+
+Settings
+
+Daemon
+- not running (it starts with the next `onlybash`)
+
+Commands
+- Sandbox: off
+- Network: not restricted (local executor)
+
+Proxy and certificates
+- no proxy, the system's certificate authorities
+
+Disk
+- 0.0 kB in /home/ann/.onlybash
+
+Provider
+- anthropic: not ready
+
+1 issue(s) found:
+### ubuntu:24.04: untouched image, the README's line
+sh: 1: curl: not found
+exit 0
+### after: apt-get update -qq && apt-get install -qqy curl ca-certificates
+Setting up libcurl4t64:amd64 (8.5.0-2ubuntu10.18) ...
+Setting up curl (8.5.0-2ubuntu10.18) ...
+Processing triggers for libc-bin (2.39-0ubuntu8.13) ...
+ok
+### as a new user
+Downloading onlybash v0.8.207 (linux/amd64)…
+✓ Installed onlybash 0.8.207 (commit 5aa89a3bff901faee39c1a650bdf7c893814ad5a, built 2026-12-29T03:36:36Z) to /home/ann/.local/bin/onlybash
+
+Your shell does not look in /home/ann/.local/bin yet. Run:
+  echo 'export PATH="/home/ann/.local/bin:$PATH"' >> ~/.bashrc && export PATH="/home/ann/.local/bin:$PATH"
+
+Get started:
+  onlybash auth login codex        # use your ChatGPT subscription, or
+  onlybash auth login anthropic    # an API key; other providers: onlybash config providers
+  onlybash                           # start the TUI
+
+Tab completion (commands, flags, sessions, models):
+  echo 'eval "$(onlybash completion bash)"' >> ~/.bashrc
+exit 0
+### a new login shell finds it?
+/home/ann/.local/bin/onlybash
+onlybash 0.8.207 (commit 5aa89a3bff901faee39c1a650bdf7c893814ad5a, built 2026-12-29T03:36:36Z)
+onlybash: No model provider is set up. Sign in with ChatGPT: onlybash auth login codex · or store an API key: onlybash auth login anthropic · or see all providers: onlybash config providers
+exit 1
+OnlyBash doctor
+
+Running: 0.8.207
+Commit: 5aa89a3bff901faee39c1a650bdf7c893814ad5a
+Platform: linux-amd64
+Path: /home/ann/.local/bin/onlybash
+Home: /home/ann/.onlybash
+
+Account
+- Not signed in, which is optional (onlybash login)
+
+Settings
+
+Daemon
+- not running (it starts with the next `onlybash`)
+
+Commands
+- Sandbox: off
+- Network: not restricted (local executor)
+
+Proxy and certificates
+- no proxy, the system's certificate authorities
+
+Disk
+- 0.0 kB in /home/ann/.onlybash
+
+Provider
+- anthropic: not ready
+
+1 issue(s) found:
+### fedora:42: untouched image, the README's line
+Downloading onlybash v0.8.207 (linux/amd64)…
+✓ Installed onlybash 0.8.207 (commit 5aa89a3bff901faee39c1a650bdf7c893814ad5a, built 2026-12-29T03:36:36Z) to /root/.local/bin/onlybash
+
+Your shell does not look in /root/.local/bin yet. Run:
+  echo 'export PATH="/root/.local/bin:$PATH"' >> ~/.bashrc && export PATH="/root/.local/bin:$PATH"
+
+Get started:
+  onlybash auth login codex        # use your ChatGPT subscription, or
+  onlybash auth login anthropic    # an API key; other providers: onlybash config providers
+  onlybash                           # start the TUI
+
+Tab completion (commands, flags, sessions, models):
+  echo 'eval "$(onlybash completion bash)"' >> ~/.bashrc
+exit 0
+### after: true
+ok
+### as a new user
+Downloading onlybash v0.8.207 (linux/amd64)…
+✓ Installed onlybash 0.8.207 (commit 5aa89a3bff901faee39c1a650bdf7c893814ad5a, built 2026-12-29T03:36:36Z) to /home/ann/.local/bin/onlybash
+
+Your shell does not look in /home/ann/.local/bin yet. Run:
+  echo 'export PATH="/home/ann/.local/bin:$PATH"' >> ~/.bashrc && export PATH="/home/ann/.local/bin:$PATH"
+
+Get started:
+  onlybash auth login codex        # use your ChatGPT subscription, or
+  onlybash auth login anthropic    # an API key; other providers: onlybash config providers
+  onlybash                           # start the TUI
+
+Tab completion (commands, flags, sessions, models):
+  echo 'eval "$(onlybash completion bash)"' >> ~/.bashrc
+exit 0
+### a new login shell finds it?
+NOT FOUND
+onlybash 0.8.207 (commit 5aa89a3bff901faee39c1a650bdf7c893814ad5a, built 2026-12-29T03:36:36Z)
+onlybash: No model provider is set up. Sign in with ChatGPT: onlybash auth login codex · or store an API key: onlybash auth login anthropic · or see all providers: onlybash config providers
+exit 1
+OnlyBash doctor
+
+Running: 0.8.207
+Commit: 5aa89a3bff901faee39c1a650bdf7c893814ad5a
+Platform: linux-amd64
+Path: /home/ann/.local/bin/onlybash
+Home: /home/ann/.onlybash
+
+Account
+- Not signed in, which is optional (onlybash login)
+
+Settings
+
+Daemon
+- not running (it starts with the next `onlybash`)
+
+Commands
+- Sandbox: off
+- Network: not restricted (local executor)
+
+Proxy and certificates
+- no proxy, the system's certificate authorities
+
+Disk
+- 0.0 kB in /home/ann/.onlybash
+
+Provider
+- anthropic: not ready
+
+1 issue(s) found:

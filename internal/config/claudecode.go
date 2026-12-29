@@ -35,7 +35,7 @@ func init() {
 	availableModelsMatch
 	browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled
 	crossSessionInbound
-	customHeadersHelper defaultShell defaultToAgentsView desktopMcpServersListScope
+	customHeadersHelper defaultToAgentsView desktopMcpServersListScope
 	desktopSessionCleanupPeriodDays dialogExpiry diffTool disableAgentView disableArtifact
 	disableBrowserExternalNavigation disableClaudeAiConnectors
 	disableCommandPluginSources disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills
@@ -53,7 +53,7 @@ func init() {
 	policyHelper precomputeCompactionEnabled prependPlugins
 	processWrapper prStatusFooterEnabled prUrlTemplate remote remoteControlAtStartup
 	requiredMaximumVersion
-	showThinkingSummaries skillListingBudgetFraction
+	skillListingBudgetFraction
 	skillListingMaxDescChars skipAutoPermissionPrompt skipDangerousModePermissionPrompt skipWebFetchPreflight
 	sshConfigs sshHostAllowlist sshHostCommands
 	subagentPromptCacheTtl switchModelsOnFlag
