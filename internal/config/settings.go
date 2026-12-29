@@ -110,6 +110,10 @@ type Settings struct {
 	// DisableWebUI forbids `onlybash web`, the browser UI. Read from the
 	// managed settings and the person's own only.
 	DisableWebUI *bool `json:"disableWebUI,omitempty"`
+	// WebUINewConversations lets a browser begin conversations in folders
+	// that the person has worked in and trusts (default off). Read from the
+	// same two files only.
+	WebUINewConversations *bool `json:"webUINewConversations,omitempty"`
 	// DisableWorkflows switches workflow scripts off (PRD-081).
 	DisableWorkflows *bool `json:"disableWorkflows,omitempty"`
 	// EnableWorkflows false switches them off too (Claude Code's key for
@@ -1004,6 +1008,9 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.DisableWebUI != nil {
 		s.DisableWebUI = o.DisableWebUI
+	}
+	if o.WebUINewConversations != nil {
+		s.WebUINewConversations = o.WebUINewConversations
 	}
 	if o.DisableWorkflows != nil {
 		s.DisableWorkflows = o.DisableWorkflows
