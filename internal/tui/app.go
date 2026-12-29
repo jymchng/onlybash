@@ -3104,7 +3104,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 	}
 	declined := output == runtime.DeclinedOutput // the line under the call has asked already
 	if output == "" {
-		output = "task completed"
+		output = i18n.T("task completed")
 	} else if !declined {
 		m.answers = append(m.answers, output) // for /copy
 		m.findFooterLinks(output)
@@ -3859,7 +3859,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 				output = res.Output
 			}
 			if output == "" {
-				output = "task completed"
+				output = i18n.T("task completed")
 			}
 			fmt.Fprint(out,
 				RenderStatusSummary(opts, "Thought", elapsed, ToolSummary(tools, names))+

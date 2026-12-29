@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -218,5 +219,5 @@ func (m *model) effortText(provider, id, args string) (text string, failed bool)
 //
 //go:noinline
 func sayTo(said *[]string) func(format string, a ...any) {
-	return func(format string, a ...any) { *said = append(*said, i18n.F(format, a...)) }
+	return func(format string, a ...any) { *said = append(*said, fmt.Sprintf(i18n.Look(format), a...)) }
 }

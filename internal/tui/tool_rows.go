@@ -177,7 +177,7 @@ func RenderToolBlock(o *Options, summary string, detail, errs []string, more int
 		head = summary
 	}
 	if failed && o.ScreenReader != "" {
-		head = "tool error: " + head
+		head = i18n.T("tool error: ") + head
 	}
 	b.WriteString("  " + st.dim.Render("⎿ ") + " " + head + "\n")
 	for _, d := range detail {
@@ -187,7 +187,7 @@ func RenderToolBlock(o *Options, summary string, detail, errs []string, more int
 		b.WriteString("     " + st.red.Render(e) + "\n")
 	}
 	if more > 0 {
-		b.WriteString("     " + st.dim.Render("… +"+plural(more, "line", "lines")) + "\n")
+		b.WriteString("     " + st.dim.Render(i18n.N(more, "… +%d line", "… +%d lines")) + "\n")
 	}
 	return b.String()
 }
