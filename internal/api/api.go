@@ -71,6 +71,9 @@ type Server struct {
 	compact SessionCompactor
 	// sessionHooks runs the SessionEnd and Notification hooks.
 	modelSwitch ModelSwitchHooks
+	// EventsPending reports that this server still has events of a task to
+	// store. Optional.
+	EventsPending func(taskID string) bool
 	// StopUnstored stops a task that runs in this process although the store
 	// does not take it, and stores it later. Optional.
 	StopUnstored func(taskID string) bool

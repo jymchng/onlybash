@@ -282,6 +282,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetTaskExecutor(exec.Run)
 	apiSrv.SetTaskCanceller(exec.Cancel)
 	apiSrv.Interrupted = exec.Interrupted
+	apiSrv.EventsPending = func(id string) bool { return exec.active(id) || exec.events.pending(id) }
 	apiSrv.StopUnstored = exec.stopUnstored
 	s.closers = append(s.closers, func() error { exec.stopsEnd(); return nil })
 	apiSrv.SetModelSwitchHooks(exec)
