@@ -376,9 +376,9 @@ func (m *model) sideMouse(msg tea.MouseMsg) (tea.Cmd, bool) {
 	s, d, rows := m.side, m.side.d, m.sideRows()
 	switch msg.Button {
 	case tea.MouseButtonWheelUp:
-		d.scroll = max(0, d.scroll-scrollLines)
+		d.scroll = max(0, d.scroll-m.wheelLines())
 	case tea.MouseButtonWheelDown:
-		d.scroll = min(s.max, d.scroll+scrollLines)
+		d.scroll = min(s.max, d.scroll+m.wheelLines())
 	case tea.MouseButtonLeft:
 		if msg.Y < len(rows) {
 			return m.sideClick(rows[msg.Y], s.window-msg.X), true

@@ -271,6 +271,15 @@ func scriptNotice(s *scriptRun, err error, took time.Duration) (string, core.Not
 	name := fmt.Sprintf("Workflow %q", info.Name)
 	n := len(info.Agents)
 	about := fmt.Sprintf("%d %s, %s", n, pluralWord(n, "agent", "agents"), took.Round(time.Second))
+	bad := 0
+	for _, a := range info.Agents {
+		if a.State == ShellFailed {
+			bad++
+		}
+	}
+	if bad > 0 {
+		about = fmt.Sprintf("%d %s, %d of them failed, %s", n, pluralWord(n, "agent", "agents"), bad, took.Round(time.Second))
+	}
 	goOn := ""
 	if info.Script != "" {
 		goOn = fmt.Sprintf(" If the user wants it to go on, call workflow with scriptPath %q and resumeFromRunId %q.", info.Script, info.RunID)
@@ -290,6 +299,9 @@ func scriptNotice(s *scriptRun, err error, took time.Duration) (string, core.Not
 	if _, ok := s.workflow.Research(nil); ok {
 		result += "\n\n<system-reminder>\nIn your answer keep the numbers and addresses of the sources, and say what the report names as not answered or not confirmed. " +
 			"Give nothing as a finding of the report that is not in it.\n</system-reminder>"
+	}
+	if bad > 0 {
+		result += "\n\nThe script got null for each agent that failed: say so where it matters. Going on asks only these and what follows them again." + goOn
 	}
 	return fmt.Sprintf("%s finished (%s). Its result:\n%s", name, about, result), core.Notice{Text: name + " finished", State: "completed"}
 }

@@ -325,7 +325,7 @@ func (c *Client) goalWrite(ctx context.Context, method, path string, revision in
 		return nil, decodeError(resp)
 	}
 	var l GoalList
-	if err := json.NewDecoder(resp.Body).Decode(&l); err != nil && !errors.Is(err, io.EOF) {
+	if err := json.NewDecoder(c.answer(resp.Body)).Decode(&l); err != nil && !errors.Is(err, io.EOF) {
 		return nil, err
 	}
 	return &l, nil
