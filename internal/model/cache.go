@@ -100,6 +100,7 @@ func (c PromptCache) retentionValue() string {
 
 var (
 	capNumber   = lazyregexp.New(`\d[\d,_]*`)
+	capStatus   = lazyregexp.New(`(HTTP|status) \d{3}\b`)
 	capKeywords = lazyregexp.New(`(?i)max_tokens|max_completion_tokens|max_output_tokens|maximum (allowed )?(number of )?(output|completion) tokens|output tokens`)
 )
 
@@ -112,7 +113,7 @@ func OutputCapFromError(err error, requested int) (int, bool) {
 	if err == nil || requested <= 0 {
 		return 0, false
 	}
-	msg := err.Error()
+	msg := capStatus.ReplaceAllString(err.Error(), "") // 400 is no limit
 	if !capKeywords.MatchString(msg) {
 		return 0, false
 	}

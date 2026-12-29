@@ -2186,7 +2186,7 @@ On Linux and Windows the daemon finds out who sent a prompt from the processes. 
 system, a terminal of yours that it can type into) is taken for yours, and so can be one that runs as root. The other way round, a terminal
 with a lower `ulimit -Hq` than the daemon looks like such a program on Linux: OnlyBash says so at your first prompt, and
 `onlybash restart` in that terminal ends it. The
-[sandbox](#command-sandbox) keeps commands away from the daemon.
+[sandbox](#command-sandbox) keeps commands away from the daemon. The commands and screens that approve, trust, install or delete for good ask the same way and refuse such a program.
 
 When the daemon cannot see who sent something, it counts as a program's for as long as a command, a hook or an MCP server runs. That
 concerns a tunnel of your own to the daemon's port. On Linux, forward to the daemon's socket instead, where it knows you:

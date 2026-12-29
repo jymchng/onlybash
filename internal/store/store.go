@@ -215,6 +215,17 @@ type TaskLeaseStore interface {
 	ReleaseTask(ctx context.Context, id, owner string) error
 }
 
+// TaskClaimStore is a TaskLeaseStore that hands out the task with its lease,
+// so it need not be read after that.
+type TaskClaimStore interface {
+	TaskLeaseStore
+	// ClaimedTask is ClaimTask that returns the task as it then is.
+	ClaimedTask(ctx context.Context, id, owner string, ttl time.Duration) (*core.Task, error)
+	// RenewTasks is RenewTask for many tasks, by owner. It returns the owners
+	// that have no lease any more.
+	RenewTasks(ctx context.Context, tasks map[string]string, ttl time.Duration) (lost []string, err error)
+}
+
 // EventNotifier is implemented by stores that can wake a waiter when a new
 // event is appended for a task, so live streams do not poll. Stores that do
 // not implement it are backed by ListEvents polling.

@@ -60,6 +60,7 @@ type Executor struct {
 	stopsEnd  context.CancelFunc
 	// leased stops each run that holds a task lease, subagents' too.
 	leased map[string]func()
+	leases leaseKeeper
 	// children are the subagents' runs, apart from inflight, which counts
 	// the turns that keep the daemon up.
 	children   map[string]context.CancelFunc
@@ -119,7 +120,9 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 	// run itself finishes.
 	// A run started from inside a conversation (a teammate's message) keeps
 	// that conversation's session id for its model requests.
-	runCtx, cancel := context.WithCancel(model.WithSessionID(context.Background(), model.SessionIDFrom(ctx)))
+	// While the database is away the run waits for it.
+	ctx = store.Patient(ctx)
+	runCtx, cancel := context.WithCancel(store.Patient(model.WithSessionID(context.Background(), model.SessionIDFrom(ctx))))
 	e.mu.Lock()
 	if e.closed {
 		e.mu.Unlock()
@@ -146,7 +149,7 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 		}
 	}()
 	// Before the task is read, so what is read is what the last owner left.
-	release, err := e.lease(ctx, taskID, cancel)
+	release, task, err := e.lease(ctx, taskID, cancel)
 	if err != nil {
 		e.srv.turns.abandon(taskID)
 		return err
@@ -158,13 +161,17 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 	}()
 	e.srv.Logger.Info("launching task", "task_id", taskID)
 
-	task, err := e.srv.Store.GetTask(ctx, taskID)
-	if err != nil {
-		e.srv.turns.abandon(taskID)
-		return errs.Errorf("load task %s: %w", taskID, err)
+	if task == nil {
+		if task, err = e.srv.Store.GetTask(ctx, taskID); err != nil {
+			e.srv.turns.abandon(taskID)
+			return errs.Errorf("load task %s: %w", taskID, err)
+		}
 	}
 	after := e.srv.turns.began(task.SessionID, task)
-	agent, err := e.srv.Store.GetAgent(ctx, task.AgentID)
+	agent := api.SubmittedTo(ctx, task.AgentID)
+	if agent == nil {
+		agent, err = e.srv.Store.GetAgent(ctx, task.AgentID)
+	}
 	if err != nil {
 		e.fail(ctx, task, errs.Errorf("load agent %s: %w", task.AgentID, err))
 		e.cameBack(task.ID, "", nil)
@@ -231,52 +238,34 @@ func alreadyRuns(err error) bool {
 // fails with store.ErrConflict while another run has it. Only a server that
 // crashed leaves a lease behind, which lapses by itself. Close calls cancel to
 // stop the run. A store only one server uses needs no lease.
-func (e *Executor) lease(ctx context.Context, taskID string, cancel func()) (release func(), err error) {
+// The task comes with it where the store hands it out, else nil.
+func (e *Executor) lease(ctx context.Context, taskID string, cancel func()) (release func(), task *core.Task, err error) {
 	st, ok := e.srv.Store.(store.TaskLeaseStore)
 	if !ok {
-		return func() {}, nil
+		return func() {}, nil, nil
 	}
 	ttl := 30 * time.Second
 	if e.srv.Config != nil && e.srv.Config.LeaseTTL > 0 {
 		ttl = e.srv.Config.LeaseTTL
 	}
 	owner := core.NewID("run_") // of this run alone: it never releases a later one's
-	if err := st.ClaimTask(ctx, taskID, owner, ttl); err != nil {
+	if c, ok := st.(store.TaskClaimStore); ok {
+		task, err = c.ClaimedTask(ctx, taskID, owner, ttl)
+	} else {
+		err = st.ClaimTask(ctx, taskID, owner, ttl)
+	}
+	if err != nil {
 		if errors.Is(err, store.ErrConflict) {
-			return nil, errs.Errorf("task %s is running, or the server that ran it crashed less than %s ago: %w", taskID, ttl, err)
+			return nil, nil, errs.Errorf("task %s is running, or the server that ran it crashed less than %s ago: %w", taskID, ttl, err)
 		}
-		return nil, errs.Errorf("claim task %s: %w", taskID, err)
+		return nil, nil, errs.Errorf("claim task %s: %w", taskID, err)
 	}
 	e.mu.Lock()
 	e.leased[owner] = cancel
 	e.mu.Unlock()
-	ctx, stop := context.WithCancel(context.WithoutCancel(ctx))
-	stopped := make(chan struct{})
-	go func() {
-		defer close(stopped)
-		t := time.NewTicker(max(ttl/3, time.Millisecond))
-		defer t.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
-			}
-			// Bounded, so a hung connection does not use up the lease.
-			rctx, done := context.WithTimeout(ctx, ttl/3)
-			err := st.RenewTask(rctx, taskID, owner, ttl)
-			done()
-			if err != nil && ctx.Err() == nil {
-				slog.Warn("renew the task's lease", "task_id", taskID, "err", err)
-				if errors.Is(err, store.ErrConflict) || errors.Is(err, store.ErrNotFound) {
-					return // another server has it, or it was deleted
-				}
-			}
-		}
-	}()
+	drop := e.leases.keep(st, taskID, owner, ttl)
 	return func() {
-		stop()
-		<-stopped
+		drop()
 		e.flushEvents(taskID) // the run's last writes
 		// Its own context: the run's may have been cancelled.
 		rctx, done := context.WithTimeout(context.Background(), 5*time.Second)
@@ -287,7 +276,7 @@ func (e *Executor) lease(ctx context.Context, taskID string, cancel func()) (rel
 		e.mu.Lock()
 		delete(e.leased, owner)
 		e.mu.Unlock()
-	}, nil
+	}, task, nil
 }
 
 // Close cancels every in-flight task and waits briefly for the goroutines to
@@ -393,7 +382,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithCancel(ctx)
 		defer cancel()
-		release, err := e.lease(context.WithoutCancel(ctx), task.ID, cancel)
+		release, _, err := e.lease(context.WithoutCancel(ctx), task.ID, cancel)
 		if err != nil {
 			if !alreadyRuns(err) {
 				e.fail(ctx, task, err)
@@ -633,8 +622,12 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)
+	// The run's model requests carry the main conversation's id: a
+	// subagent or teammate session resolves to the session that spawned it,
+	// also when its turn was sent from the agents hub.
+	conversation, below := conversationPath(ctx, s.Store, session.ID, task)
 	onlyFiles := restricted(task) && !runtime.NamesTool(task.Metadata["tools"], "bash") // it starts no command
-	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task), e.asksPerson(ctx, task, session), restricted(task) && !onlyFiles)
+	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task), e.asksPerson(ctx, conversation, task, session), restricted(task) && !onlyFiles)
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -656,10 +649,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	flag := taskFlag(task)
 	on, _ := taskSwitches(task) // off when they cannot be read: reportSwitches says so
-	// The run's model requests carry the main conversation's id: a
-	// subagent or teammate session resolves to the session that spawned it,
-	// also when its turn was sent from the agents hub.
-	conversation, below := conversationPath(ctx, s.Store, session.ID, task)
+
 	if depth == 0 && len(below) > 0 && s.teams.of(session.ID) == nil { // a subagent that goes on
 		defer e.place(conversation, 0)()
 	}
@@ -934,16 +924,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 
 	// The runtime owns strategy but not persistence: it annotates the task
-	// cursor, and the executor alone decides the terminal transition. Reset to
-	// the persisted RUNNING state in case an earlier failure in this attempt
-	// left a local terminal state behind.
+	// cursor, and the executor alone decides the terminal transition. Only a
+	// cancel changes the record besides, and it ends ctx: it is not read again.
 	e.setState(task, core.TaskRunning)
-	if stored, serr := s.Store.GetTask(ctx, task.ID); serr == nil {
-		task.Version = stored.Version
-		if stored.State != core.TaskRunning {
-			e.setState(task, stored.State)
-		}
-	}
 	runCtx := model.WithBetas(model.WithSessionID(ctx, conversation), task.Metadata[betasKey])
 	if depth == 0 {
 		e.noteInterrupted(ctx, session, task.ID)

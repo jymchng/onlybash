@@ -14,6 +14,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -34,11 +35,11 @@ func (s *questionSheet) takesComment() bool {
 }
 
 // whyNoComment says so where Tab opens no field.
-func (s *questionSheet) whyNoComment() string {
+func (s *questionSheet) whyNoComment(say tongue) string {
 	if !slices.ContainsFunc(s.questions[0].Options, func(o core.QuestionOption) bool { return o.Comment }) {
-		return "no comment here: this session's daemon is older"
+		return say.say(i18n.Mark("no comment here: this session's daemon is older"))
 	}
-	return "only Yes and No take a comment"
+	return say.say(i18n.Mark("only Yes and No take a comment"))
 }
 
 func (m *model) toggleComment() tea.Cmd {
@@ -97,20 +98,20 @@ func (s *questionSheet) givenComment() string {
 }
 
 // commentLines draws the open field, the end of a long text.
-func (s *questionSheet) commentLines(st *styles, width int) []string {
+func (s *questionSheet) commentLines(st *styles, width int, say tongue) []string {
 	if !s.comment {
 		return nil
 	}
 	text := s.comments[s.cursor[0]]
 	if text == "" {
-		what := "what to do next"
+		what := say.say(i18n.Mark("what to do next"))
 		if s.cursor[0] > 0 {
-			what = "what to do differently"
+			what = say.say(i18n.Mark("what to do differently"))
 		}
 		return []string{st.dim.Render(what) + "█"}
 	}
 	if s.vim != nil {
-		text, _ = s.vimOtherText()
+		text, _ = s.vimOtherText(say)
 	} else {
 		text += "█"
 	}
@@ -132,16 +133,16 @@ func (s *questionSheet) commentLines(st *styles, width int) []string {
 	return lines
 }
 
-func (s *questionSheet) commentHint(width int) string {
+func (s *questionSheet) commentHint(width int, say tongue) string {
 	if s.comment {
-		esc := "esc to decline"
+		esc := say.say(i18n.Mark("esc to decline"))
 		if s.vim != nil && s.vim.mode == vimInsert {
-			esc = "esc for NORMAL mode"
+			esc = say.say(i18n.Mark("esc for NORMAL mode"))
 		}
-		return "enter to send · tab to close · " + esc
+		return say.say(i18n.Mark("enter to send · tab to close · ")) + esc
 	}
-	hint := "enter to submit · tab to add a comment · esc to cancel"
-	if long := "↑/↓ to navigate · " + hint; ansi.StringWidth(long)+2 <= width {
+	hint := say.say(i18n.Mark("enter to submit · tab to add a comment · esc to cancel"))
+	if long := say.say(i18n.Mark("↑/↓ to navigate · ")) + hint; ansi.StringWidth(long)+2 <= width {
 		return long
 	}
 	return hint
@@ -149,7 +150,7 @@ func (s *questionSheet) commentHint(width int) string {
 
 // commentLine shows under a tool's result what the person said about it.
 func commentLine(o *Options, comment string) string {
-	return "     " + stylesFor(o).cyan.Render("You said: "+oneLine(shownText(comment))) + "\n"
+	return "     " + stylesFor(o).cyan.Render(i18n.F("You said: %s", oneLine(shownText(comment)))) + "\n"
 }
 
 // transcriptComment finds the person's comment in a recorded tool result.

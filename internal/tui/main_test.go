@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/startedby"
 	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
@@ -22,6 +24,8 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	_ = os.Setenv("ONLYBASH_HOME", dir)
+	_ = os.Unsetenv(sandbox.InCommand) // the tests act as a person, also when an agent runs them
+	startedby.Limited = func() bool { return false }
 	wheelNow = func() time.Time { return time.Time{} } // one speed
 	code := m.Run()
 	_ = os.RemoveAll(dir)

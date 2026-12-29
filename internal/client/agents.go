@@ -171,6 +171,16 @@ func (c *Client) RuntimeInfo(ctx context.Context) (*RuntimeInfo, error) {
 	return &out, nil
 }
 
+// FromProgram reports that the server takes this process for one that a
+// command, a hook or an MCP server of OnlyBash started.
+func (c *Client) FromProgram(ctx context.Context) (bool, error) {
+	var out struct {
+		FromProgram bool `json:"from_program"`
+	}
+	err := c.do(ctx, "GET", "/v1/runtime/caller", nil, &out)
+	return out.FromProgram, err
+}
+
 // Health reports server health.
 func (c *Client) Health(ctx context.Context) (map[string]any, error) {
 	var out map[string]any

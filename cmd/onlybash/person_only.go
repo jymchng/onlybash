@@ -1,12 +1,15 @@
 package main
 
 import (
+	"context"
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/startedby"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -17,10 +20,19 @@ import (
 
 func inAgentsCommand() bool { return os.Getenv(sandbox.InCommand) != "" }
 
+func init() {
+	// The environment is the caller's to change, so the daemon looks as well.
+	startedby.Daemon = func() bool {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return daemonManager().StartedMe(ctx)
+	}
+}
+
 // personsInput is in, where a person's answers come from; nil in a command of
 // the agent, which can make itself a terminal.
 func personsInput(in io.Reader) io.Reader {
-	if inAgentsCommand() {
+	if startedby.Marked() { // the daemon is asked when there is a question
 		return nil
 	}
 	return in
@@ -29,7 +41,7 @@ func personsInput(in io.Reader) io.Reader {
 // notForAgent refuses `onlybash words…` in a command of the agent, and says
 // what the person is to run and where.
 func notForAgent(stderr io.Writer, words ...string) bool {
-	if !inAgentsCommand() {
+	if !startedby.Agent() {
 		return false
 	}
 	for i, w := range words {
@@ -40,7 +52,16 @@ func notForAgent(stderr io.Writer, words ...string) bool {
 	wd, _ := os.Getwd()
 	fail(stderr, errs.Errorf("nothing is changed: only you can do this, in any permission mode, and not a command that OnlyBash runs. Run it yourself, in a terminal of your own in %s:\n  onlybash %s",
 		termtext.Printable(wd), termtext.Printable(strings.Join(words, " "))))
+	hintRestart(stderr)
 	return true
+}
+
+// hintRestart is for a person whose terminal looks like the agent's, such as
+// one with lower limits than the daemon's.
+func hintRestart(w io.Writer) {
+	if !inAgentsCommand() {
+		say(w, "If this is your own terminal, run `onlybash restart` in it first.\n")
+	}
 }
 
 // withoutHash is args without --hash, which approves without a look.

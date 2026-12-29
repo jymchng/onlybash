@@ -21,6 +21,7 @@ GET /v1/models
 GET /v1/purge
 GET /v1/remote/hosts
 GET /v1/remote/hosts/{host}/*
+GET /v1/runtime/caller
 GET /v1/runtime/info
 GET /v1/schedules
 GET /v1/schedules/{schedule_id}

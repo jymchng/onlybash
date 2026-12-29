@@ -1,0 +1,34 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗                   │ Plan                                                 ✕
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║                   │ → to comment on a line · ctrl+↑/↓ to scroll
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║                   │
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║                   │   1 # Mend the parser
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║                   │   2
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝                   │   3 1. Read `parser.go` and its test
+                                                                                    │   4 2. Return an error for an empty name
+                ── THE BASH-POWERED WORKSPACE ──                                    │   5 3. Run `go test ./parser`
+                                                                                    │
+OnlyBash v0.1.0-dev · standin-1                                                     │
+/tmp/demo/project                                             │
+                                                                                    │
+❯ mend the parser                                                                   │
+                                                                                    │
+                                                                                    │
+                                                                                    │
+────────────────────────────────────────────────────────────────────────────────────│
+  Plan                                                                              │
+                                                                                    │
+  OnlyBash's plan is beside the conversation.                                       │
+                                                                                    │
+  Would you like to proceed?                                                        │
+                                                                                    │
+  ❯ 1. Yes, and carry it out                                                        │
+       The permission mode stays as it is                                           │
+    2. Yes, and manually approve edits                                              │
+       Each edit asks first                                                         │
+    3. No, keep planning                                                            │
+       Say what to change                                                           │
+    4. Type something else                                                          │
+                                                                                    │
+  ↑/↓ to navigate · enter to submit · → to comment · ctrl+g to edit the plan · esc  │
+  to cancel                                                                         │
+                                                                                    │

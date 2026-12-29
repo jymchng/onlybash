@@ -37,7 +37,6 @@ const mcpUsage = `Usage (as Claude Code's "claude mcp"):
   onlybash mcp login NAME                    Sign in (OAuth) to a remote server that needs a user's consent
       --paste                                without a browser on this machine: paste the address back
   onlybash mcp logout NAME                   Forget a server's stored OAuth token
-  onlybash mcp status [-t auth]              Show each server's health and auth state (no secrets)
 
 Flags for add (before or after NAME; everything after COMMAND or -- belongs to the server):
   -s, --scope local|project|user   local (default): ./.onlybash/settings.local.json, just you, this project

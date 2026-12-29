@@ -284,19 +284,42 @@ func TestRewindLoadingAndFailed(t *testing.T) {
 	shows(t, m, []string{"No prompts to rewind to. Send one first."})
 }
 
-// settleModel runs cmd and what follows from it, for a few rounds.
+// settleModel runs a command and what follows from it, until nothing answers
+// any more. A timer is left alone, but not what the model says it waits for:
+// on a loaded machine git alone may take a second.
 func settleModel(t *testing.T, m model, cmd tea.Cmd) model {
 	t.Helper()
-	for range 6 {
-		var next []tea.Cmd
-		for _, msg := range drain(t, cmd) {
-			if msg != nil {
-				mm, c := m.Update(msg)
-				m, next = mm.(model), append(next, c)
-			}
+	type answer struct {
+		msg   tea.Msg
+		depth int
+	}
+	answers, open := make(chan answer, 1000), 0
+	var run func(cmd tea.Cmd, depth int)
+	run = func(cmd tea.Cmd, depth int) {
+		if cmd != nil && depth < 6 {
+			open++
+			go func() { answers <- answer{cmd(), depth} }()
 		}
-		if cmd = tea.Batch(next...); cmd == nil {
-			break
+	}
+	run(cmd, 0)
+	quiet, limit := 300*time.Millisecond, time.Now().Add(40*time.Second)
+	for open > 0 {
+		select {
+		case a := <-answers:
+			open--
+			if b, ok := a.msg.(tea.BatchMsg); ok {
+				for _, c := range b {
+					run(c, a.depth)
+				}
+			} else if a.msg != nil {
+				mm, c := m.Update(a.msg)
+				m = mm.(model)
+				run(c, a.depth+1)
+			}
+		case <-time.After(quiet):
+			if m.waiting == nil && !strings.Contains(m.View(), "Loading…") || time.Now().After(limit) {
+				return m
+			}
 		}
 	}
 	return m
