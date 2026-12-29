@@ -1,2 +1,7 @@
 == v0.8.206
-timeout: failed to run command ‘/data/workspace/wt/tmp-501/w/keep/home/.local/bin/onlybash’: No such file or directory
+Answer to prompt 1.
+✓ daemon stopped
+Answer to prompt 2.
+✓ daemon stopped
+colour after saving: gone
+onlybash: settings /data/workspace/wt/tmp-501/w/keep/ob/settings.json: unknown field someNewKey (`onlybash config check` shows every problem in the settings files)
