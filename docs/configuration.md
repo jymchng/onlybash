@@ -3472,7 +3472,7 @@ over a variable by name.
 | the same in the [sandbox](#command-sandbox) | as above; `~` can be read, not written |
 | `docker` executor | the image's own; of yours only what `allowed_env` names and the call sets |
 | [hooks](#hooks) | the short list there |
-| MCP servers | all of the environment, **with keys**, and the server's `env` |
+| MCP servers | as in Claude Code, all of the environment, **with keys**, and the server's `env`; with `ONLYBASH_MCP_ALLOWLIST_ENV=1` only `PATH`, `HOME`, the language and the like beside that `env` |
 | `!` commands you type | your terminal's, whole |
 
 The environment is that of the terminal which started the background service;

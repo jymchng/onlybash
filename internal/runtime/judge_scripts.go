@@ -49,6 +49,7 @@ type scriptReader struct {
 	// byName: only what the line itself names is looked at, and no script.
 	byName      bool
 	packagesRun []judgedPackage
+	elsewhere   string // what may have changed where packages come from
 }
 
 // scriptsOf are the scripts of the project that a command runs; nil when it
@@ -129,6 +130,7 @@ func (r *scriptReader) line(line, dir string, depth int) {
 	dirs := []string{dir}
 	for _, c := range readCommands(line) {
 		if len(c.words) == 0 {
+			r.sourceSet(c)
 			continue
 		}
 		if programName(c.words[0].text) == "cd" {
@@ -182,7 +184,7 @@ var scriptPrograms = map[string]string{
 func (r *scriptReader) command(c simpleCommand, dir string, depth int) {
 	name, args := programName(c.words[0].text), c.words[1:]
 	call := strings.TrimSpace(c.text)
-	r.packageFrom(call, name, args, dir)
+	r.packageFrom(c, call, dir)
 	switch {
 	case name == "make" || name == "gmake":
 		r.make(call, args, dir, depth)

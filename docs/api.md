@@ -334,7 +334,8 @@ A task's event stream that closes without a terminal event was cut off: the task
 
 Submission accepts `Idempotency-Key` (any text that is new for each turn). A
 request with one can be sent again after a lost connection, a timeout or a 5xx:
-the turn starts once, and the answer names it. Without a key it is not known
+the turn starts once, and the answer names it. A key that was used for another
+text, agent or conversation is refused with 409 `conflict`. Without a key it is not known
 whether a request whose answer was lost was carried out. When the store does not
 answer within 20 s, the reply to a request with a key is 503 `overloaded` with
 `retry_after_ms`; one without a key waits longer. The terminal,

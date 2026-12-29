@@ -498,6 +498,37 @@ func TestGoalFlowPhasePreservesExplicitExecutionLimits(t *testing.T) {
 	}
 }
 
+// A phase runs with the person's flags, also when a program of the agent sent
+// something to the conversation after them.
+func TestGoalFlowKeepsThePersonsFlags(t *testing.T) {
+	f := newFlowServer(t, model.NewScript(implemented("one"), verified(true),
+		step("summarize", tc("complete_workflow", map[string]any{"summary": "done", "files": []string{}}))), true)
+	ctx := context.Background()
+	turn := func(id string, mode core.PermissionMode, meta map[string]string) {
+		now := core.Now()
+		x := core.DefaultExecutionConfig()
+		x.PermissionMode = mode
+		if err := f.st.CreateTask(ctx, &core.Task{ID: id, AgentID: "agt_g", SessionID: f.sess.ID, State: core.TaskCompleted, Input: "x", Execution: x, Metadata: meta, CreatedAt: now, Version: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	turn("tsk_1", core.PermManual, map[string]string{"disallowed_tools": "Bash(rm *)", InteractiveKey: "true"})
+	turn("tsk_2", core.PermAuto, map[string]string{"allowed_tools": "Bash", "mcp_config": "{}", core.MetaFromProgram: "true"})
+	run, err := f.s.Workflows().Start(ctx, f.sess.ID, goalflow.Name, "one goal", workflow.StartOptions{Goals: []string{"one"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range f.wait(t, run.ID, core.WorkflowCompleted).PhaseTasks {
+		task, err := f.st.GetTask(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := task.Metadata; m["disallowed_tools"] != "Bash(rm *)" || m["allowed_tools"]+m["mcp_config"] != "" || task.Execution.PermissionMode != core.PermManual {
+			t.Fatalf("%s %v", task.Execution.PermissionMode, m)
+		}
+	}
+}
+
 // TestGoalFlowPhaseAllowsMoreThan25Turns: with no configured turn cap a phase
 // may run past the old fixed 25-turn limit and still complete.
 func TestGoalFlowPhaseAllowsMoreThan25Turns(t *testing.T) {

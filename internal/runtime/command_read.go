@@ -390,6 +390,11 @@ func unwrap(c *simpleCommand) {
 		if len(rest) == 0 {
 			return
 		}
+		for _, w := range c.words[1:max(1, len(c.words)-len(rest))] { // env NAME=value program
+			if name, _, ok := strings.Cut(w.text, "="); ok && isVarName(name) {
+				c.sets = append(c.sets, w)
+			}
+		}
 		c.words, c.prefixed = rest, true
 		c.fed = c.fed || w.text == "xargs" // more words come from its input
 		c.loaded = c.loaded || c.fed
