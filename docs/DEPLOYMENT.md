@@ -85,6 +85,12 @@ no commands (your commands and builds need processors of their own):
   message goes on with the conversation. A server that comes back later stops such a turn
   and stores nothing more of it. With only one server, a turn whose server died ends 5
   minutes after it is started again.
+* When a copy of the database takes over that lacks the last seconds, each server writes
+  again what it wrote in the last minute (up to 32 MB) and the copy lacks, before it does
+  anything else, and logs how many writes that were. What a server wrote that stopped at the
+  same time is lost, and a conversation deleted in that minute through another server may come
+  back. Where that matters, use synchronous replication (`synchronous_standby_names`):
+  then the copy lacks nothing.
 
 ## Hardening checklist
 
