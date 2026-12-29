@@ -195,3 +195,22 @@ func TestModules(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 }
+
+// Every module is asked for at once, not each after the one that names it: on
+// a slow connection each step costs as much as the whole page.
+func TestModulesArePreloaded(t *testing.T) {
+	page, err := dist.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := fs.Glob(dist, "dist/*.js")
+	if err != nil || len(list) < 5 {
+		t.Fatal(list, err)
+	}
+	for _, f := range list {
+		name := path.Base(f)
+		if name != "boot.js" && !strings.Contains(string(page), `<link rel="modulepreload" href="`+name+`">`) {
+			t.Errorf("%s is not preloaded", name)
+		}
+	}
+}

@@ -91,7 +91,9 @@ func same(hash, s string) bool {
 
 // load reads the file when it changed. The caller holds mu.
 func (d *Devices) load() error {
-	fi, err := os.Stat(d.path)
+	var fi fs.FileInfo
+	stat := func() (err error) { fi, err = os.Stat(d.path); return err }
+	err := disk.Patiently(stat)
 	if errors.Is(err, fs.ErrNotExist) {
 		d.file, d.stamp = devicesFile{}, nil
 		return nil
@@ -101,7 +103,7 @@ func (d *Devices) load() error {
 	}
 	var b []byte
 	if err == nil {
-		b, err = disk.ReadRegular(d.path, 1<<20)
+		err = disk.Patiently(func() (err error) { b, err = disk.ReadRegular(d.path, 1<<20); return err })
 	}
 	var f devicesFile
 	if err == nil {
@@ -210,10 +212,11 @@ func (d *Devices) signIn(given, name string) (v Device, cookie, key string, err 
 	return v, cookie, key, err
 }
 
-// find is the device with both secrets.
-func (d *Devices) find(cookie, key string) (Device, bool) {
+// find is the device with both secrets. An error says nothing about whether
+// there is one.
+func (d *Devices) find(cookie, key string) (Device, bool, error) {
 	if cookie == "" || key == "" {
-		return Device{}, false
+		return Device{}, false, nil
 	}
 	d.mu.Lock()
 	err := d.load()
@@ -221,7 +224,7 @@ func (d *Devices) find(cookie, key string) (Device, bool) {
 	i := slices.IndexFunc(d.file.Devices, func(v Device) bool { return same(v.Cookie, cookie) && same(v.Key, key) })
 	if err != nil || i < 0 || d.over(&d.file.Devices[i], now) {
 		d.mu.Unlock()
-		return Device{}, false
+		return Device{}, false, err
 	}
 	v := d.file.Devices[i]
 	d.mu.Unlock()
@@ -235,7 +238,7 @@ func (d *Devices) find(cookie, key string) (Device, bool) {
 			return nil
 		})
 	}
-	return v, true
+	return v, true, nil
 }
 
 // signedIn reports whether the device is still on the list.

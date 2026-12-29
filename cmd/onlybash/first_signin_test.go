@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -78,6 +79,36 @@ func TestFirstSignIn(t *testing.T) {
 	answer(&signInChoices[len(signInChoices)-1], nil)
 	if code, done := firstSignIn(nil, nil, &out, &errOut); code != exitOK || done || !strings.Contains(out.String(), "openrouter") || !strings.Contains(out.String(), "onlybash auth login NAME") {
 		t.Errorf("another provider: %d %v %s", code, done, out.String())
+	}
+}
+
+// The conversation that opens after the question uses what the person chose,
+// although the settings were read before (card #510).
+func TestFirstSignInCountsAtOnce(t *testing.T) {
+	freshHome(t)
+	loadedConfig = sync.OnceValue(readConfig) // as in the program; freshHome's reads anew each time
+	old := askSignIn
+	t.Cleanup(func() { askSignIn = old })
+	stdin := os.Stdin
+	t.Cleanup(func() { os.Stdin = stdin })
+	if got := defaultProvider(); got != "anthropic" {
+		t.Fatalf("before: %s", got)
+	}
+	askSignIn = func(io.Reader, *os.File) (*signInChoice, error) { return &signInChoices[2], nil }
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	_, _ = w.WriteString("sk-one\n")
+	_ = w.Close()
+	os.Stdin = r
+	var out, errOut strings.Builder
+	if code, done := firstSignIn(nil, nil, &out, &errOut); code != exitOK || !done {
+		t.Fatalf("%d %v %s", code, done, errOut.String())
+	}
+	if got := defaultProvider(); got != "openai" {
+		t.Errorf("signed in to openai, and the conversation opens with %s", got)
 	}
 }
 

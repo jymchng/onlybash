@@ -14,6 +14,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -216,10 +217,10 @@ func (m *model) toggleCut(id uint32, line int) tea.Cmd {
 			r.loading = false
 			switch {
 			case err != nil:
-				m.toast, m.toastUntil = "Could not read the whole result. "+m.errText(err, ""), time.Now().Add(5*time.Second)
+				m.toast, m.toastUntil = i18n.T("Could not read the whole result. ")+m.errText(err, ""), time.Now().Add(5*time.Second)
 				return nil
 			case full == "":
-				m.toast, m.toastUntil = "The whole result is not there yet", time.Now().Add(5*time.Second)
+				m.toast, m.toastUntil = i18n.T("The whole result is not there yet"), time.Now().Add(5*time.Second)
 				return nil
 			}
 			r.full = full

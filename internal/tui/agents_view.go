@@ -16,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -421,7 +422,7 @@ func (p *transcriptPart) render(o *Options, results map[string]map[string]any, w
 
 // stoppedMark stands where the person stopped a turn.
 func stoppedMark(o *Options) string {
-	return stylesFor(o).yellow.Render("■ Interrupted · What should OnlyBash do instead?") + "\n\n"
+	return stylesFor(o).yellow.Render("■ "+i18n.T("Interrupted · What should OnlyBash do instead?")) + "\n\n"
 }
 
 // argsPreviewData shapes a call's raw arguments like a tool.start event's

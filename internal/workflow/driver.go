@@ -50,6 +50,9 @@ type Options struct {
 	OnEvent func(run *core.WorkflowRun, event string, data map[string]any)
 	// Store persists runs (nil: they live in memory only).
 	Store store.WorkflowStore
+	// Stops notes what a person stopped until the store has it; nil: nothing
+	// does.
+	Stops StopNotes
 	// Owner names this daemon instance in the runs it claims.
 	Owner string
 	// LeaseTTL is how long a claim lasts unrenewed (default 30s);
@@ -96,6 +99,7 @@ type active struct {
 	reattach bool
 	stopped  bool
 	lost     bool
+	unstored bool // stopped, and the store does not know it (stopping.go)
 }
 
 type binding struct {
@@ -148,6 +152,7 @@ func (d *Driver) Close() {
 // (the next start resumes them, 022 §3), then stops. Call it before the
 // executor cancels its tasks.
 func (d *Driver) Shutdown() {
+	d.storeStops()
 	for _, a := range d.all() {
 		a.mu.Lock()
 		switch {
@@ -263,10 +268,24 @@ func (d *Driver) Recover(ctx context.Context) (int, error) {
 		if stopped {
 			claim.State, claim.PauseReason = core.WorkflowRunning, ""
 		}
+		noted, err := d.followNote(claim, now)
+		if err != nil {
+			return n, err // it might go on although the person stopped it
+		}
 		claim.Owner, claim.LeaseExpiry = d.opts.Owner, now.Add(d.opts.LeaseTTL)
 		claim.Version = r.Version + 1
 		if err := d.opts.Store.UpdateWorkflowRun(ctx, claim, r.Version); err != nil {
 			continue // another daemon won the claim
+		}
+		if noted {
+			if m, ok := d.opts.Store.(interface{ Save() error }); !ok || m.Save() == nil {
+				d.opts.Stops.Drop(claim.ID)
+			}
+			stopped = stopped && claim.State == core.WorkflowRunning
+			if claim.State.Terminal() {
+				slog.Info("workflow: stopped before the restart", "run", claim.ID)
+				continue
+			}
 		}
 		if err := d.adopt(claim, stopped); err != nil {
 			slog.Warn("workflow: adopt run", "run", r.ID, "err", err)
@@ -422,14 +441,15 @@ func (d *Driver) Pause(ctx context.Context, id, reason string) (*core.WorkflowRu
 	if a.askCancel != nil {
 		a.askCancel()
 	}
-	if err := d.saveLocked(a, false); err != nil {
+	err = d.storeStopLocked(a)
+	if errors.Is(err, ErrOwnerConflict) {
 		return nil, err
 	}
 	if i, ok := a.inst.(Interrupter); ok {
 		i.Interrupt()
 	}
 	d.notifyLocked(a, "workflow.paused")
-	return a.run.Clone(), nil
+	return stopped(a.run.Clone(), err), nil
 }
 
 // Resume restarts a paused or failed run at its current phase.
@@ -454,6 +474,10 @@ func (d *Driver) Resume(ctx context.Context, id string) (*core.WorkflowRun, erro
 		a.run.State, a.run.PauseReason = prev, reason
 		return nil, err
 	}
+	a.unstored = false
+	if d.opts.Stops != nil {
+		d.opts.Stops.Drop(a.run.ID)
+	}
 	d.notifyLocked(a, "workflow.resumed")
 	poke(a)
 	return a.run.Clone(), nil
@@ -471,10 +495,9 @@ func (d *Driver) Cancel(ctx context.Context, id string) (*core.WorkflowRun, erro
 		defer a.mu.Unlock()
 		return nil, badState(a.run, "cancel")
 	}
-	prev := a.run.State
 	a.run.State = next
-	if err := d.saveLocked(a, false); err != nil {
-		a.run.State = prev
+	err = d.storeStopLocked(a)
+	if errors.Is(err, ErrOwnerConflict) {
 		a.mu.Unlock()
 		return nil, err
 	}
@@ -493,7 +516,7 @@ func (d *Driver) Cancel(ctx context.Context, id string) (*core.WorkflowRun, erro
 		d.host.CancelTask(ctx, task)
 	}
 	poke(a)
-	return snap, nil
+	return stopped(snap, err), nil
 }
 
 // TurnTools returns the turn tools for task t: a phase task's own, or,
@@ -785,6 +808,10 @@ func (d *Driver) pause(a *active, reason string) {
 // the run: this driver drops it. fromTool marks saves the instance makes
 // (goal mutations, transitions), which also tell OnChange.
 func (d *Driver) saveLocked(a *active, fromTool bool) error {
+	return d.saveWithinLocked(context.WithoutCancel(d.ctx), a, fromTool)
+}
+
+func (d *Driver) saveWithinLocked(ctx context.Context, a *active, fromTool bool) error {
 	if a.lost {
 		return ErrOwnerConflict
 	}
@@ -809,7 +836,7 @@ func (d *Driver) saveLocked(a *active, fromTool bool) error {
 	} else {
 		rec := r.Clone()
 		rec.Version = r.Version + 1
-		if err := d.opts.Store.UpdateWorkflowRun(context.WithoutCancel(d.ctx), rec, r.Version); err != nil {
+		if err := d.opts.Store.UpdateWorkflowRun(ctx, rec, r.Version); err != nil {
 			if errors.Is(err, store.ErrConflict) {
 				a.lost = true
 				d.dropLocked(a)
@@ -842,6 +869,7 @@ func (d *Driver) renew() {
 			if _, err := d.Recover(d.ctx); err != nil && d.ctx.Err() == nil {
 				slog.Warn("workflow: recover runs", "err", err)
 			}
+			d.storeStops()
 			for _, a := range d.all() {
 				a.mu.Lock()
 				if !a.lost && !a.run.State.Terminal() && a.run.Owner == d.opts.Owner {

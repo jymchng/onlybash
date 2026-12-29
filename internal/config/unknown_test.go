@@ -56,7 +56,7 @@ func TestUnknownKeysWhenLoading(t *testing.T) {
 	for _, scope := range []string{SourceUser, "managed"} {
 		_, paths := settledFiles(t)
 		save(t, paths[scope], newerSettings)
-		if _, err := LoadSettings(); err == nil || !strings.Contains(err.Error(), paths[scope]) || !strings.Contains(err.Error(), "unknown field") {
+		if _, err := LoadSettings(); err == nil || !strings.Contains(err.Error(), paths[scope]) || !strings.Contains(err.Error(), "unknown field") || !strings.Contains(err.Error(), "`onlybash update` installs one that knows it") {
 			t.Errorf("%s: %v", scope, err)
 		}
 	}

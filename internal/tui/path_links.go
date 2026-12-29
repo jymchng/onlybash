@@ -7,7 +7,6 @@ package tui
 // is there is asked for what is on the screen only.
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,6 +18,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -311,11 +311,11 @@ func onePath(row string, col int) string {
 func (m *model) nextPath() tea.Cmd {
 	if !m.showsFiles() {
 		if m.side.window < sideFits {
-			m.say(fmt.Sprintf("A file opens beside the conversation from %d columns", sideFits))
+			m.say(i18n.F("A file opens beside the conversation from %d columns", sideFits))
 		} else if m.opts.RemoteServer {
-			m.say("The files are on the server's machine")
+			m.say(i18n.T("The files are on the server's machine"))
 		} else {
-			m.say("No file opens beside the conversation in this mode")
+			m.say(i18n.T("No file opens beside the conversation in this mode"))
 		}
 		return nil
 	}
@@ -336,7 +336,7 @@ func (m *model) nextPath() tea.Cmd {
 		}
 	}
 	if len(all) == 0 {
-		m.say("No path of a file of this project is on the screen")
+		m.say(i18n.T("No path of a file of this project is on the screen"))
 		return nil
 	}
 	n := 0

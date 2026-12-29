@@ -18,8 +18,11 @@ type RewindPrompt struct {
 	Insertions      int    `json:"insertions"`
 	Deletions       int    `json:"deletions"`
 	CanRestoreFiles bool   `json:"can_restore_files"`
-	Reason          string `json:"reason"`
-	Summarized      bool   `json:"summarized"` // it is among messages that a summary stands for
+	// Unfinished: the turn was cut short before it was known what it changed,
+	// as when the daemon was killed.
+	Unfinished bool   `json:"unfinished,omitempty"`
+	Reason     string `json:"reason"`
+	Summarized bool   `json:"summarized"` // it is among messages that a summary stands for
 }
 
 // RewindInfo is what a session can be rewound to.

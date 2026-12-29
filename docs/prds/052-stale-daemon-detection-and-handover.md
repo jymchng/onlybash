@@ -152,3 +152,16 @@ One PR. Document in `docs/OPERATIONS.md` (daemon lifecycle), `docs/api.md`
   (`TestRestartDaemonConfirmsAndRebinds`).
 - Fixed: `daemonAutoUpgrade` was not merged from settings files, so it was
   always `idle`.
+
+## Implementation notes (card #501)
+
+- The drain is gone. A question that waited for its person, or a long turn, held
+  up every other conversation for 30 minutes; the open terminals gave up after
+  half a minute and the prompt was lost, and no schedule ran. The daemon now
+  takes work until the first moment in which nothing runs, refuses only while it
+  ends (`cmd/onlybash/handover.go`, `TestHandoverHoldsUpNothing`), and says so with
+  the capability `handover.open`. A daemon without it is not asked while it works.
+- `ONLYBASH_HANDOVER_MAX_WAIT` has no default any more and is for background
+  shells only, so an update no longer ends a dev server. `abandoned` is not sent.
+- A daemon that is never idle stays on its version until `onlybash restart` or
+  `/restart-daemon`, as a session of Claude Code stays on its version.

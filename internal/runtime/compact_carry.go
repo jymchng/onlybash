@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -117,6 +118,12 @@ func (e *TranscriptEntry) carriedText(p CarriedPart) string {
 	return e.Content[p.At : p.At+p.Bytes]
 }
 
+var carriedMark = lazyregexp.New(`(?i)<(\s*/?\s*(?:used-skill|approved-plan)\b)`)
+
+// plainMarks keeps a text from ending the part that it is in, or from
+// starting one: only OnlyBash says what the user approved.
+func plainMarks(s string) string { return carriedMark.ReplaceAllString(s, "&lt;$1") }
+
 // withCarried adds the parts to a summary's text, within room bytes: the plan
 // first, then the skills from the newest to the oldest. running are lines about
 // what still runs, changed the files that changed last.
@@ -128,6 +135,7 @@ func withCarried(content string, parts []carried, changed, running []string, roo
 		}
 	}
 	for _, p := range slices.Backward(parts) {
+		p.text = plainMarks(p.text)
 		if len(p.text) > maxCarriedPart {
 			p.text = truncateBytes(p.text, maxCarriedPart) + "\n[cut here]"
 		}
@@ -143,7 +151,7 @@ func withCarried(content string, parts []carried, changed, running []string, roo
 	}
 	slices.Reverse(kept)
 	var b strings.Builder
-	b.WriteString(content)
+	b.WriteString(plainMarks(content))
 	var marks []CarriedPart
 	skills := false
 	for _, p := range kept {

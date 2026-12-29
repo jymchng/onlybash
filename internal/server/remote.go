@@ -177,7 +177,11 @@ func (h *remoteHub) Proxy(w http.ResponseWriter, r *http.Request, host, path str
 		writeAPIError(w, http.StatusNotFound, "not_found", "proxy paths start with /v1/")
 		return
 	}
-	c, err := h.reg.ClientContext(r.Context(), host) // ctrl+c ends the wait
+	err := h.reg.Revive(r.Context(), host)
+	var c *client.Client
+	if err == nil {
+		c, err = h.reg.ClientContext(r.Context(), host) // ctrl+c ends the wait
+	}
 	if err != nil {
 		writeAPIError(w, http.StatusBadGateway, "remote_host", err.Error())
 		return

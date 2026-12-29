@@ -24,13 +24,15 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
-var allPermTabs = []string{"Recently blocked", "Allow", "Ask", "Deny", "Workspace", "Auto mode"}
+var allPermTabs = []string{i18n.Mark("Recently blocked"), i18n.Mark("Allow"), i18n.Mark("Ask"), i18n.Mark("Deny"), i18n.Mark("Workspace"), i18n.Mark("Auto mode")}
 
 const (
 	permTabBlocked = iota
@@ -113,7 +115,7 @@ func unreadSettings() []string {
 			err = config.CheckSettings(data)
 		}
 		if err != nil {
-			out = append(out, fmt.Sprintf("Rules in %s are not shown, the file cannot be read: %s. Correct it (onlybash config check), then ctrl+r.", p, rootCause(err)))
+			out = append(out, i18n.F("Rules in %s are not shown, the file cannot be read: %s. Correct it (onlybash config check), then ctrl+r.", p, rootCause(err)))
 		}
 	}
 	return out
@@ -386,7 +388,7 @@ func (m *model) permFormKey(msg tea.KeyMsg) {
 				f.err = err.Error()
 				return
 			case added:
-				s.changes = append(s.changes, "Added "+abs+" as a working directory for this session")
+				s.changes = append(s.changes, i18n.F("Added %s as a working directory for this session", abs))
 			}
 			s.form = nil
 			return
@@ -433,11 +435,11 @@ func (m *model) permSave() {
 	dir, _ := os.Getwd()
 	changed, err := config.EditPermissionRule(config.PermissionScopePath(dir, scope), f.list, f.rule, true)
 	if err != nil {
-		f.err = "Not saved. " + m.errText(err, "press enter.")
+		f.err = i18n.T("Not saved. ") + m.errText(err, i18n.T("press enter."))
 		return
 	}
 	if changed {
-		s.changes = append(s.changes, fmt.Sprintf("Added %s rule %s", f.list, f.rule))
+		s.changes = append(s.changes, i18n.F("Added %s rule %s", f.list, f.rule))
 		s.dead = m.deadRules("")
 	}
 	s.form = nil
@@ -465,21 +467,21 @@ func (m *model) permConfirmKey(key string) {
 				}
 			}
 			m.opts.AddDirs = kept
-			s.changes = append(s.changes, "Removed "+c.dir+" from the working directories")
+			s.changes = append(s.changes, i18n.F("Removed %s from the working directories", c.dir))
 		} else {
 			remove := func() (bool, error) { return config.EditPermissionRule(c.rule.Path, c.rule.List, c.rule.Rule, false) }
-			kind := c.rule.List + " rule"
+			said := i18n.T("Deleted %s rule %s")
 			if s.tab == permTabAuto {
 				remove = func() (bool, error) { return config.EditAutoModeEntry(c.rule.List, c.rule.Rule, false) }
-				kind = "auto mode " + c.rule.List + " entry"
+				said = i18n.T("Deleted auto mode %s entry %s")
 			}
 			changed, err := remove()
 			if err != nil {
-				s.failed = "Could not delete " + c.rule.Rule + ". " + m.errText(err, "")
+				s.failed = i18n.F("Could not delete %s. ", c.rule.Rule) + m.errText(err, "")
 			} else if changed {
 				s.failed = ""
 				s.dead = m.deadRules("")
-				s.changes = append(s.changes, "Deleted "+kind+" "+c.rule.Rule)
+				s.changes = append(s.changes, fmt.Sprintf(said, c.rule.List, c.rule.Rule))
 			}
 		}
 		s.confirm = nil
@@ -522,37 +524,37 @@ func ruleDescription(rule string) string {
 	spec = strings.TrimSuffix(spec, ")")
 	switch {
 	case !ok:
-		return "Any use of the " + name + " tool"
+		return i18n.F("Any use of the %s tool", name)
 	case name == "Bash" && (strings.HasSuffix(spec, ":*") || strings.HasSuffix(spec, " *")):
-		return "Bash commands that start with " + strings.TrimSuffix(strings.TrimSuffix(spec, ":*"), " *")
+		return i18n.F("Bash commands that start with %s", strings.TrimSuffix(strings.TrimSuffix(spec, ":*"), " *"))
 	case name == "Bash":
-		return "The Bash command " + spec
+		return i18n.F("The Bash command %s", spec)
 	}
-	return name + " with " + spec
+	return i18n.F("%s with %s", name, spec)
 }
 
 func scopeFrom(scope string) string {
 	switch scope {
 	case config.ScopeLocal:
-		return "From project local settings"
+		return i18n.T("From project local settings")
 	case config.ScopeProject:
-		return "From project settings"
+		return i18n.T("From project settings")
 	case config.ScopeUser:
-		return "From user settings"
+		return i18n.T("From user settings")
 	case config.ScopeManaged:
-		return "From managed settings"
+		return i18n.T("From managed settings")
 	}
-	return "From command-line arguments"
+	return i18n.T("From command-line arguments")
 }
 
 func scopeOption(scope string) (name, where string) {
 	switch scope {
 	case config.ScopeLocal:
-		return "Project settings (local)", "Saved in " + config.PermissionScopeLabel(scope)
+		return i18n.T("Project settings (local)"), i18n.F("Saved in %s", config.PermissionScopeLabel(scope))
 	case config.ScopeProject:
-		return "Project settings", "Checked in at " + config.PermissionScopeLabel(scope)
+		return i18n.T("Project settings"), i18n.F("Checked in at %s", config.PermissionScopeLabel(scope))
 	}
-	return "User settings", "Saved in " + config.PermissionScopeLabel(scope)
+	return i18n.T("User settings"), i18n.F("Saved in %s", config.PermissionScopeLabel(scope))
 }
 
 // renderPermissionsSheet draws the dialog.
@@ -565,12 +567,12 @@ func (m *model) renderPermissionsSheet(width int) string {
 	switch {
 	case s.confirm != nil && s.confirm.dir != "":
 		c := s.confirm
-		line(st.bold.Render("Remove directory from workspace?"))
+		line(st.bold.Render(i18n.T("Remove directory from workspace?")))
 		line("  " + c.dir)
-		line(st.dim.Render("OnlyBash stops reading and editing files there in this session."))
-		line(pointer(c.yes, "Yes, remove"))
-		line(pointer(!c.yes, "No, cancel"))
-		line(st.dim.Render("enter to confirm · esc to cancel"))
+		line(st.dim.Render(i18n.T("OnlyBash stops reading and editing files there in this session.")))
+		line(pointer(c.yes, i18n.T("Yes, remove")))
+		line(pointer(!c.yes, i18n.T("No, cancel")))
+		line(st.dim.Render(i18n.T("enter to confirm · esc to cancel")))
 		return b.String()
 	case s.confirm != nil && s.tab == permTabAuto:
 		m.renderAutoConfirm(width, line, pointer)
@@ -581,25 +583,25 @@ func (m *model) renderPermissionsSheet(width int) string {
 	case s.confirm != nil:
 		c := s.confirm
 		fixed := c.rule.Scope == config.ScopeManaged || c.rule.Scope == scopeCLI
-		line(st.bold.Render("Delete " + c.rule.List + " rule?"))
+		line(st.bold.Render(i18n.F("Delete %s rule?", c.rule.List)))
 		line("  " + st.bold.Render(c.rule.Rule))
 		line("  " + st.dim.Render(ruleDescription(c.rule.Rule)))
 		line("  " + st.dim.Render(scopeFrom(c.rule.Scope)))
 		if fixed {
-			line("This rule can't be deleted here.")
-			line(st.dim.Render("esc to go back"))
+			line(i18n.T("This rule can't be deleted here."))
+			line(st.dim.Render(i18n.T("esc to go back")))
 			return b.String()
 		}
-		line("OnlyBash stops applying this rule.")
-		line(pointer(c.yes, "Yes, delete"))
-		line(pointer(!c.yes, "No, cancel"))
-		line(st.dim.Render("enter to confirm · esc to cancel"))
+		line(i18n.T("OnlyBash stops applying this rule."))
+		line(pointer(c.yes, i18n.T("Yes, delete")))
+		line(pointer(!c.yes, i18n.T("No, cancel")))
+		line(st.dim.Render(i18n.T("enter to confirm · esc to cancel")))
 		return b.String()
 	case s.form != nil && s.form.dir:
 		f := s.form
-		line(st.bold.Render("Add directory to workspace"))
-		line(st.dim.Render("OnlyBash will be able to read files in this directory and make edits when auto-accept edits is on."))
-		line("Directory path")
+		line(st.bold.Render(i18n.T("Add directory to workspace")))
+		line(st.dim.Render(i18n.T("OnlyBash will be able to read files in this directory and make edits when auto-accept edits is on.")))
+		line(i18n.T("Directory path"))
 		in := f.input
 		if in == "" {
 			in = st.dim.Render("../other-project")
@@ -608,20 +610,21 @@ func (m *model) renderPermissionsSheet(width int) string {
 		if f.err != "" {
 			line(st.red.Render(f.err))
 		}
-		line(st.dim.Render("enter to add · esc to cancel"))
+		line(st.dim.Render(i18n.T("enter to add · esc to cancel")))
 		return b.String()
 	case s.form != nil && s.form.rule != "":
 		f := s.form
-		line(st.bold.Render("Add " + f.list + " permission rule"))
+		line(st.bold.Render(i18n.F("Add %s permission rule", f.list)))
 		line("  " + st.bold.Render(f.rule))
 		line("  " + st.dim.Render(ruleDescription(f.rule)))
-		line("Where should this rule be saved?")
+		line(i18n.T("Where should this rule be saved?"))
 		for i, sc := range permScopes(f.list) {
 			name, where := scopeOption(sc)
-			text := fmt.Sprintf("%s%-26s %s", st.dim.Render(fmt.Sprintf("%d. ", i+1)), name, st.dim.Render(where))
+			name += strings.Repeat(" ", max(0, 26-ansi.StringWidth(name)))
+			text := fmt.Sprintf("%s%s %s", st.dim.Render(fmt.Sprintf("%d. ", i+1)), name, st.dim.Render(where))
 			hit := st.hit(hitEnter, i, i == f.choice)
 			if i == f.choice {
-				text = st.accent.Render("❯ ") + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + st.accent.Render(fmt.Sprintf("%-26s", name)) + " " + st.dim.Render(where)
+				text = st.accent.Render("❯ ") + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + st.accent.Render(name) + " " + st.dim.Render(where)
 				line(hit + text)
 				continue
 			}
@@ -630,26 +633,26 @@ func (m *model) renderPermissionsSheet(width int) string {
 		if f.err != "" {
 			line(st.red.Render(f.err))
 		}
-		line(st.dim.Render("↑/↓ to navigate · enter to select · esc to cancel"))
+		line(st.dim.Render(i18n.T("↑/↓ to navigate · enter to select · esc to cancel")))
 		return b.String()
 	case s.form != nil:
 		f := s.form
-		line(st.bold.Render("Add " + f.list + " permission rule"))
-		line(st.dim.Render("Permission rules are a tool name, optionally followed by a specifier in parentheses."))
-		line("Rule")
+		line(st.bold.Render(i18n.F("Add %s permission rule", f.list)))
+		line(st.dim.Render(i18n.T("Permission rules are a tool name, optionally followed by a specifier in parentheses.")))
+		line(i18n.T("Rule"))
 		line("> " + f.input)
 		if f.err != "" {
 			line(st.red.Render(f.err))
 		} else {
 			line(st.dim.Render("e.g., WebFetch or Bash(ls *)"))
 		}
-		line(st.dim.Render("enter to continue · esc to cancel"))
+		line(st.dim.Render(i18n.T("enter to continue · esc to cancel")))
 		return b.String()
 	}
 
-	bar := st.bold.Render("Permissions")
+	bar := st.bold.Render(i18n.T("Permissions"))
 	for i, t := range m.permTabs() {
-		bar += " " + tabLabel(st, t, i == s.tab)
+		bar += " " + tabLabel(st, i18n.Look(t), i == s.tab)
 	}
 	line(bar)
 	switch s.tab {
@@ -658,24 +661,24 @@ func (m *model) renderPermissionsSheet(width int) string {
 		return b.String()
 	case permTabWorkspace:
 		dir, _ := os.Getwd()
-		line(st.dim.Render("OnlyBash can read files in the workspace, and make edits when auto-accept edits is on."))
-		line("Started in:  " + dir)
-		line(pointer(s.sel == 0, "Add directory…"))
+		line(st.dim.Render(i18n.T("OnlyBash can read files in the workspace, and make edits when auto-accept edits is on.")))
+		line(i18n.F("Started in:  %s", dir))
+		line(pointer(s.sel == 0, i18n.T("Add directory…")))
 		for i, d := range m.opts.AddDirs {
 			line(pointer(s.focus && s.sel == i+1, d))
 		}
-		hint := "↓ to navigate · ←/→ to switch · esc to close"
+		hint := i18n.T("↓ to navigate · ←/→ to switch · esc to close")
 		if s.focus {
-			hint = "↑/↓ to navigate · ←/→ to switch · enter to select · esc to close"
+			hint = i18n.T("↑/↓ to navigate · ←/→ to switch · enter to select · esc to close")
 		}
 		line(st.dim.Render(hint))
 		return b.String()
 	}
 	desc := map[int]string{
-		permTabAllow: "OnlyBash won't ask for these.",
-		permTabAsk:   "OnlyBash will always ask for confirmation before using these tools.",
-		permTabDeny:  "OnlyBash will always reject requests to use denied tools.",
-		permTabAuto:  autoTabText,
+		permTabAllow: i18n.T("OnlyBash won't ask for these."),
+		permTabAsk:   i18n.T("OnlyBash will always ask for confirmation before using these tools."),
+		permTabDeny:  i18n.T("OnlyBash will always reject requests to use denied tools."),
+		permTabAuto:  i18n.Look(autoTabText),
 	}[s.tab]
 	for _, l := range wrapText(desc, max(10, width-4)) {
 		line(st.dim.Render(l))
@@ -696,16 +699,16 @@ func (m *model) renderPermissionsSheet(width int) string {
 		b.WriteString(warningRows(st, l, width))
 	}
 	if s.search == "" {
-		line(st.dim.Render("⌕ type to search"))
+		line(st.dim.Render(i18n.T("⌕ type to search")))
 	} else {
 		line("⌕ " + s.search)
 	}
 	rules, _, add := m.permRows()
 	row := 0
 	if add {
-		what := "Add a new rule…"
+		what := i18n.T("Add a new rule…")
 		if s.tab == permTabAuto {
-			what = "Add a new entry…"
+			what = i18n.T("Add a new entry…")
 		}
 		line(pointer(s.sel == 0, what))
 		row++
@@ -720,14 +723,14 @@ func (m *model) renderPermissionsSheet(width int) string {
 	}
 	switch {
 	case s.search != "" && len(rules) == 0:
-		line(st.dim.Render(fmt.Sprintf("No rules match %q", s.search)))
-		line(st.dim.Render("esc to clear"))
+		line(st.dim.Render(i18n.F("No rules match %q", s.search)))
+		line(st.dim.Render(i18n.T("esc to clear")))
 	case s.search != "":
-		line(st.dim.Render("↑/↓ to navigate · enter to select · esc to clear"))
+		line(st.dim.Render(i18n.T("↑/↓ to navigate · enter to select · esc to clear")))
 	case s.focus:
-		line(st.dim.Render("↑/↓ to navigate · ←/→ to switch · / to search · enter to select · esc to close"))
+		line(st.dim.Render(i18n.T("↑/↓ to navigate · ←/→ to switch · / to search · enter to select · esc to close")))
 	default:
-		line(st.dim.Render("↓ to navigate · ←/→ to switch · / to search · esc to close"))
+		line(st.dim.Render(i18n.T("↓ to navigate · ←/→ to switch · / to search · esc to close")))
 	}
 	return b.String()
 }

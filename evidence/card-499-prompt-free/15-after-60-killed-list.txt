@@ -1,0 +1,26 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   ~/p…
+
+❯ hello
+
+● Hello from the stand-in. You said: hello
+
+❯ run: echo two > a.txt; echo two > b.txt; touch
+  ~/slow
+
+● Bash(echo two > a.txt; echo two > b.txt; touch ~/…)
+  ⎿  (No output)
+
+● The command said:
+  {"duration_ms":19,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"","timed_out":false}
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Rewind to before a prompt
+
+    hello · no code changes
+  ❯ run: echo two > a.txt; echo t… · code changes unknown
+
+  ↑/↓ to choose · enter to go on · esc to leave
+
