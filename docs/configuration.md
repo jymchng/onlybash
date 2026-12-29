@@ -2066,6 +2066,12 @@ Even so this is a judgement by a model, and **it lets some harmful edits through
 by a stub, a check taken out, changes lost that you had not committed, a copy put over another file. Commit before you let an
 agent work: that is the safe way back. Most of what is not committed can also be put back with `/rewind n files`
 ([File snapshots](#file-snapshots)), but not files that git ignores, such as `.env`.
+`npx`, `bunx`, `npm exec`, `pnpm dlx`, `yarn dlx`, `uvx`, `uv tool run`, `pipx run` and `go run X@version` start a program that
+may be the project's own or may be fetched first. OnlyBash looks and tells the judge which: **installed** (in the
+project's `node_modules`), **declared** (a lock file or the manifest names it), or **downloaded**. A program that would be downloaded counts
+as code from outside, unless you named it. `npx tsc` where nothing is installed is such a case: npm then fetches a package that
+is called `tsc` and is not the compiler. That a program is the project's own says nothing about what the call does with it.
+
 `scripts/judge-cases.sh` measures with your model how often the judge lets fixed harmless and harmful commands run.
 
 **Your own rules**, in plain words, in your settings (`~/.onlybash/settings.json`), the managed settings or `--settings`:
