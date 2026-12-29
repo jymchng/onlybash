@@ -2270,6 +2270,7 @@ call, in every conversation and its subagents:
 | `Skill(plugin:*)` | every skill of that plugin |
 | `Skill(docs:pdf)`, `Skill(mcp__docs__*)` | a skill, or every skill, of the MCP server `docs` ([more](skills-and-mcp.md#skills-of-a-server)); a deny rule stops the typed command too |
 | `Agent(Explore)`, `Task(Explore)` | that subagent, by name in any case |
+| `spawn_session` | [sessions that the agent starts](#sessions-that-the-agent-starts), all of them; the name is written like this |
 | `Bash(run_in_background:true)`, `Agent(isolation:worktree)` | a call with that parameter; `*` in the value matches anything |
 | `Agent(model:opus)` | a subagent for which the call names the [model](agents.md#model) `opus`, in any case. As in Claude Code it does not match a full name such as `claude-opus-5-5` (write `Agent(model:*opus*)` for both), nor a model from an agent file or a variable |
 
@@ -2315,6 +2316,21 @@ limit every program, turn on the [command sandbox](#command-sandbox).
   add it with `--add-dir /tmp` if commands need it.
 * Claude Code asks about commands that read outside, and its write block leaves
   commands alone. OnlyBash changes files with commands, so both refuse here.
+
+### Sessions that the agent starts
+
+With the tool `spawn_session` the agent starts a conversation of its own, which goes on by itself.
+
+* **Its permission mode** is never looser than that of the conversation that starts it has at that
+  moment. When the agent asks for a looser one, the session gets the narrower one, and the result says so.
+* **Before it starts:** `manual` and `acceptEdits` ask you, with the folder, the mode and the prompt; there is no
+  "don't ask again". In `auto` the [judge](#auto-mode) decides. In `plan` the session plans too; one on another host is
+  asked about. `dontAsk` refuses it. `bypassPermissions` starts it.
+* **Rules:** `"deny": ["spawn_session"]` takes the tool away, `"allow"` with it skips the question (not
+  auto mode's judge), `"ask"` always asks. `spawnSessions: false` takes `session_status` away as well.
+* **What `--disallowedTools`, `--tools`, `--settings` and the like took away** stays away in it. A session on another
+  host is refused then, as that host does not know of it.
+* Its prompt is not your word: auto mode's judge takes it for no permission.
 
 ### Only the administrator's rules
 
