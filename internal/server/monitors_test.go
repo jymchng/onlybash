@@ -299,3 +299,27 @@ func TestComingBackKeepsMonitors(t *testing.T) {
 		t.Error("runs on after the terminal said goodbye")
 	}
 }
+
+// onlybash -p goes on with a conversation that a terminal left: the old goodbye
+// does not stop its workflow. A message of another agent is nobody's return.
+func TestGoingOnWithoutATerminal(t *testing.T) {
+	r := newMonitorRig(t, nil, nil)
+	l, sid := r.srv.leaving, r.turn("")
+	_ = l.close()
+	for _, c := range []struct {
+		meta []string
+		back bool
+	}{
+		{[]string{InteractiveKey, "false"}, true},
+		{[]string{InteractiveKey, "false", "message_from", "ses_1"}, false},
+	} {
+		l.left(sid)
+		r.turn(sid, c.meta...)
+		l.mu.Lock()
+		_, told := l.said[sid]
+		l.mu.Unlock()
+		if told == c.back {
+			t.Errorf("%v: the goodbye counts: %v", c.meta, told)
+		}
+	}
+}
