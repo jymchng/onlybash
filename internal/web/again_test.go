@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
@@ -62,6 +63,15 @@ func TestSentOnceAcrossARestart(t *testing.T) {
 			t.Errorf("%s after the end: %+v", id, got)
 		}
 	}
+	// Nor does another turn that runs by now get it.
+	hold = make(chan struct{})
+	other := post("slow again", "message-4", false)
+	restart()
+	if got := post("and more", "message-2", true); got.TaskID != first.TaskID {
+		t.Errorf("while another turn runs: %+v, want %s", got, first.TaskID)
+	}
+	close(hold)
+	l.over(other.TaskID)
 	// One that no turn has read is carried out.
 	third := post("something else", "message-3", true)
 	l.over(third.TaskID)
@@ -73,7 +83,7 @@ func TestSentOnceAcrossARestart(t *testing.T) {
 			said = append(said, e.Content)
 		}
 	}
-	if want := []string{"hello", "slow please", "and more", "something else"}; !slices.Equal(said, want) {
+	if want := []string{"hello", "slow please", "and more", "slow again", "something else"}; !slices.Equal(said, want) {
 		t.Errorf("said: %q, want %q", said, want)
 	}
 }
@@ -128,5 +138,29 @@ func TestSignInAnswerLost(t *testing.T) {
 	}
 	if st, _, _ := try(code, ""); st != 401 {
 		t.Errorf("without a secret, again: %d", st)
+	}
+}
+
+// The cookie and the key of a sign-in are in memory for a moment only.
+func TestSignInIsForgotten(t *testing.T) {
+	l := newLab(t, nil)
+	code, err := l.devices.NewCode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := entered{life: 20 * time.Millisecond}
+	if _, _, _, err := e.signIn(l.devices, code, "0123456789abcdef0123456789abcdef", "x"); err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		e.mu.Lock()
+		n := len(e.list)
+		e.mu.Unlock()
+		if n == 0 {
+			return
+		}
+		if time.Now().After(end) {
+			t.Fatal("it is still there")
+		}
 	}
 }

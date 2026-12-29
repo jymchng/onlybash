@@ -1,7 +1,9 @@
 package web
 
 import (
+	"cmp"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 )
@@ -16,6 +18,7 @@ const againLife = time.Minute
 type entered struct {
 	mu   sync.Mutex
 	list []lately
+	life time.Duration // againLife, but in a test
 }
 
 type lately struct {
@@ -29,29 +32,30 @@ type lately struct {
 func (e *entered) signIn(devices *Devices, code, attempt, name string) (Device, string, string, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	now := time.Now()
-	kept := e.list[:0]
-	for _, x := range e.list {
-		if now.Before(x.until) {
-			kept = append(kept, x)
-		}
-	}
-	clear(e.list[len(kept):])
-	e.list = kept
 	d, cookie, key, err := devices.signIn(code, name)
 	if attempt == "" {
 		return d, cookie, key, err
 	}
 	if err == nil {
-		e.list = append(e.list, lately{code: hashed(code), attempt: hashed(attempt), device: d, cookie: cookie, key: key, until: now.Add(againLife)})
+		life := cmp.Or(e.life, againLife)
+		e.list = append(e.list, lately{code: hashed(code), attempt: hashed(attempt), device: d, cookie: cookie, key: key, until: time.Now().Add(life)})
+		time.AfterFunc(life, e.forget)
 		return d, cookie, key, nil
 	}
 	for _, x := range e.list {
-		if same(x.code, code) && same(x.attempt, attempt) && devices.signedIn(x.device.ID) {
+		if time.Now().Before(x.until) && same(x.code, code) && same(x.attempt, attempt) && devices.signedIn(x.device.ID) {
 			return x.device, x.cookie, x.key, nil
 		}
 	}
 	return d, "", "", err
+}
+
+// forget drops what is over: the cookie and the key are in it.
+func (e *entered) forget() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	now := time.Now()
+	e.list = slices.DeleteFunc(e.list, func(x lately) bool { return !now.Before(x.until) })
 }
 
 // checkAttempt is for a secret that is none.

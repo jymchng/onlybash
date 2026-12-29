@@ -102,6 +102,14 @@ func (s *Server) sendOnce(ctx context.Context, session, device, id, text string,
 	if i := slices.IndexFunc(tasks, func(t *core.Task) bool { return t.IdempotencyKey == key }); i >= 0 {
 		return &sent{TaskID: tasks[i].ID}, nil // the turn that it started
 	}
+	// Before the turns that run: one that began since does not know the message.
+	if again {
+		if t, err := s.reader(ctx, tasks, id); err != nil {
+			return nil, err
+		} else if t != "" {
+			return &sent{TaskID: t, Queued: true}, nil
+		}
+	}
 	for i := len(tasks) - 1; i >= 0; i-- {
 		if t := tasks[i]; !t.State.Terminal() {
 			if ok, err := s.api.PostMessage(ctx, session, t.ID, id, text); err != nil {
@@ -109,13 +117,6 @@ func (s *Server) sendOnce(ctx context.Context, session, device, id, text string,
 			} else if ok {
 				return &sent{TaskID: t.ID, Queued: true}, nil
 			}
-		}
-	}
-	if again {
-		if t, err := s.reader(ctx, tasks, id); err != nil {
-			return nil, err
-		} else if t != "" {
-			return &sent{TaskID: t, Queued: true}, nil
 		}
 	}
 	agent, exec, meta, _ := server.BrowserTurn(tasks)
