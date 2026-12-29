@@ -948,6 +948,7 @@
   "Yes, stop it": "Ja, beenden",
   "You would approve:": "Das würdest du erlauben:",
   "Your message was not sent. ": "Deine Nachricht wurde nicht gesendet. ",
+  "Your next prompt gets a plan first. The permission mode stays as it is; shift+tab turns on plan mode.": "",
   "Your reply was not sent. ": "Deine Antwort wurde nicht gesendet. ",
   "Your session moved to the background · enter/→ to open · esc to return · ctrl+c twice to exit": "Deine Sitzung ist im Hintergrund · enter/→ öffnet · esc geht zurück · zweimal ctrl+c beendet",
   "a to add an allow rule · ": "a macht eine allow-Regel daraus · ",

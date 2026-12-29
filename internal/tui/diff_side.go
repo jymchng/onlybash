@@ -36,6 +36,7 @@ type diffSide struct {
 	d       *diffPanel // nil: closed
 	file    *fileView  // a file in its place
 	plan    *planView  // a plan in the place of both (plan_panel.go)
+	askPlan bool       // the next prompt gets a plan first (plan_beside.go)
 	paths   map[string]pathHit
 	window  int  // the terminal's width
 	seq     int  // of the last read, the dialog's too
