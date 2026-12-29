@@ -14,6 +14,72 @@ import (
 type SandboxNetwork struct {
 	AllowedDomains []string `json:"allowedDomains,omitempty"`
 	DeniedDomains  []string `json:"deniedDomains,omitempty"`
+	// StrictAllowlist refuses every host that is not allowed and asks
+	// nobody. True in the person's settings, the managed ones or --settings
+	// stays true; a project's says nothing.
+	StrictAllowlist bool `json:"strictAllowlist,omitempty"`
+	// AllowManagedDomainsOnly does the same, and only what the managed
+	// settings allow counts. Read in the managed settings alone.
+	AllowManagedDomainsOnly bool `json:"allowManagedDomainsOnly,omitempty"`
+
+	from string // the file of the key that closes the hosts
+}
+
+// Closed reports that only listed hosts can be reached, and nobody is asked.
+func (n *SandboxNetwork) Closed() bool { return n.StrictAllowlist || n.AllowManagedDomainsOnly }
+
+// ClosedBy names the key that closes the hosts, with its file; "" when they
+// are not closed.
+func (n *SandboxNetwork) ClosedBy() string {
+	key := "strictAllowlist"
+	switch {
+	case !n.Closed():
+		return ""
+	case n.AllowManagedDomainsOnly:
+		key = "allowManagedDomainsOnly"
+	}
+	return "sandbox.network." + key + " in " + n.from
+}
+
+// closeAs closes the hosts of n when a or b does. b goes before.
+func (n *SandboxNetwork) closeAs(a, b *SandboxNetwork) {
+	by := a
+	if b.AllowManagedDomainsOnly || b.Closed() && !a.AllowManagedDomainsOnly {
+		by = b
+	}
+	n.StrictAllowlist = a.StrictAllowlist || b.StrictAllowlist
+	n.AllowManagedDomainsOnly = a.AllowManagedDomainsOnly || b.AllowManagedDomainsOnly
+	n.from = by.from
+}
+
+// readFrom notes where n was read. managed are the managed settings, nil for
+// another source: there allowManagedDomainsOnly does nothing.
+func (n *SandboxNetwork) readFrom(source string, managed *Settings) {
+	n.from = source
+	if managed == nil {
+		n.AllowManagedDomainsOnly = false
+	}
+	if !n.AllowManagedDomainsOnly || managed.Permissions == nil {
+		return
+	}
+	for _, rule := range managed.Permissions.Allow { // as in Claude Code, these are its list too
+		host, ok := strings.CutPrefix(rule, "WebFetch(domain:")
+		if host, end := strings.CutSuffix(host, ")"); ok && end {
+			if _, _, _, ok := hostEntry(host); ok {
+				n.AllowedDomains = appendNew(slices.Clone(n.AllowedDomains), strings.ToLower(host))
+			}
+		}
+	}
+}
+
+// HostsClosedBy is ClosedBy of the sandbox that a run in dirs has or would
+// have. Settings that cannot be read stop every run, so they close nothing.
+func HostsClosedBy(dirs []string, flag ...*Settings) string {
+	s, err := mergedSandbox(settleTries, dirs, flag...)
+	if err != nil || s == nil {
+		return ""
+	}
+	return s.Network.ClosedBy()
 }
 
 // CleanHost is a host as entries are compared: in lower case, without the dot

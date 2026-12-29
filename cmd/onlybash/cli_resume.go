@@ -236,6 +236,7 @@ type conversationPicker struct {
 
 	archived map[string]bool
 	trees    bool // list those of all worktrees
+	closed   bool // a row was chosen, or none
 
 	client        *client.Client // searches the messages (PRD-077)
 	dir           string
@@ -283,15 +284,19 @@ func (p *conversationPicker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	p.query = p.picker().Query()
 	switch action {
 	case tui.ResumeChosen:
-		p.chosen = p.picker().Selected()
+		p.chosen, p.closed = p.picker().Selected(), true
 		return p, tea.Quit
 	case tui.ResumeClosed:
+		p.closed = true
 		return p, tea.Quit
 	}
 	return p, cmd
 }
 
 func (p *conversationPicker) View() string {
+	if p.closed { // the last frame stays in the terminal
+		return ""
+	}
 	return termtext.Filter(p.picker().View(p.width, p.height))
 }
 

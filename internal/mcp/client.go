@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 // ProtocolVersion is the MCP revision the client requests in the handshake;
@@ -465,6 +466,7 @@ func startStdio(cfg ServerConfig, dir string, inbound receiver) (*stdioTransport
 	for k, v := range cfg.Env {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
+	cmd.Env = append(cmd.Env, sandbox.InCommand+"=1") // the last one counts
 	setProcessGroup(cmd)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

@@ -1,0 +1,30 @@
+The browser UI runs at http://127.0.0.1:23275 until you press ctrl+c.
+Sign in with this address. It works once, for five minutes:
+
+  http://127.0.0.1:23275/#code=(ONE-TIME-CODE)
+
+For another device: onlybash web link. Who is signed in: onlybash web devices.
+^C$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

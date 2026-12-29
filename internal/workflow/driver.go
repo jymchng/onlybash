@@ -192,6 +192,9 @@ func (d *Driver) Start(ctx context.Context, sessionID, name, intent string, opts
 		Owner: d.opts.Owner, LeaseExpiry: now.Add(d.opts.LeaseTTL), Settings: opts.Settings,
 	}
 	a := d.newActive(run, inst)
+	// Who finds the run from here on waits until it is stored.
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	d.mu.Lock()
 	if _, busy := d.bySession[sessionID]; busy {
 		d.mu.Unlock()
@@ -202,6 +205,7 @@ func (d *Driver) Start(ctx context.Context, sessionID, name, intent string, opts
 	d.mu.Unlock()
 	if d.opts.Store != nil {
 		if err := d.opts.Store.CreateWorkflowRun(ctx, run.Clone()); err != nil {
+			a.lost = true
 			d.mu.Lock()
 			delete(d.runs, run.ID)
 			delete(d.bySession, sessionID)
@@ -212,10 +216,8 @@ func (d *Driver) Start(ctx context.Context, sessionID, name, intent string, opts
 			return nil, err
 		}
 	}
-	a.mu.Lock()
 	started := a.run.Clone()
 	d.notifyLocked(a, "workflow.started")
-	a.mu.Unlock()
 	d.wg.Add(1)
 	go d.loop(a)
 	return started, nil
@@ -296,8 +298,9 @@ func (d *Driver) adopt(run *core.WorkflowRun, stopped bool) error {
 	a := d.newActive(run, inst)
 	a.reattach = run.PhaseTaskID != ""
 	a.stopped = stopped
+	live := !run.State.Terminal() // read before others can find the run
 	d.mu.Lock()
-	if !run.State.Terminal() {
+	if live {
 		if _, busy := d.bySession[run.SessionID]; busy {
 			d.mu.Unlock()
 			return ErrRunActive
@@ -306,7 +309,7 @@ func (d *Driver) adopt(run *core.WorkflowRun, stopped bool) error {
 	}
 	d.runs[run.ID] = a
 	d.mu.Unlock()
-	if !run.State.Terminal() {
+	if live {
 		d.wg.Add(1)
 		go d.loop(a)
 	}

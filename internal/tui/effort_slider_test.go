@@ -19,8 +19,8 @@ func TestEffortSlider(t *testing.T) {
 		"  Effort",
 		"                   Faster                             Smarter",
 		"                   ──────────▲───────────────────────────────      Ultracode  off",
-		"                   low     medium     high     xhigh      max      Tab to toggle",
-		"  ←/→ to adjust · s to use this session only · Enter to save · Esc to cancel",
+		"                   low     medium     high     xhigh      max      tab to toggle",
+		"  ←/→ to adjust · s to use this session only · enter to save · esc to cancel",
 	}
 	for _, l := range want {
 		if v := view(100); !strings.Contains(v, l) {

@@ -658,6 +658,12 @@ func TestPostgresApprovals(t *testing.T) {
 	if denied, _ := p.ListApprovals(ctx, "tsk_1", core.ApprovalDenied); len(denied) != 1 {
 		t.Fatalf("denied = %d", len(denied))
 	}
+	if err := p.DecideApproval(ctx, "apr_1", core.ApprovalExpired, "bob", at); !errors.Is(err, ErrConflict) {
+		t.Fatalf("decided twice = %v, want ErrConflict", err)
+	}
+	if err := p.AnswerApproval(ctx, "apr_1", map[string]string{"q": "yes"}, "bob", at); !errors.Is(err, ErrConflict) {
+		t.Fatalf("answered after a decision = %v, want ErrConflict", err)
+	}
 	if err := p.DecideApproval(ctx, "missing", core.ApprovalDenied, "x", at); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing decide = %v", err)
 	}

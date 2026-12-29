@@ -53,6 +53,10 @@ func (c *Config) chooseProvider() {
 // NothingSetUp reports that no provider was chosen and none can be used.
 func (c *Config) NothingSetUp() bool { return c.unchosen && !c.Configured(c.Provider) }
 
+// NoSignIn reports that nobody signed in to any provider and none has a key: the
+// first start asks how to. With several keys the question is which one counts.
+func (c *Config) NoSignIn() bool { return c.NothingSetUp() && len(c.withKey) == 0 }
+
 // ProviderProblem says what a provider lacks and the command that adds it, or
 // "" when it can be used. Every place that reports it uses these words.
 func (c *Config) ProviderProblem(name string) string {

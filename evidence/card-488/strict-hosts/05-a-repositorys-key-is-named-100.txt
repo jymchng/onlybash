@@ -1,0 +1,34 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.201 · standin-1
+/tmp/ob-demo/project
+
+⚠ settings /tmp/ob-demo/project/.onlybash/settings.json: not used: sandbox (user settings only).
+  Reason: a repository cannot set them. To use them, put them in .onlybash/settings.local.json (not
+  committed) or /tmp/ob-demo/home/.onlybash/settings.json
+
+⚠ sandbox.network.strictAllowlist in /tmp/ob-demo/project/.onlybash/settings.json has no effect in
+  OnlyBash. It counts in your own and the managed settings only:
+  /tmp/ob-demo/home/.onlybash/settings.json
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

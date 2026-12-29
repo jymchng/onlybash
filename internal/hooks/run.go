@@ -830,6 +830,7 @@ func (r *Runner) exec(ctx context.Context, j job, stdin string) (*sandbox.ExecRe
 		}
 	}
 	env["CLAUDE_PROJECT_DIR"], env["ONLYBASH_PROJECT_DIR"] = dir, dir
+	env[sandbox.InCommand] = "1"
 	if j.env != "" {
 		env["CLAUDE_ENV_FILE"] = j.env
 	}

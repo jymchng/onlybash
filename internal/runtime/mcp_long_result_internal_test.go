@@ -42,7 +42,7 @@ func TestLongResultIsInAFile(t *testing.T) {
 			text := strings.Repeat("é23456789\n", c.size/10-1) + "the end.\n"
 			cfg, s := mainConversation(), newSlowServer(func(ctx context.Context) (string, bool, error) {
 				if c.picture {
-					ShowPicture(ctx, pngHeader(3, 4, 8))
+					ShowPicture(ctx, encoded(t, quarters(3, 4), "png"))
 				}
 				return text, c.fail, nil
 			})

@@ -376,7 +376,7 @@ func TestSandboxHostsWhen(t *testing.T) {
 		"on, one denied": {config.SandboxSettings{Network: lists}, true, nil, true, "a.test b.test"},
 		"landlock":       {config.SandboxSettings{Backend: "landlock", Network: lists}, false, nil, false, ""},
 	} {
-		h := sandboxHosts(&c.st, c.network, c.flag, func(string) bool { return true })
+		h := sandboxHosts(&c.st, c.network, c.flag, func(string, string) bool { return true })
 		if (h != nil) != c.asks {
 			t.Errorf("%s: one by one is %t", name, h != nil)
 		}

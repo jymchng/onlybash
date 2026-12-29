@@ -379,8 +379,14 @@ func (w workflowService) GoalOp(ctx context.Context, runID string, op api.GoalOp
 		if rc, _ := body["receipt"].(*goalflow.MutationReceipt); rc != nil {
 			note := fmt.Sprintf("[goal-flow] The person changed the goal list (revision %d): %s %s. Call list_goals to see it; carry on with the current goal unless it changed.",
 				rev, rc.Operation, rc.GoalID)
-			w.s.shells.PostUserMessage(run.SessionID, runtime.UserMessage{ID: core.NewID("msg_"), Text: note, NotTyped: true})
+			w.s.shells.PostUserMessage(run.SessionID, goalNote(note))
 		}
 	}
 	return rev, body, nil
+}
+
+// goalNote is a note to the running phase turn. When that turn ends without
+// reading it, the next one finds it in the conversation; it asks for no answer.
+func goalNote(text string) runtime.UserMessage {
+	return runtime.UserMessage{ID: core.NewID("msg_"), Text: text, NotTyped: true, Keep: true}
 }

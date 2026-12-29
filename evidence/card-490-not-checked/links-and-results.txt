@@ -1,0 +1,27 @@
+== -p --output-format json --json-schema {"type":"object"
+"is_error":false
+"result":"{\"a\":7}"
+"structured_output":{"a":7}
+"type":"result"
+== -p --output-format json --json-schema {"type":"object"
+"is_error":false
+"result":"{\"a\":1}"
+"structured_output":{"a":1}
+"type":"result"
+== -p see @link.txt
+⚠ Not read link.txt (a link to a place outside the working folders)
+'OUTSIDE-TEXT' in the request: False
+'a link to a place' in the request: True
+== -p see @dirlink/out.txt
+⚠ Not read dirlink/out.txt (a link to a place outside the working folders)
+'OUTSIDE-TEXT' in the request: False
+'a link to a place' in the request: True
+== -p see @inner.go
+== -p --allowedTools Read(/DIR/out.txt) see @link.txt
+Hello from the stand-in. You said: ile path="link.txt">
+OUTSIDE-TEXT
+</file>
+</mentioned-files>
+'OUTSIDE-TEXT' in the request: True
+== -p --allowedTools Read(./link.txt) see @link.txt
+⚠ Not read link.txt (a link to a place outside the working folders)

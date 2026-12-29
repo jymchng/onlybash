@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -25,6 +26,7 @@ import (
 type Postgres struct {
 	db      *sql.DB
 	outputs outputEvents
+	tails   eventTails // postgres_wait.go
 }
 
 // Compile-time assertion that Postgres satisfies the full Store interface.
@@ -925,21 +927,20 @@ func (p *Postgres) AppendEvents(ctx context.Context, events []*core.Event) error
 	// One lock order for every caller: two batches holding X and Y would
 	// deadlock if they took them in opposite orders.
 	sort.Strings(tasks)
-	next := make(map[string]int64, len(tasks))
-	for _, task := range tasks {
-		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, task); err != nil {
-			return errs.Errorf("append events: lock %s: %w", task, err)
-		}
-		var maxSeq int64
-		if err := tx.QueryRowContext(ctx,
-			`SELECT COALESCE(MAX(seq),0) FROM events WHERE task_id=$1`, task).Scan(&maxSeq); err != nil {
-			return errs.Errorf("append events: next seq: %w", err)
-		}
-		next[task] = maxSeq
+	// One question for all tasks: a batch of hundreds of turns would take
+	// longer than the turns otherwise. unnest keeps the order.
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext(t)) FROM unnest($1::text[]) AS t`, pq.Array(tasks)); err != nil {
+		return errs.Errorf("append events: lock %d tasks: %w", len(tasks), err)
 	}
+	next, err := lastSequences(ctx, tx, tasks) // sees what committed before the locks
+	if err != nil {
+		return errs.Errorf("append events: next seq: %w", err)
+	}
+	before := maps.Clone(next)
 
 	var values strings.Builder
 	args := make([]any, 0, len(events)*5)
+	byTask := make(map[string][]*core.Event, len(tasks))
 	for i, e := range events {
 		seq := next[e.TaskID] + 1
 		if e.Seq > seq {
@@ -951,6 +952,7 @@ func (p *Postgres) AppendEvents(ctx context.Context, events []*core.Event) error
 		if cp.ID == "" {
 			cp.ID = core.NewID(core.PrefixEvent)
 		}
+		byTask[cp.TaskID] = append(byTask[cp.TaskID], cp)
 		data, err := json.Marshal(cp)
 		if err != nil {
 			return errs.Errorf("append events: encode: %w", err)
@@ -973,7 +975,33 @@ func (p *Postgres) AppendEvents(ctx context.Context, events []*core.Event) error
 			}
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	for task, evs := range byTask {
+		p.tails.add(task, before[task], evs)
+	}
+	return nil
+}
+
+// lastSequences is the last event sequence of each task, 0 without events.
+func lastSequences(ctx context.Context, tx *sql.Tx, tasks []string) (map[string]int64, error) {
+	rows, err := tx.QueryContext(ctx,
+		`SELECT t, COALESCE((SELECT MAX(seq) FROM events WHERE task_id=t),0) FROM unnest($1::text[]) AS t`, pq.Array(tasks))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	last := make(map[string]int64, len(tasks))
+	for rows.Next() {
+		var task string
+		var seq int64
+		if err := rows.Scan(&task, &seq); err != nil {
+			return nil, err
+		}
+		last[task] = seq
+	}
+	return last, rows.Err()
 }
 
 // eventPage is how many events ListEvents reads with one query. Asked for
@@ -1198,6 +1226,9 @@ func (p *Postgres) DecideApproval(ctx context.Context, id, decision, by string, 
 	if err := json.Unmarshal(data, &a); err != nil {
 		return errs.Errorf("decide approval %s: decode: %w", id, err)
 	}
+	if a.State != core.ApprovalPending {
+		return errDecided(&a)
+	}
 	a.State = decision
 	a.DecidedBy = by
 	decidedAt := at
@@ -1228,6 +1259,9 @@ func (p *Postgres) AnswerApproval(ctx context.Context, id string, answers map[st
 	var a core.Approval
 	if err := json.Unmarshal(data, &a); err != nil {
 		return errs.Errorf("answer approval %s: decode: %w", id, err)
+	}
+	if a.State != core.ApprovalPending {
+		return errDecided(&a)
 	}
 	a.State = core.ApprovalApproved
 	a.DecidedBy = by

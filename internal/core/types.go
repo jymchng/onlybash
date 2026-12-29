@@ -699,7 +699,17 @@ type QuestionOption struct {
 	Comment bool `json:"comment,omitempty"`
 	// Selected says that a question with several answers starts with this one.
 	Selected bool `json:"selected,omitempty"`
+	// Scope says how far a choice goes: ScopeOnce or ScopeNo. It is empty when
+	// the choice holds for longer, or when nobody said; a browser is not
+	// offered such a one.
+	Scope string `json:"scope,omitempty"`
 }
+
+// Values of QuestionOption.Scope.
+const (
+	ScopeOnce = "once" // allows this one action
+	ScopeNo   = "no"   // refuses
+)
 
 // CommentAnswer is the key of Approval.Answers with the comment the person
 // gave with the answer to a permission prompt.
