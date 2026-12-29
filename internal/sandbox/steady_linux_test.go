@@ -4,6 +4,7 @@ package sandbox
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -69,5 +70,48 @@ func TestConfinedWhileFilesAreReplaced(t *testing.T) {
 				t.Errorf("%d of 60: %s", n, what)
 			}
 		})
+	}
+}
+
+// Only a computer whose system says so has no sandbox, and only as long as
+// none has worked. That is known at the first try; another failure is tried
+// again, but not for long.
+func TestWhenTheSandboxIsMissing(t *testing.T) {
+	root := tree(t, "ws/", "home/")
+	conf := write(root + "/ws")
+	conf.Private = []string{root + "/home"}
+	none := missing{errors.New("not allowed")}
+	busy := errors.New("the probe did not finish")
+	for name, c := range map[string]struct {
+		fails   []error // of the tries, the last for all that follow
+		missing bool
+		tries   int
+	}{
+		"not allowed":              {[]error{none}, true, 1},
+		"busy":                     {[]error{busy}, false, 5},
+		"busy once":                {[]error{busy, nil}, false, 2},
+		"worked, then not allowed": {[]error{nil, none}, false, 6},
+	} {
+		tries := 0
+		p := NewProber([]string{"/bin/false"})
+		p.probe = func(context.Context, []string, *Plan) error {
+			tries++
+			return c.fails[min(tries, len(c.fails))-1]
+		}
+		start := time.Now()
+		_, err := NewConfined(context.Background(), Policy{Workspace: root + "/ws"}, conf, p)
+		if name == "worked, then not allowed" {
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(root+"/ws/.git/hooks", 0o755); err != nil { // another plan
+				t.Fatal(err)
+			}
+			_, err = NewConfined(context.Background(), Policy{Workspace: root + "/ws"}, conf, p)
+		}
+		fails := c.fails[len(c.fails)-1] != nil
+		if (err != nil) != fails || fails && !errors.Is(err, ErrUnavailable) || errors.Is(err, ErrMissing) != c.missing || tries != c.tries || time.Since(start) > 10*time.Second {
+			t.Errorf("%s: %v after %d tries in %s", name, err, tries, time.Since(start))
+		}
 	}
 }

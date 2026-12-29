@@ -6,6 +6,7 @@ package sandbox
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"time"
 
@@ -19,6 +20,11 @@ var ErrDenied = errors.New("command denied by sandbox policy")
 // the docker backend: the daemon is unreachable), as opposed to the command
 // running and failing.
 var ErrUnavailable = errors.New("executor unavailable")
+
+// ErrMissing is the ErrUnavailable of a computer that has no sandbox: the
+// system does not allow or know what it is made of. A sandbox that worked
+// before, or whose test went wrong in any other way, is not missing.
+var ErrMissing = fmt.Errorf("no sandbox on this computer (%w)", ErrUnavailable)
 
 // ExecRequest describes one command to execute.
 type ExecRequest struct {

@@ -31,6 +31,8 @@ const probeArg = "probe"
 // stageMounts is the first step that needs a working user namespace.
 const stageMounts = "mounts"
 
+const stageDir = "working directory"
+
 // RunHelper is the sandbox helper: it reads its orders, confines this
 // process and becomes the command. args follow HelperArg. It returns only on
 // failure (or after a probe), and then the command has not run.
@@ -75,7 +77,7 @@ func RunHelper(args []string) int {
 		}
 		// The old working directory still names the mount underneath.
 		if err := os.Chdir(o.Dir); err != nil {
-			return fail("working directory", err)
+			return fail(stageDir, err)
 		}
 		if err := dropCapabilities(); err != nil {
 			return fail("capabilities", err)
@@ -285,7 +287,7 @@ func (p *Plan) hide(r Rule) error {
 		if err != nil {
 			return err
 		}
-		keep = append(keep, kept{fd: fd, proc: proc, name: s[len(path):], dir: st.Mode&unix.S_IFMT == unix.S_IFDIR})
+		keep = append(keep, kept{fd: fd, proc: proc, name: s[len(path):], dir: st.Mode&unix.S_IFMT == unix.S_IFDIR, writable: p.Access(s) == AccessWrite})
 	}
 	if err := unix.Mount("tmpfs", proc, "tmpfs", flags, "mode=0755,size=64k"); err != nil {
 		return err
@@ -298,8 +300,15 @@ func (p *Plan) hide(r Rule) error {
 	if now.Dev == st.Dev {
 		return errs.Errorf("%s was replaced", path)
 	}
-	for _, k := range keep {
-		if err := k.show(inside); err != nil {
+	for i := range keep {
+		k := &keep[i]
+		err := k.show(inside)
+		for n := 0; errors.Is(err, unix.ENOENT) && n < 20; n++ { // replaced since it was opened
+			if err = k.reopen(fd); err == nil {
+				err = k.mount(inside)
+			}
+		}
+		if err != nil {
 			return errs.Errorf("keep %s: %w", k.name, err)
 		}
 	}
@@ -354,6 +363,24 @@ type kept struct {
 	fd         int
 	proc, name string // name is relative to the hidden folder
 	dir        bool
+	writable   bool
+}
+
+// reopen opens what is at its place now. under is the folder that the cover
+// lies on.
+func (k *kept) reopen(under int) error {
+	fd, err := noLinks(under, strings.TrimPrefix(k.name, "/"), unix.O_PATH, 0)
+	if err != nil {
+		return err
+	}
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil || (st.Mode&unix.S_IFMT == unix.S_IFDIR) != k.dir {
+		_ = unix.Close(fd)
+		return errs.Errorf("%s was replaced", k.name)
+	}
+	_ = unix.Close(k.fd)
+	k.fd, k.proc = fd, "/proc/self/fd/"+strconv.Itoa(fd)
+	return nil
 }
 
 // show puts it into the cover, which has nothing in it but what show made.
@@ -373,7 +400,22 @@ func (k kept) show(cover string) error {
 		}
 		_ = f.Close()
 	}
-	return unix.Mount(k.proc, target, "", unix.MS_BIND|unix.MS_REC, "")
+	return k.mount(cover)
+}
+
+// mount lays it on its place in the cover. It is made read-only here already:
+// once the file is replaced outside, its own rule finds nothing to work on.
+func (k kept) mount(cover string) error {
+	target := cover + k.name
+	if err := unix.Mount(k.proc, target, "", unix.MS_BIND|unix.MS_REC, ""); err != nil || k.writable {
+		return err
+	}
+	fd, err := unix.Open(target, unix.O_PATH|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(fd) }()
+	return unix.MountSetattr(fd, "", unix.AT_EMPTY_PATH|unix.AT_RECURSIVE, &unix.MountAttr{Attr_set: unix.MOUNT_ATTR_RDONLY})
 }
 
 // listSockets returns the paths of the listening and bound Unix sockets.

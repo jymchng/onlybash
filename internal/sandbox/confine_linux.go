@@ -162,7 +162,7 @@ func (g *guard) startProxy() error {
 // startFailed explains why the helper could not even start.
 func (g *guard) startFailed(err error) error {
 	if errors.Is(err, unix.EPERM) || errors.Is(err, unix.EACCES) || errors.Is(err, unix.ENOSPC) || errors.Is(err, unix.EINVAL) {
-		err = errs.Errorf("this system does not allow unprivileged user namespaces (%w)", err)
+		err = missing{errs.Errorf("this system does not allow unprivileged user namespaces (%w)", err)}
 	}
 	return unavailable(g.plan, err)
 }
@@ -193,7 +193,9 @@ func (g *guard) started() error {
 	}
 	cause := errs.Errorf("%s: %s", f.Stage, f.Err)
 	if f.Stage == stageMounts && (f.Errno == int(unix.EPERM) || f.Errno == int(unix.EACCES)) {
-		cause = errs.Errorf("this system does not allow unprivileged user namespaces to mount (%s: %s)", f.Stage, f.Err)
+		cause = missing{errs.Errorf("this system does not allow unprivileged user namespaces to mount (%s: %s)", f.Stage, f.Err)}
+	} else if f.Errno == int(unix.ENOSYS) || f.Stage != stageMounts && f.Stage != stageDir {
+		cause = missing{cause} // the kernel does not have it
 	}
 	return unavailable(g.plan, cause)
 }

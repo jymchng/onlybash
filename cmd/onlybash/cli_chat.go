@@ -1003,8 +1003,10 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		if st, err := config.LoadSettings(); err == nil && !from.Remote && st.Sandbox.On() && st.Sandbox.FailIfUnavailable != nil && st.Executor != "docker" {
 			if err := trySandbox(ctx, st); err != nil && !st.Sandbox.MayBeMissing() {
 				return fail(stderr, err)
+			} else if err != nil && !errors.Is(err, sandbox.ErrMissing) {
+				lines = append(lines, "Commands are refused until the sandbox starts. "+err.Error())
 			} else if err != nil {
-				lines = append(lines, "Commands run without the sandbox. To stop the start instead: sandbox.failIfUnavailable. Reason: "+err.Error())
+				lines = append(lines, "Commands run without the sandbox: "+sandbox.Reason(err)+". To stop the start instead: sandbox.failIfUnavailable")
 			}
 		}
 		for _, l := range lines {

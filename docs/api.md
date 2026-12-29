@@ -930,7 +930,8 @@ changed during the run. A denied or disabled file is not reported.
 [monitor](plugins.md#monitors) runs beside the conversation; with `error` it does not.
 
 `settings.switches_off` (`message`) says that switches such as `webTools` are off
-because a settings file cannot be read. It comes once in a session for each
+because a settings file cannot be read, or that commands run without the
+[sandbox](configuration.md#command-sandbox) because there is none. It comes once in a session for each
 problem.
 
 `prompt.files` says what came of the files mentioned in the prompt: `files`, a
