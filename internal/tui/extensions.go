@@ -526,7 +526,19 @@ func (m *model) mcpCommand(args string) tea.Cmd {
 	if len(fields) == 0 {
 		return m.openMCPSheet()
 	}
-	if (fields[0] == "approve" || fields[0] == "deny") && len(fields) == 2 {
+	if fields[0] == "approve" && len(fields) == 2 {
+		// The page says what an approval lets run, and has the answer; Back is
+		// chosen there, so that an Enter too many approves nothing.
+		i := slices.IndexFunc(m.mcpStatus, func(s mcp.Status) bool { return s.Name == fields[1] })
+		if i < 0 {
+			m.history = append(m.history, m.errorLine("No MCP server is called "+fields[1]+"."))
+			return nil
+		}
+		m.mcpPanel = &mcpSheet{page: fields[1], action: len(mcpActions(m.mcpStatus[i])) - 1}
+		m.menuOpen, m.mentionOpen = false, false
+		return nil
+	}
+	if fields[0] == "deny" && len(fields) == 2 {
 		dir := projectDir(&m.opts)
 		if dir == "" {
 			m.history = append(m.history, m.errorLine("The current folder cannot be read. Start onlybash in the project, then decide."))
@@ -538,12 +550,11 @@ func (m *model) mcpCommand(args string) tea.Cmd {
 				shown = s.ApprovalHash
 			}
 		}
-		if err := config.ApproveProjectMCP(dir, fields[1], fields[0] == "approve", shown); err != nil {
+		if err := config.ApproveProjectMCP(dir, fields[1], false, shown); err != nil {
 			m.history = append(m.history, m.errorLine("Not saved. "+m.errText(err, "/mcp "+args)))
 			return nil
 		}
-		verb := map[string]string{"approve": "Approved", "deny": "Refused"}[fields[0]]
-		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf("  %s project MCP server %q", verb, fields[1]))+"\n")
+		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf("  Refused project MCP server %q", fields[1]))+"\n")
 		return m.loadMCP(true, false)
 	}
 	if slices.Contains([]string{"reconnect", "enable", "disable"}, fields[0]) && len(fields) == 2 {
