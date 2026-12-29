@@ -20,6 +20,7 @@ type line struct {
 	target string
 	mu     sync.Mutex
 	isCut  bool
+	silent atomic.Bool // open, but nothing gets through
 	open   map[net.Conn]bool
 }
 
@@ -51,6 +52,9 @@ func (l *line) pass(c net.Conn) {
 		buf := make([]byte, 64<<10)
 		for {
 			n, err := from.Read(buf)
+			for l.silent.Load() {
+				time.Sleep(10 * time.Millisecond)
+			}
 			if _, werr := to.Write(buf[:n]); err != nil || werr != nil {
 				to.Close()
 				return

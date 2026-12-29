@@ -190,7 +190,7 @@ func TestTheLastChangeCountsWhoeverRepeatsFirstPostgres(t *testing.T) {
 
 			change := func(st *store.Postgres, id, title string, version int64) {
 				t.Helper()
-				ok(st.UpdateSession(ctx, &core.Session{ID: id, Title: title, CreatedAt: now, Version: version + 1}, version))
+				ok(st.UpdateSession(ctx, &core.Session{ID: id, Title: title, CreatedAt: now, UpdatedAt: core.Now(), Version: version + 1}, version))
 			}
 			event := func(st *store.Postgres, kind string) {
 				t.Helper()
@@ -259,6 +259,66 @@ func TestTheLastChangeCountsWhoeverRepeatsFirstPostgres(t *testing.T) {
 			time.Sleep(4 * time.Second)
 			if s, err := look.GetSession(ctx, "ses_1"); err != nil || s.Title != "a new change" {
 				t.Errorf("later: %+v %v", s, err)
+			}
+		})
+	}
+}
+
+// Server A is gone for good. The record that the copy has is changed anew, before and
+// after server B comes, whose old change was made to what A had written: the new one
+// stays, although the versions fit.
+func TestAnOldChangeDoesNotReplaceANewOnePostgres(t *testing.T) {
+	for _, arrives := range []string{"before", "after"} {
+		t.Run("B arrives "+arrives+" the new change", func(t *testing.T) {
+			db := newOwnDatabase(t)
+			a, la := lineTo(t, db.url)
+			b, lb := lineTo(t, db.url)
+			ctx := context.Background()
+			ok := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			change := func(st *store.Postgres, title string, version int64) {
+				t.Helper()
+				ok(st.UpdateSession(ctx, &core.Session{ID: "ses_1", Title: title, UpdatedAt: core.Now(), Version: version + 1}, version))
+			}
+			ok(a.CreateSession(ctx, &core.Session{ID: "ses_1", Title: "as copied", UpdatedAt: core.Now(), Version: 1}))
+			_, err := b.GetSession(ctx, "ses_1")
+			ok(err)
+			la.cut(true)
+			lb.cut(true)
+			db.copyNow()
+			la.cut(false)
+			lb.cut(false)
+			change(a, "of A", 1)
+			change(b, "bypass", 2)
+			la.cut(true)
+			lb.cut(true)
+			db.failOver()
+			time.Sleep(3500 * time.Millisecond) // a takeover is not quicker
+			look := openPostgresAt(t, db.url)
+			arrive := func() {
+				lb.cut(false)
+				for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+					if _, err := b.GetSession(ctx, "ses_1"); err == nil {
+						return
+					} else if time.Now().After(end) {
+						t.Fatal(err)
+					}
+				}
+			}
+			if arrives == "before" {
+				arrive()
+			}
+			change(look, "manual", 1)
+			if arrives == "after" {
+				arrive()
+			}
+			time.Sleep(4 * time.Second)
+			if s, err := look.GetSession(ctx, "ses_1"); err != nil || s.Title != "manual" {
+				t.Errorf("it ended as: %+v %v", s, err)
 			}
 		})
 	}

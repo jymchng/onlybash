@@ -85,12 +85,18 @@ no commands (your commands and builds need processors of their own):
   message goes on with the conversation. A server that comes back later stops such a turn
   and stores nothing more of it. With only one server, a turn whose server died ends 5
   minutes after it is started again.
+* A server that is told to stop (SIGTERM) while the database is away tries for some
+  seconds more and then ends. The last words of its turns may be lost; another server, or
+  this one started again, ends those turns with an error.
 * When a copy of the database takes over that lacks the last seconds, each server writes
   again what it wrote in the last minute (up to 32 MB) and the copy lacks, before it does
-  anything else, and logs how many writes that were. What a server wrote that stopped at the
-  same time is lost, and a conversation deleted in that minute through another server may come
-  back. Where that matters, use synchronous replication (`synchronous_standby_names`):
-  then the copy lacks nothing.
+  anything else, and logs how many writes that were. A change that one server made to what
+  another had written waits up to two minutes for that one: until all servers have seen the
+  copy, normally a few seconds, an older state can show and count. What was changed after
+  the takeover stays; for this the clocks of the servers may differ by at most 3 seconds.
+  What a server wrote that stopped at the same time is lost, and so are changes that others
+  made to that. Where that matters, use synchronous replication
+  (`synchronous_standby_names`): then the copy lacks nothing.
 
 ## Hardening checklist
 

@@ -39,6 +39,8 @@ const (
 	lateFor   = 2 * time.Minute
 	lateFirst = 250 * time.Millisecond
 	lateMost  = 3 * time.Second
+	// clocksDiffer is how much the clocks of servers may. A takeover lasts longer.
+	clocksDiffer = 3 * time.Second
 	// whichDatabase is the database and its timeline, a new one for each copy that
 	// took over; empty for a copy that is still one.
 	whichDatabase = `SELECT CASE WHEN pg_is_in_recovery() THEN '' ELSE
@@ -67,11 +69,14 @@ type recentWrites struct {
 	dropped time.Time // the newest that had no room
 	ctx     context.Context
 	close   context.CancelFunc
+	leaving context.Context // the server stops
+	leave   context.CancelFunc
 }
 
 func newRecentWrites() *recentWrites {
 	r := &recentWrites{turn: make(chan struct{}, 1)}
 	r.ctx, r.close = context.WithCancel(context.Background())
+	r.leaving, r.leave = context.WithCancel(context.Background())
 	return r
 }
 
@@ -130,10 +135,48 @@ type recentConn struct {
 	pqConn
 	recent *recentWrites
 	tx     *recentTx // the one that is open
+	line   *silentLine
+	stop   func() bool // for the call before
+}
+
+// call is for the start of each call that waits for the database.
+func (c *recentConn) call(ctx context.Context) {
+	if c.line == nil {
+		return
+	}
+	if c.stop != nil {
+		c.stop()
+	}
+	c.stop = c.line.during(ctx)
+}
+
+func (c *recentConn) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
+	c.call(ctx)
+	return c.pqConn.QueryContext(ctx, q, args)
+}
+
+func (c *recentConn) PrepareContext(ctx context.Context, q string) (driver.Stmt, error) {
+	c.call(ctx)
+	return c.pqConn.PrepareContext(ctx, q)
+}
+
+func (c *recentConn) Ping(ctx context.Context) error {
+	c.call(ctx)
+	return c.pqConn.Ping(ctx)
+}
+
+// open is a new connection. The line is given up when ctx ends before it is there.
+func (c connector) open(ctx context.Context) (driver.Conn, *lineOf, error) {
+	ctx, done := context.WithTimeout(ctx, silentConnect)
+	defer done()
+	o := &lineOf{}
+	defer context.AfterFunc(ctx, o.giveUp)()
+	conn, err := c.Connector.Connect(context.WithValue(ctx, lineOfKey{}, o))
+	return conn, o, err
 }
 
 func (c connector) Connect(ctx context.Context) (driver.Conn, error) {
-	conn, err := c.Connector.Connect(ctx)
+	conn, o, err := c.open(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +184,8 @@ func (c connector) Connect(ctx context.Context) (driver.Conn, error) {
 	if !ok {
 		return conn, nil
 	}
-	late, err := c.recent.meet(ctx, pc)
+	rc := &recentConn{pqConn: pc, recent: c.recent, line: o.line}
+	late, err := c.recent.meet(ctx, rc)
 	if err != nil {
 		_ = conn.Close()
 		return nil, err
@@ -149,13 +193,15 @@ func (c connector) Connect(ctx context.Context) (driver.Conn, error) {
 	if len(late) > 0 {
 		go c.tryLate(late)
 	}
-	return &recentConn{pqConn: pc, recent: c.recent}, nil
+	return rc, nil
 }
 
 // meet asks a new connection which database it leads to. late is what to try again
 // when that is a new one.
-func (r *recentWrites) meet(ctx context.Context, c pqConn) (late []written, err error) {
-	id, err := oneText(ctx, c, whichDatabase)
+func (r *recentWrites) meet(ctx context.Context, c *recentConn) (late []written, err error) {
+	qctx, done := context.WithTimeout(ctx, silentConnect)
+	id, err := oneText(qctx, c, whichDatabase)
+	done()
 	if err != nil {
 		if away(err) || ctx.Err() != nil {
 			return nil, err
@@ -185,7 +231,7 @@ func (r *recentWrites) meet(ctx context.Context, c pqConn) (late []written, err 
 	return late, nil
 }
 
-func oneText(ctx context.Context, c pqConn, q string) (string, error) {
+func oneText(ctx context.Context, c *recentConn, q string) (string, error) {
 	rows, err := c.QueryContext(ctx, q, nil)
 	if err != nil {
 		return "", err
@@ -209,7 +255,7 @@ func oneText(ctx context.Context, c pqConn, q string) (string, error) {
 
 // repeat writes what the database lacks. late are the changes that found nothing to
 // change. Hold turn.
-func (r *recentWrites) repeat(ctx context.Context, c pqConn) (late []written, err error) {
+func (r *recentWrites) repeat(ctx context.Context, c *recentConn) (late []written, err error) {
 	r.logMu.Lock()
 	log, dropped := append([]written(nil), r.log...), r.dropped
 	r.logMu.Unlock()
@@ -249,7 +295,7 @@ func (r *recentWrites) repeat(ctx context.Context, c pqConn) (late []written, er
 // write again: it changes or deletes one version of a record.
 func (w written) late() bool {
 	for _, p := range w.parts {
-		if p.once || strings.HasPrefix(p.q, "INSERT ") || strings.HasPrefix(p.q, "WITH ") {
+		if p.once || strings.Contains(p.q, "lease_owner=NULL") || strings.HasPrefix(p.q, "INSERT ") || strings.HasPrefix(p.q, "WITH ") {
 			return false
 		}
 	}
@@ -282,7 +328,7 @@ func (c connector) tryLate(late []written) {
 }
 
 func (c connector) oneLateRound(ctx context.Context, late []written) (left []written, err error) {
-	conn, err := c.Connector.Connect(ctx)
+	conn, o, err := c.open(ctx)
 	if err != nil {
 		return late, err
 	}
@@ -291,8 +337,9 @@ func (c connector) oneLateRound(ctx context.Context, late []written) (left []wri
 	if !ok {
 		return nil, nil
 	}
+	rc := &recentConn{pqConn: pc, line: o.line}
 	for i := 0; i < len(late); i++ {
-		did, err := late[i].again(ctx, pc)
+		did, err := late[i].again(ctx, rc)
 		if err != nil {
 			return append(left, late[i:]...), err
 		}
@@ -303,16 +350,33 @@ func (c connector) oneLateRound(ctx context.Context, late []written) (left []wri
 	return left, nil
 }
 
+// notNewer has a repeated change leave alone what was changed after it. The version
+// does not tell: when the server that wrote version 2 is gone, somebody makes
+// another version 2 of the record that the copy has.
+func (w written) notNewer(q string) string {
+	for table, when := range map[string]string{
+		"UPDATE sessions ":      "updated_at",
+		"UPDATE tasks ":         "(data->>'finished_at')::timestamptz",
+		"UPDATE workflow_runs ": "(data->>'updated_at')::timestamptz",
+	} {
+		if strings.HasPrefix(q, table) {
+			return q + " AND COALESCE(" + when + ", '-infinity') <= '" + w.at.Add(clocksDiffer).UTC().Format(time.RFC3339Nano) + "'::timestamptz"
+		}
+	}
+	return q
+}
+
 // again reports whether the database lacked any of it.
-func (w written) again(ctx context.Context, c pqConn) (did bool, err error) {
+func (w written) again(ctx context.Context, c *recentConn) (did bool, err error) {
+	c.call(ctx)
 	var tx driver.Tx
 	if len(w.parts) > 1 {
-		if tx, err = c.BeginTx(ctx, driver.TxOptions{}); err != nil {
+		if tx, err = c.pqConn.BeginTx(ctx, driver.TxOptions{}); err != nil {
 			return false, err
 		}
 	}
 	for _, p := range w.parts {
-		res, err := c.ExecContext(ctx, p.q, p.args)
+		res, err := c.pqConn.ExecContext(ctx, w.notNewer(p.q), p.args)
 		if err != nil {
 			if tx != nil {
 				_ = tx.Rollback()
@@ -338,6 +402,7 @@ func (w written) again(ctx context.Context, c pqConn) (did bool, err error) {
 }
 
 func (c *recentConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
+	c.call(ctx)
 	res, err := c.pqConn.ExecContext(ctx, q, args)
 	if err != nil || !changes(q) || strings.Contains(q, eventInsert) { // AppendEvents remembers them
 		return res, err
@@ -359,6 +424,9 @@ func (c *recentConn) ExecContext(ctx context.Context, q string, args []driver.Na
 const eventInsert = "INSERT INTO events ("
 
 func (r *recentWrites) events(b *eventBatch) {
+	if r == nil {
+		return
+	}
 	values, args := b.values, b.args
 	if args == nil {
 		var err error
@@ -387,20 +455,23 @@ func changes(q string) bool {
 type recentTx struct {
 	driver.Tx
 	conn  *recentConn
+	ctx   context.Context
 	parts []statement
 }
 
 func (c *recentConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, error) {
+	c.call(ctx)
 	tx, err := c.pqConn.BeginTx(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
-	c.tx = &recentTx{Tx: tx, conn: c}
+	c.tx = &recentTx{Tx: tx, conn: c, ctx: ctx}
 	return c.tx, nil
 }
 
 func (t *recentTx) Commit() error {
 	t.conn.tx = nil
+	t.conn.call(t.ctx)
 	err := t.Tx.Commit()
 	if err == nil {
 		t.conn.recent.add(t.parts...)
@@ -410,5 +481,6 @@ func (t *recentTx) Commit() error {
 
 func (t *recentTx) Rollback() error {
 	t.conn.tx = nil
+	t.conn.call(t.ctx)
 	return t.Tx.Rollback()
 }
