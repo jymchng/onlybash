@@ -2,13 +2,11 @@ package tui
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
@@ -39,22 +37,16 @@ func printJSONTurn(ctx context.Context, opts *Options, taskID string, stream *cl
 }
 
 func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *client.EventStream, withInit bool) (sessionOut string, err error) {
-	out := termtext.Terminal(opts.Out)
 	streaming := opts.OutputFormat == "stream-json"
-	enc := json.NewEncoder(out)
-	enc.SetEscapeHTML(false)
-	var writing sync.Mutex // the forwarder writes, too
 	emit := func(v map[string]any) {
 		if !streaming || ctx.Err() != nil {
 			return
 		}
-		writing.Lock()
-		defer writing.Unlock()
 		if v["uuid"] == nil {
 			v["uuid"] = lineUUID()
 		}
-		if err := enc.Encode(v); err != nil && opts.outputLost != nil {
-			opts.outputLost(&lostOutput{err})
+		if err := opts.lineOut().write(ctx, v); err != nil && opts.lineOut().stop != nil {
+			opts.lineOut().stop(&lostOutput{err})
 		}
 	}
 
@@ -175,7 +167,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		if shells := RunningShells(ctx, opts, sessionID); len(shells) > 0 {
 			obj["background_shells"] = shells
 		}
-		if err := enc.Encode(obj); err != nil {
+		if err := opts.lineOut().write(ctx, obj); err != nil {
 			return err
 		}
 		if isError {

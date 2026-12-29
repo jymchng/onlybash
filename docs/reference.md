@@ -153,8 +153,8 @@ Accepted by `onlybash` and `onlybash chat`:
 
 | Flag | Meaning |
 |---|---|
-| `-p`, `--print` | Print the response and exit. Ctrl+C, `SIGTERM` or a closed terminal (not under `nohup`) stops the turn, its running command, and the subagents and background commands it started; JSON output still ends with a result (`is_error`, `Interrupted`), and the exit code is 128 plus the signal: 130, 143 or 129. A second Ctrl+C does not wait for the daemon, and one ends the run within about 10 seconds when the daemon does not answer. With no model provider set up, JSON output is one result with `is_error`; other reasons not to start are on stderr, as in Claude Code, with exit code 1. A `stream-json` run whose output is closed (`\| head -1`) or cannot be written stops too, at the next line it writes; until then a running command goes on. `kill -9` cannot be noticed: the turn goes on |
-| `--input-format text\|stream-json` | With `-p`: `stream-json` reads one user message per stdin line (`{"type":"user","message":{"role":"user","content":…}}`), each a turn of the same session; needs `--output-format stream-json` |
+| `-p`, `--print` | Print the response and exit. Ctrl+C, `SIGTERM` or a closed terminal (not under `nohup`) stops the turn, its running command, and the subagents and background commands it started; JSON output still ends with a result (`is_error`, `Interrupted`), and the exit code is 128 plus the signal: 130, 143 or 129. A second Ctrl+C does not wait for the daemon, and one ends the run within about 10 seconds when the daemon does not answer. A run that cannot start says why on stderr, and JSON output is then one result with `is_error`; only a wrong flag is on stderr alone. A run with JSON output that nobody reads any more (`\| head -1`, a program that ended) stops too, within a second, also in the middle of a command; on Windows, and when the output cannot be written, at the next line. `kill -9` cannot be noticed: the turn goes on |
+| `--input-format text\|stream-json` | With `-p`: `stream-json` reads one user message per stdin line (`{"type":"user","message":{"role":"user","content":…}}`), each a turn of the same session ([what else counts](#what-a-script-sends-to--p)); needs `--output-format stream-json` |
 | `--output-format text\|json\|stream-json` | With `-p`: plain text, one Claude Code-style result object, or one JSON event per line (`system`/`init`, `assistant` text and `tool_use`, `user` `tool_result`, `result`; fields: [below](#what-a-script-reads-from--p)); `stream-json` needs `--verbose`. Background shells the run leaves running are named in one line on stderr (text) or in the result's `background_shells: [{id, command}]` (JSON), which is absent when there are none. On a terminal, control sequences other than colours are left out; a pipe or file gets the text unchanged |
 | `--verbose` | Start with the tool calls unfolded, whatever `viewMode` says. With `-p` and text output: a running command's new output lines on stderr, as they arrive (stdout is unchanged); with `--goal-max` each line names its goal or phase. Required by `stream-json`; changes nothing in `json` |
 | `-c`, `--continue` / `-r`, `--resume` | Continue or resume a conversation |
@@ -249,7 +249,27 @@ for the answer of a run that you stop while it waits for background work.
 Claude's own, says how large it is.
 
 The exit code is `0` when the run succeeded and not `0` when it failed, also when a
-skill or command could not build its prompt because a command in it failed.
+skill or command could not build its prompt because a command in it failed. With
+several messages it is `0` only when all succeeded.
+
+#### What a script sends to `-p`
+
+With `--input-format stream-json` every line of stdin is a message, and every
+message gets one `result`, in the order of the messages. Do not wait for it
+before you send the next: what comes during a turn waits (reading pauses at 32
+MB). When stdin ends, the run ends after the last message.
+
+`content` is a string or a list of parts: `{"type":"text","text":…}`, or a
+picture, `{"type":"image","source":{"type":"base64","media_type":"image/png","data":…}}`
+(PNG, JPEG, GIF, WebP; not with `--server`).
+
+| What comes | What happens |
+| --- | --- |
+| A message that cannot be sent: no text, a part of another type, too large for the daemon (4 MB) | Its `result` has `is_error` and says why; the next message is sent |
+| A line that is no JSON, also half a line at the end, or one longer than 16 MB | The messages before it run, then a `result` with `is_error` names the line, and the run ends: nobody knows where the next message begins |
+| A message after `--max-budget-usd` is spent | A `result` with `error_max_budget_usd`, and the run ends |
+| Fields that are not known | Left out |
+| A line of another `type` | Left out; stderr names each type once |
 
 Unlike Claude Code: `modelUsage` has no `maxOutputTokens`, which providers do not
 all tell; `init` has `onlybash_version` where Claude Code has `claude_code_version`;

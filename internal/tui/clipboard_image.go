@@ -350,9 +350,14 @@ func handOver(ctx context.Context, c *client.Client, session, agent string, ids 
 	if name := blindModel(ctx, c, session, agent); name != "" {
 		return "", undo, errs.Errorf("the model %s cannot see pictures, so nothing was sent; choose another with /model, or press ↑ and delete %s", name, imageToken(ids[0]))
 	}
+	return keepPictures(pictures)
+}
+
+// keepPictures is the writing part of handOver.
+func keepPictures(pictures [][]byte) (names string, undo func(), err error) {
 	dir := config.PastedImagesDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", undo, errs.Errorf("keep the pasted picture: %w", err)
+		return "", func() {}, errs.Errorf("keep the pasted picture: %w", err)
 	}
 	config.SweepPastedImages()
 	var made []string

@@ -3651,11 +3651,14 @@ func runPlain(ctx context.Context, opts *Options) error {
 	}
 	if opts.PrintResult {
 		if said, ours, err := printCommand(ctx, opts, &text); ours {
-			return printSaid(opts, said, err)
+			return printSaid(ctx, opts, said, err)
 		}
 	}
-	ctx, opts.outputLost = context.WithCancelCause(ctx)
-	defer opts.outputLost(nil)
+	ctx, done := opts.untilUnread(ctx)
+	defer done()
+	if opts.PrintResult && strings.HasSuffix(opts.OutputFormat, "json") {
+		watchOutput(ctx, opts)
+	}
 	execution := opts.turnExecution()
 	md := taskMetadata(opts)
 	if words := ArgumentMentions(opts.PromptArgument, opts.Workspace, opts.AddDirs, opts.PrintResult); words != "" {
@@ -3668,7 +3671,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 		Metadata:  startMetadata(md, opts.SessionStart),
 	})
 	if err != nil {
-		return err
+		return notSent(ctx, opts, "error_during_execution", err)
 	}
 	defer endPrinted(ctx, opts, opts.SessionID, ref.TaskID)
 	stream, stop := followStream(ctx, opts.Client, ref.TaskID)

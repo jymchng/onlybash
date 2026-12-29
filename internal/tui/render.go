@@ -99,8 +99,8 @@ type Options struct {
 	VimRemaps    map[string]string
 	PromptColor  string // /color: the prompt bar's ANSI colour ("" dim)
 	replay       map[string]any
-	outputLost   context.CancelCauseFunc // stream-json: a line could not be written
-	JSONSchema   string                  // with PrintResult: the result's JSON Schema (--json-schema)
+	lines        *lineWriter // of a run whose output a program reads (lineOut)
+	JSONSchema   string      // with PrintResult: the result's JSON Schema (--json-schema)
 	MaxCost      float64
 	spentUSD     float64 // by the messages that print mode has sent
 	SessionTitle string

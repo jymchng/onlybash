@@ -152,6 +152,9 @@ func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, f
 		if forget && fresh {
 			forgetGoalFlow(c, sessionID, "", stderr)
 		}
+		if outputFormat != "text" {
+			return failJSON(stdout, stderr, errs.Errorf("start goal-max: %w", err))
+		}
 		return fail(stderr, errs.Errorf("start goal-max: %w", err))
 	}
 	if forget {
@@ -191,6 +194,9 @@ func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, f
 		cctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		_, err := c.CancelWorkflowRun(cctx, run.ID)
 		cancel()
+		if outputFormat != "text" {
+			_ = tui.PrintNotStarted(stdout, "Interrupted")
+		}
 		if err != nil && !client.IsConflict(err) { // a conflict: it has ended
 			fmt.Fprintf(stderr, "goal-max interrupted; the run was not cancelled: %v\n", err)
 			return exitInterrupted
@@ -198,7 +204,9 @@ func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, f
 		fmt.Fprintln(stderr, "goal-max interrupted; the run was cancelled")
 		return exitInterrupted
 	}
-	if err != nil {
+	if err != nil && outputFormat != "text" {
+		return failJSON(stdout, stderr, err)
+	} else if err != nil {
 		return fail(stderr, err)
 	}
 	res := goalFlowSummary(context.WithoutCancel(ctx), c, end)
