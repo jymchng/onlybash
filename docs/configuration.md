@@ -476,6 +476,11 @@ lists the answer. With no `"model"` set, an agent uses the first model the
 provider lists. Every built-in provider but Azure discovers its models; for
 Azure set `model` to your deployment.
 
+**Google Gemini** is asked at its own endpoint for Chat Completions with
+`GEMINI_API_KEY` or `GOOGLE_API_KEY`. The signatures of its thoughts are kept with the
+tool calls and go back to Google only, as Gemini 3 and later require. It was written from
+Google's documentation and never tried with a real key.
+
 ### Add a provider
 
 1. **Write the entry** in `~/.onlybash/settings.json` (or the project's
