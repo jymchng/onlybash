@@ -482,15 +482,8 @@ func TestLeavingStopsScripts(t *testing.T) {
 		sid := k.SessionID
 		w.quiet(sid)
 		working.Wait()
-		s, err := w.srv.Store.GetSession(context.Background(), sid)
-		if err != nil {
-			t.Fatal(err)
-		}
 		if background {
-			s.Background = true
-			if err := w.srv.Store.UpdateSession(context.Background(), s, s.Version); err != nil {
-				t.Fatal(err)
-			}
+			editSession(t, w.srv, sid, func(s *core.Session) { s.Background = true })
 		}
 		if w.srv.IdleFor() != 0 {
 			t.Error("the daemon is idle while a workflow runs")

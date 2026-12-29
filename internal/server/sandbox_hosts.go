@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"strings"
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/config"
@@ -20,6 +21,7 @@ type asked struct {
 	dir   string
 	host  askHost
 	paths func(path string) bool // allowed for the session
+	lost  func(paths []string)   // hears of files that lost their cover while a command ran
 	open  func(problem string)   // hears why commands run without a sandbox; "" when they do not
 }
 
@@ -63,6 +65,12 @@ func SandboxHosts(st *config.SandboxSettings, network bool) sandbox.Hosts {
 	return sandboxHosts(st, network, nil, nil)
 }
 
+// coverLost tells the person that commands could write protected files.
+func coverLost(paths []string) string {
+	return "While a command ran, another program replaced " + strings.Join(paths, ", ") +
+		", which commands may not change. Until it ended, the command could write there. Look at the file before you go on; the next command cannot."
+}
+
 // asksPerson asks the conversation that task belongs to: what the person
 // allowed there counts, and what is refused is offered to them.
 func (e *Executor) asksPerson(ctx context.Context, task *core.Task, session *core.Session) asked {
@@ -84,5 +92,7 @@ func (e *Executor) asksPerson(ctx context.Context, task *core.Task, session *cor
 			e.recordEvent(context.WithoutCancel(ctx), task, session, core.Event{Type: core.EventHostRefused, Data: map[string]any{"host": host}})
 		}
 		return true
-	}, paths, func(problem string) { e.reportSettings(ctx, task, session, session.ID+" sandbox", problem) }}
+	}, paths, func(paths []string) {
+		e.recordEvent(context.WithoutCancel(ctx), task, session, core.Event{Type: "settings.switches_off", Data: map[string]any{"message": coverLost(paths)}})
+	}, func(problem string) { e.reportSettings(ctx, task, session, session.ID+" sandbox", problem) }}
 }

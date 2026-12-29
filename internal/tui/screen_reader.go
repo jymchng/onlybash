@@ -527,6 +527,9 @@ func (o *reader) promptLine(m *model) (prefix, text string, before int) {
 		}
 		return end(fmt.Sprintf("Select with numbers 1 to %d%s, then Enter, or Escape to cancel: ", s.numbers(), yes), o.typed)
 	}
+	if m.planFull() && m.side.plan.typing {
+		return end("Your comment, then Enter: ", m.side.plan.draft)
+	}
 	if _, panel := m.openPanel(); panel || m.overlay != nil || m.histSearch != nil || m.find != nil && m.find.active {
 		return end("Arrow keys move, Enter chooses, Escape closes: ", "")
 	}

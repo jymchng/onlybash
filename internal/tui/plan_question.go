@@ -30,6 +30,9 @@ type planSheet struct {
 	edited bool
 	clear  string // the label of the answer that clears the context, "" without
 	first  string // the label of the answer it stands for
+	// modes are what the answers lead to when nobody waits for one
+	// (plan_open.go), nil for the agent's question.
+	modes map[string]core.PermissionMode
 }
 
 // planEditedMsg brings the plan back from the editor.
@@ -52,6 +55,8 @@ func (m *model) openPlan(s *questionSheet) {
 	p := &planSheet{asked: q.Question, first: q.Options[0].Label}
 	p.text = strings.TrimSuffix(strings.TrimPrefix(q.Question, planHead), planTail)
 	s.plan, m.lastPlan = p, p.text
+	m.side.plan = newPlanView(m, p.text)
+	m.side.plan.question, m.side.plan.open = s.approvalID, true
 	on := m.opts.screen().ShowClearContextOnPlanAccept
 	if on == nil || !*on || s.agent != "" || m.goal != nil || m.flow.active() {
 		return // a goal belongs to the conversation that has it
@@ -66,9 +71,13 @@ func (m *model) openPlan(s *questionSheet) {
 
 // editPlan opens the plan in the editor.
 func (m *model) editPlan() tea.Cmd {
-	s := m.question
-	id := s.approvalID
-	return editFile("onlybash-plan-*.md", s.plan.text+"\n", func(path string, err error) tea.Msg {
+	id, text := "", ""
+	if s := m.question; s != nil && s.plan != nil {
+		id, text = s.approvalID, s.plan.text
+	} else {
+		text = m.side.plan.text
+	}
+	return editFile("onlybash-plan-*.md", text+"\n", func(path string, err error) tea.Msg {
 		if err != nil {
 			return planEditedMsg{approvalID: id, err: err}
 		}
@@ -80,21 +89,51 @@ func (m *model) editPlan() tea.Cmd {
 // applyPlanEdit shows the plan as it was saved. Nothing is approved by it, and
 // the keys typed until it is on the screen are no answer.
 func (m *model) applyPlanEdit(msg planEditedMsg) {
-	s := m.question
+	s, v := m.question, m.side.plan
+	if s != nil && s.plan == nil {
+		s = nil // of something else
+	}
 	switch {
 	case msg.err != nil:
 		m.history = append(m.history, m.errorLine(msg.err.Error()))
 		return
-	case s == nil || s.plan == nil || s.approvalID != msg.approvalID:
+	case msg.approvalID != "" && (s == nil || s.approvalID != msg.approvalID), msg.approvalID == "" && (v == nil || v.question != ""):
 		m.history = append(m.history, m.errorLine("The plan is no longer asked about, so what you saved was not used."))
 		return
-	case msg.text == "" || msg.text == s.plan.text:
+	case msg.text == "" || s != nil && msg.text == s.plan.text || s == nil && msg.text == v.text:
 		return
 	}
-	s.plan.text, s.plan.edited, m.lastPlan = msg.text, true, msg.text
+	m.lastPlan = msg.text
+	if v != nil {
+		v.setText(msg.text)
+		v.edited = true
+	}
+	if s == nil {
+		return
+	}
+	s.plan.text, s.plan.edited = msg.text, true
 	s.questions[0].Question = planHead + msg.text + planTail
 	s.picked[0], s.cursor[0], s.scroll = map[int]bool{}, 0, 0
+	if v != nil {
+		s.standOnNo(v)
+	}
 	s.pauseEnds = time.Now().Add(questionPause)
+}
+
+// planAsked is the text of a question, without the plan where that is beside
+// it, and with what goes along with the answer.
+func (m *model) planAsked(s *questionSheet, text string) string {
+	v := m.askedPlan()
+	if v == nil {
+		return text
+	}
+	if m.planBeside() {
+		text = "OnlyBash's plan is beside the conversation." + planTail
+	}
+	if n := len(v.notes); n > 0 {
+		text = strings.TrimSuffix(text, planTail) + "\n\n" + plural(n, "comment", "comments") + " on the plan " + pluralWord(n, "goes", "go") + " with your answer." + planTail
+	}
+	return text
 }
 
 // planHint names the key for the editor.
@@ -103,9 +142,9 @@ func (s *questionSheet) planHint() string {
 	case s.plan == nil:
 		return ""
 	case s.plan.edited:
-		return "edited by you, ctrl+g to edit again · "
+		return "→ to comment · edited by you, ctrl+g to edit again · "
 	}
-	return "ctrl+g to edit the plan · "
+	return "→ to comment · ctrl+g to edit the plan · "
 }
 
 // submitPlan sends the answer to a question about a plan.
@@ -121,13 +160,28 @@ func (m *model) submitPlan(s *questionSheet) tea.Cmd {
 	if c == nil {
 		return nil
 	}
+	var notes []core.PlanComment
+	if v := m.side.plan; v != nil && v.question == id {
+		notes = v.notes
+		v.notes, v.edited = nil, false // they are sent
+	}
+	said := core.PlanCommentsText(notes)
+	if said != "" {
+		var b textBuilder
+		for _, l := range strings.Split(said, "\n") {
+			b.WriteString("     " + m.styles.dim.Render(shownText(l)) + "\n")
+		}
+		m.history = append(m.history, b.String()+"\n")
+	}
 	if clears {
-		m.planMove = &planMove{text: p.text}
+		if m.planMove = (&planMove{text: p.text}); said != "" {
+			m.planMove.text += "\n\n" + runtime.PlanCommentsHead + "\n" + said
+		}
 	}
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		return questionAnsweredMsg{err: c.AnswerPlan(ctx, id, p.asked, answer, plan, clears)}
+		return questionAnsweredMsg{err: c.AnswerPlan(ctx, id, p.asked, answer, plan, notes, clears)}
 	}
 }
 

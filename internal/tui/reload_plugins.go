@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/plugins"
 )
 
@@ -98,7 +99,7 @@ func (m *model) applyPluginsReloaded(msg pluginsReloadedMsg) tea.Cmd {
 func (m *model) applyPluginsElsewhere(msg pluginsReloadedMsg) tea.Cmd {
 	if msg.err != nil {
 		m.pluginsSeen = &seenPlugins{msg.stamp, m.pluginsSeen.plugins()} // said once
-		m.hookNote("The plugins could not be read. " + m.errText(msg.err, "/reload-plugins"))
+		m.hookNote(i18n.T("The plugins could not be read. ") + m.errText(msg.err, "/reload-plugins"))
 		return nil
 	}
 	before, now := m.pluginsSeen.plugins(), seePlugins(msg.list)
@@ -113,7 +114,7 @@ func (m *model) applyPluginsElsewhere(msg pluginsReloadedMsg) tea.Cmd {
 		}
 	}
 	m.flushAnswer()
-	text := wrapPrompt("Plugins changed outside this conversation. It has them from this prompt on:\n"+strings.Join(lines, "\n"), m.contentWidth()-2)
+	text := wrapPrompt(i18n.T("Plugins changed outside this conversation. It has them from this prompt on:")+"\n"+strings.Join(lines, "\n"), m.contentWidth()-2)
 	m.history = append(m.history, m.styles.dim.Render("  "+text)+"\n\n")
 	return tea.Batch(m.loadSkills(false), m.loadMCP(false, false))
 }
@@ -123,12 +124,12 @@ func (m *model) applyPluginsElsewhere(msg pluginsReloadedMsg) tea.Cmd {
 func pluginChanges(before, now map[string]seenPlugin, list []config.PluginStatus) string {
 	lines, on := pluginDiff(before, now)
 	if len(lines) == 0 && before != nil {
-		lines = append(lines, "Nothing changed.")
+		lines = append(lines, i18n.T("Nothing changed."))
 	}
 	for i := range list {
 		lines = append(lines, pluginProblems(&list[i])...)
 	}
-	return strings.TrimSpace(strings.Join(append([]string{fmt.Sprintf("Reloaded: %s, %d on. Changes count from the next prompt.", plural(len(now), "plugin", "plugins"), on)}, lines...), "\n"))
+	return strings.TrimSpace(strings.Join(append([]string{i18n.N(len(now), "Reloaded: %d plugin, %d on. Changes count from the next prompt.", "Reloaded: %d plugins, %d on. Changes count from the next prompt.", len(now), on)}, lines...), "\n"))
 }
 
 func pluginProblems(p *config.PluginStatus) (lines []string) {
@@ -146,35 +147,33 @@ func pluginDiff(before, now map[string]seenPlugin) (lines []string, on int) {
 		if p.on {
 			on++
 		}
-		state := " (off)"
-		if p.on {
-			state = " (on)"
-		}
 		switch {
 		case before == nil:
+		case !had && p.on:
+			lines = append(lines, "+ "+i18n.F("%s installed (on)", name))
 		case !had:
-			lines = append(lines, "+ "+name+" installed"+state)
+			lines = append(lines, "+ "+i18n.F("%s installed (off)", name))
 		case old.on != p.on && p.on:
-			lines = append(lines, "  "+name+" switched on")
+			lines = append(lines, "  "+i18n.F("%s switched on", name))
 		case old.on != p.on:
-			lines = append(lines, "  "+name+" switched off")
+			lines = append(lines, "  "+i18n.F("%s switched off", name))
 		}
 		if !had {
 			continue
 		}
 		switch {
 		case old.version != p.version:
-			lines = append(lines, "  "+name+" updated: "+orNone(old.version)+" → "+orNone(p.version))
+			lines = append(lines, "  "+i18n.F("%s updated: %s → %s", name, orNone(old.version), orNone(p.version)))
 		case old.hash != p.hash:
-			lines = append(lines, "  "+name+" updated")
+			lines = append(lines, "  "+i18n.F("%s updated", name))
 		}
 		if old.options != p.options {
-			lines = append(lines, "  "+name+" has other option values")
+			lines = append(lines, "  "+i18n.F("%s has other option values", name))
 		}
 	}
 	for id := range before {
 		if _, ok := now[id]; !ok {
-			lines = append(lines, "- "+plugins.Clean(id)+" uninstalled")
+			lines = append(lines, "- "+i18n.F("%s uninstalled", plugins.Clean(id)))
 		}
 	}
 	sort.Strings(lines)
@@ -183,7 +182,7 @@ func pluginDiff(before, now map[string]seenPlugin) (lines []string, on int) {
 
 func orNone(v string) string {
 	if v == "" {
-		return "no version"
+		return i18n.T("no version")
 	}
 	return plugins.Clean(v)
 }

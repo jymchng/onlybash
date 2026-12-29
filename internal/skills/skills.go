@@ -291,6 +291,7 @@ func load(dir, top string) (*Skill, error) {
 	if sk.Name == "" {
 		sk.Name = filepath.Base(dir)
 	}
+	sk.Name = NormalName(sk.Name)
 	if strings.Contains(sk.Name, ":") || !ValidCommandName(sk.Name) { // as a command's file
 		return nil, errs.Errorf("%s: invalid skill name %q (letters, digits, \".\", \"_\" and \"-\", at most %d)", path, sk.Name, MaxNameLen)
 	}
@@ -568,6 +569,7 @@ func ValidName(n string) bool { return len(n) <= MaxNameLen && nameRE.MatchStrin
 //
 //go:noinline
 func Find(all []Skill, name string) (Skill, bool) {
+	name = NormalName(name)
 	for _, s := range all {
 		if s.Name == name {
 			return s, true

@@ -161,6 +161,14 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 			return nil, err
 		}
 		defer g.close()
+		if l.policy.Replaced != nil && !req.Background {
+			covered := plan.coveredFiles()
+			defer func() {
+				if paths := uncovered(covered); paths != nil {
+					l.policy.Replaced(paths)
+				}
+			}()
+		}
 		if plan.Proxy {
 			cmd.Env = append(slices.DeleteFunc(cmd.Env, isProxyVar), proxyEnv()...)
 		}
@@ -197,7 +205,8 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	}
 
 	var confineErr error
-	if err = cmd.Start(); err == nil {
+	over, err := Start(cmd)
+	if err == nil {
 		if g != nil {
 			// Whether the sandbox was set up is told apart from the
 			// command's own exit code.
@@ -206,6 +215,7 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 			}
 		}
 		err = cmd.Wait()
+		over()
 	} else if g != nil {
 		confineErr = forNow(g.plan, g.startFailed(err))
 	}

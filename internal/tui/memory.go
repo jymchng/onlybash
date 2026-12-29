@@ -16,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
@@ -363,7 +364,7 @@ func (m *model) renderMemorySheet(width int) string {
 		hint = h
 	}
 	if p.unread {
-		hint = retryHint
+		hint = i18n.Look(retryHint)
 	}
 	b.WriteString("\n  " + st.dim.Render(hint) + "\n")
 	return b.String()

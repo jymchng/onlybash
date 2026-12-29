@@ -1,0 +1,529 @@
+=== en · /mcp
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 project MCP server needs approval · /mcp
+
+  1 project hook needs approval · /hooks
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  MCP servers
+  1 server
+
+    Project MCPs (.mcp.json, agent files)
+  ❯ ⚠ docs   needs approval
+
+  Learn more: docs/skills-and-mcp.md
+
+  ↑/↓ to navigate · enter to view · esc to close
+
+=== en · /mcp, the page of a server
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 project MCP server needs approval · /mcp
+
+  1 project hook needs approval · /hooks
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  docs
+  MCP server
+
+  Status:        ⚠ needs-approval
+  Scope:         project
+  Config:        /var/tmp/ob-round/w496/home/shapes/.mcp.json
+  Command:       docs-mcp --stdio
+  Capabilities:  needs approval
+
+  You would approve:
+    {
+      "command": "docs-mcp",
+      "args": [
+        "--stdio"
+      ]
+    }
+
+  ❯ Approve in this project
+    Deny in this project
+    Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+
+=== en · /hooks
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 project MCP server needs approval · /mcp
+
+  1 project hook needs approval · /hooks
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Hooks
+
+  ❯ ⚠ .onlybash/settings.json   1 hook · needs approval
+
+  ↑/↓ to navigate · enter to view · esc to close
+
+=== en · /hooks, the page of a file
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 project MCP server needs approval · /mcp
+
+  1 project hook needs approval · /hooks
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Hooks in .onlybash/settings.json
+
+  /var/tmp/ob-round/w496/home/shapes/.onlybash/settings.json
+  Status: needs approval
+
+  1. PreToolUse on Bash
+     runs: echo checked
+
+  Hooks run outside the sandbox with your rights. Files these scripts load
+  in turn are not checked.
+  Hash: sha256:31bb9d0e3041c861ee39c2d38fb5cfdc9a8eade7ecc8ead290706766d1b1f8cb
+
+    Approve
+    Deny
+  ❯ Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+
+=== en · /skills
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 project MCP server needs approval · /mcp
+
+  1 project hook needs approval · /hooks
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Skills
+  1 skill
+
+  ⌕ Search skills…
+
+  ❯ ✔ hello   project · < 20 tokens
+    16 bundled skills · → to open
+
+  from .claude/skills/hello/SKILL.md
+
+  ↑/↓ to navigate · space to change · / to search · t to sort · esc to close
+
+=== en · /plugin
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 project MCP server needs approval · /mcp
+
+  1 project hook needs approval · /hooks
+
+❯ /skills
+
+  ⎿  No changes
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Discover   Installed   Marketplaces   Errors   Stats
+
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ ⌕ Search…                                                                                    │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  No marketplaces yet. Add one on the Marketplaces tab, such as anthropics/claude-plugins-official
+
+  tab for the next tab · esc to close
+
+=== en · /plugin, installed
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 project MCP server needs approval · /mcp
+
+  1 project hook needs approval · /hooks
+
+❯ /skills
+
+  ⎿  No changes
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Discover   Installed   Marketplaces   Errors   Stats
+
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ ⌕ Search…                                                                                    │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  No plugins. /plugin install ./folder, owner/repo or name@marketplace
+
+  tab for the next tab · esc to close
+
+=== en · /plugin, marketplaces
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 project MCP server needs approval · /mcp
+
+  1 project hook needs approval · /hooks
+
+❯ /skills
+
+  ⎿  No changes
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Discover   Installed   Marketplaces   Errors   Stats
+
+  ❯ + Add Marketplace
+
+  enter to add · tab for the next tab · esc to close
+
+=== en · /plugin, errors
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 project MCP server needs approval · /mcp
+
+  1 project hook needs approval · /hooks
+
+❯ /skills
+
+  ⎿  No changes
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Discover   Installed   Marketplaces   Errors   Stats
+
+  No plugin errors
+
+  tab for the next tab · esc to close
+
+=== en · /plugin, stats
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 project MCP server needs approval · /mcp
+
+  1 project hook needs approval · /hooks
+
+❯ /skills
+
+  ⎿  No changes
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Discover   Installed   Marketplaces   Errors   Stats
+
+  Skills: 1. Their lines in every request: < 20 tokens. No skill has run on this computer since
+  the counting began.
+
+  ❯ hello · < 20 tokens · never used
+      .claude/skills/hello/SKILL.md
+
+  enter to turn it off · tab for the next tab · esc to close
+
+=== en · /plugin install
+  1 project MCP server needs approval · /mcp
+
+  1 project hook needs approval · /hooks
+
+❯ /skills
+
+  ⎿  No changes
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Install this plugin?
+
+  demo@local
+  From /var/tmp/ob-round/w496/home/shapes/demo
+  Content sha256:a10f5ef427bffbb031900d5eed130030ad1f902d411aeba3b77c21302830b432
+
+  A small plugin
+
+  It starts nothing by itself: no MCP servers, hooks or monitors.
+
+  Commands: /demo:go
+  2 files, 1 KiB
+
+  ⚠ Make sure you trust a plugin before you install it: it runs with your rights.
+
+  ❯ Install for you (user scope)
+    Install for all collaborators on this repository (project scope)
+    Install for you, in this repo only (local scope)
+    Back to plugin list
+
+  ↑/↓ to navigate · enter to select · esc to go back
+
+=== de · /mcp
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 Hook des Projekts braucht Erlaubnis · /hooks
+
+  1 MCP-Server des Projekts braucht Erlaubnis · /mcp
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  MCP-Server
+  1 Server
+
+    MCPs des Projekts (.mcp.json, Agentendateien)
+  ❯ ⚠ docs   braucht Erlaubnis
+
+  Mehr dazu: docs/skills-and-mcp.md
+
+  ↑/↓ bewegt · enter zeigt · esc schließt
+
+=== de · /mcp, the page of a server
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 Hook des Projekts braucht Erlaubnis · /hooks
+
+  1 MCP-Server des Projekts braucht Erlaubnis · /mcp
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  docs
+  MCP-Server
+
+  Status:   ⚠ braucht Erlaubnis
+  Bereich:  project
+  Datei:    /var/tmp/ob-round/w496/home/shapes/.mcp.json
+  Befehl:   docs-mcp --stdio
+  Angebot:  braucht Erlaubnis
+
+  Das würdest du erlauben:
+    {
+      "command": "docs-mcp",
+      "args": [
+        "--stdio"
+      ]
+    }
+
+  ❯ In diesem Projekt erlauben
+    In diesem Projekt ablehnen
+    Zurück
+
+  ↑/↓ bewegt · enter wählt · esc geht zurück
+
+=== de · /hooks
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 Hook des Projekts braucht Erlaubnis · /hooks
+
+  1 MCP-Server des Projekts braucht Erlaubnis · /mcp
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Hooks
+
+  ❯ ⚠ .onlybash/settings.json   1 Hook · braucht Erlaubnis
+
+  ↑/↓ bewegt · enter zeigt · esc schließt
+
+=== de · /hooks, the page of a file
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 Hook des Projekts braucht Erlaubnis · /hooks
+
+  1 MCP-Server des Projekts braucht Erlaubnis · /mcp
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Hooks in .onlybash/settings.json
+
+  /var/tmp/ob-round/w496/home/shapes/.onlybash/settings.json
+  Status: needs approval
+
+  1. PreToolUse on Bash
+     runs: echo checked
+
+  Hooks run outside the sandbox with your rights. Files these scripts load
+  in turn are not checked.
+  Hash: sha256:31bb9d0e3041c861ee39c2d38fb5cfdc9a8eade7ecc8ead290706766d1b1f8cb
+
+    Approve
+    Deny
+  ❯ Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+
+=== de · /skills
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 Hook des Projekts braucht Erlaubnis · /hooks
+
+  1 MCP-Server des Projekts braucht Erlaubnis · /mcp
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Skills
+  1 Skill
+
+  ⌕ Skills suchen…
+
+  ❯ ✔ hello   project · < 20 tokens
+    16 mitgelieferte Skills · → klappt auf
+
+  von .claude/skills/hello/SKILL.md
+
+  ↑/↓ bewegt · Leertaste ändert · / sucht · t sortiert · esc schließt
+
+=== de · /plugin
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 Hook des Projekts braucht Erlaubnis · /hooks
+
+  1 MCP-Server des Projekts braucht Erlaubnis · /mcp
+
+❯ /skills
+
+  ⎿  Keine Änderungen
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Finden   Vorhanden   Marktplätze   Fehler   Statistik
+
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ ⌕ Suchen…                                                                                    │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  Noch kein Marktplatz. Hinzufügen im Reiter Marktplätze, etwa anthropics/claude-plugins-official
+
+  tab wechselt · esc schließt
+
+=== de · /plugin, installed
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 Hook des Projekts braucht Erlaubnis · /hooks
+
+  1 MCP-Server des Projekts braucht Erlaubnis · /mcp
+
+❯ /skills
+
+  ⎿  Keine Änderungen
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Finden   Vorhanden   Marktplätze   Fehler   Statistik
+
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ ⌕ Suchen…                                                                                    │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  Keine Plugins. /plugin install ./ordner, owner/repo oder name@marktplatz
+
+  tab wechselt · esc schließt
+
+=== de · /plugin, marketplaces
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 Hook des Projekts braucht Erlaubnis · /hooks
+
+  1 MCP-Server des Projekts braucht Erlaubnis · /mcp
+
+❯ /skills
+
+  ⎿  Keine Änderungen
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Finden   Vorhanden   Marktplätze   Fehler   Statistik
+
+  ❯ + Marktplatz hinzufügen
+
+  enter fügt hinzu · tab wechselt · esc schließt
+
+=== de · /plugin, errors
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 Hook des Projekts braucht Erlaubnis · /hooks
+
+  1 MCP-Server des Projekts braucht Erlaubnis · /mcp
+
+❯ /skills
+
+  ⎿  Keine Änderungen
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Finden   Vorhanden   Marktplätze   Fehler   Statistik
+
+  Keine Fehler bei Plugins
+
+  tab wechselt · esc schließt
+
+=== de · /plugin, stats
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+  1 Hook des Projekts braucht Erlaubnis · /hooks
+
+  1 MCP-Server des Projekts braucht Erlaubnis · /mcp
+
+❯ /skills
+
+  ⎿  Keine Änderungen
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Finden   Vorhanden   Marktplätze   Fehler   Statistik
+
+  Skills: 1. Their lines in every request: < 20 tokens. No skill has run on this computer since
+  the counting began.
+
+  ❯ hello · < 20 tokens · never used
+      .claude/skills/hello/SKILL.md
+
+  enter schaltet ihn aus · tab wechselt · esc schließt
+
+=== de · /plugin install
+  1 Hook des Projekts braucht Erlaubnis · /hooks
+
+  1 MCP-Server des Projekts braucht Erlaubnis · /mcp
+
+❯ /skills
+
+  ⎿  Keine Änderungen
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Install this plugin?
+
+  demo@local
+  From /var/tmp/ob-round/w496/home/shapes/demo
+  Content sha256:a10f5ef427bffbb031900d5eed130030ad1f902d411aeba3b77c21302830b432
+
+  A small plugin
+
+  It starts nothing by itself: no MCP servers, hooks or monitors.
+
+  Commands: /demo:go
+  2 files, 1 KiB
+
+  ⚠ Make sure you trust a plugin before you install it: it runs with your rights.
+
+  ❯ Install for you (user scope)
+    Install for all collaborators on this repository (project scope)
+    Install for you, in this repo only (local scope)
+    Back to plugin list
+
+  ↑/↓ to navigate · enter to select · esc to go back

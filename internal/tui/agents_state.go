@@ -28,6 +28,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 const (
@@ -140,13 +141,13 @@ func (e subagentEntry) label() string {
 		l = e.Activity
 	}
 	if e.Teammate != "" && !e.live() {
-		l = "Idle · " + e.Brief
+		l = i18n.T("Idle · ") + e.Brief
 	}
 	if e.State == core.TaskFailed && e.Error != "" && !e.live() {
-		l = "Failed: " + previewOneLine(e.Error)
+		l = i18n.T("Failed: ") + previewOneLine(e.Error)
 	}
 	if e.State == core.TaskCancelled && !e.live() {
-		l = "Stopped · " + e.Brief
+		l = i18n.T("Stopped · ") + e.Brief
 	}
 	if e.Descendants > 0 {
 		l += fmt.Sprintf(" (+%d)", e.Descendants)
@@ -526,23 +527,22 @@ func (m *model) noteTransition(old, cur subagentEntry, now time.Time) {
 // renderAgentNotice renders the reference's completion line:
 // `● Agent "Count words" finished · 22s`.
 func renderAgentNotice(st *styles, e subagentEntry, now time.Time) string {
-	name, end := fmt.Sprintf("Agent %q", e.Brief), " finished"
+	done, failed, cut := i18n.F("Agent %q finished", e.Brief), i18n.F("Agent %q failed", e.Brief), i18n.F("Agent %q was stopped", e.Brief)
 	if e.Teammate != "" {
-		name, end = fmt.Sprintf("Teammate %q", e.Teammate), " is idle"
+		done, failed, cut = i18n.F("Teammate %q is idle", e.Teammate), i18n.F("Teammate %q failed", e.Teammate), i18n.F("Teammate %q was stopped", e.Teammate)
 	}
 	dur := shortDuration(e.elapsed(now))
 	switch e.State {
 	case core.TaskFailed:
-		msg := name + " failed"
 		detail := " · " + dur
 		if e.Error != "" {
 			detail += " · " + truncate(previewOneLine(e.Error), 60)
 		}
-		return st.red.Render("●") + " " + msg + st.dim.Render(detail) + "\n\n"
+		return st.red.Render("●") + " " + failed + st.dim.Render(detail) + "\n\n"
 	case core.TaskCancelled:
-		return st.yellow.Render("●") + " " + name + " was stopped" + st.dim.Render(" · "+dur) + "\n\n"
+		return st.yellow.Render("●") + " " + cut + st.dim.Render(" · "+dur) + "\n\n"
 	default:
-		return st.green.Render("●") + " " + name + end + st.dim.Render(" · "+dur) + "\n\n"
+		return st.green.Render("●") + " " + done + st.dim.Render(" · "+dur) + "\n\n"
 	}
 }
 

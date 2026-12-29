@@ -22,6 +22,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/plugins"
 )
 
@@ -34,7 +35,7 @@ const (
 	pluginTabCount
 )
 
-var pluginTabNames = [pluginTabCount]string{"Discover", "Installed", "Marketplaces", "Errors", "Stats"}
+var pluginTabNames = [pluginTabCount]string{i18n.Mark("Discover"), i18n.Mark("Installed"), i18n.Mark("Marketplaces"), i18n.Mark("Errors"), i18n.Mark("Stats")}
 
 // pluginRow is one thing the cursor can stand on in a list.
 type pluginRow struct {
@@ -86,7 +87,7 @@ func (s *pluginSheet) rows(st *styles) (out []pluginRow) {
 		for i := range s.list {
 			if p := &s.list[i]; !p.Installed && hit(p.ID) {
 				name, market, _ := strings.Cut(p.ID, "@")
-				out = append(out, pluginRow{kind: "offer", id: p.ID, title: name, mark: st.dim.Render(" · "+market+" · ") + st.yellow.Render("suggested by this project")})
+				out = append(out, pluginRow{kind: "offer", id: p.ID, title: name, mark: st.dim.Render(" · "+market+" · ") + st.yellow.Render(i18n.T("suggested by this project"))})
 			}
 		}
 		for i := range s.shops {
@@ -107,11 +108,11 @@ func (s *pluginSheet) rows(st *styles) (out []pluginRow) {
 			row := pluginRow{kind: "plugin", id: p.ID, title: name, about: p.Description, mark: st.dim.Render(" · " + market + " · ")}
 			switch {
 			case p.Enabled:
-				row.mark += st.green.Render("✔ enabled")
+				row.mark += st.green.Render("✔ " + i18n.T("enabled"))
 			case len(p.Problems) > 0:
-				row.mark += st.red.Render("✘ failed to load")
+				row.mark += st.red.Render("✘ " + i18n.T("failed to load"))
 			default:
-				row.mark += st.dim.Render("◯ disabled")
+				row.mark += st.dim.Render("◯ " + i18n.T("disabled"))
 			}
 			open := 0
 			for _, o := range p.Options {
@@ -120,10 +121,10 @@ func (s *pluginSheet) rows(st *styles) (out []pluginRow) {
 				}
 			}
 			if open > 0 {
-				row.warn = append(row.warn, plural(open, "option", "options")+" to fill in: enter, then Configure options")
+				row.warn = append(row.warn, i18n.N(open, "%d option to fill in: enter, then Configure options", "%d options to fill in: enter, then Configure options"))
 			}
 			if n := len(p.Problems); n > 0 {
-				row.warn = append(row.warn, plural(n, "problem", "problems")+": see the Errors tab")
+				row.warn = append(row.warn, i18n.N(n, "%d problem: see the Errors tab", "%d problems: see the Errors tab"))
 			}
 			if p.Enabled || len(p.Problems) > 0 {
 				out = append(out, row)
@@ -137,14 +138,14 @@ func (s *pluginSheet) rows(st *styles) (out []pluginRow) {
 				sign = "▾"
 			}
 			if query == "" {
-				out = append(out, pluginRow{kind: "off", title: fmt.Sprintf("%s Disabled (%d)", sign, len(off))})
+				out = append(out, pluginRow{kind: "off", title: sign + " " + i18n.F("Disabled (%d)", len(off))})
 			}
 			if sign == "▾" {
 				out = append(out, off...)
 			}
 		}
 	case tabMarkets:
-		out = append(out, pluginRow{kind: "add", title: "+ Add Marketplace"})
+		out = append(out, pluginRow{kind: "add", title: "+ " + i18n.T("Add Marketplace")})
 		for i := range s.shops {
 			k, have := &s.shops[i], 0
 			for j := range s.list {
@@ -153,14 +154,14 @@ func (s *pluginSheet) rows(st *styles) (out []pluginRow) {
 				}
 			}
 			row := pluginRow{kind: "market", id: k.Name, title: "● " + k.Name, about: k.Source + "\n" +
-				fmt.Sprintf("%d available · %d installed · Updated %s", len(k.Offers), have, k.UpdatedAt.Local().Format("2006-01-02"))}
+				i18n.F("%d available · %d installed · Updated %s", len(k.Offers), have, k.UpdatedAt.Local().Format("2006-01-02"))}
 			if n := len(k.Problems); n > 0 {
-				row.warn = []string{plural(n, "problem", "problems") + ": see the Errors tab"}
+				row.warn = []string{i18n.N(n, "%d problem: see the Errors tab", "%d problems: see the Errors tab")}
 			}
 			out = append(out, row)
 		}
 		for _, name := range sortedNames(s.markets) {
-			out = append(out, pluginRow{kind: "suggested", id: name, title: "○ " + plugins.Clean(name), mark: st.yellow.Render(" suggested by this project"), about: s.markets[name]})
+			out = append(out, pluginRow{kind: "suggested", id: name, title: "○ " + plugins.Clean(name), mark: st.yellow.Render(i18n.T(" suggested by this project")), about: s.markets[name]})
 		}
 	case tabErrors:
 		for i := range s.list {
@@ -170,7 +171,7 @@ func (s *pluginSheet) rows(st *styles) (out []pluginRow) {
 		}
 		for i := range s.shops {
 			for _, x := range s.shops[i].Problems {
-				out = append(out, pluginRow{kind: "error", title: s.shops[i].Name + " (marketplace)", warn: []string{plugins.Clean(x)}})
+				out = append(out, pluginRow{kind: "error", title: i18n.F("%s (marketplace)", s.shops[i].Name), warn: []string{plugins.Clean(x)}})
 			}
 		}
 	}
@@ -353,25 +354,25 @@ func (m *model) pluginAddKey(s *pluginSheet, msg tea.KeyMsg) tea.Cmd {
 
 func (m *model) pluginMarketAdd(s *pluginSheet, src string) tea.Cmd {
 	dir := projectDir(&m.opts)
-	return m.pluginFetch(s, "Adding "+plugins.Clean(src)+"…", func(ctx context.Context) (string, error) {
+	return m.pluginFetch(s, i18n.F("Adding %s…", plugins.Clean(src)), func(ctx context.Context) (string, error) {
 		k, err := config.PluginStore().AddMarketplace(ctx, src, dir)
 		if err != nil {
 			return "", err
 		}
-		return "Added the marketplace " + k.Name + ". Its plugins are on the Discover tab.", nil
+		return i18n.F("Added the marketplace %s. Its plugins are on the Discover tab.", k.Name), nil
 	})
 }
 
 func (m *model) pluginMarketUpdate(s *pluginSheet, name string) tea.Cmd {
-	return m.pluginFetch(s, "Updating "+plugins.Clean(name)+"…", func(ctx context.Context) (string, error) {
-		return "Updated the marketplace " + plugins.Clean(name), config.PluginStore().UpdateMarketplace(ctx, name)
+	return m.pluginFetch(s, i18n.F("Updating %s…", plugins.Clean(name)), func(ctx context.Context) (string, error) {
+		return i18n.F("Updated the marketplace %s", plugins.Clean(name)), config.PluginStore().UpdateMarketplace(ctx, name)
 	})
 }
 
 func (m *model) pluginMarketRemove(s *pluginSheet, name string) tea.Cmd {
-	s.busy = "Removing…"
+	s.busy = i18n.T("Removing…")
 	return m.pluginAction(s, func(ctx context.Context) (string, error) {
-		return "Removed the marketplace " + plugins.Clean(name), config.PluginStore().RemoveMarketplace(ctx, name)
+		return i18n.F("Removed the marketplace %s", plugins.Clean(name)), config.PluginStore().RemoveMarketplace(ctx, name)
 	})
 }
 
@@ -395,59 +396,59 @@ func (m *model) pluginChoices(s *pluginSheet) (out []pluginChoice) {
 	leave := func() { s.page, s.ask, s.menu = "", "", 0 }
 	if s.tab == tabMarkets {
 		if s.ask == "remove" {
-			add("Remove "+plugins.Clean(id), func() tea.Cmd { leave(); return m.pluginMarketRemove(s, id) })
-			back("Keep it")
+			add(i18n.F("Remove %s", plugins.Clean(id)), func() tea.Cmd { leave(); return m.pluginMarketRemove(s, id) })
+			back(i18n.T("Keep it"))
 			return out
 		}
-		add("Browse plugins", func() tea.Cmd { s.goTab(tabDiscover); s.query = "@" + id; return nil })
-		add("Update marketplace", func() tea.Cmd { leave(); return m.pluginMarketUpdate(s, id) })
-		add("Remove marketplace", func() tea.Cmd { s.ask, s.menu = "remove", 0; return nil })
-		back("Back to marketplaces")
+		add(i18n.T("Browse plugins"), func() tea.Cmd { s.goTab(tabDiscover); s.query = "@" + id; return nil })
+		add(i18n.T("Update marketplace"), func() tea.Cmd { leave(); return m.pluginMarketUpdate(s, id) })
+		add(i18n.T("Remove marketplace"), func() tea.Cmd { s.ask, s.menu = "remove", 0; return nil })
+		back(i18n.T("Back to marketplaces"))
 		return out
 	}
 	p := s.installed(id)
 	if p == nil || !p.Installed {
-		back("Back to plugin list")
+		back(i18n.T("Back to plugin list"))
 		return out
 	}
 	dir := projectDir(&m.opts)
 	uninstall := func() tea.Cmd {
 		leave()
-		s.busy = "Uninstalling…"
+		s.busy = i18n.T("Uninstalling…")
 		return m.pluginAction(s, func(ctx context.Context) (string, error) {
 			_, err := config.UninstallPlugin(ctx, dir, config.PluginScope(dir, id), id, false)
-			return "Uninstalled " + id, err
+			return i18n.F("Uninstalled %s", id), err
 		})
 	}
 	if s.ask == "uninstall" {
-		add("Disable for me", func() tea.Cmd {
+		add(i18n.T("Disable for me"), func() tea.Cmd {
 			leave()
-			s.busy = "Saving…"
+			s.busy = i18n.T("Saving…")
 			return m.pluginAction(s, func(ctx context.Context) (string, error) {
-				return "Disabled " + id + " for you in this project", config.SetPluginEnabled(ctx, dir, config.PluginScopeLocal, id, false)
+				return i18n.F("Disabled %s for you in this project", id), config.SetPluginEnabled(ctx, dir, config.PluginScopeLocal, id, false)
 			})
 		})
-		add("Uninstall for everyone", uninstall)
-		back("Back to plugin list")
+		add(i18n.T("Uninstall for everyone"), uninstall)
+		back(i18n.T("Back to plugin list"))
 		return out
 	}
 	if p.Enabled {
-		add("Disable plugin", func() tea.Cmd { leave(); return m.pluginSwitch(s, id, false) })
+		add(i18n.T("Disable plugin"), func() tea.Cmd { leave(); return m.pluginSwitch(s, id, false) })
 	} else {
-		add("Enable plugin", func() tea.Cmd { leave(); return m.pluginSwitch(s, id, true) })
+		add(i18n.T("Enable plugin"), func() tea.Cmd { leave(); return m.pluginSwitch(s, id, true) })
 	}
-	add("Update now", func() tea.Cmd { leave(); return m.pluginStage(s, id, "", true) })
+	add(i18n.T("Update now"), func() tea.Cmd { leave(); return m.pluginStage(s, id, "", true) })
 	if len(p.Options) > 0 {
-		add("Configure options", func() tea.Cmd { leave(); return m.pluginConfigure(s, id) })
+		add(i18n.T("Configure options"), func() tea.Cmd { leave(); return m.pluginConfigure(s, id) })
 	}
-	add("Uninstall", func() tea.Cmd {
+	add(i18n.T("Uninstall"), func() tea.Cmd {
 		if config.PluginScope(dir, id) == config.PluginScopeProject {
 			s.ask, s.menu = "uninstall", 0
 			return nil
 		}
 		return uninstall()
 	})
-	back("Back to plugin list")
+	back(i18n.T("Back to plugin list"))
 	return out
 }
 
@@ -476,15 +477,15 @@ func (s *pluginSheet) problems() (n int) {
 
 func (m *model) renderPluginTabBar(b *textBuilder, s *pluginSheet, width int) {
 	st := m.styles
-	bar := "  " + st.accent.Render("Plugins") + "  "
+	bar := "  " + st.accent.Render(i18n.T("Plugins")) + "  "
 	for i, name := range pluginTabNames {
 		if n := s.problems(); i == tabErrors && n > 0 {
-			name = fmt.Sprintf("%s (%d)", name, n)
+			name = fmt.Sprintf("%s (%d)", i18n.Look(name), n)
 		}
-		bar += tabLabel(st, name, i == s.tab) + " "
+		bar += tabLabel(st, i18n.Look(name), i == s.tab) + " "
 	}
 	if lipgloss.Width(bar) > width { // no room for the title
-		bar = " " + strings.TrimPrefix(bar, "  "+st.accent.Render("Plugins")+"  ")
+		bar = " " + strings.TrimPrefix(bar, "  "+st.accent.Render(i18n.T("Plugins"))+"  ")
 	}
 	b.WriteString(bar + "\n\n")
 }
@@ -505,8 +506,8 @@ func writeChoices(b *textBuilder, st *styles, width, at int, labels []string) {
 func (m *model) renderPluginTab(b *textBuilder, s *pluginSheet, width int) string {
 	st := m.styles
 	if s.adding {
-		b.WriteString("  " + st.bold.Render("Add Marketplace") + "\n\n  Enter marketplace source:\n")
-		for _, x := range []string{"owner/repo (GitHub)", "https://example.com/repo.git", "./path/to/marketplace"} {
+		b.WriteString("  " + st.bold.Render(i18n.T("Add Marketplace")) + "\n\n  " + i18n.T("Enter marketplace source:") + "\n")
+		for _, x := range []string{i18n.T("owner/repo (GitHub)"), "https://example.com/repo.git", "./path/to/marketplace"} {
 			b.WriteString("  " + st.dim.Render("  · "+x) + "\n")
 		}
 		for i, l := range hardWrap(string(s.text)+"▏", max(20, width-6)) {
@@ -516,11 +517,11 @@ func (m *model) renderPluginTab(b *textBuilder, s *pluginSheet, width int) strin
 			}
 			b.WriteString(mark + " " + l + "\n")
 		}
-		return "enter to add · esc to cancel"
+		return i18n.T("enter to add · esc to cancel")
 	}
 	if s.page != "" {
 		m.renderPluginPage(b, s, width)
-		return "↑/↓ to navigate · enter to select · esc to go back"
+		return i18n.T("↑/↓ to navigate · enter to select · esc to go back")
 	}
 	rows := s.rows(st)
 	at := min(s.cursor, max(0, len(rows)-1))
@@ -551,7 +552,7 @@ func (m *model) renderPluginTab(b *textBuilder, s *pluginSheet, width int) strin
 		}
 	}
 	if first > 0 {
-		b.WriteString(st.hit(hitMove, 0, false) + "  " + st.dim.Render(fmt.Sprintf("↑ %d more above", first)) + "\n")
+		b.WriteString(st.hit(hitMove, 0, false) + "  " + st.dim.Render(i18n.F("↑ %d more above", first)) + "\n")
 	}
 	used, last := 0, first
 	for ; last < len(rows); last++ {
@@ -564,7 +565,7 @@ func (m *model) renderPluginTab(b *textBuilder, s *pluginSheet, width int) strin
 		b.WriteString(strings.Join(blocks[last], "\n") + "\n")
 	}
 	if last < len(rows) {
-		b.WriteString(st.hit(hitMove, len(rows)-1, false) + "  " + st.dim.Render(fmt.Sprintf("↓ %d more below", len(rows)-last)) + "\n")
+		b.WriteString(st.hit(hitMove, len(rows)-1, false) + "  " + st.dim.Render(i18n.F("↓ %d more below", len(rows)-last)) + "\n")
 	}
 	kind := ""
 	if len(rows) > 0 {
@@ -573,57 +574,57 @@ func (m *model) renderPluginTab(b *textBuilder, s *pluginSheet, width int) strin
 	if width < 80 {
 		switch kind {
 		case "offer":
-			return "enter for details · tab for the next tab · esc to close"
+			return i18n.T("enter for details · tab for the next tab · esc to close")
 		case "plugin":
-			return "space to toggle · enter for details · esc to close"
+			return i18n.T("space to toggle · enter for details · esc to close")
 		case "market":
-			return "enter to select · u update · r remove · esc to close"
+			return i18n.T("enter to select · u update · r remove · esc to close")
 		}
 	}
 	switch kind {
 	case "offer":
-		return "type to search · enter for details · tab for the next tab · esc to close"
+		return i18n.T("type to search · enter for details · tab for the next tab · esc to close")
 	case "plugin":
-		return "space to toggle · enter for details · tab for the next tab · esc to close"
+		return i18n.T("space to toggle · enter for details · tab for the next tab · esc to close")
 	case "off":
-		return "enter to show or hide · tab for the next tab · esc to close"
+		return i18n.T("enter to show or hide · tab for the next tab · esc to close")
 	case "market":
-		return "enter to select · u to update · r to remove · esc to close"
+		return i18n.T("enter to select · u to update · r to remove · esc to close")
 	case "skill":
-		return "enter to turn it off · tab for the next tab · esc to close"
+		return i18n.T("enter to turn it off · tab for the next tab · esc to close")
 	case "add", "suggested":
-		return "enter to add · tab for the next tab · esc to close"
+		return i18n.T("enter to add · tab for the next tab · esc to close")
 	}
-	return "tab for the next tab · esc to close"
+	return i18n.T("tab for the next tab · esc to close")
 }
 
 func (s *pluginSheet) empty() string {
 	if s.query != "" {
-		return "No plugins match your search"
+		return i18n.T("No plugins match your search")
 	}
 	switch s.tab {
 	case tabDiscover:
 		if len(s.shops) == 0 {
-			return "No marketplaces yet. Add one on the Marketplaces tab, such as anthropics/claude-plugins-official"
+			return i18n.T("No marketplaces yet. Add one on the Marketplaces tab, such as anthropics/claude-plugins-official")
 		}
-		return "Every plugin of your marketplaces is installed"
+		return i18n.T("Every plugin of your marketplaces is installed")
 	case tabInstalled:
-		return "No plugins. /plugin install ./folder, owner/repo or name@marketplace"
+		return i18n.T("No plugins. /plugin install ./folder, owner/repo or name@marketplace")
 	}
 	if s.tab == tabStats {
 		switch {
 		case s.costs == nil && s.summary != "":
 			return ""
 		case s.costs == nil:
-			return "Reading…"
+			return i18n.T("Reading…")
 		}
-		return "No skills of your own, so there is nothing to turn off."
+		return i18n.T("No skills of your own, so there is nothing to turn off.")
 	}
-	return "No plugin errors"
+	return i18n.T("No plugin errors")
 }
 
 func renderPluginSearch(b *textBuilder, st *styles, query string, width int, box bool) {
-	text, w := st.dim.Render("⌕ Search…"), max(20, width-6)
+	text, w := st.dim.Render(i18n.T("⌕ Search…")), max(20, width-6)
 	if query != "" {
 		text = "⌕ " + truncate(query, w-6) + "▏"
 	}
@@ -701,11 +702,11 @@ func (m *model) renderPluginPage(b *textBuilder, s *pluginSheet, width int) {
 		if k := s.market(s.page); k != nil {
 			b.WriteString("  " + st.bold.Render(k.Name) + "\n  " + st.dim.Render(truncate(k.Source, max(10, width-4))) + "\n")
 			para(k.Description)
-			field("Available", plural(len(k.Offers), "plugin", "plugins"))
-			field("Updated", k.UpdatedAt.Local().Format("2006-01-02 15:04"))
+			field(i18n.T("Available"), i18n.N(len(k.Offers), "%d plugin", "%d plugins"))
+			field(i18n.T("Updated"), k.UpdatedAt.Local().Format("2006-01-02 15:04"))
 		}
 		if s.ask == "remove" {
-			b.WriteString("\n  Remove this marketplace?\n")
+			b.WriteString("\n  " + i18n.T("Remove this marketplace?") + "\n")
 		}
 	} else if p := s.installed(s.page); p != nil {
 		name, market, _ := strings.Cut(p.ID, "@")
@@ -715,20 +716,20 @@ func (m *model) renderPluginPage(b *textBuilder, s *pluginSheet, width int) {
 			return strings.ReplaceAll(", "+strings.Join(list, ", "), ", "+name+":", ", ")[2:]
 		}
 		field("Version", p.Version)
-		field("Status", map[bool]string{true: "Enabled", false: "Disabled"}[p.Enabled])
-		field("Decided by", p.Reason)
-		field("Source", plugins.Clean(p.Source))
-		field("Skills", own(p.Skills))
-		field("Agents", own(p.Agents))
-		field("MCP servers", strings.Join(p.Servers, ", "))
-		field("Language servers", strings.Join(p.Languages, ", "))
-		field("Output styles", own(p.Styles))
-		field("Themes", own(p.Themes))
-		field("Workflows", strings.Join(p.Workflows, ", "))
-		field("Monitors", strings.Join(p.Monitors, ", "))
-		field("Programs (bin/)", strings.Join(p.Programs, ", "))
+		field(i18n.T("Status"), map[bool]string{true: i18n.T("Enabled"), false: i18n.T("Disabled")}[p.Enabled])
+		field(i18n.T("Decided by"), p.Reason)
+		field(i18n.T("Source"), plugins.Clean(p.Source))
+		field(i18n.T("Skills"), own(p.Skills))
+		field(i18n.T("Agents"), own(p.Agents))
+		field(i18n.T("MCP servers"), strings.Join(p.Servers, ", "))
+		field(i18n.T("Language servers"), strings.Join(p.Languages, ", "))
+		field(i18n.T("Output styles"), own(p.Styles))
+		field(i18n.T("Themes"), own(p.Themes))
+		field(i18n.T("Workflows"), strings.Join(p.Workflows, ", "))
+		field(i18n.T("Monitors"), strings.Join(p.Monitors, ", "))
+		field(i18n.T("Programs (bin/)"), strings.Join(p.Programs, ", "))
 		if p.Hooks > 0 {
-			field("Hooks", plural(p.Hooks, "file", "files"))
+			field(i18n.T("Hooks"), i18n.N(p.Hooks, "%d file", "%d files"))
 		}
 		for _, x := range p.Problems {
 			for _, l := range wrapText("⚠ "+x, max(20, width-4)) {
@@ -736,7 +737,7 @@ func (m *model) renderPluginPage(b *textBuilder, s *pluginSheet, width int) {
 			}
 		}
 		if s.ask == "uninstall" {
-			b.WriteString("\n  This project's settings enable it for everyone who works here.\n")
+			b.WriteString("\n  " + i18n.T("This project's settings enable it for everyone who works here.") + "\n")
 		}
 	}
 	b.WriteString("\n")
