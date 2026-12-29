@@ -504,8 +504,9 @@ func TestGoalFlowKeepsThePersonsFlags(t *testing.T) {
 	f := newFlowServer(t, model.NewScript(implemented("one"), verified(true),
 		step("summarize", tc("complete_workflow", map[string]any{"summary": "done", "files": []string{}}))), true)
 	ctx := context.Background()
+	now := core.Now().Add(-time.Minute)
 	turn := func(id string, mode core.PermissionMode, meta map[string]string) {
-		now := core.Now()
+		now = now.Add(time.Second)
 		x := core.DefaultExecutionConfig()
 		x.PermissionMode = mode
 		if err := f.st.CreateTask(ctx, &core.Task{ID: id, AgentID: "agt_g", SessionID: f.sess.ID, State: core.TaskCompleted, Input: "x", Execution: x, Metadata: meta, CreatedAt: now, Version: 1}); err != nil {
