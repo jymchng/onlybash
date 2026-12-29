@@ -1161,12 +1161,13 @@ It finds the settings on macOS, Windows and WSL. Elsewhere, name the file:
 number (`files_1`). One with a space or another character in its name is left out, and the
 command says so.
 
-### Importing from Codex, Gemini CLI and Cursor
+### Importing from Claude Code, Codex, Gemini CLI and Cursor
 
 `/import`, or `onlybash import` in a shell, brings over what you set up for another agent:
 
 ```
-onlybash import                   # lists what all three have, then asks
+onlybash import                   # lists what all of them have, then asks
+onlybash import claude            # settings, hooks, servers and notes of Claude Code
 onlybash import codex --dry-run   # only lists
 onlybash import cursor --yes      # for a script
 ```
@@ -1183,7 +1184,8 @@ to run.
 | skills | skills, without hidden files and key files |
 | Cursor's rules | rules; one with only a description, or none, a skill |
 
-`~/.codex/AGENTS.md` and a project's `AGENTS.md` are read where they are. Your own things go to
+`~/.codex/AGENTS.md` and a project's `AGENTS.md` are read where they are. What of Claude Code
+comes over is [below](#coming-from-claude-code). Your own things go to
 `~/.onlybash`, those of the current folder to its `.onlybash`, `AGENTS.md` and `.mcp.json`.
 
 * **No key is copied or shown.** Each value of a server's `env` and headers becomes a variable,
@@ -1196,6 +1198,31 @@ to run.
   `all` and `--yes` leave it, and picking it asks once more.
 * What has no counterpart, such as a list of a server's tools, is named and left out. Look at
   that before you turn a server on.
+
+#### Coming from Claude Code
+
+Much needs no import: OnlyBash reads `CLAUDE.md`, rules, skills, commands, agents, output styles,
+themes, workflows and the agents' memory in `~/.claude` and in a project's `.claude`, and a
+project's `.mcp.json`, where they are, also when they change later. `onlybash import claude` brings
+over the rest. It changes nothing in `~/.claude` or `~/.claude.json`.
+
+| of Claude Code | here |
+| --- | --- |
+| `settings.json`, yours, the project's and `settings.local.json` | the settings that OnlyBash knows, in the file of the same name; those without effect are named |
+| permission rules and folders | added to yours; none of yours goes. A rule that may mean something else here is named |
+| a project's allow rules and other settings that [no repository can set](configuration.md#what-a-committed-file-may-set) | not marked: if you pick them they go to `.onlybash/settings.local.json`, your own file for this project |
+| `env` | under OnlyBash's names where these differ. What may be a key is named and not copied |
+| hooks | added to yours. **None runs until you approve them in `/hooks`.** The scripts stay where they are |
+| `statusLine`, `fileSuggestion`, `apiKeyHelper` | the same command, shown before you agree |
+| `model`, the mode `bypassPermissions` | not marked: pick them if you want them |
+| MCP servers in `~/.claude.json`, yours and those for this project only | off until `/mcp enable NAME`; a project's go to `.onlybash/settings.local.json` |
+| `keybindings.json` | a copy |
+| auto memory of this project | a copy, when OnlyBash has no notes about it yet |
+| plugins that were on | the commands that install them, to look at each |
+| approvals of a project's servers, trust in folders, the login, conversations | stay there. OnlyBash asks anew |
+
+A `settings.local.json` that came with the repository is left out. `CLAUDE_CONFIG_DIR` is where it
+looks when it is set.
 
 It copies once. A later change over there comes with the next import. The agent cannot run
 it for you, except with `--dry-run`.

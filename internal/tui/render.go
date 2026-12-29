@@ -183,6 +183,7 @@ type Options struct {
 	Attached             bool // opened with onlybash attach; Ctrl+Z detaches the client
 	TitleAuto            bool // SessionTitle is not a name the person gave
 	AgentHub             bool
+	FromClaudeCode       bool // a first start beside Claude Code: names /import
 	JustUpdated          bool
 }
 
