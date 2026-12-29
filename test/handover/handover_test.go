@@ -299,7 +299,7 @@ func TestReleasedHandsOver(t *testing.T) {
 			t.Errorf("the secret of %s is nowhere: it was not tried", may)
 		}
 		for _, name := range got {
-			if name != may && name != may+".journal" {
+			if !strings.HasPrefix(name, may) { // its journal, and its last good copy
 				t.Errorf("the secret of %s is in %s", may, name)
 			}
 		}
