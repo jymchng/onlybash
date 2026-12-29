@@ -883,7 +883,7 @@ outside.
 
 `model.delta` (`{"text","turn"}`) is emitted as the provider generates the
 text (Anthropic, OpenAI-compatible chat completions with `stream: true`,
-ChatGPT/Codex), batched to at most one event per 96 bytes or 30 ms; a
+ChatGPT/Codex), batched to at most one event per 96 bytes or 30 ms (the first words of an answer at once, the batch after them after 60 ms); a
 provider that does not stream gets its text in 96-byte events after the
 call. Concatenated, a turn's deltas equal the assistant text.
 `model.restart` (`{"turn"}`) says a broken stream is being sent again (or
