@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-518t/proj
+
+⚠ Prompt caching is off (DISABLE_PROMPT_CACHING), so every
+  turn pays for the whole conversation anew. To turn it on,
+  take the variable away and run onlybash restart
+
+❯ calls:
+  [["ask_user_question",{"questions":[{"question":"Which
+  one?","header":"Which","options":[{"label":"Small","descri
+  ption":"a"},{"label":"Large","description":"b"}]}]}],["bas
+  h",{"command":"echo after > after.txt"}]]
+
+
+
+
+────────────────────────────────────────────────────────────
+  Ask · Which
+
+  Which one?
+
+  ❯ 1. Small
+       a
+    2. Large
+       b
+    3. Type something else
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

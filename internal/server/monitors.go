@@ -84,6 +84,9 @@ func (e *Executor) startMonitors(ctx context.Context, task *core.Task, session *
 // endMonitors ends a conversation's monitors, but for those with a key in keep,
 // and waits for their end.
 func (e *Executor) endMonitors(session string, keep map[string]bool) {
+	if keep == nil { // the conversation is over, not only a turn
+		e.endListening(session)
+	}
 	e.monitorsMu.Lock()
 	defer e.monitorsMu.Unlock()
 	for key, id := range e.monitors[session] {
@@ -97,8 +100,9 @@ func (e *Executor) endMonitors(session string, keep map[string]bool) {
 	}
 }
 
-// monitored adds the conversations that have monitors to ids.
+// monitored adds the conversations that have monitors or channels to ids.
 func (e *Executor) monitored(ids []string) []string {
+	ids = e.listening(ids)
 	e.monitorsMu.Lock()
 	defer e.monitorsMu.Unlock()
 	for id := range e.monitors {

@@ -67,3 +67,6 @@ func IsCmd(path string) bool {
 	base := strings.ToLower(filepath.Base(path))
 	return base == "cmd" || base == "cmd.exe"
 }
+
+// IsPosix reports whether path is a shell that reads quotes as sh does.
+func IsPosix(path string) bool { return !IsCmd(path) && !isPowerShell(path) }

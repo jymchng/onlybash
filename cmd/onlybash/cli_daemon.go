@@ -55,9 +55,15 @@ func runDaemonCmd(args []string, stdout, stderr io.Writer) int {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		mgr := daemonManager()
-		_, lock, err := mgr.Connect(ctx, "ssh")
+		c, lock, err := mgr.Connect(ctx, "ssh")
 		if err != nil {
 			return fail(stderr, err)
+		}
+		if upgradeDaemon(ctx, mgr, c, lock, stderr) != c {
+			// Another one runs now, and it has another address.
+			if _, lock, err = mgr.Connect(ctx, "ssh"); err != nil {
+				return fail(stderr, err)
+			}
 		}
 		if asJSON {
 			if err := emitJSON(stdout, map[string]any{"url": lock.URL, "version": lock.Version, "pid": lock.PID, "socket": lock.Socket}); err != nil {

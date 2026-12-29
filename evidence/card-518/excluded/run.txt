@@ -1,0 +1,14 @@
+#### sandbox without excludedCommands: touch outside the project
+The command said: {"duration_ms":295,"exit_code":1,"ok":true,"output_truncated":false,"sandbox":{"likely_denied":true,"mode":"workspace-write","network":false},"stderr":"touch: cannot touch '/data/workspace/wt/tmp-518/
+
+#### excludedCommands: touch *
+The command said: {"duration_ms":3,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_out":false,"unsandboxed":true}
+b
+
+#### behind another command it stays inside
+The command said: {"duration_ms":189,"exit_code":1,"ok":true,"output_truncated":false,"sandbox":{"likely_denied":true,"mode":"workspace-write","network":false},"stderr":"touch: cannot touch '/data/workspace/wt/tmp-518/
+b
+
+#### a repository's list does nothing
+The command said: {"duration_ms":287,"exit_code":1,"ok":true,"output_truncated":false,"sandbox":{"likely_denied":true,"mode":"workspace-write","network":false},"stderr":"touch: cannot touch '/data/workspace/wt/tmp-518/
+b

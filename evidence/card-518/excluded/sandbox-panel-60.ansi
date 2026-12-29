@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/tmp/ob-518t/proj[39m
+
+[38;5;214m⚠ Prompt caching is off (DISABLE_PROMPT_CACHING), so every[39m
+[38;5;214m  turn pays for the whole conversation anew. To turn it on,[39m
+[38;5;214m  take the variable away and run onlybash restart[39m
+
+
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSandbox[0m
+
+  Commands in the sandbox can write in the project folder
+    only, and have no network unless sandboxNetwork is on.
+
+    1. Sandbox commands, with auto-allow
+  [1m❯ 2. Sandbox commands, with regular permissions ✓[0m
+    3. No sandbox
+
+  Not in the sandbox, by excludedCommands: docker compose
+    *, make up
+
+  Always on here, asked for by
+    /tmp/ob-518t/home/.onlybash/settings.json. What you
+    choose can only add to it.
+
+  [38;5;245mKept for this project, in your OnlyBash folder[39m
+
+  [38;5;245m↑/↓ to select · enter to choose · esc to cancel[39m
+

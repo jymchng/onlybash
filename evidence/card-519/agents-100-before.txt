@@ -1,0 +1,142 @@
+== started
+● Agent(read part 9)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 8)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 7)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 6)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 5)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 4)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 3)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 2)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 1)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 0)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+Thought for 1s, ran 12 agents
+
+● Twelve agents are at work.
+
+✻ Brewed for 1s · done 10:21 · 200 tokens · $0.02
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents · ↓ to manage
+  ● main
+  ◯ a2  Bash(echo 2 > f2.txt; sleep 6)                                                           2s
+  ◯ a5  Bash(echo 5 > f5.txt; sleep 9)                                                           2s
+  ◯ a4  Bash(echo 4 > f4.txt; sleep 8)                                                           1s
+  ◯ a3  read part 3                                                                              1s
+
+== later
+● Agent(read part 2)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 1)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 0)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+Thought for 1s, ran 12 agents
+
+● Twelve agents are at work.
+
+✻ Brewed for 1s · done 10:21 · 200 tokens · $0.02
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents · ↓ to manage
+  ● main
+  ◯ a2  Bash(sleep 6) (+1)                                                                      14s
+  ◯ a5  Bash(sleep 6)                                                                           14s
+  ◯ a4  Bash(sleep 6)                                                                           13s
+  ◯ a3  Bash(sleep 6)                                                                           13s
+  ◯ a6  Bash(sleep 6)                                                                           13s
+  ◯ a11  Bash(echo 11 > f11.txt; sleep 15)                                                      12s
+  … +6 more
+
+== /tasks
+
+● Agent(read part 3)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 2)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 1)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(read part 0)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+Thought for 1s, ran 12 agents
+
+● Twelve agents are at work.
+
+✻ Brewed for 1s · done 10:21 · 200 tokens · $0.02
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Background
+  15 background tasks
+
+  ❯ ● a2: read part 2                                      agent · running · 17s · standin-1
+    ● a2n: check part 2                                    agent · running · 9s · standin-1
+    ● a5: read part 5                                      agent · running · 17s · standin-1
+    ● a4: read part 4                                      agent · running · 16s · standin-1
+    ● a3: read part 3                                      agent · running · 16s · standin-1
+    ● a6: read part 6                                      agent · running · 16s · standin-1
+    ● a11: read part 11                                    agent · running · 15s · standin-1
+    ● a9: read part 9                                      agent · running · 15s · standin-1
+    ● a10: read part 10                                    agent · running · 14s · standin-1
+    ● a0: read part 0                                      agent · running · 13s · standin-1
+    ● a0n: check part 0                                    agent · running · 8s · standin-1
+    ● a1: read part 1                                      agent · running · 13s · standin-1
+    ● a1n: check part 1                                    agent · running · 7s · standin-1
+    ● a8: read part 8                                      agent · running · 13s · standin-1
+    ● a7: read part 7                                      agent · running · 12s · standin-1
+      Earlier in this session (0)
+
+  ↑/↓ to navigate · x to stop · enter to view · esc to close
+
+== a0 stopped with x
+✻ Pondered for 0s · done 10:21 · 100 tokens · $0.01
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Background
+  13 background tasks
+
+    ● a2n: check part 2                                    agent · running · 23s · standin-1
+    ● a5: read part 5                                      agent · running · 31s · standin-1
+    ● a4: read part 4                                      agent · running · 31s · standin-1
+    ● a3: read part 3                                      agent · running · 30s · standin-1
+    ● a6: read part 6                                      agent · running · 30s · standin-1
+    ● a11: read part 11                                    agent · running · 29s · standin-1
+    ● a9: read part 9                                      agent · running · 29s · standin-1
+    ● a10: read part 10                                    agent · running · 28s · standin-1
+    ● a0n: check part 0                                    agent · running · 22s · standin-1
+  ❯ ● a1: read part 1                                      agent · running · 27s · standin-1
+    ● a1n: check part 1                                    agent · running · 21s · standin-1
+    ● a8: read part 8                                      agent · running · 27s · standin-1
+    ● a7: read part 7                                      agent · running · 27s · standin-1
+      Earlier in this session (2)
+
+  ↑/↓ to navigate · x to stop · enter to view · esc to close
+
+== /usage
+  Session
+  Estimated cost:         $0.0300
+  Total duration (API):   1s
+  Total duration (wall):  40s
+  Turns:                  2

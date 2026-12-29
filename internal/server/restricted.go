@@ -69,6 +69,7 @@ func applyRestricted(cfg *runtime.Config, task *core.Task) {
 	cfg.Languages, cfg.PluginBins, cfg.AutoMemory, cfg.Worktrees = nil, nil, nil, nil
 	if cfg.Sandbox != nil {
 		cfg.Sandbox.AllowUnsandboxed = false
+		cfg.Sandbox.Excluded = nil // sandbox.excludedCommands: nothing leaves it, whoever listed it
 	}
 	cfg.NoWeb = !runtime.NamesTool(task.Metadata["tools"], "web_fetch") && !runtime.NamesTool(task.Metadata["tools"], "web_search")
 }

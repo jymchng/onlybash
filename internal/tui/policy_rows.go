@@ -59,7 +59,7 @@ func (m *model) policyRows() [][2]string {
 	rows = append(rows, [2]string{i18n.T("Fallback models"), text})
 	budget := i18n.T("none · setting defaultSessionBudgetUsd")
 	if usd := st.DefaultSessionBudgetUSD; usd > 0 {
-		budget = i18n.F("$%.2f for each conversation · setting defaultSessionBudgetUsd", usd)
+		budget = i18n.F("%s for each conversation · setting defaultSessionBudgetUsd", i18n.Dollars(usd, 2))
 	}
 	return append(rows, [2]string{i18n.T("Budget"), budget})
 }
