@@ -86,7 +86,7 @@ func ask(ctx context.Context, path string, v any) error {
 	default:
 		return errs.Errorf("GitHub's list of releases answers HTTP %d; nothing was changed. Try again later", resp.StatusCode)
 	}
-	if err := json.NewDecoder(resp.Body).Decode(v); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(v); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -200,7 +200,10 @@ func download(ctx context.Context, url string) ([]byte, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, errs.Errorf("download %s: HTTP %d; nothing was changed. Try again later", filepath.Base(url), resp.StatusCode)
 	}
-	b, err := io.ReadAll(io.LimitReader(resp.Body, 256<<20))
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maxArchive+1))
+	if len(b) > maxArchive {
+		return nil, errs.Errorf("%s is larger than %d MB, which no release is; nothing was changed", filepath.Base(url), maxArchive>>20)
+	}
 	if err != nil && ctx.Err() == nil {
 		err = errs.Errorf("the download of %s broke off after %d KiB (%w); nothing was changed. Try again", filepath.Base(url), len(b)>>10, err)
 	}
@@ -266,4 +269,20 @@ func replace(exe string, bin []byte) error {
 		return errs.Errorf("%w; %s is unchanged", disk.Explain(err), exe)
 	}
 	return nil
+}
+
+// The most that is taken of a release: ten times what one has.
+const (
+	maxArchive = 256 << 20
+	maxProgram = 512 << 20
+)
+
+// readProgram reads the program out of an archive: a small one can unpack to
+// any size.
+func readProgram(r io.Reader) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(r, maxProgram+1))
+	if len(b) > maxProgram {
+		return nil, errs.Errorf("the program in the archive is larger than %d MB; nothing was changed", maxProgram>>20)
+	}
+	return b, err
 }

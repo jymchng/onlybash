@@ -11,7 +11,6 @@ package remote
 // that socket. Nothing listens on the remote machine but its loopback.
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -272,14 +271,20 @@ func (r *Registry) run(ctx context.Context, h config.RemoteHost, script string) 
 	r.ssh.masters[h.SSH+"\x00"+strings.Join(h.SSHOptions, "\x00")] = h
 	r.ssh.mu.Unlock()
 	args = append(args, h.SSH, "sh -c "+shQuote(script))
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	cmd := exec.CommandContext(ctx, sshCommand(), args...)
-	var stdout, stderr bytes.Buffer
+	stdout, stderr := capped{most: maxSSHAnswer, over: cancel}, capped{most: maxSSHSaid}
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	cmd.Stdin = nil
 	cmd.Cancel = func() error { return endSSH(cmd.Process) }
 	cmd.WaitDelay = sshEndWait
 	// ErrWaitDelay: the command ended well, a helper of ssh still has its output.
-	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) {
+	err = cmd.Run()
+	if stdout.cut {
+		return "", errs.Errorf("%s sent more than %d KB where a short answer was expected; it was not read further. Does its shell write something at login?", h.SSH, maxSSHAnswer>>10)
+	}
+	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 		exit := -1
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
@@ -456,7 +461,7 @@ func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteH
 	}
 	args = append(args, "-N", "-L", sock+":127.0.0.1:"+port, h.SSH)
 	cmd := exec.Command(sshCommand(), args...)
-	var stderr bytes.Buffer
+	stderr := capped{most: maxSSHSaid}
 	cmd.Stderr = &stderr
 	cmd.WaitDelay = sshEndWait
 	if err := cmd.Start(); err != nil {
@@ -597,7 +602,7 @@ func (r *Registry) sshClient(ctx context.Context, name string, h config.RemoteHo
 	if cc, ok := r.clients[name]; ok && cc.tok == t.key {
 		return cc.c, nil
 	}
-	c := client.New(sshBaseURL, client.WithToken(t.key), client.WithHTTPClient(&http.Client{Transport: t.tr, Timeout: requestTimeout}))
+	c := client.New(sshBaseURL, client.WithToken(t.key), client.WithHTTPClient(&http.Client{Transport: t.tr, Timeout: requestTimeout}), client.WithAnswerLimit(client.FollowedHost))
 	r.dropClient(name)
 	r.clients[name] = cachedClient{cfg: h, tok: t.key, c: c}
 	return c, nil
@@ -614,7 +619,7 @@ func (r *Registry) sshHandshake(ctx context.Context, name string, h config.Remot
 			out.Status, out.Reason = sshStatus(err), err.Error()
 			return out
 		}
-		c := client.New(sshBaseURL, client.WithToken(t.key), client.WithHTTPClient(&http.Client{Transport: t.tr, Timeout: 10 * time.Second}))
+		c := client.New(sshBaseURL, client.WithToken(t.key), client.WithHTTPClient(&http.Client{Transport: t.tr, Timeout: 10 * time.Second}), client.WithAnswerLimit(client.FollowedHost))
 		hctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		info, err := c.RuntimeInfo(hctx)
 		cancel()

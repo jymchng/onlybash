@@ -97,7 +97,7 @@ func (c *Client) UploadBundle(ctx context.Context, r io.Reader, size int64) (str
 	var out struct {
 		BundleID string `json:"bundle_id"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+	if err := json.NewDecoder(c.answer(resp.Body)).Decode(&out); err != nil {
 		return "", errs.Errorf("decode bundle answer: %w", err)
 	}
 	return out.BundleID, nil

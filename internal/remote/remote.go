@@ -263,7 +263,7 @@ func (r *Registry) ClientContext(ctx context.Context, name string) (*client.Clie
 		tr = newHostTransport(base)
 	}
 	hc := &http.Client{Transport: tr, Timeout: requestTimeout}
-	c := client.New(u.String(), client.WithToken(tok), client.WithHTTPClient(hc))
+	c := client.New(u.String(), client.WithToken(tok), client.WithHTTPClient(hc), client.WithAnswerLimit(client.FollowedHost))
 	r.clients[name] = cachedClient{cfg: h, tok: tok, c: c, tr: tr}
 	delete(r.checks, name)
 	return c, nil
@@ -372,7 +372,7 @@ func (r *Registry) handshake(ctx context.Context, name string) Check {
 
 // judge is a handshake's verdict on a host's runtime info.
 func (r *Registry) judge(out Check, info *client.RuntimeInfo) Check {
-	out.Version, out.MachineID, out.APIVersion, out.Capabilities = info.Version, info.MachineID, info.APIVersion, info.Capabilities
+	out.Version, out.MachineID, out.APIVersion, out.Capabilities = short(info.Version), short(info.MachineID), info.APIVersion, info.Capabilities[:min(len(info.Capabilities), 200)]
 	if info.APIVersion < MinAPIVersion || info.APIVersion > MaxAPIVersion {
 		out.Status, out.Reason = StatusIncompatible, fmt.Sprintf("incompatible api_version %d (this OnlyBash speaks %d)", info.APIVersion, MaxAPIVersion)
 		return out
