@@ -70,7 +70,7 @@ func TestFieldsOfANewerVersionAreKept(t *testing.T) {
 				change("changed by the older version", 6)
 				must(t, m.Save()) // whole
 				change("twice", 7)
-				must(t, m.CreateSchedule(ctx, &core.Schedule{ID: fmt.Sprint("sch_", i), Status: core.ScheduleActive, Prompt: "x"}))
+				must(t, m.CreateSchedule(ctx, &core.Schedule{ID: fmt.Sprint("sch_new", i), Status: core.ScheduleActive, Prompt: "x"}))
 				must(t, m.Save()) // to the journal, if there is one
 				if how != "killed, then folded" {
 					must(t, m.Close())
