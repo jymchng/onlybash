@@ -35,7 +35,7 @@ func (m *model) restartCommand() tea.Cmd {
 	case m.flow.active():
 		return say("goal-max is at work. Let it finish, or cancel it first.")
 	}
-	if m.opts.NewProgram() && (len(m.queued) > 0 || m.stashedDraft != "") {
+	if m.opts.NewProgram() && (len(m.queued) > 0 || m.stashedDraft != nil) {
 		// The new version is another process: what is only here would be lost.
 		return say("Not restarted: " + map[bool]string{true: "messages wait to be sent", false: "a text is stashed (ctrl+s)"}[len(m.queued) > 0] +
 			", and the new version would not have them.")

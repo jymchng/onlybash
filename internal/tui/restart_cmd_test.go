@@ -44,7 +44,7 @@ func TestRestartCommand(t *testing.T) {
 
 	// Another process would not have what waits here.
 	updated = true
-	for _, with := range []func(*model){func(m *model) { m.queued = []string{"x"} }, func(m *model) { m.stashedDraft = "x" }} {
+	for _, with := range []func(*model){func(m *model) { m.queued = []string{"x"} }, func(m *model) { m.stashedDraft = []string{"x"} }} {
 		m = start()
 		if with(&m); m.runCommand("/restart", "") != nil || m.moved != nil || !strings.Contains(last(&m), "Not restarted") {
 			t.Errorf("%+v %s", m.moved, last(&m))
