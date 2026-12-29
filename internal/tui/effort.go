@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -14,11 +13,11 @@ import (
 
 // effortAbout is what each level of config.EffortLevels is for.
 var effortAbout = map[string]string{
-	"low":    "quick answers and simple edits; fewest tokens",
-	"medium": "most everyday tasks",
-	"high":   "careful work on harder problems",
-	"xhigh":  "long, difficult coding and agent work",
-	"max":    "the hardest problems, when cost matters least",
+	"low":    i18n.Mark("quick answers and simple edits; fewest tokens"),
+	"medium": i18n.Mark("most everyday tasks"),
+	"high":   i18n.Mark("careful work on harder problems"),
+	"xhigh":  i18n.Mark("long, difficult coding and agent work"),
+	"max":    i18n.Mark("the hardest problems, when cost matters least"),
 }
 
 // effortInForce is a reasoning effort level, where it comes from, and what
@@ -36,7 +35,7 @@ func (o *Options) effortFor(id string) effortInForce {
 	}
 	switch {
 	case o.Effort != "" && o.EffortPicked:
-		return effortInForce{level: o.Effort, from: "chosen in this session"}
+		return effortInForce{level: o.Effort, from: i18n.T("chosen in this session")}
 	case o.Effort != "":
 		return effortInForce{level: o.Effort, from: "--effort"}
 	}
@@ -54,7 +53,7 @@ func savedIn(s config.SavedEffort) string {
 		where = strings.ToLower(name[:1]) + name[1:]
 	}
 	if s.Key == "modelSettings" {
-		return where + ", for this model"
+		return where + i18n.T(", for this model")
 	}
 	return where + ", " + s.Key
 }
@@ -136,10 +135,10 @@ func (m *model) effortCommand(args string) {
 	}
 	now := m.effortFor(m.provider, m.opts.Model)
 	keep := firstNonEmptyStr(now.level, "auto")
-	m.askSwitch(&switchAsk{title: "Change the effort to " + level + "?", text: text, keep: keep,
+	m.askSwitch(&switchAsk{title: i18n.F("Change the effort to %s?", level), text: text, keep: keep,
 		yes: func(m *model) tea.Cmd { m.setEffort(args); return nil },
 		no: func(m *model) tea.Cmd {
-			m.sessionReply(strings.TrimSpace("/effort "+args), "Not changed. Effort level: "+now.String()+".", false)
+			m.sessionReply(strings.TrimSpace("/effort "+args), i18n.F("Not changed. Effort level: %s.", now.String()), false)
 			return nil
 		}})
 }
@@ -158,66 +157,66 @@ func (m *model) setEffort(args string) {
 // effortText does what /effort says and tells it.
 func (m *model) effortText(provider, id, args string) (text string, failed bool) {
 	level, session := parseEffort(args)
-	usage := "/effort LEVEL [--session]. LEVEL is " + strings.Join(config.EffortLevels, ", ") + " auto, or ultracode [on|off]."
+	usage := i18n.F("/effort LEVEL [--session]. LEVEL is %s auto, or ultracode [on|off].", strings.Join(config.EffortLevels, ", "))
 	var said []string
 	say := sayTo(&said)
 	switch {
 	case (level == "" || level == "status") && !session:
-		say("Effort level: %s.", m.effortFor(provider, id))
+		say(i18n.Mark("Effort level: %s."), m.effortFor(provider, id))
 		if m.opts.ultracodeOn() {
-			say("Ultracode is on: the model plans workflows without being asked.")
+			say(i18n.Mark("Ultracode is on: the model plans workflows without being asked."))
 		}
 		if low := m.opts.SavedEffort.Passed(id); low != "" && m.opts.effortFor(id).from == "" {
-			say("effortLevel (%s) in user settings is not used for %s: choose a level here to save one for it.", low, id)
+			say(i18n.Mark("effortLevel (%s) in user settings is not used for %s: choose a level here to save one for it."), low, id)
 		}
 		if level == "" {
-			say("Usage: %s", usage)
+			say(i18n.Mark("Usage: %s"), usage)
 		}
 	case effortAbout[level] != "":
 		m.opts.Effort, m.opts.EffortPicked = level, true
 		switch {
 		case level == "max":
-			say("Set effort level to max for this session only (max is never saved): %s.", effortAbout[level])
+			say(i18n.Mark("Set effort level to max for this session only (max is never saved): %s."), i18n.Look(effortAbout[level]))
 		case session:
-			say("Set effort level to %s for this session only: %s.", level, effortAbout[level])
+			say(i18n.Mark("Set effort level to %s for this session only: %s."), level, i18n.Look(effortAbout[level]))
 		default:
 			next, err := m.opts.SavedEffort.Save(id, level)
 			if err != nil {
-				say("Set effort level to %s for this session only: it could not be saved: %v", level, err)
+				say(i18n.Mark("Set effort level to %s for this session only: it could not be saved: %v"), level, err)
 				failed = true
 				break
 			}
 			m.opts.SavedEffort = next
-			say("Set effort level to %s, saved for %s in new sessions: %s.", level, id, effortAbout[level])
+			say(i18n.Mark("Set effort level to %s, saved for %s in new sessions: %s."), level, id, i18n.Look(effortAbout[level]))
 			if s := next.For(id); s.Key != "modelSettings" || s.Path != config.SettingsPath() {
-				say("In this folder new sessions still start with %s (%s).", s.Level, savedIn(s))
+				say(i18n.Mark("In this folder new sessions still start with %s (%s)."), s.Level, savedIn(s))
 			}
 		}
 		if e := m.effortFor(provider, id); e.from == envvar.EffortLevel || e.taken != level {
-			say("In force now: %s.", e)
+			say(i18n.Mark("In force now: %s."), e)
 		}
 	case effortReset(level):
 		m.opts.Effort, m.opts.EffortPicked = "", false
 		if session {
-			say("Cleared this session's effort level.")
+			say(i18n.Mark("Cleared this session's effort level."))
 		} else if next, err := m.opts.SavedEffort.Save(id, ""); err != nil {
-			say("Cleared this session's effort level, but not the saved one: %v", err)
+			say(i18n.Mark("Cleared this session's effort level, but not the saved one: %v"), err)
 			failed = true
 		} else {
 			m.opts.SavedEffort = next
-			say("Cleared the effort level of this session and the one saved for %s.", id)
+			say(i18n.Mark("Cleared the effort level of this session and the one saved for %s."), id)
 		}
-		say("Effort level: %s.", m.effortFor(provider, id))
+		say(i18n.Mark("Effort level: %s."), m.effortFor(provider, id))
 	default:
-		say("Unknown effort level %q. Usage: %s", level, usage)
+		say(i18n.Mark("Unknown effort level %q. Usage: %s"), level, usage)
 		failed = true
 	}
 	return strings.Join(said, " "), failed
 }
 
-// sayTo adds sentences to said.
+// sayTo adds sentences to said: marked ones, which it translates.
 //
 //go:noinline
 func sayTo(said *[]string) func(format string, a ...any) {
-	return func(format string, a ...any) { *said = append(*said, fmt.Sprintf(format, a...)) }
+	return func(format string, a ...any) { *said = append(*said, i18n.F(format, a...)) }
 }

@@ -38,11 +38,11 @@ type memorySheet struct {
 
 func (m *model) openMemory() {
 	if host := m.host(); host != "" {
-		m.sessionReply("/memory", "This conversation works on "+host+", and its memory files are there. Ask for them in a prompt.", true)
+		m.sessionReply("/memory", i18n.F("This conversation works on %s, and its memory files are there. Ask for them in a prompt.", host), true)
 		return
 	}
 	if m.opts.RemoteServer {
-		m.history = append(m.history, m.styles.dim.Render("  /memory is available with the per-user daemon.")+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render("  "+i18n.T("/memory is available with the per-user daemon."))+"\n\n")
 		return
 	}
 	dir := projectDir(&m.opts)
@@ -81,7 +81,7 @@ func (m *model) openMemory() {
 		p.problem, p.unread = m.errText(indexErr, ""), true
 	}
 	for _, l := range runtime.RulesAbove(context.Background(), dir, index) {
-		p.about[len(p.files)] = "with the files it is for"
+		p.about[len(p.files)] = i18n.T("with the files it is for")
 		if problem := l.Problem(); problem != "" {
 			p.about[len(p.files)] = problem
 		}
@@ -154,14 +154,14 @@ func (m *model) handleMemoryKey(msg tea.KeyMsg) tea.Cmd {
 		if p.toggleFocused {
 			enabled := p.notes == nil
 			if err := config.SetProjectAutoMemory(projectDir(&m.opts), enabled); err != nil {
-				p.problem = "Not saved. " + m.errText(err, "")
+				p.problem = i18n.T("Not saved. ") + m.errText(err, "")
 				return nil
 			}
 			m.openMemory()
 			m.memoryPanel.toggleFocused = true
 			m.memoryPanel.selected = min(p.selected, m.memoryPanel.rows())
 			if (m.memoryPanel.notes != nil) != enabled && m.memoryPanel.problem == "" {
-				m.memoryPanel.problem = "Auto memory is controlled by a higher-priority setting."
+				m.memoryPanel.problem = i18n.T("Auto memory is controlled by a higher-priority setting.")
 			}
 			return nil
 		}
@@ -186,7 +186,7 @@ func (m *model) handleMemoryKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		f := p.files[p.selected-1]
 		if _, err := os.Stat(f.Path()); err != nil && p.about[p.selected-1] != "" {
-			p.problem = "This file is " + memory.ImportMissing + "."
+			p.problem = i18n.F("This file is %s.", memory.ImportMissing)
 			return nil
 		}
 		cmd, err := editMemoryFile(f, p.notes)
@@ -283,10 +283,10 @@ func pathRows(text string, width int) []string {
 func (m *model) renderMemorySheet(width int) string {
 	p, st := m.memoryPanel, m.styles
 	var b textBuilder
-	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n  " + st.bold.Render("Memory") + "\n\n")
-	state := "off"
+	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n  " + st.bold.Render(i18n.T("Memory")) + "\n\n")
+	state := i18n.T("off")
 	if p.notes != nil {
-		state = "on"
+		state = i18n.T("on")
 	}
 	row := func(i int, line string) string {
 		cursor := "  "
@@ -297,17 +297,17 @@ func (m *model) renderMemorySheet(width int) string {
 		hit := st.hit(hitEnter, i, on)
 		return hit + "  " + cursor + strings.Join(pathRows(line, width-4), "\n"+hit+"      ") + "\n"
 	}
-	b.WriteString(row(0, "Auto-memory  "+state) + "\n")
+	b.WriteString(row(0, i18n.T("Auto-memory")+"  "+state) + "\n")
 	file := func(i int) string {
 		if i == len(p.files) {
-			return row(i+1, "Open learned notes folder")
+			return row(i+1, i18n.T("Open learned notes folder"))
 		}
 		f := p.files[i]
 		name, detail := f.Scope+" · "+stripANSI(filepath.Base(f.Name)), []string{f.Path()}
 		if k := i - (len(p.files) - len(p.indexed)); k >= 0 {
 			name, detail = stripANSI(p.indexed[k].Path), []string{p.indexed[k].Scope}
 			if k >= p.shown {
-				detail[0] += " · not listed in the prompt"
+				detail[0] += i18n.T(" · not listed in the prompt")
 			}
 		} else if about := p.about[i]; about != "" {
 			detail = []string{about, f.Path()}
@@ -349,16 +349,16 @@ func (m *model) renderMemorySheet(width int) string {
 	}
 	for j, text := range rows {
 		if k := first + j - (len(p.files) - len(p.indexed)); k == 0 || k > 0 && j == 0 && first+j < len(p.files) {
-			b.WriteString("  " + st.bold.Render("For some files (load when one is used)") + "\n")
+			b.WriteString("  " + st.bold.Render(i18n.T("For some files (load when one is used)")) + "\n")
 		}
 		b.WriteString(text)
 	}
 	if p.problem != "" {
 		b.WriteString("\n" + errorRows(st, p.problem, width))
 	}
-	hint := "↑/↓ choose file · enter open · tab auto-memory · esc close"
+	hint := i18n.T("↑/↓ choose file · enter open · tab auto-memory · esc close")
 	if p.toggleFocused {
-		hint = "space toggle · tab files · esc close"
+		hint = i18n.T("space toggle · tab files · esc close")
 	}
 	if h := p.noteHint(); h != "" {
 		hint = h

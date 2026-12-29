@@ -644,7 +644,7 @@ func (m *model) renderPermissionsSheet(width int) string {
 		if f.err != "" {
 			line(st.red.Render(f.err))
 		} else {
-			line(st.dim.Render("e.g., WebFetch or Bash(ls *)"))
+			line(st.dim.Render(i18n.T("e.g., WebFetch or Bash(ls *)")))
 		}
 		line(st.dim.Render(i18n.T("enter to continue · esc to cancel")))
 		return b.String()

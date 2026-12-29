@@ -1134,11 +1134,11 @@ func RenderEvent(o *Options, ev *core.Event) string {
 	case "task.completed":
 		return st.green.Render("✓ completed") + "\n"
 	case "task.failed":
-		return st.red.Render("✗ failed") + "\n"
+		return st.red.Render("✗ "+i18n.T("failed")) + "\n"
 	case "task.cancelled":
-		return st.yellow.Render("■ cancelled") + "\n"
+		return st.yellow.Render("■ "+i18n.T("cancelled")) + "\n"
 	case "approval.required":
-		return st.yellow.Render("⚠ approval required") + "\n"
+		return st.yellow.Render("⚠ "+i18n.T("approval required")) + "\n"
 	case "context.compacting":
 		return st.dim.Render("✻ "+i18n.T("Compacting conversation")+"…") + "\n"
 	case "context.compacted":
@@ -1148,11 +1148,8 @@ func RenderEvent(o *Options, ev *core.Event) string {
 			humanTokens(int64(before)), humanTokens(int64(after)))) + "\n"
 	case "model.reasoning_off":
 		n, _ := ev.Data["missing"].(float64)
-		replies := "1 earlier reply has"
-		if n != 1 {
-			replies = fmt.Sprintf("%d earlier replies have", int(n))
-		}
-		return st.dim.Render("✻ Thinking is off: "+replies+" no reasoning to send back · /compact restores it") + "\n"
+		return st.dim.Render(i18n.N(int(n), "✻ Thinking is off: %d earlier reply has no reasoning to send back · /compact restores it",
+			"✻ Thinking is off: %d earlier replies have no reasoning to send back · /compact restores it")) + "\n"
 	case "model.fallback":
 		return st.yellow.Render("⚠ "+Fallback(ev.Data)) + "\n"
 	case "skill.model":
@@ -1175,17 +1172,16 @@ func RenderEvent(o *Options, ev *core.Event) string {
 		said, _ := ev.Data["message"].(string)
 		return st.yellow.Render("⚠ "+stripANSI(said)) + "\n"
 	case "snapshot.waiting":
-		return st.dim.Render("✻ Saving the project's files for /rewind…") + "\n"
+		return st.dim.Render(i18n.T("✻ Saving the project's files for /rewind…")) + "\n"
 	case "snapshot.failed":
 		why, _ := ev.Data["reason"].(string)
-		turn := "this"
 		if ev.Data["turn"] == "last" {
-			turn = "the last"
+			return st.yellow.Render(i18n.F("⚠ /rewind cannot put the last turn's files back: %s", why)) + "\n"
 		}
-		return st.yellow.Render("⚠ /rewind cannot put "+turn+" turn's files back: "+why) + "\n"
+		return st.yellow.Render(i18n.F("⚠ /rewind cannot put this turn's files back: %s", why)) + "\n"
 	case "context.compact_failed":
 		msg, _ := ev.Data["error"].(string)
-		return st.yellow.Render("  ⚠ compaction failed: "+msg) + "\n"
+		return st.yellow.Render("  ⚠ "+i18n.F("compaction failed: %s", msg)) + "\n"
 	default:
 		return ""
 	}
@@ -1196,8 +1192,7 @@ func RenderEvent(o *Options, ev *core.Event) string {
 func StorageFailed(ev *core.Event) string {
 	reason, _ := ev.Data["reason"].(string)
 	remedy, _ := ev.Data["remedy"].(string)
-	return fmt.Sprintf("this conversation cannot be saved: %s. It goes on in memory. Please %s; it is then saved by itself. "+
-		"Until then, do not stop OnlyBash or this computer.", reason, remedy)
+	return i18n.F("this conversation cannot be saved: %s. It goes on in memory. Please %s; it is then saved by itself. Until then, do not stop OnlyBash or this computer.", reason, remedy)
 }
 
 // reviewScope says what a review looks at, from the review.scope event.
@@ -1205,10 +1200,10 @@ func reviewScope(d map[string]any) string {
 	what, _ := d["what"].(string)
 	files, _ := d["files"].(float64)
 	untracked, _ := d["untracked"].(float64)
-	said := "Reviewing " + stripANSI(what) + " · " + plural(int(files+untracked), "file", "files")
+	said := i18n.N(int(files+untracked), "Reviewing %[2]s · %[1]d file", "Reviewing %[2]s · %[1]d files", stripANSI(what))
 	if rules := texts(d["rules"]); len(rules) > 0 {
 		from, _ := d["rules_from"].(string)
-		said += " · by " + strings.Join(rules, ", ") + " of " + stripANSI(from)
+		said += i18n.F(" · by %s of %s", strings.Join(rules, ", "), stripANSI(from))
 	}
 	return said
 }
@@ -1230,7 +1225,7 @@ func ReviewReused(d map[string]any) string {
 	if len(reused) == 0 {
 		return ""
 	}
-	return "Reusing " + strings.Join(reused, " and ") + ", typed last time (default instead of the value ends that)"
+	return i18n.F("Reusing %s, typed last time (default instead of the value ends that)", strings.Join(reused, i18n.T(" and ")))
 }
 
 // ReviewCut says what of a large diff the review.scope event left out; "" for
@@ -1238,7 +1233,7 @@ func ReviewReused(d map[string]any) string {
 func ReviewCut(d map[string]any) string {
 	said := ""
 	if rules := texts(d["rules_left_out"]); len(rules) > 0 {
-		said = "Too large, so not followed: " + strings.Join(rules, ", ")
+		said = i18n.F("Too large, so not followed: %s", strings.Join(rules, ", "))
 	}
 	left, _ := d["left_out"].(float64)
 	if left == 0 {
@@ -1250,9 +1245,9 @@ func ReviewCut(d map[string]any) string {
 	limit, _ := d["limit_bytes"].(float64)
 	list := texts(d["left_out_names"])
 	if more := int(left) - len(list); more > 0 {
-		list = append(list, fmt.Sprintf("%d more", more))
+		list = append(list, i18n.F("%d more", more))
 	}
-	return said + fmt.Sprintf("The diff is too large, so the model has to read these files itself: %s (at most %d kB are given)", strings.Join(list, ", "), int(limit)/1000)
+	return said + i18n.F("The diff is too large, so the model has to read these files itself: %s (at most %d kB are given)", strings.Join(list, ", "), int(limit)/1000)
 }
 
 // reviewNotice is the transcript's lines for a review.scope event.
@@ -1275,7 +1270,7 @@ func Fallback(data map[string]any) string {
 	from, _ := data["from"].(string)
 	to, _ := data["to"].(string)
 	if data["restricted"] == true {
-		return "The settings do not allow the model " + from + " (availableModels, deniedModels). This conversation uses " + to
+		return i18n.F("The settings do not allow the model %s (availableModels, deniedModels). This conversation uses %s", from, to)
 	}
 	return core.SwitchedModel(from, to)
 }
@@ -1285,9 +1280,9 @@ func Fallback(data map[string]any) string {
 func SkillModel(data map[string]any) (said string, problem bool) {
 	text := func(k string) string { s, _ := data[k].(string); return termtext.Printable(s) }
 	if why := text("problem"); why != "" {
-		return "/" + text("skill") + ": the model " + text("asked") + " " + why + ". This turn uses " + text("model"), true
+		return i18n.F("/%s: the model %s %s. This turn uses %s", text("skill"), text("asked"), why, text("model")), true
 	}
-	return "/" + text("skill") + " uses " + text("model") + " for this turn", false
+	return i18n.F("/%s uses %s for this turn", text("skill"), text("model")), false
 }
 
 // EffortOff words the model.effort_off event: the provider refused the
@@ -1296,13 +1291,13 @@ func EffortOff(data map[string]any) string {
 	name, _ := data["provider"].(string)
 	id, _ := data["model"].(string)
 	effort, _ := data["effort"].(string)
-	return fmt.Sprintf("%s takes no effort level for %s, so effort %s is left out from now on. To never send one: onlybash config set providers.%s.reasoning.efforts '[]'", name, id, effort, name)
+	return i18n.F("%s takes no effort level for %s, so effort %s is left out from now on. To never send one: onlybash config set providers.%s.reasoning.efforts '[]'", name, id, effort, name)
 }
 
 // UnpricedBudget words the budget.unpriced event: a dollar budget that cannot
 // stop the run.
 func UnpricedBudget(name string, limit float64) string {
-	return fmt.Sprintf("the $%.2f budget cannot be enforced: no price for %s (set modelPricing)", limit, name)
+	return i18n.F("the %s budget cannot be enforced: no price for %s (set modelPricing)", i18n.Dollars(limit, 2), name)
 }
 
 // stripANSI removes ANSI escape sequences from s.
@@ -1487,7 +1482,7 @@ func sessionNoticeRow(o *Options, data map[string]any) string {
 	kind, _ := data["kind"].(string)
 	head := core.SessionNotice(kind, name, outcome, "").Text
 	if data["held"] == true {
-		head += st.dim.Render(" · the agent will hear of it with your next message")
+		head += st.dim.Render(i18n.T(" · the agent will hear of it with your next message"))
 	}
 	row := "● " + head + "\n"
 	if !o.Plain {

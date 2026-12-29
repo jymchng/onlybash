@@ -40,7 +40,7 @@ const (
 	keptPictures = 20
 )
 
-const noPicture = "There is no picture or text in the clipboard."
+var noPicture = i18n.Mark("There is no picture or text in the clipboard.")
 
 // clipboardSystem is how the clipboard is reached; tests have their own.
 type clipboardSystem struct {
@@ -96,7 +96,7 @@ func (c clipboardSystem) picture(ctx context.Context) (data []byte, why string) 
 	ssh := c.getenv("SSH_CONNECTION") != "" || c.getenv("SSH_TTY") != ""
 	screen := c.getenv("WAYLAND_DISPLAY") != "" || c.getenv("DISPLAY") != ""
 	if ssh && (c.goos != "linux" || !screen) {
-		return nil, "This is an SSH session: the clipboard is on the other computer. Copy the picture here (scp) and paste its full path."
+		return nil, i18n.T("This is an SSH session: the clipboard is on the other computer. Copy the picture here (scp) and paste its full path.")
 	}
 	var err error
 	switch {
@@ -113,13 +113,13 @@ func (c clipboardSystem) picture(ctx context.Context) (data []byte, why string) 
 	}
 	switch {
 	case ctx.Err() != nil:
-		return nil, "The clipboard did not answer."
+		return nil, i18n.T("The clipboard did not answer.")
 	case errors.Is(err, errTooLarge):
-		return nil, errTooLarge.Error() + ". Copy a smaller part of it."
+		return nil, i18n.F("The picture is larger than %d bytes. Copy a smaller part of it.", runtime.MaxPictureBytes)
 	case why != "":
 		return nil, why
 	case err != nil || len(data) == 0:
-		return nil, noPicture
+		return nil, i18n.Look(noPicture)
 	}
 	return data, ""
 }
@@ -210,11 +210,11 @@ func (c clipboardSystem) linux(ctx context.Context, screen bool) (data []byte, w
 	}
 	switch {
 	case other != "":
-		return nil, "The picture in the clipboard is " + other + "; PNG, JPEG, GIF and WebP work.", nil
+		return nil, i18n.F("The picture in the clipboard is %s; PNG, JPEG, GIF and WebP work.", other), nil
 	case !found && missing != "" && !c.wsl():
-		return nil, "Pasting a picture needs " + missing + ": " + c.install(missing), nil
+		return nil, i18n.F("Pasting a picture needs %s: %s", missing, c.install(missing)), nil
 	case !screen && !c.wsl():
-		return nil, "There is no desktop here, so there is no clipboard. Write the picture's full path instead.", nil
+		return nil, i18n.T("There is no desktop here, so there is no clipboard. Write the picture's full path instead."), nil
 	}
 	return nil, "", nil
 }
@@ -229,7 +229,7 @@ func (c clipboardSystem) install(pkg string) string {
 			return m.line + pkg
 		}
 	}
-	return "install it with your package manager"
+	return i18n.T("install it with your package manager")
 }
 
 // clipboardMsg is what ctrl+v found: a picture, a text, or why there is none.
