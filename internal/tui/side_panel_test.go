@@ -17,9 +17,15 @@ import (
 // sideServer answers the questions of /btw with "**answer N**" and keeps what
 // it was asked.
 func sideServer(t *testing.T) (*client.Client, func() []string) {
+	c, asked, _ := sideServerGone(t)
+	return c, asked
+}
+
+// sideServerGone also says which conversations were deleted.
+func sideServerGone(t *testing.T) (_ *client.Client, askedOf, goneOf func() []string) {
 	t.Helper()
 	var mu sync.Mutex
-	var asked []string
+	var asked, gone []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -29,13 +35,33 @@ func sideServer(t *testing.T) (*client.Client, func() []string) {
 		if text, _ := body["input"].(string); text != "" {
 			asked = append(asked, text)
 		}
+		if r.Method == http.MethodDelete {
+			gone = append(gone, r.URL.Path)
+		}
 		if text, _ := body["task"].(string); text != "" {
 			asked = append(asked, "subtask: "+text)
 		}
-		fmt.Fprintf(w, `{"id":"ses_side","task_id":"tsk_side","state":"COMPLETED","output":"**answer %d**","entries":[]}`, len(asked))
+		fmt.Fprintf(w, `{"id":"ses_side","session_id":"ses_side","task_id":"tsk_side","state":"COMPLETED","output":"**answer %d**","entries":[]}`, len(asked))
 	}))
 	t.Cleanup(srv.Close)
-	return client.New(srv.URL), func() []string { mu.Lock(); defer mu.Unlock(); return append([]string(nil), asked...) }
+	read := func(list *[]string) func() []string {
+		return func() []string { mu.Lock(); defer mu.Unlock(); return append([]string(nil), *list...) }
+	}
+	return client.New(srv.URL), read(&asked), read(&gone)
+}
+
+// The copy that answers /btw or /recap goes when it has answered: it was in
+// /list-agents and stayed in the daemon's list of conversations.
+func TestSideQuestionLeavesNoConversation(t *testing.T) {
+	c, _, gone := sideServerGone(t)
+	m := newModel(plainOpts())
+	m.opts.Client, m.sessionID = c, "ses_1"
+	if text, err := m.answerAside(t.Context(), "why?")(); err != nil || text != "**answer 1**" {
+		t.Fatalf("%q %v", text, err)
+	}
+	if got := gone(); len(got) != 1 || !strings.HasSuffix(got[0], "/sessions/ses_side") {
+		t.Errorf("deleted %q", got)
+	}
 }
 
 // sendLine sends a line and returns what it started.

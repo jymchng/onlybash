@@ -14,7 +14,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/config"
@@ -181,10 +180,10 @@ func addWorktree(ctx context.Context, dir, name string, o trees.Options) (*workt
 	return &worktree{Path: t.Path, Dir: t.Dir, Branch: t.Branch, Base: t.Base, repo: t.Repo, notes: t.Notes}, nil
 }
 
-// keep is finish for a subagent that ended with err: the error then says where
-// its changes are.
-func (w *worktree) keep(ctx context.Context, err error) error {
-	note := w.finish(ctx)
+// keepTree is leaveTree for a subagent that ended with err: the error then
+// says where its changes are.
+func (e *Executor) keepTree(ctx context.Context, w *worktree, err error) error {
+	note := e.leaveTree(ctx, w)
 	if note == "" {
 		note = "It had changed nothing, so its worktree is gone."
 	}
@@ -194,28 +193,24 @@ func (w *worktree) keep(ctx context.Context, err error) error {
 // finish removes the worktree and its branch when the subagent changed
 // nothing; otherwise it keeps both and says where the changes are.
 func (w *worktree) finish(ctx context.Context) (note string) {
+	note = w.left(ctx)
+	if note == "" {
+		if err := trees.Remove(context.WithoutCancel(ctx), w.repo, w.Path, w.Branch); err != nil {
+			slog.Warn("remove the worktree of a subagent", "path", w.Path, "err", err)
+		}
+	}
+	return note
+}
+
+// left says where the subagent's changes are, "" when there are none.
+func (w *worktree) left(ctx context.Context) string {
 	if w.hooked {
 		return "The subagent worked in " + w.Path + ", which a WorktreeCreate hook made. It is kept: review what changed there."
 	}
-	ctx = context.WithoutCancel(ctx)
-	status, serr := git(ctx, w.Path, "status", "--porcelain")
-	ahead, aerr := git(ctx, w.Path, "rev-list", "--count", w.Base+"..HEAD")
-	n, _ := strconv.Atoi(ahead)
-	if serr == nil && aerr == nil && status == "" && n == 0 {
-		_, _ = git(ctx, w.repo, "worktree", "remove", "--force", w.Path)
-		_, _ = git(ctx, w.repo, "branch", "-D", w.Branch)
+	what := trees.Work(context.WithoutCancel(ctx), w.Path, w.Branch, w.Base)
+	if what == "" {
 		return ""
 	}
-	var what []string
-	if n > 0 {
-		what = append(what, fmt.Sprintf("%d new commit(s)", n))
-	}
-	if status != "" {
-		what = append(what, fmt.Sprintf("%d changed file(s) not committed", len(strings.Split(status, "\n"))))
-	}
-	if len(what) == 0 {
-		what = append(what, "changes")
-	}
 	return fmt.Sprintf("The subagent worked in a git worktree and left %s there: %s (branch %s). Review them there, then merge the branch or copy the changes; remove it with `git worktree remove %s`.",
-		strings.Join(what, " and "), w.Path, w.Branch, w.Path)
+		what, w.Path, w.Branch, w.Path)
 }

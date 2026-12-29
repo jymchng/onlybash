@@ -306,7 +306,7 @@ func lostAgents(calls map[string]time.Time, entries []runtime.TranscriptEntry) (
 		if json.Unmarshal([]byte(args), &a) != nil || a.AgentID == "" || a.Name != "" {
 			continue
 		}
-		head := runtime.AgentFailedHead(a.Description, a.AgentID)
+		head := strings.TrimSuffix(runtime.AgentFailedHead(a.Description, a.AgentID), "failed: ") // or it was stopped
 		if !slices.ContainsFunc(entries[i:], func(e runtime.TranscriptEntry) bool {
 			return e.Role == "user" && strings.Contains(e.Content, head)
 		}) {

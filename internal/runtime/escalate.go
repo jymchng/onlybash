@@ -38,6 +38,8 @@ type SandboxInfo struct {
 	AllowUnsandboxed bool
 	// AutoAllow lets commands that stay inside run without a prompt.
 	AutoAllow bool
+	// Excluded are sandbox.excludedCommands (excluded_commands.go).
+	Excluded []string
 	// Closed are the paths of sandbox.filesystem.ask that the person has not
 	// allowed.
 	Closed []config.ClosedPath

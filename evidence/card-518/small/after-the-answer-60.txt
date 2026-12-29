@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-518t/proj
+
+⚠ Prompt caching is off (DISABLE_PROMPT_CACHING), so every
+  turn pays for the whole conversation anew. To turn it on,
+  take the variable away and run onlybash restart
+
+❯ calls:
+  [["ask_user_question",{"questions":[{"question":"Which
+  one?","header":"Which","options":[{"label":"Small","descri
+  ption":"a"},{"label":"Large","description":"b"}]}]}],["bas
+  h",{"command":"echo after > after.txt"}]]
+
+● Answered OnlyBash's questions:
+  ⎿  · Which one? → Small
+
+Thought for 2s
+
+● The command said: {"error":"not run: you called this in
+  the same reply as a question, before you knew what the
+  user would say. Decide again with what you heard, and call
+  it once more if it still fits","ok":false}
+
+✻ Brewed for 2s · done 09:16 · 240 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

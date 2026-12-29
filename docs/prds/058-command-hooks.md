@@ -54,7 +54,7 @@ Code's settings format. None runs without the person's explicit decision, with o
   mean exact names; anything else is an unanchored RE2 expression. Both names match: `Bash` and
   `bash`, `Task`/`Agent` and `task`.
 - `if` is one permission rule, matched as an *ask* rule is (any part of a compound command). A
-  command that cannot be parsed runs the hook. `args` works by quoting each one; not on Windows.
+  command that cannot be parsed runs the hook. `args` works by quoting each one; on Windows with the bash of Git for Windows, not with cmd.exe.
 - `hooks` is kept as raw JSON, so a malformed value never stops the settings file from loading.
   `/hooks`, `onlybash config` and `doctor` list each problem.
 - Unsupported events, handler types and `async` handlers do not run; they are listed `unsupported`.
