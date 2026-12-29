@@ -594,7 +594,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		}
 	}
 	if !takenUp || !e.hasMode(session.ID) {
-		e.adoptTurnMode(task, session)
+		e.adoptTurnMode(ctx, task, session)
 	}
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)

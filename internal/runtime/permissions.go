@@ -43,11 +43,15 @@ import (
 // user changes mid-run applies at the next tool call.
 type Modes struct {
 	// Load reads the stored mode of a session this process has no mode of
-	// yet; empty when it has none. While it fails the mode is manual. Save
-	// stores a mode that changed. Both are set before the first use, or not
-	// at all.
+	// yet; empty when it has none. While it fails the mode is manual, or the
+	// one it returns. Save stores a mode that changed; chosen is false for one
+	// that a stored turn has as well. Keep notes a mode that Save may not get
+	// to, and Drop takes the note away (modes_save.go). They are set before
+	// the first use, or not at all.
 	Load func(sessionID string) (core.PermissionMode, error)
-	Save func(sessionID string, m core.PermissionMode) error
+	Save func(ctx context.Context, sessionID string, m core.PermissionMode, chosen bool) error
+	Keep func(sessionID string, m core.PermissionMode) error
+	Drop func(sessionID string)
 
 	mu       sync.Mutex
 	saving   map[string]*modeSaving
@@ -59,16 +63,21 @@ type Modes struct {
 	beforePlan map[string]core.PermissionMode
 	// noQuestions are the sessions in plan mode that were in dontAsk mode.
 	noQuestions map[string]bool
-	auto        map[string]*autoState    // what auto mode blocked (auto_blocks.go)
-	said        map[string]*said         // what the person wrote (auto_judge.go)
-	held        map[string]bool          // questions whose time limit was lifted
-	unsaved     map[string]bool          // Save failed: the next Set tries again
+	auto        map[string]*autoState // what auto mode blocked (auto_blocks.go)
+	said        map[string]*said      // what the person wrote (auto_judge.go)
+	held        map[string]bool       // questions whose time limit was lifted
+	unsaved     map[string]*unstored  // what Save has not taken yet (modes_save.go)
+	trying      bool                  // the background stores what is unsaved
+	closed      bool
+	tryCtx      context.Context // of the tries; stop ends it
+	stop        context.CancelFunc
+	tries       sync.WaitGroup
 	byHooks     map[string]*sessionRules // hook_updates.go
 }
 
 // NewModes returns an empty registry.
 func NewModes() *Modes {
-	return &Modes{modes: map[string]core.PermissionMode{}, rules: map[string]map[string]bool{}, dirs: map[string]string{}, override: map[string]bool{}, unsaved: map[string]bool{}}
+	return &Modes{modes: map[string]core.PermissionMode{}, rules: map[string]map[string]bool{}, dirs: map[string]string{}, override: map[string]bool{}, unsaved: map[string]*unstored{}}
 }
 
 // Get returns a session's mode, if one was set, by this process or before.
@@ -83,7 +92,7 @@ func (r *Modes) Get(sessionID string) (core.PermissionMode, bool) {
 		stored, err := r.Load(sessionID)
 		if err != nil {
 			slog.Warn("read the permission mode; asking as in manual", "session_id", sessionID, "err", err)
-			return core.PermManual, true
+			return core.NarrowPermissionMode(core.PermManual, stored), true
 		}
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -96,81 +105,23 @@ func (r *Modes) Get(sessionID string) (core.PermissionMode, bool) {
 	return m, m != ""
 }
 
-// Set records a session's mode. An error means that it applies now but could
-// not be stored.
-//
-//go:noinline
-func (r *Modes) Set(sessionID string, m core.PermissionMode) error {
-	return r.set(sessionID, m, false)
-}
-
-func (r *Modes) set(sessionID string, m core.PermissionMode, override bool) error {
-	if r == nil || sessionID == "" {
-		return nil
-	}
-	defer r.savingOf(sessionID)()
-	r.mu.Lock()
-	same := r.modes[sessionID] == m && !r.unsaved[sessionID]
-	if m != core.PermPlan {
-		delete(r.noQuestions, sessionID)
-	} else if r.modes[sessionID] == core.PermDontAsk {
-		if r.noQuestions == nil {
-			r.noQuestions = map[string]bool{}
-		}
-		r.noQuestions[sessionID] = true
-	}
-	r.modes[sessionID] = m
-	if override {
-		r.override[sessionID] = true
-	}
-	if m != core.PermPlan {
-		delete(r.beforePlan, sessionID)
-	}
-	r.mu.Unlock()
-	if r.Save == nil || same {
-		return nil
-	}
-	err := r.Save(sessionID, m)
-	r.mu.Lock()
-	r.unsaved[sessionID] = err != nil
-	r.mu.Unlock()
-	return err
-}
-
-// modeSaving lets one Save of a session run at a time, so that the last mode is
-// the stored one. The sessions do not wait for each other.
-type modeSaving struct {
-	mu   sync.Mutex
-	uses int // guarded by Modes.mu
-}
-
-func (r *Modes) savingOf(sessionID string) (done func()) {
-	r.mu.Lock()
-	s := r.saving[sessionID]
-	if s == nil {
-		if r.saving == nil {
-			r.saving = map[string]*modeSaving{}
-		}
-		s = &modeSaving{}
-		r.saving[sessionID] = s
-	}
-	s.uses++
-	r.mu.Unlock()
-	s.mu.Lock()
-	return func() {
-		s.mu.Unlock()
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		if s.uses--; s.uses == 0 {
-			delete(r.saving, sessionID)
-		}
-	}
-}
-
 // SetDuringWorkflow records a mode the person chose while a workflow was
 // active. It overrides the phase's permission-mode ceiling.
 func (r *Modes) SetDuringWorkflow(sessionID string, m core.PermissionMode) error {
-	return r.set(sessionID, m, true)
+	r.Choose(sessionID, m)
+	r.OverrideCeiling(sessionID)
+	return r.Store(sessionID)
+}
+
+// OverrideCeiling makes the session's mode count for the phases of the workflow
+// that is active, too.
+func (r *Modes) OverrideCeiling(sessionID string) {
+	if r == nil || sessionID == "" {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.override[sessionID] = true
 }
 
 // OverridesCeiling reports whether the session's mode was chosen during an
@@ -314,13 +265,16 @@ func effectiveMode(cfg *Config) core.PermissionMode {
 
 // setPermissionMode changes the session's mode and tells clients.
 func (e *EngineImpl) setPermissionMode(cfg *Config, m core.PermissionMode) {
+	var err error
 	if cfg.Session != nil {
-		if err := cfg.Modes.Set(cfg.Session.ID, m); err != nil {
-			slog.Warn("store the permission mode", "session_id", cfg.Session.ID, "err", err)
-		}
+		err = cfg.Modes.Set(cfg.Session.ID, m)
 	}
 	cfg.Execution.PermissionMode = m
 	e.emit(cfg, "permission.mode", map[string]any{"mode": string(m)})
+	if err != nil {
+		slog.Warn("store the permission mode", "session_id", cfg.Session.ID, "err", err)
+		e.emit(cfg, "permission.unsaved", map[string]any{"mode": string(m), "message": ModeUnsaved(err)})
+	}
 }
 
 // rejected is Claude Code's answer to the model when the user says no.

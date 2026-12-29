@@ -767,6 +767,17 @@ the session: a daemon that restarts, or is killed, runs the session in the same
 one. Versions that did not store it leave the last turn's mode, and that one
 counts, except `bypassPermissions`: it may have been left since, so such a
 session continues in `manual`. While the mode cannot be read, `manual` applies.
+
+A change applies at once, also when the store is slow or refuses. The answer
+then has `permission_mode_unsaved`, a sentence for the person, and a turn whose
+own mode could not be stored sends the event `permission.unsaved` (`mode`,
+`message`). The server tries again until the mode is stored and does not exit
+for idleness before that. A mode that allows less than the one before it is
+noted first, as an empty file `SESSION@MODE` in the folder `modes` of the data
+directory: a server that is killed, or whose store still has the looser mode,
+comes back with the stricter of the two. The note is gone when the store has
+the mode. Versions up to 0.8.205 do not read these notes, and neither does a
+server with another data directory that uses the same PostgreSQL database.
 A change sends `session.changed` on `GET /v1/events/stream`.
 
 | Mode | File edits | Commands | Web / MCP |
@@ -859,7 +870,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `run.waiting`, `run.waited`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `run.waiting`, `run.waited`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `permission.unsaved`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn), `sandbox.path_closed` (`path`),
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
