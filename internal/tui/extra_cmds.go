@@ -14,6 +14,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // planCommand runs /plan: turn on plan mode, or show the plan when it is
@@ -28,14 +29,14 @@ func (m *model) planCommand(args string) tea.Cmd {
 	if m.opts.Permission == core.PermPlan {
 		if args == "" {
 			if strings.TrimSpace(m.lastPlan) == "" {
-				m.sessionReply("/plan", "Already in plan mode. No plan written yet.", false)
+				m.sessionReply("/plan", i18n.T("Already in plan mode. No plan written yet."), false)
 			} else {
-				m.sessionReply("/plan", "Current plan:\n"+m.lastPlan, false)
+				m.sessionReply("/plan", i18n.F("Current plan:\n%s", m.lastPlan), false)
 			}
 			return nil
 		}
 	} else {
-		m.sessionReply("/plan", "Turned on plan mode", false)
+		m.sessionReply("/plan", i18n.T("Turned on plan mode"), false)
 	}
 	push := m.choosePermission(core.PermPlan)
 	if args == "" || m.running {

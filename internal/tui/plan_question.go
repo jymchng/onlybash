@@ -15,6 +15,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -98,7 +99,7 @@ func (m *model) applyPlanEdit(msg planEditedMsg) {
 		m.history = append(m.history, m.errorLine(msg.err.Error()))
 		return
 	case msg.approvalID != "" && (s == nil || s.approvalID != msg.approvalID), msg.approvalID == "" && (v == nil || v.question != ""):
-		m.history = append(m.history, m.errorLine("The plan is no longer asked about, so what you saved was not used."))
+		m.history = append(m.history, m.errorLine(i18n.T("The plan is no longer asked about, so what you saved was not used.")))
 		return
 	case msg.text == "" || s != nil && msg.text == s.plan.text || s == nil && msg.text == v.text:
 		return
