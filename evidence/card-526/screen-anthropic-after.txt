@@ -1,0 +1,155 @@
+── a turn with a title
+status line $0.055260, context 12475 of 12075
+bill    3 answers, in 0, out 420, read 11979, write 5m 12215, 1h 0, searches 0: $0.055260
+    big-1 turn · 2 answers, in 0, out 411, read 11979, write 5m 12075, 1h 0, searches 0: $0.055040
+    small-1 title · 1 answers, in 0, out 9, read 0, write 5m 140, 1h 0, searches 0: $0.000220
+── /btw
+status line $0.064376, context 12475 of 12075
+bill    4 answers, in 0, out 427, read 11979, write 5m 14618, 1h 0, searches 0: $0.064376
+    big-1 summary · 1 answers, in 0, out 7, read 0, write 5m 2403, 1h 0, searches 0: $0.009116
+    big-1 turn · 2 answers, in 0, out 411, read 11979, write 5m 12075, 1h 0, searches 0: $0.055040
+    small-1 title · 1 answers, in 0, out 9, read 0, write 5m 140, 1h 0, searches 0: $0.000220
+── /recap
+status line $0.073646, context 12475 of 12075
+bill    5 answers, in 0, out 434, read 11979, write 5m 17062, 1h 0, searches 0: $0.073646
+    big-1 summary · 2 answers, in 0, out 14, read 0, write 5m 4847, 1h 0, searches 0: $0.018386
+    big-1 turn · 2 answers, in 0, out 411, read 11979, write 5m 12075, 1h 0, searches 0: $0.055040
+    small-1 title · 1 answers, in 0, out 9, read 0, write 5m 140, 1h 0, searches 0: $0.000220
+── a subagent
+status line $0.166556, context 12369 of 12365
+bill    9 answers, in 0, out 3474, read 48504, write 5m 26756, 1h 0, searches 0: $0.166556
+    big-1 summary · 2 answers, in 0, out 14, read 0, write 5m 4847, 1h 0, searches 0: $0.018386
+    big-1 turn · 6 answers, in 0, out 3451, read 48504, write 5m 21769, 1h 0, searches 0: $0.147950
+    small-1 title · 1 answers, in 0, out 9, read 0, write 5m 140, 1h 0, searches 0: $0.000220
+── /goal
+status line $0.174694, context 12519 of 12419
+bill    11 answers, in 0, out 3589, read 60869, write 5m 27477, 1h 0, searches 0: $0.174694
+    big-1 goal · 1 answers, in 0, out 15, read 0, write 5m 667, 1h 0, searches 0: $0.002726
+    big-1 summary · 2 answers, in 0, out 14, read 0, write 5m 4847, 1h 0, searches 0: $0.018386
+    big-1 turn · 7 answers, in 0, out 3551, read 60869, write 5m 21823, 1h 0, searches 0: $0.153362
+    small-1 title · 1 answers, in 0, out 9, read 0, write 5m 140, 1h 0, searches 0: $0.000220
+── /compact
+status line $0.174694, context 12519 of 12419
+bill    12 answers, in 0, out 3596, read 60869, write 5m 28400, 1h 0, searches 0: $0.178261
+    big-1 goal · 1 answers, in 0, out 15, read 0, write 5m 667, 1h 0, searches 0: $0.002726
+    big-1 summary · 3 answers, in 0, out 21, read 0, write 5m 5770, 1h 0, searches 0: $0.021952
+    big-1 turn · 7 answers, in 0, out 3551, read 60869, write 5m 21823, 1h 0, searches 0: $0.153362
+    small-1 title · 1 answers, in 0, out 9, read 0, write 5m 140, 1h 0, searches 0: $0.000220
+── after it
+status line $0.184026, context 12131 of 12031
+bill    13 answers, in 0, out 3696, read 72710, write 5m 28590, 1h 0, searches 0: $0.184026
+── /usage
+
+Thought for 0s
+
+● fourth done
+
+✻ Marinating for 0s · done 13:11 · 100 tokens · <$0.01
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Context window
+  █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  3% used
+  /compact frees it · /autocompact sets when it happens by itself
+
+  Session
+  Estimated cost:         $0.1840 · $0.08 of it by agents
+  Total duration (API):   1s
+  Total duration (wall):  44s
+  Turns:                  5
+  Usage:                  105.0k tokens · 3.7k without the prompt cache
+  Prompt cache:           7 requests · 85% read from cache · 72.7k read · 12.6k written · 0 misses
+                          · warm (kept 5m, last answer 4s ago)
+
+  All conversations, the last 7 days
+    Total                          $0.18   105.0k tokens
+
+  By day
+    2026-12-29                     $0.18   105.0k tokens
+
+  By project
+    /tmp/ob526/tui-anthropic/repo  $0.18   105.0k tokens
+
+  By model
+    big-1 · standin                $0.18   104.8k tokens
+    small-1 · standin              <$0.01  149 tokens
+
+  Most expensive conversations
+    {"title": "A short title"}     $0.18   105.0k tokens
+
+  Estimated from token counts and the prices in effect at the time.
+  Deleted conversations count.
+  Runs with --no-session-persistence do not.
+
+  d today · w 7 days · m 30 days · a all · p this project/all projects · r reload · ←/→ to switch ·
+  esc to close
+
+── /context
+✻ Conversation compacted · 923 → 83 tokens of messages · the next turn starts from the summary
+
+❯ four @@[{"text":"fourth done","out":100}]
+
+Thought for 0s
+
+● fourth done
+
+✻ Marinating for 0s · done 13:11 · 100 tokens · <$0.01
+
+❯ /context
+  ⎿  Context usage
+     ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   big-1
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   12.1k/367k tokens (3%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Estimated tokens by category
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System prompt: 3.3k (0.9%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System tools: 8.8k (2.4%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ Messages: 70 (<0.1%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛶ Free space: 354.9k (96.7%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Auto-compact at 367k tokens · /autocompact to change
+
+     /context all lists every part
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+
+── /status
+✻ Marinating for 0s · done 13:11 · 100 tokens · <$0.01
+❯ /context
+  ⎿  Context usage
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   12.1k/367k tokens (3%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Estimated tokens by category
+     Auto-compact at 367k tokens · /autocompact to change
+     /context all lists every part
+  Budget:           none · setting defaultSessionBudgetUsd
+── the end
+  Skills:           0 · /skills
+  Setting sources:  User settings
+  Retries:          9 of a refused request, 4 of a broken answer · at most 5m 0s of waiting
+  Fallback models:  none · setting fallbackModel
+  Budget:           none · setting defaultSessionBudgetUsd
+
+  ←/→ to switch · esc to close
+
+── onlybash usage
+All conversations, the last 7 days
+  Total             $0.18   105.0k tokens
+
+By day
+  2026-12-29        $0.18   105.0k tokens
+
+By project
+  …-anthropic/repo  $0.18   105.0k tokens
+
+By model
+  big-1 · standin   $0.18   104.8k tokens
+  small-1 · stand…  <$0.01  149 tokens
+
+Most expensive conversations
+  {"title": "A sh…  $0.18   105.0k tokens
+
+Estimated from token counts and the prices in effect at the time.
+Deleted conversations count.
+Runs with --no-session-persistence do not.
