@@ -66,6 +66,7 @@ type stats struct {
 	CPU        float64 // seconds, user and system, children apart
 	ChildCPU   float64
 	Writes     uint64 // write system calls
+	Written    uint64 // bytes
 	Turns      int    // running now
 }
 
@@ -81,7 +82,7 @@ func readStats() (s stats) {
 		return time.Duration(r.Utime.Nano() + r.Stime.Nano()).Seconds()
 	}
 	io, _ := os.ReadFile("/proc/self/io")
-	fmt.Sscanf(string(io), "rchar: %d\nwchar: %d\nsyscr: %d\nsyscw: %d", new(int), new(int), new(int), &s.Writes)
+	fmt.Sscanf(string(io), "rchar: %d\nwchar: %d\nsyscr: %d\nsyscw: %d", new(int), &s.Written, new(int), &s.Writes)
 	s.Goroutines, s.HeapLive, s.Stacks = runtime.NumGoroutine(), m.HeapAlloc, m.StackInuse
 	s.Allocs, s.AllocBytes, s.LockWait = sample[0].Value.Uint64(), sample[1].Value.Uint64(), sample[2].Value.Float64()
 	s.CPU, s.ChildCPU = cpu(ru), cpu(kids)

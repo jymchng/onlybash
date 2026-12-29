@@ -113,14 +113,14 @@ func (m *model) setInputLines(lines ...string) {
 func TestClickInTheMenus(t *testing.T) {
 	for _, width := range []int{100, 60} {
 		u := newMouser(t, width)
-		u.typed("/he")
-		if len(filterSlash("he")) < 2 {
+		u.typed("/re")
+		if len(filterSlash("re")) < 2 {
 			t.Fatal("one command only")
 		}
-		name := filterSlash("he")[1].Name
+		name := filterSlash("re")[1].Name
 		u.press(name+" ", 1)
 		byKey := newMouser(t, width)
-		byKey.typed("/he")
+		byKey.typed("/re")
 		byKey.key(kDown, kEnter)
 		if got, want := u.m.input.Value(), byKey.m.input.Value(); got != want || u.m.menuOpen != byKey.m.menuOpen {
 			t.Errorf("%d columns: the click left %q, the keys %q", width, got, want)

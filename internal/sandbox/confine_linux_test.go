@@ -846,6 +846,7 @@ func TestConfinedFailsClosed(t *testing.T) {
 	fake := func(err error) *Prober {
 		p := NewProber([]string{"/bin/false"})
 		p.probe = func(context.Context, []string, *Plan) error { return err }
+		p.least = func(context.Context, []string, *Plan) error { return nil }
 		return p
 	}
 	limited := policy

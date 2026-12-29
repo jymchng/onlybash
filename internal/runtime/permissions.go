@@ -576,7 +576,7 @@ func permissionQuestion(class permClass, tool, detail, scope, why string, cfg *C
 		again.Description = "asks again if an option may run a program or write a file"
 	}
 	options := []core.QuestionOption{{Label: "Yes", Scope: core.ScopeOnce}, again, {Label: "No, and tell OnlyBash what to do differently (esc)", Scope: core.ScopeNo}}
-	if (class == permExec || class == permExternal) && scope == "" {
+	if (class == permExec || class == permExternal || tool == spawnToolName) && scope == "" {
 		options, always = append(options[:1], options[2]), ""
 	}
 	return core.Question{
@@ -597,6 +597,8 @@ func toolTitle(tool string) string {
 		return "Skill"
 	case "task":
 		return "Task"
+	case spawnToolName:
+		return "Start a session"
 	}
 	return tool
 }
@@ -657,6 +659,9 @@ func ruleKeys(class permClass, tool, detail, root string) (keys []string, scope 
 			return []string{"web_search"}, "web searches"
 		}
 		return []string{"web:" + host}, host
+	}
+	if tool == spawnToolName {
+		return nil, "" // each is another task
 	}
 	if class == permCall {
 		named, _, _ := strings.Cut(detail, "\n")

@@ -1,0 +1,14 @@
+        33 ob/daemon/control.key
+       115 ob/daemon.log
+  10485760 ob/daemon.log.1
+         0 ob/daemon/running
+         0 ob/daemon/spending.jsonl
+      2916 ob/daemon/state.json
+         0 ob/daemon/stderr
+      2180 ob/sessions/ses_my7yotxjacebc66525761655/events.jsonl
+       463 ob/sessions/ses_my7yotxjacebc66525761655/memory/transcript.json
+       382 ob/sessions/ses_my7yotxjacebc66525761655/memory/turn-context.json
+       492 ob/sessions/ses_my7yotxjacebc66525761655/snapshots.json
+      1000 ob/sessions/ses_my7yotxjacebc66525761655/workspace/.mine-1.tmp
+         0 socks/ses_my7yotxjacebc66525761655.sock
+20000 ob/debug: 20 files

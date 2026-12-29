@@ -117,7 +117,7 @@ A run also ends
 
 1,000 agents a run and 16 at once (fewer on a small machine; `ONLYBASH_WORKFLOW_MAX_CONCURRENT_AGENTS`, 1 to 256), 4,096 items in a list, 30
 seconds of computing without waiting for an agent, 512 MB. `"disableWorkflows": true` in the settings, or `ONLYBASH_DISABLE_WORKFLOWS=1`,
-switches workflows off.
+switches workflows off, and so does **Dynamic workflows** in `/config` (`"enableWorkflows": false`), for you alone.
 
 Not there yet: restarting an agent by itself when it falls silent: the request to its model is repeated instead (so `stallMs` has no
 effect). [PRD-081](prds/081-workflow-scripts.md) has the reasons

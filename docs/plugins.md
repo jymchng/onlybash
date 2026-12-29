@@ -209,8 +209,16 @@ my-plugin/
 
 ```sh
 onlybash --plugin-dir ./my-plugin      # use it from the folder, without installing
+onlybash --plugin-dir my-plugin.zip    # or from an archive of it
+onlybash --plugin-dir ./plugins        # or all plugins in the folders of this one
 onlybash plugin validate ./my-plugin   # also checks a marketplace folder
 ```
+
+<a id="from-a-folder"></a>`--plugin-dir` can be given several times. A folder without a plugin's files at its top counts as a folder of plugins:
+each folder in it that has a `.claude-plugin/plugin.json`, and no `.` at the start of its name, is a plugin. An archive has the
+plugin at its top or in one folder, and at most 5,000 files and 64 MiB; links in it are left out. Its name without `.zip` must be able to name a folder on every system:
+`..zip` and `con.zip` are refused. It is unpacked below
+`~/.onlybash/plugins/zips` and removed 30 days after it was last given.
 
 `/mcp` lists the servers of such a folder with their state, and can switch one off for the project.
 
@@ -261,7 +269,7 @@ manifest, is a list:
   plugin's [hooks](#hooks) stops its monitors: `disableAllHooks`, `allowManagedHooksOnly`,
   `--setting-sources`, `--bare`. A project's settings can switch them off with the plugin.
 - None starts in a git repository that you have not trusted, in a run without a terminal
-  (`-p`), or from a `--plugin-dir` folder.
+  (`-p`), or from a `--plugin-dir`.
 - It ends with the conversation, a minute after its last terminal is gone without a word,
   when the plugin is changed or switched off (at the next prompt), after 24 hours, and
   with the daemon, also one that is killed. A conversation that you sent to the
@@ -310,7 +318,7 @@ it calls, what a file declares, and names in the whole project.
 ## Not supported yet
 
 - `.mcpb` bundles; options in a `headersHelper`.
-- `--plugin-url` and `.zip` files.
+- `--plugin-url`.
 - Marketplace entries of type `npm` and `archive`: OnlyBash fetches with git or from
   a folder only. Type `command` runs a command before you have seen the plugin.
 - Looking for an older version of a dependency that would fit: only the version the

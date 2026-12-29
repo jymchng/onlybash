@@ -115,3 +115,15 @@ func trySandbox(ctx context.Context, st *config.Settings) error {
 	}
 	return ex.Close()
 }
+
+// sandboxTest says what the error of trySandbox means for commands, and what
+// is to be done about it.
+func sandboxTest(st *config.Settings, err error) (result, issue string) {
+	switch {
+	case err == nil:
+		return "commands are confined", ""
+	case errors.Is(err, sandbox.ErrMissing) && st.Sandbox.MayBeMissing():
+		return "failed, and commands run WITHOUT the sandbox", "commands run without the sandbox: " + sandbox.Reason(err) + ". To have them refused instead, set sandbox.failIfUnavailable"
+	}
+	return "failed, so no command can run", err.Error()
+}

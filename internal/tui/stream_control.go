@@ -71,6 +71,9 @@ func (h *hostControl) note(format string, args ...any) {
 	fmt.Fprintf(errOut(h.o), "onlybash: stream-json input: "+format+"\n", args...)
 }
 
+// asks says whether the program answers questions.
+func (h *hostControl) asks() bool { return h != nil && h.o.HostAnswers }
+
 // began notes the task of the turn that the program may interrupt.
 func (h *hostControl) began(task string) {
 	h.mu.Lock()
@@ -120,7 +123,7 @@ func (h *hostControl) see(ev *core.Event, parent string) {
 		h.session = ev.SessionID
 		h.mu.Unlock()
 	}
-	if !h.o.HostAnswers {
+	if !h.asks() {
 		return
 	}
 	switch ev.Type {
