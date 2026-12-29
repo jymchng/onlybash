@@ -51,7 +51,9 @@ unfinished answer whole (a long one is kept in `answer-<task>.part` in the
 session's folder while it is written) and a `<task-notification>` that lists the
 tool calls whose results are gone. Whoever opens the conversation again sees them,
 with `■ Interrupted`, and the model knows them. Each call either finished (with its
-one-line summary) or is of unknown outcome: a command may have outlived the daemon.
+one-line summary) or is of unknown outcome. A command ends with the daemon, and so do
+background commands and workflows: the open terminal and the next turn say which. Only what
+left its process group (`setsid`), and any command on Windows, may go on.
 At most 10 calls are listed per run, unknown outcomes first. A turn that had ended
 just before the daemon died counts as completed. `onlybash -p` prints the part of
 the answer that came and ends with 1. After a panic, and on Postgres, only the calls
