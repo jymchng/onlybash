@@ -1522,6 +1522,11 @@ settings files count, so a repository can opt out.
   and one is taken in the background (up to 2 minutes); later turns have
   snapshots again once that worked. After that failed, or happened more than
   three times, snapshots of the project are off until the daemon restarts.
+- **You do not wait for the snapshot after a turn**: the prompt is free as soon
+  as the answer is whole. The next prompt's first tool call, `/rewind` and
+  `/diff` wait for it. A file you change in between counts as edited by you.
+  Should the daemon be killed in that moment, `/rewind` names the turn's files
+  and asks before it puts them back.
 - **A turn never fails because of a snapshot**, not even on a full disk. You
   are told once per project and reason, and `/rewind` gives the reason.
 - **They hold copies of your files**, untracked ones that are not ignored

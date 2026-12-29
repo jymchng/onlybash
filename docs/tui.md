@@ -1795,6 +1795,10 @@ Measured in tmux with Claude Code 2.1.346:
   meanwhile; what it then runs waits for the snapshot. One that could not be
   taken (`snapshot.failed`) shows `⚠ /rewind cannot put this turn's files
   back: REASON` once per project and reason.
+* The prompt is free as soon as the answer is whole. The snapshot of what the
+  turn left is taken after that; what the next prompt runs, `/rewind` and
+  `/diff` wait for it. A file you edit in the meantime counts as yours:
+  `/rewind` names it and asks before it puts it back.
 * A running foreground Bash row shows the command's newest output (up to 5
   dimmed lines under a `⎿` connector, from `tool.output`), replaced in place
   and removed when the result row is drawn. The Background dialog's shell page

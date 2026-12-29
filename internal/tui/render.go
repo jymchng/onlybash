@@ -1142,7 +1142,11 @@ func RenderEvent(o *Options, ev *core.Event) string {
 		return st.dim.Render("✻ Saving the project's files for /rewind…") + "\n"
 	case "snapshot.failed":
 		why, _ := ev.Data["reason"].(string)
-		return st.yellow.Render("⚠ /rewind cannot put this turn's files back: "+why) + "\n"
+		turn := "this"
+		if ev.Data["turn"] == "last" {
+			turn = "the last"
+		}
+		return st.yellow.Render("⚠ /rewind cannot put "+turn+" turn's files back: "+why) + "\n"
 	case "context.compact_failed":
 		msg, _ := ev.Data["error"].(string)
 		return st.yellow.Render("  ⚠ compaction failed: "+msg) + "\n"
