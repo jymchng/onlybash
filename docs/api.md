@@ -974,7 +974,8 @@ session event's or an http hook failed, with `failed: true` for the latter) and
 too often. `terminal_sequence` is a checked `terminalSequence`, for the terminal that shows the conversation;
 check it again before you write it. The rest of a hook's output is not in the events.
 `hook.missed` (`event`, `source`, `name`, `why`) says that a hook of the managed settings gave no answer that counts, because
-it could not be started, took too long or printed JSON that cannot be used, and that the run goes on without it.
+it could not be started, took too long or printed JSON that cannot be used, and that the run goes on without it. The conversation and `onlybash run`
+show it as a line, `-p` on stderr.
 `hooks.withheld` (`file`, `count`, `reason`: a source `status`) says hooks did
 not run: one per file as a run starts (for a skill's file when it is first used, with `kind`
 and `how`, the command that changes it), and one with `command` when a script

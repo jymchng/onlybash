@@ -1931,6 +1931,9 @@ Measured in tmux with Claude Code 2.1.346:
   without it, and one yellow line says so: `⚠ gw takes no effort level for
   MODEL, so effort low is left out for now …`. `onlybash run` and `-p` print
   it on stderr.
+* A hook of the administrator that gave no answer (`hook.missed`) is a yellow line: `⚠ Your administrator's
+  PreToolUse hook "check" took longer than 5s. The run goes on without it.` Of your own and the project's hooks a
+  dim line names a `PreToolUse` hook that failed: `PreToolUse hook failed: ./check.sh`.
 * What else a refusal said about the model (`model.learned`: the longest reply, no
   pictures, no temperature, another API, or that the credit pays for a short reply
   only) is such a line too, with the time until which OnlyBash goes by it. See
