@@ -480,8 +480,8 @@ type PermissionSettings struct {
 type ProviderSettings struct {
 	Title string `json:"title,omitempty"`
 	// API is the wire protocol: "openai" (Chat Completions, also every
-	// OpenAI-compatible server), "anthropic" (Messages) or "codex"
-	// (ChatGPT subscription).
+	// OpenAI-compatible server), "responses" (OpenAI's Responses API),
+	// "anthropic" (Messages) or "codex" (ChatGPT subscription).
 	API string `json:"api,omitempty"`
 	// BaseURL is the API root. OpenAI-style roots include the version
 	// ("https://host/v1"); Anthropic-style roots do not.
@@ -546,6 +546,16 @@ type ReasoningSettings struct {
 	// Off holds the request fields that turn thinking off for one request,
 	// used when an earlier reply has no reasoning to send back.
 	Off map[string]any `json:"off,omitempty"`
+}
+
+// apiAt is the provider's API at another address. A gateway in front of a
+// provider with the Responses API is asked for Chat Completions, which every
+// one has, unless "api" says otherwise.
+func (p ProviderSettings) apiAt(address string) string {
+	if p.API == string(model.WireResponses) && !model.SameService(p.BaseURL, address) {
+		return string(model.WireOpenAI)
+	}
+	return p.API
 }
 
 // LooksFor reports whether /model finds this server by looking, without a key:
@@ -1179,6 +1189,9 @@ func (s *Settings) merge(o *Settings) {
 		}
 		cur := s.Providers[name]
 		str(&cur.Title, p.Title)
+		if p.API == "" && p.BaseURL != "" {
+			p.API = cur.apiAt(p.BaseURL)
+		}
 		str(&cur.API, p.API)
 		str(&cur.BaseURL, p.BaseURL)
 		str(&cur.APIVersion, p.APIVersion)

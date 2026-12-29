@@ -26,6 +26,8 @@ const (
 	// WireOpenAI is the OpenAI Chat Completions API, which most providers and
 	// local servers implement.
 	WireOpenAI Wire = "openai"
+	// WireResponses is OpenAI's Responses API with an API key.
+	WireResponses Wire = "responses"
 	// WireCodex is the ChatGPT subscription's Responses API, signed in with
 	// `onlybash auth login codex`.
 	WireCodex Wire = "codex"
@@ -82,7 +84,7 @@ func ListModelInfo(ctx context.Context, cfg ProviderConfig) ([]ModelInfo, error)
 	switch wire {
 	case WireAnthropic:
 		url = cfg.anthropicURL("models?limit=1000")
-	case WireOpenAI:
+	case WireOpenAI, WireResponses:
 		url = cfg.openaiURL("models")
 	default:
 		return nil, errs.Errorf("provider %q does not list models", cfg.Name)

@@ -227,7 +227,7 @@ func (o *OpenAI) CompleteStream(ctx context.Context, req Request, h StreamHandle
 	}
 	return withoutRefusedImages(o.cfg, req, func(req Request) (*Response, error) {
 		return withoutRefusedTemperature(o.cfg, req, func(req Request) (*Response, error) {
-			return withoutRefusedEffort(o.cfg, req, func(req Request) (*Response, error) { return o.completeStream(ctx, req, h) })
+			return withoutRefusedEffort(o.cfg, req, func(req Request) (*Response, error) { return o.orResponses(ctx, req, h) })
 		})
 	})
 }
@@ -300,7 +300,7 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 		}
 		calls.SetHeader(httpReq.Header, "Content-Type", "application/json")
 		o.cfg.setAuth(httpReq, "Authorization", true)
-		if key := req.Cache.Key; key != "" && !req.Cache.Disabled && o.cfg.PromptCache != CacheOff && strings.Contains(url, "api.x.ai") {
+		if key := req.Cache.Key; key != "" && !req.Cache.Disabled && o.cfg.PromptCache != CacheOff && (strings.Contains(url, "api.x.ai") || strings.Contains(url, "api.grok.com")) {
 			// xAI routes a conversation to its cache by this header.
 			calls.SetHeader(httpReq.Header, "x-grok-conv-id", key)
 		}
@@ -331,7 +331,7 @@ func (o *OpenAI) read(ctx context.Context, body openAIRequest, url string, resp 
 	if err != nil {
 		return nil, errs.Errorf("openai: read response: %w", err)
 	}
-	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) && !(body.ReasoningEffort != "" && refusesEffort(string(raw))) {
+	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) && !namesResponses(string(raw)) && !(body.ReasoningEffort != "" && refusesEffort(string(raw))) {
 		return nil, errStreamRefused
 	}
 	if resp.StatusCode != http.StatusOK {

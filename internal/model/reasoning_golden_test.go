@@ -74,6 +74,9 @@ func TestRequestsUnchangedWithoutReasoning(t *testing.T) {
 	var got bytes.Buffer
 	for _, name := range st.ProviderNames() {
 		ps := st.Providers[name]
+		if ps.API == "responses" {
+			ps.API = "openai" // as at a gateway
+		}
 		if name == "deepseek" || (ps.API != "openai" && ps.API != "anthropic") {
 			continue
 		}
@@ -84,6 +87,7 @@ func TestRequestsUnchangedWithoutReasoning(t *testing.T) {
 		if cfg.Cloud != nil && ps.API == "anthropic" {
 			continue // newer than the file, with tests of its own
 		}
+		cfg.Wire = model.Wire(ps.API)
 		tr := &goldenTransport{wire: ps.API}
 		cfg.HTTPClient, cfg.APIKey = &http.Client{Transport: tr}, "k"
 		p, err := model.NewFromConfig(cfg)

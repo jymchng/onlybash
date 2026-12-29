@@ -78,6 +78,8 @@ func NewFromConfig(cfg ProviderConfig) (Provider, error) {
 		return NewAnthropic(cfg)
 	case WireOpenAI:
 		return NewOpenAI(cfg)
+	case WireResponses:
+		return &Responses{cfg: cfg}, nil
 	case WireCodex:
 		return NewCodex(cfg)
 	case WireFake:
@@ -87,7 +89,7 @@ func NewFromConfig(cfg ProviderConfig) (Provider, error) {
 		return nil, errs.Errorf("model: provider name is required")
 	}
 	if cfg.Wire != "" {
-		return nil, errs.Errorf("model: provider %q: unknown api %q (want openai, anthropic or codex)", cfg.Name, cfg.Wire)
+		return nil, errs.Errorf("model: provider %q: unknown api %q (want openai, responses, anthropic or codex)", cfg.Name, cfg.Wire)
 	}
 	return nil, errs.Errorf("model: unknown provider %q (define it in settings with an \"api\")", cfg.Name)
 }
