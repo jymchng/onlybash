@@ -136,7 +136,7 @@ func streamedPictures(ctx context.Context, o *Options, pictures [][]byte) (names
 	if o.RemoteServer {
 		return "", nil, errors.New("a picture reaches only the daemon of this computer, not one named with --server")
 	}
-	if name := blindModel(ctx, o.Client, o.SessionID, o.AgentID); name != "" {
+	if name := o.Client.BlindModel(ctx, o.SessionID, o.AgentID); name != "" {
 		return "", nil, errs.Errorf("the model %s cannot see pictures, so nothing was sent", name)
 	}
 	return keepPictures(pictures)

@@ -47,7 +47,7 @@ type hostQuestion struct {
 // promptWait limits the wait for the program's answer.
 const promptWait = "ONLYBASH_PERMISSION_PROMPT_TIMEOUT_MS"
 
-func hostWait() time.Duration {
+func programWait() time.Duration {
 	if d, ok := envvar.Millis(promptWait); ok && d >= 0 {
 		return d
 	}
@@ -157,7 +157,7 @@ func (h *hostControl) ask(ev *core.Event, parent string) {
 		h.note("the MCP server %s asked for input, which a program cannot give; it was declined", first.From)
 		return
 	}
-	wait := hostWait()
+	wait := programWait()
 	h.mu.Lock()
 	q.call = h.calls[first.ToolUseID]
 	gone := h.gone
