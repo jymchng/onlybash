@@ -11,6 +11,36 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.214] - 2026-12-29
+
+### Added
+
+- **`--channels`** lets MCP servers that you name send messages into the conversation, from a chat or a webhook. You see each one; it gives no permission. `channelsEnabled` and `allowedChannelPlugins` in the managed settings limit them. (card #515)
+- `sandbox.excludedCommands`: commands that do not work in a sandbox, such as Docker, may stay out of it. Only your own and the managed settings count, never a repository's, and the permission rules go on. (card #518)
+- `/tasks` has the cost of each agent. (card #519)
+- German: numbers, dates, money and `/schedule`. (card #496)
+
+### Changed
+
+- **Agents wait together for a rate limit and come back in turn**, instead of all at the same moment. The row of an agent says that it waits. (card #519)
+- **`/usage` and the status line count what subagents cost.** They showed the cost of the turns alone. (card #519)
+- `x` on an agent also stops what that agent started. (card #519)
+- What the agent planned after a question in the same reply no longer runs; it decides again with your answer. (card #518)
+
+### Fixed
+
+- **The work of a nested subagent could be deleted** when it had a git worktree of its own inside that of another agent that had changed nothing. Worktrees are now beside each other, and one that holds others is never removed. (card #519)
+- **`onlybash -p` could end while its subagents were still at work**, and a nested agent could answer before its own agents were done. (card #519)
+- A finished subagent that is written to again has its worktree back, and its answer comes to the one who wrote. (card #519)
+- All agents that a short turn starts are shown, also those that begin after the turn. (card #519)
+- When git can make no worktree, the agent's answer says that it worked in your folder. (card #519)
+- A background agent is no longer cut off after an hour. A message to a name that several agents have is refused, with a list of them. (card #519)
+- A budget that is used up ends its subagents at once, also in the middle of a command. (card #520)
+- Hooks with `args` work on Windows, with the Bash of Git for Windows. A long temporary folder no longer keeps other agents from a session. (card #519)
+- `/permissions` shows a long folder whole, on lines that fit. (card #520)
+- The copies of a conversation that answer `/btw` and `/recap` are deleted afterwards. (card #518)
+- Letters typed fast over the list of `/rewind` arrive in order; `US$1` in a skill stays as written. (card #518)
+
 ## [0.8.213] - 2026-12-29
 
 ### Added
