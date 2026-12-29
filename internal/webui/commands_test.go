@@ -83,7 +83,7 @@ func TestCommandsOnThePage(t *testing.T) {
 		p.Sees("48,200 of 155,000 tokens (31%)")
 		p.Until("it opens there", `document.activeElement.className === 'room' && document.activeElement.getBoundingClientRect().top < innerHeight - 200`)
 		p.Shot("context-" + name)
-		chrome.Eval[any](p, `(history.back(), null)`)
+		chrome.Eval[any](p, `(location.hash = '#/c/ses_done', null)`)
 		line(p, "/release 2.4")
 		chrome.Eval[any](p, send)
 		p.Until("a message", `[...document.querySelectorAll('.you')].at(-1).innerText.includes('/release 2.4')`)

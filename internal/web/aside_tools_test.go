@@ -1,0 +1,74 @@
+package web
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/model"
+	testlab "github.com/jymchng/onlybash/test/lab"
+)
+
+// A side question from a browser has no tools, also none of an MCP server
+// that a rule allows, and runs in the mode that the conversation is in now.
+func TestAsideHasNoTools(t *testing.T) {
+	servers, calls := testlab.ToolServer(t)
+	var l *lab
+	var mu sync.Mutex
+	offered := map[string]bool{}
+	var modes []core.PermissionMode
+	var first string
+	l = newLab(t, func(ctx context.Context, req model.Request) model.Message {
+		last := lastSaid(req)
+		if !strings.Contains(last, "call it") || req.Messages[len(req.Messages)-1].Role == model.RoleTool {
+			return say("done")
+		}
+		who := "turn"
+		if strings.Contains(last, "aside") {
+			who = "aside"
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		offered[who] = slices.ContainsFunc(req.Tools, func(d model.ToolSchema) bool { return strings.HasPrefix(d.Name, "mcp") })
+		if who == "aside" {
+			all, _ := l.api.ListSessions(ctx, nil)
+			for _, s := range all {
+				if s.ID == first {
+					continue
+				}
+				tasks, _ := l.web.turns(ctx, s.ID)
+				for _, k := range tasks {
+					modes = append(modes, k.Execution.PermissionMode)
+				}
+			}
+		}
+		return model.Message{ToolCalls: []model.ToolCall{{ID: "call_" + who, Name: "mcp__srv__t", Arguments: "{}"}}}
+	})
+	l.write(config.SettingsPath(), `{"permissions": {"allow": ["mcp__srv__t"]}}`)
+	b := l.browser()
+	k := l.over(l.turn("call it", core.PermBypass, map[string]string{"mcp_config": servers}).ID)
+	mu.Lock()
+	first = k.SessionID
+	if !offered["turn"] || calls.Load() != 1 {
+		t.Fatalf("the turn itself: offered %v, ran %d times", offered["turn"], calls.Load())
+	}
+	mu.Unlock()
+	if err := l.api.SetPermissionMode(context.Background(), k.SessionID, "manual"); err != nil {
+		t.Fatal(err)
+	}
+	if st, body := b.do("POST", "/web/sessions/"+k.SessionID+"/aside", map[string]string{"question": "aside, call it"}, nil); st != 200 {
+		t.Errorf("%d %s", st, body)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if offered["aside"] || calls.Load() != 1 {
+		t.Errorf("the side question: offered %v, ran %d times", offered["aside"], calls.Load()-1)
+	}
+	if len(modes) == 0 || slices.ContainsFunc(modes, func(m core.PermissionMode) bool { return m != core.PermManual }) {
+		t.Errorf("it ran in %q", modes)
+	}
+}

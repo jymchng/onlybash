@@ -137,7 +137,7 @@ func (s *Server) compact(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	slog.InfoContext(ctx, "a browser had a conversation summarized", "session_id", sess.ID, "device", deviceOf(r))
+	slog.InfoContext(ctx, "a browser had a conversation summarized", "session_id", sess.ID, "device", deviceOf(r).ID, "name", deviceOf(r).Name)
 	said := []string{}
 	for _, m := range got.HookMessages {
 		said = append(said, visible(m))
@@ -186,7 +186,8 @@ func (s *Server) aside(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if _, why := maySend(sess, tasks); why != "" {
+	mode, why := maySend(sess, tasks)
+	if why != "" {
 		return refuse(http.StatusForbidden, "not_from_browser", why)
 	}
 	select {
@@ -198,6 +199,7 @@ func (s *Server) aside(w http.ResponseWriter, r *http.Request) error {
 		return p
 	}
 	agent, exec, meta, _ := server.BrowserTurn(tasks)
+	exec.PermissionMode = mode // the conversation's of now, not that of its last turn
 	ctx, stop := context.WithTimeout(r.Context(), client.AsideWait)
 	defer stop()
 	got, err := s.api.AskAside(ctx, &client.SideQuestion{Agent: agent, Dir: meta[server.ProjectDirKey], Session: sess.ID, Question: ask, Execution: exec, Metadata: meta})
