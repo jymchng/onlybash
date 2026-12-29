@@ -1440,6 +1440,14 @@ func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
 	data := endPayload(st, "error", err.Error())
 	data["reason"] = failReason(st, err)
+	switch data["reason"] {
+	case "budget_exhausted":
+		if limit := st.meter.limitOver(e.now(st.cfg)); limit != nil {
+			data["limit"] = limit
+		}
+	case "max_turns":
+		data["limit"] = map[string]any{"kind": "turns", "max": st.meter.exec.MaxTurns}
+	}
 	if kind := model.Failure(err); kind != "" {
 		data["failure"] = kind
 	}
@@ -2185,6 +2193,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		endData["refused"], _ = out.Data["error"].(string)
 		if byHook {
 			endData["refused_by_hook"] = true
+		}
+		if out.refusal != nil {
+			endData["refusal"] = out.refusal
 		}
 	}
 	if out.Data["unsandboxed"] == true {

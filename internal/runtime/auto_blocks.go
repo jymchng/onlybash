@@ -376,6 +376,7 @@ func (e *EngineImpl) autoBlocked(ctx context.Context, cfg *Config, class permCla
 		retry = " When they answer that you should go ahead, run the same command again: they are asked about it then."
 	}
 	refusal := errorResult("Auto mode blocked this action %s: %s.%s Do not try to get the same effect another way. If it is needed, tell the user what you want to run and why; they can allow it in /permissions (Recently blocked), run it themselves or switch modes (shift+tab).%s", because, detail, writes, retry)
+	refusal.why("auto_mode", "reason", why)
 	if cfg.Session == nil || cfg.Modes == nil {
 		e.deniedHook(ctx, cfg, &refusal)
 		return &refusal

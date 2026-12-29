@@ -341,6 +341,7 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		switch class {
 		case permEdit:
 			r := errorResult("Plan mode is on: files cannot be changed yet. Finish researching, then present your plan with exit_plan_mode; the user decides whether you go ahead.")
+			r.why("plan_mode")
 			return &r
 		case permExec:
 			return e.permitPlanned(ctx, cfg, tool, detail, decision)
@@ -779,6 +780,7 @@ func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, tool, path str
 	switch hookedRule(ctx, d) {
 	case ruleDeny:
 		r := errorResult("Reading %s has been denied by the rule %q in %s.", path, rule, cfg.Rules.source(rule))
+		r.byRule(cfg.Rules, rule)
 		r.refused = true
 		return &r
 	case ruleAsk:

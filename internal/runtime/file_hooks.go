@@ -71,6 +71,7 @@ func (e *EngineImpl) beforeFiles(ctx context.Context, cfg *Config, st *runState,
 		switch out.Decision {
 		case hooks.Block:
 			r := errorResult("A PreToolUse hook refused this call for the file %s. Its reason: %s", p, hookText(st.ws, out.Reason))
+			r.why("hook", "reason", out.Reason, "path", p)
 			r.refused = true
 			if out.Stop {
 				r.stop, r.hookStop = true, "Stopped by a PreToolUse hook: "+truncateRunes(out.Reason, hookTextMax)
