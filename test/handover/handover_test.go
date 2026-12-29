@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/daemon"
 )
 
@@ -192,13 +193,13 @@ func TestReleasedHandsOver(t *testing.T) {
 	// A question that waits for its person, and a shell in the background.
 	w.run("--bg", "-n", "asks", "--permission-mode", "manual", "run: "+`{"command":"echo asked >> asked.txt"}`)
 	w.run("--bg", "-n", "shell", "--permission-mode", "bypassPermissions", "run: "+`{"command":"sleep 15; echo shell >> shell.txt","run_in_background":true}`)
-	question := ""
+	var question *core.Approval
 	w.wait("a question and a shell", func() bool {
 		list, err := c.ListApprovals(t.Context(), "", "pending")
-		if err != nil || len(list) == 0 {
+		if err != nil || len(list) == 0 || len(list[0].Questions) == 0 {
 			return false
 		}
-		question = list[0].ID
+		question = list[0]
 		info, err := c.RuntimeInfo(t.Context())
 		return err == nil && info.BackgroundShells == 1
 	})
@@ -212,7 +213,7 @@ func TestReleasedHandsOver(t *testing.T) {
 	if _, l := w.api(); l.PID != first.PID {
 		t.Fatalf("the daemon was replaced while a question waited: %+v", l)
 	}
-	if err := c.DecideApproval(t.Context(), question, "approved", "user"); err != nil {
+	if err := c.AnswerQuestions(t.Context(), question.ID, map[string]string{question.Questions[0].Question: "Yes"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	w.wait("both commands have run", func() bool { return w.file("asked.txt") != "" && w.file("shell.txt") != "" })
