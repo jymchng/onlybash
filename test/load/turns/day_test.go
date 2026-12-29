@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -80,6 +81,25 @@ func TestDay(t *testing.T) {
 	if *flagProfiles != "" {
 		d.profile("day-heap", "heap?gc=1")
 	}
+	// The next daemon has all of it to read.
+	d.stop()
+	began := time.Now()
+	d.launch()
+	up, most := time.Since(began), d.highWater()
+	now := d.stats(true)
+	fmt.Printf("| started again after %.1f s | | | | %.1f MB | %d MB | %d MB | %d | %d | |\n", up.Seconds(), float64(now.HeapLive)/(1<<20), d.memory()>>20, most>>20, now.Goroutines, d.files())
+	if *flagProfiles != "" {
+		d.profile("start-heap", "heap?gc=1")
+	}
+}
+
+// highWater is the most memory that the process has had, as the system counts.
+func (d *daemon) highWater() int {
+	raw, _ := os.ReadFile(fmt.Sprintf("/proc/%d/status", d.pid))
+	_, rest, _ := strings.Cut(string(raw), "VmHWM:")
+	kb := 0
+	fmt.Sscan(rest, &kb)
+	return kb << 10
 }
 
 // highest watches the daemon's memory; the result ends that and is the most.

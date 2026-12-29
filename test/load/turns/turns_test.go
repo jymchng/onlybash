@@ -82,6 +82,8 @@ type daemon struct {
 	t *testing.T
 	addresses
 	pid     int
+	env     []string
+	stop    func()
 	home    string
 	client  *http.Client
 	mu      sync.Mutex
@@ -112,15 +114,24 @@ func startDaemon(t *testing.T, m *standin) *daemon {
 	write("settings.json", fmt.Appendf(nil, `{"provider":"standin","providers":{"standin":{"api":"openai","auth":"none","baseUrl":"%s/v1","model":"standin-1"}}}`, m.URL))
 	cert := write("standin.pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: m.Certificate().Raw}))
 
+	d.env = append(os.Environ(), daemonEnv+"=1", "HOME="+d.home, "ONLYBASH_HOME="+state, "SSL_CERT_FILE="+cert, "ONLYBASH_DB_URL="+dsn, "OB_LOAD_DB="+*flagDB)
+	if *flagProfiles != "" {
+		d.env = append(d.env, "OB_LOAD_LOCKS=20")
+	}
+	d.launch()
+	t.Cleanup(func() { d.stop() })
+	return d
+}
+
+// launch starts the process; stop ends it as `onlybash restart` does.
+func (d *daemon) launch() {
+	t := d.t
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(self)
-	cmd.Env = append(os.Environ(), daemonEnv+"=1", "HOME="+d.home, "ONLYBASH_HOME="+state, "SSL_CERT_FILE="+cert, "ONLYBASH_DB_URL="+dsn, "OB_LOAD_DB="+*flagDB)
-	if *flagProfiles != "" {
-		cmd.Env = append(cmd.Env, "OB_LOAD_LOCKS=20")
-	}
+	cmd.Env = d.env
 	log, err := os.Create(filepath.Join(d.home, "log"))
 	if err != nil {
 		t.Fatal(err)
@@ -136,7 +147,7 @@ func startDaemon(t *testing.T, m *standin) *daemon {
 		t.Fatal(err)
 	}
 	d.pid = cmd.Process.Pid
-	t.Cleanup(func() {
+	d.stop = sync.OnceFunc(func() {
 		_ = cmd.Process.Signal(syscall.SIGTERM)
 		kill := time.AfterFunc(20*time.Second, func() { _ = cmd.Process.Kill() })
 		defer kill.Stop()
@@ -152,7 +163,6 @@ func startDaemon(t *testing.T, m *standin) *daemon {
 		raw, _ := os.ReadFile(log.Name())
 		t.Fatalf("the daemon did not start: %v %s\n%s", err, line, raw)
 	}
-	return d
 }
 
 var errRefused = errors.New("503 overloaded")
@@ -414,19 +424,20 @@ func (s *session) turn() (added, error) {
 		}
 		return added{}, fmt.Errorf("%s: the events have no text or no end: %s", id, strings.Join(types, ", "))
 	}
-	if err := inOrder(page.Events, task.Result); err != nil {
+	if err := inOrder(page.Events, task.Result, s.m.calls > 0); err != nil {
 		return added{}, fmt.Errorf("%s: %w", id, err)
 	}
 	return added{start: at.asked.Sub(sent), first: seen.Sub(at.firstText), end: ended.Sub(at.done), whole: ended.Sub(sent) - at.busy}, nil
 }
 
 // inOrder checks that no event of a turn is missing or out of place, however
-// many turns were stored beside it.
-func inOrder(events []core.Event, answer string) error {
+// many turns were stored beside it. live: the turn ran commands, whose
+// live output had numbers and is gone when they end.
+func inOrder(events []core.Event, answer string, live bool) error {
 	var text strings.Builder
 	ended := false
 	for i, ev := range events {
-		if ev.Seq != int64(i+1) {
+		if ev.Seq != int64(i+1) && !(live && i > 0 && ev.Seq > events[i-1].Seq) {
 			var all []string
 			for _, ev := range events {
 				all = append(all, fmt.Sprint(ev.Seq, " ", ev.Type, " ", ev.At.Format("05.000")))
