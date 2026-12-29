@@ -1,0 +1,57 @@
+Added remote host box to /data/workspace/wt/tmp-501/w/near/ob/settings.json
+  check it: onlybash remote test box
+✓ box: ready
+onlybash: The running daemon does not have this terminal's HTTPS_PROXY, and it is the daemon that makes the requests. To give it these: onlybash restart. To have them at every start, put them under "env" in /data/workspace/wt/tmp-501/w/host/ob/settings.json
+Answer to prompt 1.
+onlybash: The running daemon does not have this terminal's HTTPS_PROXY, and it is the daemon that makes the requests. To give it these: onlybash restart. To have them at every start, put them under "env" in /data/workspace/wt/tmp-501/w/host/ob/settings.json
+== 01:27:17 update on the host, while its turn runs
+✓ updated 0.8.203 → v0.8.204 (/data/workspace/wt/tmp-501/w/host/home/.local/bin/onlybash)
+  - The daemon no longer writes every conversation at each new turn.
+The daemon stays on 0.8.203 while 1 task and 0 background shells run, and switches to v0.8.204 afterwards. `onlybash restart` switches now and stops them.
+== 01:27:54 host daemon 
+
+❯ tool: bash {"command":"sleep 20; echo far >> far.txt"}
+
+● I do it.
+
+● Bash(sleep 20; echo far >> far.txt)
+  ⎿  (No output)
+     Created far.txt (+1 -0)
+        1 + far
+  ↻ the daemon is switching to the newer build…
+
+Thought for 25s, ran 1 shell command
+
+● The tool said:
+  {"duration_ms":20175,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","tim
+  ed_out":false}
+
+✻ Brewed for 25s · 240 tokens
+
+──────────────────────────────────────────────────────── tool: bash {"command":"sleep 20; echo far ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+
+Thought for 25s, ran 1 shell command
+
+● The tool said:
+  {"duration_ms":20175,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","tim
+  ed_out":false}
+
+✻ Brewed for 25s · 240 tokens
+
+❯ after the update
+
+✗ The OnlyBash daemon failed: host "box": read unix
+  @->/data/workspace/wt/tmp-501/w/near/ob/ssh/box.sock: read: connection reset by peer. Try again.
+
+✗ The daemon is not back. The OnlyBash daemon took too long to answer. Try again: /restart-daemon
+──────────────────────────────────────────────────────── tool: bash {"command":"sleep 20; echo far ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+far
+✓ box: ready
