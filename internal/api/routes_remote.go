@@ -6,6 +6,9 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/jymchng/onlybash/internal/calls"
+	"github.com/jymchng/onlybash/internal/core"
 )
 
 // APIVersion is the integer GET /v1/runtime/info reports, so another
@@ -68,6 +71,9 @@ func (s *Server) mountRemoteRoutes(r chi.Router) {
 		if s.remote == nil {
 			respondError(w, r, errNotFound("remote host"))
 			return
+		}
+		if s.fromProgram(r) { // that computer cannot see who sent it
+			calls.SetHeader(r.Header, core.ProgramHeader, "1")
 		}
 		s.remote.Proxy(w, r, chi.URLParam(r, "host"), "/"+chi.URLParam(r, "*"))
 	})
