@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -19,6 +20,14 @@ import (
 type sessionRules struct {
 	mu    sync.RWMutex
 	lists map[string][]string // allow, ask, deny
+	keep  func(StrictRules) error
+}
+
+// StrictRules are the rules of a conversation that a restart must not lose:
+// those that allow less.
+type StrictRules struct {
+	Deny []string `json:"deny,omitempty"`
+	Ask  []string `json:"ask,omitempty"`
 }
 
 func (s *sessionRules) list(name string) []string {
@@ -36,15 +45,41 @@ func (s *sessionRules) change(name string, change func(old []string) []string) {
 	s.lists[name] = change(slices.Clone(s.lists[name]))
 }
 
-// hookRules are the sessionRules of a conversation.
+// changeKept is change, and has the rules that allow less outlive the daemon.
+// The change holds also when that fails.
+func (s *sessionRules) changeKept(name string, change func(old []string) []string) error {
+	s.change(name, change)
+	if name == "allow" || s.keep == nil {
+		return nil
+	}
+	return s.keep(StrictRules{Deny: s.list("deny"), Ask: s.list("ask")})
+}
+
+// hookRules are the sessionRules of a conversation, at first with what a daemon
+// before this one kept of them.
 func (r *Modes) hookRules(conversation string) *sessionRules {
+	r.mu.Lock()
+	have := r.byHooks[conversation]
+	r.mu.Unlock()
+	if have != nil {
+		return have
+	}
+	fresh := &sessionRules{lists: map[string][]string{}}
+	if r.LoadRules != nil {
+		kept, err := r.LoadRules(conversation)
+		if err != nil {
+			slog.Warn("read the rules that hooks made for a conversation", "session_id", conversation, "err", err)
+		}
+		fresh.lists["deny"], fresh.lists["ask"] = kept.Deny, kept.Ask
+		fresh.keep = func(s StrictRules) error { return r.KeepRules(conversation, s) }
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.byHooks == nil {
 		r.byHooks = map[string]*sessionRules{}
 	}
 	if r.byHooks[conversation] == nil {
-		r.byHooks[conversation] = &sessionRules{lists: map[string][]string{}}
+		r.byHooks[conversation] = fresh
 	}
 	return r.byHooks[conversation]
 }
@@ -159,7 +194,7 @@ func (e *EngineImpl) hookRuleUpdate(cfg *Config, u *hooks.Update) (said []string
 			where = "in " + file
 		}
 	}
-	cfg.Rules.byHooks.change(u.Behavior, func(old []string) []string {
+	err := cfg.Rules.byHooks.changeKept(u.Behavior, func(old []string) []string {
 		if u.Type == "replaceRules" {
 			return rules
 		}
@@ -170,7 +205,12 @@ func (e *EngineImpl) hookRuleUpdate(cfg *Config, u *hooks.Update) (said []string
 		return old
 	})
 	verb := map[string]string{"addRules": "added", "removeRules": "removed", "replaceRules": "replaced by"}[u.Type]
-	return append(said, fmt.Sprintf("%s rules %s %s: %s", u.Behavior, verb, where, strings.Join(rules, ", ")))
+	said = append(said, fmt.Sprintf("%s rules %s %s: %s", u.Behavior, verb, where, strings.Join(rules, ", ")))
+	if err != nil {
+		slog.Warn("keep the rules that hooks made for a conversation", "err", err)
+		said = append(said, "that holds until OnlyBash stops; it could not be stored: "+err.Error())
+	}
+	return said
 }
 
 // hookDid tells the person what a hook changed.

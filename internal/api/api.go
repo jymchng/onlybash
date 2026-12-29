@@ -69,6 +69,9 @@ type Server struct {
 	compact SessionCompactor
 	// sessionHooks runs the SessionEnd and Notification hooks.
 	modelSwitch ModelSwitchHooks
+	// StopUnstored stops a task that runs in this process although the store
+	// does not take it, and stores it later. Optional.
+	StopUnstored func(taskID string) bool
 	// Interrupted hears how a turn is stopped, before CancelTask. Optional.
 	Interrupted  func(taskID string, by InterruptedBy)
 	sessionHooks func(context.Context, string, SessionHookRequest) (*SessionHookResult, error)

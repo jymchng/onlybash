@@ -422,14 +422,40 @@ func (s *Server) getTaskResult(w http.ResponseWriter, r *http.Request) {
 // under it. A turn changes its state a few times, seconds apart.
 const cancelTries = 10
 
+// cancelWait is how long it waits for the store before it stops the turn all
+// the same.
+const cancelWait = 2 * time.Second
+
+// notCancelled answers when the store did not mark a task as cancelled. A store
+// that is slow or refuses does not keep a turn of this process from being
+// stopped (card #500).
+func (s *Server) notCancelled(w http.ResponseWriter, r *http.Request, id string, err error) {
+	if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrConflict) || s.StopUnstored == nil {
+		respondError(w, r, err)
+		return
+	}
+	if by, ok := interruptedBy(r); ok && s.Interrupted != nil {
+		s.Interrupted(id, by)
+	}
+	if !s.StopUnstored(id) {
+		respondError(w, r, err)
+		return
+	}
+	slog.Warn("a turn is stopped, and the store does not take it yet", "task_id", id, "err", err)
+	writeJSON(w, http.StatusOK, map[string]any{"task_id": id, "state": core.TaskCancelled,
+		"unsaved": "The turn is stopped, but that could not be stored: " + err.Error() + ". OnlyBash goes on trying."})
+}
+
 func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r, "task_id")
+	ctx, done := context.WithTimeout(r.Context(), cancelWait)
+	defer done()
 	var task *core.Task
 	var now time.Time
 	for try := 1; ; try++ {
 		var err error
-		if task, err = s.deps.Store.GetTask(r.Context(), id); err != nil {
-			respondError(w, r, err)
+		if task, err = s.deps.Store.GetTask(ctx, id); err != nil {
+			s.notCancelled(w, r, id, err)
 			return
 		}
 		next, err := task.State.TransitionTo(core.TaskCancelled)
@@ -442,14 +468,14 @@ func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 		task.Version++
 		now = core.Now()
 		task.FinishedAt = &now
-		err = s.deps.Store.CompareAndSwapTask(r.Context(), task, prevState, prevVersion)
+		err = s.deps.Store.CompareAndSwapTask(ctx, task, prevState, prevVersion)
 		if err == nil {
 			break
 		}
 		// The task moved on meanwhile, usually because its run just began: it
 		// is to be stopped all the same. One that ended is refused above.
 		if !errors.Is(err, store.ErrConflict) || try == cancelTries {
-			respondError(w, r, err)
+			s.notCancelled(w, r, id, err)
 			return
 		}
 	}

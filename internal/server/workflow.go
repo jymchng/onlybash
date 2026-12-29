@@ -29,6 +29,7 @@ func (s *Server) startWorkflows(ctx context.Context) {
 	ev := &workflowEvents{s: s, last: map[string]*goalflow.Context{}}
 	s.workflows = workflow.NewDriver(workflowHost{s}, workflow.Options{
 		Store: s.Store,
+		Stops: s.stopNotes(),
 		Owner: s.Config.MachineID + "/" + core.NewID("drv_"),
 		OnChange: func(run *core.WorkflowRun, event string) {
 			ev.onChange(run, event)

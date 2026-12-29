@@ -26,6 +26,9 @@ func (s *Server) newModes() *runtime.Modes {
 		s.modeNotes.files.dir = filepath.Join(s.Config.DataDir, "modes")
 	}
 	m.Keep, m.Drop = s.modeNotes.keep, s.modeNotes.drop
+	if s.Config.DataDir != "" {
+		m.LoadRules, m.KeepRules = s.loadRules, s.keepRules
+	}
 	noted, err := s.modeNotes.sessions()
 	if err != nil {
 		s.Logger.Warn("read the noted permission modes", "err", err)

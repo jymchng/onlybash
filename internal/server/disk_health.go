@@ -67,7 +67,7 @@ func (h *diskHealth) saved() {
 
 // unsaved reports whether something is in memory only.
 func (s *Server) unsaved() bool {
-	if len(s.modes.Unsaved()) > 0 {
+	if len(s.modes.Unsaved()) > 0 || s.workflows.UnstoredStops() > 0 || s.executor != nil && s.executor.stopsWait.Load() > 0 {
 		return true
 	}
 	s.disk.mu.Lock()

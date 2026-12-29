@@ -2894,7 +2894,7 @@ that has not run yet does not run (in Claude Code it does, unless the hook also 
     and the checks of critical commands again; the hook is not asked a second time. You see the old and the new call.
   - `updatedPermissions`, a list of changes, one of which can be the hook's `permission_suggestions` as they came.
     `addRules`, `removeRules` and `replaceRules` change the rules for one `behavior` (`allow`, `ask`, `deny`): with
-    `"destination": "session"` for this conversation until the daemon stops, its subagents too (`allow` only until it goes on in another folder); with `localSettings` or
+    `"destination": "session"` for this conversation, its subagents too (`deny` and `ask` stay with it over a restart of the daemon; `allow` ends with the daemon, or when the conversation goes on in another folder); with `localSettings` or
     `userSettings` in your own settings, where they stay. `setMode` changes the permission mode of this conversation.
     A line says what was changed, and what was not. A hook cannot write `projectSettings`, turn on bypass mode, take a `deny` or
     `ask` rule out of a file, replace the rules of a file, allow approvals of hooks or commands outside the sandbox, or add folders (`/add-dir`

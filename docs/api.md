@@ -772,6 +772,13 @@ directory: a server that is killed, or whose store still has the looser mode,
 comes back with the stricter of the two. The note is gone when the store has
 the mode. Versions up to 0.8.205 do not read these notes, and neither does a
 server with another data directory that uses the same PostgreSQL database.
+
+A stop does not wait for the store either. `POST /v1/tasks/{task_id}/cancel`
+stops a turn that runs in this server, and the cancel or pause of a workflow run
+stops that, also when the store refuses or does not answer within 2 s. The
+answer then has `unsaved`, a sentence for the person, and the server stores the
+stop later. A stopped workflow run is noted in the folder `stops` like a mode,
+so the server after a kill does not go on with it.
 A change sends `session.changed` on `GET /v1/events/stream`.
 
 | Mode | File edits | Commands | Web / MCP |
