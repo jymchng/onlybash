@@ -10,6 +10,7 @@ import (
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // saying is a turn that says text and runs command.
@@ -46,6 +47,26 @@ func TestAgentMaxTurns(t *testing.T) {
 	child, err := h.srv.Store.GetTask(t.Context(), started[0].Data["child_task_id"].(string))
 	if err != nil || child.State != core.TaskCompleted || child.Metadata["color"] != "green" || started[0].Data["color"] != "green" {
 		t.Errorf("%+v %v %v", child, started[0].Data, err)
+	}
+}
+
+// autoCompactWindow only lowers the window, cacheTtl counts for the agent.
+func TestAgentWindowAndCache(t *testing.T) {
+	h := newDefsHarness(t)
+	e := h.srv.executor
+	file := &agentdefs.Definition{Name: "x", AutoCompactWindow: 200_000, CacheTTL: "1h"}
+	meta, _, _ := (&delegator{exec: e, parent: h.parent}).fields(file)
+	for have, want := range map[int]int{400_000: 200_000, 150_000: 150_000, 0: 0} {
+		cfg := &runtime.Config{AutoCompactTokens: have}
+		e.applyAgentFields(cfg, &core.Task{Metadata: meta})
+		if cfg.AutoCompactTokens != want || cfg.PromptCache.TTL != "1h" {
+			t.Errorf("%d: %d, %q", have, cfg.AutoCompactTokens, cfg.PromptCache.TTL)
+		}
+	}
+	t.Setenv("FORCE_PROMPT_CACHING_5M", "1")
+	cfg := &runtime.Config{}
+	if e.applyAgentFields(cfg, &core.Task{Metadata: meta}); cfg.PromptCache.TTL != "" {
+		t.Errorf("%q in spite of FORCE_PROMPT_CACHING_5M", cfg.PromptCache.TTL)
 	}
 }
 

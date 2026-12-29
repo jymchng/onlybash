@@ -130,6 +130,9 @@ type Shells struct {
 	agents map[string]int
 	// agentNames are those started as InBackground, by session.
 	agentNames map[string][]string
+	// skillForks are the skills that a subagent works on in the background,
+	// each after its session.
+	skillForks map[[2]string]bool
 	changed    chan struct{}
 	mu         sync.Mutex
 	shells     map[string]*shell
@@ -139,6 +142,7 @@ type Shells struct {
 	keep time.Duration
 	// inboxes hold what the user typed while a session's turn runs.
 	inboxes map[string][]*inbox
+	heard   []heardMessage // see remember
 	// onNotice hears of notices worth a turn (PRD-065); agentNotes counts
 	// those of notes that came from AgentEnded.
 	onNotice   func(sessionID string)

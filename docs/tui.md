@@ -25,8 +25,12 @@ The setting `fileSuggestion` lists the files after `@` with a command of yours: 
 first 15 are offered, in its order. It has five seconds, and one runs at a time.
 `"respectGitignore": false` keeps OnlyBash's own list and adds the files that
 `.gitignore` names.
-`/plan` turns on plan mode (text after it is sent as a prompt in plan mode)
-and, when already on, shows the latest plan the agent proposed. `/plan open` opens that plan in
+`/plan` has the agent write a plan first: for the text after it, or else for your next prompt. In a
+window of 110 columns or more, where the plan stands beside the conversation, the permission mode
+stays as it is, as in Claude Code's sidebar: while it plans, the agent may do all that this mode
+allows, edits included. In a narrower window, and with a screen reader, `/plan` turns on plan mode,
+in which nothing can be changed; `Shift+Tab` and `--permission-mode plan` turn it on everywhere. In plan
+mode `/plan` alone shows the latest plan the agent proposed. `/plan open` opens that plan in
 [its panel](#the-plan-beside-the-conversation). `/color`
 colours the prompt bar for this session. [`/tasks`](#tasks) lists the
 background work. `/reload-skills` refetches skills. `/doctor` runs
@@ -170,6 +174,9 @@ from 0.25 to 10. Turn the wheel while it is open to try it; `Enter` saves it for
 back to the default of 3, `Esc` changes nothing. `/scroll-speed 5` and `/scroll-speed default`
 do it without the slider. It is kept as `env.ONLYBASH_SCROLL_SPEED` in your `settings.json`, which
 takes any number up to 20. Take less than 1 where your terminal sends many notches for one turn.
+A wheel that you turn fast goes up to three times as far with each notch, and at the usual speed
+again after a short pause. `"wheelScrollAccelerationEnabled": false` turns that off; Terminal.app,
+Ghostty and Rex speed up by themselves, so there it is off unless you set `true`.
 
 A click approves nothing by accident. A question that has just come up takes no click for
 0.7 seconds, like no key, and the second click of a double click chooses nothing. Nor does the
@@ -734,6 +741,10 @@ All comments go to the agent as one answer, each with the number and the text of
 are any, the question stands on `No, keep planning`: `Enter` there sends them and the agent presents a
 new plan. With a `Yes` they go along, and the agent follows them while it carries the plan out.
 
+A plan that was made without plan mode is carried out in the permission mode that is on
+(`Yes, and carry it out`); the second answer has each edit ask first or, where that is so already, accepts
+edits.
+
 `/plan open` opens the last plan the same way, with the comments you had not sent, also in a conversation that you
 opened again (there without them, and only when the plan is among the messages that were loaded). It changes neither
 the permission mode nor anything else. From there `Tab`, or `Enter` in the empty prompt, asks how to go
@@ -872,6 +883,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `viewMode` | the view a conversation starts in: `default`, `verbose` (the tool calls are unfolded) or `focus`, see [The focus view](#the-focus-view). It goes before `verbose` and the last `/focus`; `--verbose` goes before it, once |
 | `verbose` | `true`: tool calls are shown one by one with their output, as if unfolded; long output is still cut, `Ctrl+O` has all of it |
 | `autoScrollEnabled` | `false`: the view stays where it is while output arrives, also after you sent a prompt or scrolled to the end. The last row counts what is below, and `Ctrl+End` goes there. Permission prompts and questions still appear below |
+| `wheelScrollAccelerationEnabled` | `false`: every notch of the mouse wheel moves as far, however fast it is turned, see [Scroll speed](#scroll-speed) |
 | `maxProseWidth` | a whole number from 40: the text of answers (paragraphs, headings, lists, quotes) wraps there in a wider window; tables and code use all of it. Other values are ignored |
 | `askUserQuestionTimeout` | `60s`, `5m` or `10m`: how long the model's questions wait, see [Questions that nobody answers](#questions-that-nobody-answers) |
 

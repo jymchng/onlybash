@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -176,6 +177,10 @@ type Definition struct {
 	Isolation      string              `json:"isolation,omitempty"`
 	// MaxTurns ends the agent after so many turns; 0 is no limit.
 	MaxTurns int `json:"max_turns,omitempty"`
+	// AutoCompactWindow lowers the window it is compacted in; 0 leaves it.
+	AutoCompactWindow int `json:"auto_compact_window,omitempty"`
+	// CacheTTL is how long a provider keeps its prompt: 5m or 1h.
+	CacheTTL string `json:"cache_ttl,omitempty"`
 	// Skills are loaded before its first turn.
 	Skills []string `json:"skills,omitempty"`
 	// MCPServers are names of configured servers.
@@ -384,6 +389,9 @@ func Parse(text string) (Definition, error) {
 	if def.Hooks, err = frontmatter.Nested(text, "hooks"); err != nil {
 		def.HooksError = "hooks: " + err.Error()
 	}
+	if _, ok := meta["experimental"]; ok {
+		def.readExperimental(frontmatter.Nested(text, "experimental"))
+	}
 	if writtenOut(meta["mcpServers"]) {
 		def.readServers(frontmatter.Nested(text, "mcpServers"))
 	}
@@ -440,6 +448,13 @@ func define(name string, meta map[string]string, body string) (def Definition, e
 			return bad(errs.Errorf("maxTurns %q is not a number above 0", cut(raw, 80)))
 		}
 	}
+	if raw, ok := meta["autoCompactWindow"]; ok {
+		if n, err := strconv.Atoi(raw); err == nil && n >= minCompactWindow {
+			def.AutoCompactWindow = n
+		} else {
+			warn("autoCompactWindow %q is not a number of tokens from %d; ignored", cut(raw, 80), minCompactWindow)
+		}
+	}
 	def.Skills = names(meta["skills"])
 	if raw := meta["mcpServers"]; !writtenOut(raw) { // else see readServers
 		def.MCPServers = names(raw)
@@ -466,7 +481,8 @@ func define(name string, meta map[string]string, body string) (def Definition, e
 	for k := range meta {
 		switch k {
 		case "name", "description", "tools", "disallowedTools", "permissionMode", "model", "effort", "isolation", "background", "color",
-			"maxTurns", "skills", "mcpServers", "memory", "omitClaudeMd", "hooks", "initialPrompt":
+			"maxTurns", "skills", "mcpServers", "memory", "omitClaudeMd", "hooks", "initialPrompt",
+			"autoCompactWindow", "experimental":
 		default:
 			unknown = append(unknown, k)
 		}
@@ -482,6 +498,29 @@ func define(name string, meta map[string]string, body string) (def Definition, e
 		warn("the instructions are longer than %d KiB; the rest is left out", maxPromptBytes>>10)
 	}
 	return def, nil
+}
+
+// minCompactWindow is the smallest autoCompactWindow, as in Claude Code.
+const minCompactWindow = 100_000
+
+// readExperimental reads the options that Claude Code calls experimental: of
+// those it documents cacheTtl for an agent.
+func (d *Definition) readExperimental(raw json.RawMessage, err error) {
+	var fields map[string]any
+	if err != nil || json.Unmarshal(raw, &fields) != nil {
+		d.Warnings = append(d.Warnings, "experimental cannot be read; ignored")
+		return
+	}
+	for _, k := range slices.Sorted(maps.Keys(fields)) {
+		switch v, _ := fields[k].(string); {
+		case k != "cacheTtl":
+			d.Warnings = append(d.Warnings, fmt.Sprintf("experimental: %q has no effect", cut(k, 80)))
+		case v == "5m" || v == "1h":
+			d.CacheTTL = v
+		default:
+			d.Warnings = append(d.Warnings, "experimental: cacheTtl is not 5m or 1h; ignored")
+		}
+	}
 }
 
 // names reads a list of names in any form: [a, b], "- a" lines, or a, b.

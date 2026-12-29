@@ -110,7 +110,7 @@ header shows `@reviewer`, `/status` the row "Runs as".
   `plan` to `auto`.
 - **`initialPrompt`** is sent as the first prompt, before yours.
 - `skills`, `memory` and `mcpServers` work as for a subagent. `maxTurns`, `omitClaudeMd`,
-  `isolation` and `color` have no effect.
+  `autoCompactWindow`, `experimental`, `isolation` and `color` have no effect.
 
 A conversation keeps its agent; `--agent` with `--resume` is not used, and OnlyBash says so.
 The file is read for each turn. If it is gone or cannot be read, the turn fails with the
@@ -134,6 +134,8 @@ the file is used and OnlyBash tells you the other's id.
 | `effort` | `low`, `medium`, `high`, `xhigh`, `max`; see [below](#effort) |
 | `isolation` | `worktree` or `none`, when the call does not say |
 | `maxTurns` | the agent stops after so many turns. Its answer is then marked as partial and has its last words; a message lets it go on, with the same limit again. Not a number above 0: the file is invalid |
+| `autoCompactWindow` | a number of tokens from 100000: the agent is [compacted](configuration.md#context-output-cap-prompt-caching-compaction) in this window when it is smaller than the one it would have. Another value has no effect and is named |
+| `experimental` | a map; of it `cacheTtl`, `5m` or `1h`: how long the provider keeps the agent's prompt, instead of `promptCacheTTL`. Not from `--agents` |
 | `skills` | names of skills whose text the agent starts with, at most 32. Not those with `disable-model-invocation`. It can load others itself |
 | `omitClaudeMd` | `true`: it starts without your and the project's instruction files. The list of [nested ones](configuration.md) stays |
 | `memory` | `user`, `project` or `local`: [notes of its own](#notes-of-its-own) |

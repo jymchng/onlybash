@@ -326,10 +326,16 @@ func (m *model) statusRows() []string {
 	return rows
 }
 
+// gitWait is how long the status line waits for git, out of the ten seconds
+// that it has: a slow git costs its two fields, not the line.
+var gitWait = 3 * time.Second
+
 func askGit(ctx context.Context, dir string) *statusGit {
+	ctx, cancel := context.WithTimeout(ctx, gitWait)
+	defer cancel()
 	run := func(args ...string) string {
 		cmd := exec.CommandContext(ctx, "git", args...)
-		cmd.Dir = dir
+		cmd.Dir, cmd.WaitDelay = dir, 100*time.Millisecond
 		out, _ := cmd.Output()
 		return strings.TrimSpace(string(out))
 	}

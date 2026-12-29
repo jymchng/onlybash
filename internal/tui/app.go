@@ -1487,6 +1487,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.applyExternalEdit(msg)
 		return m, nil
 
+	case runCallsMsg:
+		if m.runs != nil {
+			m.runs.calls.add(msg)
+		}
 	case runNoteMsg:
 		return m, m.ranOnRun(msg)
 	case shellDetailMsg:
@@ -2551,6 +2555,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 	// Someone is watching: the agent may ask questions (ask_user_question).
 	metadata["interactive"] = "true"
 	m.keywordMetadata(text, metadata)
+	m.planMetadata(metadata)
 	if m.pendingTitle == "" {
 		m.askTitle(text, metadata)
 	}

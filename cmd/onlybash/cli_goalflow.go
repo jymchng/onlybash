@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 	"github.com/jymchng/onlybash/internal/workflow/goalflow"
 )
@@ -445,7 +446,7 @@ func goalFlowEventLine(ev *core.Event) string {
 }
 
 func clip(s string, n int) string {
-	s = strings.ReplaceAll(s, "\n", " ")
+	s = termtext.Printable(strings.ReplaceAll(s, "\n", " ")) // much of it is the agent's
 	if r := []rune(s); len(r) > n {
 		return string(r[:n-1]) + "…"
 	}

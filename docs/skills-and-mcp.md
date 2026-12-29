@@ -90,7 +90,8 @@ Research $ARGUMENTS in this project. Name the files.
   other name makes a new subagent with your conversation's settings; without the field it is
   `general-purpose`. [`Explore` and `Plan`](agents.md#built-in) are built in.
 - It works in the background and its answer comes back as a notification. With
-  `background: false`, with `-p` and in a subagent the turn waits for the answer instead.
+  `background: false`, with `-p`, in a subagent, and while an earlier use of the same skill
+  still works, the turn waits for the answer instead.
 - `effort`, `model`, `allowed-tools` and `disallowed-tools` of the skill are the subagent's, not the
   conversation's. The permission mode, the sandbox and the deny rules are the conversation's.
 - It works in the project folder, uncommitted changes included, unless the agent file
@@ -230,7 +231,7 @@ model has from the start does not change, so the provider's cache stays valid.
 - Not while the [sandbox](configuration.md#command-sandbox) is on, as in Claude Code: start in the
   folder itself then.
 - One result names at most 8,000 bytes of skills and says how many had no room.
-- `commands` folders below are not read. The `hooks` of such a skill run from your next
+- `commands` folders below are not read, as in Claude Code. The `hooks` of such a skill run from your next
   message on.
 - Files that a script opens by itself are not seen.
 
@@ -391,11 +392,12 @@ The line of every skill that the model may start is in every request. `/skill-do
 what each line costs and how often the skill ran, those that were never used first and the
 dearest of them at the top. In the terminal it is the Stats tab of `/plugin`; `Enter` leads to
 where the skill is turned off: `/skills`, or the page of its plugin. `onlybash -p /skill-doctor`
-prints the same as text, without asking a model.
+prints the same as text, without asking a model. Once the counting is 30 days old, the report also names the
+plugins none of whose skills ran in the last 30 days; one that has only hooks or servers is not judged.
 
 A use counts when you type `/name` or the model loads the skill, in every project and also
 with `-p`. The daemon keeps the numbers in `~/.onlybash/skill-uses.json`: the name of each
-skill, how often it ran, and the day the counting began. No prompt, argument or project is in
+skill, how often it ran, the day of the last time, and the day the counting began. No prompt, argument or project is in
 it, and it is not sent anywhere. Skills of the same name in two projects count together.
 Delete the file to start again. A shared server does not count.
 

@@ -1,0 +1,29 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v1.0.0 · standin-1
+D:\t\TestDay3690877954\001\Jörg Müller\Größere Projekte\Haus & Hof
+
+❯ run: echo "grüße" > made.txt && cat made.txt
+
+● Bash(echo "grüße" > made.txt && cat made.txt)
+  ⎿  grüße
+
+● The tool is done.
+
+❯ /rewind 2 both
+  ⎿  Rewound the conversation to before this prompt; it is back in the input. Restored 1 file.
+     /rewind undo takes that back.
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ run: sed -b -i 's/old/new/' notes.txt
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents

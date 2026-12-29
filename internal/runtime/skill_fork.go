@@ -48,11 +48,18 @@ func (e *EngineImpl) runForked(ctx context.Context, cfg *Config, ws *Workspace, 
 		Started:    func(*core.Task) { started <- struct{}{} },
 	}
 	ctx = WithDelegationOptions(ctx, opts)
+	if opts.Background && !cfg.Shells.skillBegins(cfg.Session.ID, sk.Name) {
+		// As in Claude Code: the turn waits for the second use of a skill whose
+		// first one still works.
+		opts.Background = false
+		ctx = WithDelegationOptions(ctx, opts)
+	}
 	if !opts.Background {
 		answer, err = e.delegator.Delegate(ctx, agent, input)
 		return cmp.Or(answer, "(no answer)"), err
 	}
 	cfg.Shells.InBackground(ctx, cfg.Session.ID, opts.Description, agent, func(bg context.Context) (string, error) {
+		defer cfg.Shells.skillEnds(cfg.Session.ID, sk.Name)
 		answer, err := e.delegator.Delegate(bg, agent, input)
 		failed <- err
 		return answer, err
@@ -66,6 +73,28 @@ func (e *EngineImpl) runForked(ctx context.Context, cfg *Config, ws *Workspace, 
 		}
 		return "", err
 	}
+}
+
+// skillBegins reports whether no subagent of the session works on the skill
+// in the background; then one does, until skillEnds.
+func (r *Shells) skillBegins(sessionID, name string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	key := [2]string{sessionID, name}
+	if r.skillForks[key] {
+		return false
+	}
+	if r.skillForks == nil {
+		r.skillForks = map[[2]string]bool{}
+	}
+	r.skillForks[key] = true
+	return true
+}
+
+func (r *Shells) skillEnds(sessionID, name string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.skillForks, [2]string{sessionID, name})
 }
 
 // skillCall is a skill's use as a person types it, on one short line.

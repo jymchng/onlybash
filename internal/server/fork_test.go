@@ -200,6 +200,31 @@ func TestForkedSkillTyped(t *testing.T) {
 	}
 }
 
+// While a use of the skill works, the turn of the next one waits for its answer.
+func TestForkedSkillASecondTime(t *testing.T) {
+	hold := make(chan struct{})
+	w, _ := forkSkillHarness(t, "agent: looker", nil)
+	fn := w.provider.fn
+	w.provider.fn = func(ctx context.Context, req model.Request) (*model.Response, error) {
+		if strings.Contains(req.Messages[0].Content, "Count every first") {
+			<-hold
+		}
+		return fn(ctx, req)
+	}
+	sid := w.session(interactive)
+	if turn := waitTask(t, w.srv, w.mustSubmit(sid, "/probe first", interactive)); !strings.Contains(turn.Result, "runs in a subagent") {
+		t.Fatalf("the first: %q", turn.Result)
+	}
+	if turn := waitTask(t, w.srv, w.mustSubmit(sid, "/probe second", interactive)); turn.Result != "Found 3 of them." {
+		t.Errorf("the second: %q", turn.Result)
+	}
+	close(hold)
+	eventually(t, "the first is over", func() bool { return w.srv.shells.RunningAgents(sid) == 0 })
+	if turn := waitTask(t, w.srv, w.mustSubmit(sid, "/probe third", interactive)); !strings.Contains(turn.Result, "runs in a subagent") {
+		t.Errorf("the third: %q", turn.Result)
+	}
+}
+
 func TestForkedSkillWaits(t *testing.T) {
 	w, _ := forkSkillHarness(t, "background: false", nil)
 	turn := waitTask(t, w.srv, w.mustSubmit("", "/probe loop", interactive))

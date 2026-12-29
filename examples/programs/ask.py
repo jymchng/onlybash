@@ -21,6 +21,9 @@ def allowed(tool, value):
 
 
 def main():
+    if "--help" in sys.argv or "-h" in sys.argv:  # no message: nothing is started
+        print(__doc__)
+        return 0
     run = subprocess.Popen(COMMAND, stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8")
 
     def send(line):

@@ -22,7 +22,7 @@ func TestExport(t *testing.T) {
 	dir, _ = os.Getwd() // links resolved
 	t.Setenv("HOME", dir)
 	t.Setenv("USERPROFILE", dir)
-	t.Setenv("PATH", dir) // no clipboard tool
+	noClipboardTool(t)
 	var sent string
 	old := osc52
 	osc52 = func(s string) { sent = s }

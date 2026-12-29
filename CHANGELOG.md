@@ -11,6 +11,61 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.212] - 2026-12-29
+
+### Security
+
+- Auto mode no longer takes a program for the project's own when the call fetches it from another place. (card #517)
+- `PreToolUse` hooks on `Edit` and `Write` hear of a link's target. With such hooks, a command that names more than 50 files is refused. (card #517)
+- Goal-max keeps your flags and mode when a program of the agent wrote to the conversation. (card #517)
+- `/import claude` shows all permission rules of a repository that would go into your own file, not only the first five. (card #517)
+- `onlybash status` and the lists of goal-max show no control characters from titles and commands. (card #517)
+
+### Added
+
+- `ONLYBASH_MCP_ALLOWLIST_ENV=1` gives MCP servers only the basic variables and their own `env`, instead of all variables of your terminal. (card #517)
+- German: goals, goal-max, `/rewind`, `/export`, `/diff`, `/theme`, `/sandbox`, `/effort`, `/copy`, `/btw`, the transcript and more. (card #496)
+- `/workflows` shows an agent's tool calls and its list. `/skill-doctor` names plugins none of whose skills ran in the last 30 days. (card #520)
+
+### Changed
+
+- **`/plan` leaves the permission mode alone** in a window of 110 columns or more, where the plan stands beside the conversation, as in Claude Code: the agent is asked for a plan first and may do meanwhile what the mode allows. `Shift+Tab` turns on plan mode, in which nothing is changed. In a narrower window `/plan` turns it on as before. (card #520)
+
+### Fixed
+
+- **`onlybash attach` no longer crashes at its start**, as it did since v0.8.209. `onlybash agents` had the same fault in it. (card #508)
+- A conversation could look idle for a moment between the end of a turn and the messages that waited for it. (card #520)
+- A slow git no longer leaves the status line empty. (card #520)
+- A turn waits for a skill that runs apart (`context: fork`) while an earlier use of it still works. (card #520)
+
+### What scripts will notice
+
+- An `Idempotency-Key` that was used for another text, agent or conversation is refused with 409. (card #517)
+
+## [0.8.211] - 2026-12-29
+
+### Security
+
+- **On Windows without Git for Windows**, a permission rule could take a line for one command where `cmd.exe` ran two. Rules now read a line as `cmd.exe` does. (card #516)
+
+### Added
+
+- **Without Git for Windows, OnlyBash says so** at the start and in `onlybash doctor`, with what to install. docs/windows.md says how to install and remove OnlyBash there, which shell runs what, and what does not work. Every change is now walked through on a real Windows in CI. (card #516)
+- An agent's file takes `autoCompactWindow` and `experimental.cacheTtl`. (card #515)
+
+### Changed
+
+- A mouse wheel that is turned fast goes up to three times as far. `wheelScrollAccelerationEnabled: false` turns that off. (card #515)
+- The README begins with one command and answers what one asks first: stop, go back, cost, continue, another model. (card #510)
+
+### Fixed
+
+- On Windows, commands no longer run in `C:\Windows` when the project is in a network folder and Git is not installed: they are refused, with the reason. (card #516)
+- `/copy` keeps umlauts and other characters on Windows and in WSL, and files with Windows line ends keep them when the agent edits with `sed`. (card #516)
+- **A schedule for one time waits for its provider.** If the provider is away when it is due, it is tried again for a day, unless its run had already used a tool. On Windows schedules follow a new time zone without a restart. (card #516)
+- A new conversation no longer starts with an embedding, speech or image model because the provider lists it first. (card #510)
+- A message to a session on another computer, from the agent or with `onlybash msg`, is sent again when its answer is lost, and counts once. (card #508)
+
 ## [0.8.210] - 2026-12-29
 
 ### Security
