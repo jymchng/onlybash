@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.250
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  eu.anthropic.claude-one-v1:0
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work/p…
+
+❯ hello
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+✻ Vibing…
+  ⎿  The sign-in at the model's cloud is over · signing in
+     again
+     Open https://device.example/start in a browser
+     Then enter the code: ABCD-EFGH
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · esc to interrupt · ← for agents
+

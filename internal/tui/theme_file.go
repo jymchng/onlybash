@@ -24,6 +24,7 @@ import (
 type themeFile struct {
 	label string
 	p     palette
+	more  [len(moreTokens)]string // the colours of moreTokens
 }
 
 // themeDirs are the folders of theme files. OnlyBash's own goes first.
@@ -56,9 +57,8 @@ func pluginThemes() map[string]string {
 	return config.PluginThemes(dir)
 }
 
-// loadTheme reads a theme's file. Tokens and colours it does not know are
-// ignored, as Claude Code does.
-func loadTheme(slug string) (*themeFile, error) {
+// readTheme reads a theme's file.
+func readTheme(slug string) ([]byte, error) {
 	if slug == "" || filepath.Base(slug) != slug {
 		return nil, errs.Errorf("no theme %q", slug)
 	}
@@ -78,9 +78,20 @@ func loadTheme(slug string) (*themeFile, error) {
 			break
 		}
 	}
+	return data, err
+}
+
+// loadTheme is a theme from its file. Tokens and colours it does not know are
+// ignored, as Claude Code does.
+func loadTheme(slug string) (*themeFile, error) {
+	data, err := readTheme(slug)
 	if err != nil {
 		return nil, err
 	}
+	return parseTheme(slug, data)
+}
+
+func parseTheme(slug string, data []byte) (*themeFile, error) {
 	var f struct {
 		Name, Base string
 		Overrides  map[string]any
@@ -94,17 +105,10 @@ func loadTheme(slug string) (*themeFile, error) {
 			t.p = themes[i].p
 		}
 	}
-	for _, token := range []struct {
-		name string
-		to   *string
-	}{
-		{"claude", &t.p.accent}, {"inactive", &t.p.dim}, {"suggestion", &t.p.cyan}, {"permission", &t.p.goal},
-		{"success", &t.p.green}, {"warning", &t.p.yellow}, {"error", &t.p.red},
-		{"userMessageBackground", &t.p.userBg}, {"inverseText", &t.p.onAccent},
-	} {
+	for i, token := range themeTokens {
 		value, _ := f.Overrides[token.name].(string)
 		if c := themeColour(value); c != "" {
-			*token.to = c
+			*t.colour(i) = c
 		}
 	}
 	return t, nil
@@ -173,12 +177,12 @@ func movingTheme() bool {
 }
 
 // followTheme has the terminal say when the window gets the focus: then the
-// theme is read again.
+// theme is read again. A file is also looked at meanwhile (watchTheme).
 func (m *model) followTheme() tea.Cmd {
 	if !movingTheme() || m.opts.Plain {
 		return nil
 	}
-	return tea.EnableReportFocus
+	return tea.Batch(tea.EnableReportFocus, m.watchTheme())
 }
 
 // nextBackground waits for an answer.

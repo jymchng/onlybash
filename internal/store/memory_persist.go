@@ -112,6 +112,7 @@ func openMemoryFile(path string) (*Memory, error) {
 	}
 	m.journal.stamped = snap.SavedAt
 	m.restore(snap)
+	m.keepGood(false)
 	return m, nil
 }
 
@@ -460,7 +461,7 @@ func (m *Memory) Save() error {
 // saveState writes the state file if it changed. Hold save.
 func (m *Memory) saveState() error {
 	m.mu.RLock()
-	print := m.fingerprintLocked()
+	print, deletes := m.fingerprintLocked(), m.deletes
 	if print == m.saved {
 		m.mu.RUnlock()
 		return nil
@@ -702,6 +703,10 @@ func (m *Memory) saveState() error {
 	m.saved = print
 	m.unloadFinishedLocked()
 	m.mu.Unlock()
+	if !journal {
+		m.keepGood(deletes != m.goodDeletes)
+		m.goodDeletes = deletes
+	}
 	return nil
 }
 

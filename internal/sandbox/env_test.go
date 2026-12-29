@@ -101,3 +101,17 @@ func TestCommandInheritsHome(t *testing.T) {
 		t.Errorf("without Inherit a command sees %q", got)
 	}
 }
+
+// A variable that the settings hide reaches no command, whoever names it.
+func TestHiddenVariables(t *testing.T) {
+	t.Setenv("GITHUB_TOKEN", "one")
+	t.Setenv("NAMED", "two")
+	l := NewLocal(Policy{Workspace: t.TempDir(), Inherit: true, AllowedEnv: []string{"NAMED"}, Env: map[string]string{"ADDED": "three", "STAYS": "four"},
+		HiddenEnv: []string{"GITHUB_TOKEN", "NAMED", "ADDED"}})
+	got := strings.Join(l.buildEnv(nil), "\n")
+	for name, want := range map[string]bool{"GITHUB_TOKEN=": false, "NAMED=": false, "ADDED=": false, "STAYS=four": true} {
+		if strings.Contains(got, name) != want {
+			t.Errorf("%s: %v", name, !want)
+		}
+	}
+}

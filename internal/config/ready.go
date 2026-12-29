@@ -13,6 +13,10 @@ import (
 // `onlybash auth login` stored, else the only one whose key variable is set.
 // With several there is no guess: c.withKey lists them. No key helper runs.
 func (c *Config) chooseProvider() {
+	if p := hostedByEnv(); p != "" {
+		c.Provider, c.unchosen = p, false
+		return
+	}
 	c.unchosen = true
 	st := c.Settings()
 	if os.Getenv("ONLYBASH_API_KEY") != "" || os.Getenv("ONLYBASH_BASE_URL") != "" || st.APIKeyHelper != "" {
@@ -68,6 +72,9 @@ func (c *Config) ProviderProblem(name string) string {
 		return "No model provider is set up. Sign in with ChatGPT: onlybash auth login codex · or store an API key: onlybash auth login anthropic · or see all providers: onlybash config providers"
 	case strings.EqualFold(ps.Auth, "chatgpt-oauth"):
 		return "ChatGPT is not signed in. Sign in: onlybash auth login codex"
+	case ps.InCloud():
+		_, needs := CloudNeeds(ps.Auth)
+		return needs
 	case ps.BaseURL == "":
 		return key + " has no address. Set it: onlybash config set providers." + key + ".baseUrl URL"
 	}

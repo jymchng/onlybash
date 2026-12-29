@@ -96,6 +96,7 @@ type Plan struct {
 	// mounting; then nothing is left to protect.
 	Siblings []string `json:"siblings,omitempty"`
 	Links    []Link   `json:"links,omitempty"` // shown in hidden folders
+	Least    bool     `json:"least,omitempty"` // see tryLeast
 
 	probeDir string
 }

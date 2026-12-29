@@ -51,7 +51,12 @@ type spendingBook struct {
 	rows spendingRows // what the file holds
 	sums spendingRows // over all conversations
 	err  error        // why the file could not be read
+	// lines are in the file; it is written anew when most of them say no more
+	// than their sum.
+	lines int
 }
+
+func (b *spendingBook) tooLong() bool { return b.lines > 1000+2*len(b.rows.list) }
 
 // spendingRows adds up by key. The list is what a report goes through: with
 // 100,000 rows that is several times as fast as going through a map of them.
@@ -141,7 +146,7 @@ func (b *spendingBook) open(path string, earlier func() []core.Spending) error {
 		b.err = errs.Errorf("spending: %s: %w", path, sc.Err())
 		return b.err
 	}
-	if lines > 1000+2*len(b.rows.list) || len(data) > 0 && data[len(data)-1] != '\n' {
+	if b.lines = lines; b.tooLong() || len(data) > 0 && data[len(data)-1] != '\n' {
 		return b.rewriteLocked()
 	}
 	return nil
@@ -174,6 +179,7 @@ func (b *spendingBook) rewriteLocked() error {
 		_ = os.Remove(tmp)
 		return errs.Errorf("spending: %w", err)
 	}
+	b.lines = len(b.rows.list)
 	return nil
 }
 
@@ -226,6 +232,9 @@ func (m *Memory) AddSpending(ctx context.Context, s core.Spending) error {
 	}
 	if err != nil {
 		return errs.Errorf("spending: %w", err)
+	}
+	if b.lines++; b.err == nil && b.tooLong() {
+		_ = b.rewriteLocked() // the reply is counted; the next one tries again
 	}
 	return nil
 }

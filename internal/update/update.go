@@ -36,8 +36,11 @@ var httpClient = &http.Client{Transport: netenv.Default(), Timeout: 5 * time.Min
 
 // Release is the part of a GitHub release this package uses.
 type Release struct {
-	Tag    string  `json:"tag_name"`
-	Assets []Asset `json:"assets"`
+	Tag    string    `json:"tag_name"`
+	At     time.Time `json:"published_at"`
+	Draft  bool      `json:"draft"`
+	Early  bool      `json:"prerelease"`
+	Assets []Asset   `json:"assets"`
 }
 
 // Asset is one release file.
@@ -46,11 +49,26 @@ type Asset struct {
 	URL  string `json:"browser_download_url"`
 }
 
-// Latest returns the newest release.
-func Latest(ctx context.Context) (*Release, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiBase+"/repos/"+Repo+"/releases/latest", nil)
-	if err != nil {
+func latest(ctx context.Context) (*Release, error) {
+	var r Release
+	if err := ask(ctx, "/latest", &r); err != nil {
 		return nil, err
+	}
+	if r.Tag == "" {
+		return nil, notGitHub()
+	}
+	return &r, nil
+}
+
+func notGitHub() error {
+	return errs.Errorf("something else answers in GitHub's place, such as a network's sign-in page; nothing was changed. Open https://github.com/%s/releases in a browser, then try again", Repo)
+}
+
+// ask reads GitHub's answer about the releases into v.
+func ask(ctx context.Context, path string, v any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiBase+"/repos/"+Repo+"/releases"+path, nil)
+	if err != nil {
+		return err
 	}
 	calls.SetHeader(req.Header, "Accept", "application/vnd.github+json")
 	if tok := os.Getenv("GITHUB_TOKEN"); tok != "" {
@@ -58,24 +76,23 @@ func Latest(ctx context.Context) (*Release, error) {
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusForbidden, http.StatusTooManyRequests:
-		return nil, errs.Errorf("GitHub answers no more requests from this address for now (HTTP %d); nothing was changed. Wait an hour, or set GITHUB_TOKEN", resp.StatusCode)
+		return errs.Errorf("GitHub answers no more requests from this address for now (HTTP %d); nothing was changed. Wait an hour, or set GITHUB_TOKEN", resp.StatusCode)
 	default:
-		return nil, errs.Errorf("GitHub's list of releases answers HTTP %d; nothing was changed. Try again later", resp.StatusCode)
+		return errs.Errorf("GitHub's list of releases answers HTTP %d; nothing was changed. Try again later", resp.StatusCode)
 	}
-	var r Release
-	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil || r.Tag == "" {
-		if err != nil && ctx.Err() != nil {
-			return nil, ctx.Err()
+	if err := json.NewDecoder(resp.Body).Decode(v); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
-		return nil, errs.Errorf("something else answers in GitHub's place, such as a network's sign-in page; nothing was changed. Open https://github.com/%s/releases in a browser, then try again", Repo)
+		return notGitHub()
 	}
-	return &r, nil
+	return nil
 }
 
 // Newer reports whether tag is a newer version than current ("dev" and

@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-2568-g3554e3e2
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: standin-1 · /tmp/demo/proj
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   1 awaiting input
+
+  Your session moved to the background · enter/→ to open · esc to return · ctrl+c twice to exit
+
+  Needs input
+  ✻ current session  proj
+
+  Completed
+❯ ■ onlybash-cli  wait: 90 run: echo late                                                        18s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ wait: 90 run: echo late                                                                          │
+│   waiting 0s                                                                                     │
+│                                                                                                  │
+│ ❯ reply                                                                                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  enter to open · space to close · ctrl+x to stop
+

@@ -582,7 +582,7 @@ and the server drops its log.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/v1/sessions/{session_id}/shells` | `{"shells":[{"id":"sh_…","session_id":…,"task_id":…,"tool_call_id":…,"command":…,"description":…,"state":"running\|completed\|failed\|killed","background":true,"exit_code":0,"started_at":…,"ended_at":…,"notified":false,"wake_held":true}]}` With `notify_on` (PRD-065) a shell also has `notify_on`, `matches` and `pending_notice`. `mcp`: a call to an MCP server that went on in the background. `monitor`: the plugin whose monitor it is. `wake_held`: the agent hears of this end with the session's next prompt only; no turn starts for it. |
+| `GET` | `/v1/sessions/{session_id}/shells` | `{"shells":[{"id":"sh_…","session_id":…,"task_id":…,"tool_call_id":…,"command":…,"description":…,"state":"running\|completed\|failed\|killed","background":true,"exit_code":0,"started_at":…,"ended_at":…,"elapsed_ms":1200,"notified":false,"wake_held":true}]}` `elapsed_ms` is how long it ran, or runs so far, also when the clock was set in between; the agents of a `workflow` have it as well. With `notify_on` (PRD-065) a shell also has `notify_on`, `matches` and `pending_notice`. `mcp`: a call to an MCP server that went on in the background. `monitor`: the plugin whose monitor it is. `wake_held`: the agent hears of this end with the session's next prompt only; no turn starts for it. |
 | `GET` | `/v1/sessions/{session_id}/team-tasks` | The task list the conversation shares with its agents: `{"tasks":[{"id":"1","subject":…,"status":"pending\|in_progress\|completed","owner":…,"blocked_by":["2"]}]}`; `blocked_by` has only unfinished tasks. Empty while agent teams are off. The notice `team.tasks` says that it changed. |
 | `GET` | `/v1/shells/{shell_id}` | One shell, with `output` (stdout and stderr interleaved, last 1 MiB), `output_bytes` (written so far) and `output_path` (complete output, when it outgrew the result). `?offset=N[&max_bytes=M]` returns only the output written since byte N, with `next_offset` and `gap` (output before it was dropped from the 1 MiB log). |
 | `POST` | `/v1/shells/{shell_id}/kill` | Stop it; the next turn hears "stopped by the user". |
@@ -930,7 +930,8 @@ changed during the run. A denied or disabled file is not reported.
 [monitor](plugins.md#monitors) runs beside the conversation; with `error` it does not.
 
 `settings.switches_off` (`message`) says that switches such as `webTools` are off
-because a settings file cannot be read. It comes once in a session for each
+because a settings file cannot be read, or that commands run without the
+[sandbox](configuration.md#command-sandbox) because there is none. It comes once in a session for each
 problem.
 
 `prompt.files` says what came of the files mentioned in the prompt: `files`, a
@@ -985,11 +986,13 @@ asked instead, `local` whether the provider is on this
 computer. With `over` = `true` that has ended, because data came or the request ended.
 
 `model.retry` (`turn`, `attempt`, `max_attempts`, `delay_ms`, `status`,
-`reason`, `retry_after_ms`, `host`) says a model request is waiting to be sent again:
+`reason`, `retry_after_ms`, `host`, `sign_in`) says a model request is waiting to be sent again:
 the provider refused it with 429, 408, a 5xx or 529 (`status`, with the
 provider's error type and message in `reason`), the connection failed
 (`status` 0), or its response stream broke (`status` 0, `reason` starting
-"response stream interrupted"). When no answer began within the request timeout,
+"response stream interrupted"). With `sign_in`, a line that
+the command `awsAuthRefresh` or `gcpAuthRefresh` prints, the request waits for a person to sign in to the
+cloud. When no answer began within the request timeout,
 `waited_ms` is that time. `retry_after_ms` is the wait the provider
 asked for (`Retry-After`, or for a 429 its rate-limit reset headers), 0 when it named
 none, and `host` is the server that was asked, empty for a broken stream. Waits back off from 1 s to 32 s with jitter, honour the provider's
@@ -1149,8 +1152,9 @@ Task metadata `json_schema` (a JSON Schema object) gives the run a
 `structured_output` tool with that schema as its parameters. A call that
 passes a basic check (type, required, properties, items, enum) ends the run:
 the output is the compact JSON and `task.completed` carries
-`structured_output`. A text-only answer is sent back with a reminder, at most
-twice.
+`structured_output`. An answer that is text only, or does not pass, is sent back. The
+fifth (`MAX_STRUCTURED_OUTPUT_RETRIES`) fails the task, with the `reason`
+`structured_output_retry_exhausted`.
 
 Task metadata `new_session_id: "true"` with a `session_id` that is a UUID
 not in use creates the session under that id (`onlybash --session-id`); a
@@ -1210,7 +1214,8 @@ Task metadata `ultracode` = `"true"` has the model plan [workflows](workflows.md
 `workflow_keyword` = `"true"` says that the person asked for one in this prompt, and holds for this task only.
 
 Task metadata `thinking` = `off` asks for replies without thinking, where the model
-and the provider's `reasoning.off` allow it.
+and the provider's `reasoning.off` allow it; `on` asks for them with it. Without either
+`alwaysThinkingEnabled` of the settings counts. A subagent has its parent's.
 Task metadata `effort` (`low`…`max`) sets the reasoning effort of every
 model call in the task. The `effort` of a skill goes before it from
 where the skill is used to the end of the task, unless `effort_fixed` is `"true"`. The server does not read `effortLevel` or
@@ -1314,12 +1319,16 @@ json|stream-json` builds Claude Code's result object from it.
 `cache_write_tokens`, `api_ms` (how long the model's replies took, with the
 waits before a retry; a request that got no reply is not in it) and `deferred_tool_use` (`id`, `name`, `input` of a call that a hook put off; else left out) and `stop_reason` (why its last reply ended, `""` without
 one). `task.failed` has `reason`, one of Claude Code's `terminal_reason` words:
-`max_turns`, `budget_exhausted`, `prompt_too_long`, `hook_stopped`,
+`max_turns`, `budget_exhausted`, `structured_output_retry_exhausted`, `prompt_too_long`, `hook_stopped`,
 `api_error`, `turn_setup_failed`; it is absent when the run could not begin.
 When a rate limit stopped the turn and the provider said when that ends, `retry_at`
 is the time (RFC 3339, UTC). When the last answer broke off and no retry brought it
 whole, or the output limit or a content filter cut it short, `partial_output` is
 the longest part that came; it is in the transcript too.
+
+`task.started` has `from`: `project_dir`, `provider`, `model`, `parent_task_id` and
+`workflow_run_id` as far as the task has them, so that a damaged list of conversations
+can be [rebuilt](OPERATIONS.md#a-damaged-list-of-conversations) from their logs.
 
 With the task metadata `describe` = `true`, which `onlybash -p` sets for JSON
 output, `task.started` has `about`: `tools`, `mcp_servers`, `mcp_server_errors`,
@@ -1541,8 +1550,10 @@ permission_mode?, isolation?: none|worktree, host?, notify? = true}`
   the spawner's project.
 * The new session gets its **own agent** (`onlybash-cli`) on the daemon's
   default provider and model; `model` may be `model` or `provider/model`.
-  Nothing (settings, permissions, budget) is copied from the spawner.
-  `permission_mode` sets the first turn's `execution.permission_mode`;
+  No approval and no budget is copied from the spawner, but its restrictions are
+  (`disallowed_tools`, `tools`, `settings` …). `permission_mode` sets the first
+  turn's `execution.permission_mode`, at most as loose as the spawner's mode at
+  that moment ([more](configuration.md#sessions-that-the-agent-starts)); the result has the one in force.
   `effort` goes in the task metadata.
 * `isolation: worktree` adds a git worktree of `project_dir` and runs there
   (metadata `worktree`, `worktree_branch`, `settings_dir`).
@@ -1554,7 +1565,8 @@ permission_mode?, isolation?: none|worktree, host?, notify? = true}`
 * The call is idempotent per tool call: a retry of the same `tool_call_id`
   returns the same session with `existing: true`.
 * Result: `{session_id, task_id, name, host: "local", project_dir, status:
-  "started", attach: "onlybash attach <name|id>", worktree?, existing?}`.
+  "started", attach: "onlybash attach <name|id>", worktree?, existing?,
+  permission_mode?, message?}`; `message` says that the mode is a narrower one than asked for.
 * `host` names a remote host (see [Remote hosts](#remote-hosts)); then
   `workspace` says what the session works on there:
   `{dir}` (a folder on the host; default its `project_dir` or the host's

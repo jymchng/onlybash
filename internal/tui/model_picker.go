@@ -383,6 +383,8 @@ func (m *model) providerHint(p *client.ProviderModels) string {
 		return fmt.Sprintf("%s is %s. Then reopen /model", p.Title, m.localState(p))
 	case p.Auth == "chatgpt-oauth":
 		return "Sign in first: onlybash auth login " + p.Name
+	case cloudNeeds(p, false) != "":
+		return cloudNeeds(p, false)
 	case len(p.KeyEnv) > 0:
 		return fmt.Sprintf("%s needs a key: export %s, or run onlybash auth login %s", p.Title, p.KeyEnv[0], p.Name)
 	case p.Error != "":
@@ -630,6 +632,8 @@ func (m *model) shortHint(p *client.ProviderModels) string {
 		return m.localState(p)
 	case p.Auth == "chatgpt-oauth":
 		return "onlybash auth login " + p.Name
+	case cloudNeeds(p, true) != "":
+		return "needs " + cloudNeeds(p, true)
 	case len(p.KeyEnv) > 0:
 		return "needs $" + p.KeyEnv[0]
 	}

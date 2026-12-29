@@ -63,14 +63,14 @@ func TestStatusLineFields(t *testing.T) {
 	}
 
 	m.sessionID, m.lastTaskID = "ses_1", "tsk_1"
-	m.opts.SessionTitle, m.opts.DataDir, m.opts.AddDirs, m.sessCost = "Fix it", "/data", []string{"/b"}, 0.5
+	m.opts.SessionTitle, m.opts.DataDir, m.opts.AddDirs, m.sessCost, m.opts.MainAgent = "Fix it", "/data", []string{"/b"}, 0.5, "reviewer"
 	m.opts.Worktree = &StatusWorktree{Name: "w", Path: "/w", Branch: "worktree-w", OriginalCwd: "/o", OriginalBranch: "main"}
 	m.status.diff = &statusDiff{session: "ses_1", added: 3, removed: 1, known: true}
 	m.readContext(&core.Event{Type: "context.usage", At: time.Now(), Data: map[string]any{"context_tokens": 1500.0, "autocompact_tokens": 10_000.0,
 		"input_tokens": 100.0, "cache_read_tokens": 900.0, "cache_write_tokens": 400.0, "output_tokens": 100.0, "context_window": 200_000.0}})
 	got := input()
 	for path, want := range map[string]any{
-		"session_name": "Fix it", "prompt_id": "tsk_1", "transcript_path": filepath.Join("/data", "sessions", "ses_1", "memory", "transcript.json"),
+		"agent.name": "reviewer", "session_name": "Fix it", "prompt_id": "tsk_1", "transcript_path": filepath.Join("/data", "sessions", "ses_1", "memory", "transcript.json"),
 		"cost.total_cost_usd": 0.5, "cost.total_lines_added": 3.0, "cost.total_lines_removed": 1.0,
 		"context_window.context_window_size": 200_000.0, "context_window.total_input_tokens": 1400.0, "context_window.total_output_tokens": 100.0,
 		"context_window.used_percentage": 15.0, "context_window.remaining_percentage": 85.0,

@@ -132,7 +132,7 @@ func (s *SandboxSettings) Close(projectDir string, allowed func(path string) boo
 			f.Closed = append(f.Closed, a)
 		case !a.Project:
 			f.AllowWrite = append(slices.Clone(f.AllowWrite), a.Path)
-			if !a.Write && !slices.ContainsFunc(f.DenyRead, func(d string) bool { return holdsPath(d, a.Path) }) {
+			if !a.Write && !slices.ContainsFunc(s.HiddenPaths(), func(d string) bool { return holdsPath(d, a.Path) }) {
 				f.AllowRead = append(slices.Clone(f.AllowRead), a.Path)
 			}
 		}

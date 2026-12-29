@@ -17,7 +17,7 @@ func answerCutShort(cfg *Config, st *runState, resp *model.Response) (string, er
 	if len(resp.Message.ToolCalls) > 0 {
 		return text, nil
 	}
-	if resp.StopReason == model.StopMaxTokens && taskSchema(cfg) != nil && st.nudges < structuredNudges {
+	if resp.StopReason == model.StopMaxTokens && taskSchema(cfg) != nil && st.misses+1 < structuredAttempts() {
 		return text, nil // it is asked again for the result
 	}
 	some := strings.TrimSpace(text) != ""

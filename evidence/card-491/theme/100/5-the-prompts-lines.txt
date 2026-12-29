@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-2568-g3554e3e2 · standin-1
+/tmp/demo/proj
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Theme custom:night
+
+    base                   ‹ dark ›            the colours it starts from
+    claude                 ■ #ff8800           the accent: spinner, your prompts' mark
+    inverseText            –                   text on the accent
+    inactive               –                   hints, times and other quiet text
+    suggestion             –                   what is marked in lists, paths and code
+    permission             –                   goals and questions
+    success                –                   what went well, added lines
+    error                  –                   errors, removed lines
+    warning                –                   warnings, auto mode
+    userMessageBackground  –                   behind your messages
+  ❯ promptBorder           ■ ansi:green        the lines around the prompt
+    planMode               –                   plan mode in the footer
+    autoAccept             –                   accept edits in the footer
+    bashBorder             –                   the lines around a ! command
+    diffAdded              –                   behind added lines
+    diffRemoved            –                   behind removed lines
+
+  ❯ your prompt  a question  a path  a hint
+  ✓ done  ✗ failed  ⚠ careful
+  + added line  - removed line
+
+  enter to set the colour · backspace to remove it · ↑/↓ to move · esc to go back
+

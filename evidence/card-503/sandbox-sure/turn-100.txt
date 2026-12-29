@@ -1,0 +1,34 @@
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/home/demo/shop
+
+⚠ Commands run without the sandbox: this system does not allow unprivileged user namespaces
+  (fork/exec /proc/self/exe: operation not permitted). To stop the start instead:
+  sandbox.failIfUnavailable
+
+❯ run: echo hello
+
+Commands run without the sandbox: this system does not allow unprivileged user namespaces (fork/exec
+  /proc/self/exe: operation not permitted). To have them refused instead, set
+  sandbox.failIfUnavailable
+
+● Bash(echo hello)
+  ⎿  hello
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"hello\n","
+  timed_out":false}
+
+✻ Brewed for 0s · 0 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

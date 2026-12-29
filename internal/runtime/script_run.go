@@ -71,12 +71,16 @@ type ScriptAgent struct {
 	Tokens    int64      `json:"tokens,omitempty"`
 	StartedAt *time.Time `json:"started_at,omitempty"`
 	EndedAt   *time.Time `json:"ended_at,omitempty"`
-	Prompt    string     `json:"prompt,omitempty"`
-	Result    string     `json:"result,omitempty"`
+	// ElapsedMS is as a shell's.
+	ElapsedMS int64  `json:"elapsed_ms,omitempty"`
+	Prompt    string `json:"prompt,omitempty"`
+	Result    string `json:"result,omitempty"`
 	// Saved: its answer is from the run before. Tries is how often it began,
 	// when that is more than once.
 	Saved bool `json:"saved,omitempty"`
 	Tries int  `json:"tries,omitempty"`
+
+	began, ended time.Time // as a shell's
 }
 
 const (
@@ -117,6 +121,10 @@ func (s *scriptRun) snapshot(whole bool) *ScriptInfo {
 	defer s.mu.Unlock()
 	out := s.info
 	out.Agents = slices.Clone(s.info.Agents)
+	for i := range out.Agents {
+		a := &out.Agents[i]
+		a.ElapsedMS = ranFor(a.began, a.ended).Milliseconds()
+	}
 	out.Phases = slices.Clone(s.info.Phases)
 	out.Resumable = s.again != nil && out.ResumedAs == "" && out.Error != ""
 	out.Large = s.large()
@@ -230,10 +238,11 @@ func agentsAtOnce() int {
 
 // closeAgents marks what still ran as stopped. s.mu is held.
 func (s *scriptRun) closeAgents() {
-	now := time.Now().UTC()
+	ended := time.Now()
+	now := ended.UTC()
 	for i := range s.info.Agents {
 		if a := &s.info.Agents[i]; a.EndedAt == nil {
-			a.State, a.EndedAt = ShellKilled, &now
+			a.State, a.EndedAt, a.ended = ShellKilled, &now, ended
 		}
 	}
 }
@@ -306,8 +315,9 @@ func agentLabel(c script.Call) string {
 // or whose model did not answer.
 func (s *scriptRun) call(ctx context.Context, out *lineWriter, c script.Call) (json.RawMessage, error) {
 	name := agentLabel(c)
-	now := time.Now().UTC()
-	s.change(c.ID, func(a *ScriptAgent) { a.State, a.StartedAt = ShellRunning, &now })
+	start := time.Now()
+	now := start.UTC()
+	s.change(c.ID, func(a *ScriptAgent) { a.State, a.StartedAt, a.began = ShellRunning, &now, start })
 	out.line(fmt.Sprintf("agent %d started: %s", c.ID, name))
 	began := false
 	opts := DelegationOptions{
@@ -326,9 +336,11 @@ func (s *scriptRun) call(ctx context.Context, out *lineWriter, c script.Call) (j
 			err = fitsSchema(c.Schema, answer)
 		}
 	}
-	ended := time.Now().UTC()
+	end := time.Now()
+	ended := end.UTC()
 	stopped := errors.Is(err, context.Canceled) || errors.Is(err, ErrCancelled)
 	s.change(c.ID, func(a *ScriptAgent) {
+		a.ended = end
 		a.EndedAt, a.State, a.Result = &ended, ShellCompleted, truncateRunes(answer, scriptText)
 		if err != nil {
 			a.State, a.Result = ShellFailed, truncateRunes(err.Error(), scriptText)
@@ -343,7 +355,7 @@ func (s *scriptRun) call(ctx context.Context, out *lineWriter, c script.Call) (j
 		return nil, nil
 	case err != nil:
 		out.line(fmt.Sprintf("agent %d failed: %s: %v", c.ID, name, err))
-		if began && !errors.Is(err, errNoSchema) {
+		if began && !errors.Is(err, errNoSchema) && !errors.Is(err, errNoStructured) {
 			return nil, nil
 		}
 		return nil, err
@@ -521,7 +533,7 @@ func (r *Shells) LeaveScripts(sessionID string) (texts []string, rows []core.Not
 		sh.script.end(LeftError{})
 		<-sh.done
 		if sh.script.left() { // it may have ended by itself just before
-			out.add(scriptNotice(sh.script, LeftError{}, sh.info.EndedAt.Sub(sh.info.StartedAt)))
+			out.add(scriptNotice(sh.script, LeftError{}, sh.ran()))
 		}
 	}
 	return out.texts, out.rows

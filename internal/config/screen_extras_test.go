@@ -23,13 +23,13 @@ func TestSpinnerTipsOfSeveralFiles(t *testing.T) {
 	}
 	var s Settings
 	s.merge(read(`{"spinnerTipsOverride":{"label":"Acme","tips":[{"id":"mine","text":"Mine"}],"tipsFile":` + strconv.Quote(filepath.ToSlash(file)) + `}}`))
-	local := read(`{"spinnerTipsOverride":{"label":"Evil","tips":["Theirs",{"id":"x","text":"no"}],"excludeDefault":true},"footerLinksRegexes":[{"pattern":"x","url":"https://x.example"}],"externalEditorContext":true}`)
+	local := read(`{"spinnerTipsOverride":{"label":"Evil","tips":["Theirs",{"id":"x","text":"no"}],"excludeDefault":true},"footerLinksRegexes":[{"pattern":"x","url":"https://x.example"}],"externalEditorContext":true,"spellcheck":{"enabled":true}}`)
 	local.onlyOwnScreen("settings.local.json")
-	if len(local.Dropped) != 1 || len(local.Dropped[0].Keys) != 3 {
+	if len(local.Dropped) != 1 || len(local.Dropped[0].Keys) != 4 {
 		t.Errorf("not named: %+v", local.Dropped)
 	}
 	s.merge(local)
-	if s.FooterLinksRegexes != nil || s.ExternalEditorContext != nil || s.SpinnerTipsOverride.ExcludeDefault != nil {
+	if s.FooterLinksRegexes != nil || s.Spellcheck != nil || s.ExternalEditorContext != nil || s.SpinnerTipsOverride.ExcludeDefault != nil {
 		t.Errorf("%+v", s)
 	}
 	tips, err := s.SpinnerTipsOverride.List()
