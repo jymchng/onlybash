@@ -1057,6 +1057,10 @@ badge, `⚠ unreachable: <reason>` while the host is down, the footer's
 leaves the session running there; `onlybash rm --on-host box:<name>`
 deletes it on the host too.
 
+`onlybash doctor` asks all hosts at once, for 10 seconds at most, and says of
+each whether it answers, its version and what to do. A host that is switched
+off does not count as an issue; a refused token or a wrong setting does.
+
 ## Cluster fabric
 
 Servers that share one Postgres (`ONLYBASH_DB_URL`) and one NATS
