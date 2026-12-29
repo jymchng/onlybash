@@ -340,13 +340,14 @@ type session struct {
 	project string
 	name    string
 	n       int
+	pad     int // bytes added to each prompt
 }
 
 // turn sends a prompt and waits for its end.
 func (s *session) turn() (added, error) {
 	s.n++
 	id := fmt.Sprintf("%s%s-%d", mark, s.name, s.n)
-	in := map[string]any{"input": id + " go on.", "session_id": s.id, "metadata": map[string]string{"interactive": "true"}}
+	in := map[string]any{"input": id + " go on." + strings.Repeat(" word", s.pad/5), "session_id": s.id, "metadata": map[string]string{"interactive": "true"}}
 	if s.project != "" {
 		in["metadata"].(map[string]string)["project_dir"] = s.project
 	}
