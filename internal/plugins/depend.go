@@ -3,6 +3,7 @@ package plugins
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -174,22 +175,25 @@ func (b *Bundle) Names() string {
 }
 
 // Text is what to show before asking.
-func (b *Bundle) Text() []string {
+func (b *Bundle) Text() []string { return b.TextIn(asIs) }
+
+// TextIn is Text in another language: see asIs.
+func (b *Bundle) TextIn(say func(string) string) []string {
 	var out []string
 	if n := len(b.Plugins); n > 1 {
-		out = append(out, strconv.Itoa(n)+" plugins, because the first one needs the others: "+b.Names(), "")
+		out = append(out, fmt.Sprintf(say("%d plugins, because the first one needs the others: %s"), n, b.Names()), "")
 	}
 	for i, g := range b.Plugins {
 		if i > 0 {
 			out = append(out, "", "────", "")
 		}
-		out = append(out, g.Text()...)
+		out = append(out, g.text(say)...)
 	}
 	if len(b.Off) > 0 {
-		out = append(out, "", "It needs these, which are installed and get switched on: "+strings.Join(b.Off, ", "))
+		out = append(out, "", fmt.Sprintf(say("It needs these, which are installed and get switched on: %s"), strings.Join(b.Off, ", ")))
 	}
 	for _, l := range b.Left {
-		out = append(out, "Not installed with it: "+l)
+		out = append(out, fmt.Sprintf(say("Not installed with it: %s"), say(l)))
 	}
 	return out
 }

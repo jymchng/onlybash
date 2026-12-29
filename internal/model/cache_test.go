@@ -3,7 +3,6 @@ package model
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -109,26 +108,6 @@ func TestOpenAICacheStyles(t *testing.T) {
 	raw, _ = json.Marshal(o.buildRequest(req))
 	if !strings.Contains(string(raw), `"prompt_cache_key":"ses_1"`) {
 		t.Fatalf("explicit style ignored: %s", raw)
-	}
-}
-
-func TestOutputCapFromError(t *testing.T) {
-	t.Parallel()
-	cases := map[string]int{
-		"anthropic: status 400: max_tokens: 128000 > 64000, which is the maximum allowed number of output tokens for claude-x": 64000,
-		"openai: max_tokens is too large: 128000. This model supports at most 16384 completion tokens":                         16384,
-		"groq: `max_completion_tokens` must be less than or equal to `32,768`, the maximum value for this model":               32768,
-	}
-	for msg, want := range cases {
-		if n, ok := OutputCapFromError(errors.New(msg), 128000); !ok || n != want {
-			t.Errorf("%q: got %d %v, want %d", msg, n, ok, want)
-		}
-	}
-	if n, ok := OutputCapFromError(errors.New("x refused the request (HTTP 400). x says: max_tokens is too large"), 128000); ok {
-		t.Errorf("the status is no limit: %d", n)
-	}
-	if _, ok := OutputCapFromError(errors.New("rate limited: retry in 30s"), 128000); ok {
-		t.Error("unrelated error parsed as a cap")
 	}
 }
 

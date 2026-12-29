@@ -42,7 +42,7 @@ func (m *model) importCommand(args string) tea.Cmd {
 	case yes:
 		return m.importMarked(v)
 	default:
-		m.info = &infoSheet{tabs: []string{"Import"}, imports: v}
+		m.info = &infoSheet{tabs: []string{i18n.T("Import")}, imports: v}
 		m.menuOpen, m.mentionOpen = false, false
 	}
 	return nil
@@ -59,7 +59,7 @@ func (m *model) importMarked(v *importView) tea.Cmd {
 		}
 	}
 	if text = strings.TrimSpace(text); text == "" {
-		text = "Nothing was imported."
+		text = i18n.T("Nothing was imported.")
 	}
 	if len(out) > 0 {
 		text += "\n\n" + strings.Join(out, "\n")
@@ -102,15 +102,15 @@ func (m *model) handleImportKey(key string) tea.Cmd {
 
 func (v *importView) hint() string {
 	if v.asks != nil {
-		return "y to replace · any other key to go back"
+		return i18n.T("y to replace · any other key to go back")
 	}
-	return "↑/↓ · space to mark · enter to import · esc to close"
+	return i18n.T("↑/↓ · space to mark · enter to import · esc to close")
 }
 
 func (m *model) importTab(room int) (out []string) {
 	v := m.info.imports
 	if v.asks != nil {
-		return append([]string{"Replace what is there now?", ""}, v.asks...)
+		return append([]string{i18n.T("Replace what is there now?"), ""}, v.asks...)
 	}
 	items := v.found.Items
 	from, to := window(v.sel, len(items), max(3, room-8))

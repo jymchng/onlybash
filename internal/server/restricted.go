@@ -21,6 +21,9 @@ func restricted(task *core.Task) bool {
 // with it its copies and, by restrictionKeys, its subagents. It is called
 // before anything is read from the task's settings.
 func (e *Executor) restrict(ctx context.Context, task *core.Task, session *core.Session) error {
+	if err := e.limitsOf(ctx, task, session); err != nil {
+		return err
+	}
 	on := restricted(task) || session.Restricted
 	if !on && session.CopyOf != "" {
 		from, err := e.srv.Store.GetSession(ctx, session.CopyOf)
