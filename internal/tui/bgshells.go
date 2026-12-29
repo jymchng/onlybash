@@ -429,6 +429,9 @@ func bgRowText(r bgRow, now time.Time) (name, about string) {
 		if a.Model != "" {
 			about += " · " + a.Model
 		}
+		if usd := a.cost(); usd > 0 {
+			about += " · " + Dollars(usd)
+		}
 		return firstNonEmptyStr(a.Name, a.AgentID) + ": " + oneLine(a.Brief), i18n.T("agent · ") + about
 	}
 	if o := r.other; o != nil {

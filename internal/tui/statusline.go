@@ -110,7 +110,7 @@ func (m *model) statusInput(cwd string) map[string]any {
 		"cwd":        cwd,
 		"model":      map[string]any{"id": m.opts.Model, "display_name": m.opts.Model},
 		"version":    m.opts.Version,
-		"cost": map[string]any{"total_cost_usd": m.sessCost, "total_duration_ms": time.Since(m.launched).Milliseconds(),
+		"cost": map[string]any{"total_cost_usd": m.sessCost + agentsCost(m), "total_duration_ms": time.Since(m.launched).Milliseconds(),
 			"total_api_duration_ms": m.sessAPI.Milliseconds()},
 		"context_window":      window,
 		"exceeds_200k_tokens": in+l["output_tokens"] > 200_000,

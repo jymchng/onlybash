@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -461,7 +462,37 @@ func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 		s.notCancelled(w, r, id, err)
 		return
 	}
+	if task.ParentTaskID != "" && task.Metadata["teammate"] == "" {
+		s.cancelBelow(context.WithoutCancel(r.Context()), task)
+	}
 	writeJSON(w, http.StatusOK, task)
+}
+
+// cancelBelow stops what a stopped subagent had at work: the subagents that it
+// started and their commands. Nobody would hear of them, and they would cost
+// on. A conversation's own subagents go on when its turn is stopped.
+func (s *Server) cancelBelow(ctx context.Context, task *core.Task) {
+	for queue := []*core.Task{task}; len(queue) > 0; queue = queue[1:] {
+		at := queue[0]
+		kids, err := s.deps.Store.ListTasks(ctx, store.TaskFilter{ParentTaskID: at.ID})
+		if err != nil {
+			slog.Warn("stop the subagents of a subagent", "task_id", at.ID, "err", err)
+		}
+		for _, k := range kids {
+			if !k.State.Terminal() {
+				_, _ = s.cancel(ctx, k.ID, func() {})
+			}
+		}
+		queue = append(queue, kids...)
+		if s.shells == nil || at.SessionID == "" {
+			continue
+		}
+		for _, sh := range s.shells.List(at.SessionID) {
+			if sh.State == runtime.ShellRunning && sh.TaskID == at.ID {
+				_, _ = s.shells.Kill(sh.ID)
+			}
+		}
+	}
 }
 
 // cancel ends a task that runs or waits to; noted is called before its run is

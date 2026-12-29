@@ -744,7 +744,7 @@ func runScreenReader(ctx context.Context, m *model, file *os.File, opts []tea.Pr
 	if fm == nil {
 		return nil, err
 	}
-	if cost := fm.m.sessCost; cost > 0 {
+	if cost := fm.m.sessCost + agentsCost(fm.m); cost > 0 {
 		fmt.Fprintf(file, "Cost: %s\n", costText(cost, 0))
 	}
 	return fm.m, err
