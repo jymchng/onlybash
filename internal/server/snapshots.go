@@ -313,7 +313,7 @@ func (r *rewinder) Diff(ctx context.Context, sessionID, taskID string) (*api.Ses
 		return nil, err
 	}
 	out := &api.SessionDiff{Patch: strings.ToValidUTF8(patch.Text, "\uFFFD"), Cut: patch.Cut, Sizes: patch.Sizes, RulesAsked: true}
-	out.Withheld = withheld(newestTopLevelTask(ctx, r.srv.Store, sessionID), turns.Project(), patch.Root, out.Patch)
+	out.Withheld = withheld(lastOfClient(ctx, r.srv.Store, sessionID), turns.Project(), patch.Root, out.Patch)
 	return out, nil
 }
 

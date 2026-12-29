@@ -91,7 +91,7 @@ Cards and names such as P19 are explained under
 | `/notifications` | same | no login of an account expires here; also what the line above the prompt said in passing ([Slash commands](tui.md#slash-commands), `internal/tui/restart_cmd_test.go`) |
 | `/output-style` | same | [output-styles.md](output-styles.md) (`internal/tui/output_style_test.go`) |
 | `/permissions`, `/allowed-tools` | same | the tabs Recently blocked, Allow, Ask, Deny, Workspace and Auto mode; a blocked command, also one of a subagent that has ended, can be allowed once or get a rule (`internal/tui/auto_rules_tab_test.go`, [PRD-076](prds/076-allow-what-auto-mode-blocked.md)) |
-| `/plan` | partly | mode, description and view; the plan stands [beside the conversation](tui.md#the-plan-beside-the-conversation) from 110 columns, else on the whole screen, with comments on lines that go as one answer, and `/plan open` carries the last one out after a choice of the mode (`internal/tui/plan_panel_test.go`, `plan_open_test.go`). It always turns on plan mode: in Claude Code's sidebar the mode stays and Claude may edit while it plans |
+| `/plan` | partly | mode, description and view; the plan stands [beside the conversation](tui.md#the-plan-beside-the-conversation) from 110 columns, else on the whole screen, with comments on lines that go as one answer, and `/plan open` carries the last one out after a choice of the mode (`internal/tui/plan_panel_test.go`, `plan_open_test.go`). There the permission mode stays while the agent plans (`internal/runtime/plan_beside_test.go`). Missing: a setting that has `/plan` turn on plan mode there too; `Shift+Tab` still reaches plan mode in every window, which it skips in Claude Code |
 | `/plugin` | partly | list, install, configure, enable, disable, uninstall; what is not supported is under [Plugins](#plugins) |
 | `/recap` | same | on demand, and by itself after an absence while the prompt cache is warm ([Recap](tui.md#recap), `internal/tui/aside_test.go`) |
 | `/reload-plugins` | same | changes count from the next prompt, so there is no `--force` (`internal/tui/plugin_panel_test.go`) |
@@ -106,7 +106,7 @@ Cards and names such as P19 are explained under
 | `/schedule` | on purpose | prompts on this machine, not in Anthropic's cloud (PRD-063) |
 | `/security-review` | same | `internal/runtime/review_test.go` |
 | `/simplify` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) (`internal/runtime/bundled_test.go`) |
-| `/skill-doctor` | partly | on the Stats tab of `/plugin`, as text with `-p`; no plugins that were not used recently, as only counts are kept ([Finding unused skills](skills-and-mcp.md#finding-unused-skills), `internal/server/skill_uses_test.go`) |
+| `/skill-doctor` | partly | on the Stats tab of `/plugin`, as text with `-p`; plugins without a skill used in the last 30 days are named, but not those that have only hooks or servers ([Finding unused skills](skills-and-mcp.md#finding-unused-skills), `internal/server/skill_uses_test.go`) |
 | `/skills` | same | search, sort, switch; the bundled skills are a group at the end, closed at first (`internal/tui/skills_panel_test.go`) |
 | `/stats` | same | the Stats page of `/usage`: a map of active days, streaks, the most active day, the favourite model, tokens by model (`internal/tui/activity.go`); periods with the keys of `/usage` |
 | `/status` | same | also the retries, the fallback models and the budget of conversations, which Claude Code does not show (`internal/tui/policy_rows_test.go`) |
@@ -124,7 +124,7 @@ Cards and names such as P19 are explained under
 | `/update-config` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) (`internal/runtime/bundled_test.go`) |
 | `/usage`, `/cost` | same | with spending per day, project, model of each provider, and conversation; the line about the cache names no cause of a miss (`internal/tui/cache_count_test.go`). Claude Code's plan limits, shares per skill or MCP server, and recommendations are missing |
 | `/voice` | not for OnlyBash | it needs a claude.ai account: Anthropic's service turns speech into text |
-| `/workflows` | partly | watch, stop, pause, resume, restart an agent, filter, save ([workflows.md](workflows.md)); an agent's detail has no tool calls; P22 |
+| `/workflows` | partly | watch, stop, pause, resume, restart an agent, filter, save ([workflows.md](workflows.md)); an agent's detail has its latest calls and its list (`internal/tui/workflow_calls_test.go`); an agent that falls silent does not begin again by itself; P22 |
 | `/access`, `/advisor`, `/artifact…`, `/artifacts`, `/auto-mode-setup`, `/autofix-pr`, `/big-bets`, `/buddy`, `/chrome`, `/claude-api`, `/claude-approvals`, `/claude-in-chrome`, `/design…`, `/desktop`, `/eval-builder`, `/install-github-app`, `/install-slack-app`, `/mobile`, `/motion`, `/passes`, `/plugin-authoring`, `/powerup`, `/privacy-settings`, `/project`, `/radio`, `/rate-limit-options`, `/remote-control`, `/remote-env`, `/setup-bedrock`, `/setup-vertex`, `/slides`, `/stickers`, `/tags`, `/teleport`, `/ultrareview`, `/upgrade`, `/usage-credits` | not for OnlyBash | Anthropic's account, cloud, apps and guides |
 | `/heapdump`, `/pr-comments`, `/ultraplan`, `/vim` | not for OnlyBash | no JavaScript heap; removed. Vim keys: `/config` |
 
@@ -469,17 +469,17 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
-| folders, `SKILL.md`, `commands/*.md`, files beside it | partly | those of `--add-dir` folders with their folder's name before a taken one ([Skills of added folders](skills-and-mcp.md#skills-of-added-folders)); the administrator's first ([From the administrator](skills-and-mcp.md#from-the-administrator)); folders below the start folder count from the first command that names a file there, without their `commands` ([Skills of folders below](skills-and-mcp.md#skills-of-folders-below), `internal/server/skills_below_test.go`) |
+| folders, `SKILL.md`, `commands/*.md`, files beside it | partly | those of `--add-dir` folders with their folder's name before a taken one ([Skills of added folders](skills-and-mcp.md#skills-of-added-folders)); the administrator's first ([From the administrator](skills-and-mcp.md#from-the-administrator)); folders below the start folder count from the first command that names a file there, without their `commands`, of which Claude Code's pages say nothing either; with the same skill in two folders from the start folder up only the nearest is offered ([Skills of folders below](skills-and-mcp.md#skills-of-folders-below), `internal/server/skills_below_test.go`) |
 | `name`, `description`, `argument-hint`, `allowed-tools`, `disable-model-invocation`, `user-invocable` | partly | `allowed-tools` of a project's skill need a trusted repository, there also an untrusted one counts (`internal/runtime/skill_allows_test.go`); a name has letters and digits of any alphabet, `-`, `_` and `.`, but no blanks (`internal/skills/names_test.go`) |
 | `disallowed-tools` | same | [Skills](skills-and-mcp.md), `internal/skills/fields_test.go` |
 | `when_to_use`, `arguments`, `model`, `effort` | same | `internal/skills` (`internal/skills/fields_test.go`) |
 | `paths` | same | named with the first command that uses a matching file (`internal/runtime/scoped_test.go`) |
-| `context: fork`, `agent`, `background` | partly | a second use of a skill that still works does not wait ([A skill in a subagent](skills-and-mcp.md#a-skill-in-a-subagent)) |
+| `context: fork`, `agent`, `background` | same | [A skill in a subagent](skills-and-mcp.md#a-skill-in-a-subagent) (`internal/server/fork_test.go`) |
 | `hooks` | partly | after an approval; not of a plugin's skill ([Hooks](configuration.md#hooks)) |
 | `shell` | partly | bash runs the commands, as in Claude Code without its PowerShell tool |
 | `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | same | `internal/skills` (`internal/skills/skills_test.go`) |
 | `${CLAUDE_SKILL_DIR}`, `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`, `${CLAUDE_PROJECT_DIR}` | same | a variable inside an argument stays text (`internal/skills/fields_test.go`) |
-| several skills in one message | partly | of the bundled ones only `/run` and `/verify` ([Several skills](skills-and-mcp.md#several-skills-in-one-message), `internal/runtime/stacked_skills_test.go`) |
+| several skills in one message | partly | of the bundled ones only `/run` and `/verify` go with others; Claude Code's page names `/code-review` and `/loop` as two that end the row and does not list the rest ([Several skills](skills-and-mcp.md#several-skills-in-one-message), `internal/runtime/stacked_skills_test.go`) |
 | `` !`command` `` | on purpose | arguments are quoted; a project's skill needs a trusted repository ([Commands in a skill](skills-and-mcp.md#commands-in-a-skill)) |
 | skills from MCP servers | partly | "don't ask again" for a version ends with the conversation; no `disableDirectMcpSkills`; also with `-p` ([Skills of a server](skills-and-mcp.md#skills-of-a-server), `internal/server/mcp_skills_test.go`) |
 

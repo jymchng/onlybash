@@ -25,8 +25,12 @@ The setting `fileSuggestion` lists the files after `@` with a command of yours: 
 first 15 are offered, in its order. It has five seconds, and one runs at a time.
 `"respectGitignore": false` keeps OnlyBash's own list and adds the files that
 `.gitignore` names.
-`/plan` turns on plan mode (text after it is sent as a prompt in plan mode)
-and, when already on, shows the latest plan the agent proposed. `/plan open` opens that plan in
+`/plan` has the agent write a plan first: for the text after it, or else for your next prompt. In a
+window of 110 columns or more, where the plan stands beside the conversation, the permission mode
+stays as it is, as in Claude Code's sidebar: while it plans, the agent may do all that this mode
+allows, edits included. In a narrower window, and with a screen reader, `/plan` turns on plan mode,
+in which nothing can be changed; `Shift+Tab` and `--permission-mode plan` turn it on everywhere. In plan
+mode `/plan` alone shows the latest plan the agent proposed. `/plan open` opens that plan in
 [its panel](#the-plan-beside-the-conversation). `/color`
 colours the prompt bar for this session. [`/tasks`](#tasks) lists the
 background work. `/reload-skills` refetches skills. `/doctor` runs
@@ -736,6 +740,10 @@ stays in the question, and `→` opens it on the whole screen.
 All comments go to the agent as one answer, each with the number and the text of its line. Once there
 are any, the question stands on `No, keep planning`: `Enter` there sends them and the agent presents a
 new plan. With a `Yes` they go along, and the agent follows them while it carries the plan out.
+
+A plan that was made without plan mode is carried out in the permission mode that is on
+(`Yes, and carry it out`); the second answer has each edit ask first or, where that is so already, accepts
+edits.
 
 `/plan open` opens the last plan the same way, with the comments you had not sent, also in a conversation that you
 opened again (there without them, and only when the plan is among the messages that were loaded). It changes neither

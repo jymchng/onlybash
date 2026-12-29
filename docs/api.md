@@ -334,7 +334,8 @@ A task's event stream that closes without a terminal event was cut off: the task
 
 Submission accepts `Idempotency-Key` (any text that is new for each turn). A
 request with one can be sent again after a lost connection, a timeout or a 5xx:
-the turn starts once, and the answer names it. Without a key it is not known
+the turn starts once, and the answer names it. A key that was used for another
+text, agent or conversation is refused with 409 `conflict`. Without a key it is not known
 whether a request whose answer was lost was carried out. When the store does not
 answer within 20 s, the reply to a request with a key is 503 `overloaded` with
 `retry_after_ms`; one without a key waits longer. The terminal,
@@ -1255,6 +1256,10 @@ unless the arguments are one plain word.
 
 Task metadata `ultracode` = `"true"` has the model plan [workflows](workflows.md#ultracode) without being asked;
 `workflow_keyword` = `"true"` says that the person asked for one in this prompt, and holds for this task only.
+
+Task metadata `plan_beside` = `"true"` says that the client shows a plan while the conversation goes on: `enter_plan_mode`
+and `exit_plan_mode` then work without turning plan mode on, and the permission mode stays as it is until the plan is answered.
+`plan_asked` = `"true"` with it says that the person wants a plan for this prompt first, and holds for this task only.
 
 Task metadata `thinking` = `off` asks for replies without thinking, where the model
 and the provider's `reasoning.off` allow it; `on` asks for them with it. Without either

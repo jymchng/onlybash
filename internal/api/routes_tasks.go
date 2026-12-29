@@ -114,7 +114,7 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := idempotencyKey(r)
-	if s.submittedBefore(w, r, key) {
+	if s.submittedBefore(w, r, key, agent.ID, &in) {
 		return
 	}
 	if err := s.personal(r, in.Input, in.Metadata); err != nil {
@@ -231,7 +231,7 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if existing != nil {
-		s.answerSubmitted(w, existing)
+		s.answerSubmitted(w, r, existing, agent.ID, &in)
 		return
 	}
 	if in.SessionID != "" {

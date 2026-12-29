@@ -138,6 +138,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_DISABLE_BACKGROUND_TASKS` | `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` | bash never runs in the background, nor does an MCP call; a command is stopped at its timeout |
 | `ONLYBASH_BASH_EDIT_DIFF` | `CLAUDE_CODE_BASH_EDIT_DIFF` | show which files a command changed, in every permission mode (1) or in none (0); goes before `bashEditDiffEnabled` |
 | `ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS` | `CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS` | a command of the main conversation goes on in the background after this time, in ms, if that is before its timeout (at least 2000; default: at its timeout) |
+| `ONLYBASH_MCP_ALLOWLIST_ENV` | `CLAUDE_CODE_MCP_ALLOWLIST_ENV` | `1`: MCP servers on this computer get only `PATH`, `HOME`, the language and the like, and their own `env`, and not the whole environment |
 | `ONLYBASH_MCP_AUTO_BACKGROUND_MS` | `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` | a call to an MCP server goes on in the background after this time, in ms (default 120000; 0: never) |
 | `ONLYBASH_PERMISSION_PROMPT_TIMEOUT_MS` | (OnlyBash's own) | -p --permission-prompts host: how long a permission question waits for the answer of the program that runs OnlyBash, in ms, before it is refused (default 600000; 0: no limit) |
 | `ONLYBASH_PRINT_BG_WAIT_CEILING_MS` | `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` | -p: how long the run waits for subagents and workflows after its latest answer, in ms, before it stops them (default 600000; 0: no limit) |
@@ -479,7 +480,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY` | ✅ `ONLYBASH_MAX_TOOL_USE_CONCURRENCY`: most tool calls of one reply that run at once (default 8, in Claude Code no limit; 1 runs every call in order); only calls that read run side by side |
 | `CLAUDE_CODE_MAX_TURNS` | ✅ `ONLYBASH_MAX_TURNS`: cap on model turns per task |
 | `CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION` | — web searches are not capped per session |
-| `CLAUDE_CODE_MCP_ALLOWLIST_ENV` | — MCP connection details of Claude Code's client |
+| `CLAUDE_CODE_MCP_ALLOWLIST_ENV` | ✅ `ONLYBASH_MCP_ALLOWLIST_ENV`: `1`: MCP servers on this computer get only `PATH`, `HOME`, the language and the like, and their own `env`, and not the whole environment |
 | `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` | ✅ `ONLYBASH_MCP_AUTO_BACKGROUND_MS`: a call to an MCP server goes on in the background after this time, in ms (default 120000; 0: never) |
 | `CLAUDE_CODE_MCP_STARTUP_WAIT_MS` | — MCP connection details of Claude Code's client |
 | `CLAUDE_CODE_MCP_TOOL_DISCOVERY` | — MCP servers are not told that tools are loaded by name |
@@ -702,4 +703,4 @@ OnlyBash does with it.
 | `OTEL_LOGRECORD_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 | `OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 
-152 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+153 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
