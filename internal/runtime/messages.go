@@ -12,6 +12,8 @@ import (
 type SessionMessage struct {
 	Text string
 	Row  core.Notice
+	// ID is what its sender calls it, "" for one that is not sent again.
+	ID string
 	// From is who sent it, as the message_from of a turn it starts.
 	From string
 	// Reply is where the answer of the turn that reads it goes, nil for
@@ -115,7 +117,7 @@ func (r *Shells) TakeReplies(sessionID, turn string, unread bool) []map[string]s
 // readMessages adds the session's messages to out. r.mu is held.
 func (r *Shells) readMessages(sessionID, turn string, out *notices) {
 	for _, m := range r.messages[sessionID] {
-		m.read, m.turn = true, turn
+		m.read, m.turn, out.wrote = true, turn, true
 		out.add(m.Text, m.Row)
 		if m.Reply != nil {
 			if r.replies == nil {

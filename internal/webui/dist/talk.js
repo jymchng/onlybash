@@ -4,6 +4,7 @@
 
 import { chosenEffort, effortSent } from './about.js';
 import * as api from './api.js';
+import { Complete } from './complete.js';
 import { button, el, inPage } from './dom.js';
 import { fromEntries, stateWords, toolAbout, toolEnded, toolName, working } from './entries.js';
 import { titleOf } from './list.js';
@@ -22,6 +23,9 @@ const drafts = {
   get(id) { try { return sessionStorage.getItem('draft ' + id) || ''; } catch { return ''; } },
   set(id, text) { try { text ? sessionStorage.setItem('draft ' + id, text) : sessionStorage.removeItem('draft ' + id); } catch { /* it stays in the line */ } },
 };
+
+// draftFor puts a text into a conversation's line, before what is there.
+export const draftFor = (id, text) => drafts.set(id, [text, drafts.get(id)].filter(Boolean).join('\n'));
 
 export class Talk {
   constructor(main, store, id, { lost, say, title }) {
@@ -76,6 +80,7 @@ export class Talk {
     this.field.value = drafts.get(this.id);
     this.pictures = new Pictures(this.id, { changed: () => this.grow(), problem: (text) => { this.news(text, 'failed'); this.say(text, true); } });
     this.field.addEventListener('paste', (e) => this.pictures.pasted(e));
+    this.complete = new Complete(this.field, () => ({ id: this.id }), { say: this.say });
     this.sendButton = el('button', { type: 'submit', class: 'button main-one' }, 'Send');
     this.line = el('form', { class: 'line', on: { submit: (e) => { e.preventDefault(); this.send(); } } }, this.pictures.input, this.pictures.button, this.field, this.sendButton);
     this.cannot = el('p', { class: 'cannot', hidden: true });
@@ -88,7 +93,7 @@ export class Talk {
         this.send();
       }
     });
-    this.foot = el('div', { class: 'foot' }, this.down, this.asks, this.state, this.pictures.row, this.line, this.cannot);
+    this.foot = el('div', { class: 'foot' }, this.down, this.asks, this.state, this.pictures.row, this.complete.node, this.line, this.cannot);
     this.main.replaceChildren(
       el('header', { class: 'top' }, inPage('/', { class: 'back', 'aria-label': 'All conversations' }, '←'), el('div', { class: 'names' }, this.name, this.under), inPage(`/c/${encodeURIComponent(this.id)}/changes`, { class: 'side' }, words.changes),
         inPage(`/c/${encodeURIComponent(this.id)}/about`, { class: 'side more', 'aria-label': words.about_, title: words.about_ }, el('span', { 'aria-hidden': 'true' }, '⋯'))),
@@ -589,7 +594,7 @@ export class Talk {
     this.field.value = '';
     drafts.set(this.id, '');
     this.grow();
-    const id = api.newId(), pictures = this.pictures.take(), u = { text, pictures, node: this.you(text), fate: el('div', { class: 'fate' }) };
+    const id = api.newId(), pictures = this.pictures.take(), u = { text, pictures, files: this.complete.take(text), node: this.you(text), fate: el('div', { class: 'fate' }) };
     if (pictures.length) u.node.append(thumbs(pictures));
     u.node.append(u.fate);
     this.unread.set(id, u);
@@ -610,7 +615,7 @@ export class Talk {
     this.sending++;
     const effort = chosenEffort(this.id);
     try {
-      const { task_id: task, queued } = await api.send(this.id, u.text, id, u.tried, await upload(u.pictures), effort);
+      const { task_id: task, queued } = await api.send(this.id, u.text, id, u.tried, await upload(u.pictures), effort, u.files);
       if (!queued) effortSent(this.id, effort);
       if (this.gone) return;
       if (queued) {
@@ -658,6 +663,7 @@ export class Talk {
       this.unread.delete(id);
       u.node.remove();
       this.field.value = [u.text, this.field.value].filter(Boolean).join('\n');
+      this.complete.back(u.text, u.files);
       this.pictures.put([...u.pictures, ...this.pictures.list].slice(0, 10));
       this.grow();
       this.field.focus();

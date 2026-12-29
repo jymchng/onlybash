@@ -11,6 +11,62 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.217] - 2026-12-29
+
+### Security
+
+- **The flags of a terminal count from the moment it opens a conversation.** A schedule, the browser, another session's message and `/subtask` ran with the flags of the last prompt until you had sent one yourself. (card #527)
+- An agent's message can no longer join a turn in a looser permission mode that began at the same moment (since v0.8.216). (card #532)
+
+### Added
+
+- **`--resume`, `--continue` and `/resume` of a long old conversation offer to go on from a summary.** From 200,000 tokens and an hour of pause; Esc keeps all of it, `idleCompaction: false` turns the question off. (card #529)
+- `/rate-limit-options`: what to do when your subscription's limit is reached. (card #529)
+- Browser UI: `@` offers the files of the conversation's folder, by the rules of the terminal. (card #533)
+- Ctrl+Z suspends OnlyBash and `fg` brings it back (not on Windows). (card #513)
+
+### Changed
+
+- **OnlyBash over slow lines**: an answer takes about a third of the bytes, and so does scrolling. The detailed transcript (Ctrl+O) of a long conversation no longer holds up the keys. (card #513)
+- **A daemon that runs for weeks no longer keeps every prompt and answer in memory.** After 20,000 turns it starts with a third of the memory in half the time. (card #530)
+- **Near the end of a budget only as many requests run at once as still fit.** A workflow of 60 agents with a limit of $1 ended at $1.18 and cost $2.42; now $1.04. (card #532)
+- Turns that a session on another computer starts without end are put together to one notice. (card #525)
+- With `/effort ultracode` the limit of subagents at once is lifted, as in Claude Code. (card #529)
+
+### Fixed
+
+- **A message of several megabytes can be pasted**: it blocked the prompt. Over 256 KB it is no longer expanded there. (card #513)
+- The terminal stayed unusable after OnlyBash was killed with `kill -9` (not on Windows), and the mouse after an external editor. (card #513)
+- A workflow that `onlybash -p --resume` starts is no longer stopped, without a word, when a terminal had left that conversation. (card #527)
+- The wait that a provider names in words after a rate limit is kept to, and a request that is too large for a limit is asked once and not ten times. (card #529)
+- When an administrator's hook gave no answer, the terminal and `onlybash run` say so too. (card #529)
+- Two gateways that serve a model of the same name no longer share its reply limit. (card #529)
+- A message to a session on another computer counts once, also when its daemon starts again in between. (card #525)
+- **On PostgreSQL no turn stays "running" for ever**: a turn waits for as long as the database is away, and one whose server died ends with the reason after five minutes. A copy that is a few seconds behind can take over. (card #530)
+- With several servers on one database, a client could see the events of a turn that another server took over many seconds late. (card #514)
+
+## [0.8.216] - 2026-12-29
+
+### Security
+
+- **Goal-max keeps to the flags of its own start** when a conversation is resumed with it: `--disallowedTools`, `--tools`, `--bare`, `--restricted` and deny rules in `--settings` were ignored, and those of the earlier turn counted. (card #527)
+- **A subagent that was made earlier obeys the flags that its conversation has now** when it is written to again. (card #527)
+- `--setting-sources ""` reads no settings files. It was taken as "all of them", so hooks and MCP servers of yours and of the project started. (card #527)
+
+### Added
+
+- Browser UI: go back to an earlier message with the conversation, the files or both. The page first shows what would happen, and the files can be brought back. Conversations that begin in the browser get a title, as in the terminal. (card #524)
+- German: the pages that approve hooks and plugins, `/model`, `/login`, `/memory`, the question on leaving, rate limits and the notes in a conversation. (card #496)
+
+### Changed
+
+- **What a provider's refusal says of a model is read by its meaning, shown to you, and ends after an hour.** A rate limit "of 8,000 output tokens per minute" cut every later reply at 8,000, low credit kept replies short after you had paid, and one picture of a wrong format made OnlyBash send no more pictures. (card #529)
+
+### Fixed
+
+- **A message that arrives when a turn has just begun joins it.** Since v0.8.214 it was refused with "send the message again", from `onlybash msg` and from the agent. (card #532)
+- When a message reached a subagent while it gave its answer, the conversation got only the reply to the message. It gets both. (card #519)
+
 ## [0.8.215] - 2026-12-29
 
 ### Security

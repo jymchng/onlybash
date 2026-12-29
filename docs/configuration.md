@@ -931,7 +931,10 @@ to go on with (Claude Code's key). `--fallback-model model-b,model-c` does it
 for one session and goes before the setting.
 
 A request that fails is first sent again, after the wait the provider asks
-for (`Retry-After`) or a growing one. When the retries run out, this happens:
+for or a growing one. The wait comes from `Retry-After`, the reset of the limit that is
+used up, or the words of the refusal (`Please try again in 6m0s`, `retry after 26 seconds`).
+One request with more tokens than the rate allows in a minute (`Request too large for …
+Limit 30000, Requested 41000`) is not sent again: the conversation is summarised. When the retries run out, this happens:
 
 | The provider | OnlyBash |
 |---|---|
@@ -1116,6 +1119,7 @@ fill the memory here. Over the limit OnlyBash stops reading and says so.
 | | one event of a stream; one change notice | 8 MB; 1 MB |
 | | turns of a session that are looked at | the 200 newest |
 | | a session's name, its folder; the text of an error | 200 bytes, 4 KB; 8 KB |
+| | notices of one session | 10 one by one, and one more a minute; then [put together](api.md#messages-between-agents-send_message) |
 | | what its shell writes over SSH before OnlyBash answers | 1 MB |
 | An MCP server | one message; all pages of one list | 32 MB; 64 MB and 100 pages |
 | A model provider | one answer: a stream; without a stream | 256 MB; 8 to 32 MB |
@@ -1714,8 +1718,9 @@ without a restart.
 **Output cap.** Each reply may use up to `maxOutputTokens` (default
 `128000`; `ONLYBASH_MAX_OUTPUT_TOKENS` overrides it, as
 `CLAUDE_CODE_MAX_OUTPUT_TOKENS` does in Claude Code). When a model's own
-limit is lower, its error names that limit; the request is retried at it,
-and later requests to that model use it from the start. Anthropic replies
+limit is lower, its error names that limit: the request is sent again with it,
+a line says so, and for an hour later requests to that model use it from the start
+([What refusals teach](providers.md#what-refusals-teach)). Anthropic replies
 are streamed, so a long reply is not cut off by a request timeout.
 
 An answer that reaches the cap, or that the provider's content filter or the
@@ -1892,7 +1897,10 @@ At 80% you see one warning, also for a turn's `max_tokens` and `max_runtime`; th
 model is not told of it. `/status` shows the budget of conversations. Beyond the limit the turn
 fails with `budget exceeded` and says how to go on: `continue` is a new turn with the
 turn's budget again, and a conversation at its limit goes on when you raise the setting.
-The check follows each reply, so the last one can go beyond the limit. Subagents of
+The check follows each reply, so the last one can go beyond the limit. With many agents
+at work, only as many ask the model at once near the end as still fit: a request counts
+with what the dearest of the last replies cost. The rest wait for a
+reply, and one always goes. Subagents of
 the turn, in the background too, stop at once, also in the middle of a command or a
 reply, and no new one asks the model. The agents of a workflow stop at their next
 reply. A model

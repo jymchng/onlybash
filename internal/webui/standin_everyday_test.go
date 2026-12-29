@@ -33,11 +33,49 @@ func (s *standIn) everyday(w http.ResponseWriter, route, id string, body obj) bo
 		}
 		s.find(s.sessions, "session_id", id)["model"] = body["model"]
 		reply(w, 200, obj{"model": body["model"], "messages": []string{"The hook has seen it."}})
+	case "POST /web/sessions/ID/files":
+		files := []string{}
+		for _, f := range []string{"internal/", "internal/upload.go", "internal/upload_test.go", "my notes.txt", "README.md", hostile} {
+			if strings.Contains(strings.ToLower(f), strings.ToLower(body["query"].(string))) {
+				files = append(files, f)
+			}
+		}
+		reply(w, 200, obj{"files": files})
 	case "GET /web/sessions/ID/plan":
 		out := obj{"todos": []obj{}}
 		if id == "ses_done" {
 			out = obj{"plan": "# Notes\n\n1. Read `docs/changes.md`\n2. " + hostile, "answer": "approved", "todos": []obj{
 				{"content": "Read what changed", "status": "completed"}, {"content": "Ask about " + hostile, "status": "pending", "owner": "scout"}}}
+		}
+		reply(w, 200, out)
+	case "GET /web/sessions/ID/rewind":
+		prompts := []obj{{"task_id": "tsk_ses_done", "text": "Write the release notes for 2.4.", "files": 1, "insertions": 3, "deletions": 1, "can_restore_files": true},
+			{"task_id": "tsk_second", "text": "Now " + hostile, "files": 2, "insertions": 9, "deletions": 0, "can_restore_files": true},
+			{"task_id": "tsk_third", "text": "And a third", "files": 0, "insertions": 0, "deletions": 0, "can_restore_files": false, "reason": "the snapshot is gone"}}
+		if id != "ses_done" {
+			prompts = []obj{}
+		}
+		reply(w, 200, obj{"prompts": prompts, "can_undo": true})
+	case "POST /web/sessions/ID/rewind":
+		out := obj{"scope": body["scope"], "conversation": "unchanged", "restored": []string{}, "deleted": []string{}, "kept": []obj{}, "failed": []obj{}}
+		if body["scope"] != "files" && body["undo"] != true {
+			out["conversation"] = "cut"
+			if body["task_id"] == "tsk_ses_done" {
+				out["conversation"] = "new_session"
+			}
+		}
+		if body["scope"] != "conversation" {
+			out["tree"], out["restored"], out["deleted"] = "tree-1", []string{"docs/changes.md"}, []string{"docs/" + hostile}
+			out["kept"] = []obj{{"path": "README.md", "reason": "edited_since"}}
+		}
+		if body["dry_run"] != true {
+			if body["confirmed"] != true || body["scope"] != "conversation" && body["tree"] != "tree-1" {
+				s.fail(w, 409, "confirm_required", "Going back needs a second yes.")
+				return true
+			}
+			if out["conversation"] == "cut" {
+				out["input"] = "Now " + hostile
+			}
 		}
 		reply(w, 200, out)
 	default:

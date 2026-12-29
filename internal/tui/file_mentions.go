@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
+	"github.com/jymchng/onlybash/internal/mentions"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -17,42 +19,6 @@ import (
 // client says which mentions a person typed (core.MetaFileMentions); the
 // runtime looks them up and reads them.
 
-// findMentions are the words after an @ in text, each once, without quotes
-// and the punctuation behind them. The @ starts a word: an e-mail address has
-// none.
-func findMentions(text string) []string {
-	var out []string
-	for i := 0; i < len(text) && len(out) < core.MaxFileMentions; {
-		if strings.IndexByte(" \t\r\n", text[i]) >= 0 {
-			i++
-			continue
-		}
-		start := i
-		for i < len(text) && strings.IndexByte("([{<", text[i]) >= 0 {
-			i++
-		}
-		if i == len(text) || text[i] != '@' {
-			if n := strings.IndexAny(text[start:], " \t\r\n"); n >= 0 {
-				i = start + n
-				continue
-			}
-			break
-		}
-		word, end := shellWord(text, i+1)
-		if end < len(text) && text[end] == '#' { // behind quotes: @"my notes.txt"#10-20
-			tail, at := shellWord(text, end)
-			if _, _, _, ok := core.MentionLines(word + tail); ok {
-				word, end = word+tail, at
-			}
-		}
-		if word != "" && !strings.ContainsAny(word, "\n\x00") && !slices.Contains(out, word) {
-			out = append(out, word)
-		}
-		i = max(end, i+1)
-	}
-	return out
-}
-
 // fileMentions are the mentions in text that may be files and that the person
 // typed. The names of agents, MCP servers and repositories keep their meaning.
 func (m *model) fileMentions(text string) []string {
@@ -60,7 +26,7 @@ func (m *model) fileMentions(text string) []string {
 	p := *m.provenance                              // on a copy: the burst may go on
 	p.endBurst()
 	bare := strings.NewReplacer(`\`, "", "'", "", `"`, "", "`", "").Replace
-	return slices.DeleteFunc(findMentions(text), func(w string) bool {
+	return slices.DeleteFunc(mentions.Find(text), func(w string) bool {
 		file, _, _, ok := core.MentionLines(w)
 		if !ok {
 			file = w
@@ -98,7 +64,7 @@ func namesRepo(word string, repos []string) bool {
 // core.MetaFileMentions. The daemon leaves out agents and MCP servers.
 // With print set an MCP resource stays text, as in Claude Code.
 func ArgumentMentions(argument, workspace string, addDirs []string, print bool) string {
-	words := findMentions(argument)
+	words := mentions.Find(argument)
 	if len(words) == 0 {
 		return ""
 	}
@@ -110,7 +76,7 @@ func ArgumentMentions(argument, workspace string, addDirs []string, print bool) 
 // were the person's when it was sent: files has a line for each. Those still
 // count when it is sent again.
 func withoutRead(prompt string, files []string) string {
-	for _, w := range findMentions(prompt) {
+	for _, w := range mentions.Find(prompt) {
 		if slices.ContainsFunc(files, func(l string) bool { return strings.Contains(l, " "+w+" (") }) {
 			if file, _, _, ok := core.MentionLines(w); ok {
 				prompt = strings.ReplaceAll(prompt, `@"`+file+`"`+w[len(file):], "")
@@ -136,9 +102,9 @@ func shownOf(entry map[string]any) core.Shown {
 	content, _ := entry["content"].(string)
 	if entry["task_id"] == nil && entry["shown"] == nil && runtime.IsSummary(content) {
 		_, summary, _ := strings.Cut(content, "Summary:\n")
-		title := "Summary of earlier messages (they were compacted)"
+		title := i18n.T("Summary of earlier messages (they were compacted)")
 		if runtime.IsPartSummary(content) {
-			title = "Summarized conversation"
+			title = i18n.T("Summarized conversation")
 		}
 		return core.Shown{Notices: []core.Notice{{Text: title, Detail: summary}}}
 	}

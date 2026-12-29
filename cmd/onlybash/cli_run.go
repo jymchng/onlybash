@@ -114,8 +114,12 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 			if said, problem := tui.SkillModel(ev.Data); problem {
 				say(stderr, "⚠ %s\n", said)
 			}
+		case "hook.missed":
+			say(stderr, "⚠ %s\n", tui.HookMissed(ev.Data))
 		case "model.effort_off":
 			fmt.Fprintf(stderr, "⚠ %s\n", tui.EffortOff(ev.Data))
+		case "model.learned":
+			say(stderr, "⚠ %s\n", tui.Learned(ev.Data))
 		case "budget.unpriced":
 			name, _ := ev.Data["model"].(string)
 			limit, _ := ev.Data["max_cost"].(float64)

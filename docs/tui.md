@@ -855,7 +855,13 @@ With the one-hour prompt cache (`promptCacheTTL: "1h"`), a conversation of 200,0
 compacted about 54 minutes after the last answer. The provider still has it in its cache then, so the summary costs little,
 and your next message sends the summary instead of the whole conversation. A line in the conversation says so. This needs
 automatic compaction, and OnlyBash open and the computer awake until then; a question, an open menu or a queued message puts it off.
-`idleCompaction: false` turns it off, and `ONLYBASH_IDLE_COMPACT_MIN_TOKENS` is another size, from 100000.
+
+When you open a conversation of that size again, with `--resume`, `--continue` or `/resume`, and its last answer is more
+than an hour old, the provider has none of it in its cache, whichever lifetime is set. A menu then offers to
+**resume from a summary**. That reads the conversation once, and each message after it costs less; what the summary leaves
+out the model no longer knows. **Resume all of it**, Esc or writing your message at once keeps everything.
+
+`idleCompaction: false` turns both off, and `ONLYBASH_IDLE_COMPACT_MIN_TOKENS` is another size, from 100000.
 
 ### Screen settings
 
@@ -868,7 +874,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `spinnerTipsOverride` | [tips of your own](#tips-of-your-own) under the working line |
 | `footerLinksRegexes` | [links in the footer](#links-in-the-footer) for IDs such as `PROJ-12`; your own and the managed settings only |
 | `externalEditorContext` | `true`: `Ctrl+G` opens the editor with the agent's last answer above your prompt, as lines that begin with `#`, at most its last 50. Only what is below the marker line becomes your prompt. Your own and the managed settings only |
-| `idleCompaction` | `false`: a long conversation that you leave alone is not [compacted while idle](#compaction-while-you-are-away); a project's file can only turn it off |
+| `idleCompaction` | `false`: a long conversation that you leave alone is not [compacted while idle](#compaction-while-you-are-away), and no summary is offered when you open it again; a project's file can only turn it off |
 | `showTurnDuration` | `false`: no line with the time, tokens and cost after an answer |
 | `timeFormat` | when a turn was `done`, times in the [transcript view](#transcript-view) and of the next [reminder](#repeating-a-prompt): `12-hour`, `24-hour`, `24-hour-utc` or a strftime pattern such as `%Y-%m-%d %H:%M`; without it, 24 hours |
 | `timeZone` | the zone of those times, such as `Europe/Dublin` |
@@ -1222,8 +1228,11 @@ it stopped; a goal goes on as well. Permissions are asked for as always. If the
 computer slept for more than 30 minutes and the limit ended meanwhile, it waits for
 Enter instead.
 
-- Esc on an empty prompt or Ctrl+C cancels the wait. It does not start again for
+- Esc on an empty prompt or Ctrl+C cancels the wait. It does not start again by itself for
   the same limit.
+- `/rate-limit-options` shows a menu while the limit lasts: wait here and continue automatically (also after
+  you cancelled the wait, after the third time, or with the setting off), do not continue
+  automatically, or choose another model.
 - A prompt you send, another model chosen with `/model`, `/clear`, `/rewind` and
   leaving OnlyBash end it too.
 - After three times in a row without a message from you it stops.
@@ -1922,8 +1931,15 @@ Measured in tmux with Claude Code 2.1.346:
   3 earlier replies have no reasoning to send back · /compact restores it`.
 * A provider that refuses the effort level (`model.effort_off`) is asked again
   without it, and one yellow line says so: `⚠ gw takes no effort level for
-  MODEL, so effort low is left out from now on …`. `onlybash run` and `-p` print
+  MODEL, so effort low is left out for now …`. `onlybash run` and `-p` print
   it on stderr.
+* A hook of the administrator that gave no answer (`hook.missed`) is a yellow line: `⚠ Your administrator's
+  PreToolUse hook "check" took longer than 5s. The run goes on without it.` Of your own and the project's hooks a
+  dim line names a `PreToolUse` hook that failed: `PreToolUse hook failed: ./check.sh`.
+* What else a refusal said about the model (`model.learned`: the longest reply, no
+  pictures, no temperature, another API, or that the credit pays for a short reply
+  only) is such a line too, with the time until which OnlyBash goes by it. See
+  [What refusals teach](providers.md#what-refusals-teach).
 * At 80% of a dollar budget (`budget.warning`) one yellow line says so:
   `⚠ $4.10 of this conversation's $5.00 budget is spent (82%). …`. Only you see it,
   not the model ([budgets](configuration.md#budgets)).

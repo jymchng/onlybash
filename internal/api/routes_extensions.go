@@ -64,6 +64,8 @@ type Extensions interface {
 	Hooks(ctx context.Context, projectDir string) HookList
 	// MainAgent looks an agent up for a conversation that is to run as it.
 	MainAgent(ctx context.Context, in *agentdefs.MainRequest) (*agentdefs.Main, error)
+	// Opened keeps the flags of a terminal that opened a conversation.
+	Opened(ctx context.Context, sessionID string, flags map[string]string) error
 }
 
 // SetExtensions installs the source for GET /v1/skills and GET /v1/mcp.

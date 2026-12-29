@@ -59,13 +59,10 @@ func TestGermanHooksPanel(t *testing.T) {
 	draw := func(width int) func() string { return func() string { return m.renderHooksSheet(width) } }
 	fitsAsEnglish(t, "hooks", 100, draw(100))
 	m = pressKeys(t, m, kEnter)
-	// The description is English, so the question is English as a whole.
-	german := draw(100)()
-	i18n.Use("en")
-	if english := draw(100)(); german != english || !strings.Contains(german, "runs: echo hook-2") {
-		t.Errorf("in German\n%s\nin English\n%s", german, english)
+	fitsAsEnglish(t, "the page of a file", 100, draw(100))
+	if v := draw(100)(); !strings.Contains(v, "führt aus: echo hook-2") || !strings.Contains(v, "Erlauben") {
+		t.Errorf("%s", v)
 	}
-	i18n.Use("de")
 	if m = pressKeys(t, m, kUp, kEnter); status() != hooks.StatusDenied {
 		t.Errorf("Deny made it %s", status())
 	}
@@ -142,12 +139,9 @@ func TestGermanPluginPanel(t *testing.T) {
 			i18n.Use("en")
 			_, english := m.pluginInstallChoices(&pluginSheet{scope: scope})
 			i18n.Use("de")
-			labels, german := m.pluginInstallChoices(&pluginSheet{scope: scope})
+			_, german := m.pluginInstallChoices(&pluginSheet{scope: scope})
 			if strings.Join(german, " ") != strings.Join(english, " ") {
 				t.Errorf("the choices mean %v, in English %v", german, english)
-			}
-			if l := strings.Join(labels, " "); !strings.Contains(l, "Back to plugin list") {
-				t.Errorf("the contents are listed in English, the choices as %s", l)
 			}
 		}
 	}

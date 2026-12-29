@@ -77,9 +77,20 @@ no commands (your commands and builds need processors of their own):
 * A turn asks the database about 25 times. When it is in another zone or region,
   raise `ONLYBASH_DB_CONNECTIONS` to 48 and PostgreSQL's `max_connections` with it.
 * The server used about 0.5 GB of memory with 1,000 conversations, and 0.3 GB with 300.
-* When the database is away (a restart, a failover), turns that run wait for it up to
-  5 minutes and then go on; nothing is stored twice. New requests get an error
-  meanwhile. After a longer absence some turns may be left unfinished.
+* When the database is away (a restart, a failover), turns that run wait for it, however
+  long it takes, and then go on; nothing is stored twice. New requests get an error
+  meanwhile.
+* When one server stops or loses its way to the database for 5 minutes, another one on the
+  database (or the same one, started again) ends its turns as failed and says why. A new
+  message goes on with the conversation. A server that comes back later stops such a turn
+  and stores nothing more of it. With only one server, a turn whose server died ends 5
+  minutes after it is started again.
+* When a copy of the database takes over that lacks the last seconds, each server writes
+  again what it wrote in the last minute (up to 32 MB) and the copy lacks, before it does
+  anything else, and logs how many writes that were. What a server wrote that stopped at the
+  same time is lost, and a conversation deleted in that minute through another server may come
+  back. Where that matters, use synchronous replication (`synchronous_standby_names`):
+  then the copy lacks nothing.
 
 ## Hardening checklist
 

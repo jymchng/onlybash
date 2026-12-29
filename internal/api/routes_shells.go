@@ -60,6 +60,9 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		}
 		if body.ID == "" {
 			body.ID = core.NewID("msg_")
+		} else if r.URL.Query().Get("from_agent") == "true" && r.URL.Query().Get("shell_output") != "true" && s.countedBefore(r.Context(), chi.URLParam(r, "session_id"), body.ID) {
+			writeJSON(w, http.StatusAccepted, map[string]string{"id": body.ID, "status": "queued"})
+			return
 		}
 		if s.shells == nil || !s.shells.PostUserMessage(chi.URLParam(r, "session_id"), runtime.UserMessage{ID: body.ID, Text: body.Text, TaskID: r.URL.Query().Get("task_id"), NotTyped: r.URL.Query().Get("from_agent") == "true" || s.fromProgram(r), Shell: r.URL.Query().Get("shell_output") == "true", FileMentions: body.FileMentions, NamedFiles: body.NamedFiles, From: r.URL.Query().Get("from"), Stays: r.URL.Query().Get("stays") == "true"}) {
 			respondError(w, r, errConflict("no turn is running in this session; submit the message as a task"))

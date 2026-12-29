@@ -235,6 +235,38 @@ func TestBrowserUI(t *testing.T) {
 		t.Error(err)
 	}
 
+	// What needed the terminal before: finding a conversation by what was said,
+	// naming it, choosing the effort, what it cost, and going back.
+	chrome.Eval[any](page, `(location.hash = '#/', null)`)
+	page.Type("input[type=search]", "wednesday's CELEBRATION")
+	page.Sees("1 conversation found.")
+	page.Shot("search")
+	chrome.Eval[any](page, `(document.querySelector('.list a.row').click(), null)`)
+	page.Until("the conversation that was found", `document.querySelector('#main a.more')`)
+	chrome.Eval[any](page, `(document.querySelector('#main a.more').click(), null)`)
+	page.Sees("Cost so far")
+	page.Type("#name", " renamed by phone")
+	page.Press("Rename")
+	page.Sees("Renamed.")
+	chrome.Eval[any](page, `(() => { const s = document.querySelector('#effort'); s.value = 'high'; s.form.requestSubmit(); return null; })()`)
+	page.Sees("from your next message on")
+	page.Shot("about")
+	page.Press("Go back to an earlier message")
+	page.Press("after it came back")
+	page.Sees("What goes back")
+	page.Press("Only the conversation")
+	page.Until("the choice", `document.activeElement.value === 'conversation'`)
+	page.Shot("go-back")
+	page.Press("Go back")
+	page.Until("the message in the line", `document.querySelector('textarea')?.value === 'after it came back'`)
+	page.Sees("onerror=alert(2)") // what was before it
+	if n := times("after it came back"); n != 0 {
+		t.Errorf("the message is still in the conversation %d times", n)
+	}
+	page.Sees("renamed by phone")
+	page.Press("Send")
+	page.Sees("You said: after it came back")
+
 	// Signed out from the terminal.
 	w.open(100, "web", "devices", "revoke", "all").wait("[exit 0]")
 	page.Sees("You are signed out")

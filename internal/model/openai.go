@@ -246,9 +246,9 @@ func (o *OpenAI) CompleteStream(ctx context.Context, req Request, h StreamHandle
 	if msgs := withoutPDF(req.Messages, pdfNotTakenText); msgs != nil {
 		req.Messages = msgs
 	}
-	return withoutRefusedImages(o.cfg, req, func(req Request) (*Response, error) {
-		return withoutRefusedTemperature(o.cfg, req, func(req Request) (*Response, error) {
-			return withoutRefusedEffort(o.cfg, req, func(req Request) (*Response, error) { return o.orOther(ctx, req, h) })
+	return withoutRefusedImages(ctx, o.cfg, req, func(req Request) (*Response, error) {
+		return withoutRefusedTemperature(ctx, o.cfg, req, func(req Request) (*Response, error) {
+			return withoutRefusedEffort(ctx, o.cfg, req, func(req Request) (*Response, error) { return o.orOther(ctx, req, h) })
 		})
 	})
 }

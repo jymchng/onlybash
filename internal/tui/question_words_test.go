@@ -15,7 +15,7 @@ import (
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
-var updateQuestions = flag.Bool("update-questions", false, "rewrite testdata/questions_de.golden")
+var updateQuestions = flag.Bool("update-questions", false, "rewrite testdata/*_de.golden")
 
 const (
 	noOption = "No, and tell OnlyBash what to do differently (esc)"
@@ -102,30 +102,40 @@ func TestQuestionsInGerman(t *testing.T) {
 			return strings.Split(strings.Trim(stripANSI(asked(t, half, k.q).renderQuestionSheet(half)), "\n"), "\n")[1:]
 		}
 		en, de := lines("en"), lines("de")
-		file.WriteString("=== " + k.name + "\n")
-		for i := range max(len(en), len(de)) {
-			var l, r string
-			if i < len(en) {
-				l = en[i]
-			}
-			if i < len(de) {
-				r = de[i]
-			}
-			file.WriteString(strings.TrimRight(padCells(l, half)+" | "+r, " ") + "\n")
-		}
+		beside(&file, k.name, en, de)
 		if k.q.Kind == core.QuestionPermission && strings.Contains(strings.Join(de, "\n"), "Yes") {
 			t.Errorf("%s: %s", k.name, strings.Join(de, "\n"))
 		}
 	}
-	golden := filepath.Join("testdata", "questions_de.golden")
+	goldenWords(t, "questions_de.golden", file.String())
+}
+
+// beside writes a dialog in both languages, English left.
+func beside(file *strings.Builder, name string, en, de []string) {
+	file.WriteString("=== " + name + "\n")
+	for i := range max(len(en), len(de)) {
+		var l, r string
+		if i < len(en) {
+			l = en[i]
+		}
+		if i < len(de) {
+			r = de[i]
+		}
+		file.WriteString(strings.TrimRight(padCells(l, 78)+" | "+r, " ") + "\n")
+	}
+}
+
+func goldenWords(t *testing.T, name, got string) {
+	t.Helper()
+	golden := filepath.Join("testdata", name)
 	if *updateQuestions {
-		if err := os.WriteFile(golden, []byte(file.String()), 0o644); err != nil {
+		if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	want, err := os.ReadFile(golden)
-	if err != nil || file.String() != strings.ReplaceAll(string(want), "\r\n", "\n") {
-		t.Errorf("the questions changed (%v); look at them after -update-questions:\n%s", err, file.String())
+	if err != nil || got != strings.ReplaceAll(string(want), "\r\n", "\n") {
+		t.Errorf("the words changed (%v); look at them after -update-questions:\n%s", err, got)
 	}
 }
 

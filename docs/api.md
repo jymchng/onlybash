@@ -162,7 +162,7 @@ Without `reachable` and `detected`, nobody has looked yet or detection is off. W
 found is kept for 3 minutes. `?detect=now` looks again, `?detect=off` does not
 look and leaves the two out; any other value is an HTTP 400 (`detect_invalid`).
 `no_vision` lists the provider's models known to take no images: its list says
-so, or one refused an image since the daemon started; most lists say nothing.
+so, or one said it when it refused an image in the last hour; most lists say nothing.
 `no_tools` lists the models that take no tools, as OpenRouter's and Mistral's
 lists say.
 The settings' `availableModels` filters every list (exact ids, or prefixes
@@ -264,6 +264,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`, `auth_success`, `auth_storage_failure`, `elicitation_dialog`, `elicitation_url_dialog`, `quota_auto_resume_fired`, `quota_auto_resume_stale`, `quota_auto_resume_disabled`) or `{"event":"DirectoryAdded","kind":"slash_command","message":"/full/path"}`. The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones and `terminal_sequence` of `Notification` hooks, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
 | `GET` | `/v1/sessions/{session_id}/diff` | What the session, or one turn, changed, as a git patch. See [Rewind](#rewind) |
+| `POST` | `/v1/sessions/{session_id}/opened` | Say with which flags a terminal opened the conversation: body `{"metadata": {…}}` as for a prompt. Those that take something away (rules, tools, settings, `--restricted` and the like) hold, beside its own, for every turn that starts there without that terminal, until the person sends a prompt. `204`; not for programs of the agent |
 | `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/heartbeat` | Extend the session lease. |
 | `POST` | `/v1/sessions/{session_id}/pause` | Pause between turns. |
@@ -530,7 +531,7 @@ prompt or workflow event.
 | Route | Does |
 | --- | --- |
 | `GET /v1/workflows` | Registered workflows: `name`, `description`, `phases` |
-| `POST /v1/sessions/{id}/workflows` | Start a run: `{"workflow":"goal_flow","intent":"…","goals":["…"],"skip_clarify":false,"settings":{…}}`; a goal is a string or `{"text","check":{"command","timeout_seconds"}}`; `Idempotency-Key` honoured; `409 workflow_run_active` when the session already has an active run |
+| `POST /v1/sessions/{id}/workflows` | Start a run: `{"workflow":"goal_flow","intent":"…","goals":["…"],"skip_clarify":false,"settings":{…}}`; `settings` are the flags that its phases run with, as the `metadata` of a prompt, and without them those of the last prompt count; a goal is a string or `{"text","check":{"command","timeout_seconds"}}`; `Idempotency-Key` honoured; `409 workflow_run_active` when the session already has an active run |
 | `GET /v1/sessions/{id}/workflows?state=running,paused` | The session's runs, newest first |
 | `GET /v1/workflow-runs?session_id=&state=` | Every session's runs, newest first (PRD-026; `onlybash goal-max list`) |
 | `GET /v1/workflow-runs/{run_id}` | The run record (above) |
@@ -908,7 +909,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `run.waiting`, `run.waited`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `permission.unsaved`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `run.waiting`, `run.waited`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `model.learned`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `permission.unsaved`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn), `sandbox.path_closed` (`path`),
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -973,7 +974,8 @@ session event's or an http hook failed, with `failed: true` for the latter) and
 too often. `terminal_sequence` is a checked `terminalSequence`, for the terminal that shows the conversation;
 check it again before you write it. The rest of a hook's output is not in the events.
 `hook.missed` (`event`, `source`, `name`, `why`) says that a hook of the managed settings gave no answer that counts, because
-it could not be started, took too long or printed JSON that cannot be used, and that the run goes on without it.
+it could not be started, took too long or printed JSON that cannot be used, and that the run goes on without it. The conversation and `onlybash run`
+show it as a line, `-p` on stderr.
 `hooks.withheld` (`file`, `count`, `reason`: a source `status`) says hooks did
 not run: one per file as a run starts (for a skill's file when it is first used, with `kind`
 and `how`, the command that changes it), and one with `command` when a script
@@ -1048,7 +1050,7 @@ the command `awsAuthRefresh` or `gcpAuthRefresh` prints, the request waits for a
 cloud. `attempt` 0 with `status` 429: the request has not been sent, because the provider limits the rate and
 others wait before it. When no answer began within the request timeout,
 `waited_ms` is that time. `retry_after_ms` is the wait the provider
-asked for (`Retry-After`, or for a 429 its rate-limit reset headers), 0 when it named
+asked for (`Retry-After`, or for a 429 its rate-limit reset headers or the words of the refusal), 0 when it named
 none, and `host` is the server that was asked, empty for a broken stream. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
 `ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that
@@ -1064,6 +1066,12 @@ the conversation's.
 `model.effort_off` (`turn`, `provider`, `model`, `effort`) says the provider
 refused the request because of its effort level and was asked again without
 one; once per provider and model while the daemon runs.
+
+`model.learned` (`turn`, `kind`, `provider`, `model`) says what a refusal of the
+provider said about the model, once a day for each thing: `output_limit` (`limit`
+tokens in one reply), `no_images`, `no_temperature`, `other_api` (`api` names it),
+each with `until`, the time after which it is tried again; and `credit_limit`
+(`limit` tokens are paid for), for this request only.
 
 `model.reasoning_off` (`turn`, `missing`) says the provider needs its earlier
 reasoning back and `missing` assistant messages have none (they were written
@@ -1585,7 +1593,9 @@ new task in its session whose input is the framed message and whose
 metadata carries `message_from` (the sender's session id) plus the
 recipient's last `project_dir` / worktree; `status` is `started` and
 `task_id` names it. Of two messages at the same moment one starts the turn and the
-other is queued for it. When the agent that started a subagent writes to it after its
+other is queued for it. A message that finds another turn just beginning looks
+again for about half a second: it is queued for that turn, in whose mode the rule below is
+applied, or starts its own. `onlybash msg` does the same. When the agent that started a subagent writes to it after its
 end, the answer comes back to that agent as a notice. The TUI polls its own session every 2 s for such tasks
 (`GET /v1/tasks?session_id=…`) and streams them as turns.
 
@@ -1613,9 +1623,15 @@ spawner. The message is kept as the event `session.message` (`to`,
 `message`; at most 8 KiB) of the running turn, `status` is `sent`, and the
 origin fetches it, also after a dropped connection. It arrives as a notice
 that says it comes from an agent elsewhere, not from the user, and that it
-gives no permission. A message whose answer is lost on the way is sent again
+gives no permission. Of the turns and messages of one session on another
+machine, ten come through one by one, one more each minute, and one more for
+each message that goes to it. After that they are put together: one notice with
+their number and the newest three in full, first after a minute, then after 2,
+4, 8 and 10 while they go on. Its `session.notice_delivered` has the `kind`
+`several`, the number as `outcome` ("57 turns and 1 message") and the state of
+the last turn as `last_outcome`. A message whose answer is lost on the way is sent again
 under the same id for up to 90 seconds and counts once, also when it joins a
-running turn (capability `messages.once`; an older host gets it once, and the
+running turn or the host's daemon starts again meanwhile (capability `messages.once`; an older host gets it once, and the
 error says that it may have arrived). `onlybash msg <host>:<session>` does the
 same. The sender's API token and keys never go to the
 host; only the host's own token does.

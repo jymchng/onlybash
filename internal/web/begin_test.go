@@ -54,7 +54,7 @@ func (b *browser) begin(like, id, text string) (int, string) {
 func TestBeginConversation(t *testing.T) {
 	l := newLab(t, nil)
 	b := l.browser()
-	k := l.over(l.turn("hello", core.PermBypass, map[string]string{"disallowed_tools": "WebFetch", "allowed_tools": "Bash"}).ID)
+	k := l.over(l.turn("hello", core.PermBypass, map[string]string{"disallowed_tools": "WebFetch", "allowed_tools": "Bash", "restricted": "true"}).ID)
 
 	// Off until the person turns it on, and a project cannot.
 	l.write(filepath.Join(l.dir, ".onlybash", "settings.json"), `{"webUINewConversations": true}`)
@@ -80,7 +80,7 @@ func TestBeginConversation(t *testing.T) {
 
 	real, _ := filepath.EvalSymlinks(l.dir)
 	got, _ := b.places()
-	if len(got) != 1 || got[0].Folder != visible(real) || got[0].Mode != "manual" || !slices.Equal(got[0].Left, []string{"--disallowedTools", "--allowedTools"}) {
+	if len(got) != 1 || got[0].Folder != visible(real) || got[0].Mode != "manual" || !slices.Equal(got[0].Left, []string{"--restricted", "--disallowedTools", "--allowedTools", "--setting-sources", "--strict-mcp-config", "--bare", "--disable-slash-commands"}) {
 		t.Fatalf("%+v", got)
 	}
 	st, body := b.begin(got[0].Like, "begin-0001", "a new one")

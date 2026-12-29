@@ -582,6 +582,9 @@ func (m *model) begin() tea.Cmd {
 	} else if m.opts.InitialPrompt != "" {
 		resume = m.submitWith(m.opts.InitialPrompt, "", strings.Join(m.fileMentions(m.opts.InitialPrompt), "\n"), nil)
 	}
+	if resume == nil && m.opts.GoalFlow == nil {
+		resume = m.lookAtResumed()
+	}
 	if m.opts.GoalFlow != nil && resume == nil {
 		resume = func() tea.Msg { return startFlowAtLaunch{} }
 	}
@@ -589,7 +592,7 @@ func (m *model) begin() tea.Cmd {
 	if m.animScheduled {
 		frame = m.animTick()
 	}
-	return tea.Batch(m.showTitle(), resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
+	return tea.Batch(m.tellOpened(), m.showTitle(), resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.watchTheme(), m.nextBackground(), m.askStatus(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.pollShells(),        // what it left running
@@ -1535,7 +1538,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.answerArrived()
 		if msg.err != nil {
 			m.planMove = nil
-			m.history = append(m.history, m.errorLine("Your answer did not arrive. "+m.errText(msg.err, "")))
+			m.history = append(m.history, m.errorLine(i18n.T("Your answer did not arrive. ")+m.errText(msg.err, "")))
 		}
 		return m, nil
 
@@ -1862,8 +1865,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case modelSetMsg:
 		if ask := client.AsksToSwitch(msg.err); ask != "" && m.picker != nil {
-			m.askSwitch(&switchAsk{title: "Change the model to " + msg.model + "?", text: ask,
-				keep: firstNonEmptyStr(m.picker.currentModel, m.opts.Model, "the model"),
+			m.askSwitch(&switchAsk{title: i18n.F("Change the model to %s?", msg.model), text: ask,
+				keep: firstNonEmptyStr(m.picker.currentModel, m.opts.Model, i18n.T("the model")),
 				yes:  func(m *model) tea.Cmd { return m.setModel(msg.provider, msg.model, msg.scope, "", true) },
 				no:   func(*model) tea.Cmd { return nil }}) // back to the list
 			return m, nil
@@ -1873,7 +1876,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		if msg.err != nil {
 			if m.picker != nil {
-				m.picker.failed = "Could not switch. " + m.errText(msg.err, "press enter.")
+				m.picker.failed = i18n.T("Could not switch. ") + m.errText(msg.err, i18n.T("press enter."))
 			}
 			return m, nil
 		}
@@ -1910,7 +1913,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 		}
 		if msg.saveErr != nil {
-			m.history = append(m.history, m.errorLine("Could not save the default for new conversations: "+msg.saveErr.Error()))
+			m.history = append(m.history, m.errorLine(i18n.T("Could not save the default for new conversations: ")+msg.saveErr.Error()))
 		}
 		return m, nil
 
@@ -2040,7 +2043,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case interruptFailMsg:
 		// The local view already says interrupted; telling the operator the
 		// server could not stop it keeps the two from diverging silently.
-		m.history = append(m.history, m.errorLine("The turn may still run: it could not be stopped. "+m.errText(msg.err, "")))
+		m.history = append(m.history, m.errorLine(i18n.T("The turn may still run: it could not be stopped. ")+m.errText(msg.err, "")))
 		return m, nil
 	case idleDueMsg:
 		return m, m.compactIdle(msg, time.Now())
@@ -2105,7 +2108,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.mcpPanel.loading, m.mcpPanel.busy = false, ""
 			if msg.err != nil {
 				// Loading again would wipe the reason before it is read.
-				m.mcpPanel.err = mcpAuthErrText(msg, " Choose Sign in to try again.")
+				m.mcpPanel.err = mcpAuthErrText(msg, i18n.T(" Choose Sign in to try again."))
 				return m, nil
 			} else {
 				said := i18n.F("Signed out of %s", msg.name)
@@ -2115,7 +2118,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.mcpPanel.err = ""
 				m.mcpPanel.page = ""
 				if msg.secret { // the toast is behind the panel
-					m.history = append(m.history, "  "+m.styles.dim.Render("Signed out of "+shownText(msg.name)+". Its client secret is deleted too: to sign in again, remove the server and add it with --client-secret.")+"\n\n")
+					m.history = append(m.history, "  "+m.styles.dim.Render(i18n.F("Signed out of %s. Its client secret is deleted too: to sign in again, remove the server and add it with --client-secret.", shownText(msg.name)))+"\n\n")
 				}
 				m.toast, m.toastUntil = said, time.Now().Add(4*time.Second)
 			}
@@ -2161,7 +2164,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case rewindPreviewMsg:
 		if m.running {
 			m.toast = ""
-			m.sessionReply(msg.sheet.command, "Wait for the turn to finish before rewinding.", true)
+			m.sessionReply(msg.sheet.command, i18n.T("Wait for the turn to finish before rewinding."), true)
 			return m, nil
 		}
 		m.rewindPanel, m.panelFocus, m.toast = msg.sheet, false, ""
@@ -2203,9 +2206,12 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if strings.HasSuffix(msg.command, " both") {
 				m.restoredIn = msg.target.session
 			}
-			note := firstNonEmptyStr(msg.note, "Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored.")
+			note := msg.note
+			if note == "" {
+				note = i18n.T("Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored.")
+			}
 			if msg.prompt == "" && msg.summary == nil { // a summary or a notice, which nobody typed
-				note = strings.Replace(note, "this prompt; it is back in the input", "that message", 1)
+				note = strings.Replace(note, i18n.T("this prompt; it is back in the input"), i18n.T("that message"), 1)
 			}
 			m.sessionReply(msg.command, note, false)
 			if msg.keepInput {
@@ -2241,14 +2247,17 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		m.focusResumed(msg.entries)
 		m.startEarlier(msg.entries, msg.earlier)
-		m.sessionReply(msg.command, fmt.Sprintf("Resumed %q (%s).", firstNonEmptyStr(msg.title, "conversation"), msg.id), false)
+		m.sessionReply(msg.command, i18n.F("Resumed %q (%s).", firstNonEmptyStr(msg.title, i18n.T("conversation")), msg.id), false)
 		// It continues in this terminal's mode, as in Claude Code, or in its
 		// own when that one allows less (plan stays plan).
 		mode := m.opts.Permission
 		if msg.mode != "" {
 			mode = core.NarrowPermissionMode(mode, msg.mode)
 		}
-		return m, tea.Batch(back, m.choosePermission(mode), m.maybeLoadEarlier(), ended)
+		return m, tea.Batch(back, m.choosePermission(mode), m.maybeLoadEarlier(), m.lookAtResumed(), ended)
+	case resumeOldMsg:
+		m.offerSummary(msg)
+		return m, nil
 	case sessionEndedMsg:
 		for _, s := range msg.messages {
 			m.hookNote(s)
@@ -2256,12 +2265,12 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	case branchedMsg:
 		if msg.err != nil {
-			m.sessionReply("/branch", "Could not branch. "+m.errText(msg.err, "/branch"), true)
+			m.sessionReply("/branch", i18n.T("Could not branch. ")+m.errText(msg.err, "/branch"), true)
 			return m, nil
 		}
 		m.sessionID, m.opts.SessionTitle, m.titleAuto, m.opts.InWorktree = msg.to, msg.title, false, nil
 		m.startSource, m.used = "fork", false
-		m.sessionReply("/branch", fmt.Sprintf("Branched conversation. You're now in the new one (%s). Back to the original: onlybash --resume %s in a new terminal.", msg.to, msg.from), false)
+		m.sessionReply("/branch", i18n.F("Branched conversation. You're now in the new one (%s). Back to the original: onlybash --resume %s in a new terminal.", msg.to, msg.from), false)
 		return m, nil
 	case forkedMsg:
 		return m, m.forked(&msg)
@@ -2281,7 +2290,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.addFailedCompact(msg.err)
 		}
 		if msg.err != nil {
-			m.history = append(m.history, m.errorLine(commandFailed[msg.label]+m.errText(msg.err, "/"+msg.label)))
+			m.history = append(m.history, m.errorLine(i18n.Look(commandFailed[msg.label])+m.errText(msg.err, "/"+msg.label)))
 			return m, nil
 		}
 		if msg.label == "compact" {
@@ -2908,6 +2917,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.channelStarted(ev)
 	case "channel.message":
 		m.addNotice(noticeRow(&m.opts, core.Notice{Text: str(ev.Data["text"])}) + "\n")
+	case "hook.missed":
+		m.flushAnswer()
+		m.history = append(m.history, m.noticeLine(HookMissed(ev.Data)))
 	case "hooks.withheld", "hook.finished", "skill.command":
 		m.hooksOf = ""
 		m.applyHookEvent(ev)
@@ -2971,6 +2983,8 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		}
 	case "model.effort_off":
 		m.history = append(m.history, m.noticeLine(EffortOff(ev.Data)))
+	case "model.learned":
+		m.history = append(m.history, m.noticeLine(Learned(ev.Data)))
 	case "skill.model":
 		if said, problem := SkillModel(ev.Data); problem {
 			m.history = append(m.history, m.noticeLine(said))
@@ -2994,7 +3008,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.closeStream()
 		m.flushAnswer()
 		if strings.TrimSpace(msg) == "" {
-			msg = "The turn failed and gave no reason. Send your message again; onlybash logs may say more."
+			msg = i18n.T("The turn failed and gave no reason. Send your message again; onlybash logs may say more.")
 		}
 		m.notify.turnEnd = turnFailed
 		m.history = append(m.history, m.errorLine(msg))
@@ -3117,7 +3131,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 	}
 	declined := output == runtime.DeclinedOutput // the line under the call has asked already
 	if output == "" {
-		output = "task completed"
+		output = i18n.T("task completed")
 	} else if !declined {
 		m.answers = append(m.answers, output) // for /copy
 		m.findFooterLinks(output)
@@ -3684,6 +3698,7 @@ func Run(ctx context.Context, opts Options) error {
 	if ended {
 		ctx = client.WithoutRecovery(ctx)
 	}
+	i18n.Use("en") // the screen is gone; the lines under it are the command's
 	if fm != nil && (err == nil || ended && !hungUp.Load()) {
 		pauseGoalsOnExit(ctx, fm)
 	}
@@ -3841,7 +3856,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 			}
 		case "model.retry":
 			printLimit(os.Stderr, ev)
-		case "budget.unpriced", "budget.warning", "storage.failed", "permission.unsaved", "model.effort_off", "model.fallback":
+		case "budget.unpriced", "budget.warning", "storage.failed", "permission.unsaved", "model.effort_off", "model.learned", "model.fallback":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "skill.model":
 			if said, problem := SkillModel(ev.Data); problem {
@@ -3877,7 +3892,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 				output = res.Output
 			}
 			if output == "" {
-				output = "task completed"
+				output = i18n.T("task completed")
 			}
 			fmt.Fprint(out,
 				RenderStatusSummary(opts, "Thought", elapsed, ToolSummary(tools, names))+
@@ -3925,7 +3940,7 @@ func nextMode(m core.AutonomyMode) core.AutonomyMode {
 
 // errorLine records a failure for the transcript. As in Claude Code, a long
 // message is drawn wrapped to the screen, cut to errorFoldLines lines, and
-// ends in an ellipsis and "  (ctrl+o to expand)"; the transcript view shows it whole.
+// ends in an ellipsis and "  "+i18n.T("(ctrl+o to expand)"); the transcript view shows it whole.
 // The message is kept in errTexts so that each can draw it at the window's
 // current width.
 func (m *model) errorLine(text string) string {
@@ -3993,7 +4008,7 @@ func (m *model) renderError(id int, text string) string {
 		b.WriteString(style.Render(l))
 	}
 	if len(lines) > errorFoldLines && !expanded {
-		b.WriteString("\n" + m.styles.dim.Render("  (ctrl+o to expand)"))
+		b.WriteString("\n" + m.styles.dim.Render("  "+i18n.T("(ctrl+o to expand)")))
 	}
 	return b.String() + "\n\n"
 }

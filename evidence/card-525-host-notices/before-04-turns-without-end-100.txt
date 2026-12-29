@@ -1,0 +1,40 @@
+  ⎿  Hello from the stand-in. You said: turn 51 of its own
+
+● Session "demo" finished: completed
+  ⎿  Hello from the stand-in. You said: turn 52 of its own
+
+● Session "demo" finished: completed
+  ⎿  Hello from the stand-in. You said: turn 53 of its own
+
+● Session "demo" finished: completed
+  ⎿  Hello from the stand-in. You said: turn 54 of its own
+
+● Session "demo" finished: completed
+  ⎿  Hello from the stand-in. You said: turn 55 of its own
+
+● Hello from the stand-in. You said: (Another session has news; see the task notification above.)
+Thought for 0s
+
+● Hello from the stand-in. You said: it, session_status follows or stops it.
+  </task-notification>
+
+✻ Marinating for 0s · 240 tokens
+
+● Session "demo" finished: completed
+  ⎿  Hello from the stand-in. You said: turn 56 of its own
+
+● Session "demo" finished: completed
+  ⎿  Hello from the stand-in. You said: turn 58 of its own
+
+● Session "demo" finished: completed
+  ⎿  Hello from the stand-in. You said: turn 60 of its own
+Thought for 0s
+
+● Hello from the stand-in. You said: (Another session has news; see the task notification above.)
+
+✻ Simmering for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+
