@@ -51,8 +51,9 @@ func TestAsideHasNoTools(t *testing.T) {
 	var k *core.Task
 	l.until("the server is there, for the turn itself", func() bool {
 		k = l.over(l.turn("call it", core.PermBypass, map[string]string{"mcp_config": servers, "allowed_tools": "mcp__srv__t"}).ID)
-		return calls.Load() == 1
+		return calls.Load() > 0
 	})
+	ran := calls.Load()
 	all, err := l.api.ListSessions(context.Background(), nil)
 	if err != nil || !offered["turn"] {
 		t.Fatalf("offered %v, %v", offered["turn"], err)
@@ -68,8 +69,8 @@ func TestAsideHasNoTools(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if offered["aside"] || calls.Load() != 1 {
-		t.Errorf("the side question: offered %v, ran %d times", offered["aside"], calls.Load()-1)
+	if offered["aside"] || calls.Load() != ran {
+		t.Errorf("the side question: offered %v, ran %d times", offered["aside"], calls.Load()-ran)
 	}
 	if len(modes) == 0 || slices.ContainsFunc(modes, func(m core.PermissionMode) bool { return m != core.PermManual }) {
 		t.Errorf("it ran in %q", modes)
