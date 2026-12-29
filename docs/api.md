@@ -866,7 +866,7 @@ not the program's own, and on creating, resuming or running a schedule.
 | --- | --- | --- |
 | `GET` | `/healthz` | Liveness + component status. |
 | `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts; `retries`, how often a failed model request is sent again (`requests`, `streams`, `max_wait_ms`). Capability `session_wake` (PRD-065): the server itself starts a turn when an idle interactive session's background work ends (a task with metadata `wake` = `shell`, `output`, `agent` or `session`), so clients must not; a wake input an older client still submits becomes that task, or answers with the session's newest task. The per-user daemon adds `unsaved` (`reason`, `remedy`: a conversation is in memory only and would be lost with the daemon), `build_id` (a hash of its binary), `running_tasks` and `background_shells`, and with active schedules `active_schedules` and `next_schedule_at`. |
-| `POST` | `/v1/runtime/handover` | Per-user daemon only (404 elsewhere): exit once no task and no background shell runs, so the next client starts its newer binary. 202 `{"status": "draining", "already_requested", "running_tasks", "background_shells", "retry_after_ms"}`. While it drains and no background shell runs, `POST /v1/agents/{id}/tasks`, `POST /v1/tasks/{id}/resume`, `POST /v1/sessions/{id}/workflows` and `POST /v1/workflow-runs/{id}/resume` answer `503 {"error":{"code":"daemon_handover","retry_after_ms":2000}}` with `Retry-After`; everything else keeps working. `ONLYBASH_HANDOVER_MAX_WAIT` (default 30m, `0` none) bounds the drain: past it a daemon running only background shells exits, and one with running tasks stops draining. |
+| `POST` | `/v1/runtime/handover` | Per-user daemon only (404 elsewhere): exit once no task and no background shell runs, so the next client starts its newer binary. 202 `{"status": "draining", "already_requested", "running_tasks", "background_shells", "retry_after_ms"}`. Until then it takes new work as always (capability `handover.open`; without it, up to v0.8.207, a daemon refuses new work from the request on). In the moment in which it ends, `POST /v1/agents/{id}/tasks`, `POST /v1/tasks/{id}/resume`, `POST /v1/sessions/{id}/workflows` and `POST /v1/workflow-runs/{id}/resume` answer `503 {"error":{"code":"daemon_handover","retry_after_ms":2000}}` with `Retry-After`: send them again to the next daemon. `ONLYBASH_HANDOVER_MAX_WAIT` ends background shells that still run after that time; the default is to wait for them. |
 
 The per-user daemon (`onlybash server --daemon`) serves this same API on a
 random loopback port and requires `Authorization: Bearer <~/.onlybash/daemon/control.key>`
@@ -1482,8 +1482,7 @@ data: {"type":"session.changed","session_id":"ses_...","agent_id":"agt_...","at"
 ```
 
 The per-user daemon also sends `{"type":"daemon.handover","state":"exiting"}`
-just before a handover exits (reconnect: the next connect starts the newer
-daemon) and `"state":"abandoned"` when the drain gave up (PRD-052).
+just before a handover exits (reconnect: the next connect starts the installed version) (PRD-052). Up to v0.8.207 there is also `"state":"abandoned"`: tasks still ran after 30 minutes.
 
 A schedule that was added, removed, claimed a slot or finished a run sends
 `{"type":"schedule.changed","schedule_id":"sch_...","state":"active"}`

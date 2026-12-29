@@ -89,6 +89,13 @@ jobs:
           ONLYBASH_TEST_REQUIRE_TMUX: "1"
         run: go test -race -count=1 -tags e2e ./test/e2e/...
 
+      # People update several times a day, while they work (card #501).
+      - name: the newest release hands over to this build, and back
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ONLYBASH_TEST_REQUIRE_RELEASED: "1"
+        run: ONLYBASH_RELEASED=$(scripts/newest-release.sh "$RUNNER_TEMP/released") go test -count=1 -v -tags e2e ./test/handover
+
   test:
     name: Test (linux, race, Postgres)
     runs-on: ubuntu-latest
@@ -220,6 +227,13 @@ jobs:
 
       - name: unit + integration tests
         run: go test -count=1 ./...
+
+      # People update several times a day, while they work (card #501).
+      - name: the newest release hands over to this build, and back
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ONLYBASH_TEST_REQUIRE_RELEASED: "1"
+        run: ONLYBASH_RELEASED=$(scripts/newest-release.sh "$(cygpath -m "$RUNNER_TEMP")/released") go test -count=1 -v -tags e2e ./test/handover
 
   release:
     name: Tag and publish

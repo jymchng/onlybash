@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -151,6 +152,10 @@ type Retries struct {
 	Streams   int   `json:"streams"`     // the answer broke off
 	MaxWaitMS int64 `json:"max_wait_ms"` // in all, between the tries of one request
 }
+
+// StaysOpen reports whether a daemon that is asked to make way goes on taking
+// prompts until it goes (api.CapabilityHandover).
+func (i *RuntimeInfo) StaysOpen() bool { return slices.Contains(i.Capabilities, "handover.open") }
 
 // Handover asks the per-user daemon to exit once nothing runs, so the next
 // connect starts the newer binary (POST /v1/runtime/handover, PRD-052).

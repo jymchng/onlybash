@@ -121,11 +121,11 @@ func rebindAfterHandover(c *client.Client) tea.Cmd {
 // handleHandoverNote reacts to a daemon.handover notice.
 func (m *model) handleHandoverNote(n client.Notification) tea.Cmd {
 	switch n.State {
-	case "abandoned":
+	case "abandoned": // up to v0.8.207
 		m.history = append(m.history, m.styles.yellow.Render("⚠ the daemon kept running: tasks were still busy when the handover limit passed · /restart-daemon switches now")+"\n\n")
 		return nil
 	default:
-		m.history = append(m.history, m.styles.dim.Render("  ↻ the daemon is switching to the newer build…")+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render("  ↻ the daemon is switching to the installed version…")+"\n\n")
 		return rebindAfterHandover(m.opts.Client)
 	}
 }
@@ -145,7 +145,7 @@ func (m *model) applyRebound(msg daemonReboundMsg) tea.Cmd {
 		m.history = append(m.history, m.errorLine("The daemon is not back. "+text))
 		return nil
 	}
-	verb := "switched to the newer build"
+	verb := "switched to the installed version"
 	if msg.restarted {
 		verb = "restarted"
 	}

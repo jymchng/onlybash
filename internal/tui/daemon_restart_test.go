@@ -52,7 +52,7 @@ func TestRestartDaemonConfirmsAndRebinds(t *testing.T) {
 	// A handover notice: rebinds to the next daemon.
 	c.Rebind(busy.URL)
 	m = runCmds(t, m, m.handleNote(client.Notification{Type: "daemon.handover", State: "exiting"}))
-	if c.BaseURL() != next.URL || !strings.Contains(stripANSI(strings.Join(m.history, "")), "switched to the newer build") {
+	if c.BaseURL() != next.URL || !strings.Contains(stripANSI(strings.Join(m.history, "")), "switched to the installed version") {
 		t.Fatalf("handover did not rebind: %s", c.BaseURL())
 	}
 

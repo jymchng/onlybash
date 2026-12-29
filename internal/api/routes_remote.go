@@ -22,6 +22,11 @@ var Capabilities = []string{"sessions", "spawn", "events.stream", "messages", "n
 // "settings"); an older one would run without it.
 const CapabilitySettings = "settings"
 
+// CapabilityHandover says that a daemon asked to make way takes prompts until it
+// goes. One up to v0.8.207 refuses them for as long as a turn runs, also one
+// that waits for an answer: such a daemon is not asked while it works.
+const CapabilityHandover = "handover.open"
+
 // CapabilityAgents says the same of --agents (metadata "agents").
 const CapabilityAgents = "agents"
 
