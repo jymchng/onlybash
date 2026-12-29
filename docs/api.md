@@ -925,6 +925,8 @@ text (Anthropic, OpenAI-compatible chat completions with `stream: true`,
 ChatGPT/Codex), batched to at most one event per 96 bytes or 30 ms (the first words of an answer at once, the batch after them after 60 ms); a
 provider that does not stream gets its text in 96-byte events after the
 call. Concatenated, a turn's deltas equal the assistant text.
+With a `MessageDisplay` hook an event can also have `display`: show it in place
+of `text` (`""` shows nothing). `text` stays what the model wrote.
 `model.restart` (`{"turn"}`) says a broken stream is being sent again (or
 the turn retried or fell back to another model) after some of its text was
 streamed: clients drop that call's streamed text, and the retry streams it

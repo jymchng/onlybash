@@ -111,7 +111,7 @@ type model struct {
 	// rc caches each history entry's spaced line layout (PRD-001).
 	rc *renderCache
 	// answerBuf is what addAnswer grows m.answer in.
-	answerBuf *strings.Builder
+	answerBuf *answerText
 	// lead is a line drawn above the history: the agent view's origin.
 	lead string
 	// find is the transcript search (ctrl+f), kept behind a pointer like
@@ -2894,13 +2894,13 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case "model.delta":
 		m.modelStarted()
 		if text, ok := ev.Data["text"].(string); ok {
-			m.addAnswer(text)
+			m.showDelta(ev)
 			m.outChars += len(text)
 		}
 	case "model.restart":
 		// The provider sent the call again after its stream broke: drop
 		// the text streamed so far; the retry streams it afresh.
-		m.answer = ""
+		m.answer, m.answerBuf = "", nil
 	case "turn.start":
 		// A new model call: the previous call's text is a block of its own
 		// (it used to run on into this one's: "…matrix.I found…").
@@ -3122,7 +3122,9 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 		summary += i18n.F("%d/%d todos", done, total)
 	}
 	said := ""
-	if !declined {
+	if shown, other := m.shownInstead(); other && strings.TrimSpace(shown) != "" {
+		said = RenderAssistant(&m.opts, shown, flowWidth)
+	} else if !declined && !other {
 		said = RenderAssistant(&m.opts, output, flowWidth)
 	}
 	m.history = append(m.history,
@@ -3829,7 +3831,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 				if err != nil {
 					return err
 				}
-				_, err = fmt.Fprintln(out, res.Output) // unbroken: it is there to be copied
+				_, err = fmt.Fprintln(out, given.shown(res.Output)) // unbroken: it is there to be copied
 				return err
 			}
 			var tokens int64
@@ -3853,12 +3855,12 @@ func runPlain(ctx context.Context, opts *Options) error {
 			}
 			fmt.Fprint(out,
 				RenderStatusSummary(opts, "Thought", elapsed, ToolSummary(tools, names))+
-					RenderAssistant(opts, output, width)+
+					RenderAssistant(opts, given.shown(output), width)+
 					RenderCost(opts, CostVerb(0), elapsed, tokens, cost))
 			return nil
 		case "task.failed":
 			if part, _ := ev.Data["partial_output"].(string); part != "" {
-				fmt.Fprintln(out, strings.TrimRight(part, "\n"))
+				fmt.Fprintln(out, strings.TrimRight(given.shown(part), "\n"))
 			}
 			msg, _ := ev.Data["error"].(string)
 			return errs.Errorf("%s", msg)
@@ -4100,7 +4102,7 @@ func (m *model) flushAnswer() {
 		m.history = append(m.history, RenderAssistant(&m.opts, m.answer, flowWidth))
 		m.findFooterLinks(m.answer)
 	}
-	m.answer = ""
+	m.answer, m.answerBuf = "", nil
 }
 
 func plural1(n int, one, many string) string {

@@ -237,7 +237,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 				flush()
 				turns = int(t)
 			}
-			s, _ := ev.Data["text"].(string)
+			s, _ := ShownDelta(ev)
 			if s != "" && !partialOpen && opts.PartialMessages {
 				partialOpen = true
 				streamEvent(map[string]any{"type": "message_start", "message": map[string]any{
@@ -293,6 +293,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 					res = r.Output
 				}
 			}
+			res = given.shown(res)
 			if text.Len() == 0 && res != "" {
 				text.WriteString(res) // the answer arrived without deltas
 			}

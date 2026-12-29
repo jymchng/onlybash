@@ -3071,6 +3071,7 @@ at a point in a turn or a session; it can refuse, allow or change what happens, 
 | `DirectoryAdded` | after `/add-dir` added a folder | nothing; nobody waits for it |
 | `Elicitation` | when an MCP server [asks you something](skills-and-mcp.md#questions-of-a-server) | declines it; you are not asked |
 | `ElicitationResult` | after you answered, before the server hears it | the server hears `decline` |
+| `MessageDisplay` | while an answer appears on the screen | nothing: the text is shown as it is |
 | `FileChanged` | when one of the files it names changed | nothing |
 | `ConfigChange` | when a settings, skill or agent file changed | you are told; the change stays |
 | `WorktreeCreate` | in place of git, when a worktree is needed | nothing starts (any other exit code but 0, too) |
@@ -3218,6 +3219,21 @@ that has not run yet does not run (in Claude Code it does, unless the hook also 
 - `additionalContext` (`Stop`, `SubagentStop`) is one more instruction before the end, such as `Run the tests`:
   the agent goes on with it, within the limits of a hook that blocks. You see it, too.
 
+- `displayContent` (`MessageDisplay`) is shown in place of `delta`, the lines that came since the last call; `""`
+  shows nothing. In the terminal the hook runs each time lines are complete, and the text waits for it, at most
+  its `timeout` (10 seconds unless you set another). With `-p` it runs once, with the whole message: what is
+  printed, also as `json` and `stream-json`, is what the hook made of it. `index` counts the calls for one
+  `message_id`, `final` marks the last one, whose `delta` can be empty, and `turn_id` names the turn. Only the
+  look changes: the transcript, the model, `/copy`, the API's `output` and a conversation that you open again
+  have the original, and so has the verbose view. It is no way to keep a text from somebody. When the hook
+  fails or takes too long you see the original, and only `--debug` tells why. It has no matcher and does
+  not run for subagents; `systemMessage` and `continue` do nothing. Without such a hook nothing waits. This one takes the
+  asterisks and backquotes out:
+
+  ```json
+  {"hooks": {"MessageDisplay": [{"hooks": [{"type": "command",
+    "command": "jq '{hookSpecificOutput: {displayContent: (.delta | gsub(\"[*`]\"; \"\"))}}'"}]}]}}
+  ```
 - `updatedToolOutput` (`PostToolUse`) takes the place of the tool's output for the
   model: an object with the tool's fields, such as `{"stdout": "[redacted]"}`. Text
   or a list is put in `output`. Pictures of the call are left out. You still see the

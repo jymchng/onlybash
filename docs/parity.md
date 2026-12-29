@@ -270,7 +270,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `Elicitation`, `ElicitationResult` | partly | a form that OnlyBash cannot show is refused before a hook sees it (`internal/runtime/last_hooks_test.go`) |
 | `TeammateIdle` | same | `internal/runtime/last_hooks_test.go` |
 | `DirectoryAdded` | partly | not before the first prompt; no `register_repo_root` (`internal/server/async_hooks_test.go`) |
-| `MessageDisplay` | missing | listed as unsupported |
+| `MessageDisplay` | same | the browser UI shows the original once a conversation is loaded again; a verbose view that is turned on later keeps what was shown (`internal/runtime/message_display_test.go`, `internal/hooks/last_events_test.go`, `internal/tui/message_display_test.go`) |
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
