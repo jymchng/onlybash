@@ -61,6 +61,9 @@ type ProviderConfig struct {
 	// picks by API and host.
 	PromptCache CacheStyle
 
+	// Cloud is set for an API that a cloud hosts with credentials of its own.
+	Cloud Cloud
+
 	// Reasoning is how this provider's reasoning is kept and sent back.
 	Reasoning ReasoningConfig
 }
@@ -250,6 +253,7 @@ type RetryInfo struct {
 	RetryAfter  time.Duration // what the provider asked for, 0 when it said nothing
 	Host        string        // the server that was asked, "" when a stream broke
 	Waited      time.Duration // how long the attempt got no answer at all; 0 for another failure
+	SignIn      string        // a line of the command that signs in again, which the request waits for
 }
 
 // RetryNotifier receives each wait. It must not block.

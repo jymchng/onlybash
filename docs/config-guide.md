@@ -8,6 +8,7 @@ Answers to specific questions are in
 * [First setup](#first-setup)
 * [A local or company gateway (e.g. `localhost:4000`)](#a-local-or-company-gateway)
 * [ChatGPT sign-in](#chatgpt-sign-in)
+* [Cloud providers](#cloud-providers)
 * [A hosted API with a key](#a-hosted-api-with-a-key)
 * [Several providers, and resuming a conversation on another one](#several-providers)
 * [Per-project settings](#per-project-settings)
@@ -127,6 +128,92 @@ A provider that is not built in:
 ```sh
 onlybash config add-provider acme --api openai --base-url https://api.acme.ai/v1 --key-env ACME_API_KEY --use
 ```
+
+## Cloud providers
+
+A cloud provider needs credentials only, given in the way of the cloud's own
+tools. No model is named anywhere: `/model` lists what the cloud offers you.
+
+| Provider | Signs in with | Tried with a real account |
+| --- | --- | --- |
+| `bedrock` | AWS credentials, or a Bedrock API key | **no** |
+
+"No" means: written from the vendor's public documentation, tested against
+stand-ins, with signatures checked against the vendor's published examples.
+Please [report](https://github.com/jymchng/onlybash/issues) what does not work.
+
+### Amazon Bedrock
+
+Anthropic's models at Amazon Bedrock, with streaming, tools, pictures, thinking
+and prompt caching. Models of other makers at Bedrock are not offered.
+
+```sh
+export CLAUDE_CODE_USE_BEDROCK=1      # or: onlybash config set provider bedrock
+export AWS_REGION=eu-west-1
+export AWS_PROFILE=work
+onlybash                              # /model lists the models
+```
+
+**Credentials**, the first that there is:
+
+1. a Bedrock API key: `AWS_BEARER_TOKEN_BEDROCK`, or `onlybash auth login bedrock`;
+2. the setting `awsCredentialExport`, a command that prints credentials as JSON;
+3. `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`. As with
+   AWS's own tool, they win over `AWS_PROFILE`;
+4. the profile (`AWS_PROFILE`, else `default`) in `~/.aws/config` and
+   `~/.aws/credentials`: keys, a role to assume (`role_arn` with `source_profile`
+   or `credential_source`), IAM Identity Center (`aws configure sso`),
+   `credential_process`, `aws login`;
+5. a web identity (`AWS_ROLE_ARN` with `AWS_WEB_IDENTITY_TOKEN_FILE`), then the role of the
+   container or of the EC2 machine. `AWS_EC2_METADATA_DISABLED=true` leaves the last out.
+
+AWS credentials alone do not choose Bedrock, because many have them for other
+work. A Bedrock API key does, as any provider's key. Credentials that end are
+renewed five minutes before. A role that asks for an MFA code cannot be assumed
+in the background; the message names the command that does it.
+
+**Region:** `AWS_REGION`, `AWS_DEFAULT_REGION`, the profile's `region`, else
+`us-east-1`. The list has the inference profiles of your region first
+(`eu.…`, `us.…`), the newest models at the top; `ANTHROPIC_BEDROCK_REGION_PREFIX`
+puts others first. Being listed does not mean that your account has access to a
+model: AWS says that only when it is asked for an answer.
+
+**Permissions** that the credentials need: `bedrock:InvokeModel`,
+`bedrock:InvokeModelWithResponseStream`, `bedrock:ListInferenceProfiles`, and for
+dates and single-region models `bedrock:ListFoundationModels`. Without the lists,
+name a model yourself: `onlybash --model MODEL-ID`.
+
+**Signing in again.** When AWS no longer takes the credentials, OnlyBash looks
+them up again, then runs `awsAuthRefresh`, once, for at most three minutes. The
+address and the code that it prints are shown. Both commands run in your home
+folder and belong in `~/.onlybash/settings.json`:
+
+```json
+{
+  "provider": "bedrock",
+  "awsAuthRefresh": "aws sso login --profile work",
+  "env": { "AWS_PROFILE": "work", "AWS_REGION": "eu-west-1" }
+}
+```
+
+**A gateway or a private endpoint:** `ANTHROPIC_BEDROCK_BASE_URL`, and
+`CLAUDE_CODE_SKIP_BEDROCK_AUTH=1` when the gateway signs the requests.
+`ANTHROPIC_BEDROCK_SERVICE_TIER` asks for a service tier. Guardrails are headers:
+`"providers": {"bedrock": {"headers": {"X-Amzn-Bedrock-GuardrailIdentifier": "…"}}}`.
+
+| AWS says no because | OnlyBash says |
+| --- | --- |
+| the session is over | whose credentials, and the command that signs in again |
+| the clock is wrong | by how much, and to set it |
+| the region has no such model, or there is no such region | which region was asked, and to change `AWS_REGION` or choose in `/model` |
+| the account has no access to the model | where to ask for it |
+| the quota is used up | where to raise it |
+
+**What stays private.** Credentials are not printed, logged, kept in a
+conversation, or given to the commands of an agent. A repository's
+settings can set none of this: no credentials, no command that fetches them, no
+region or profile, no other address. To let an agent use AWS itself, see
+[what commands see of your environment](configuration.md#what-commands-see-of-your-environment).
 
 ## Several providers
 

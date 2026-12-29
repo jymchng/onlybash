@@ -46,6 +46,7 @@ commands:
 providers:
   anthropic
   azure
+  bedrock
   cerebras
   chatgpt
   commandcode
@@ -110,6 +111,8 @@ settings:
   availableModels[]
   availableModels[].
   awaySummaryEnabled
+  awsAuthRefresh
+  awsCredentialExport
   axScreenReader
   backgroundWake
   backgroundWakeLimit
