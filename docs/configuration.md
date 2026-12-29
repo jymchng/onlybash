@@ -3078,7 +3078,7 @@ idle starts a turn for it. After `SessionEnd` there is no one to tell.
 **A subagent looks into it.** `"type": "agent"` takes the same `prompt` and `model`, and
 starts a subagent that can use tools before it gives the same verdict:
 
-```json
+```jsonc
 { "type": "agent", "prompt": "Run `npm test`. Did all tests pass? $ARGUMENTS", "timeout": 120 }
 ```
 
