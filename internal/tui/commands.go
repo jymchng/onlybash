@@ -164,6 +164,9 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 	case "/focus":
 		m.focusCommand()
 		return nil
+	case "/scroll-speed":
+		m.scrollSpeedCommand(args)
+		return nil
 	case "/theme":
 		return m.themeCommand(args)
 	case "/output-style":

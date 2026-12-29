@@ -81,6 +81,7 @@ var slashCommands = []slashCommand{
 	{Name: "/statusline", Description: "Show What You Ask For Under the Footer", Hint: "[what to show|command|delete]"},
 	{Name: "/focus", Description: "Show Only the Last Prompt, One Line for the Tools and the Answer"},
 	{Name: "/theme", Description: "Change the Colour Theme", Hint: "[name]"},
+	{Name: "/scroll-speed", Description: "Set How Far the Mouse Wheel Scrolls", Hint: "[lines|default]"},
 	{Name: "/output-style", Description: "List the Output Styles or Switch to One", Hint: "[style]"},
 	{Name: "/rewind", Description: "Go Back to Before an Earlier Prompt, or Summarize From or Up to It (also /undo, /checkpoint)", Hint: "[n [conversation|files|both] | undo]", Aliases: []string{"/checkpoint", "/undo"}},
 	{Name: "/resume", Description: "Resume Another Conversation From This Project (also /continue)", Hint: "[session ID or search term]", Aliases: []string{"/continue"}},

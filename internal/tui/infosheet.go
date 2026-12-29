@@ -41,6 +41,7 @@ type infoSheet struct {
 	copy    *copyView      // the Copy tab
 	imports *importView    // the Import tab
 	effort  *effortSlider  // the slider of /effort
+	speed   *speedSlider   // that of /scroll-speed
 	side    bool           // the sheet of /btw
 	config  *configView    // the Config tab, once shown
 	cut     []string       // instruction files the model gets in part, or large ones
@@ -100,6 +101,10 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	if s.effort != nil {
 		m.handleEffortKey(msg)
+		return nil
+	}
+	if s.speed != nil {
+		m.handleSpeedKey(msg)
 		return nil
 	}
 	if s.export != nil {
@@ -194,6 +199,8 @@ func (m *model) renderInfoSheet(width int) string {
 		lines = append(m.activityLines(max(10, width-4)), m.statsTab()...)
 	case "Effort":
 		lines = m.effortTab(max(10, width-4))
+	case "Scroll speed":
+		lines = m.speedTab()
 	case "Side question":
 		lines = m.sideTab()
 	case "Copy":
@@ -254,6 +261,9 @@ func (m *model) renderInfoSheet(width int) string {
 			if len([]rune(hint))+2 > width {
 				hint = "←/→ adjust · s session only · Enter save · Esc cancel"
 			}
+		}
+		if s.speed != nil {
+			hint = speedSliderHint
 		}
 		if s.export != nil {
 			hint = s.export.hint()
