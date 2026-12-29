@@ -100,6 +100,20 @@ func TestPictures(t *testing.T) {
 	if again, second := send(b, "message-1", "look at [Image #7]", name); again != 202 || second != body {
 		t.Errorf("the same again: %d %s", again, second)
 	}
+	if again, second := send(b, "message-1", "something else", name); again != 409 {
+		t.Errorf("something else with the same id: %d %s", again, second)
+	}
+	// The daemon took it, but the answer was lost: it is not counted any more.
+	l.web.pictures.kept[name] = &picture{device: "x", bytes: 1}
+	l.web.sending.mu.Lock()
+	l.web.sending.done, l.web.sending.order = nil, nil
+	l.web.sending.mu.Unlock()
+	if again, second := send(b, "message-1", "something else", name); again != 409 {
+		t.Errorf("something else with the same id, to another server: %d %s", again, second)
+	}
+	if again, second := send(b, "message-1", "look at [Image #7]", name); again != 202 || second != body || l.web.pictures.kept[name] != nil {
+		t.Errorf("after a lost answer: %d %s", again, second)
+	}
 	if st, body := send(b, "message-2", "once more", name); st != 409 {
 		t.Errorf("a second message with it: %d %s", st, body)
 	}
@@ -154,7 +168,7 @@ func TestPicturesThatAreRefused(t *testing.T) {
 		"another site":            {good, set("Origin", "https://evil.example"), 403},
 		"without the key":         {good, set(KeyHeader, ""), 401},
 		"more than it may":        {nil, func(r *http.Request) { r.ContentLength = runtime.MaxPictureBytes + 1 }, 413},
-		"more, without saying so": {make([]byte, runtime.MaxPictureBytes+1), func(r *http.Request) { r.ContentLength = -1 }, 413},
+		"more, without saying so": {make([]byte, runtime.MaxPictureBytes+1), func(r *http.Request) { r.ContentLength = -1 }, 411},
 	} {
 		if what == "more than it may" { // it never sends them: the answer comes before
 			pr, pw := io.Pipe()
