@@ -1,0 +1,30 @@
+A plugin from https://localhost:PORT/hello.zip, for this co
+nversation:
+
+hello
+  Says hello
+
+  It starts nothing by itself: no MCP servers, hooks or moni
+tors.
+
+  Skills: /hello:greet
+  Commands: /hello:wave
+  3 files, 1 KiB
+
+Use this plugin? It works with your rights. You are asked
+again when its content changes. [y/N]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
