@@ -101,7 +101,7 @@ func (s *Server) SetWorkflows(w Workflows) { s.workflows = w }
 
 func (s *Server) mountWorkflowRoutes(r chi.Router) {
 	r.Get("/workflows", s.listWorkflows)
-	r.Post("/sessions/{session_id}/workflows", s.startWorkflow)
+	r.Post("/sessions/{session_id}/workflows", s.personsOwn(s.startWorkflow))
 	r.Get("/sessions/{session_id}/workflows", s.listSessionWorkflows)
 	r.Get("/workflow-runs", s.listAllWorkflows)
 	r.Get("/workflow-runs/{run_id}", s.getWorkflowRun)
@@ -110,11 +110,11 @@ func (s *Server) mountWorkflowRoutes(r chi.Router) {
 	r.Post("/workflow-runs/{run_id}/resume", s.resumeWorkflowRun)
 	r.Post("/workflow-runs/{run_id}/cancel", s.cancelWorkflowRun)
 	r.Get("/workflow-runs/{run_id}/goals", s.listGoals)
-	r.Post("/workflow-runs/{run_id}/goals", s.addGoal)
-	r.Patch("/workflow-runs/{run_id}/goals/{goal_id}", s.editGoal)
-	r.Post("/workflow-runs/{run_id}/goals/{goal_id}/{op}", s.goalAction)
-	r.Put("/workflow-runs/{run_id}/goals/{goal_id}/check", s.putGoalCheck)
-	r.Delete("/workflow-runs/{run_id}/goals/{goal_id}/check", s.deleteGoalCheck)
+	r.Post("/workflow-runs/{run_id}/goals", s.personsOwn(s.addGoal))
+	r.Patch("/workflow-runs/{run_id}/goals/{goal_id}", s.personsOwn(s.editGoal))
+	r.Post("/workflow-runs/{run_id}/goals/{goal_id}/{op}", s.personsOwn(s.goalAction))
+	r.Put("/workflow-runs/{run_id}/goals/{goal_id}/check", s.personsOwn(s.putGoalCheck))
+	r.Delete("/workflow-runs/{run_id}/goals/{goal_id}/check", s.personsOwn(s.deleteGoalCheck))
 }
 
 func (s *Server) wf(w http.ResponseWriter, r *http.Request) Workflows {

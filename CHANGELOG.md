@@ -11,6 +11,13 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.206] - 2026-12-29
+
+### Security
+- **What a program sends that the agent, a hook or an MCP server started is no longer your word.** It could say in your conversation what auto mode's judge then read as typed by you. The judge now gets it apart from your words, as text that authorizes nothing. (card #497)
+- **Such a program decides nothing in your conversations.** It could answer a permission question, choose a looser mode or change a goal when it ran outside the sandbox. All this is refused now, as are new schedules and "don't ask again". Scripts that start OnlyBash go on working, in conversations of their own with any mode, in yours with your mode or a stricter one. (card #497)
+- On Linux and Windows the daemon finds out by itself who is calling. On macOS this rests on a variable that such a program can remove. SECURITY.md names the limits; the sandbox closes them. (card #497)
+
 ## [0.8.205] - 2026-12-28
 
 ### Security
