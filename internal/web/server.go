@@ -89,6 +89,9 @@ func (s *Server) routes() {
 	s.handle("GET /web/folders", nil, s.folders)
 	s.handle("POST /web/conversations", nil, s.begin)
 	s.handle("POST "+picturesPath, nil, s.addPicture)
+	s.handle("GET /web/sessions/{id}/about", nil, s.about)
+	s.handle("POST /web/sessions/{id}/title", nil, s.rename)
+	s.handle("POST /web/sessions/{id}/model", nil, s.setModel)
 	s.handle("POST /web/search", nil, s.search)
 	s.handle("GET /web/sessions/{id}/changes", []string{"path"}, s.changes)
 

@@ -12,6 +12,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/server"
 )
 
@@ -182,6 +183,9 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) error {
 			return slowDown(wait)
 		}
 		exec, meta := server.NewTurn(p.dir, core.PermissionMode(p.Mode), p.exec)
+		if off, _ := envvar.First(envvar.DisableTerminalTitle, envvar.DisableTerminalTitleCC); !envvar.Truthy(off) { // as a terminal asks for it
+			meta[core.MetaTitle] = "true"
+		}
 		o.about = about // before: the daemon may take it and the answer be lost
 		ref, err := s.api.SubmitTask(r.Context(), p.agent, client.TaskSubmit{Input: in.Text, Execution: &exec, Metadata: meta}, key)
 		if err != nil {
