@@ -230,20 +230,23 @@ func TestUnavailable(t *testing.T) {
 	}
 }
 
-func TestImageTooLarge(t *testing.T) {
+func TestImageRefused(t *testing.T) {
 	for says, want := range map[string]bool{
 		"messages.0.content.1.image.source.base64: image exceeds 5 MB maximum: 6000000 bytes > 5242880 bytes":                      true,
 		"messages.2.content.0.image.source.base64.data: At least one of the image dimensions exceed max allowed size: 8000 pixels": true,
-		"Image is too large":                true,
-		"Could not process image":           false,
-		"max_tokens: 9000 exceed the limit": false,
+		"Image is too large":      true,
+		"Could not process image": true,
+		"The image data you provided does not represent a valid image. Please check your input and try again.": true,
+		"this model does not support image input":                                                              false,
+		"tools.0: image_url is not valid here, name is not valid":                                              false,
+		"max_tokens: 9000 exceed the limit":                                                                    false,
 	} {
 		body, _ := json.Marshal(map[string]any{"type": "error", "error": map[string]any{"type": "invalid_request_error", "message": says}})
-		if err := statusProblem(ProviderConfig{Name: "anthropic"}, "m", "https://x/v1/messages", 400, body); ImageTooLarge(err) != want {
+		if err := statusProblem(ProviderConfig{Name: "anthropic"}, "m", "https://x/v1/messages", 400, body); ImageRefused(err) != want {
 			t.Errorf("%q: %v", says, !want)
 		}
 	}
-	if ImageTooLarge(nil) || ImageTooLarge(errors.New("the image is too large")) {
+	if ImageRefused(nil) || ImageRefused(errors.New("the image is too large")) {
 		t.Error("another error counts")
 	}
 }

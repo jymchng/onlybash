@@ -274,6 +274,8 @@ type CheckpointStore interface {
 type ApprovalStore interface {
 	CreateApproval(ctx context.Context, a *core.Approval) error
 	GetApproval(ctx context.Context, id string) (*core.Approval, error)
+	// DecideApproval and AnswerApproval decide a pending approval; one that is
+	// decided is ErrConflict.
 	DecideApproval(ctx context.Context, id, decision, by string, at time.Time) error
 	// AnswerApproval records the user's answers to a question approval and
 	// marks it approved.

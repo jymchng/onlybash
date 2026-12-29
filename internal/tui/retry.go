@@ -81,7 +81,7 @@ func (m *model) waitHint(dim style) string {
 		}
 		hint = fitWidth("Overloaded: "+plainLine(m.retry.host)+" · "+ask, max(10, m.width-6))
 	case m.retry.status == 429:
-		hint = "Esc to stop, then /model for another model"
+		hint = "esc to stop, then /model for another model"
 	}
 	if hint == "" {
 		return ""

@@ -1,0 +1,12 @@
+sch_my7hjerof426b46443a263a5  active
+name:     slow
+when:     daily at 09:00
+folder:   /data/workspace/wt/tmp-479/w-clock2old/repo (a new session each run)
+mode:     your settings' default; what needs your approval is refused
+limits:   60 s per run
+expires:  Wed 2027-01-27 16:22
+next:     Tue 2026-12-29 09:00, Wed 2026-12-30 09:00, Thu 2026-12-31 09:00
+prompt:   drip
+runs:
+  Mon 2026-12-28 16:22  running (run by hand)  ses_my7hji6713b68a25412e6e2e
+FAILED drip budget exceeded: runtime 1h0m12s/1m0s. To go on, send “continue”, which starts a turn with the whole limit, or raise it

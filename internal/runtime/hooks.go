@@ -15,12 +15,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
-	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
@@ -59,6 +57,7 @@ type hookedCall struct {
 	decision hooks.Decision
 	tool     string
 	id       string
+	dir      string // where it runs
 	input    json.RawMessage
 	redone   bool // a PermissionRequest hook has changed it
 }
@@ -66,8 +65,11 @@ type hookedCall struct {
 // aboutApprovals reports whether the call would change what only the person
 // can: a hook may refuse it, and its yes does not count.
 func (hc *hookedCall) aboutApprovals() bool {
+	if strings.HasPrefix(hc.tool, "mcp__") {
+		return argumentsNameApprovals(string(hc.input), hc.dir)
+	}
 	var args struct{ Command, Path string }
-	return json.Unmarshal(hc.input, &args) == nil && (touchesApprovals(args.Command) || touchesApprovals(args.Path))
+	return json.Unmarshal(hc.input, &args) == nil && (commandChangesApprovals(args.Command, hc.dir) || args.Path != "" && approvalPath(args.Path, hc.dir) != apart)
 }
 
 type hookedCallKey struct{}
@@ -197,7 +199,7 @@ func callInput(call model.ToolCall) json.RawMessage {
 // returned context carries their decision to permit; refused is the result
 // when they block the call.
 func (e *EngineImpl) preToolUse(ctx context.Context, cfg *Config, st *runState, call *model.ToolCall) (_ context.Context, refused *toolResult, notes []string) {
-	hc := hookedCall{tool: call.Name, id: call.ID}
+	hc := hookedCall{tool: call.Name, id: call.ID, dir: cfg.Workspace}
 	if cfg.Hooks != nil { // PermissionDenied can come for any call
 		hc.input = hooks.NormalizeInput(call.Name, callInput(*call))
 	}
@@ -748,27 +750,9 @@ func HookRuleMatches(rule, tool string, input json.RawMessage, root string) bool
 	return ruleMatches(rule, tool, detail, root, ruleAsk)
 }
 
-// approvesHooks matches a command that changes what a person approved.
-var approvesHooks = lazyregexp.New(`\b(hooks|mcp)['"\\\s]+(approve|deny|revoke)\b|\bplugin['"\\\s]+configure\b`)
-
-// trustsFolder matches a command that trusts a folder, or has OnlyBash write
-// its settings.local.json, which stays trusted then (config.keepTrust).
-var trustsFolder = lazyregexp.New(`\bonlybash(\.exe)?['"]?(['"\\\s]+-\S+)*['"\\\s]+(trust\b|config['"\\\s]+(set|unset|add-provider)\b.*\blocal\b|mcp['"\\\s]+add(-json)?\b)`)
-
-// deletesSession matches a request that deletes a conversation, here or on
-// another host.
-var deletesSession = lazyregexp.New(`\brm\b.*\s--?on-host\b|\bx?delete\b.*/v1/sessions/[^/\s'"]+(['"\s]|$)|/v1/sessions/[^/\s'"]+['"\s].*\bx?delete\b`)
-
-// purges matches a command that deletes what is kept about a project.
-var purges = lazyregexp.New(`\bonlybash(\.exe)?['"]?(['"\\\s]+-\S+)*['"\\\s]+purge\b|/v1/purge\b`)
-
 // touchesApprovals reports whether a command or an edited path concerns the
-// hook and MCP approvals, the trusted folders, a purge
-// or a deleted conversation, which are the person's to change. A heuristic: the limit
-// on what a command can reach is the sandbox (PRD-060).
-func touchesApprovals(detail string) bool {
-	detail = strings.ToLower(detail) // some systems' file names ignore case
-	return strings.Contains(detail, hooks.StoreFile) || strings.Contains(detail, config.MCPApprovalsFile) ||
-		strings.Contains(detail, config.FolderTrustFile) || approvesHooks.MatchString(detail) || trustsFolder.MatchString(detail) || purges.MatchString(detail) ||
-		deletesSession.MatchString(detail)
+// hook and MCP approvals, the trusted folders, the browser UI, a purge
+// or a deleted conversation, which are the person's to change.
+func touchesApprovals(detail, root string) bool {
+	return commandChangesApprovals(detail, root) || approvalPath(detail, root) != apart
 }

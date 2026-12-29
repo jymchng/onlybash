@@ -28,15 +28,22 @@ type toolAct struct {
 	Name    string
 	Command string
 	Failed  bool
+	// The person said no, so it did not run.
+	Declined bool
 	// The lines it adds and removes, for the focus view.
 	Added, Removed int
 }
 
 // TurnSummary describes what a turn's tool calls did, Claude Code style:
-// "read 2 files, ran 3 shell commands · 1 failed". Empty when no tool ran.
+// "read 2 files, ran 3 shell commands · 1 failed · 1 declined". Empty when
+// there was no call.
 func TurnSummary(acts []toolAct) string {
-	var read, listed, wrote, edited, ran, agents, other, failed int
+	var read, listed, wrote, edited, ran, agents, other, failed, declined int
 	for _, a := range acts {
+		if a.Declined {
+			declined++
+			continue
+		}
 		if a.Failed {
 			failed++
 		}
@@ -75,6 +82,12 @@ func TurnSummary(acts []toolAct) string {
 	s := strings.Join(parts, ", ")
 	if failed > 0 && s != "" {
 		s += fmt.Sprintf(" · %d failed", failed)
+	}
+	if declined > 0 {
+		if s != "" {
+			s += " · "
+		}
+		s += fmt.Sprintf("%d declined", declined)
 	}
 	return s
 }
@@ -146,7 +159,7 @@ func RenderToolBlock(o *Options, summary string, detail, errs []string, more int
 		b.WriteString("     " + st.red.Render(e) + "\n")
 	}
 	if more > 0 {
-		b.WriteString("     " + st.dim.Render(fmt.Sprintf("… +%d lines", more)) + "\n")
+		b.WriteString("     " + st.dim.Render("… +"+plural(more, "line", "lines")) + "\n")
 	}
 	return b.String()
 }

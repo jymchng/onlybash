@@ -37,7 +37,7 @@ func TestStreamEndWithoutTerminalEventIsNotSuccess(t *testing.T) {
 		m = update(t, m, streamReconnectFailedMsg{err: errors.New("connection refused")})
 	}
 	out := m.View()
-	if m.running || strings.Contains(out, "task completed") || !strings.Contains(out, "stream") {
+	if m.running || strings.Contains(out, "task completed") || !strings.Contains(out, "lost the connection to the daemon") {
 		t.Fatalf("unconfirmed stream end rendered as success or without diagnostic: %q", out)
 	}
 }
@@ -86,7 +86,7 @@ func TestTaskFailureWithoutDiagnosticShowsFallback(t *testing.T) {
 	m.width, m.height = 120, 40
 	m.running = true
 	m = update(t, m, eventMsg{ev: &core.Event{Type: "task.failed"}})
-	if out := m.View(); !strings.Contains(out, "Task failed without an error message") {
+	if out := m.View(); !strings.Contains(out, "The turn failed and gave no reason") {
 		t.Fatal(out)
 	}
 }

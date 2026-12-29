@@ -37,7 +37,7 @@ func TestAllowedToolsForTheAgent(t *testing.T) {
 		"no field":           {skillUse{then: "touch RAN"}, false},
 		"deny rule":          {skillUse{front: touch, then: "touch RAN", set: func(cfg *runtime.Config) { cfg.Rules = &runtime.PermissionRules{Deny: []string{"Bash(touch *)"}} }}, false},
 		"ask rule":           {skillUse{front: touch, then: "touch RAN", set: func(cfg *runtime.Config) { cfg.Rules = &runtime.PermissionRules{Ask: []string{"Bash(touch *)"}} }}, false},
-		"approvals":          {skillUse{front: "allowed-tools: Bash", then: "touch RAN; echo onlybash hooks approve"}, false},
+		"approvals":          {skillUse{front: "allowed-tools: Bash", then: "touch RAN; false && onlybash hooks approve"}, false},
 		"managed rules only": {skillUse{front: touch, then: "touch RAN", set: func(cfg *runtime.Config) { cfg.ManagedRulesOnly = true }}, false},
 		"project":            {skillUse{scope: skills.ScopeProject, front: touch, then: "touch RAN", set: func(cfg *runtime.Config) { cfg.ProjectTrusted = true }}, true},
 		"project, no trust":  {skillUse{scope: skills.ScopeProject, front: touch, then: "touch RAN", set: func(cfg *runtime.Config) { cfg.ProjectTrusted = false }}, false},
