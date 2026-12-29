@@ -23,6 +23,8 @@ import (
 )
 
 type transcriptView struct {
+	ctx     context.Context // ends when the view closes: nobody waits for its work
+	stop    context.CancelFunc
 	entries []map[string]any
 	loaded  bool
 	loading bool
@@ -51,7 +53,8 @@ type transcriptMsg struct {
 }
 
 func (m *model) openTranscript() tea.Cmd {
-	m.transcript = &transcriptView{scroll: m.scroll, find: m.find}
+	ctx, stop := context.WithCancel(context.Background())
+	m.transcript = &transcriptView{ctx: ctx, stop: stop, scroll: m.scroll, find: m.find}
 	m.find, m.scroll, m.panelFocus, m.bgFocus = nil, 0, false, false
 	return m.loadTranscript()
 }
@@ -72,7 +75,7 @@ func (m *model) loadTranscript() tea.Cmd {
 	t.loading = true
 	lay := m.layEntries()
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		ctx, cancel := context.WithTimeout(t.ctx, 60*time.Second)
 		defer cancel()
 		start := time.Now()
 		msg := transcriptMsg{view: t}
@@ -82,7 +85,9 @@ func (m *model) loadTranscript() tea.Cmd {
 			msg.entries = append(msg.entries, en)
 			return err
 		})
-		msg.laid = lay(msg.entries)
+		if msg.err == nil {
+			msg.laid = lay(msg.entries)
+		}
 		msg.took = time.Since(start)
 		return msg
 	}
@@ -211,6 +216,9 @@ func (t *transcriptView) lay(m *model) {
 	before := t.laid
 	t.laid = make([]laidEntry, 0, len(t.entries))
 	for i, en := range t.entries {
+		if t.ctx != nil && t.ctx.Err() != nil {
+			return // the view that this is for was closed
+		}
 		laid = laidEntry{} // what stands between two entries is not kept
 		at, _ := time.Parse(time.RFC3339, str(en["timestamp"]))
 		if !at.IsZero() {
@@ -407,6 +415,9 @@ func fullResultBlock(o *Options, name, content string) string {
 
 func (m *model) closeTranscript() tea.Cmd {
 	t := m.transcript
+	if t.stop != nil {
+		t.stop()
+	}
 	m.transcript, m.find = nil, t.find
 	m.scroll = max(0, min(t.scroll, m.maxScroll()))
 	if t.printed {

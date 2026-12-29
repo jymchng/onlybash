@@ -243,7 +243,9 @@ func (d *day) start(n int) *client {
 	}
 	go func() { _ = cmd.Wait() }()
 	d.t.Cleanup(func() { person.Close() })
-	c := &client{d: d, n: n, pid: cmd.Process.Pid, tty: person, screen: termtest.New(d.t, 120, 40)}
+	screen := termtest.New(d.t, 120, 40)
+	screen.Wraps = true
+	c := &client{d: d, n: n, pid: cmd.Process.Pid, tty: person, screen: screen}
 	go func() {
 		buf := make([]byte, 64<<10)
 		for {

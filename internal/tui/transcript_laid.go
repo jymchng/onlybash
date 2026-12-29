@@ -52,7 +52,7 @@ func (m *model) layEntries() func(entries []map[string]any) []laidEntry {
 	own := m.copied()
 	own.transcript, own.rc, own.whole, own.expandTools = nil, nil, true, true
 	own.viewKey, own.view, own.errTexts, own.errTimes = "", nil, nil, nil // lay adds the errors
-	t := &transcriptView{width: m.flowCells() &^ slideBit, laid: m.transcript.laid}
+	t := &transcriptView{ctx: m.transcript.ctx, width: m.flowCells() &^ slideBit, laid: m.transcript.laid}
 	return func(entries []map[string]any) []laidEntry {
 		t.entries = entries
 		t.lay(own)

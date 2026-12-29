@@ -15,6 +15,8 @@ import (
 // Screen is a terminal as far as the TUI needs one: it keeps what each cell
 // shows, with its style. It is not safe for concurrent use.
 type Screen struct {
+	Wraps bool // text behind the end of a row goes on in the next, as before the TUI has the screen
+
 	t             testing.TB
 	width, height int
 	cells         [][]string
@@ -41,9 +43,17 @@ func (s *Screen) Write(p []byte) (int, error) {
 	state, rest := byte(0), string(s.part[:whole])
 	s.part = append([]byte(nil), s.part[whole:]...)
 	for len(rest) > 0 {
+		if strings.HasPrefix(rest, "\x1b]") { // DecodeSequence takes a byte of a letter in it for its end
+			_, rest, _ = strings.Cut(rest, "\a")
+			continue
+		}
 		seq, width, n, next := ansi.DecodeSequence(rest, state, nil)
 		state, rest = next, rest[n:]
 		if width > 0 {
+			if s.col+width > s.width && s.Wraps {
+				s.control("\r")
+				s.control("\n")
+			}
 			if s.col+width > s.width {
 				s.t.Errorf("%q is written behind the end of row %d", seq, s.row)
 				continue
