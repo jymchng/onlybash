@@ -8,6 +8,7 @@ package tui
 
 import (
 	"cmp"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,7 +19,6 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
-	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/termtext"

@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"fmt"
-
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/i18n"

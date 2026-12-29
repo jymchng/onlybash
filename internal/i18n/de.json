@@ -510,7 +510,7 @@
   "Auto memory": "Auto-Gedächtnis",
   "Auto mode": "Auto-Modus",
   "Auto-compact": "Automatisch zusammenfassen",
-  "Auto-compact at %s tokens · /autocompact to change": "Zusammengefasst wird bei %s Token · /autocompact ändert es",
+  "Auto-compact at %s tokens · /autocompact to change": "Zusammenfassen ab %s Token · /autocompact ändert es",
   "Auto-compact is off; applying a window turns it on.": "Automatisch zusammenfassen ist aus; ein Fenster schaltet es ein.",
   "Auto-compact summarises the conversation as its context nears this size, so the next turn starts from the summary instead of the full history.": "Nähert sich der Kontext dieser Größe, wird die Unterhaltung zusammengefasst. Die nächste Runde beginnt dann mit der Zusammenfassung statt mit dem ganzen Verlauf.",
   "Auto-compact window": "Grenze zum Zusammenfassen",

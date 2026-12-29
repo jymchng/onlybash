@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"fmt"
-
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/i18n"
 )
