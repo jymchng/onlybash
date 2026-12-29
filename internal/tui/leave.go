@@ -50,26 +50,26 @@ func (m *model) exitHint() string {
 
 // leave quits, or asks first when work would end.
 func (m *model) leave() tea.Cmd {
-	s := &leaveSheet{rows: []string{"Stay", "Leave"}}
+	s := &leaveSheet{rows: []string{i18n.T("Stay"), i18n.T("Leave")}}
 	if !m.opts.Attached { // one in the background keeps these
 		var kept []string
 		for _, w := range m.backgroundShells() {
 			if w.Workflow != nil {
-				s.stops, kept = append(s.stops, "workflow "+cleanTitle(w.Workflow.Name)), []string{"workflows"}
+				s.stops, kept = append(s.stops, i18n.F("workflow %s", cleanTitle(w.Workflow.Name))), []string{i18n.T("workflows")}
 			}
 		}
 		if next := m.nextReminder(); next != "" {
-			s.stops, kept = append(s.stops, next+" waits until the conversation is open again"), append(kept, "reminders")
+			s.stops, kept = append(s.stops, i18n.F("%s waits until the conversation is open again", next)), append(kept, i18n.T("reminders"))
 		}
 		if len(kept) > 0 && m.sessionID != "" {
-			s.rows = append(s.rows, "Move to the background and leave · "+strings.Join(kept, " and ")+" go on")
+			s.rows = append(s.rows, i18n.F("Move to the background and leave · %s go on", strings.Join(kept, i18n.T(" and "))))
 		}
 	}
 	if m.goal != nil && !m.goal.paused {
-		s.stops = append(s.stops, "the goal pauses until you send a message here again")
+		s.stops = append(s.stops, i18n.T("the goal pauses until you send a message here again"))
 	}
 	if n := len(m.queued); n > 0 {
-		s.stops = append(s.stops, plural(n, "queued message", "queued messages")+" will not be sent")
+		s.stops = append(s.stops, i18n.N(n, "%d queued message will not be sent", "%d queued messages will not be sent"))
 	}
 	if len(s.stops) == 0 {
 		return m.quit()
@@ -93,14 +93,14 @@ func (m *model) quit() tea.Cmd {
 func (m *model) goesOn() string {
 	var parts []string
 	if m.running {
-		parts = append(parts, "the turn")
+		parts = append(parts, i18n.T("the turn"))
 	}
 	runs := m.runningRuns()
 	if n := m.stillRunning() - runs; n > 0 {
 		parts = append(parts, shellsLabel(n, 0, 0, m.runningCalls(), 0))
 	}
 	if runs > 0 && m.opts.Attached {
-		parts = append(parts, plural(runs, "workflow", "workflows"))
+		parts = append(parts, i18n.N(runs, "%d workflow", "%d workflows"))
 	}
 	agents := 0
 	for _, e := range m.subagents {
@@ -109,7 +109,7 @@ func (m *model) goesOn() string {
 		}
 	}
 	if agents > 0 {
-		parts = append(parts, plural(agents, "agent", "agents"))
+		parts = append(parts, i18n.N(agents, "%d agent", "%d agents"))
 	}
 	return strings.Join(parts, ", ")
 }
@@ -151,13 +151,13 @@ func (m *model) renderLeaveSheet(width int) string {
 	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n")
 	line := cutLines(&b, "  ", max(10, width-4))
-	line(st.bold.Render("Leave the conversation?"))
-	line("This stops:")
+	line(st.bold.Render(i18n.T("Leave the conversation?")))
+	line(i18n.T("This stops:"))
 	for _, what := range s.stops {
 		line("● " + termtext.Printable(what))
 	}
 	if on := m.goesOn(); on != "" {
-		line(st.dim.Render("This goes on in the background: " + on))
+		line(st.dim.Render(i18n.F("This goes on in the background: %s", on)))
 	}
 	b.WriteString("\n")
 	for i, r := range s.rows {
@@ -168,6 +168,6 @@ func (m *model) renderLeaveSheet(width int) string {
 		line(st.hit(hitEnter, i, i == s.sel) + mark + text)
 	}
 	b.WriteString("\n")
-	line(st.dim.Render("↑/↓ or a number · enter to choose · esc to stay"))
+	line(st.dim.Render(i18n.T("↑/↓ or a number · enter to choose · esc to stay")))
 	return b.String()
 }

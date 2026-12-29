@@ -51,8 +51,9 @@ type StartWorkflowRequest struct {
 	Intent      string      `json:"intent"`
 	Goals       []GoalInput `json:"goals,omitempty"`
 	SkipClarify bool        `json:"skip_clarify,omitempty"`
-	// Settings are per-task settings (project_dir, tools, …) phase tasks
-	// use when the session has no task to copy them from.
+	// Settings are per-task settings (project_dir, tools, …), as the metadata
+	// of a prompt has them. The phase tasks run with these, or, where there are
+	// none or the person has sent a prompt since, with that prompt's.
 	Settings map[string]string `json:"settings,omitempty"`
 }
 

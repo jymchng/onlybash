@@ -190,9 +190,9 @@ func (a *Anthropic) Complete(ctx context.Context, req Request) (*Response, error
 // CompleteStream performs one Messages API turn, passing each text_delta to
 // h.Text as it arrives.
 func (a *Anthropic) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
-	return withoutRefusedImages(a.cfg, req, func(req Request) (*Response, error) {
-		return withoutRefusedTemperature(a.cfg, req, func(req Request) (*Response, error) {
-			return withoutRefusedEffort(a.cfg, req, func(req Request) (*Response, error) { return a.completeStream(ctx, req, h) })
+	return withoutRefusedImages(ctx, a.cfg, req, func(req Request) (*Response, error) {
+		return withoutRefusedTemperature(ctx, a.cfg, req, func(req Request) (*Response, error) {
+			return withoutRefusedEffort(ctx, a.cfg, req, func(req Request) (*Response, error) { return a.completeStream(ctx, req, h) })
 		})
 	})
 }
