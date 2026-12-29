@@ -178,13 +178,16 @@
   // --- Logins
 
   const WORD = '[\\w.-]*(?:key|token|secret|passw|passphrase|auth|credential|cookie)[\\w.-]*'
+  // Not in the middle of a word: a long one, such as a picture, would be
+  // searched again from each of its letters.
+  const START = '(?<![\\w.-])'
   const KNOWN = '\\b(?:(?:sk|pk|rk|ghp|gho|ghu|ghs|ghr|github_pat|glpat|npm|hf|xox[abeoprs])[-_]|AIza|AKIA|ASIA|eyJ)[-\\w.]{12,}'
   const REF = /\$\{(\w+)(:-[^}]*)?\}/g
-  const LOGIN = new RegExp('(://)([^/@\\s]+)@|(' + WORD + '["\']?\\s*[=:]\\s*["\']?(?:(?:bearer|basic|token)\\s+)?|-' + WORD + '\\s+["\']?|\\b(?:bearer|basic)\\s+)([^\\s"\'&;,]+)|' + KNOWN, 'gi')
+  const LOGIN = new RegExp('(://)([^/@\\s]+)@|(' + START + WORD + '["\']?\\s*[=:]\\s*["\']?(?:(?:bearer|basic|token)\\s+)?|-' + WORD + '\\s+["\']?|\\b(?:bearer|basic)\\s+)([^\\s"\'&;,]+)|' + KNOWN, 'gi')
   const NAMED = new RegExp('^' + WORD + '$', 'i')
   // What no copied file may have. A name with a login of a few letters is not
   // seen: a text about passwords would be full of them.
-  const IN_TEXT = new RegExp('-----BEGIN [A-Z ]*PRIVATE KEY|\\b(?:bearer|basic)\\s+[\\w.~+/=-]{16,}|' + WORD + '["\']?\\s*[=:]\\s*["\']?[\\w.~+/=-]{12,}', 'gi')
+  const IN_TEXT = new RegExp('-----BEGIN [A-Z ]*PRIVATE KEY|\\b(?:bearer|basic)\\s+[\\w.~+/=-]{16,}|' + START + WORD + '["\']?\\s*[=:]\\s*["\']?[\\w.~+/=-]{12,}', 'gi')
   const PLAIN_KNOWN = new RegExp(KNOWN)
 
   // random reports whether a long word looks like a key or an id.

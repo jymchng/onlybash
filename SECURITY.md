@@ -72,6 +72,8 @@ text can ask for anything. These do not give a yes:
   need an approval of their own, for exactly what you were shown; a change needs a new
   one. Your trust is for the repository, not for one state of it: after a `git pull`
   its skills and agents count as they are then.
+  The commands and screens that take such a decision refuse when a command, a hook or an
+  MCP server that OnlyBash runs has started them; they ask the daemon too (not on macOS).
 * **A folder added with `--add-dir`.** Its skills follow the trust of that folder, not
   that of the project.
 * **A hook.** It can refuse more than your rules do, never less: its yes does not lift a
