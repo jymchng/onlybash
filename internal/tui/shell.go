@@ -87,6 +87,9 @@ func userShell() string {
 // runShell runs command in the user's shell. ctx cancels it (esc, ctrl+c).
 func runShell(ctx context.Context, command, directory string) tea.Cmd {
 	return func() tea.Msg {
+		if why := shell.RefusesFolder(userShell(), directory); why != "" {
+			return shellDoneMsg{command: command, err: errors.New(why)}
+		}
 		cmd := shell.Command(ctx, userShell(), command)
 		cmd.Dir = directory
 		cmd.Env = envvar.WithoutTelemetry(os.Environ())

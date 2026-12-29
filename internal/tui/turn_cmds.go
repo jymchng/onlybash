@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"bytes"
 	"encoding/base64"
+	"encoding/binary"
 	"fmt"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
@@ -10,9 +12,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	goruntime "runtime"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 
+	"github.com/atotto/clipboard"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -104,12 +109,19 @@ func (m *model) copyCommand(args string) tea.Cmd {
 // and always with OSC 52. It names the tool used, if any.
 func copyToClipboard(text string) string {
 	via := ""
+	if goruntime.GOOS == "windows" && clipboard.WriteAll(text) == nil {
+		osc52(text)
+		return " (Windows)"
+	}
 	for _, tool := range [][]string{{"pbcopy"}, {"wl-copy"}, {"xclip", "-selection", "clipboard"}, {"xsel", "--clipboard", "--input"}, {"clip.exe"}} {
 		if _, err := exec.LookPath(tool[0]); err != nil {
 			continue
 		}
 		cmd := exec.Command(tool[0], tool[1:]...)
 		cmd.Stdin = strings.NewReader(text)
+		if tool[0] == "clip.exe" { // in WSL; it takes UTF-8 for the old code page
+			cmd.Stdin = bytes.NewReader(utf16Text(text))
+		}
 		if cmd.Run() == nil {
 			via = " (" + tool[0] + ")"
 			break
@@ -117,6 +129,16 @@ func copyToClipboard(text string) string {
 	}
 	osc52(text)
 	return via
+}
+
+// utf16Text is text as clip.exe guesses it best: a mark in front would be
+// copied too. It takes a lone ü for something else.
+func utf16Text(text string) []byte {
+	b := make([]byte, 0, 2*len(text))
+	for _, u := range utf16.Encode([]rune(text)) {
+		b = binary.LittleEndian.AppendUint16(b, u)
+	}
+	return b
 }
 
 // osc52 asks the terminal to set its clipboard. It writes to the
@@ -131,7 +153,11 @@ var osc52 = func(text string) {
 			return
 		}
 	}
-	tty, err := os.OpenFile("/dev/tty", os.O_WRONLY, 0)
+	name := "/dev/tty"
+	if goruntime.GOOS == "windows" {
+		name = "CONOUT$"
+	}
+	tty, err := os.OpenFile(name, os.O_WRONLY, 0)
 	if err != nil {
 		return
 	}

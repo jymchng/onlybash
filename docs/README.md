@@ -31,6 +31,7 @@
 | [api.md](api.md) | You are calling or changing the HTTP Agent API. |
 | [protocol.md](protocol.md) | You are touching the AMP envelope, routing or delivery semantics. |
 | [control-socket.md](control-socket.md) | You want another program to write to a running session. |
+| [windows.md](windows.md) | You use OnlyBash on Windows. |
 | [OPERATIONS.md](OPERATIONS.md) | You are running OnlyBash and something is wrong. |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | You are packaging or scaling OnlyBash. |
 | [EXTENDING.md](EXTENDING.md) | You are adding a tool, provider, transport or executor. |
