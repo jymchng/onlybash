@@ -408,7 +408,7 @@ func (c *recentConn) ExecContext(ctx context.Context, q string, args []driver.Na
 		return res, err
 	}
 	if n, nerr := res.RowsAffected(); nerr == nil && n > 0 {
-		s := statement{q, append([]driver.NamedValue(nil), args...)}
+		s := statement{q: q, args: append([]driver.NamedValue(nil), args...)}
 		if c.tx != nil {
 			c.tx.parts = append(c.tx.parts, s)
 		} else {
