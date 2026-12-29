@@ -53,7 +53,7 @@ func (m *model) forkCommand(args string) tea.Cmd {
 		defer cancel()
 		out := forkedMsg{command: command, title: title, prompted: prompt != ""}
 		ws, out.where = forkFolder(ctx, ws, moved, meta)
-		if out.id, out.err = copySession(ctx, c, agentID, ws, from); out.err != nil {
+		if out.id, out.err = c.CopyConversation(ctx, agentID, ws, from); out.err != nil {
 			return out
 		}
 		if out.err = c.SetPermissionMode(ctx, out.id, string(execution.PermissionMode)); out.err != nil {

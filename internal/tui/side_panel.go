@@ -63,7 +63,7 @@ func (m *model) btwCommand(question string) tea.Cmd {
 		m.sessionReply("/btw "+question, i18n.T("No server to ask."), true)
 		return nil
 	}
-	ctx, stop := context.WithTimeout(context.Background(), sideWait)
+	ctx, stop := context.WithTimeout(context.Background(), client.AsideWait)
 	x := &sideExchange{question: question, stop: stop}
 	ask := m.answerAside(ctx, withEarlier(m.aside.asked, question))
 	m.aside.asked = append(m.aside.asked, x)

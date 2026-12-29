@@ -3,7 +3,9 @@ package server
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -14,6 +16,19 @@ type Folder struct {
 	Dir     string
 	Ignored bool                   // files that git ignores are offered, too
 	Offers  func(path string) bool // whether the Read rules let path, below Dir, be offered
+}
+
+// FoldersOf are the folders that a turn with meta takes skills from, beside its
+// own.
+func FoldersOf(meta map[string]string) (f client.Folders) {
+	if v := meta["plugin_dirs"]; v != "" {
+		f.Plugins = strings.Split(v, "\n")
+	}
+	if v := meta[addDirsKey]; v != "" {
+		f.Added = strings.Split(v, "\n")
+	}
+	f.Sources = meta[sourcesKey]
+	return f
 }
 
 // BrowserFolder is the folder in which the next turn of a conversation runs,

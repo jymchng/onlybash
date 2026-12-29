@@ -18,7 +18,8 @@ func (s *standIn) everyday(w http.ResponseWriter, route, id string, body obj) bo
 			return true
 		}
 		out := obj{"title": o["title"], "model": o["model"], "provider": "standin", "models": []string{"standin-1", "standin-1-large", hostile}, "efforts": []string{"low", "medium", "high", "xhigh", "max"}, "effort": "high",
-			"cost": obj{"turns": 12, "tokens": 1204311, "usd": 1.834, "unpriced": 311}}
+			"cost": obj{"turns": 12, "tokens": 1204311, "usd": 1.834, "unpriced": 311},
+			"context": obj{"tokens": 48200, "compacts": 155000, "window": 200000, "parts": []obj{{"name": "System prompt", "tokens": 4100}, {"name": "System tools", "tokens": 9700}, {"name": "Messages", "tokens": 34400}}}}
 		if id == "ses_hostile" {
 			out["cannot_send"], out["cost"] = "This conversation runs without permission checks.", obj{"turns": 1, "tokens": 90}
 		}
@@ -33,6 +34,24 @@ func (s *standIn) everyday(w http.ResponseWriter, route, id string, body obj) bo
 		}
 		s.find(s.sessions, "session_id", id)["model"] = body["model"]
 		reply(w, 200, obj{"model": body["model"], "messages": []string{"The hook has seen it."}})
+	case "GET /web/sessions/ID/commands":
+		reply(w, 200, obj{"commands": []obj{
+			{"name": "/compact", "does": "Summarise the Conversation to Free Context", "hint": "[instructions]", "act": "compact"},
+			{"name": "/permissions", "does": "Show the Permission Rules in Effect", "aliases": []string{"/allowed-tools"}, "act": "terminal"},
+			{"name": "/clear", "does": "Start a New Conversation", "aliases": []string{"/reset", "/new"}, "act": "new"},
+			{"name": "/context", "does": "Show What Fills the Context and What Would Help", "act": "about"},
+			{"name": "/btw", "does": "Ask a Side Question Without Adding It to the Conversation", "hint": "[question]", "act": "btw"},
+			{"name": "/recap", "does": "Recap Where This Conversation Stands", "act": "recap"},
+			{"name": "/release", "does": "Writes the notes of a release " + hostile, "hint": "<version>", "act": "send"},
+		}})
+	case "POST /web/sessions/ID/compact":
+		reply(w, 200, obj{"before": 48200, "after": 2100, "messages": []string{}})
+	case "POST /web/sessions/ID/aside":
+		if body["recap"] == true {
+			reply(w, 200, obj{"answer": "The notes for 2.4 are written; the tag is missing."})
+		} else {
+			reply(w, 200, obj{"answer": "**Yes**, since 2.1. " + hostile})
+		}
 	case "POST /web/sessions/ID/files":
 		files := []string{}
 		for _, f := range []string{"internal/", "internal/upload.go", "internal/upload_test.go", "my notes.txt", "README.md", hostile} {

@@ -54,7 +54,7 @@ export class About {
     if (this.gone) return;
     this.draw();
     const g = this.got;
-    this.body.replaceChildren(...[this.rename(), !g.cannot_send && this.model(), !g.cannot_send && this.effort(), this.cost(), !g.cannot_send && el('p', {}, inPage('/c/' + encodeURIComponent(this.id) + '/back', { class: 'button' }, words.goBack))].filter(Boolean));
+    this.body.replaceChildren(...[this.rename(), !g.cannot_send && this.model(), !g.cannot_send && this.effort(), this.room(), this.cost(), !g.cannot_send && el('p', {}, inPage('/c/' + encodeURIComponent(this.id) + '/back', { class: 'button' }, words.goBack))].filter(Boolean));
   }
 
   // part is a form with one field, its button and a line that says how it went.
@@ -124,6 +124,16 @@ export class About {
     });
     form.append(el('p', { class: 'dim' }, words.effortAbout));
     return form;
+  }
+
+  // room is what fills the context, as /context has it.
+  room() {
+    const c = this.got.context;
+    if (!c) return null;
+    const n = (tokens) => tokens.toLocaleString('en'), limit = c.compacts || c.window;
+    return el('div', {}, el('h2', {}, words.context), el('dl', {}, [[words.inUse, limit ? words.of(n(c.tokens), n(limit), Math.round(c.tokens * 100 / limit)) : n(c.tokens)],
+      ...(c.parts || []).map((p) => [p.name, n(p.tokens)])].map(([name, value]) => el('div', {}, el('dt', {}, name), el('dd', {}, value)))),
+      el('p', { class: 'dim' }, c.compacts ? words.contextAbout : words.contextGuess));
   }
 
   cost() {

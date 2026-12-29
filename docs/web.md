@@ -92,6 +92,21 @@ phone a conversation takes the whole page; from 860 pixels on the list stands be
   arrow keys and Enter or Tab, or tap; Escape puts the list away. A file that you name so goes along with its content, under the
   same rules as in the terminal. Only files below that folder: name another one without the `@`, and OnlyBash reads it with a command, by the rules of the conversation's mode. A name in
   a text that you pasted brings nothing along, and `fileSuggestion` is not run for a browser. Agents and MCP servers are not offered.
+* **`/`** at the beginning of a message offers the commands, by the terminal's own list. These work here:
+
+  | Command | What it does here |
+  | --- | --- |
+  | your skills and own commands | sent as a message, as in the terminal; while a turn runs, they wait for its end |
+  | `/compact [instructions]` | has the conversation summarized to free context, when no turn runs |
+  | `/clear` (`/new`, `/reset`) | opens **New conversation** with this one's folder chosen; this one stays in the list |
+  | `/btw <question>`, `/recap` | the answer stands in a frame in the conversation, does not join it, and is gone when you leave the page. No tool is used. A next `/btw` knows the last five |
+  | `/context`, `/usage` | the page behind **⋯**, with what fills the context and what the conversation cost |
+  | `/model`, `/effort`, `/rename` | that page, too |
+  | `/rewind`, `/diff`, `/resume`, `/search` | the pages for it |
+
+  Any other command of OnlyBash's says that it is for the terminal, and how to go on there. An unknown one is not sent. A path such as
+  `/etc/hosts` is text. `!` stays in the terminal: a message that begins with it is only a message. The prompts and skills of MCP servers are not in the
+  list, but work when you type them.
 * **Pictures**: `+` beside the message line takes them from the camera or the files of the phone, and pasting works too; at
   most 10 with one message. The page draws each anew before it is sent, at most 2576 pixels wide or high. So nothing that a
   camera writes into a file goes along, such as the place where it was taken, and an animation is its first picture. As in the
@@ -217,6 +232,7 @@ The page keeps `key` in `localStorage`, and removes it on `401`. The key alone o
 | `GET /v1/sessions/{id}` | | with `permission_mode`, and `cannot_send`, a sentence, when a message is refused |
 | `GET /v1/sessions/{id}/transcript` | `tail`, `offset`, `limit`; at most 200 entries, and 50 without any | `{"entries","total","offset"}` |
 | `GET /web/sessions/{id}/about` | | `{"title","model","provider","models","no_models","effort","efforts","effort_fixed","cannot_send","cost":{"turns","tokens","usd","unpriced"}}`: `models` are those that `POST …/model` takes, `effort` the last turn's, absent for the model's own; `usd` is absent when nothing had a price |
+| `GET /web/sessions/{id}/commands` | `new=1` for a new conversation there | `{"commands":[{"name","aliases","does","hint","act"}],"off"}`: `act` is `send` for a skill or own command, `terminal`, or what the page does. `off`: the conversation runs with `--disable-slash-commands`. `403` where a message is refused |
 | `POST /web/sessions/{id}/files {"query","new"}` | | `{"files":[…]}`: at most 30 names below the conversation's folder that fit `query` (at most 300 characters), the best first; a folder ends in `/`. No content. With `"new":true` they are for a new conversation there, which then has to be allowed; `403` where a message is refused |
 | `GET /web/sessions/{id}/plan` | | `{"plan","answer","todos":[{"content","status","owner"}]}`: the last plan (`exit_plan_mode`) as you left it, `answer` is `approved`, `declined` or absent; the last `todo_write` list, or the list that the conversation shares with its agents |
 | `GET /web/sessions/{id}/rewind` | | `{"prompts":[{"task_id","text","files","insertions","deletions","can_restore_files","reason"}],"files_off","can_undo","cannot"}`, as in the [API](api.md#rewind), only those with a `task_id`; `cannot` is a sentence when `POST …/rewind` would be refused |
@@ -258,6 +274,8 @@ on with `Last-Event-ID` when it is.
 | `POST /web/sessions/{id}/rewind {"task_id","scope","dry_run","tree","confirmed"}` or `{"undo":true,…}` | `200 {"scope","conversation","problem","restored","deleted","kept","failed","more","tree","input"}`. `scope` is `conversation`, `files` or `both`; with `"dry_run": true` it says what would happen. Else `409 confirm_required` without `"confirmed": true`, and `409 look_first` when files go back without the dry run's `tree`; `409 rewind_conflict` when one of them changed since. Files that something else changed are in `kept`: they are never overwritten from here. `input` is the message, for writing it anew. `403 not_from_browser` as in `send`; `409 session_busy` while a turn runs |
 | `POST /web/pictures`, the bytes of one | `201 {"name"}`, for `"pictures": [names]` in `send`, at most 10. `Content-Type: application/octet-stream`; a PNG, JPEG, GIF or WebP of at most 32 MB, with its `Content-Length`, else `413 too_large`, `422 bad_picture` or `411`. One at a time for a device and three for all, else `429`; at most 10 pictures and 64 MB of a device that are not sent, else `409 too_many`. A name is good for one message of the same device, for an hour and until it signs out or `onlybash web` ends; then the file is deleted. `send` answers `409 turn_runs` while a turn runs, `409 picture_gone` for a name that is not good, and `409 no_pictures` when the model cannot see them |
 | `POST /web/conversations {"like","text","id"}` | `202 {"task_id","session_id"}`. Begins a conversation in the folder of the conversation `like`; the setting, the folder and the trust are looked at again. `id` and `mentions` as in `send`; with another text or folder it is `409 conflict`. `403 off`, or `403 folder` with the reason. Five in 10 minutes for a device, else `429` |
+| `POST /web/sessions/{id}/compact {"instructions"}` | `200 {"before","after","messages"}`, in tokens, after up to 10 minutes. It goes on when the browser goes away. `409` while a turn runs, or when there is nothing to summarize |
+| `POST /web/sessions/{id}/aside {"question","earlier":[{"question","answer"}]}` or `{"recap":true}` | `200 {"answer"}`, after up to 3 minutes. It is asked in a copy of the conversation, without tools; the copy is deleted, also when the browser goes away. `503` while two others are answered |
 | `POST /v1/tasks/{id}/cancel {}` | `200`, or `409` when it is over |
 | `POST /v1/approvals/{id}/answer {"answers","comment","confirmed"}` | `200`; `409 conflict` when it was answered already, here or elsewhere; `403 not_from_browser` for an answer that is not offered; `409 confirm_required` when `confirmed` is missing |
 | `POST /v1/approvals/{id}/decision {"decision":"denied"}` | `200`; only `denied` |
@@ -298,11 +316,12 @@ The page is plain HTML, CSS and JavaScript modules, without a build step and wit
 | `about.js` | its name, model, effort and cost |
 | `plan.js` | its plan and its task list |
 | `back.js` | going back to an earlier message |
-| `complete.js` | the files that the line offers after `@` |
+| `complete.js` | what the line offers after `@` and `/` |
+| `run.js` | what a command does in a conversation |
 | `changes.js` | what a conversation changed |
 | `pictures.js` | pictures of a message: drawn anew, shown, sent |
 | `new.js` | a new conversation |
-| `words.js` | what `about.js`, `back.js`, `changes.js`, `complete.js`, `find.js`, `new.js`, `pictures.js` and `plan.js` say; words of new parts go there |
+| `words.js` | what `about.js`, `back.js`, `changes.js`, `complete.js`, `find.js`, `new.js`, `run.js`, `pictures.js` and `plan.js` say; words of new parts go there |
 | `markdown.js`, `dom.js`, `text.js` | elements from an agent's text, which only ever goes in as text |
 
 `go test ./internal/webui` checks the headers and the files (nothing inline, no other address, no way to make markup from a

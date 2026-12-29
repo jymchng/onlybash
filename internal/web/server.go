@@ -34,6 +34,8 @@ type Options struct {
 	// MayStart says why browsers may not begin conversations; without it they
 	// may not. It is asked at each request.
 	MayStart func() error
+	// Commands are the terminal's, in the order of its menu.
+	Commands []Command
 }
 
 // Server is the browser UI's server.
@@ -56,6 +58,7 @@ type Server struct {
 	searches   chan struct{} // one searches at a time
 	searchTime time.Duration
 	lists      lists
+	asides     chan struct{} // two are answered at a time
 	every      time.Duration // watchEvery, when it was made
 }
 
@@ -65,7 +68,7 @@ const requestTime = 30 * time.Second
 // New builds the server. o.Reach must have passed Check.
 func New(o Options) *Server {
 	_, port, _ := net.SplitHostPort(o.Reach.Addr)
-	s := &Server{o: o, api: o.API, cookie: "onlybash_web_" + port, mux: http.NewServeMux(), every: watchEvery, differs: make(chan struct{}, 1), differWait: 5 * time.Second,
+	s := &Server{o: o, api: o.API, cookie: "onlybash_web_" + port, mux: http.NewServeMux(), every: watchEvery, differs: make(chan struct{}, 1), asides: make(chan struct{}, 2), differWait: 5 * time.Second,
 		searches: make(chan struct{}, 1), searchTime: searchTime,
 		bad: newRate(10), strange: newRate(120), busy: newRate(1200), begins: newRate(5)}
 	s.begins.per = 10 * time.Minute
@@ -95,6 +98,9 @@ func (s *Server) routes() {
 	s.handle("POST /web/sessions/{id}/model", nil, s.setModel)
 	s.handle("GET /web/sessions/{id}/plan", nil, s.plan)
 	s.handle("POST /web/sessions/{id}/files", nil, s.files)
+	s.handle("GET /web/sessions/{id}/commands", []string{"new"}, s.commands)
+	s.handleFor(compactWait, "POST /web/sessions/{id}/compact", nil, s.compact)
+	s.handleFor(client.AsideWait+requestTime, "POST /web/sessions/{id}/aside", nil, s.aside)
 	s.handle("GET /web/sessions/{id}/rewind", nil, s.rewindable)
 	s.handle("POST /web/sessions/{id}/rewind", nil, s.rewind)
 	s.handle("POST /web/search", nil, s.search)
@@ -130,6 +136,12 @@ func deviceOf(r *http.Request) Device {
 // handle serves pattern to a browser that is signed in. params are the only
 // ones that its query may have.
 func (s *Server) handle(pattern string, params []string, h handler) {
+	s.handleFor(requestTime, pattern, params, h)
+}
+
+// handleFor is handle for what can take longer than a request to the daemon
+// may otherwise.
+func (s *Server) handleFor(limit time.Duration, pattern string, params []string, h handler) {
 	known := map[string]bool{}
 	for _, p := range params {
 		known[p] = true
@@ -171,7 +183,10 @@ func (s *Server) handle(pattern string, params []string, h handler) {
 		ctx := context.WithValue(r.Context(), deviceKey{}, d)
 		if !stream {
 			var cancel context.CancelFunc
-			limit := requestTime
+			limit := limit
+			if limit > requestTime {
+				_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(limit + requestTime))
+			}
 			if r.URL.Path == picturesPath {
 				limit += pictureTime
 			}

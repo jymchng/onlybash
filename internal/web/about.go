@@ -39,6 +39,7 @@ type about struct {
 	EffortFixed bool   `json:"effort_fixed,omitempty"`
 	CannotSend  string `json:"cannot_send,omitempty"` // then neither can be changed
 	Cost        cost   `json:"cost"`
+	Room        *room  `json:"context,omitempty"` // nil before the model was asked
 }
 
 // cost is of all turns that have ended, with their agents.
@@ -82,7 +83,7 @@ func (s *Server) about(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	out := about{Title: sess.Title, Models: []string{}, Efforts: model.EffortLevels, Cost: costOf(tasks)}
+	out := about{Title: sess.Title, Models: []string{}, Efforts: model.EffortLevels, Cost: costOf(tasks), Room: s.roomOf(r.Context(), tasks)}
 	_, out.CannotSend = maySend(sess, tasks)
 	agent, _, meta, _ := server.BrowserTurn(tasks)
 	out.Effort, out.EffortFixed = meta[effortKey], meta[runtime.EffortFixedKey] == "true"

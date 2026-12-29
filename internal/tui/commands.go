@@ -129,7 +129,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 			m.sessionReply("/recap", "Nothing to recap yet.", false)
 			return nil
 		}
-		return m.sideQuestion("/recap", recapPrompt)
+		return m.sideQuestion("/recap", client.RecapPrompt)
 	case "/plan":
 		return m.planCommand(args)
 	case "/color":
