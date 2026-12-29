@@ -198,6 +198,17 @@ func (l *Login) exchange(ctx context.Context, code string) (string, *Account, er
 	return token, a, nil
 }
 
+// notSavedError is a sign-in that worked and could not be kept.
+type notSavedError struct{ error }
+
+func (e notSavedError) Unwrap() error { return e.error }
+
+// NotSaved reports a sign-in that failed only when it was to be saved.
+func NotSaved(err error) bool {
+	var e notSavedError
+	return errors.As(err, &e)
+}
+
 // Save makes token the login of this computer.
 func Save(home, token string) (*Account, error) {
 	a, err := read(token)
@@ -208,7 +219,7 @@ func Save(home, token string) (*Account, error) {
 		return nil, errInvalid
 	}
 	if err := save(home, token, a); err != nil {
-		return nil, errs.Errorf("the login could not be saved: %w", err)
+		return nil, notSavedError{errs.Errorf("the login could not be saved: %w", err)}
 	}
 	if now := time.Now(); !now.Before(a.ExpiresAt) {
 		a.Note = strings.TrimSpace(a.Note + " This computer's clock says " + now.Format("2 January 2006") + ", when this login has ended already. Set the clock right.")

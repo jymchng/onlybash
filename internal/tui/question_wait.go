@@ -48,6 +48,9 @@ func (m *model) sideFocused() bool {
 	if m.side == nil || !m.sideShown() {
 		return false
 	}
+	if m.planBeside() {
+		return m.side.plan.focus
+	}
 	if f := m.side.file; f != nil {
 		return f.focus
 	}
@@ -104,6 +107,9 @@ func (m *model) questionKey(msg tea.KeyMsg) (cmd tea.Cmd, done bool) {
 			by = -by
 		}
 		s.scroll -= by
+		return nil, true
+	}
+	if m.planScrolls(msg) {
 		return nil, true
 	}
 	if cmd, done := m.scrollKey(msg); done { // reading answers nothing

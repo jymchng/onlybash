@@ -291,6 +291,10 @@ func forNow(p *Plan, err error) error {
 	return err
 }
 
+// Unconfined begins what a person is told when commands run although there is
+// no sandbox.
+const Unconfined = "Commands run without the sandbox: "
+
 // unavailable explains a sandbox that does not work and what can be done.
 func unavailable(p *Plan, cause error) error {
 	if errors.Is(cause, ErrUnavailable) {

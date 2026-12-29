@@ -1,0 +1,24 @@
+  Plan
+
+  Here is OnlyBash's plan:
+
+  # Mend the parser
+
+  1. Read `parse.go` and list where it stops at an empty
+  line
+  2. Change `next()` so that it goes on
+  Lines 1 to 7 of 10 · pgdown to read on
+
+  2 comments on the plan go with your answer.
+
+  Would you like to proceed?
+
+    1. Yes, and auto-accept edits
+       Leave plan mode; file edits run without asking
+    2. Yes, and manually approve edits
+       Leave plan mode; each edit asks first
+  ❯ 3. No, keep planning
+       Stay in plan mode
+    4. Type something else
+
+  ↑/↓ to navigate · enter to submit · → to comment · ctrl+g…

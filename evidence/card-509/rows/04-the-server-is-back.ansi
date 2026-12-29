@@ -1,0 +1,33 @@
+
+[38;5;205m[48;5;236m❯ [39mwhere is parcel 7 [49m
+
+[38;5;205m● [39mdeliveries - where (MCP)
+  [38;5;245m⎿ [39m [38;5;245mat the depot[39m
+[38;5;245mThought for 0s, used 1 tool[39m
+
+[38;5;205m● [39mThe command said: {"content":"at the depot","ok":true,"server":"deliveries"}
+
+[38;5;245m✻ Pondered for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mwhere is parcel 8 [49m
+
+[38;5;205m● [39mdeliveries - where (MCP)
+  [38;5;245m⎿ [39m [38;5;203mError: mcp__deliveries__where: HTTP 502: <!DOCTYPE HTML>[39m
+[38;5;245mThought for 0s, used 1 tool · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command said: {"error":"mcp__deliveries__where: HTTP 502: \u003c!DOCTYPE
+  HTML\u003e\n\u003chtml lang="en"\u003e\n \u003chead\u003e\n \u003cmeta charset="utf-8"\u003e\n
+  \u003ctitle\u003eError re
+
+[38;5;245m✻ Noodled for 0s · 240 tokens[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mMCP servers[0m
+  [38;5;245m2 servers[39m
+
+    [38;5;245mUser MCPs[39m
+  [38;5;37m❯[39m [38;5;42m✔[39m [38;5;37mdeliveries[39m   [38;5;245m1 tool[39m
+    [38;5;42m✔[39m orders       [38;5;245m1 tool · 1 tool problem[39m
+
+  [38;5;245mLearn more: docs/skills-and-mcp.md[39m
+
+  [38;5;245m↑/↓ to navigate · enter to view · esc to close[39m
