@@ -153,6 +153,9 @@ func toolResult(ev *core.Event) map[string]any {
 	if p, _ := ev.Data["output"].(string); p != "" {
 		content = p
 	}
+	if why, _ := ev.Data["refused"].(string); why != "" {
+		content = why // as the model reads it
+	}
 	return map[string]any{"type": "tool_result", "tool_use_id": ev.Data["tool_call_id"], "content": content, "is_error": isErr}
 }
 
