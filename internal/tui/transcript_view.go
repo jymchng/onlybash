@@ -174,7 +174,7 @@ func (t *transcriptView) lay(m *model) {
 			blank = true
 			return
 		}
-		if len(ce.lines) == 0 || s.gap && blank {
+		if ce.spaced == "" || s.gap && blank {
 			return
 		}
 		if !blank && (ce.startsOpener || prompt) {
@@ -183,7 +183,7 @@ func (t *transcriptView) lay(m *model) {
 		if prompt {
 			t.prompts = append(t.prompts, len(t.lines))
 		}
-		t.lines, blank = append(t.lines, ce.lines...), !ce.lastNonblank
+		t.lines, blank = slices.AppendSeq(t.lines, strings.SplitSeq(strings.TrimSuffix(ce.spaced, "\n"), "\n")), !ce.lastNonblank
 	}
 	step := func(s laidStep) {
 		laid.steps = append(laid.steps, s)
@@ -191,7 +191,7 @@ func (t *transcriptView) lay(m *model) {
 	}
 	add := func(text string, prompt bool) {
 		ce := newCachedEntry(text, false, t.width)
-		ce.raw = "" // kept no longer than needed
+		ce.raw, ce.lines = "", nil // kept no longer than needed: the view has the lines
 		step(laidStep{text: &ce, prompt: prompt})
 	}
 	from := m // whose errors: a viewed agent's come from its replay, at the end
