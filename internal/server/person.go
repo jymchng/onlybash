@@ -1,8 +1,11 @@
 package server
 
 import (
+	"context"
+	"net"
 	"net/http"
 	"os"
+	"sync"
 
 	"github.com/jymchng/onlybash/internal/api"
 )
@@ -26,5 +29,36 @@ func notAPerson(r *http.Request) string {
 	if addr == nil { // no connection: a test's recorder
 		return ""
 	}
-	return peerOrigin(r.RemoteAddr, addr.String(), os.Getpid())
+	look := func() string { return peerOrigin(r.RemoteAddr, addr.String(), os.Getpid()) }
+	if c, _ := r.Context().Value(connOriginKey{}).(*connOrigin); c != nil {
+		return c.get(look)
+	}
+	return look()
+}
+
+// connOrigin is what was found out about the program at the other end of one
+// connection. Finding it reads what every process has open, 20 ms of processor
+// time on a busy computer, and a terminal sends all its requests over a few
+// connections. The program at the end of one stays the same.
+type connOrigin struct {
+	mu    sync.Mutex
+	known bool
+	why   string
+}
+
+type connOriginKey struct{}
+
+// withConnOrigin is the http.Server's ConnContext.
+func withConnOrigin(ctx context.Context, _ net.Conn) context.Context {
+	return context.WithValue(ctx, connOriginKey{}, &connOrigin{})
+}
+
+func (c *connOrigin) get(look func() string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.known {
+		c.why = look()
+		c.known = c.why != fromUnknown // it may be seen the next time
+	}
+	return c.why
 }

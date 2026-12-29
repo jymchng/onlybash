@@ -134,8 +134,9 @@ func (c *Client) setTerminal(req *http.Request) {
 // baseLoc is the server's address, shared by a client and its Rebase
 // copies so a rebind moves them all.
 type baseLoc struct {
-	mu  sync.RWMutex
-	url string
+	mu     sync.RWMutex
+	url    string
+	unsure map[[32]byte]unsureKey // submit.go
 }
 
 // New builds a client for the given base URL (e.g. http://localhost:8080).
@@ -204,6 +205,11 @@ func (c *Client) Reconnect(ctx context.Context) error {
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
+	return c.doKeyed(ctx, method, path, "", body, out)
+}
+
+// doKeyed is do with an Idempotency-Key, unless key is empty.
+func (c *Client) doKeyed(ctx context.Context, method, path, key string, body, out any) error {
 	var raw []byte
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -214,7 +220,7 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	}
 	deadline := time.Now().Add(HandoverRetryLimit)
 	for {
-		err := c.doOnce(ctx, method, path, raw, body != nil, out)
+		err := c.doOnce(ctx, method, path, key, raw, body != nil, out)
 		if c.insideTurn && IsDaemonHandover(err) {
 			return errs.Errorf("the daemon starts nothing new until its running turns have ended, because another version of OnlyBash takes over then. This command is part of a turn, so waiting would hold up both: run it again after the turn: %w", err)
 		}
@@ -248,7 +254,7 @@ func (c *Client) patient(ctx context.Context) *http.Client {
 	return &hc
 }
 
-func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, hasBody bool, out any) error {
+func (c *Client) doOnce(ctx context.Context, method, path, key string, raw []byte, hasBody bool, out any) error {
 	var rdr io.Reader
 	if hasBody {
 		rdr = bytes.NewReader(raw)
@@ -262,6 +268,9 @@ func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, ha
 		calls.SetHeader(req.Header, "Content-Type", "application/json")
 	}
 	calls.SetHeader(req.Header, "Accept", "application/json")
+	if key != "" {
+		calls.SetHeader(req.Header, "Idempotency-Key", key)
+	}
 	sayProgram(req)
 	c.setTerminal(req)
 	if c.token != "" {
