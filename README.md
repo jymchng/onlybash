@@ -75,6 +75,8 @@ onlybash stop && rm ~/.local/bin/onlybash
 rm -rf ~/.onlybash     # also your settings, keys and conversations
 ```
 
+On Windows: [three steps](docs/windows.md).
+
 From source (Go 1.26+):
 
 ```sh
@@ -206,7 +208,7 @@ onlybash skills
 
 [All documents](docs/README.md) · [Commands and tools](docs/reference.md) ·
 [TUI](docs/tui.md) · [Configuration](docs/configuration.md) ·
-[Permissions](docs/configuration.md#permissions) ·
+[Permissions](docs/configuration.md#permissions) · [On Windows](docs/windows.md) ·
 [Compared with Claude Code](docs/parity.md) ·
 [Architecture](docs/ARCHITECTURE.md) · [API](docs/api.md) ·
 [Protocol](docs/protocol.md) · [Deployment](docs/DEPLOYMENT.md) ·
