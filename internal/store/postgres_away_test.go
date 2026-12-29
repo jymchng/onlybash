@@ -162,6 +162,18 @@ func TestLostAnswersSaveNothingTwice(t *testing.T) {
 			t.Errorf("numbers %d, %d in round %d", evs[0].Seq, evs[1].Seq, i)
 		}
 	}
+	for range 2 {
+		lose("INSERT INTO spending ", func() error {
+			err := p.AddSpendingOnce(ctx, "one", core.Spending{Day: "2026-12-29", Model: "m", Session: "ses", Provider: "p", InputTokens: 5})
+			if err != nil {
+				err = p.AddSpendingOnce(ctx, "one", core.Spending{Day: "2026-12-29", Model: "m", Session: "ses", Provider: "p", InputTokens: 5})
+			}
+			return err
+		})
+	}
+	if spent, err := p.ListSpending(ctx, "2026-12-29"); err != nil || len(spent) != 1 || spent[0].InputTokens != 5 {
+		t.Errorf("spent %+v, %v", spent, err)
+	}
 	got, err := p.ListEvents(ctx, "tsk", 0, 0)
 	if err != nil || len(got) != 6 {
 		t.Fatalf("%d events, %v", len(got), err)
