@@ -316,6 +316,9 @@ func (d *Driver) adopt(run *core.WorkflowRun, stopped bool) error {
 	}
 	a := d.newActive(run, inst)
 	a.reattach = run.PhaseTaskID != ""
+	if p, ok := inst.(interface{ Pending() *core.Question }); ok && !a.reattach && run.State == core.WorkflowRunning {
+		a.ask = p.Pending() // asked again, instead of another attempt
+	}
 	a.stopped = stopped
 	live := !run.State.Terminal() // read before others can find the run
 	d.mu.Lock()
@@ -434,10 +437,11 @@ func (d *Driver) Pause(ctx context.Context, id, reason string) (*core.WorkflowRu
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.run.State != core.WorkflowRunning {
+	if a.run.State != core.WorkflowRunning && a.run.ResumeAt == nil {
 		return nil, badState(a.run, "pause")
 	}
 	a.run.State, a.run.PauseReason = core.WorkflowPaused, reason
+	a.run.PauseDetail, a.run.ResumeAt, a.run.Waits = "", nil, 0
 	if a.askCancel != nil {
 		a.askCancel()
 	}
@@ -467,11 +471,11 @@ func (d *Driver) Resume(ctx context.Context, id string) (*core.WorkflowRun, erro
 	if terr != nil {
 		return nil, terr
 	}
-	prev, reason := a.run.State, a.run.PauseReason
-	a.run.State, a.run.PauseReason = next, ""
+	prev, reason, detail, at, waits := a.run.State, a.run.PauseReason, a.run.PauseDetail, a.run.ResumeAt, a.run.Waits
+	a.run.State, a.run.PauseReason, a.run.PauseDetail, a.run.ResumeAt, a.run.Waits = next, "", "", nil, 0
 	a.inst.Resumed()
 	if err := d.saveLocked(a, false); err != nil {
-		a.run.State, a.run.PauseReason = prev, reason
+		a.run.State, a.run.PauseReason, a.run.PauseDetail, a.run.ResumeAt, a.run.Waits = prev, reason, detail, at, waits
 		return nil, err
 	}
 	a.unstored = false
@@ -495,7 +499,7 @@ func (d *Driver) Cancel(ctx context.Context, id string) (*core.WorkflowRun, erro
 		defer a.mu.Unlock()
 		return nil, badState(a.run, "cancel")
 	}
-	a.run.State = next
+	a.run.State, a.run.ResumeAt = next, nil
 	err = d.storeStopLocked(a)
 	if errors.Is(err, ErrOwnerConflict) {
 		a.mu.Unlock()
@@ -625,9 +629,22 @@ func (d *Driver) loop(a *active) {
 			continue
 		}
 		if a.run.State != core.WorkflowRunning || a.personTask != "" || a.ask != nil {
+			var due <-chan time.Time
+			if a.personTask == "" && a.ask == nil {
+				if d.goOnLocked(a) {
+					a.mu.Unlock()
+					continue
+				}
+				if a.run.ResumeAt != nil {
+					// Looked at often: a timer stands still while the computer sleeps.
+					due = time.After(min(waitLook, max(time.Millisecond, a.run.ResumeAt.Sub(d.opts.Clock()))))
+				}
+			}
 			a.mu.Unlock()
 			select {
 			case <-a.wake:
+				continue
+			case <-due:
 				continue
 			case <-d.ctx.Done():
 				return
@@ -748,6 +765,9 @@ func (d *Driver) apply(a *active, out PhaseOutcome) {
 	if out.ToolsRan == 0 && out.State != core.TaskCancelled {
 		out.ToolsRan = d.host.ToolsRan(d.ctx, out.TaskID)
 	}
+	if h, ok := d.host.(failureHost); ok && out.State == core.TaskFailed {
+		out.Failure, out.RetryAt = h.Failure(d.ctx, out.TaskID)
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.run.PhaseTaskID == out.TaskID {
@@ -779,8 +799,12 @@ func (d *Driver) verdictLocked(a *active, v Verdict, err error) {
 		a.run.State, a.run.PauseReason = core.WorkflowFailed, v.Fail
 		event = "workflow.failed"
 	case v.Pause != "" && a.run.State == core.WorkflowRunning:
-		a.run.State, a.run.PauseReason = core.WorkflowPaused, v.Pause
+		a.run.State, a.run.PauseReason, a.run.PauseDetail = core.WorkflowPaused, v.Pause, v.Detail
+		d.waitLocked(a, v)
 		event = "workflow.paused"
+	}
+	if v.Pause == "" {
+		a.run.Waits = 0 // the provider answered
 	}
 	if err := d.saveLocked(a, false); err != nil {
 		return

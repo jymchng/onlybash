@@ -10,7 +10,7 @@ has nothing to say about.
 API: each method and path in the tables of docs/api.md is a route of the server.
 Names: the subcommands and flags of `onlybash ...` in the text are in --help.
 """
-import concurrent.futures, fcntl, glob, http.server, json, os, pty, re, select, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, urllib.error, urllib.request
+import concurrent.futures, fcntl, glob, http.server, json, os, pty, random, re, select, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, urllib.error, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -110,10 +110,18 @@ class Model(http.server.BaseHTTPRequestHandler):
                         {**base, "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}]) + b"data: [DONE]\n\n", "text/event-stream")
 
 
+PORTS, PORTS_LOCK = iter(random.sample(range(20000, 30000), 10000)), threading.Lock()
+
+
 def free_port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    """A port for a server that starts later. Not one of those the system gives
+    to connections (32768 and up): it would be taken by then. Nor one twice."""
+    while True:
+        with PORTS_LOCK: port = next(PORTS)
+        with socket.socket() as s:
+            try: s.bind(("127.0.0.1", port))
+            except OSError: continue
+            return port
 
 
 def blocks(page):

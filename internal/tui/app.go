@@ -1082,7 +1082,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
 				m.menuOpen, m.mentionOpen = false, false
-			} else if m.leaveLimit() {
+			} else if m.leaveLimit() || m.leaveGoalRetry() {
 				return m, nil
 			}
 			return m, m.confirmExit(false)
@@ -1199,7 +1199,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				// after it, as when main's turn is interrupted.
 				return m, m.interrupt()
 			}
-			if m.leaveLimit() {
+			if m.leaveLimit() || m.leaveGoalRetry() {
 				return m, nil
 			}
 			if cmd, done := m.endLoop(); done {
@@ -1436,7 +1436,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	case goalRemoteMsg:
 		m.applyRemoteGoal(msg)
-		return m, nil
+		return m, m.offerGoal()
+	case takeGoalMsg:
+		return m, m.takeGoal(msg)
+	case goalRetryMsg:
+		return m, m.applyGoalRetry(msg)
 
 	case serverWakesMsg:
 		m.serverWakes = msg.on
@@ -1601,7 +1605,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case viewersGoneMsg:
 		m.applyViewersGone(msg)
-		return m, nil
+		return m, m.fetchGoal(m.sessionID)
 
 	case notifyReconnectMsg:
 		return m, m.openNotes()
@@ -2940,8 +2944,12 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.notify.turnEnd = turnFailed
 		m.history = append(m.history, m.errorLine(msg))
 		wait := m.waitForLimit(ev, time.Now())
-		m.pauseGoalAfterFailure(msg)
-		return m, tea.Batch(wait, m.readEvent())
+		failure, _ := ev.Data["failure"].(string)
+		retry, waits := m.retryGoal(failure, false)
+		if !waits {
+			m.pauseGoalAfterFailure(msg)
+		}
+		return m, tea.Batch(wait, retry, m.readEvent())
 	case "task.cancelled":
 		m.pauseGoal()
 		m.flushNotices()

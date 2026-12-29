@@ -1404,6 +1404,9 @@ func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
 	data := endPayload(st, "error", err.Error())
 	data["reason"] = failReason(st, err)
+	if kind := model.Failure(err); kind != "" {
+		data["failure"] = kind
+	}
 	if st.partial != "" {
 		data["partial_output"] = st.partial
 	}

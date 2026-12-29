@@ -160,7 +160,7 @@ func (h *scheduler) skipClosed(ctx context.Context, s *core.Schedule, now time.T
 	if now.Sub(*s.NextAt) < scheduleGrace {
 		return s, true
 	}
-	next, ok := s.NextSlot(now, time.Local)
+	next, ok := s.NextSlot(now, h.zone.now())
 	if !ok {
 		_ = h.Delete(ctx, s.ID)
 		s = s.Clone()

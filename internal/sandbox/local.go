@@ -107,6 +107,10 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	if req.Bound {
 		req.Prelude = boundPrelude + req.Prelude
 	}
+	last := req.notAfterUs(path)
+	if last {
+		req.Prelude = lastPrelude + req.Prelude
+	}
 	cmd := shell.Command(runCtx, path, req.Prelude+req.Command)
 	cmd.Dir = dir
 	cmd.Env = l.buildEnv(req.Env)
@@ -114,6 +118,13 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	cmd.Stdin = strings.NewReader(req.Stdin)
 	if req.Bound {
 		release, err := bind(cmd, path)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+	}
+	if last {
+		release, err := bindLast(cmd)
 		if err != nil {
 			return nil, err
 		}
