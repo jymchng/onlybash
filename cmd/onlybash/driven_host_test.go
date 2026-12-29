@@ -157,10 +157,11 @@ func TestProgramAnswersAQuestion(t *testing.T) {
 		`{"behavior":"allow"}`:                 "declined to answer",
 		`{"behavior":"deny","message":"busy"}`: "declined to answer",
 	} {
-		_, url, sid := goalFlowServer(t, model.NewScript(
+		read := &seenProvider{text: told, Provider: model.NewScript(
 			model.ScriptStep{ToolCalls: []model.ToolCall{gfCall("ask_user_question", question)}},
 			model.ScriptStep{Text: "done"},
-		))
+		)}
+		_, url, sid := goalFlowServer(t, read)
 		t.Chdir(t.TempDir())
 		d := drive(t, "--server", url, "--resume", sid, "--permission-prompts", "host")
 		d.send(userLine("go"))
@@ -169,10 +170,10 @@ func TestProgramAnswersAQuestion(t *testing.T) {
 			t.Fatalf("%v", ask)
 		}
 		d.send(answerLine(ask["request_id"], answer))
-		if said, _ := json.Marshal(d.next("user", "")); !strings.Contains(string(said), told) {
-			t.Errorf("%s: the model reads %s", answer, said)
-		}
 		d.next("result", "success")
+		if !read.seen.Load() {
+			t.Errorf("%s: the model did not read %s", answer, told)
+		}
 		if code := d.end(); code != 0 {
 			t.Errorf("exit %d: %s", code, d.errb.String())
 		}
