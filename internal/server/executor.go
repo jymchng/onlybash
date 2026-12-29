@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
@@ -52,6 +53,10 @@ type Executor struct {
 
 	mu       sync.Mutex
 	inflight map[string]context.CancelFunc
+	// stopsWait counts the stops the store has not taken (stop_unstored.go).
+	stopsWait atomic.Int32
+	stopsCtx  context.Context
+	stopsEnd  context.CancelFunc
 	// leased stops each run that holds a task lease, subagents' too.
 	leased map[string]func()
 	// children are the subagents' runs, apart from inflight, which counts
@@ -94,6 +99,7 @@ func (s *Server) NewExecutor() *Executor {
 		endDue:       map[string]*sessionEnd{},
 		ended:        map[string]*sessionEnd{},
 	}
+	e.stopsCtx, e.stopsEnd = context.WithCancel(context.Background())
 	e.usedSkills.Load, e.usedSkills.Save = e.loadSkillHooks, e.saveSkillHooks
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
 	return e

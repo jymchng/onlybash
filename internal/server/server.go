@@ -280,6 +280,8 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetTaskExecutor(exec.Run)
 	apiSrv.SetTaskCanceller(exec.Cancel)
 	apiSrv.Interrupted = exec.Interrupted
+	apiSrv.StopUnstored = exec.stopUnstored
+	s.closers = append(s.closers, func() error { exec.stopsEnd(); return nil })
 	apiSrv.SetModelSwitchHooks(exec)
 	apiSrv.TaskActive = exec.active
 	apiSrv.FlushSpending, apiSrv.ProjectKey = s.ledger.flush, s.spendingProject

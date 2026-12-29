@@ -52,6 +52,10 @@ type Modes struct {
 	Save func(ctx context.Context, sessionID string, m core.PermissionMode, chosen bool) error
 	Keep func(sessionID string, m core.PermissionMode) error
 	Drop func(sessionID string)
+	// LoadRules and KeepRules have the deny and ask rules that hooks made for
+	// a conversation outlive the daemon.
+	LoadRules func(sessionID string) (StrictRules, error)
+	KeepRules func(sessionID string, rules StrictRules) error
 
 	mu       sync.Mutex
 	saving   map[string]*modeSaving

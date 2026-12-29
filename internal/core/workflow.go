@@ -85,6 +85,9 @@ type WorkflowRun struct {
 	CreatedAt   time.Time         `json:"created_at"`
 	UpdatedAt   time.Time         `json:"updated_at"`
 	FinishedAt  *time.Time        `json:"finished_at,omitempty"`
+	// Unsaved says for a person that the run is stopped but that this could not
+	// be stored yet. Only the answer to a stop has it.
+	Unsaved string `json:"unsaved,omitempty"`
 }
 
 // Clone is a deep copy.
