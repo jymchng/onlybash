@@ -158,9 +158,9 @@ func (m *model) fileKey(key string) (tea.Cmd, bool) {
 func (m *model) fileMouse(msg tea.MouseMsg) tea.Cmd {
 	switch msg.Button {
 	case tea.MouseButtonWheelUp:
-		m.scrollFile(-scrollLines)
+		m.scrollFile(-m.wheelLines())
 	case tea.MouseButtonWheelDown:
-		m.scrollFile(scrollLines)
+		m.scrollFile(m.wheelLines())
 	case tea.MouseButtonLeft:
 		if msg.Y == 0 && m.side.window-msg.X <= 3 {
 			return m.closeFile()

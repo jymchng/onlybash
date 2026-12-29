@@ -669,6 +669,18 @@ func runNotice(s *client.Shell) core.Notice {
 		n = core.Notice{Text: i18n.F("Workflow %q did not finish: %s", s.Workflow.Name, s.Workflow.Error), State: "failed"}
 	}
 	n.Text += " · " + i18n.N(len(s.Workflow.Agents), "%d agent", "%d agents")
+	bad := 0
+	for _, a := range s.Workflow.Agents {
+		if a.State == "failed" {
+			bad++
+		}
+	}
+	if bad > 0 {
+		n.Text += i18n.F(", %d failed", bad)
+		if s.State == "completed" {
+			n.State = "failed"
+		}
+	}
 	if s.EndedAt != nil {
 		n.Text += " · " + shortDuration(s.Ran(*s.EndedAt).Round(time.Second))
 	}

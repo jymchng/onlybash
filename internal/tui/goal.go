@@ -49,6 +49,9 @@ type goalState struct {
 	// agents hub) and the last of its turns already checked.
 	session     string
 	checkedTask string
+	// failures of the provider in a row, and when the next try starts.
+	failures int
+	retryAt  time.Time
 }
 
 type goalCheckedMsg struct {
@@ -67,6 +70,15 @@ func goalPrompt(cond string) string {
 
 func goalContinue(cond, reason string) string {
 	return core.GoalTurnHead + cond + core.GoalTurnRest + strings.TrimSpace(reason) + " Keep working toward it and stop when it is met."
+}
+
+// goalClears reports a word that ends the goal, as in Claude Code.
+func goalClears(args string) bool {
+	switch args {
+	case "clear", "off", "stop", "reset", "none", "cancel":
+		return true
+	}
+	return false
 }
 
 // goalCommand runs /goal [condition|clear].
@@ -89,7 +101,7 @@ func (m *model) goalCommand(args string) tea.Cmd {
 		return m.fetchGoal(m.sessionID)
 	case m.viewKey != "":
 		return m.viewGoalCommand(args, reply)
-	case args == "clear" || args == "off" || args == "stop":
+	case goalClears(args):
 		m.history = append(m.history, command)
 		if m.goal == nil && m.mainRemote != nil {
 			// Set by another terminal: clearing it here stops that one's
@@ -144,6 +156,14 @@ func (m *model) afterTurnGoal(err error) tea.Cmd {
 		g.paused = true
 		return nil
 	}
+	g.failures = 0
+	return m.checkGoal()
+}
+
+// checkGoal asks the server whether the goal is met.
+func (m *model) checkGoal() tea.Cmd {
+	g := m.goal
+	g.retryAt = time.Time{}
 	if m.backgroundAgentsWorking() {
 		// Subagents still work on it: judging now would only make the
 		// model start more of them. When one finishes the main agent is
@@ -212,10 +232,14 @@ func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
 		return nil
 	}
 	if msg.err != nil {
+		if cmd, waits := m.retryGoal(checkFailure(msg.err), true); waits {
+			return cmd
+		}
 		g.paused = true
 		m.history = append(m.history, m.errorLine(i18n.T("The goal is paused: it could not be checked. ")+m.errText(msg.err, i18n.T("send a message."))))
 		return nil
 	}
+	g.failures = 0
 	g.tokens += msg.res.Tokens
 	if msg.res.Met {
 		m.history = append(m.history, m.goalEnded(g, msg.res))
@@ -244,6 +268,9 @@ func (m *model) goalIndicator() string {
 		state, set = g.status(), g.set
 	} else {
 		state, set = remote.Status, remote.SetAt
+	}
+	if g != nil && m.goalRetries() {
+		return "◎ /goal " + i18n.F("waits · tries again at %s", m.opts.clock(g.retryAt))
 	}
 	if state == core.GoalPaused {
 		return "◎ /goal " + i18n.Look(state)
@@ -288,6 +315,8 @@ func (m *model) goalTab(width int) []string {
 		}
 	} else if g.checking {
 		status = i18n.T("Checking the goal condition")
+	} else if m.goalRetries() {
+		status = i18n.F("The provider does not answer · tries again at %s · esc to pause", m.opts.clock(g.retryAt))
 	}
 	lines := []string{st.dim.Render(status), ""}
 	lines = append(lines, strings.Split(wrap(i18n.T("Goal:  ")+g.cond, max(1, width-4)), "\n")...)
@@ -296,7 +325,7 @@ func (m *model) goalTab(width int) []string {
 
 func (m *model) pauseGoal() {
 	if m.goal != nil {
-		m.goal.checking = false
+		m.goal.checking, m.goal.retryAt = false, time.Time{}
 		m.goal.paused = true
 	}
 }
@@ -310,6 +339,7 @@ var (
 )
 
 func (m *model) pauseGoalAfterFailure(message string) {
+	worked := m.goal != nil && !m.goal.paused
 	m.pauseGoal()
 	quota := quotaLimitError.MatchString(message)
 	rateLimited := !quota && rateLimitError.MatchString(message)
@@ -328,6 +358,8 @@ func (m *model) pauseGoalAfterFailure(message string) {
 		hint = i18n.T("provider quota exhausted · check provider limits, wait for reset, or use /model")
 	case rateLimited:
 		hint = i18n.T("the request was rate limited · wait before retrying or use /model")
+	case worked:
+		hint = i18n.T("send a message to go on, or /goal clear")
 	default:
 		return
 	}

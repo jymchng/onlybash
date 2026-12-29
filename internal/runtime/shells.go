@@ -398,6 +398,7 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 		req.Timeout = backgroundLimit
 	}
 	req.Background = false
+	req.NotAfterUs = true // nobody could see or stop it
 	sh := &shell{
 		startedNo: no, began: time.Now(),
 		info: ShellInfo{ID: id, SessionID: sessionID, TaskID: taskID, ToolCallID: callID, Command: req.Command,

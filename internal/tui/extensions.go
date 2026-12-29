@@ -71,6 +71,7 @@ func taskMetadata(o *Options) map[string]string {
 		// Nobody wakes a print-mode run later: it waits for its
 		// background agents before it answers.
 		md["await_background_agents"] = "true"
+		md[core.MetaEndUnread] = "true"
 		md[runtime.WaitCeilingKey] = strconv.FormatInt(printWait().Milliseconds(), 10)
 		if o.InputFormat != "stream-json" {
 			md["one_prompt"] = "true" // runtime.OnePromptKey
@@ -141,6 +142,9 @@ func taskMetadata(o *Options) map[string]string {
 	}
 	if o.HookEvents {
 		md["hook_events"] = "true"
+	}
+	if o.HostAnswers {
+		md[core.MetaPromptHost] = "true"
 	}
 	if o.RefusePrompts {
 		md["permission_prompts"] = "none"
@@ -337,6 +341,7 @@ func (m *model) applySkills(msg skillsLoadedMsg) {
 	m.showCosts(msg.list.Uses)
 	if msg.show && m.skillsPanel != nil { // not closed meanwhile
 		m.openSkillsSheet(m.allSkills(), msg.list.Problems)
+		m.skillsPanel.locked = msg.list.Locked
 	}
 }
 

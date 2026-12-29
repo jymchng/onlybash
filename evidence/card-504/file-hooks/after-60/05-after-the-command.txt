@@ -1,0 +1,33 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo/…
+
+  1 user hook needs approval · /hooks
+
+❯ run: printf "package main\n\nfunc  main() {}\n" > main.go
+
+● Bash(printf "package main\n\nfunc  main() {}\n" > main.go)
+  ⎿  (No output)
+     Changed main.go (+2 -0)
+        1   package main
+        2 +
+        3 + func  main() {}
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Brewed for 0s · done 03:03 · 240 tokens
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents

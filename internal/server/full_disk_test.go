@@ -103,8 +103,14 @@ func TestConversationOutlivesAFullDisk(t *testing.T) {
 	if err != nil || !strings.Contains(string(b), "answer two") || !strings.Contains(string(b), "answer three") {
 		t.Fatalf("%v, on disk:\n%s", err, b)
 	}
+	// On Windows a file that something reads just now is written at a later
+	// try, as the daemon does it too.
+	for end := time.Now().Add(20 * time.Second); w.srv.unsaved() && time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		saveNow(w.srv)
+	}
 	if n, _ := w.srv.Activity(); n != 0 {
-		t.Error("still unsaved")
+		reason, _ := w.srv.Unsaved()
+		t.Errorf("%d still at work or unsaved: %q", n, reason)
 	}
 	b, _ = os.ReadFile(filepath.Join(data, "state.json"))
 	if !strings.Contains(string(b), three.ID) {

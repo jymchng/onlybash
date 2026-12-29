@@ -1,0 +1,43 @@
+
+  You have settings of Claude Code. /import claude lists
+  what it can bring over; its files stay as they are.
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mImport[0m
+
+  [38;5;37m❯ [✔] setting hooks[39m
+    [ ] setting model
+    [✔] setting permissions.additionalDirectories
+    [✔] setting permissions.allow
+    [✔] setting permissions.ask
+    [✔] setting permissions.deny
+    [✔] setting statusLine
+    [✔] setting cleanupPeriodDays, copyOnSelect,
+    editorMode, env.ONLYBASH_MAX_OUTPUT_TOKENS (there
+    CLAUDE_CODE_MAX_OUTPUT_TOKENS), env.DISABLE_TELEMETRY,
+    env.HTTPS_PROXY, env.NODE_OPTIONS,
+    includeCoAuthoredBy, modelSettings,
+    permissions.defaultMode, theme
+    [✔] MCP server files
+    [✔] MCP server github
+    [✔] key bindings keybindings.json
+    [✔] setting hooks (this project)
+    [ ] setting permissions.allow of the repository (this
+    project, only you)
+    [✔] setting permissions.deny (this project)
+    [✔] setting permissions.allow (this project, only you)
+    [✔] setting outputStyle (this project, only you)
+    [✔] MCP server db
+    [✔] notes about this project
+
+  [38;5;245m~/.claude/settings.json → ~/.onlybash/settings.json[39m
+  [38;5;245m2 on PostToolUse, Notification[39m
+  [38;5;245mnone runs until you look at them and approve them:[39m
+    [38;5;245m/hooks[39m
+  [38;5;245mscripts stay where they are[39m
+
+  [38;5;245mOnlyBash reads ~/.claude/CLAUDE.md as it is.[39m
+  [38;5;245mOnlyBash reads ~/.claude/skills as it is.[39m
+  [38;5;245mOnlyBash reads ~/.claude/commands as it is.[39m
+  [38;5;245m↓ 21 more[39m
+
+  [38;5;245m↑/↓ · space to mark · enter to import · esc to close[39m

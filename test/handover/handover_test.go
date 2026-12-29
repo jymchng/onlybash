@@ -227,12 +227,15 @@ func TestReleasedHandsOver(t *testing.T) {
 	}
 
 	// And back: the released version reads what the new one wrote.
+	// It takes over once the last turn's snapshot is written.
 	w.install(released)
+	w.wait("the released version is back", func() bool {
+		w.run("agents", "--json")
+		_, l := w.api()
+		return l.Version == first.Version
+	})
 	if out := w.run("--resume", talk, "-p", "four"); !strings.Contains(out, "4 prompts so far") {
 		t.Fatalf("back on the released version: %q", out)
-	}
-	if _, l := w.api(); l.Version != first.Version {
-		t.Fatalf("the daemon is %s, not %s", l.Version, first.Version)
 	}
 	c, _ = w.api()
 	sessions, err = c.ListSessions(t.Context(), nil)
