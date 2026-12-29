@@ -19,6 +19,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/disk"
@@ -76,8 +77,17 @@ func (s *folderTrusts) find(folder string) *folderTrust {
 	return nil
 }
 
+// decodedTrusts is the last content of the store and what it means. A turn
+// reads the store about sixty times, so that a change counts at once, and it
+// grows with every folder a person trusts.
+var decodedTrusts atomic.Pointer[struct {
+	data []byte
+	s    folderTrusts
+}]
+
 // readFolderTrusts reads the store. Anything but a readable file of a known
-// version is an error, and trusts nothing.
+// version is an error, and trusts nothing. Others have the same answer: who
+// changes it takes a clone.
 func readFolderTrusts() (s folderTrusts, path string, err error) {
 	home := Home()
 	if !filepath.IsAbs(home) {
@@ -91,13 +101,28 @@ func readFolderTrusts() (s folderTrusts, path string, err error) {
 	if err != nil {
 		return s, path, err
 	}
+	if known := decodedTrusts.Load(); known != nil && bytes.Equal(known.data, data) {
+		return known.s, path, nil
+	}
 	if err := json.Unmarshal(data, &s); err != nil {
 		return folderTrusts{}, path, errs.Errorf("%s: %w (delete it to start again)", path, err)
 	}
 	if s.Version != folderTrustVersion {
 		return folderTrusts{}, path, errs.Errorf("%s: version %d is not known to this OnlyBash", path, s.Version)
 	}
+	decodedTrusts.Store(&struct {
+		data []byte
+		s    folderTrusts
+	}{data, s})
 	return s, path, nil
+}
+
+func (s *folderTrusts) clone() folderTrusts {
+	c := folderTrusts{Version: s.Version, Folders: slices.Clone(s.Folders)}
+	for i := range c.Folders {
+		c.Folders[i].Hashes = slices.Clone(c.Folders[i].Hashes)
+	}
+	return c
 }
 
 // changeFolderTrust applies edit to a folder's entry; one left without an
@@ -110,6 +135,7 @@ func changeFolderTrust(folder string, edit func(*folderTrust)) error {
 			if err != nil {
 				return nil, err
 			}
+			s = s.clone()
 			f := s.find(folder)
 			if f == nil {
 				s.Folders = append(s.Folders, folderTrust{Folder: folder})

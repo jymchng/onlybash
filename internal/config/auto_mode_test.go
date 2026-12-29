@@ -111,3 +111,22 @@ func TestEditAutoModeEntries(t *testing.T) {
 		t.Fatal("an unknown list")
 	}
 }
+
+// A variable is a text, also one that looks like a number.
+func TestSetVariable(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	for _, value := range []string{"4", "true", "[1]", "x y"} {
+		if err := SetSetting("env.OB_TEST", value); err != nil {
+			t.Errorf("%s: %v", value, err)
+		}
+		if s, err := readKnown(SettingsPath()); err != nil || s.Env["OB_TEST"] != value {
+			t.Errorf("%s: %v %v", value, s, err)
+		}
+	}
+	if err := SetSetting("env.OB_TEST", ""); err != nil {
+		t.Error(err)
+	}
+	if s, err := readKnown(SettingsPath()); err != nil || len(s.Env) != 0 {
+		t.Errorf("%v %v", s, err)
+	}
+}

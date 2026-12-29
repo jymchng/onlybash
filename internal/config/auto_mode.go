@@ -45,6 +45,12 @@ func AutoModeEntries(sources []string, flag ...*Settings) []PermissionRule {
 	return out
 }
 
+// HasAutoMode reports whether the user's settings.json has an autoMode.
+func HasAutoMode() (bool, error) {
+	s, err := readKnown(SettingsPath())
+	return err == nil && s.AutoMode != nil, err
+}
+
 // EditAutoModeEntry adds an entry to a list of autoMode in the user's
 // settings, or removes it. The first entry of a list brings "$defaults"
 // along: without it the list would replace the built-in one. It reports

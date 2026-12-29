@@ -48,7 +48,7 @@ func (c *Client) SearchSessions(ctx context.Context, query string, ids []string,
 	case resp.StatusCode >= 400:
 		return decodeError(resp)
 	}
-	for dec := json.NewDecoder(resp.Body); ; {
+	for dec := json.NewDecoder(c.answer(resp.Body)); ; {
 		var l core.SearchLine
 		if err := dec.Decode(&l); err != nil {
 			if errors.Is(err, io.EOF) {

@@ -15,7 +15,8 @@ type ModelSetting struct {
 	EffortLevel string `json:"effortLevel,omitempty"`
 	// MaxEffortLevel stands for the file's own maxEffortLevel.
 	MaxEffortLevel string `json:"maxEffortLevel,omitempty"`
-	// Claude Code's other field: accepted, not used.
+	// AutoCompactWindow is the window it is compacted in, tokens or "auto"
+	// (compact_model.go).
 	AutoCompactWindow any     `json:"autoCompactWindow,omitempty"`
 	Comment           Comment `json:"$comment,omitempty"`
 }
@@ -38,11 +39,12 @@ type EffortSettings struct {
 }
 
 type effortLayer struct {
-	path   string // "--settings" for the flag
-	user   bool   // the person's own file for every project
-	level  string
-	max    string
-	models map[string]ModelSetting
+	path    string // "--settings" for the flag
+	user    bool   // the person's own file for every project
+	level   string
+	max     string
+	compact int // autoCompactTokens
+	models  map[string]ModelSetting
 }
 
 // cap is the highest level the file lets a model have, "" for no limit.
@@ -126,9 +128,9 @@ type SavedEffort struct {
 }
 
 func (s *Settings) addEffort(path string, from *Settings) {
-	if from.EffortLevel != "" || from.MaxEffortLevel != "" || len(from.ModelSettings) > 0 {
+	if from.EffortLevel != "" || from.MaxEffortLevel != "" || from.AutoCompactTokens > 0 || len(from.ModelSettings) > 0 {
 		s.efforts = append(s.efforts, effortLayer{path: path, user: path == SettingsPath() && !from.committed,
-			level: from.EffortLevel, max: from.MaxEffortLevel, models: from.ModelSettings})
+			level: from.EffortLevel, max: from.MaxEffortLevel, compact: from.AutoCompactTokens, models: from.ModelSettings})
 	}
 }
 

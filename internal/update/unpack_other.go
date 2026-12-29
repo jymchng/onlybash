@@ -30,7 +30,7 @@ func unpack(archive []byte) ([]byte, error) {
 			return nil, err
 		}
 		if h.Typeflag == tar.TypeReg && filepath.Base(h.Name) == "onlybash" {
-			return io.ReadAll(tr)
+			return readProgram(tr)
 		}
 	}
 }
