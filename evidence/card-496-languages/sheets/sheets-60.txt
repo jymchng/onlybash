@@ -1,0 +1,512 @@
+=== en · /diff
+❯ run: touch one.txt
+
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":83,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Brewed for 0s · done 08:27 · 0 tokens
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Uncommitted changes · no commits yet
+  source Current
+
+  2 files changed  +1 -0
+  ❯    +1 -0    a.go · new
+       +0 -0    one.txt · new
+
+  enter to open · tab for a turn · ctrl+x b to compare ·
+  esc to close
+
+=== en · /diff, a file
+❯ run: touch one.txt
+
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":83,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Brewed for 0s · done 08:27 · 0 tokens
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Uncommitted changes · no commits yet
+  source Current
+
+  a.go  +1 -0  [ask]
+  @@ -0,0 +1,1 @@
+  +package a
+
+  ↑/↓ to scroll · tab to ask about it · esc to go back
+
+=== en · /theme
+❯ run: touch one.txt
+
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":83,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Brewed for 0s · done 08:27 · 0 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Theme
+
+    auto              Follows your terminal's background
+  ❯ dark              Dark mode
+    light             Light mode
+    dark-daltonized   Dark mode (colorblind-friendly)
+    light-daltonized  Light mode (colorblind-friendly)
+    dark-contrast     Dark mode (high contrast)
+    light-contrast    Light mode (high contrast)
+    dark-ansi         Dark mode (ANSI colors only)
+    light-ansi        Light mode (ANSI colors only)
+    New custom theme…
+
+  Syntax highlighting on · ctrl+t to switch it
+  ↑/↓ to look · enter to keep · esc to cancel
+
+=== en · /sandbox
+❯ run: touch one.txt
+
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":83,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Brewed for 0s · done 08:27 · 0 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Sandbox
+
+  Commands in the sandbox can write in the project folder
+    only, and have no network unless sandboxNetwork is on.
+
+    1. Sandbox commands, with auto-allow
+    2. Sandbox commands, with regular permissions
+  ❯ 3. No sandbox ✓
+
+  Kept for this project, in your OnlyBash folder
+
+  ↑/↓ to select · enter to choose · esc to cancel
+
+=== en · /autocompact
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":83,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Brewed for 0s · done 08:27 · 0 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Auto-compact window
+  Current setting for standin-1: 400k tokens (default)
+
+  Auto-compact summarises the conversation as its context
+  nears this size, so the next turn starts from the
+  summary instead of the full history.
+
+  The auto setting uses OnlyBash's default of 400k tokens
+  and is recommended. You can override it below.
+
+  Window: auto
+  ─▲───────────────────────────────────────────────────────
+  auto  100k  200k  300k  400k  500k  600k  700k  800k  900k
+  ───
+   1m
+
+  ←/→ to adjust · enter to apply · esc to cancel
+
+=== en · /effort
+❯ run: touch one.txt
+
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":83,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Brewed for 0s · done 08:27 · 0 tokens
+
+  ⎿  Auto-compact window for standin-1 unchanged: 400k
+     tokens (default)
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Effort
+
+        Faster          Smarter
+        ──────────▲────────────      Ultracode  off
+        low     medium     high      tab to toggle
+
+  ←/→ adjust · s session only · Enter save · Esc cancel
+
+=== en · /changelog
+  d":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Brewed for 0s · done 08:27 · 0 tokens
+
+  ⎿  Auto-compact window for standin-1 unchanged: 400k
+     tokens (default)
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Changelog
+
+  ⌕ type to search
+
+  ❯ 0.8.209   9 features, 7 fixes, 2 security fixes, 8
+    other changes
+    0.8.208   4 features, 5 fixes, 8 security fixes, 3
+    other changes
+    0.8.207   10 features, 8 fixes, 3 security fixes, 2
+    other changes
+    0.8.206   3 security fixes
+    0.8.205   4 features, 10 fixes, 3 security fixes
+    0.8.204   4 features, 5 fixes, 2 other changes
+    0.8.203   3 features, 10 fixes, 3 other changes
+    0.8.202   6 features, 10 fixes, 2 security fixes, 3
+    other changes
+    0.8.201   13 features, 5 fixes, 3 security fixes, 5
+    other changes
+    0.8.200   16 features, 12 fixes, 6 other changes
+    ↓ 160 more
+
+  ↑/↓ to select · enter to read · esc to close
+
+=== en · /btw why is that?
+❯ run: touch one.txt
+
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":83,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Brewed for 0s · done 08:27 · 0 tokens
+
+  ⎿  Auto-compact window for standin-1 unchanged: 400k
+     tokens (default)
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Side question
+
+  ❯ why is that?
+
+  ● The first paragraph is whole. It has two sentences.
+
+    The second paragraph is whole as well.
+
+    The end. This was request 1.
+
+  space to close · ↑/↓ to scroll · c to copy · f to fork
+
+=== en · ctrl+o, ?
+❯ run: touch one.txt
+
+                                           08:27 · standin-1
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (No output)
+
+                                           08:27 · standin-1
+● The command said:
+  {"duration_ms":83,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"","timed_out":false}
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · ctrl+o or esc to close · ? for keys
+  / to search
+  n/N for next/previous match
+  j/k or ↑/↓ by a line
+  ctrl+u/ctrl+d by half a page
+  space/b by a page
+  g/G to the top/bottom
+  {/} for previous/next prompt
+  [ to print to the terminal
+  v to open in $EDITOR
+  ctrl+o, q or esc to close
+
+=== de · /diff
+❯ run: touch one.txt
+
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Gebraut · 0s · fertig um 08:28 · 0 Token
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Änderungen ohne Commit · noch kein Commit
+  Quelle jetzt
+
+  2 Dateien geändert  +1 -0
+  ❯    +1 -0    a.go · neu
+       +0 -0    one.txt · neu
+
+  enter öffnet · tab: eine Runde · ctrl+x b vergleicht ·
+  esc schließt
+
+=== de · /diff, a file
+❯ run: touch one.txt
+
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Gebraut · 0s · fertig um 08:28 · 0 Token
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Änderungen ohne Commit · noch kein Commit
+  Quelle jetzt
+
+  a.go  +1 -0  [fragen]
+  @@ -0,0 +1,1 @@
+  +package a
+
+  ↑/↓ blättert · tab fragt danach · esc geht zurück
+
+=== de · /theme
+❯ run: touch one.txt
+
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Gebraut · 0s · fertig um 08:28 · 0 Token
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Farbschema
+
+    auto              Wie der Hintergrund deines Terminals
+  ❯ dark              Dunkel
+    light             Hell
+    dark-daltonized   Dunkel (bei Farbenblindheit)
+    light-daltonized  Hell (bei Farbenblindheit)
+    dark-contrast     Dunkel (hoher Kontrast)
+    light-contrast    Hell (hoher Kontrast)
+    dark-ansi         Dunkel (nur ANSI-Farben)
+    light-ansi        Hell (nur ANSI-Farben)
+    Neues eigenes Farbschema…
+
+  Farben im Code an · ctrl+t schaltet um
+  ↑/↓ zeigt · enter behält · esc bricht ab
+
+=== de · /sandbox
+❯ run: touch one.txt
+
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Gebraut · 0s · fertig um 08:28 · 0 Token
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Sandbox
+
+  Befehle in der Sandbox können nur im Projektordner
+    schreiben und haben kein Netz, außer mit
+    sandboxNetwork.
+
+    1. Befehle in der Sandbox, ohne Rückfrage
+    2. Befehle in der Sandbox, mit den üblichen Fragen
+  ❯ 3. Keine Sandbox ✓
+
+  Gemerkt für dieses Projekt, in deinem OnlyBash-Ordner
+
+  ↑/↓ bewegt · enter wählt · esc bricht ab
+
+=== de · /autocompact
+● Bash(touch one.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Gebraut · 0s · fertig um 08:28 · 0 Token
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Grenze zum Zusammenfassen
+  Jetzt für standin-1: 400k Token (Standard)
+
+  Nähert sich der Kontext dieser Größe, wird die
+  Unterhaltung zusammengefasst. Die nächste Runde beginnt
+  dann mit der Zusammenfassung statt mit dem ganzen
+  Verlauf.
+
+  Die Einstellung auto nimmt den Standard von OnlyBash,
+  400k Token, und ist empfohlen. Unten kannst du etwas
+  anderes wählen.
+
+  Fenster: auto
+  ─▲───────────────────────────────────────────────────────
+  auto  100k  200k  300k  400k  500k  600k  700k  800k  900k
+  ───
+   1m
+
+  ←/→ ändert · enter übernimmt · esc bricht ab
+
+=== de · /effort
+❯ run: touch one.txt
+
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Gebraut · 0s · fertig um 08:28 · 0 Token
+
+  ⎿  Fenster zum Zusammenfassen für standin-1 unverändert:
+     400k Token (Standard)
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Effort
+
+       Schneller        Klüger
+       ──────────▲────────────      Ultracode  aus
+       low     medium     high      tab schaltet um
+
+  ←/→ ändert · s Sitzung · enter speichert · esc bricht ab
+
+=== de · /changelog
+  ":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Gebraut · 0s · fertig um 08:28 · 0 Token
+
+  ⎿  Fenster zum Zusammenfassen für standin-1 unverändert:
+     400k Token (Standard)
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Neuerungen
+
+  ⌕ tippen sucht
+
+  ❯ 0.8.209   9 Neuerungen, 7 Korrekturen, 2 Korrekturen
+    zur Sicherheit, 8 andere Änderungen
+    0.8.208   4 Neuerungen, 5 Korrekturen, 8 Korrekturen
+    zur Sicherheit, 3 andere Änderungen
+    0.8.207   10 Neuerungen, 8 Korrekturen, 3 Korrekturen
+    zur Sicherheit, 2 andere Änderungen
+    0.8.206   3 Korrekturen zur Sicherheit
+    0.8.205   4 Neuerungen, 10 Korrekturen, 3 Korrekturen
+    zur Sicherheit
+    0.8.204   4 Neuerungen, 5 Korrekturen, 2 andere
+    Änderungen
+    0.8.203   3 Neuerungen, 10 Korrekturen, 3 andere
+    Änderungen
+    0.8.202   6 Neuerungen, 10 Korrekturen, 2 Korrekturen
+    zur Sicherheit, 3 andere Änderungen
+    ↓ 162 weitere
+
+  ↑/↓ bewegt · enter liest · esc schließt
+
+=== de · /btw why is that?
+❯ run: touch one.txt
+
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Gebraut · 0s · fertig um 08:28 · 0 Token
+
+  ⎿  Fenster zum Zusammenfassen für standin-1 unverändert:
+     400k Token (Standard)
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Nebenfrage
+
+  ❯ why is that?
+
+  ● The first paragraph is whole. It has two sentences.
+
+    The second paragraph is whole as well.
+
+    The end. This was request 1.
+
+  Leertaste schließt · ↑/↓ blättert · c kopiert · f Fork
+
+=== de · ctrl+o, ?
+❯ run: touch one.txt
+
+                                           08:28 · standin-1
+● I run it.
+
+● Bash(touch one.txt)
+  ⎿  (Keine Ausgabe)
+
+                                           08:28 · standin-1
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"","timed_out":false}
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Verlauf · ctrl+o oder esc schließt · ? zeigt Tasten
+  / sucht
+  n/N nächster/voriger Treffer
+  j/k oder ↑/↓ eine Zeile
+  ctrl+u/ctrl+d halbe Seite
+  Leertaste/b eine Seite
+  g/G Anfang/Ende
+  {/} vorige/nächste Eingabe
+  [ schreibt ins Terminal
+  v öffnet in $EDITOR
+  ctrl+o, q oder esc schließt
