@@ -13,6 +13,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -28,25 +29,25 @@ func (m *model) debugCommand(args string) tea.Cmd {
 	problem := strings.TrimSpace(args)
 	command := strings.TrimSpace("/debug " + problem)
 	if m.running {
-		m.sessionReply(command, "Wait for the turn to finish.", true)
+		m.sessionReply(command, i18n.T("Wait for the turn to finish."), true)
 		return nil
 	}
 	if m.opts.Client == nil {
-		m.sessionReply(command, "No server to ask.", true)
+		m.sessionReply(command, i18n.T("No server to ask."), true)
 		return nil
 	}
 	started := false
 	if m.opts.DebugLog == "" && m.opts.OpenDebug != nil {
 		path, err := m.opts.OpenDebug()
 		if err != nil {
-			m.sessionReply(command, "The debug log cannot be written. "+m.errText(err, command), true)
+			m.sessionReply(command, i18n.T("The debug log cannot be written. ")+m.errText(err, command), true)
 			return nil
 		}
 		m.opts.DebugLog, started = path, true
 	}
-	text := "Debug log: " + m.opts.DebugLog
+	text := i18n.T("Debug log: ") + m.opts.DebugLog
 	if started {
-		text = "Debug logging is on from here: " + m.opts.DebugLog + ". When the problem comes again, /debug shows more."
+		text = i18n.F("Debug logging is on from here: %s. When the problem comes again, /debug shows more.", m.opts.DebugLog)
 	}
 	m.sessionReply(command, text, false)
 	m.startTurn()

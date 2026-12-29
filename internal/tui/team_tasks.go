@@ -12,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/teamtask"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -50,7 +51,7 @@ func (m *model) applyTeamTasks(msg teamTasksMsg) {
 			label += " (" + t.Owner + ")"
 		}
 		if len(t.BlockedBy) > 0 {
-			label += " · waits for " + strings.Join(t.BlockedBy, ", ")
+			label += i18n.T(" · waits for ") + strings.Join(t.BlockedBy, ", ")
 		}
 		m.todos = append(m.todos, todoItem{Content: termtext.Printable(label), Status: t.Status})
 	}

@@ -14,6 +14,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 const (
@@ -117,12 +118,12 @@ func knownTerminal(getenv func(string) string) string {
 // text is what the terminal shows without a preview. The folder's name may
 // come from a repository, so only printable characters of it are kept.
 func (k notice) text(folder string) string {
-	s := "OnlyBash finished"
+	s := i18n.T("OnlyBash finished")
 	switch k {
 	case noticeFailed:
-		s = "OnlyBash stopped with an error"
+		s = i18n.T("OnlyBash stopped with an error")
 	case noticeAsk:
-		s = "OnlyBash needs an answer"
+		s = i18n.T("OnlyBash needs an answer")
 	}
 	name := strings.Map(func(r rune) rune {
 		if !unicode.IsPrint(r) {
@@ -136,7 +137,7 @@ func (k notice) text(folder string) string {
 	if folder == "" || strings.Trim(name, `./\ `) == "" {
 		return s
 	}
-	return s + " in " + name
+	return i18n.F("%s in %s", s, name)
 }
 
 // sequence is the bytes that make the terminal show text.

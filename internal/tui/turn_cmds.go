@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/binary"
+
+	"errors"
 	"fmt"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
-	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/rulecheck"
 	"os"
 	"os/exec"
@@ -35,9 +37,9 @@ func (m *model) addDirCommand(args string) tea.Cmd {
 	case err != nil:
 		m.sessionReply(command, err.Error(), true)
 	case !added:
-		m.sessionReply(command, abs+" is already a working directory.", false)
+		m.sessionReply(command, i18n.F("%s is already a working directory.", abs), false)
 	default:
-		m.sessionReply(command, "Added "+abs+" as a working directory for this session.", false)
+		m.sessionReply(command, i18n.F("Added %s as a working directory for this session.", abs), false)
 		return tea.Batch(m.folderHook(abs, had), m.loadSkills(false)) // it may have some
 	}
 	return nil
@@ -56,7 +58,7 @@ func (m *model) addDir(dir string) (abs string, added bool, err error) {
 	abs, err = filepath.Abs(dir)
 	if err == nil {
 		if fi, serr := os.Stat(abs); serr != nil || !fi.IsDir() {
-			err = errs.Errorf("%s is not a folder", dir)
+			err = errors.New(i18n.F("%s is not a folder", dir))
 		}
 	}
 	if err != nil {
@@ -81,20 +83,17 @@ func (m *model) copyCommand(args string) tea.Cmd {
 	if a := strings.TrimSpace(args); a != "" {
 		v, err := strconv.Atoi(a)
 		if err != nil || v < 1 {
-			m.sessionReply(command, "Usage: /copy [n] — n counts back from the latest response", true)
+			m.sessionReply(command, i18n.T("Usage: /copy [n] — n counts back from the latest response"), true)
 			return nil
 		}
 		n = v
 	}
 	if n > len(m.answers) {
 		if len(m.answers) == 0 {
-			m.sessionReply(command, "No response to copy yet.", true)
+			m.sessionReply(command, i18n.T("No response to copy yet."), true)
 		} else {
-			noun := "responses"
-			if len(m.answers) == 1 {
-				noun = "response"
-			}
-			m.sessionReply(command, fmt.Sprintf("There is no response %d: this conversation has %d %s.", n, len(m.answers), noun), true)
+			m.sessionReply(command, i18n.N(len(m.answers), "There is no response %[2]d: this conversation has %[1]d response.",
+				"There is no response %[2]d: this conversation has %[1]d responses.", n), true)
 		}
 		return nil
 	}
@@ -170,10 +169,10 @@ var osc52 = func(text string) {
 
 // contextParts are /context's categories, in the order they fill the grid.
 var contextParts = []struct{ key, label string }{
-	{"system_prompt", "System prompt"},
-	{"tools", "System tools"},
-	{"mcp_tools", "MCP tools"},
-	{"messages", "Messages"},
+	{"system_prompt", i18n.Mark("System prompt")},
+	{"tools", i18n.Mark("System tools")},
+	{"mcp_tools", i18n.Mark("MCP tools")},
+	{"messages", i18n.Mark("Messages")},
 }
 
 // contextCommand runs /context: a grid of the context in use against the
@@ -184,11 +183,11 @@ func (m *model) contextCommand(args string) tea.Cmd {
 	args = strings.TrimSpace(args)
 	command := strings.TrimSpace("/context " + args)
 	if args != "" && args != "all" {
-		m.sessionReply(command, "Usage: /context [all]", true)
+		m.sessionReply(command, i18n.T("Usage: /context [all]"), true)
 		return nil
 	}
 	if m.ctxUsed == 0 {
-		m.sessionReply(command, "Context usage: nothing yet. It is measured from the first model call.", false)
+		m.sessionReply(command, i18n.T("Context usage: nothing yet. It is measured from the first model call."), false)
 		return nil
 	}
 	limit := m.ctxLimit
@@ -212,12 +211,12 @@ func (m *model) contextCommand(args string) tea.Cmd {
 	var glyphs []string
 	side := []string{
 		firstNonEmptyStr(m.opts.Model, "model"),
-		fmt.Sprintf("%s/%s tokens (%d%%)", humanTokens(int64(m.ctxUsed)), windowLabel(limit), m.ctxUsed*100/limit),
+		i18n.F("%s/%s tokens (%d%%)", humanTokens(int64(m.ctxUsed)), windowLabel(limit), m.ctxUsed*100/limit),
 	}
 	if size := int(m.status.last["context_window"]); size > 0 {
-		side = append(side, "The model takes "+windowLabel(size)+" tokens")
+		side = append(side, i18n.F("The model takes %s tokens", windowLabel(size)))
 	}
-	side = append(side, "", "Estimated tokens by category")
+	side = append(side, "", i18n.T("Estimated tokens by category"))
 	known := 0
 	for _, p := range contextParts {
 		known += m.ctxParts[p.key]
@@ -240,12 +239,12 @@ func (m *model) contextCommand(args string) tea.Cmd {
 		for c := 0; c < k && len(glyphs) < cells; c++ {
 			glyphs = append(glyphs, styleOf[i].Render("⛁"))
 		}
-		side = append(side, styleOf[i].Render("⛁")+fmt.Sprintf(" %s: %s (%s)", p.label, humanTokens(int64(n)), pct(n)))
+		side = append(side, styleOf[i].Render("⛁")+fmt.Sprintf(" %s: %s (%s)", i18n.Look(p.label), humanTokens(int64(n)), pct(n)))
 	}
 	free := max(0, limit-m.ctxUsed)
-	side = append(side, "⛶"+fmt.Sprintf(" Free space: %s (%s)", humanTokens(int64(free)), pct(free)))
+	side = append(side, "⛶"+i18n.F(" Free space: %s (%s)", humanTokens(int64(free)), pct(free)))
 	var b textBuilder
-	b.WriteString("Context usage")
+	b.WriteString(i18n.T("Context usage"))
 	for r := 0; r < max(rows, len(side)); r++ {
 		b.WriteString("\n")
 		// The texts stand beside the picture, or under it in a narrow window.
@@ -267,17 +266,17 @@ func (m *model) contextCommand(args string) tea.Cmd {
 		}
 	}
 	if len(m.imports) > 0 {
-		b.WriteString("\n\nImported by instruction files")
+		b.WriteString("\n\n" + i18n.T("Imported by instruction files"))
 		for _, r := range m.imports {
-			what := humanTokens(int64(r.tokens)) + " tokens"
+			what := i18n.F("%s tokens", humanTokens(int64(r.tokens)))
 			if r.why != "" {
-				what = "not loaded: " + r.why
+				what = i18n.T("not loaded: ") + r.why
 			}
-			b.WriteString("\n@" + r.named + " in " + filepath.Base(r.from) + " · " + what)
+			b.WriteString("\n" + i18n.F("@%s in %s", r.named, filepath.Base(r.from)) + " · " + what)
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString("\nAuto-compact at " + windowLabel(limit) + " tokens · /autocompact to change")
+	b.WriteString("\n" + i18n.F("Auto-compact at %s tokens · /autocompact to change", windowLabel(limit)))
 	return m.contextDetails(command, b.String(), limit, args == "all")
 }
 
@@ -307,7 +306,7 @@ func (m *model) permissionsCommand(args string) tea.Cmd {
 	deny = append(append([]string{}, deny...), m.opts.DisallowedTools...)
 	list := func(rules []string) string {
 		if len(rules) == 0 {
-			return "none"
+			return i18n.T("none")
 		}
 		var out []string
 		for _, r := range rules {
@@ -330,20 +329,20 @@ func (m *model) permissionsCommand(args string) tea.Cmd {
 			break
 		}
 	}
-	mode += " (shift+tab to cycle: " + strings.Join(modes, " → ") + ")"
-	text := fmt.Sprintf("Mode: %s\nAllow (runs without asking): %s\nAsk (always asks): %s\nDeny (refused): %s\nChange: /permissions (dialog) · /permissions allow|ask|deny <rule> [--user] · /permissions remove <rule> [--user]",
+	mode += i18n.F(" (shift+tab to cycle: %s)", strings.Join(modes, " → "))
+	text := i18n.F("Mode: %s\nAllow (runs without asking): %s\nAsk (always asks): %s\nDeny (refused): %s\nChange: /permissions (dialog) · /permissions allow|ask|deny <rule> [--user] · /permissions remove <rule> [--user]",
 		mode, list(allow), list(ask), list(deny))
 	for _, l := range DeadRuleLines(m.deadRules("")) {
 		text += "\n⚠ " + l
 	}
 	if unread != nil {
-		text += "\nRules are missing here, and no turn runs until this is corrected (onlybash config check): " + unread.Error()
+		text += "\n" + i18n.T("Rules are missing here, and no turn runs until this is corrected (onlybash config check): ") + unread.Error()
 	}
 	for _, d := range config.UnknownSettings(dir) {
 		text += "\n" + d.String()
 	}
 	if len(m.opts.AddDirs) > 0 {
-		text += "\nWorking directories added: " + strings.Join(m.opts.AddDirs, ", ")
+		text += "\n" + i18n.T("Working directories added: ") + strings.Join(m.opts.AddDirs, ", ")
 	}
 	m.sessionReply("/permissions", text, false)
 	return nil
@@ -362,10 +361,10 @@ func (m *model) editPermission(args string) {
 	}
 	verb = strings.ToLower(verb)
 	if rule == "" || (verb != "allow" && verb != "ask" && verb != "deny" && verb != "remove") {
-		m.sessionReply(command, "Usage: /permissions allow|ask|deny <rule> [--user] · /permissions remove <rule> [--user] · e.g. /permissions allow Bash(git status)", true)
+		m.sessionReply(command, i18n.T("Usage: /permissions allow|ask|deny <rule> [--user] · /permissions remove <rule> [--user] · e.g. /permissions allow Bash(git status)"), true)
 		return
 	}
-	path, where := config.SettingsPath(), "user settings"
+	path, where := config.SettingsPath(), i18n.T("user settings")
 	if !user {
 		dir, _ := os.Getwd()
 		path, where = config.LocalProjectSettingsPath(dir), ".onlybash/settings.local.json"
@@ -373,17 +372,17 @@ func (m *model) editPermission(args string) {
 	changed, err := config.EditPermissionRule(path, verb, rule, verb != "remove")
 	switch {
 	case err != nil:
-		m.sessionReply(command, "Not saved. "+m.errText(err, command), true)
+		m.sessionReply(command, i18n.T("Not saved. ")+m.errText(err, command), true)
 	case verb == "remove" && !changed:
-		m.sessionReply(command, fmt.Sprintf("%s is not in %s.", rule, where), true)
+		m.sessionReply(command, i18n.F("%s is not in %s.", rule, where), true)
 	case verb == "remove":
-		m.sessionReply(command, fmt.Sprintf("Removed %s from %s.", rule, where), false)
+		m.sessionReply(command, i18n.F("Removed %s from %s.", rule, where), false)
 	case !changed:
-		m.sessionReply(command, fmt.Sprintf("%s is already a %s rule in %s.", rule, verb, where), false)
+		m.sessionReply(command, i18n.F("%s is already a %s rule in %s.", rule, verb, where), false)
 	default:
-		text := fmt.Sprintf("Added %s rule %s to %s. It applies from the next turn.", verb, rule, where)
+		text := i18n.F("Added %s rule %s to %s. It applies from the next turn.", verb, rule, where)
 		if why := rulecheck.Explain(verb, rule); why != "" {
-			text = fmt.Sprintf("Added %s rule %s to %s, but it %s", verb, rule, where, why)
+			text = i18n.F("Added %s rule %s to %s, but it %s", verb, rule, where, why)
 		}
 		m.sessionReply(command, text, false)
 	}

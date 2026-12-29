@@ -2,13 +2,13 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -54,11 +54,11 @@ func (m *model) renameCommand(args string) tea.Cmd {
 		name = titleFromPrompt(m.firstPrompt())
 	}
 	if name == "" {
-		m.sessionReply(command, "Couldn't generate a name: no conversation yet. Usage: /rename <name>", true)
+		m.sessionReply(command, i18n.T("Couldn't generate a name: no conversation yet. Usage: /rename <name>"), true)
 		return nil
 	}
 	m.opts.SessionTitle, m.titleAuto = name, false
-	m.sessionReply(command, "Session renamed to: "+name, false)
+	m.sessionReply(command, i18n.T("Session renamed to: ")+name, false)
 	if m.sessionID == "" || m.opts.Client == nil {
 		m.pendingTitle = name // applied once the session exists
 		return nil
@@ -103,7 +103,7 @@ func (m *model) backgroundCommand(args string) tea.Cmd {
 		return m.backgroundPrompt(prompt)
 	}
 	if m.sessionID == "" || m.opts.Client == nil {
-		m.sessionReply("/background", "Nothing to background yet. Send a message first.", true)
+		m.sessionReply("/background", i18n.T("Nothing to background yet. Send a message first."), true)
 		return nil
 	}
 	c, id, title := m.opts.Client, m.sessionID, m.opts.SessionTitle
@@ -133,9 +133,9 @@ func (e *BackgroundedError) Notice() string {
 		label += " · " + e.Title
 	}
 	if e.Stopped {
-		return e.notes + fmt.Sprintf("Session %s is stopped. Its conversation is kept: onlybash --resume %s", label, e.SessionID)
+		return e.notes + i18n.F("Session %s is stopped. Its conversation is kept: onlybash --resume %s", label, e.SessionID)
 	}
-	return fmt.Sprintf("Session %s is in the background. Reopen it with: onlybash attach %s", label, e.SessionID)
+	return i18n.F("Session %s is in the background. Reopen it with: onlybash attach %s", label, e.SessionID)
 }
 
 // takenForProgram shows client.TaskRef.TakenForProgram at the first prompt.
