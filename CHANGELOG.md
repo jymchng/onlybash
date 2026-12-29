@@ -11,6 +11,29 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.207] - 2026-12-29
+
+### Added
+- **Amazon Bedrock, Google Cloud (Vertex AI) and Microsoft Foundry** for Anthropic's models, with the sign-ins that you have there: AWS profiles, roles, SSO or a Bedrock key; gcloud's sign-in, a service account or workload identity; `az login` or a key. `/model` lists what the cloud reports; `awsAuthRefresh` and `gcpAuthRefresh` sign in again. `azure` takes your resource's address, on the v1 API or a dated `api-version`. **None was tried with a real account yet.** (#46, card #492)
+- `/theme` makes and changes themes with a live preview. (card #491)
+- `/restart` (also `/update`) starts OnlyBash again on the same conversation, with a newly installed version if there is one; `/notifications` lists what waits for you and the last short notices. (card #495)
+- Shift+Enter breaks the line in terminals that can report it, Alt+Enter and `\` before Enter everywhere. `/terminal-setup` adds the key to VS Code, Cursor, Windsurf, Zed or Alacritty. (card #495)
+- `spellcheck` underlines words of the prompt that aspell, hunspell or ispell does not know. (card #495)
+- `onlybash update` follows `autoUpdatesChannel` (`latest`, or `stable`: at least a week old) and never goes below `minimumVersion` or `requiredMinimumVersion`. (card #495)
+- `sandbox.credentials.files` and `envVars` hide files and variables from commands in the sandbox. `strictPluginOnlyCustomization` lets administrators allow skills, agents, hooks and MCP servers from plugins only. (card #495)
+- `alwaysThinkingEnabled: false` or `MAX_THINKING_TOKENS=0` turns thinking off where the model can do without it; `MAX_STRUCTURED_OUTPUT_RETRIES` and `enableWorkflows`. (card #495)
+- `--plugin-dir` takes `.zip` archives, stream-json shows the calls of subagents, and `onlybash auth status` prints JSON and says whether a model can be used. (card #491)
+- `onlybash doctor` shows what takes how much room on the disk. (card #493)
+
+### Fixed
+- **A damaged list of conversations no longer stops OnlyBash or empties the list.** The next start rebuilds it from what can be read, a last good copy and the conversations' folders, keeps the damaged file, and says once what came back. Schedules and workflow runs come back paused, and no conversation in bypass mode. Not for lists in PostgreSQL. (card #493)
+- **Gemini: tool calls keep the signature that Gemini 3 and later require**, and calls made at once are no longer joined into one. Not tried with a real key. (card #492)
+- **Nothing in `~/.onlybash` grows without end:** the daemon's log stays below about 10 MB plus one older part, and what killed processes left behind is removed. Conversations stay. (card #493)
+- A conversation whose deletion was cut short by a crash is deleted completely at the next start. (card #493)
+- The run times and the order of background commands and workflows are right when the computer's clock is set in between. (card #493)
+- Enter runs the marked command of the `/` menu; `/init` names `/import`; `/stop` works in the agents hub. (card #491)
+- On Linux, a terminal with a lower `ulimit -Hq` than the daemon is told that OnlyBash takes it for a program, and how to end that; since v0.8.206. (card #497)
+
 ## [0.8.206] - 2026-12-29
 
 ### Security
