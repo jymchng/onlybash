@@ -44,7 +44,7 @@ func TestCommandsOnThePage(t *testing.T) {
 		p.Sees("is the archive old?")
 		if name == "desk" { // Enter runs what is marked
 			line(p, "/rec")
-			chrome.Eval[any](p, `(window.matchMedia = () => ({ matches: true }), null)`) // a mouse, which this Chrome has not
+			chrome.Eval[any](p, `((real) => { window.matchMedia = (q) => (q === '(any-pointer: fine)' ? { matches: true } : real.call(window, q)); return null; })(window.matchMedia)`) // a mouse, which this Chrome has not
 			p.Until("one", rows+` === '/recap'`)
 			p.Key("Enter")
 		} else {

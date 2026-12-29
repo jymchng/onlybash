@@ -7,7 +7,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	testlab "github.com/jymchng/onlybash/test/lab"
@@ -48,11 +47,10 @@ func TestAsideHasNoTools(t *testing.T) {
 		}
 		return model.Message{ToolCalls: []model.ToolCall{{ID: "call_" + who, Name: "mcp__srv__t", Arguments: "{}"}}}
 	})
-	l.write(config.SettingsPath(), `{"permissions": {"allow": ["mcp__srv__t"]}}`)
 	b := l.browser()
 	var k *core.Task
 	l.until("the server is there, for the turn itself", func() bool {
-		k = l.over(l.turn("call it", core.PermBypass, map[string]string{"mcp_config": servers}).ID)
+		k = l.over(l.turn("call it", core.PermBypass, map[string]string{"mcp_config": servers, "allowed_tools": "mcp__srv__t"}).ID)
 		return calls.Load() == 1
 	})
 	all, err := l.api.ListSessions(context.Background(), nil)

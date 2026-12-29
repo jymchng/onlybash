@@ -47,7 +47,8 @@ func TestSideQuestionsHaveNoTools(t *testing.T) {
 	t.Cleanup(func() { _ = srv.Close() })
 	c := client.New(ts.URL)
 	m := gateTUI(t, c, gateAgent(t, c, "main", "fake-1", "fake"), ".")
-	m.opts.MCPConfig, m.opts.Permission = servers, core.PermBypass
+	m.opts.MCPConfig, m.opts.Permission = servers, core.PermManual
+	m.opts.AllowedTools = []string{"mcp__srv__t"}
 	offered := func() bool {
 		reqs := script.Requests()
 		return slices.ContainsFunc(reqs[len(reqs)-1].Tools, func(d llm.ToolSchema) bool { return strings.HasPrefix(d.Name, "mcp") })
