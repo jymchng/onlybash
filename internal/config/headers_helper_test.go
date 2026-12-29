@@ -156,3 +156,24 @@ func TestHeadersHelperRequests(t *testing.T) {
 		t.Errorf("a redirect was followed: %v", err)
 	}
 }
+
+// A path is a command of the shell, so a script needs no first line "#!"; one
+// with blanks in it is started as it is.
+func TestHeadersHelperPaths(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the scripts are written for sh")
+	}
+	for name, text := range map[string]string{
+		"plain.sh":      "echo '{\"X-Gate\":\"abc\"}'\n",
+		"with blank.sh": "#!/bin/sh\necho '{\"X-Gate\":\"abc\"}'\n",
+	} {
+		path := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(path, []byte(text), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		h := &headersHelper{command: path, limit: 20 * time.Second}
+		if got, err := h.Headers(t.Context()); err != nil || got["X-Gate"] != "abc" {
+			t.Errorf("%s: %v %v", name, got, err)
+		}
+	}
+}
