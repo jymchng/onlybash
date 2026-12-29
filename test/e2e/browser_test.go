@@ -136,7 +136,7 @@ func TestBrowserUI(t *testing.T) {
 	p.wait("accept edits on")
 	time.Sleep(time.Second) // the terminal has told the daemon
 	say("run: touch in-accept-edits")
-	page.Until("no question in accept edits", `(document.body.innerText.match(/The command is done/g) || []).length > 1`)
+	page.Until("no question in accept edits", `(document.body.innerText.match(/The command is done/g) || []).length > 2`)
 	if _, err := os.Stat(filepath.Join(w.project, "in-accept-edits")); err != nil {
 		t.Error(err)
 	}
