@@ -1261,6 +1261,7 @@
   "OnlyBash can read files in the workspace, and make edits when auto-accept edits is on.": "OnlyBash kann Dateien im Arbeitsbereich lesen, und ändern, wenn Änderungen freigegeben sind.",
   "OnlyBash finished": "OnlyBash ist fertig",
   "OnlyBash goes on without an answer in 0:%02d · any key to wait": "OnlyBash macht in 0:%02d ohne Antwort weiter · jede Taste hält es an",
+  "OnlyBash is suspended. `fg` brings it back.": "OnlyBash ist angehalten. `fg` holt es zurück.",
   "OnlyBash is working…": "OnlyBash arbeitet…",
   "OnlyBash keeps trying in the background. Disable stops that.": "OnlyBash versucht es im Hintergrund weiter. Ausschalten beendet das.",
   "OnlyBash needs an answer": "OnlyBash braucht eine Antwort",
@@ -1705,6 +1706,7 @@
     "one": "Es gibt keine Antwort %[2]d: Diese Unterhaltung hat %[1]d Antwort.",
     "other": "Es gibt keine Antwort %[2]d: Diese Unterhaltung hat %[1]d Antworten."
   },
+  "There is no shell to go back to": "Es gibt keine Shell, zu der es zurückginge",
   "Thinking can't be turned off for this model": "Bei diesem Modell lässt sich das Nachdenken nicht ausschalten",
   "Thinking mode": "Nachdenken",
   "Thinking off for this session": "Nachdenken aus für diese Sitzung",
