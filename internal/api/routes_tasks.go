@@ -71,7 +71,9 @@ func (s *Server) whyNoPerson(r *http.Request) string {
 
 // fromProgram reports a request of a program that a command, a hook or an MCP
 // server started. Its words are not the person's.
-func (s *Server) fromProgram(r *http.Request) bool { return s.whyNoPerson(r) == FromCommand }
+func (s *Server) fromProgram(r *http.Request) bool { return ofProgram(s.whyNoPerson(r)) }
+
+func ofProgram(why string) bool { return why == FromCommand || why == FromHidden }
 
 // personal refuses the keys of --settings that only a person can give, when
 // the request comes from somewhere else. Everything else that starts a run
@@ -80,7 +82,7 @@ func (s *Server) fromProgram(r *http.Request) bool { return s.whyNoPerson(r) == 
 // refuses /ship and /steward too, when a command of an agent sends them.
 func (s *Server) personal(r *http.Request, prompt string, meta map[string]string) error {
 	if skills.Ships(prompt) && s.fromProgram(r) {
-		return errUnprocessable("Nothing started. /ship and /steward start only from a line that a person types, and " + FromCommand)
+		return errUnprocessable("Nothing started. /ship and /steward start only from a line that a person types, and " + s.whyNoPerson(r))
 	}
 	keys := config.PersonalKeys(meta["settings"])
 	if len(keys) == 0 {

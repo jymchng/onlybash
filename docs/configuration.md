@@ -1015,7 +1015,7 @@ onlybash remote test gpu
 #   onlybash  ok     v0.8.117 (api 1)
 #   daemon    ok     http://127.0.0.1:41233 (pid 5120, v0.8.117)
 #   key       ok     read over ssh, kept in memory
-#   tunnel    ok     ~/.onlybash/ssh/gpu.sock → 127.0.0.1:41233
+#   tunnel    ok     ~/.onlybash/ssh/gpu.sock → /home/me/.onlybash/daemon/api.sock
 #   handshake ok     ready · gpu-01
 ```
 
@@ -2067,6 +2067,11 @@ system, a terminal of yours that it can type into) is taken for yours, and so ca
 with a lower `ulimit -Hq` than the daemon looks like such a program on Linux: OnlyBash says so at your first prompt, and
 `onlybash restart` in that terminal ends it. The
 [sandbox](#command-sandbox) keeps commands away from the daemon.
+
+When the daemon cannot see who sent something, it counts as a program's for as long as a command, a hook or an MCP server runs. That
+concerns a tunnel of your own to the daemon's port. On Linux, forward to the daemon's socket instead, where it knows you:
+`ssh -N -L 18990:/home/me/.onlybash/daemon/api.sock box` (the whole path). [Hosts over SSH](#hosts-you-reach-only-over-ssh) do so
+by themselves when both sides have this version. A server for others (`onlybash server`) has no such socket and does not tell such senders apart.
 
 In your conversations such a program decides nothing for you. It cannot answer a question of the agent or a permission prompt, approve a
 blocked action, loosen the permission mode, set a goal, start a workflow, rewind or rewrite the conversation, and what it sends there runs

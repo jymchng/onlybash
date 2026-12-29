@@ -197,6 +197,11 @@ func runDaemon() error {
 		Telemetry:    srv.Exports(),
 		Holds:        holds,
 	}
+	if holds {
+		if l := m.Listen(); l != nil {
+			srv.Socket, lock.Socket = l, l.Addr().String()
+		}
+	}
 	for _, s := range netenv.InUse() {
 		lock.Network[s.Name] = s.Shown
 	}
