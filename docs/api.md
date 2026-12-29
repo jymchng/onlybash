@@ -334,7 +334,8 @@ Submission accepts `Idempotency-Key` (any text that is new for each turn). A
 request with one can be sent again after a lost connection, a timeout or a 5xx:
 the turn starts once, and the answer names it. Without a key it is not known
 whether a request whose answer was lost was carried out. When the store does not
-answer, the reply is 503 `overloaded` with `retry_after_ms`. The terminal,
+answer within 20 s, the reply to a request with a key is 503 `overloaded` with
+`retry_after_ms`; one without a key waits longer. The terminal,
 `onlybash -p`, `run` and `msg` send a key of their own and repeat a request whose
 connection broke for up to 15 s.
 

@@ -21,6 +21,11 @@ import (
 // away does not count: the task would be stored, and never start.
 const createWait = 20 * time.Second
 
+// createWaitNoKey is the same for a request without a key. A client repeats one
+// that is refused as "overloaded", and that would start a second turn if the
+// first was stored after all: it waits instead.
+const createWaitNoKey = 5 * time.Minute
+
 // submittedID is the id of the task that a request with key makes.
 func submittedID(key string) string {
 	if key == "" {
@@ -62,7 +67,11 @@ func (s *Server) createSubmitted(ctx context.Context, task *core.Task) (*core.Ta
 	if err := ctx.Err(); err != nil {
 		return nil, err // nobody waits for it any more
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), createWait)
+	wait := createWait
+	if task.IdempotencyKey == "" {
+		wait = createWaitNoKey
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), wait)
 	defer cancel()
 	err := s.deps.Store.CreateTask(ctx, task)
 	if errors.Is(err, store.ErrConflict) && task.IdempotencyKey != "" {

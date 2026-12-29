@@ -216,7 +216,7 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 	} else {
 		existing, err = create()
 	}
-	if errors.Is(err, context.DeadlineExceeded) {
+	if errors.Is(err, context.DeadlineExceeded) && task.IdempotencyKey != "" {
 		// Whether the task was made is not known. With the key it is found.
 		slog.Warn("store a submitted task", "task_id", task.ID, "err", err)
 		refuseBusy(w, "the store does not answer")
