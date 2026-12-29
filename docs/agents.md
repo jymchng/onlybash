@@ -150,8 +150,7 @@ invalid. A name in `disallowedTools` that no tool has refuses nothing; OnlyBash
 
 **Only narrower.** An agent file cannot give a tool its parent lacks or widen a rule. The one thing it
 can add is a [server of its own](#servers-of-its-own). Its [hooks](configuration.md#hooks) run only when you approved the file. Its limits also bind the agent's own subagents, and such an
-agent is not offered `spawn_session`, which starts sessions with their own
-permissions.
+agent is not offered `spawn_session`, which starts [conversations of their own](configuration.md#sessions-that-the-agent-starts).
 
 **Commands outside the sandbox.** With the [command
 sandbox](configuration.md#leaving-the-sandbox) on, `disallowedTools:

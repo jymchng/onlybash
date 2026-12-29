@@ -1,0 +1,32 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-493/run/r…
+
+[38;5;214m⚠ The list of conversations was damaged and was rebuilt: 3[39m
+[38;5;214m  conversations are in it. 3 of them come from the folders[39m
+[38;5;214m  alone, without a name you gave or whether you archived it.
+  Each asks before it acts until you choose another[39m
+[38;5;214m  permission mode. Schedules could not be read: if you had[39m
+[38;5;214m  some, add them again. The damaged file is kept as[39m
+[38;5;214m  /data/workspace/wt/tmp-493/run/ob/daemon/state.json.bad-20
+  261229T000605.[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

@@ -1,0 +1,40 @@
+[35m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.8.107-2568-g3554e3e2[0m
+[35m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [90mstandin-1[39m
+[35m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [90m/tmp/demo/…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  Theme
+
+    auto              Follows your terminal's background
+    dark              Dark mode
+    light             Light mode
+    dark-daltonized   Dark mode (colorblind-friendly)
+    light-daltonized  Light mode (colorblind-friendly)
+    dark-contrast     Dark mode (high contrast)
+    light-contrast    Light mode (high contrast)
+    dark-ansi         Dark mode (ANSI colors only)
+    light-ansi        Light mode (ANSI colors only)
+  [36m❯ New custom theme…[39m
+
+  Syntax highlighting on · ctrl+t to switch it
+  enter to name it · esc to cancel
+

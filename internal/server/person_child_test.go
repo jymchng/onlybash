@@ -101,19 +101,3 @@ func TestDaemonKnowsWhatItStarted(t *testing.T) {
 		t.Errorf("a program that the daemon did not start: %q", why)
 	}
 }
-
-// The program at the other end of a connection is looked for once, unless it
-// was not found.
-func TestConnectionIsLookedAtOnce(t *testing.T) {
-	c, looks, answer := &connOrigin{}, 0, fromUnknown
-	look := func() string { looks++; return answer }
-	if c.get(look) != fromUnknown || c.get(look) != fromUnknown || looks != 2 {
-		t.Fatalf("looked %d times for one not found", looks)
-	}
-	answer = fromCommand
-	c.get(look)
-	answer = ""
-	if got := c.get(look); got != fromCommand || looks != 3 {
-		t.Fatalf("%q after %d looks", got, looks)
-	}
-}

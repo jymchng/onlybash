@@ -7,6 +7,8 @@ the same machine. "base" is v0.8.206 with 4 connections, "once" is this change w
 One run of each: with a load that changes this much, differences below a third mean little.
 
 - processor time for a turn, 100 conversations: 37.7 ms before, 19.1 to 22.1 ms after
+  (not measured apart: taken to be from looking up the program behind a connection once, which v0.8.207
+  has by another change, so this branch adds nothing to it any more)
 - 300 conversations: "base" passed, with starts at p95 79 s. With this change and 4 connections it failed
   three times. In one the reason is known: this change's first form refused a new turn after 20 s, and the
   load program does not send it again. For the other two the test's own message was cut off; in the last of

@@ -381,7 +381,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.register(sendMessageTool(cfg))
 	}
 	if cfg.Spawner != nil && !envvar.Truthy("ONLYBASH_DISABLE_SPAWN_SESSIONS") {
-		r.register(spawnSessionTool(cfg))
+		r.register(e.spawnSessionTool(cfg))
 		r.register(sessionStatusTool(cfg))
 	}
 	if cfg.Ask != nil && cfg.ModeCeiling == "" {

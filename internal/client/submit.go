@@ -38,7 +38,13 @@ func (c *Client) SubmitTask(ctx context.Context, agentID string, in TaskSubmit, 
 		switch {
 		case err == nil:
 			return &out, nil
-		case errors.As(err, &refused), !arrived: // it was not carried out
+		case errors.As(err, &refused) && refused.Status >= 500:
+			// The store may have it all the same.
+			if idempotencyKey == "" {
+				c.loc.remember(what, key)
+			}
+			return nil, err
+		case refused != nil, !arrived: // it was not carried out
 			return nil, err
 		}
 		if time.Now().Add(wait).Before(end) && sleepContext(ctx, wait) == nil {

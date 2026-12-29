@@ -11,7 +11,7 @@ import (
 // settingSamples are values of the settings whose type does not say what is
 // valid.
 var settingSamples = map[string][]string{
-	"provider": {`"openai"`}, "mode": {`"guided"`, `"autonomous"`}, "webSearch": {`"provider"`}, "notifySpawner": {`"off"`, `"turn"`}, "transport": {`"nats"`}, "logLevel": {`"debug"`}, "logFormat": {`"text"`},
+	"provider": {`"openai"`}, "mode": {`"guided"`, `"autonomous"`}, "webSearch": {`"provider"`}, "notifySpawner": {`"off"`, `"turn"`}, "transport": {`"nats"`}, "logLevel": {`"debug"`}, "logFormat": {`"text"`}, "autoUpdatesChannel": {`"stable"`}, "minimumVersion": {`"0.0.1"`},
 	"daemonAutoUpgrade": {`"off"`}, "compactMethod": {`"trim"`}, "effortLevel": {`"high"`}, "maxEffortLevel": {`"low"`}, "theme": {`"light"`},
 	"preferredNotifChannel": {`"kitty"`}, "workflowSizeGuideline": {`"small"`}, "timeFormat": {`"12-hour"`}, "timeZone": {`"UTC"`}, "viewMode": {`"focus"`},
 	"askUserQuestionTimeout": {`"60s"`}, "editorMode": {`"vim"`}, "promptCacheTTL": {`"1h"`}, "executor": {`"docker"`}, "maxProseWidth": {`90`},
@@ -23,7 +23,7 @@ var settingSamples = map[string][]string{
 	"hooks": {`{"Stop":[{"hooks":[{"type":"command","command":"x"}]}]}`}, "allowedHttpHookUrls": {`["x"]`}, "httpHookAllowedEnvVars": {`["x"]`}, "disableAllHooks": {`true`}, "allowManagedHooksOnly": {`true`}, "enableHooks": {`true`},
 	"vimInsertModeRemaps": {`{"jj":"<Esc>"}`}, "modelSettings": {`{"m":{"effortLevel":"high"}}`}, "autoMode": {`{"allow":["x"]}`}, "worktree": {`{"baseRef":"head"}`, `{"symlinkDirectories":["x"]}`},
 	"goalFlow": {`{"skipClarify":true}`}, "attribution": {`{"commit":"x"}`}, "spinnerVerbs": {`{"verbs":["x"]}`}, "spinnerTipsOverride": {`{"tips":["x"]}`}, "modelPricing": {`{"m":{"input":1}}`},
-	"pluginConfigs": {`{"a@b":{"options":{"x":"y"}}}`}, "fabric": {`{"acceptSpawn":true}`},
+	"spellcheck": {`{"enabled":true}`}, "pluginConfigs": {`{"a@b":{"options":{"x":"y"}}}`}, "fabric": {`{"acceptSpawn":true}`},
 }
 
 // Each setting is put into a file that came with a repository, and into a local
@@ -114,6 +114,8 @@ worktree {"baseRef":"head"}
 spawnSessions false
 disableSkillShellExecution true
 disableWorkflows true
+enableWorkflows false
+alwaysThinkingEnabled false
 useAutoModeDuringPlan false
 bashEditDiffEnabled false
 notifySpawner "off"

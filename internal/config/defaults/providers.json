@@ -68,9 +68,25 @@
       "title": "Moonshot AI", "api": "openai", "aliases": ["kimi"],
       "baseUrl": "https://api.moonshot.ai/v1", "apiKeyEnv": ["MOONSHOT_API_KEY"], "discoverModels": true
     },
+    "bedrock": {
+      "$comment": "Anthropic's models at Amazon Bedrock. Sign in as AWS's own tools do (AWS_PROFILE, aws configure sso, AWS_ACCESS_KEY_ID ...) or give a Bedrock API key; AWS_REGION chooses the region. See docs/config-guide.md, Cloud providers.",
+      "title": "Amazon Bedrock", "api": "anthropic", "auth": "aws-sigv4", "aliases": ["amazon-bedrock", "aws-bedrock"],
+      "apiKeyEnv": ["AWS_BEARER_TOKEN_BEDROCK"], "discoverModels": true
+    },
+    "vertex": {
+      "$comment": "Anthropic's models at Google Cloud's Agent Platform (Vertex AI). Sign in with gcloud auth application-default login or GOOGLE_APPLICATION_CREDENTIALS; ANTHROPIC_VERTEX_PROJECT_ID and CLOUD_ML_REGION say where. See docs/config-guide.md, Cloud providers.",
+      "title": "Google Cloud Agent Platform", "api": "anthropic", "auth": "google-oauth", "aliases": ["google-vertex", "vertex-ai", "agent-platform"],
+      "discoverModels": true
+    },
     "azure": {
-      "title": "Azure OpenAI", "api": "openai", "aliases": ["azure-openai"],
-      "apiKeyEnv": ["AZURE_OPENAI_API_KEY"], "authHeader": "api-key", "discoverModels": false
+      "$comment": "Your own resource at Azure: AZURE_OPENAI_ENDPOINT with AZURE_OPENAI_API_KEY, or az login. A model is a deployment's name. OPENAI_API_VERSION or apiVersion only for the older, dated API. See docs/config-guide.md, Cloud providers.",
+      "title": "Azure OpenAI", "api": "openai", "auth": "azure", "aliases": ["azure-openai"],
+      "apiKeyEnv": ["AZURE_OPENAI_API_KEY"], "discoverModels": true
+    },
+    "foundry": {
+      "$comment": "Anthropic's models at Microsoft Foundry: ANTHROPIC_FOUNDRY_RESOURCE with ANTHROPIC_FOUNDRY_API_KEY, or az login. A model is a deployment's name. See docs/config-guide.md, Cloud providers.",
+      "title": "Microsoft Foundry", "api": "anthropic", "auth": "azure", "aliases": ["microsoft-foundry", "azure-foundry"],
+      "apiKeyEnv": ["ANTHROPIC_FOUNDRY_API_KEY"], "discoverModels": true
     },
     "ollama": {
       "title": "Ollama", "api": "openai", "auth": "none", "local": true,

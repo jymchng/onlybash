@@ -569,8 +569,7 @@ when they judge it relevant; type /<name> [args] in the TUI to run one yourself.
 // runSkills implements `onlybash skills`.
 func runSkills(args []string, stdout, stderr io.Writer) int {
 	wd, _ := os.Getwd()
-	home, _ := os.UserHomeDir()
-	roots := skills.Roots(config.Home(), home, config.ProjectFolders(wd)...)
+	roots := config.SkillRoots(wd)
 	if len(args) > 0 {
 		switch args[0] {
 		case "help", "-h", "--help":

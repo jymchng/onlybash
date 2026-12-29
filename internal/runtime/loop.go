@@ -188,9 +188,9 @@ type runState struct {
 	style     core.OutputStyle
 	styleMark string
 	// structured is the structured_output result (--json-schema), and
-	// nudges how often a text answer was sent back for it.
+	// misses how many answers did not have its form.
 	structured string
-	nudges     int
+	misses     int
 	// stopRow counts the Stop hook continuations since the last tool call,
 	// stopTotal those of the run (hooks.go).
 	stopRow, stopTotal int
@@ -356,6 +356,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.About != nil {
 		cfg.About["tools"] = append([]string{}, st.tools.order...)
 		started["about"] = cfg.About
+	}
+	if from := runFrom(&cfg); from != nil {
+		started["from"] = from
 	}
 	e.emit(&cfg, "task.started", started)
 	st.meter.warnEarlier()
@@ -633,6 +636,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			if i.Waited > 0 {
 				data["waited_ms"] = i.Waited.Milliseconds()
 			}
+			if i.SignIn != "" {
+				data["sign_in"] = i.SignIn
+			}
 			e.emit(&cfg, "model.retry", data)
 		})
 		modelCtx = model.WithSilenceNotifier(modelCtx, func(i model.SilenceInfo) {
@@ -828,9 +834,12 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				continue
 			}
 		}
-		if len(resp.Message.ToolCalls) == 0 && taskSchema(&cfg) != nil && st.nudges < structuredNudges {
+		if len(resp.Message.ToolCalls) == 0 && taskSchema(&cfg) != nil {
 			// --json-schema: only structured_output delivers the result.
-			st.nudges++
+			if err := st.wrongForm("the model answered in plain text"); err != nil {
+				e.failRun(st, err, "failed")
+				return finalize(err)
+			}
 			tr.Append(TranscriptEntry{Role: model.RoleUser, Timestamp: now(),
 				Content: "Deliver the result by calling the " + structuredToolName + " tool with it as the parameters; a plain-text answer is not accepted."})
 			continue
@@ -876,7 +885,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		toolErrored := false
 		finished := false
 		stopTurn, hookStop := false, ""
-		var stopErr error
+		var stopErr, formErr error
 		// Several subagent calls in one turn run at once, as Claude Code
 		// runs parallel Agent calls; everything else runs in order. Results
 		// are recorded in call order either way.
@@ -930,6 +939,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			})
 			if batched {
 				batch = append(batch, hooks.BatchCall(call.Name, call.ID, callInput(call), payload))
+			}
+			if call.Name == structuredToolName && out.IsError && !out.refused {
+				why, _ := out.Data["error"].(string)
+				why, _, _ = strings.Cut(why, ". Call "+structuredToolName) // that is for the model
+				formErr = st.wrongForm(why)
 			}
 			if call.Name == structuredToolName && !out.IsError {
 				finished, doneAt = true, i
@@ -997,6 +1011,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		tr.SaveAsync()
 		if stopErr != nil {
 			return finalize(stopErr)
+		}
+		if formErr != nil && !finished {
+			e.failRun(st, formErr, "failed")
+			return finalize(formErr)
 		}
 
 		if stopTurn && !finished {
@@ -1403,6 +1421,8 @@ func failReason(st *runState, err error) string {
 		return "budget_exhausted"
 	case errors.Is(err, ErrMaxTurns):
 		return "max_turns"
+	case errors.Is(err, errNoStructured):
+		return "structured_output_retry_exhausted"
 	case errors.Is(err, errPromptBlocked):
 		return "hook_stopped"
 	case st.turn == 0:

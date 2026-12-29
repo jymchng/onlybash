@@ -71,3 +71,26 @@ func TestSubmitAfterALostAnswerKeepsTheKey(t *testing.T) {
 		t.Fatalf("%v, keys %q", err, f.keys)
 	}
 }
+
+// So it does after the server said 5xx: the store may have taken the task.
+func TestSubmitAfterAServerErrorKeepsTheKey(t *testing.T) {
+	var keys []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		keys = append(keys, r.Header.Get("Idempotency-Key"))
+		if len(keys) == 1 {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`{"error":{"code":"internal","message":"the store does not answer"}}`))
+			return
+		}
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = w.Write([]byte(`{"task_id":"tsk_1"}`))
+	}))
+	defer srv.Close()
+	c := New(srv.URL)
+	if _, err := c.SubmitTask(context.Background(), "agt", TaskSubmit{Input: "go"}, ""); err == nil {
+		t.Fatal("no error")
+	}
+	if _, err := c.SubmitTask(context.Background(), "agt", TaskSubmit{Input: "go"}, ""); err != nil || len(keys) != 2 || keys[0] == "" || keys[0] != keys[1] {
+		t.Fatalf("%v, keys %q", err, keys)
+	}
+}

@@ -111,6 +111,7 @@ type Set struct {
 	dir string // the settings folder
 	// For AddFiles: the switches, the setting sources and the http limits.
 	offUser, offProject, useUser, useProject bool
+	locked                                   bool // but for plugins' and the administrator's
 	limit                                    func(*Source)
 	offAdmin                                 bool // the same for the administrator's
 	limitAdmin                               func(*Source)
@@ -164,6 +165,8 @@ func Load(projectDir string, sources []string, flag ...*config.Settings) *Set {
 	off := set.flag(managedPath, "disableAllHooks", managed.DisableAllHooks) || managedErr != nil
 	managedOnly := set.flag(managedPath, "allowManagedHooksOnly", managed.AllowManagedHooksOnly)
 
+	set.locked = config.PluginOnly(config.LockHooks)
+
 	store, storeErr := readStore()
 	if storeErr != nil {
 		set.Problems = append(set.Problems, storeErr.Error())
@@ -180,7 +183,7 @@ func Load(projectDir string, sources []string, flag ...*config.Settings) *Set {
 	if use(config.SourceUser) {
 		offUser = set.flag(userPath, "disableAllHooks", user.DisableAllHooks) || offUser
 		src := Source{Scope: config.ScopeUser, Path: userPath, Project: userProject, File: config.SettingsFile}
-		set.add(src, user, err, off || managedOnly || offUser, store, userPlaces())
+		set.add(src, user, err, off || managedOnly || offUser || set.locked, store, userPlaces())
 	}
 	set.offUser, set.useUser, set.useProject = off || managedOnly || offUser, use(config.SourceUser), use(config.SourceProject)
 	set.addPlugins(projectDir, use(config.SourceUser), use(config.SourceProject) || use(config.SourceLocal), off || managedOnly || offUser)
@@ -198,11 +201,11 @@ func Load(projectDir string, sources []string, flag ...*config.Settings) *Set {
 			offHere := set.flag(path, "disableAllHooks", s.DisableAllHooks)
 			set.offProject = set.offProject || offHere
 			src := Source{Scope: f.scope, Path: path, Project: pin.MainCheckout(pin.Resolved(projectDir)), File: f.name}
-			set.add(src, s, err, off || managedOnly || offUser || offHere, store, projectPlaces(projectDir, projectDir))
+			set.add(src, s, err, off || managedOnly || offUser || set.locked || offHere, store, projectPlaces(projectDir, projectDir))
 		}
 	}
 	if len(flag) > 0 {
-		set.addFlag(flag[0], off || managedOnly, set.flag(userPath, "disableAllHooks", user.DisableAllHooks))
+		set.addFlag(flag[0], off || managedOnly || set.locked, set.flag(userPath, "disableAllHooks", user.DisableAllHooks))
 	}
 	set.add(Source{Scope: config.ScopeManaged, Path: managedPath}, managed, managedErr, off, store, pin.Places{})
 	for i := range set.Sources {
@@ -236,7 +239,7 @@ func (set *Set) AddFlag() {
 	if s := config.FlagSettings(); s != nil {
 		managed, err := config.ReadHookSettings(config.ManagedSettingsPath())
 		user, _ := config.ReadHookSettings(config.SettingsPath())
-		off := set.flag("", "disableAllHooks", managed.DisableAllHooks) || set.flag("", "allowManagedHooksOnly", managed.AllowManagedHooksOnly)
+		off := set.flag("", "disableAllHooks", managed.DisableAllHooks) || set.flag("", "allowManagedHooksOnly", managed.AllowManagedHooksOnly) || config.PluginOnly(config.LockHooks)
 		set.addFlag(s, off || err != nil, set.flag("", "disableAllHooks", user.DisableAllHooks))
 	}
 }
@@ -248,7 +251,7 @@ func FlagProblems() []string {
 	var out []string
 	for _, src := range set.Sources {
 		if src.Status == StatusDisabled {
-			return []string{"its hooks are switched off by disableAllHooks or allowManagedHooksOnly"}
+			return []string{"its hooks are switched off by disableAllHooks, allowManagedHooksOnly or strictPluginOnlyCustomization"}
 		}
 		for _, h := range src.Handlers {
 			if h.State != "" {

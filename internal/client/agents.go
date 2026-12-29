@@ -190,6 +190,9 @@ type TaskSubmit struct {
 type TaskRef struct {
 	TaskID string         `json:"task_id"`
 	State  core.TaskState `json:"state"`
+	// FromProgram says that the daemon took the caller for a program that it
+	// started itself, so the prompt does not count as the person's.
+	FromProgram bool `json:"from_program"`
 }
 
 // GetTask fetches a task.

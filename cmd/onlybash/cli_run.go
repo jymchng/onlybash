@@ -87,6 +87,10 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 				fmt.Fprint(stdout, text)
 			}
 		case "model.retry":
+			if line := tui.SignIn(ev.Data); line != "" {
+				fmt.Fprintf(stderr, "↻ signing in again: %s\n", line)
+				break
+			}
 			// PRD-045: say why the run is waiting.
 			reason, _ := ev.Data["reason"].(string)
 			delay, _ := ev.Data["delay_ms"].(float64)

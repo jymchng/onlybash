@@ -35,6 +35,8 @@ type taskRef struct {
 	TaskID    string         `json:"task_id"`
 	State     core.TaskState `json:"state"`
 	SessionID string         `json:"session_id,omitempty"`
+	// FromProgram says that the prompt does not count as the person's.
+	FromProgram bool `json:"from_program,omitempty"`
 }
 
 func (s *Server) mountTaskRoutes(r chi.Router) {
@@ -236,7 +238,7 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 	s.PublishNotification(Notification{Type: "task.changed", TaskID: task.ID, SessionID: task.SessionID, AgentID: task.AgentID, State: string(task.State)})
 
 	s.launch(task)
-	writeJSON(w, http.StatusAccepted, taskRef{TaskID: task.ID, State: task.State, SessionID: task.SessionID})
+	writeJSON(w, http.StatusAccepted, submittedRef(task))
 }
 
 // WaitForStarts returns when no submitted task is about to start any more. The

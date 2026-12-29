@@ -56,6 +56,7 @@ type Server struct {
 	ext            *extensions
 	shells         *runtime.Shells
 	teamTasks      *teamtask.Lists
+	cut            []*core.Task // that the last daemon did not live to end
 	teams          *teams
 	ctl            *controlSockets // per-session control sockets (Options.ControlSockets)
 	modes          *runtime.Modes
@@ -163,7 +164,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 			// updates and idle exits (see store.OpenMemoryFile), and each
 			// session's events in its own log under ~/.onlybash/sessions
 			// (PRD-029, like Claude Code's per-session transcripts).
-			mem, err := store.OpenMemoryFileWithSessionLogs(opts.StatePath, filepath.Join(cfg.DataDir, "sessions"), store.DefaultDeltaBytes)
+			mem, err := s.openState(ctx, opts.StatePath)
 			if mem == nil {
 				return nil, errs.Errorf("session state: %w", err)
 			}
@@ -185,6 +186,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 			s.closers = append(s.closers, st.Close)
 		}
 	}
+	s.finishDeletions(ctx, st)
 	s.Store = st
 	s.ledger = newLedger(st)
 	s.closers = append(s.closers, func() error { s.ledger.flush(); return nil })
@@ -267,6 +269,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	s.executor, s.ext.exec = exec, exec
 	if autosaved {
 		exec.keepCut(ctx, cut)
+		s.cut = cut
 		exec.parts = &answerParts{}
 	}
 	// Wire the executor's change notifications into the API hub so
@@ -335,6 +338,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	s.schedules.start()
 	h := s.Handler()
 	s.httpServer = &http.Server{
+		ConnContext: rememberOrigin,
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			s.touch()
 			h.ServeHTTP(w, r)
@@ -343,7 +347,6 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 		// connection closed under a request reads "reset by peer" there.
 		ReadHeaderTimeout: 30 * time.Second,
 		IdleTimeout:       120 * time.Second,
-		ConnContext:       withConnOrigin,
 	}
 	errCh := make(chan error, 1)
 	go func() { errCh <- s.httpServer.Serve(ln) }()

@@ -5,7 +5,7 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"sync"
+	"sync/atomic"
 
 	"github.com/jymchng/onlybash/internal/api"
 )
@@ -29,36 +29,23 @@ func notAPerson(r *http.Request) string {
 	if addr == nil { // no connection: a test's recorder
 		return ""
 	}
-	look := func() string { return peerOrigin(r.RemoteAddr, addr.String(), os.Getpid()) }
-	if c, _ := r.Context().Value(connOriginKey{}).(*connOrigin); c != nil {
-		return c.get(look)
+	seen, _ := r.Context().Value(connOrigin{}).(*atomic.Pointer[string])
+	if seen != nil {
+		if why := seen.Load(); why != nil {
+			return *why
+		}
 	}
-	return look()
-}
-
-// connOrigin is what was found out about the program at the other end of one
-// connection. Finding it reads what every process has open, 20 ms of processor
-// time on a busy computer, and a terminal sends all its requests over a few
-// connections. The program at the end of one stays the same.
-type connOrigin struct {
-	mu    sync.Mutex
-	known bool
-	why   string
-}
-
-type connOriginKey struct{}
-
-// withConnOrigin is the http.Server's ConnContext.
-func withConnOrigin(ctx context.Context, _ net.Conn) context.Context {
-	return context.WithValue(ctx, connOriginKey{}, &connOrigin{})
-}
-
-func (c *connOrigin) get(look func() string) string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if !c.known {
-		c.why = look()
-		c.known = c.why != fromUnknown // it may be seen the next time
+	why := peerOrigin(r.RemoteAddr, addr.String(), os.Getpid())
+	if seen != nil && why != fromUnknown { // that one may be known the next time
+		seen.Store(&why)
 	}
-	return c.why
+	return why
+}
+
+// connOrigin is the context key of a connection's answer: looking for it reads
+// the open files of every process, and it stays the same for a connection.
+type connOrigin struct{}
+
+func rememberOrigin(ctx context.Context, _ net.Conn) context.Context {
+	return context.WithValue(ctx, connOrigin{}, new(atomic.Pointer[string]))
 }

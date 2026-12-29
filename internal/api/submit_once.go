@@ -58,7 +58,12 @@ func (s *Server) answerSubmitted(w http.ResponseWriter, t *core.Task) {
 	if t.State == core.TaskAccepted {
 		s.launch(t) // the request that made it may not have got that far
 	}
-	writeJSON(w, http.StatusAccepted, taskRef{TaskID: t.ID, State: t.State, SessionID: t.SessionID})
+	writeJSON(w, http.StatusAccepted, submittedRef(t))
+}
+
+// submittedRef is the answer to a request that starts a turn.
+func submittedRef(t *core.Task) taskRef {
+	return taskRef{TaskID: t.ID, State: t.State, SessionID: t.SessionID, FromProgram: t.Metadata[core.MetaFromProgram] != ""}
 }
 
 // createSubmitted stores a new task, or returns the one an earlier request with

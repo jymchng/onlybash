@@ -36,6 +36,8 @@ type escapeReader struct {
 	background chan bool
 	// status takes that the terminal knows OSC 7501 (program_status.go).
 	status chan bool
+	// pasting: what was read last ended in a paste (plainKeys).
+	pasting bool
 }
 
 func newEscapeReader(f *os.File) *escapeReader { return &escapeReader{f: f} }
@@ -57,6 +59,7 @@ func (r *escapeReader) Read(p []byte) (int, error) {
 			r.finishTail()
 			r.takeAnswers("\x1b]11;", r.background, backgroundReply)
 			r.takeAnswers(statusPrefix, r.status, statusReply)
+			r.pending = plainKeys(r.pending, &r.pasting)
 		} else if err != nil {
 			return 0, err
 		}

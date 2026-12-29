@@ -1,0 +1,2 @@
+^[[39m❯ The ^[[4m^[[38;5;203mdefualt^[[0m ^[[4m^[[38;5;203mcolour^[[0m of ^[[4m^[[38;5;203mteh^[[0m button is ^[[4m^[[38;5;203mworng^[[0m, see src/buton.go and `teh` flag --colr, fix it befor^[[7m ^[[0m
+^[[39m❯ The ^[[4m^[[38;5;203mdefualt^[[0m ^[[4m^[[38;5;203mcolour^[[0m of ^[[4m^[[38;5;203mteh^[[0m button is ^[[4m^[[38;5;203mworng^[[0m, see src/buton.go and `teh` flag --colr, fix it ^[[4m^[[38;5;203mbefor^[[0m ^[[7m ^[[0m

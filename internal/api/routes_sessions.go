@@ -426,9 +426,10 @@ func (s *Server) PurgeSession(ctx context.Context, id string) error {
 			s.rewinder.ForgetSession(ctx, sid)
 		}
 		if dir, derr := s.transcriptDir(sid); derr == nil && sid != "" {
-			if derr = os.RemoveAll(filepath.Dir(dir)); derr != nil {
+			if derr = disk.RemoveFolder(filepath.Dir(dir)); derr != nil {
 				err = errs.Errorf("%w: %w", errFolderLeft, derr)
 			}
+			_ = os.RemoveAll(filepath.Join(config.Home(), "tasks", sid)) // what it shared with its agents
 		}
 	}
 	return err

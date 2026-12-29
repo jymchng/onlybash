@@ -50,7 +50,11 @@ var (
 	flagSettle   = flag.Bool("load.settle", false, "wait at the end until the unused connections to the model are closed (90 s), and say what is left")
 	flagProfiles = flag.String("load.profiles", "", "folder for the daemon's profiles")
 	flagName     = flag.String("load.name", "", "first column of the table, to tell builds apart")
+	flagDB       = flag.String("load.db", "", "PostgreSQL URL of a database to use up, in place of the per-user store")
+	flagAPI      = flag.Int("load.api", 0, "clients that read the API, one request after the other, while the turns run")
 	flagMaxAdded = flag.Duration("load.max", 0, "fail when p95 of what is added to a turn is above this")
+	flagMaxAlloc = flag.Int("load.allocs.max", 0, "fail when a turn allocates more often than this; unlike times, it is the same on a busy machine")
+	flagMaxBytes = flag.Int("load.written.max", 0, "fail when the daemon writes more kB than this for each turn")
 )
 
 func list(s string) []string { return strings.Split(s, ",") }
@@ -78,7 +82,9 @@ type daemon struct {
 	pid    int
 	home   string
 	client *http.Client
-	late   sync.Once // the stacks of a turn whose end came late are saved
+	mu     sync.Mutex
+	sent   []time.Duration // from the storing of an event to a client that watches
+	late   sync.Once       // the stacks of a turn whose end came late are saved
 }
 
 func startDaemon(t *testing.T, m *standin) *daemon {
@@ -102,7 +108,7 @@ func startDaemon(t *testing.T, m *standin) *daemon {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(self)
-	cmd.Env = append(os.Environ(), daemonEnv+"=1", "HOME="+d.home, "ONLYBASH_HOME="+state, "SSL_CERT_FILE="+cert)
+	cmd.Env = append(os.Environ(), daemonEnv+"=1", "HOME="+d.home, "ONLYBASH_HOME="+state, "SSL_CERT_FILE="+cert, "ONLYBASH_DB_URL="+*flagDB)
 	if *flagProfiles != "" {
 		cmd.Env = append(cmd.Env, "OB_LOAD_LOCKS=20")
 	}
@@ -446,6 +452,7 @@ func (s *session) watch(task string, seen *time.Time) error {
 	sc := bufio.NewScanner(resp.Body)
 	sc.Buffer(nil, 1<<20)
 	for sc.Scan() {
+		s.d.delivered(sc.Bytes())
 		if seen.IsZero() && bytes.HasPrefix(sc.Bytes(), []byte("data:")) && bytes.Contains(sc.Bytes(), []byte(`"model.delta"`)) {
 			*seen = time.Now()
 		}
@@ -557,9 +564,12 @@ func measure(t *testing.T, version string, tool bool, turns int) {
 			}
 		})
 	}
+	d.sent = nil
+	reads := d.readers(*flagAPI)
 	started := time.Now()
 	round(*flagRounds)
 	took := time.Since(started)
+	fmt.Print(reads(), d.delivery())
 	after := d.stats(false)
 	close(stop)
 	<-sampled
@@ -660,6 +670,12 @@ func measure(t *testing.T, version string, tool bool, turns int) {
 	}
 	if m.lists.Load() > 1 {
 		fmt.Printf("  model lists asked for: %d\n", m.lists.Load())
+	}
+	if got := float64(after.Allocs-before.Allocs) / n; *flagMaxAlloc > 0 && got > float64(*flagMaxAlloc) {
+		t.Errorf("a turn allocates %.0f times, more than %d", got, *flagMaxAlloc)
+	}
+	if got := float64(after.Written-before.Written) / n / 1024; *flagMaxBytes > 0 && got > float64(*flagMaxBytes) {
+		t.Errorf("the daemon writes %.0f kB for a turn, more than %d", got, *flagMaxBytes)
 	}
 	if *flagMaxAdded > 0 && w95 > *flagMaxAdded {
 		t.Errorf("p95 of what is added to a turn is %s, more than %s", w95, *flagMaxAdded)
