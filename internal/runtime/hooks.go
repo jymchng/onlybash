@@ -178,6 +178,9 @@ func hookConcerns(cfg *Config, call model.ToolCall) bool {
 	if cfg.Hooks == nil {
 		return false
 	}
+	if call.Name == "bash" && (fileHooks(cfg, hooks.PreToolUse) || fileHooks(cfg, hooks.PostToolUse)) {
+		return true
+	}
 	input := hooks.NormalizeInput(call.Name, callInput(call))
 	for _, ev := range []string{hooks.PreToolUse, hooks.PermissionRequest, hooks.PostToolUse, hooks.PostToolUseFailure} {
 		if cfg.Hooks.Matches(ev, call.Name, input) {
@@ -236,6 +239,17 @@ func (e *EngineImpl) preToolUse(ctx context.Context, cfg *Config, st *runState, 
 			call.Arguments = string(hc.input)
 		}
 		hc.decision = out.Decision
+	}
+	if call.Name == "bash" && fileHooks(cfg, hooks.PreToolUse) {
+		d, r, more := e.beforeFiles(ctx, cfg, st, call, hc.input)
+		notes = append(notes, more...)
+		if r != nil {
+			decidedBy(ctx, "hook")
+			return ctx, r, notes
+		}
+		if d == hooks.Ask {
+			hc.decision = d
+		}
 	}
 	// Set for every call: a subagent's context descends from its parent's
 	// task call, whose decision is not about the subagent's calls.
@@ -304,7 +318,7 @@ func (e *EngineImpl) postToolUse(ctx context.Context, cfg *Config, st *runState,
 		return nil, nil
 	}
 	req := e.toolHook(cfg, event, call.Name, call.ID, input)
-	req.Response, req.DurationMS = withEditDiff(out.Data, out.changes), ms
+	req.Response, req.DurationMS = withEditDiff(out.Data, out.changesFor(cfg)), ms
 	req.Error = failure
 	if failure != "" {
 		// Of a call that was stopped no hook hears (ctx.Err above).

@@ -2907,7 +2907,7 @@ on stderr), by `onlybash config check` and by `onlybash doctor`, each with its f
 | a key for the managed settings in another file | the managed file |
 | an entry of `allowedMcpServers` or `deniedMcpServers` that does not have exactly one of `serverName`, `serverCommand`, `serverUrl` | correct it: it matches nothing |
 | a `maxEffortLevel` that is no level | `low`, `medium`, `high`, `xhigh` or `max` |
-| a tool hook on `Edit` or `Write` | the matcher `Bash`: OnlyBash changes files with bash |
+| a `PreToolUse` hook on `Edit` or `Write` that must see every change | a `deny` rule such as `Edit(.env)`; [such hooks](#hooks-on-edit-and-write) hear only of files that a command names |
 
 
 ## Hooks
@@ -3130,6 +3130,15 @@ that has not run yet does not run (in Claude Code it does, unless the hook also 
   `--permission-mode` again.
 - `sessionTitle` (`UserPromptSubmit`, `SessionStart`) names the conversation. `suppressOriginalPrompt` is taken and changes
   nothing: the message about a prompt that a hook blocked never repeats the prompt.
+- <a id="hooks-on-edit-and-write"></a>**Hooks on `Edit` and `Write`**, such as `"matcher": "Edit|Write"` with a formatter, hear of the files that a
+  command changed, although the model changes them with bash. After the command a `PostToolUse` hook runs once for each
+  file, up to 50, with `tool_name` `Write` for a new file and `Edit` for any other, `tool_input.file_path`, and
+  `tool_response` with `filePath`, `type` and, for up to five files, `structuredPatch`. What it says reaches the model with the file's name. It hears of no file that Git
+  ignores, that was removed, that `git checkout` and the like put in place, or where there are no
+  [file snapshots](#file-snapshots). A `PreToolUse` hook is asked before the command about each file that the
+  command names as one it writes (`> .env`, `sed -i`, `cp`): it can refuse the command or have you asked, and its
+  `allow` does nothing. What a script changes nobody knows before. There is no `content`, `old_string` or
+  `new_string`. A hook whose matcher takes `Bash` too runs for the command only.
 - `PostToolUse` of a command that changed files gets `bashEditDiff` in `tool_response`, when
   [that is on](tui.md#what-a-command-changed): `changedFiles` (full paths, at most 200), `createdFiles`,
   `deletedFiles`, `files` (at most five, with `filePath` and `hunks`), `moreFiles`, and `shared`, `skipped` or

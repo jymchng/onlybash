@@ -935,7 +935,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				Timestamp:  now(),
 
 				Instructions: out.instructions,
-				Changes:      shownChanges(out.changes),
+				Changes:      shownChanges(&cfg, out.changes),
 			})
 			if batched {
 				batch = append(batch, hooks.BatchCall(call.Name, call.ID, callInput(call), payload))
@@ -981,7 +981,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		for _, call := range resp.Message.ToolCalls {
 			if p := parallel[call.ID]; p != nil {
 				<-p.done
-				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: p.payload, ToolCallID: call.ID, Name: call.Name, Images: p.out.images, Timestamp: now(), Instructions: p.out.instructions, Changes: shownChanges(p.out.changes)})
+				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: p.payload, ToolCallID: call.ID, Name: call.Name, Images: p.out.images, Timestamp: now(), Instructions: p.out.instructions, Changes: shownChanges(&cfg, p.out.changes)})
 			}
 		}
 		if st.deferred != nil && stopErr == nil {
@@ -2129,7 +2129,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	if comment != "" {
 		endData["comment"] = comment
 	}
-	if shown := shownChanges(out.changes); shown != nil {
+	if shown := shownChanges(cfg, out.changes); shown != nil {
 		endData["changes"] = shown
 	}
 	add := e.scopedFor(ctx, cfg, st, call, out)
@@ -2142,6 +2142,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	}
 	e.emit(cfg, "tool.end", endData)
 	more, output := e.postToolUse(ctx, cfg, st, call, &out, took)
+	more = append(more, e.afterFiles(ctx, cfg, st, &call, &out)...)
 	if output != nil {
 		after := strings.TrimPrefix(payload, strings.TrimSuffix(own, "}"))
 		payload = strings.TrimSuffix(capToolPayload(replacedOutput(output), most), "}") + after
