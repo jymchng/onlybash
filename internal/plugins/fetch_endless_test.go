@@ -53,6 +53,7 @@ func endlessRepo(t *testing.T) (address string, sent, open *atomic.Int64) {
 			if sent.Add(int64(n)); err != nil {
 				return
 			}
+			time.Sleep(10 * time.Millisecond) // the disk of the tests is not for this
 		}
 	}))
 	t.Cleanup(func() { srv.CloseClientConnections(); srv.Close() })
@@ -61,9 +62,9 @@ func endlessRepo(t *testing.T) (address string, sent, open *atomic.Int64) {
 }
 
 func sizeOf(dir string) (n int64) {
-	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err == nil && d.Type().IsRegular() {
-			if st, err := d.Info(); err == nil {
+			if st, err := os.Lstat(p); err == nil {
 				n += st.Size()
 			}
 		}
