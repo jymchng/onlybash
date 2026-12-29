@@ -42,7 +42,13 @@ func (o *stateOut) Write(b []byte) (int, error) {
 	return n, err
 }
 
-func (o *stateOut) text(s string) { _, _ = o.Write([]byte(s)) }
+func (o *stateOut) text(s string) {
+	if o.err == nil {
+		var n int
+		n, o.err = o.w.WriteString(s)
+		o.n += int64(n)
+	}
+}
 
 // list writes a list of n records; one gives each and hears where it is.
 func (o *stateOut) list(name string, n int, one func(i int) (json.RawMessage, error), at func(i int, place recordPlace)) error {
