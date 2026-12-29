@@ -448,7 +448,7 @@ the wait is for the processor: their turns queue, nothing fails.
 
 A daemon that has carried out 2,000 ordinary turns, however long ago, has under 90 MB, and one that
 starts after them 71 MB. After 20,000 turns it is 100 to 250 MB, the most while it writes the state
-file whole, and 440 MB for a moment at its start (card #530, `evidence/card-530-daemon-memory`). About 2 kB stay
+file whole, and 440 MB for a moment at its start (card #530, `evidence/card-530-daemon-memory`). About 2.5 kB stay
 in memory for each turn until its conversation is deleted; the prompts and answers do not. CI
 fails when 2,000 turns take the daemon, or the next one's start, above 150 MB.
 

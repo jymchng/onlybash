@@ -17,7 +17,7 @@ the most the process had, looked at every 0.1 s (at the start: the system's own 
 were 16 of the 93 MB.
 
 What was in the 137 MB, by the heap profile: 80 the prompts and answers of finished turns, 16 a
-second copy of the prompts (the judge's), 41 all else: about 2 kB for each turn, of which the
+second copy of the prompts (the judge's), 41 all else: about 2.5 kB for each turn with what the daemon starts with, of which the
 record of the task without its texts is a third, its checkpoints a quarter, and the numbers and
 places of its events the rest. The 622 MB were a save that writes the state file whole: it was
 put together in memory first. The 1,365 MB were the events of all conversations, read at once.
