@@ -1204,7 +1204,7 @@ hold in both directions. A key in your settings file that the older version does
 know keeps it from starting, and it names the key: take it out, or go forward again
 with `onlybash update`. What a newer version noted about a conversation or a schedule
 and the older one does not know stays in the file, also when the older one saves it
-(from v0.8.207 on; before, an older version dropped it, such as a pin). With
+(from v0.8.208 on; before, an older version dropped it, such as a pin). With
 PostgreSQL it is dropped. v0.8.60 kept
 its conversations only while its daemon ran, so later versions cannot list
 them; what was said is in `~/.onlybash/sessions/ID/memory/transcript.json`.
