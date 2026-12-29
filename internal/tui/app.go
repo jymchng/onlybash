@@ -2649,18 +2649,24 @@ func readStream(s *client.EventStream) (*core.Event, error, bool) {
 	return nil, nil, true
 }
 
-// fetchResult retrieves the final task result after a terminal event.
+// fetchResult is the task's answer after a terminal event: the event's own, or
+// one that is asked for.
 func (m *model) fetchResult(ev *core.Event) tea.Cmd {
 	c := m.opts.Client
 	taskID := m.taskID
 	return func() tea.Msg {
+		if ev != nil {
+			if out, _ := ev.Data["output"].(string); out != "" {
+				return resultMsg{res: &client.TaskResult{Output: out}, final: ev}
+			}
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		res, err := c.Result(ctx, taskID)
 		if err != nil && ev != nil {
-			// The completion event carries the answer: a daemon that sent
-			// it before saving the state refuses the result (409, task not
-			// finished), and that is no reason to show the turn as failed.
+			// A daemon that sent the event before saving the state refuses
+			// the result (409, task not finished): no reason to show the turn
+			// as failed.
 			if out, ok := ev.Data["output"].(string); ok {
 				return resultMsg{res: &client.TaskResult{Output: out}, final: ev}
 			}
