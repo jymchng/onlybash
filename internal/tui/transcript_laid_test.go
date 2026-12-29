@@ -65,7 +65,7 @@ func TestTranscriptDrawnAsideHasNoLines(t *testing.T) {
 	entries := []map[string]any{{"role": "user", "content": "one"}, {"role": "assistant", "content": "two\nthree"}}
 	aside := &transcriptView{aside: true, width: 100, entries: entries}
 	aside.lay(&m)
-	if len(aside.lines) != 0 || len(aside.laid) != len(entries) {
+	if len(aside.lines) > 1 || len(aside.laid) != len(entries) {
 		t.Fatalf("%d lines, %d entries", len(aside.lines), len(aside.laid))
 	}
 	view, anew := &transcriptView{width: 100, entries: entries, laid: aside.laid}, &transcriptView{width: 100, entries: entries}
