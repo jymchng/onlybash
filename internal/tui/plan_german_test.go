@@ -17,7 +17,7 @@ func TestPlanPanelTexts(t *testing.T) {
 	m, _ := lastPlanIn(t, 140)
 	m, _ = sendLine(t, m, "/plan open")
 	v := m.side.plan
-	for _, key := range []string{"Plan", m.planKeys(v), "%d comments", "changed by you", "Comment: %s", "lines %d-%d of %d", "Your comment, then Enter: "} {
+	for _, key := range []string{"Plan", m.planKeys(v), "%d comments", " · changed by you", "Comment: %s", "lines %d-%d of %d", "Your comment, then Enter: "} {
 		if _, ok := texts[key]; !ok {
 			t.Errorf("no text %q", key)
 		}

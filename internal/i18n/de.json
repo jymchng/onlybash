@@ -1459,7 +1459,7 @@
   "The permission mode stays as it is": "Der Modus bleibt, wie er ist",
   "The picture cannot be sent: %s.": "Das Bild lässt sich nicht senden: %s.",
   "The pin is not saved. ": "Das Anheften ist nicht gespeichert. ",
-  "The plan can go on once this turn has ended": "Der Plan kann weitergehen, wenn dieser Zug zu Ende ist",
+  "The plan can go on once this turn has ended": "Der Plan kann weitergehen, wenn diese Runde zu Ende ist",
   "The plan is no longer asked about, so what you saved was not used.": "Nach dem Plan wird nicht mehr gefragt, darum wurde das Gespeicherte nicht verwendet.",
   "The plugins could not be read. ": "Die Plugins waren nicht lesbar. ",
   "The provider does not answer · tries again at %s · esc to pause": "Der Anbieter antwortet nicht · neuer Versuch um %s · esc hält an",
