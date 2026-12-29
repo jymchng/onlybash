@@ -104,6 +104,9 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	defer cancel()
 
 	path := cmp.Or(req.Shell, shell.Path())
+	if why := shell.RefusesFolder(path, dir); why != "" {
+		return nil, errors.New(why)
+	}
 	if req.Bound {
 		req.Prelude = boundPrelude + req.Prelude
 	}

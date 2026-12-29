@@ -1,0 +1,12 @@
+
+D:\t\TestDay3690877954\001\Jörg Müller\Größere Projekte\Haus & Hof>onlybash stop
+✓ daemon stopped
+
+D:\t\TestDay3690877954\001\Jörg Müller\Größere Projekte\Haus & Hof>rmdir /s /q "%USERPROFILE%\bin" "
+%USERPROFILE%\.onlybash"
+
+D:\t\TestDay3690877954\001\Jörg Müller\Größere Projekte\Haus & Hof>onlybash version
+'onlybash' is not recognized as an internal or external command,
+operable program or batch file.
+
+D:\t\TestDay3690877954\001\Jörg Müller\Größere Projekte\Haus & Hof>

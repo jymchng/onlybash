@@ -1,0 +1,6 @@
+
+D:\t\TestTrialZone932441767\001\project>onlybash schedule list
+ID                            NAME       WHEN            NEXT                  LAST RUN  STATUS
+sch_my8agbdp4cbf4a03611dafe2  say hello  daily at 09:00  Wed 2026-12-30 09:00  -         active
+
+D:\t\TestTrialZone932441767\001\project>

@@ -1,0 +1,30 @@
+❯ why does the test pass although run() fails?
+
+                                                                               07:47 · claude-opus-5
+  The question is about the exit code. The test file starts the program itself, so the fix belongs
+  in run(), not in the test.
+
+● The exit code is lost in `run()`. I would return it there.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · ctrl+o or esc to close · ? for keys
+

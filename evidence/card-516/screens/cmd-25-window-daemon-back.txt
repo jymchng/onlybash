@@ -1,0 +1,29 @@
+Thought for 0s, ran 1 shell command
+
+● The tool is done.
+
+✻ Noodled for 0s · done 05:57 · 240 tokens · 1 shell still running
+
+❯ /copy
+  ⎿  Copied 17 characters through the terminal. Some terminals do not allow that; /export writes a
+     file.
+
+● Background command "echo in the background; sleep 98 | cat" ended with the OnlyBash daemon
+
+❯ hello again
+
+Thought for 0s
+
+● You said: <task-notification>
+  Background command "echo in the background; sleep 98 | cat" (shell sh_23855_5) did not finish: the
+  OnlyBash daemon ended while it ran.
+  Its output is gone; what it wrote to files is there. Start it again only if it is still needed.
+  </task-notification>
+
+  hello again
+
+✻ Brewed for 0s · done 05:57 · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents

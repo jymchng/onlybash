@@ -1,0 +1,1 @@
+/insights sends a digest of 2 conversations of all your projects since 29 November to standin-1 (standin): up to 5 prompts of each, shortened, and counts of tools, commands and errors; about 71 tokens. No answers, no output of commands and no files are in it, nor prompts that seem to have a key in them. It goes nowhere else. Nothing has been sent. To do it: /insights yes
