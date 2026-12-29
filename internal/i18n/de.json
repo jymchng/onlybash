@@ -590,6 +590,7 @@
   "cwd": "cwd",
   "d today · w 7 days · m 30 days · a all · p this project/all projects · r reload": "d heute · w 7 Tage · m 30 Tage · a alles · p dieses Projekt/alle Projekte · r neu laden",
   "defaults only": "nur Standardwerte",
+  "done %s": "fertig %s",
   "draft stashed": "Entwurf beiseitegelegt",
   "edited %d files": {
     "one": "%d Datei bearbeitet",
@@ -728,7 +729,7 @@
   "⏸ plan mode on": "⏸ Planmodus an",
   "✔ approved": "✔ erlaubt",
   "✔ approved, retry": "✔ erlaubt, wiederholen",
-  "✻ %s for %s · %s tokens": "✻ %s · %s · %s Token",
+  "✻ %s for %s%s · %s tokens": "✻ %s · %s%s · %s Token",
   "✻ Compacted while idle, before the prompt cache expired · %s → %s tokens · /config idleCompaction=false turns this off": "✻ In der Pause zusammengefasst, bevor der Prompt-Cache ablief · %s → %s Token · /config idleCompaction=false schaltet das aus",
   "✻ Conversation compacted · %s → %s tokens": "✻ Unterhaltung zusammengefasst · %s → %s Token",
   "✻ Conversation compacted · %s → %s tokens · the next turn starts from the summary": "✻ Unterhaltung zusammengefasst · %s → %s Token · die nächste Runde beginnt mit der Zusammenfassung"

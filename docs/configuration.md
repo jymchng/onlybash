@@ -1666,7 +1666,11 @@ work as there: `DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT` (no compaction,
 `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE`. A request a provider rejects as too
 long is compacted and retried either way.
 
-`autoCompactTokens` is the window a conversation has; compaction starts 33,000 tokens
+`/autocompact 300k` saves the window for the model in use, as in Claude Code, in `modelSettings.MODEL.autoCompactWindow`;
+`autoCompactTokens` is the one for all other models. In one file the model's own goes first, and the
+highest file with either decides.
+
+The window is what a conversation has; compaction starts 33,000 tokens
 before it is full, as in Claude Code: at 367,000 with the default of 400,000, at
 967,000 with `/autocompact 1m`. A window below 165,000 leaves a fifth instead. `ONLYBASH_AUTOCOMPACT_TOKENS`
 and the percentage name the size itself.
@@ -2890,7 +2894,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | the same, except that suggestions are off until you turn them on ([Suggested next prompt](tui.md#suggested-next-prompt), [Recap](tui.md#recap)) |
 | `autoContinueAtUsageLimit` | the same, with any provider that says when the limit ends ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn)) |
 | `askUserQuestionTimeout` | the same ([Questions that nobody answers](tui.md#questions-that-nobody-answers)) |
-| `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); `modelSettings.MODEL.autoCompactWindow` is accepted and not used |
+| `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); `modelSettings.MODEL.autoCompactWindow`, a number of tokens or `"auto"`, is that model's window ([Compaction](#context-output-cap-prompt-caching-compaction)) |
 | `alwaysThinkingEnabled` | the same ([Without thinking](#without-thinking)) |
 | `disableWorkflows`, `enableWorkflows` | the same; workflows are on unless one of them turns them off ([workflows.md](workflows.md#limits)) |
 | `maxEffortLevel`, `modelSettings.MODEL.maxEffortLevel` | the same ([A limit for the effort](#a-limit-for-the-effort)) |
