@@ -318,6 +318,13 @@ func (r Resources) Remaining(now time.Time) (tokens int64, cost float64, runtime
 	return tokens, cost, runtime
 }
 
+// SessionOpened are flags as the metadata of a prompt has them, those that
+// take something away, and when the conversation was opened with them.
+type SessionOpened struct {
+	At       time.Time         `json:"at"`
+	Metadata map[string]string `json:"metadata"`
+}
+
 // SessionWorktree is a worktree that a conversation works in.
 type SessionWorktree struct {
 	Path string `json:"path"` // its top
@@ -399,6 +406,9 @@ type Session struct {
 	// Restricted is --restricted: every turn of the session is, whoever
 	// starts it, and so is a copy.
 	Restricted bool `json:"restricted,omitempty"`
+	// Opened are the flags of a terminal that opened the conversation and in
+	// which nothing was typed since. What else runs there obeys them as well.
+	Opened *SessionOpened `json:"opened,omitempty"`
 	// Archived hides the session in the list of --resume and from --continue,
 	// until a message is sent to it. It is deleted for its age like any other.
 	Archived bool `json:"archived,omitempty"`

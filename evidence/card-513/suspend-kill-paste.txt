@@ -1,0 +1,58 @@
+The program in tmux, with a stand-in model. Captures at 100 and 60 columns.
+
+===== 100 columns: 5.5 MB pasted
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ [Pasted text #1 +250001 lines]
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+===== 100 columns: ctrl+z
+OnlyBash is suspended. `fg` brings it back.
+[1] + Stopped                    /var/tmp/ob-round/bin-513 --dangerously-skip-permissions
+shell> echo the shell works
+the shell works
+shell>
+===== 100 columns: fg
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ [Pasted text #1 +250001 lines]
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+===== 100 columns: kill -9
+OnlyBash is suspended. `fg` brings it back.
+[1] + Stopped                    /var/tmp/ob-round/bin-513 --dangerously-skip-permissions
+shell> echo the shell works
+the shell works
+shell> fg
+/var/tmp/ob-round/bin-513 --dangerously-skip-permissions
+echo typed after kill -9
+typed after kill -9
+shell>
+alternate screen 0, mouse 0, cursor 1
+===== 60 columns: 5.5 MB pasted
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+===== 60 columns: ctrl+z
+OnlyBash is suspended. `fg` brings it back.
+[1] + Stopped                    /var/tmp/ob-round/bin-513 -
+-dangerously-skip-permissions
+shell> echo the shell works
+the shell works
+shell>
+===== 60 columns: fg
+────────────────────────────────────────────────────────────
+❯ [Pasted text #1 +250001 lines]
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+===== 60 columns: kill -9
+OnlyBash is suspended. `fg` brings it back.
+[1] + Stopped                    /var/tmp/ob-round/bin-513 -
+-dangerously-skip-permissions
+shell> echo the shell works
+the shell works
+shell> fg
+/var/tmp/ob-round/bin-513 --dangerously-skip-permissions
+echo typed after kill -9
+typed after kill -9
+shell>
+alternate screen 0, mouse 0, cursor 1

@@ -26,6 +26,12 @@ import (
 // ONLYBASH_TEST_DB_URL names; without one the test is skipped.
 func openPostgres(t testing.TB) *store.Postgres {
 	t.Helper()
+	return openPostgresAt(t, postgresURL(t))
+}
+
+// postgresURL is a new schema.
+func postgresURL(t testing.TB) string {
+	t.Helper()
 	dsn := os.Getenv("ONLYBASH_TEST_DB_URL")
 	if dsn == "" {
 		t.Skip("ONLYBASH_TEST_DB_URL not set; skipping PostgreSQL tests")
@@ -48,7 +54,12 @@ func openPostgres(t testing.TB) *store.Postgres {
 	q := u.Query()
 	q.Set("search_path", schema)
 	u.RawQuery = q.Encode()
-	st, err := store.OpenPostgres(ctx, u.String())
+	return u.String()
+}
+
+func openPostgresAt(t testing.TB, url string) *store.Postgres {
+	t.Helper()
+	st, err := store.OpenPostgres(context.Background(), url)
 	if err != nil {
 		t.Fatal(err)
 	}

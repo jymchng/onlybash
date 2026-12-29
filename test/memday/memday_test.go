@@ -102,6 +102,8 @@ type day struct {
 	t        *testing.T
 	dir, bin string
 	env      []string
+	args     []string
+	line     []string // the command that runs another at the far end of a line
 }
 
 // pids are the live processes of this run, known by their environment.
@@ -179,8 +181,10 @@ func (d *day) report(state, who string, pid int) {
 	fmt.Printf("%-22s %-9s heap %7.1f MB  rss %6.1f MB  peak %6.1f MB  allocated %8.1f MB  goroutines %d\n",
 		state, who, float64(h.Heap)/1e6, float64(rss)/1e3, float64(peak)/1e3, float64(h.Total)/1e6, h.Goroutines)
 	if out := os.Getenv("MEMDAY_OUT"); out != "" {
-		if b, err := os.ReadFile(base + ".pprof"); err == nil {
-			_ = os.WriteFile(filepath.Join(out, strings.ReplaceAll(state, " ", "-")+"-"+who+".pprof"), b, 0o600)
+		for _, kind := range []string{".pprof", ".goroutines"} {
+			if b, err := os.ReadFile(base + kind); err == nil {
+				_ = os.WriteFile(filepath.Join(out, strings.ReplaceAll(state, " ", "-")+"-"+who+kind), b, 0o600)
+			}
 		}
 	}
 }
@@ -192,6 +196,8 @@ type client struct {
 	tty  *os.File
 	mu   sync.Mutex
 	tail []byte
+	sent int64     // bytes that came from it
+	last time.Time // when the last of them did
 }
 
 func (d *day) start(n int) *client {
@@ -220,7 +226,10 @@ func (d *day) start(n int) *client {
 	if err := os.MkdirAll(project, 0o700); err != nil {
 		d.t.Fatal(err)
 	}
-	cmd := exec.Command(d.bin, "--dangerously-skip-permissions")
+	cmd := exec.Command(d.bin, append(d.args, "--dangerously-skip-permissions")...)
+	if len(d.line) > 0 {
+		cmd = exec.Command(d.line[0], append(d.line[1:], "cd "+project+" && exec env "+strings.Join(d.env, " ")+" "+d.bin+" --dangerously-skip-permissions")...)
+	}
 	cmd.Dir, cmd.Env = project, d.env
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = tty, tty, tty
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
@@ -239,6 +248,7 @@ func (d *day) start(n int) *client {
 			}
 			c.mu.Lock()
 			c.tail = append(c.tail, buf[:k]...)
+			c.sent, c.last = c.sent+int64(k), time.Now()
 			if len(c.tail) > 256<<10 {
 				c.tail = append([]byte(nil), c.tail[len(c.tail)-128<<10:]...)
 			}

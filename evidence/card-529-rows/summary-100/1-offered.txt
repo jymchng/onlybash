@@ -1,0 +1,34 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/demo/project
+
+❯ a long one
+
+● That was a long one.
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Resume
+
+  This conversation has 250.0k tokens, and its last answer is from 1 day ago. The provider no
+  longer has it in its cache, so your next message reads all of it at the full price. Go on from a
+  summary?
+
+  ❯ 1. Resume from a summary
+       Reads it once more, then each message costs less
+    2. Resume all of it
+       Keeps every word. Off: /config idleCompaction=false
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

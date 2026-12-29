@@ -31,13 +31,13 @@ from before is there; `resume-before.txt`: it began at $0 again).
 | | Bill before | Bill after | Dearest request |
 | --- | --- | --- | --- |
 | `--max-budget-usd`, subagents | $0.4872 | $0.4067 | $0.06 |
-| `defaultSessionBudgetUsd`, subagents | $0.4834 | $0.4063 | $0.06 |
+| `defaultSessionBudgetUsd`, subagents | $0.4834 | $0.4051 | $0.06 |
 | `--max-budget-usd`, workflow | $0.4930 | $0.4140 | $0.07 |
 | `defaultSessionBudgetUsd`, workflow | $0.4909 | $0.4124 | $0.07 |
 
-Before, each agent had a request under way when the budget was used up, and all were billed. An earlier run after the
-change went $0.0324 beyond, also less than its dearest request. OpenAI's shape: at most $0.0119 beyond
-(`budget-openai-after.txt`; before was not taken).
+Before, each agent had a request under way when the budget was used up, and all were billed. Taken with
+the one gate that is left, `internal/runtime/budget_gate.go` of card #532. OpenAI's shape: at most $0.0232 beyond, with
+a dearest request of $0.05 (`budget-openai-after.txt`; before was not taken).
 
 ## Every place that says a number
 

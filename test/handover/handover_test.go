@@ -30,10 +30,13 @@ import (
 	"github.com/jymchng/onlybash/internal/daemon"
 )
 
-var call = regexp.MustCompile(`run: (\{.*\})`)
+var (
+	call   = regexp.MustCompile(`run: (\{.*\})`)
+	callOf = regexp.MustCompile(`(?m)^call (\w+) (\{.*\})$`) // any tool
+)
 
 // standIn answers a prompt with the number of prompts it was sent; one with
-// "run: {…}" calls the bash tool with that.
+// "run: {…}" calls the bash tool with that, a line "call NAME {…}" any tool.
 func standIn(t *testing.T) string {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasSuffix(r.URL.Path, "/chat/completions") {
@@ -63,9 +66,13 @@ func standIn(t *testing.T) string {
 				"choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": finish}}})
 			fmt.Fprintf(w, "data: %s\n\n", b)
 		}
-		if m := call.FindStringSubmatch(fmt.Sprint(last.Content)); last.Role == "user" && m != nil {
+		tool, m := "bash", call.FindStringSubmatch(fmt.Sprint(last.Content))
+		if n := callOf.FindStringSubmatch(fmt.Sprint(last.Content)); n != nil {
+			tool, m = n[1], n[1:]
+		}
+		if last.Role == "user" && m != nil {
 			send(map[string]any{"tool_calls": []any{map[string]any{"index": 0, "id": "c1", "type": "function",
-				"function": map[string]any{"name": "bash", "arguments": m[1]}}}}, nil)
+				"function": map[string]any{"name": tool, "arguments": m[1]}}}}, nil)
 			send(map[string]any{}, "tool_calls")
 		} else {
 			send(map[string]any{"content": fmt.Sprintf("%d prompts so far.", prompts)}, nil)
@@ -82,6 +89,7 @@ type walk struct {
 	exe, ob, repo string
 	m             daemon.Manager
 	installed     int
+	env           []string // more of it
 }
 
 // install puts a program in the place of the one before, as `onlybash update`
@@ -105,6 +113,15 @@ func (w *walk) install(from string) {
 
 func (w *walk) run(args ...string) string {
 	w.t.Helper()
+	out, err := w.try(args...)
+	if err != nil {
+		w.t.Fatalf("onlybash %s: %v", strings.Join(args, " "), err)
+	}
+	return out
+}
+
+func (w *walk) try(args ...string) (string, error) {
+	w.t.Helper()
 	ctx, cancel := context.WithTimeout(w.t.Context(), 90*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, w.exe, args...)
@@ -112,12 +129,10 @@ func (w *walk) run(args ...string) string {
 	cmd.WaitDelay = 5 * time.Second
 	home := filepath.Dir(w.exe)
 	cmd.Env = append(os.Environ(), "ONLYBASH_HOME="+w.ob, "HOME="+home, "USERPROFILE="+home, "GIT_CONFIG_GLOBAL="+os.DevNull)
+	cmd.Env = append(cmd.Env, w.env...)
 	out, err := cmd.CombinedOutput()
 	w.t.Logf("$ onlybash %s\n%s", strings.Join(args, " "), out)
-	if err != nil {
-		w.t.Fatalf("onlybash %s: %v", strings.Join(args, " "), err)
-	}
-	return string(out)
+	return string(out), err
 }
 
 // api is the daemon that runs now.

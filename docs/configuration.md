@@ -935,7 +935,10 @@ to go on with (Claude Code's key). `--fallback-model model-b,model-c` does it
 for one session and goes before the setting.
 
 A request that fails is first sent again, after the wait the provider asks
-for (`Retry-After`) or a growing one. When the retries run out, this happens:
+for or a growing one. The wait comes from `Retry-After`, the reset of the limit that is
+used up, or the words of the refusal (`Please try again in 6m0s`, `retry after 26 seconds`).
+One request with more tokens than the rate allows in a minute (`Request too large for …
+Limit 30000, Requested 41000`) is not sent again: the conversation is summarised. When the retries run out, this happens:
 
 | The provider | OnlyBash |
 |---|---|
@@ -1120,6 +1123,7 @@ fill the memory here. Over the limit OnlyBash stops reading and says so.
 | | one event of a stream; one change notice | 8 MB; 1 MB |
 | | turns of a session that are looked at | the 200 newest |
 | | a session's name, its folder; the text of an error | 200 bytes, 4 KB; 8 KB |
+| | notices of one session | 10 one by one, and one more a minute; then [put together](api.md#messages-between-agents-send_message) |
 | | what its shell writes over SSH before OnlyBash answers | 1 MB |
 | An MCP server | one message; all pages of one list | 32 MB; 64 MB and 100 pages |
 | A model provider | one answer: a stream; without a stream | 256 MB; 8 to 32 MB |

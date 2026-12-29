@@ -855,7 +855,13 @@ With the one-hour prompt cache (`promptCacheTTL: "1h"`), a conversation of 200,0
 compacted about 54 minutes after the last answer. The provider still has it in its cache then, so the summary costs little,
 and your next message sends the summary instead of the whole conversation. A line in the conversation says so. This needs
 automatic compaction, and OnlyBash open and the computer awake until then; a question, an open menu or a queued message puts it off.
-`idleCompaction: false` turns it off, and `ONLYBASH_IDLE_COMPACT_MIN_TOKENS` is another size, from 100000.
+
+When you open a conversation of that size again, with `--resume`, `--continue` or `/resume`, and its last answer is more
+than an hour old, the provider has none of it in its cache, whichever lifetime is set. A menu then offers to
+**resume from a summary**. That reads the conversation once, and each message after it costs less; what the summary leaves
+out the model no longer knows. **Resume all of it**, Esc or writing your message at once keeps everything.
+
+`idleCompaction: false` turns both off, and `ONLYBASH_IDLE_COMPACT_MIN_TOKENS` is another size, from 100000.
 
 ### Screen settings
 
@@ -868,7 +874,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `spinnerTipsOverride` | [tips of your own](#tips-of-your-own) under the working line |
 | `footerLinksRegexes` | [links in the footer](#links-in-the-footer) for IDs such as `PROJ-12`; your own and the managed settings only |
 | `externalEditorContext` | `true`: `Ctrl+G` opens the editor with the agent's last answer above your prompt, as lines that begin with `#`, at most its last 50. Only what is below the marker line becomes your prompt. Your own and the managed settings only |
-| `idleCompaction` | `false`: a long conversation that you leave alone is not [compacted while idle](#compaction-while-you-are-away); a project's file can only turn it off |
+| `idleCompaction` | `false`: a long conversation that you leave alone is not [compacted while idle](#compaction-while-you-are-away), and no summary is offered when you open it again; a project's file can only turn it off |
 | `showTurnDuration` | `false`: no line with the time, tokens and cost after an answer. The tokens there are those of the turn that were neither read from the prompt cache nor written to it; the cost has those too. Subagents are in neither: `/usage` has them |
 | `timeFormat` | when a turn was `done`, times in the [transcript view](#transcript-view) and of the next [reminder](#repeating-a-prompt): `12-hour`, `24-hour`, `24-hour-utc` or a strftime pattern such as `%Y-%m-%d %H:%M`; without it, 24 hours |
 | `timeZone` | the zone of those times, such as `Europe/Dublin` |
@@ -953,11 +959,12 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `Enter` | Submit input. A command typed in full runs at once, also with the slash menu open and when it could take an argument: `/compact` Enter. On a part of a name Enter runs the marked command: `/expo` Enter runs `/export`. `Tab` fills in `/<command> ` instead, for arguments. In the middle of a prompt Enter completes the name. |
 | `Shift+Tab` | The next permission mode: auto → manual → accept edits → plan → bypass permissions → auto (see "Footer" above). |
 | `Ctrl+C` | Interrupt the running turn (a draft in the prompt is kept); on an idle prompt, clear the text (`↑` restores it); press again to exit. |
-| Paste | As in Claude Code 2.1.353, a paste stays in the prompt and nothing is sent until Enter. Short text (up to 2 line breaks and 800 characters) goes in at the cursor as typed, with `❯` on the first row and later rows indented. Its indentation and its blank lines stay, on the screen and in what is sent (in the row you edit a tab becomes four spaces); only the blank lines before and after the whole prompt go. Longer text becomes one `[Pasted text #N +K lines]` token (`[Pasted text #N]` for a single long line; `N` counts up for the session, `K` counts line breaks), and the footer says `paste again to expand`. Pasting the same text again swaps the token for the text. The token acts as one character: Backspace just after it deletes it, and `←`/`→` step over it. Enter sends the pasted text in the token's place. A dropped file is a paste of its path: a picture then opens from anywhere; a path inside other pasted text does not have that effect. `↑` history recalls the prompt with the token. A newline inside an unbracketed burst of keys is still taken as Enter. |
+| Paste | As in Claude Code 2.1.353, a paste stays in the prompt and nothing is sent until Enter. Short text (up to 2 line breaks and 800 characters) goes in at the cursor as typed, with `❯` on the first row and later rows indented. Its indentation and its blank lines stay, on the screen and in what is sent (in the row you edit a tab becomes four spaces); only the blank lines before and after the whole prompt go. Longer text becomes one `[Pasted text #N +K lines]` token (`[Pasted text #N]` for a single long line; `N` counts up for the session, `K` counts line breaks), and the footer says `paste again to expand`. Pasting the same text again swaps the token for the text, unless it is larger than 256 KB. The token acts as one character: Backspace just after it deletes it, and `←`/`→` step over it. Enter sends the pasted text in the token's place. A dropped file is a paste of its path: a picture then opens from anywhere; a path inside other pasted text does not have that effect. `↑` history recalls the prompt with the token. A newline inside an unbracketed burst of keys is still taken as Enter. |
 | `Ctrl+V` | Paste a picture from the clipboard, as in Claude Code (on Windows and WSL also `Alt+V`, for terminals that keep `Ctrl+V`). It shows as `[Image #N]` at the cursor, acts as one character, and is sent with the prompt if the token is still there on Enter. A clipboard that has plain text pastes the text, as before. Needs `wl-clipboard` (Wayland) or `xclip` (X11) on Linux and nothing on macOS (`pngpaste` is used when installed), Windows and WSL; a missing tool is named with the command that installs it. Over SSH the clipboard is on the other computer: copy the file over and paste its path. For a conversation on another computer it says that the file has to be copied there (as for a file dropped on the terminal). Not in shell mode or in a subagent's view; while a turn runs, the prompt waits for its end. [Limits](guides/questions-answered.md#how-do-i-show-the-agent-a-picture). |
 | Invisible characters | As in Claude Code, Enter removes characters that a terminal draws as nothing (tag characters, bidirectional controls, zero-width spaces, control characters) from the prompt and from the pastes in it, so what you send is what you saw. It says `Removed 3 invisible characters from your prompt`, and history keeps the cleaned text. A command or `!` line is not run at once: it goes back into the prompt with `Removed 3 invisible characters · review · enter to send`, and a second Enter runs it. The joiners of Persian and Indic scripts, emoji sequences and the variants of Chinese characters stay. The same holds for the agents hub's task and reply lines and for `onlybash "prompt"`. `-p`, `--bg` and a piped prompt are sent as given: a script says exactly what it means. |
 | Prompt of several lines | Edited as in Claude Code 2.1.353. `Ctrl+J` breaks the line at the cursor, and so do `Alt+Enter`, [`Shift+Enter`](#shiftenter) and Enter after a `\`. Backspace at the start of a line joins it to the line above, and Delete at its end joins the line below. `←` at a line's start goes to the end of the line above, and `→` at its end goes to the start of the next. `↑`/`↓` move between lines and keep the column; `↑` on the first line recalls history, and `↓` comes back to the whole draft. Home/End go to the start or end of the current line. Enter sends every line. |
 | `Ctrl+D` | On an empty prompt: `ctrl+d again to exit`; a second one within 800 ms [leaves](#leaving-a-conversation). With text in the prompt it deletes the character after the cursor. |
+| `Ctrl+Z` | Suspend OnlyBash; `fg` brings it back ([more](#slow-lines-and-odd-terminals)). |
 | `Ctrl+L` | Draw the screen again, when something garbled it; the conversation and your input stay. |
 | `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped; the answer so far and what a stopped command had printed stay, on the screen and for the model, and after reopening the conversation shows where it was stopped); while viewing a live agent, stop it (otherwise return to main). |
 | `↑` / `↓` | Input history, as Claude Code's: `↑` shows what you typed before in this project (prompts, slash commands, `!` lines; this and earlier sessions, newest first, from `~/.onlybash/history.jsonl`), `↓` steps forward and back to your draft. With queued input `↑` takes back the messages that the turn has not read, ahead of your draft, and records them in the history. A queued command comes back alone, into an empty prompt, and what waits before it stays: joined with a message it would take that as its arguments. Navigate the slash menu while it is open. With no history, `↑` scrolls; the wheel and PgUp/PgDn always do. |
@@ -1221,8 +1228,11 @@ it stopped; a goal goes on as well. Permissions are asked for as always. If the
 computer slept for more than 30 minutes and the limit ended meanwhile, it waits for
 Enter instead.
 
-- Esc on an empty prompt or Ctrl+C cancels the wait. It does not start again for
+- Esc on an empty prompt or Ctrl+C cancels the wait. It does not start again by itself for
   the same limit.
+- `/rate-limit-options` shows a menu while the limit lasts: wait here and continue automatically (also after
+  you cancelled the wait, after the third time, or with the setting off), do not continue
+  automatically, or choose another model.
 - A prompt you send, another model chosen with `/model`, `/clear`, `/rewind` and
   leaving OnlyBash end it too.
 - After three times in a row without a message from you it stops.
@@ -1294,6 +1304,30 @@ failed or is idle, and nothing of the conversation. The title then has no sign.
 OnlyBash asks the terminal at the start; there is nothing to turn on. In tmux it is
 tmux that would have to know it. `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1` turns it off with
 the title.
+
+## Slow lines and odd terminals
+
+**Over a slow line** (ssh from far away) OnlyBash writes only what changed on the
+screen: a key costs its few characters and not the whole row, and when the conversation
+moves up, the terminal moves the rows itself. If another program wrote over the
+screen, `Ctrl+L` draws all of it again.
+
+**Ctrl+Z** gives the shell its terminal back, and `fg` brings OnlyBash back with
+your prompt as it was. A running turn goes on meanwhile, as the server does the
+work. In a session opened with `onlybash attach`, Ctrl+Z leaves it instead. Windows
+cannot suspend a program, and neither can a terminal that was opened with OnlyBash
+and has no shell.
+
+**When OnlyBash is killed** (`kill -9`, or the system had no memory left), a small shell
+that waited beside it puts the terminal in order: the cursor, the mouse, the echo of what
+you type and the shell's own screen are back. The conversation is on the
+server; `onlybash -c` opens it again. Not on Windows, where the shell does that itself.
+
+**What was tried**: tmux, tmux inside tmux, GNU screen, a window of 20 columns and 6 rows, one that
+changes its size all the time, `NO_COLOR`, a terminal that answers none of OnlyBash's
+questions, and a paste of 5 MB. `TERM=dumb` gets no colours, but the terminal still has to
+know how to move its cursor: where it does not, use `onlybash -p` or
+[screen reader mode](#screen-reader-mode).
 
 ## Accessibility
 
@@ -1897,6 +1931,9 @@ Measured in tmux with Claude Code 2.1.346:
   without it, and one yellow line says so: `⚠ gw takes no effort level for
   MODEL, so effort low is left out for now …`. `onlybash run` and `-p` print
   it on stderr.
+* A hook of the administrator that gave no answer (`hook.missed`) is a yellow line: `⚠ Your administrator's
+  PreToolUse hook "check" took longer than 5s. The run goes on without it.` Of your own and the project's hooks a
+  dim line names a `PreToolUse` hook that failed: `PreToolUse hook failed: ./check.sh`.
 * What else a refusal said about the model (`model.learned`: the longest reply, no
   pictures, no temperature, another API, or that the credit pays for a short reply
   only) is such a line too, with the time until which OnlyBash goes by it. See
