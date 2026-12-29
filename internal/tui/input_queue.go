@@ -315,6 +315,25 @@ func (m *model) reclaimPosted() {
 	m.queuePlaceholder()
 }
 
+// leavePostedOnExit tells the daemon that this terminal will not send again what
+// the running turn has not read.
+func leavePostedOnExit(ctx context.Context, m *model, hungUp bool) {
+	if !m.running || len(m.posted) == 0 || m.opts.Client == nil {
+		return
+	}
+	ids := make([]string, len(m.posted))
+	for i, p := range m.posted {
+		ids[i] = p.id
+	}
+	wait := 5 * time.Second
+	if hungUp {
+		wait = hangupWait
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), wait)
+	defer cancel()
+	_ = m.opts.Client.LeaveMessages(ctx, m.sessionID, ids) // an older daemon does not know it
+}
+
 // mergeQueued lists posted prompts and local queued prompts in the order the
 // operator entered them: posted prompts carry the count of local items that
 // preceded them.

@@ -179,12 +179,12 @@ func (m *model) renderLogin(width int) string {
 	case s.over:
 		para(s.err, st.red.Render)
 		line("")
-		line(st.dim.Render("Enter to try again · Esc to cancel"))
+		line(st.dim.Render("enter to try again · esc to cancel"))
 		return b.String()
 	case s.asking:
 		line("Asking the website…")
 		line("")
-		line(st.dim.Render("Esc to cancel"))
+		line(st.dim.Render("esc to cancel"))
 		return b.String()
 	case s.opened:
 		line("Opening browser to sign in…")
@@ -205,7 +205,7 @@ func (m *model) renderLogin(width int) string {
 		line("Paste code here if prompted > " + shown + "█")
 	}
 	line("")
-	line(st.dim.Render("Esc to cancel"))
+	line(st.dim.Render("esc to cancel"))
 	return b.String()
 }
 

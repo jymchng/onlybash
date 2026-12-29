@@ -1,0 +1,20 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-486/runt/…
+
+────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+  ! for shell mode[39m
+[38;5;245m  / for commands[39m
+[38;5;245m  ctrl+f to search[39m
+[38;5;245m  ctrl+r to search history[39m
+[38;5;245m  ctrl+g to edit in $EDITOR[39m
+[38;5;245m  ctrl+v to paste images[39m
+[38;5;245m  ← for agents[39m
+[38;5;245m  shift+tab to cycle modes[39m
+[38;5;245m  ctrl+s to stash prompt[39m
+[38;5;245m  ctrl+o for the transcript[39m
+[38;5;245m  ctrl+x a to view latest agent[39m
+[38;5;245m  … all of them: /help[39m
+

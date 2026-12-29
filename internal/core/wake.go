@@ -7,6 +7,10 @@ const (
 	// the daemon sets it: a client's own value is dropped.
 	MetaWake = "wake"
 
+	// MetaLate marks the turn of a prompt whose terminal left before a turn
+	// read it: the daemon started it, with the person's words.
+	MetaLate = "late_message"
+
 	WakeShell  = "shell"  // a background command ended
 	WakeOutput = "output" // a background command printed a line it watches for
 	WakeAgent  = "agent"  // a background agent finished

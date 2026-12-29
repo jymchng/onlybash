@@ -1,0 +1,224 @@
+# The browser UI (`onlybash web`)
+
+Read your conversations, answer them and approve what they ask, from a browser on this computer or on your phone.
+
+```text
+onlybash web [--addr 127.0.0.1:8081]     start it; ctrl+c ends it
+onlybash web link                        an address for one more device
+onlybash web devices                     who is signed in
+onlybash web devices revoke ID|all       sign out at once, open pages too
+```
+
+It is a program of its own beside the daemon, and runs only while you let it run. The daemon's control key stays in that
+program: no answer, page, cookie or address has it. A command, hook or MCP server that OnlyBash runs cannot start it, make
+an address or change the devices. It prints an address to open; with that address a browser signs in, once.
+
+`onlybash web link` prints an address of the server that was started last and still runs. The list of devices is
+`~/.onlybash/web/web-devices.json`. It has hashes: who reads it cannot sign in with it. Who writes it can let a browser in:
+OnlyBash asks you before a command or an edit that names it or its folder, whatever your rules, hooks, skills and
+permission mode say, except in bypass mode. A program that puts the name together itself is held by the sandbox alone.
+
+## Who can reach it
+
+| How | What it needs |
+| --- | --- |
+| This computer: the default, `127.0.0.1` | nothing |
+| Through `ssh -L` or another tunnel that ends at `localhost` | nothing; the port may differ |
+| Any other address in `--addr` | `--cert FILE --key FILE`; the names in the certificate are the ones it answers to |
+| Behind a proxy that does the TLS | `--behind-proxy https://name.example`: the address people open, said on purpose |
+
+Without one of these it does not start, and says why. The setting `disableWebUI: true`, in the managed settings or your
+own, forbids it, and ends one that runs within 10 seconds; a project's files can neither allow nor forbid it.
+
+## From a phone
+
+First what you give away. Whoever holds a phone that is signed in reads every conversation of this computer, of all projects,
+with the output of the commands in them. They can write to them, and a conversation in `acceptEdits` or auto mode acts on
+that without asking anybody. They can approve commands. So treat the phone as you would treat an open terminal: with a
+lock, and with `onlybash web devices revoke ID` when it is lost. Start `onlybash web` when you need it and end it after.
+
+The ways, the most careful one first:
+
+1. **An SSH tunnel.** Nothing new is opened to anybody. In an SSH app that forwards ports, forward the phone's port 8081 to
+   `127.0.0.1:8081` of this computer; from another computer it is `ssh -L 8081:127.0.0.1:8081 HOST`. Then `onlybash web`
+   and open the address that it prints, on the phone.
+2. **A private network** such as WireGuard or Tailscale. Only your own devices reach the address. The browser still needs
+   TLS, so let the network's own proxy do it (`tailscale serve 8081`, with
+   `onlybash web --behind-proxy https://NAME.TAILNET.ts.net`), or give a certificate as in 3.
+3. **Your home network, with a certificate.** `onlybash web --addr 0.0.0.0:8443 --cert FILE --key FILE`. Everybody in the
+   network can load the sign-in page. The phone has to know who signed the certificate; do not learn to tap a warning
+   away, as somebody in between looks the same.
+4. **A proxy that the internet reaches.** Everybody can load the sign-in page and try, and the proxy's owner can read all
+   that goes through it. Put a sign-in of the proxy's own in front.
+
+The address works once, so send it to the phone in a way that only you read, or type it: the page takes the letters behind
+`code=` too.
+
+### Behind a proxy
+
+Leave `--addr` at `127.0.0.1` when the proxy runs on this computer. The proxy has to pass on the name that the browser
+asked for; without it, each answer is `421 wrong_host`. For nginx, inside the `server` that has the certificate:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8081;
+    proxy_set_header Host $http_host;
+}
+```
+
+with `onlybash web --behind-proxy https://onlybash.example.com`, and the port when it is not 443. Buffers need no change:
+the streams ask nginx not to hold them back, and say something every 15 seconds.
+
+`onlybash doctor` says whether the browser UI runs, from where it can be reached and how many browsers are signed in.
+
+## The page
+
+The list has the conversations that **wait for you** first, then those that work, then the others, the newest on top. On a
+phone a conversation takes the whole page; from 860 pixels on the list stands beside it.
+
+* **Calls** of tools are folded: one line for those that follow each other, with how many failed. Tap it for each command,
+  and a command for its whole text and its output.
+* **A question** takes the place of the message line, with what is asked above the choices, whole. For the first 0.6 seconds
+  a tap on it does not count, so that one meant for something else approves nothing. For the choices that hold for longer,
+  go to the terminal.
+* **A message** to a turn that runs is read after its present step. One that could not be sent, or that no turn has read,
+  stays with *Send again*; it is never sent twice.
+* **Without a connection** the page says so and goes on by itself where it was. A page that you do not look at holds no
+  connection; it catches up when you come back.
+* **Long conversations** open at the end; earlier entries come as you scroll up.
+* Links lead to `http` and `https` only and say where when their words do not. Pictures in an answer are links, too: showing
+  one would tell its server that you have seen it.
+
+| Key | Does |
+| --- | --- |
+| `Tab`, `Enter` | everything can be reached and done with them |
+| `Up`, `Down` in the list | the conversation above or below |
+| `Enter` in the message line | sends; `Shift+Enter` is a new line. On a phone `Enter` is a new line and the button sends |
+| `Ctrl+Enter`, `Cmd+Enter` | sends, on a phone's keyboard too |
+
+It follows the device's dark or light colours and its wish for less motion, and works with a screen reader: questions, the
+end of a turn and a message that was not sent are read out, the text of an answer as it is written is not.
+
+## Threat model
+
+| Who | What they try | What stops it |
+| --- | --- | --- |
+| Another site in the same browser | a request with your cookie (CSRF) | `SameSite=Strict`; `Origin` must be this page's own for each POST; a request that the browser marks as from another site (`Sec-Fetch-Site`) is refused; the key in `X-OnlyBash-Web`, which another site can neither read nor send |
+| | a name of its own that leads to 127.0.0.1 (DNS rebinding) | `Host` must be one that this server answers to, else `421` before anything else is looked at |
+| | showing the page in a frame and catching taps | `frame-ancestors 'none'` |
+| Another program on a port of this computer, such as a project's development server | it gets the cookie: browsers send one to every port of a name | the cookie alone opens nothing; the key is kept by the page's own origin, which includes the port |
+| Another person on the network | reading along; trying codes | nothing is bound to the network without TLS; codes have 160 random bits; tries are limited |
+| Who finds the address later | signing in with it | a code works once and for 5 minutes; it is behind `#`, so no server, proxy or `Referer` sees it; the page takes it out of the address bar at once |
+| Who has a lost phone | going on | `onlybash web devices revoke`; a device not used for 7 days, or 30 days old, is signed out |
+| A conversation with hostile text | running as a script in the page | a Content-Security-Policy without inline scripts, styles or other sites, and with Trusted Types; the page puts text in as text |
+| | hiding what is to be approved | the server writes invisible and direction characters out, as the terminal does |
+| A stolen device | doing more than you would | the list of routes below; no approval that lasts; no messages to a conversation without permission checks |
+| A flood | filling memory, or keeping you out | limits on connections, streams, sizes and tries; the daemon is another process, with limits of its own |
+
+What it does not stop: a program that runs as you on this computer can read OnlyBash's files, with or without this.
+
+The limits: 512 connections and 64 from one address of another computer, 200 open streams and 32 of one device; 10 wrong codes a minute from one address (a right one
+always works); 120 requests a minute from one address without signing in, 1,200 of one device. Behind a proxy, all come from
+the proxy's address. A browser that reads nothing for 20 seconds loses its stream.
+
+## Contract
+
+The server and the page (`internal/webui`) are written against this. The two change it only together.
+
+All bodies are JSON. Errors have the form of the [API](api.md): `{"error":{"code","message"}}`; `message` is a sentence to
+show.
+
+### Every request
+
+* `Host` is one that the server answers to, else `421 wrong_host`.
+* A POST has an `Origin` of its own, else `403 wrong_origin`; `Content-Type: application/json`, else `415`; and at most
+  256 KiB, else `413`.
+* All of `/web` and `/v1` but `POST /web/sign-in` needs the session cookie **and** the header `X-OnlyBash-Web` with the
+  key from the sign-in, else `401 signed_out`. A stream too: read it with `fetch`, as `EventSource` cannot send the header.
+* What is not listed here is `403 not_allowed`, whatever the daemon can do.
+* `429 slow_down` has `Retry-After`, in seconds.
+
+### Signing in
+
+The address is `http://HOST/#code=XXXX`. The page removes the code from the address bar before it does anything else.
+
+| Request | Answer |
+| --- | --- |
+| `POST /web/sign-in {"code"}`, with `X-OnlyBash-Web: 1` | `200 {"key","device"}` and the cookie (`HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` over https; its name has the port). `401 bad_code` for a wrong, used or old code, all with the same words; `429` |
+| `GET /web/me` | `200 {"device","version"}` or `401` |
+| `POST /web/sign-out {}` | `204`; the device is forgotten and its streams end |
+
+The page keeps `key` in `localStorage`, and removes it on `401`. The key alone opens nothing either.
+
+### Reading
+
+| Request | Query | Notes |
+| --- | --- | --- |
+| `GET /v1/sessions` | `limit`, `after`, `order` | always slim |
+| `GET /v1/sessions/{id}` | | with `permission_mode`, and `cannot_send`, a sentence, when a message is refused |
+| `GET /v1/sessions/{id}/transcript` | `tail`, `offset`, `limit`; at most 200 entries, and 50 without any | `{"entries","total","offset"}` |
+| `GET /v1/tasks` | `session_id`, `state`, `roots`, `latest_per_session`, `limit`, `after`, `order` | always slim |
+| `GET /v1/tasks/{id}` | | with `result` and `error` |
+| `GET /v1/approvals` | `state=pending`, `task_id`, `session_id` | |
+| `GET /v1/tasks/{id}/events/stream` | `after_seq`, or the header `Last-Event-ID` | as in [Streaming format](api.md#streaming-format) |
+| `GET /v1/events/stream` | `session_id` | as in [Change notifications](api.md#change-notifications-get-v1eventsstream), and `web.reload`: something may have been missed, read again |
+
+Another parameter is `400`. An answer has the names of the [API](api.md), and only these fields:
+
+* session: `session_id`, `title`, `branch`, `model`, `status`, `background`, `pinned`, `archived`, `created_at`, `updated_at`;
+* task: `task_id`, `session_id`, `parent_task_id`, `state`, `input`, `result`, `error`, `created_at`, `started_at`,
+  `finished_at`, `spent`, and of `metadata` only `project_dir`;
+* transcript entry: `role`, `content`, `files`, `notices`, `tool_calls`, `tool_call_id`, `name`, `timestamp`, `model`,
+  `task_id`, `notice`, `stopped`. `content` of a user entry is what the person typed, and is absent when nobody typed it:
+  what the run added for the model, instructions among it, is not sent. `files` and `notices` are those of `shown`;
+* event: as it is, but `question.asked` has the questions as below.
+
+A browser opens six connections to one address over plain http. A page that is not visible should close its streams, and go
+on with `Last-Event-ID` when it is.
+
+### Writing
+
+| Request | Answer |
+| --- | --- |
+| `POST /web/sessions/{id}/send {"text","id"}` | `202 {"task_id","queued"}`. The running turn reads it (`queued: true`), or a new turn starts, with the conversation's own agent, permission mode, folder and flags. `id` is made by the page, 8 to 64 letters, digits, `-` and `_`; the same one again sends nothing more and answers the same. At most 100,000 characters. `403 not_from_browser` with a sentence for a conversation in `bypassPermissions` |
+| `POST /v1/tasks/{id}/cancel {}` | `200`, or `409` when it is over |
+| `POST /v1/approvals/{id}/answer {"answers","comment","confirmed"}` | `200`; `409 conflict` when it was answered already, here or elsewhere; `403 not_from_browser` for an answer that is not offered; `409 confirm_required` when `confirmed` is missing |
+| `POST /v1/approvals/{id}/decision {"decision":"denied"}` | `200`; only `denied` |
+| `POST /v1/approvals/{id}/hold {}` | `204`: somebody is here, lift the time limit |
+
+Nothing else of the API's bodies is taken; another field is `400`. The text of a message is text: a `!` or `@` at its start
+runs no command and reads no file.
+
+### Questions
+
+A question has the text and the choices that the terminal shows, but:
+
+* A choice that holds for longer than this one action is not offered: "don't ask again", a saved rule, another permission
+  mode. Nor is one that needs the terminal's computer, such as signing in to an MCP server or opening its link. The
+  question then has `"in_terminal": true`: say that there are more choices in the terminal. The server knows such a choice
+  by what the runtime says of it, not by its words, and leaves out what it does not know.
+* Every choice that lets something happen has `"confirm"`, a sentence, also where the terminal asks once: a phone in a
+  pocket taps, too. Show it, and send the answer with `"confirmed": true` only after a second tap.
+* Whoever answers first decides. The others get `409`, and `question.answered` in the stream closes the question.
+
+A question without a `kind`, or with the kind `plan` or `mcp_server`, takes the person's own words, unless it has
+`"closed": true`; one with the kind `permission` takes a choice only, and a `comment` where the choice has `"comment": true`.
+
+### Files
+
+`internal/webui` has the page (`dist/`, embedded) and `func Handler() http.Handler`, which serves it at `/` with its
+Content-Security-Policy and cache headers. Nobody has to be signed in to load it, so it holds nothing of a conversation.
+The server takes `/web` and `/v1`.
+
+The page is plain HTML, CSS and JavaScript modules, without a build step and without anything from another address:
+
+| File | What it does |
+| --- | --- |
+| `api.js` | the only one that knows the server's addresses; reads streams and comes back after a loss |
+| `store.js`, `list.js` | the conversations and what waits for you; the list |
+| `talk.js`, `entries.js`, `question.js` | one conversation; what entries and events say; the questions |
+| `markdown.js`, `dom.js`, `text.js` | elements from an agent's text, which only ever goes in as text |
+
+`go test ./internal/webui` checks the headers and the files (nothing inline, no other address, no way to make markup from a
+string, the contrast of the colours) and runs the modules' tests when `node` is installed. `testdata/walk.mjs` is a walk
+through the page in a browser, against the stand-in server of `standin_test.go`; it says how to start both.

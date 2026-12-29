@@ -13,7 +13,7 @@ func legacyConversationBody(m model) string {
 		body += "  " + m.styles.dim.Render("⎿  Running…") + "\n"
 	}
 	if m.running && m.answer != "" {
-		body += m.streamedAnswer()
+		body = spaceJoin(body, m.streamedAnswer())
 	}
 	if len(m.queued) > 0 || len(m.posted) > 0 {
 		if body != "" && !strings.HasSuffix(body, "\n\n") {

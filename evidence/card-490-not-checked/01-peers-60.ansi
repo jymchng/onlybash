@@ -1,0 +1,30 @@
+
+[38;5;205m● [39mHello from the stand-in. You said: hello
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/list-agents
+[38;5;245m[49m  ⎿  This session: hello · ses_my7vvuhce8ecb291bb5a14ae[39m
+     [38;5;245mOther sessions[39m
+     [38;5;245m  “run: echo mine > kept.txt” · idle ·[39m
+       [38;5;245mses_my7vvy48bd576a1b6e86aa29 ·[39m
+       [38;5;245mDIR/proj/.onlybash/worktrees
+[39m       [38;5;245m/feat/sub[39m
+     [38;5;245m  “view: crc.png” · idle · ses_my7vvhtg6088066d7c252cdf
+[39m       [38;5;245m· DIR/proj[39m
+     [38;5;245m  “see @crc.png” · idle · ses_my7vvg4vfc0fd590f9466637[39m
+       [38;5;245m· DIR/proj[39m
+     [38;5;245m  “view: cut.png” · idle · ses_my7vvez0b97986e2bc5e1f56
+[39m       [38;5;245m· DIR/proj[39m
+     [38;5;245m  “see @cut.png” · idle · ses_my7vvdij79a74b9b09bfdb65[39m
+       [38;5;245m· DIR/proj[39m
+     [38;5;245m  “view: good.png” · idle ·[39m
+       [38;5;245mses_my7vvccoad16049793af1c3e ·[39m
+       [38;5;245mDIR/proj[39m
+     [38;5;245m  “see @good.png” · idle · ses_my7vvatc1e8bb7962aa4d298
+[39m       [38;5;245m· DIR/proj[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

@@ -15,6 +15,10 @@ const MetaFileMentions = "file_mentions"
 // none of them.
 const MetaMentionsOff = "file_mentions_off"
 
+// MetaBrowser ("true") marks a turn that a person started from the browser UI:
+// a terminal that shows the conversation follows it.
+const MetaBrowser = "from_browser"
+
 // MetaDescribe ("true") asks for what a script reads from onlybash -p: the
 // turn's task.started says what it has (its tools, MCP servers, plugins, …),
 // its last event what each model used.
