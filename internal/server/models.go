@@ -388,9 +388,9 @@ func (s *Server) providerFor(name string) (model.Provider, error) {
 }
 
 // DefaultModel is the model a new agent on provider gets when it names none:
-// the configured default, else the first model the provider's catalogue
-// lists (the ChatGPT backend's list depends on the plan, so no fixed default
-// is right for every account); "" when there is none.
+// the configured default, else the first model of the provider's catalogue that
+// can hold a conversation (the ChatGPT backend's list depends on the plan, so
+// no fixed default is right for every account); "" when there is none.
 //
 //go:noinline
 func (p *providerSet) DefaultModel(ctx context.Context, provider string) string {
@@ -438,7 +438,7 @@ func (p *providerSet) defaultModelIn(ctx context.Context, provider string, st *c
 		if err != nil {
 			problem = err.Error()
 		} else if ids = st.AllowedModels(ids); len(ids) > 0 {
-			return ids[0], nil
+			return ids[max(0, slices.IndexFunc(ids, model.Converses))], nil
 		}
 	}
 	if ids := st.AllowedModels(ps.Models); len(ids) > 0 {

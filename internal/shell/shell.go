@@ -6,6 +6,7 @@ package shell
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -43,6 +44,22 @@ func PowerShell() string {
 func isPowerShell(path string) bool {
 	base := strings.TrimSuffix(strings.ToLower(filepath.Base(path)), ".exe")
 	return base == "pwsh" || base == "powershell"
+}
+
+// RefusesFolder says why the shell at path must not run anything in dir, or
+// "". In a folder of the network cmd.exe goes to C:\Windows, says so, and
+// runs the line there.
+func RefusesFolder(path, dir string) string {
+	if !IsCmd(path) {
+		return ""
+	}
+	if dir == "" { // this program's
+		dir, _ = os.Getwd()
+	}
+	if !strings.HasPrefix(dir, `\\`) && !strings.HasPrefix(dir, "//") {
+		return ""
+	}
+	return "cmd.exe cannot work in a network folder, so nothing was run. Install Git for Windows (winget install Git.Git), or give the folder a drive letter (net use) and start onlybash there"
 }
 
 // IsCmd reports whether path is Windows' cmd.exe, which knows no POSIX syntax.
