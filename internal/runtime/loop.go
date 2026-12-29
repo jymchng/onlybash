@@ -1400,6 +1400,9 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 
 // failRun records a terminal failure: checkpoint, task transition, event.
 func (e *EngineImpl) failRun(st *runState, err error, state string) {
+	if (state == "budget_exceeded" || state == "max_turns") && waitsForCommands(st.cfg) {
+		st.cfg.Shells.stopCommands(st.cfg.Session.ID)
+	}
 	_ = e.checkpoint(context.WithoutCancel(context.Background()), st, state)
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
 	data := endPayload(st, "error", err.Error())
