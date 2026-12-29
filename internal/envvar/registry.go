@@ -45,6 +45,8 @@ const (
 	DisableMouseClicks = "ONLYBASH_DISABLE_MOUSE_CLICKS"
 	// HorizontalScroll set to 0 wraps the cells of wide tables.
 	HorizontalScroll = "ONLYBASH_HORIZONTAL_SCROLL"
+	// ScrollSpeed is how many lines a notch of the wheel moves (/scroll-speed).
+	ScrollSpeed = "ONLYBASH_SCROLL_SPEED"
 )
 
 // DisableCron turns /loop and reminders off.
@@ -193,6 +195,7 @@ var Vars = []Var{
 	{TitleModel, "", "full id of the model of the conversation's provider that makes [titles](tui.md#titles) of conversations; `none` sends no request and takes the first words of the prompt (default: the newest Claude Haiku that the provider lists, for conversations with a Claude model only; not from a project's settings)"},
 	{DisableMouse, "CLAUDE_CODE_DISABLE_MOUSE", "`1` leaves the mouse to the terminal, with its own selection; `PgUp` and `PgDn` scroll"},
 	{DisableMouseClicks, "CLAUDE_CODE_DISABLE_MOUSE_CLICKS", "`1` takes only the mouse wheel: no clicks and no selecting"},
+	{ScrollSpeed, "CLAUDE_CODE_SCROLL_SPEED", "how many lines a notch of the mouse wheel moves (default 3): any number above 0 up to 20, such as `0.5` where the terminal sends many notches; `/scroll-speed` sets it"},
 	{HorizontalScroll, "", "`0` makes [wide tables](tui.md#wide-tables) fit the window; else they go sideways with the mouse. Claude Code's changelog names `CLAUDE_CODE_HORIZONTAL_SCROLL`"},
 	{DisableShip, "CLAUDE_CODE_DISABLE_SHIP", "set to 1 to turn off /ship and /steward; a watch that runs ends"},
 	{DisableCron, "CLAUDE_CODE_DISABLE_CRON", "set to 1 to turn off /loop and the tool reminder; reminders that are set do not come"},
@@ -252,6 +255,7 @@ var Vars = []Var{
 	{"ONLYBASH_BASH_EDIT_DIFF", "CLAUDE_CODE_BASH_EDIT_DIFF", "show which files a command changed, in every permission mode (1) or in none (0); goes before `bashEditDiffEnabled`"},
 	{"ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS", "CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS", "a command of the main conversation goes on in the background after this time, in ms, if that is before its timeout (at least 2000; default: at its timeout)"},
 	{"ONLYBASH_MCP_AUTO_BACKGROUND_MS", "CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS", "a call to an MCP server goes on in the background after this time, in ms (default 120000; 0: never)"},
+	{"ONLYBASH_PERMISSION_PROMPT_TIMEOUT_MS", "", "-p --permission-prompts host: how long a permission question waits for the answer of the program that runs OnlyBash, in ms, before it is refused (default 600000; 0: no limit)"},
 	{"ONLYBASH_PRINT_BG_WAIT_CEILING_MS", "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS", "-p: how long the run waits for subagents and workflows after its latest answer, in ms, before it stops them (default 600000; 0: no limit)"},
 	{"ONLYBASH_DISABLE_WEB_FETCH", "CLAUDE_CODE_DISABLE_WEB_FETCH", "no web_fetch tool"},
 	{"ONLYBASH_DISABLE_WORKFLOWS", "CLAUDE_CODE_DISABLE_WORKFLOWS", "no workflow scripts (settings disableWorkflows)"},
@@ -347,6 +351,7 @@ var Vars = []Var{
 	{"ONLYBASH_FABRIC_KEYS", "", "cluster keys that sign and verify fabric envelopes: `key_id=base64` pairs, comma-separated, the signing key first (PRD-014; required on NATS for the inbox consumers)"},
 	{"ONLYBASH_FABRIC_ACCEPT_SPAWN", "", "`1` lets other machines start sessions here through the fabric (settings `fabric.acceptSpawn`; default off)"},
 	{"ONLYBASH_DB_URL", "", "Postgres URL (default: in memory)"},
+	{"ONLYBASH_DB_CONNECTIONS", "", "most connections one server opens to Postgres (default 16)"},
 	{"ONLYBASH_LOG_LEVEL", "", "debug, info, warn or error"},
 	{"ONLYBASH_LOG_FORMAT", "", "json or text"},
 	{"ONLYBASH_LEASE_TTL", "", "session lease lifetime (default 30s)"},
@@ -498,7 +503,6 @@ var notApplicable = map[string]string{
 	"CLAUDE_CODE_NO_FLICKER":                     "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_PACKAGE_MANAGER":                "update with onlybash update",
 	"CLAUDE_CODE_PERFORCE":                       "no Perforce mode",
-	"CLAUDE_CODE_SCROLL_SPEED":                   "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_TMUX_TRUECOLOR":                 "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_USER_DIALOG":                    "dialogs wait for the user",
 	"CLAUDE_CODE_ALT_SCREEN":                     "terminal behaviour of Claude Code's own UI",

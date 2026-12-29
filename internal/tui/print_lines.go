@@ -142,6 +142,13 @@ func initLine(o *Options, sessionID string, about map[string]any) map[string]any
 		"cwd": o.Workspace, "model": o.Model, "permissionMode": string(o.Permission),
 		"output_style": "default", "onlybash_version": o.Version, "uuid": lineUUID()}
 	maps.Copy(line, about)
+	if o.lineOut().host != nil { // what the program can send besides messages
+		able := []string{"interrupt"}
+		if o.HostAnswers {
+			able = append(able, "can_use_tool")
+		}
+		line["capabilities"] = able
+	}
 	for _, k := range []string{"tools", "mcp_servers", "slash_commands", "agents", "skills", "plugins"} {
 		if line[k] == nil { // none, or the turn failed before it had any
 			line[k] = []any{}

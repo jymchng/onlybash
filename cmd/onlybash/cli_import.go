@@ -16,8 +16,9 @@ func init() {
 	subcommands["import"] = runImport
 	simpleHelp["import"] = importing.Usage + `
 
-Bring over what you set up for Codex, Gemini CLI or Cursor: instructions, MCP
-servers, commands, agents and skills, yours and those of this folder. It
+Bring over what you set up for Claude Code, Codex, Gemini CLI or Cursor:
+settings, instructions, MCP servers, commands, agents and skills, yours and
+those of this folder. It
 lists what it found and asks.
 
   --dry-run  only list
@@ -78,7 +79,7 @@ func runImportFrom(args []string, in io.Reader, stdout, stderr io.Writer) int {
 		}
 		picked := map[*importing.Item]bool{}
 		for i, it := range f.Items {
-			if picked[it] = slices.Contains(chosen, numbers[i]); picked[it] && it.Replaces {
+			if picked[it] = slices.Contains(chosen, numbers[i]) && (answer[0] != 'a' || !it.Unsure); picked[it] && it.Replaces {
 				picked[it] = answer[0] != 'a' && strings.HasPrefix(ask("Replace "+it.Title+"? [y/N] "), "y")
 			}
 		}

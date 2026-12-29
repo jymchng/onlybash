@@ -19,6 +19,9 @@ import (
 // planCommand runs /plan: turn on plan mode, or show the plan when it is
 // on. Text after /plan is sent as a prompt in plan mode.
 func (m *model) planCommand(args string) tea.Cmd {
+	if args == "open" {
+		return m.openLastPlan()
+	}
 	if m.opts.Permission == core.PermPlan {
 		if args == "" {
 			if strings.TrimSpace(m.lastPlan) == "" {

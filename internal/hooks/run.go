@@ -55,6 +55,9 @@ type Request struct {
 	Response   any
 	Error      string
 	DurationMS int64
+	// ByCommand marks an edit or write that a command does or did: hooks that
+	// are on bash too hear of the command, not of this.
+	ByCommand bool
 
 	Prompt      string // UserPromptSubmit
 	StopActive  bool   // Stop, SubagentStop
@@ -186,8 +189,8 @@ type job struct {
 }
 
 // jobs are the approved handlers an event concerns, in file order. For a
-// session event, tool is the Kind.
-func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
+// session event, tool is the Kind. byCommand is Request.ByCommand.
+func (r *Runner) jobs(event, tool string, input json.RawMessage, byCommand bool) []job {
 	var out []job
 	seen := map[string]bool{}
 	for i := range r.set.Sources {
@@ -199,7 +202,7 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 			if h.Event != event || !r.runsNow(src, at) || h.State == StateUnsupported || h.State == StateUnapproved || h.State == StateInvalid && !h.failsClosed() {
 				continue
 			}
-			if toolEvent(event) && !r.about(h, tool, input) {
+			if toolEvent(event) && (!r.about(h, tool, input) || byCommand && !h.onFiles(tool)) {
 				continue
 			}
 			unnamed := tool == "" && (event == PreModelSwitch || event == PostModelSwitch)
@@ -243,7 +246,7 @@ func limitSessionEnd(jobs []job) {
 
 // Matches reports whether any hook concerns the event.
 func (r *Runner) Matches(event, tool string, input json.RawMessage) bool {
-	return len(r.jobs(event, tool, input)) > 0 || r.Alone && event == PreToolUse && r.heldBack(tool, input) != ""
+	return len(r.jobs(event, tool, input, false)) > 0 || r.Alone && event == PreToolUse && r.heldBack(tool, input) != ""
 }
 
 // result is one hook's answer.
@@ -280,7 +283,7 @@ func (r *Runner) Run(ctx context.Context, req Request, emit Emit) Outcome {
 			return Outcome{Decision: Block, Reason: "a hook for this command cannot run here: " + why}
 		}
 	}
-	jobs := r.jobs(req.Event, about, req.Input)
+	jobs := r.jobs(req.Event, about, req.Input, req.ByCommand)
 	if len(jobs) == 0 {
 		return Outcome{}
 	}

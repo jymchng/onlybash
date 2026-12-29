@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/importing"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/pin"
@@ -335,6 +336,10 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	if outputFormat == "stream-json" && !verbose {
 		return fail(stderr, errs.Errorf("when using --print, --output-format=stream-json requires --verbose"))
+	}
+	fail := fail
+	if printResult && outputFormat != "text" { // the flags are right: from here on a program reads why
+		fail = func(stderr io.Writer, err error) int { return failJSON(stdout, stderr, err) }
 	}
 	if fs.Lookup("max-budget-usd") != nil {
 		provided := false
@@ -1200,6 +1205,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		SkipCriticalRm:       envvar.Truthy(envvar.SkipCriticalRm),
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
 		Announcements:        announcements,
+		FromClaudeCode:       importing.Newcomer(),
 		MentionIgnored:       ignoredFiles,
 		FileSuggestion:       suggestFiles.Run(),
 		StatusLine:           statusLine,
@@ -1308,6 +1314,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			}
 			md = startedFrom(md, startSource)
 			md["goal_flow_headless"] = "true" // nobody to ask (PRD-026)
+			delete(md, core.MetaEndUnread)    // the run is followed, not its turns
 			return runGoalFlowPrint(ctx, c, sid, newSessionID == "", startRequest(goalStart, md), outputFormat, verbose, stdout, stderr)
 		}
 		opts.GoalFlow = goalStart

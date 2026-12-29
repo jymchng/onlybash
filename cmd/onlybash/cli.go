@@ -206,6 +206,7 @@ Commands:
   mcp        Add, list and approve MCP servers (as "claude mcp")
   plugin     Install and manage plugins and marketplaces (as "claude plugin")
   trust      Say whether you trust a repository, or a folder's own settings
+  auto-mode  Show the rules of auto mode's judge, or go back to the built-in ones (defaults, config, critique, reset)
   hooks      List, approve and deny command hooks (settings "hooks")
   skills     List the skills agents can use (SKILL.md, shared with Claude Code)
   completion bash|zsh|fish|powershell  Print a shell completion script

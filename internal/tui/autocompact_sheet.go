@@ -6,7 +6,6 @@ package tui
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -33,8 +32,8 @@ type autocompactSheet struct {
 func (m *model) openAutocompactSheet() {
 	enabled, _, env := config.AutoCompactSettings()
 	tokens := 0 // auto unless a threshold is saved
-	if st, err := config.LoadSettings(); err == nil {
-		tokens = st.AutoCompactTokens
+	if n := config.AutoCompactWindow(m.opts.Model); enabled && !env && n != config.DefaultAutoCompactTokens {
+		tokens = n
 	}
 	s := &autocompactSheet{enabled: enabled, tokens: tokens, envOverride: env}
 	// Start on the saved stop, or the nearest one for a custom value.
@@ -69,11 +68,7 @@ func (m *model) handleAutocompactKey(msg tea.KeyMsg) tea.Cmd {
 			"  ⎿  Auto-compact window for %s unchanged: %s", m.modelLabel(), autocompactSummary(s.enabled, s.tokens)))+"\n\n")
 	case tea.KeyEnter:
 		tokens := autocompactStops[s.sel]
-		value := ""
-		if tokens > 0 {
-			value = strconv.Itoa(tokens)
-		}
-		err := config.SetSetting("autoCompactTokens", value) // "" removes it: auto
+		err := config.SaveAutoCompactWindow(m.opts.Model, tokens)
 		if err == nil {
 			// Choosing a window means wanting compaction.
 			err = config.SetSetting("autoCompact", "true")

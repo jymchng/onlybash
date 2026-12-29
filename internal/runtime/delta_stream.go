@@ -12,7 +12,9 @@ import (
 // deltaFlushBytes and deltaFlushEvery bound how text streamed by the
 // provider is batched into model.delta events: a batch is emitted once it
 // holds this many bytes, or this long after its first byte, so clients see
-// text as it is generated without one stored event per token.
+// text as it is generated without one stored event per token. The first words
+// of an answer do not wait; the batch after them waits twice as long, so that
+// makes one more event at most, and mostly none.
 const (
 	deltaFlushBytes = 96
 	deltaFlushEvery = 30 * time.Millisecond
@@ -31,6 +33,9 @@ type deltaStream struct {
 	sent  strings.Builder // emitted for the current attempt
 	best  string          // the longest text of an attempt that was withdrawn
 	timer *time.Timer
+	// begun: the first text of the attempt was emitted; second: the next batch
+	// is the one after it.
+	begun, second bool
 
 	display *messageDisplay // nil without MessageDisplay hooks
 }
@@ -57,12 +62,19 @@ func (d *deltaStream) text(s string) {
 		return
 	}
 	d.buf.WriteString(s)
-	if d.buf.Len() >= deltaFlushBytes {
+	first := !d.begun && strings.TrimSpace(s) != ""
+	if first || d.buf.Len() >= deltaFlushBytes {
+		d.begun = d.begun || first
 		d.flushLocked()
+		d.second = first
 		return
 	}
 	if d.timer == nil {
-		d.timer = time.AfterFunc(deltaFlushEvery, func() {
+		wait := deltaFlushEvery
+		if d.second {
+			wait, d.second = 2*deltaFlushEvery, false
+		}
+		d.timer = time.AfterFunc(wait, func() {
 			d.mu.Lock()
 			defer d.mu.Unlock()
 			d.timer = nil
@@ -117,6 +129,7 @@ func (d *deltaStream) restartLocked() {
 		d.best = d.sent.String() + d.buf.String()
 	}
 	d.buf.Reset()
+	d.begun, d.second = false, false
 	if d.sent.Len() > 0 {
 		d.sent.Reset()
 		d.e.emit(d.cfg, "model.restart", map[string]any{"turn": d.turn})

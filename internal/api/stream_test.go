@@ -146,7 +146,10 @@ func TestStreamResumeKeepsEveryEventOnce(t *testing.T) {
 func TestStreamCursorHeaderAndQuery(t *testing.T) {
 	t.Parallel()
 	srv, mem := newTestAPI(t)
-	seedEvents(t, mem, "tsk_cursor", core.TaskCompleted, 5)
+	seedEvents(t, mem, "tsk_cursor", core.TaskCompleted, 4)
+	if err := mem.AppendEvent(context.Background(), &core.Event{TaskID: "tsk_cursor", Type: "task.completed"}); err != nil {
+		t.Fatal(err)
+	}
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 	base := ts.URL + "/v1/tasks/tsk_cursor/events/stream"
@@ -210,8 +213,8 @@ func TestStreamFramesCarryIDAndRetry(t *testing.T) {
 			t.Fatalf("frame %d has no matching id line: %q", ev.Seq, line)
 		}
 	}
-	if frames != 3 {
-		t.Fatalf("got %d data frames, want 3:\n%s", frames, body)
+	if frames != 4 { // the three, and how the task ended
+		t.Fatalf("got %d data frames, want 4:\n%s", frames, body)
 	}
 }
 
