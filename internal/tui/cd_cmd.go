@@ -19,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -94,15 +95,15 @@ func (m *model) cdCommand(args string) tea.Cmd {
 	case err != nil:
 		return say(m.errText(err, command))
 	case m.opts.RemoteServer:
-		return say("This session runs on another server, which has folders of its own.")
+		return say(i18n.T("This session runs on another server, which has folders of its own."))
 	case m.viewedEntry() != nil:
-		return say("/cd moves the conversation this terminal was started with; esc returns to it.")
+		return say(i18n.T("/cd moves the conversation this terminal was started with; esc returns to it."))
 	case m.opts.AskToMove == nil:
-		return say("/cd needs OnlyBash's own terminal client.")
+		return say(i18n.T("/cd needs OnlyBash's own terminal client."))
 	case m.flow.active():
-		return say("goal-max works in this folder. Let it finish, or cancel it first.")
+		return say(i18n.T("goal-max works in this folder. Let it finish, or cancel it first."))
 	case strings.TrimSpace(args) == "":
-		return say("Usage: /cd <path>. This is " + termtext.Printable(cwd))
+		return say(i18n.T("Usage: /cd <path>. This is ") + termtext.Printable(cwd))
 	}
 	dir, err := cdTarget(args)
 	if err != nil {
@@ -111,7 +112,7 @@ func (m *model) cdCommand(args string) tea.Cmd {
 	here, err1 := os.Stat(cwd)
 	there, err2 := os.Stat(dir)
 	if err1 == nil && err2 == nil && os.SameFile(here, there) {
-		m.sessionReply(command, "The conversation is in "+termtext.Printable(cwd)+" already.", false)
+		m.sessionReply(command, i18n.F("The conversation is in %s already.", termtext.Printable(cwd)), false)
 		return nil
 	}
 	return m.moveTo(command, dir, "")
@@ -126,21 +127,21 @@ func (m *model) moveTo(command, dir, resume string) tea.Cmd {
 	}
 	cwd, err := os.Getwd()
 	if resume != "" && m.running {
-		return say("Wait for the turn to finish before switching conversations.")
+		return say(i18n.T("Wait for the turn to finish before switching conversations."))
 	}
 	if err != nil || m.opts.AskToMove == nil {
 		return say(CopyResume(dir, resume))
 	}
 	rules, err := config.ReadTaskPermissions(cwd, m.ruleSources())
 	if err != nil {
-		return say("Not moved: the rules for Cd cannot be read. " + m.errText(err, command))
+		return say(i18n.T("Not moved: the rules for Cd cannot be read. ") + m.errText(err, command))
 	}
 	allow := rules.Allow
 	if !rules.ManagedRulesOnly {
 		allow = slices.Concat(allow, m.opts.AllowedTools)
 	}
 	if why := runtime.RefusesCd(allow, slices.Concat(rules.Deny, m.opts.DisallowedTools), dir, cwd); why != "" {
-		return say("Not moved to " + termtext.Printable(dir) + ": " + termtext.Printable(why) + ".")
+		return say(i18n.F("Not moved to %s: %s.", termtext.Printable(dir), termtext.Printable(why)))
 	}
 	m.moving = true // what is queued waits for the new folder, or for a no
 	msg := &cdAnswerMsg{command: command, dir: dir, resume: resume}
@@ -177,7 +178,7 @@ func (m *model) cdTargets(typed string) (out []mention) {
 				continue
 			}
 			if _, err := cdTarget(filepath.Join(dir, n)); err == nil {
-				out = append(out, mention{Token: from + n + "/", Description: "folder", Kind: "cd"})
+				out = append(out, mention{Token: from + n + "/", Description: i18n.T("folder"), Kind: "cd"})
 			}
 		}
 	}
@@ -206,9 +207,9 @@ func cdTarget(path string) (string, error) {
 		return "", err
 	}
 	if fi, err := os.Stat(dir); err != nil {
-		return "", errs.Errorf("There is no folder %s", dir)
+		return "", errors.New(i18n.F("There is no folder %s", dir))
 	} else if !fi.IsDir() {
-		return "", errs.Errorf("%s is not a folder", dir)
+		return "", errors.New(i18n.F("%s is not a folder", dir))
 	}
 	return dir, nil
 }
@@ -217,9 +218,9 @@ func cdTarget(path string) (string, error) {
 func (m *model) applyCd(msg *cdAnswerMsg) tea.Cmd {
 	if !msg.ok || msg.err != nil {
 		m.moving = false
-		text := "Not moved: you did not trust " + termtext.Printable(msg.dir) + "."
+		text := i18n.F("Not moved: you did not trust %s.", termtext.Printable(msg.dir))
 		if msg.err != nil {
-			text = "Not moved. " + m.errText(msg.err, msg.command)
+			text = i18n.T("Not moved. ") + m.errText(msg.err, msg.command)
 		}
 		m.sessionReply(msg.command, text, true)
 		if m.canDrainQueue() {
@@ -238,17 +239,17 @@ func (m *model) applyCd(msg *cdAnswerMsg) tea.Cmd {
 // arrive takes over from the client that ran before /cd what is not in the
 // conversation: what was typed and not sent, and how it is to end.
 func (m *model) arrive(e *MovedError) {
-	text := "Now in " + termtext.Printable(e.Dir) + ". The settings, rules, hooks, MCP servers, instructions and skills of this folder apply."
+	text := i18n.F("Now in %s. The settings, rules, hooks, MCP servers, instructions and skills of this folder apply.", termtext.Printable(e.Dir))
 	if e.Problem != "" {
-		text = "Not moved: " + e.Problem
+		text = i18n.T("Not moved: ") + e.Problem
 	}
 	command := "/cd " + termtext.Printable(e.Dir)
 	if e.Resumed {
 		command = "/resume in " + termtext.Printable(e.Dir)
 	} else if e.Restart {
-		command, text = "/restart", "Started again. The settings, rules, hooks, MCP servers, instructions and skills are read anew."
+		command, text = "/restart", i18n.T("Started again. The settings, rules, hooks, MCP servers, instructions and skills are read anew.")
 		if e.Problem != "" {
-			text = "The new version did not start: " + e.Problem
+			text = i18n.T("The new version did not start: ") + e.Problem
 		}
 	}
 	m.sessionReply(command, text, e.Problem != "")

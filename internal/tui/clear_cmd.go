@@ -22,6 +22,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // parkedAgents is what the agent panel had of a conversation left.
@@ -45,7 +46,7 @@ func (m *model) isClear(text string) bool {
 func (m *model) clearCommand(args string) tea.Cmd {
 	command, name := strings.TrimSpace("/clear "+args), cleanTitle(args)
 	if m.viewKey != "" {
-		m.goalViewNote(m.styles.red.Render(wrapPrompt("/clear starts a new main conversation. Go back to it first (esc), then type /clear.", flowWidth)) + "\n\n")
+		m.goalViewNote(m.styles.red.Render(wrapPrompt(i18n.T("/clear starts a new main conversation. Go back to it first (esc), then type /clear."), flowWidth)) + "\n\n")
 		return nil
 	}
 	if m.running || m.compacting || m.shellRunning {
@@ -56,11 +57,11 @@ func (m *model) clearCommand(args string) tea.Cmd {
 	if old == "" && len(m.rootTasks) == 0 {
 		m.history, m.scroll = []string{headerMarker}, 0
 		m.resetErrors()
-		m.sessionReply(command, "Nothing was said yet: this is a new conversation already.", false)
+		m.sessionReply(command, i18n.T("Nothing was said yet: this is a new conversation already."), false)
 		return nil
 	}
 
-	text := "New conversation, with an empty context. The earlier one is kept; to go back to it:\n"
+	text := i18n.T("New conversation, with an empty context. The earlier one is kept; to go back to it:") + "\n"
 	if old == "" {
 		text += "/resume"
 	} else {
@@ -69,7 +70,7 @@ func (m *model) clearCommand(args string) tea.Cmd {
 	var on []string
 	runs := m.runningRuns()
 	if n := m.stillRunning() - runs; n > 0 {
-		on = append(on, plural(n, "background command", "background commands"))
+		on = append(on, i18n.N(n, "%d background command", "%d background commands"))
 	}
 	agents := 0
 	for _, e := range m.subagents {
@@ -78,26 +79,26 @@ func (m *model) clearCommand(args string) tea.Cmd {
 		}
 	}
 	if agents > 0 {
-		on = append(on, plural(agents, "agent", "agents"))
+		on = append(on, i18n.N(agents, "%d agent", "%d agents"))
 	}
 	if m.flow.active() {
-		on = append(on, "a goal-max ("+m.flowWhere()+")")
+		on = append(on, i18n.F("a goal-max (%s)", m.flowWhere()))
 	}
 	if len(on) > 0 {
-		text += "\nStill going there, and reporting there: " + strings.Join(on, ", ") + "."
+		text += "\n" + i18n.F("Still going there, and reporting there: %s.", strings.Join(on, ", "))
 	}
 	if runs > 0 { // nobody would see what it costs
-		text += "\nStopped with it: " + plural(runs, "workflow", "workflows") + "."
+		text += "\n" + i18n.N(runs, "Stopped with it: %d workflow.", "Stopped with it: %d workflows.")
 	}
 	if m.goal != nil {
-		text += "\nGoal removed: " + m.goal.cond
+		text += "\n" + i18n.T("Goal removed: ") + m.goal.cond
 		m.goal = nil // syncGoals removes the stored one
 	}
 
 	cmds := []tea.Cmd{m.endConversation("clear")}
 	m.startSource = "clear"
 	if name != "" && old != "" && m.opts.Client != nil {
-		text += fmt.Sprintf("\nIt is now named %q.", name)
+		text += "\n" + i18n.F("It is now named %q.", name)
 		cmds = append(cmds, m.saveTitle(old, name))
 	}
 	m.leaveConversation()
@@ -176,7 +177,7 @@ func (m *model) schedulesIn(id string) tea.Cmd {
 		if n == 0 {
 			return nil
 		}
-		return clearedMsg{conv: conv, text: plural(n, "schedule", "schedules") + " still start prompts in the earlier conversation; onlybash schedule list shows them."}
+		return clearedMsg{conv: conv, text: i18n.N(n, "%d schedule still starts prompts in the earlier conversation; onlybash schedule list shows it.", "%d schedules still start prompts in the earlier conversation; onlybash schedule list shows them.")}
 	}
 }
 

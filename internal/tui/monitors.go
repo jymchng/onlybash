@@ -4,15 +4,15 @@ import (
 	"fmt"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // monitorStarted says that a plugin's program runs beside the conversation now.
 func (m *model) monitorStarted(ev *core.Event) {
-	said := fmt.Sprintf("Monitor %q of the plugin %s ", str(ev.Data["description"]), str(ev.Data["plugin"]))
+	name, plugin := str(ev.Data["description"]), str(ev.Data["plugin"])
+	said := i18n.F("Monitor %q of the plugin %s started · /tasks shows it", name, plugin)
 	if why := str(ev.Data["error"]); why != "" {
-		said += "did not start: " + why
-	} else {
-		said += "started · /tasks shows it"
+		said = i18n.F("Monitor %q of the plugin %s did not start: %s", name, plugin, why)
 	}
 	m.hookNote(said)
 }

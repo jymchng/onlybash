@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/shell"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -365,14 +366,14 @@ func (m *model) statusLineCommand(args string) tea.Cmd {
 		if m.opts.StatusLine.Command == "" {
 			return m.askStatusLine("") // from the shell's prompt, as Claude Code
 		}
-		m.sessionReply(command, "Status line command: "+m.opts.StatusLine.Command+" · /statusline WHAT TO SHOW changes it, /statusline delete removes it", false)
+		m.sessionReply(command, i18n.F("Status line command: %s · /statusline WHAT TO SHOW changes it, /statusline delete removes it", m.opts.StatusLine.Command), false)
 		return nil
 	case "off", "none", "remove", "delete", "clear":
 		m.opts.StatusLine.Command, m.statusText = "", ""
 		if err := saveStatusLine(""); err != nil {
-			m.sessionReply(command, "Status line off for now, but not saved. "+m.errText(err, command), true)
+			m.sessionReply(command, i18n.T("Status line off for now, but not saved. ")+m.errText(err, command), true)
 		} else {
-			m.sessionReply(command, "Status line removed.", false)
+			m.sessionReply(command, i18n.T("Status line removed."), false)
 		}
 		return nil
 	}
@@ -380,9 +381,9 @@ func (m *model) statusLineCommand(args string) tea.Cmd {
 		return m.askStatusLine(arg)
 	}
 	m.opts.StatusLine.Command = arg
-	text := "Status line set. It runs after each answer."
+	text := i18n.T("Status line set. It runs after each answer.")
 	if err := saveStatusLine(arg); err != nil {
-		text += " Not saved. " + m.errText(err, "/statusline …")
+		text += i18n.T(" Not saved. ") + m.errText(err, "/statusline …")
 	}
 	m.sessionReply(command, text, false)
 	m.status.timer++ // the old one's ends
@@ -395,7 +396,7 @@ func (m *model) statusLineCommand(args string) tea.Cmd {
 // askStatusLine has the agent write a status line; applyAskedStatus takes it.
 func (m *model) askStatusLine(what string) tea.Cmd {
 	if m.opts.RemoteServer {
-		m.sessionReply(strings.TrimSpace("/statusline "+what), "The agent works on another computer and cannot write a status line for this one. Give a command: /statusline COMMAND", true)
+		m.sessionReply(strings.TrimSpace("/statusline "+what), i18n.T("The agent works on another computer and cannot write a status line for this one. Give a command: /statusline COMMAND"), true)
 		return nil
 	}
 	if !m.running {

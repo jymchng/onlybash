@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // idleShown is how long before the end the dialog counts down.
@@ -49,7 +50,7 @@ func (m *model) leaveQuestion() tea.Cmd {
 		return nil
 	}
 	s.away = true
-	m.history = append(m.history, m.styles.dim.Render("Nobody answered for "+m.opts.screen().AskUserQuestionTimeout+": OnlyBash goes on with what was selected")+"\n")
+	m.history = append(m.history, m.styles.dim.Render(i18n.F("Nobody answered for %s: OnlyBash goes on with what was selected", m.opts.screen().AskUserQuestionTimeout))+"\n")
 	return m.submitAnswers()
 }
 

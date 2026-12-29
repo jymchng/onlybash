@@ -14,6 +14,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // planCommand runs /plan: turn on plan mode, or show the plan when it is
@@ -25,14 +26,14 @@ func (m *model) planCommand(args string) tea.Cmd {
 	if m.opts.Permission == core.PermPlan {
 		if args == "" {
 			if strings.TrimSpace(m.lastPlan) == "" {
-				m.sessionReply("/plan", "Already in plan mode. No plan written yet.", false)
+				m.sessionReply("/plan", i18n.T("Already in plan mode. No plan written yet."), false)
 			} else {
-				m.sessionReply("/plan", "Current plan:\n"+m.lastPlan, false)
+				m.sessionReply("/plan", i18n.T("Current plan:")+"\n"+m.lastPlan, false)
 			}
 			return nil
 		}
 	} else {
-		m.sessionReply("/plan", "Turned on plan mode", false)
+		m.sessionReply("/plan", i18n.T("Turned on plan mode"), false)
 	}
 	push := m.choosePermission(core.PermPlan)
 	if args == "" || m.running {
@@ -63,16 +64,16 @@ func (m *model) colorCommand(args string) {
 		name = names[rand.IntN(len(names))]
 	case name == "default" || name == "reset":
 		m.opts.PromptColor = ""
-		m.sessionReply("/color", "Session color reset to default", false)
+		m.sessionReply("/color", i18n.T("Session color reset to default"), false)
 		return
 	}
 	code, ok := promptColors[name]
 	if !ok {
-		m.sessionReply("/color", "Unknown color "+name+". Choose one of: "+strings.Join(names, ", ")+", default.", true)
+		m.sessionReply("/color", i18n.F("Unknown color %s. Choose one of: %s, default.", name, strings.Join(names, ", ")), true)
 		return
 	}
 	m.opts.PromptColor = code
-	m.sessionReply("/color", "Session color set to: "+name, false)
+	m.sessionReply("/color", i18n.T("Session color set to: ")+name, false)
 }
 
 // promptRuleStyle colours the prompt bar's rules when /color set one.
@@ -91,7 +92,7 @@ func promptRuleStyle(o *Options, st *styles) style {
 func (m *model) reloadSkillsCommand() tea.Cmd {
 	c, dir, session, more := m.opts.Client, projectDir(&m.opts), m.sessionID, m.opts.folders()
 	if c == nil {
-		m.sessionReply("/reload-skills", "No server to ask.", true)
+		m.sessionReply("/reload-skills", i18n.T("No server to ask."), true)
 		return nil
 	}
 	before := map[string]bool{}
@@ -135,17 +136,17 @@ func (m *model) applySkillsReloaded(msg skillsReloadedMsg) {
 	}
 	sort.Strings(added)
 	sort.Strings(removed)
-	text := "Reloaded skills: " + plural(len(ownSkills(msg.list.Skills)), "skill", "skills") + " available"
+	text := i18n.N(len(ownSkills(msg.list.Skills)), "Reloaded skills: %d skill available", "Reloaded skills: %d skills available")
 	switch {
 	case len(added) == 0 && len(removed) == 0:
-		text += " (none added or removed)."
+		text += i18n.T(" (none added or removed).")
 	default:
 		var parts []string
 		if len(added) > 0 {
-			parts = append(parts, "added "+strings.Join(added, ", "))
+			parts = append(parts, i18n.T("added ")+strings.Join(added, ", "))
 		}
 		if len(removed) > 0 {
-			parts = append(parts, "removed "+strings.Join(removed, ", "))
+			parts = append(parts, i18n.T("removed ")+strings.Join(removed, ", "))
 		}
 		text += " (" + strings.Join(parts, "; ") + ")."
 	}
@@ -167,12 +168,12 @@ func (m *model) doctorCommand(args string) tea.Cmd {
 	remote := m.opts.RemoteServer
 	if strings.TrimSpace(args) != "" {
 		if remote {
-			m.sessionReply("/doctor", "The agent works on another computer and cannot repair this one.", true)
+			m.sessionReply("/doctor", i18n.T("The agent works on another computer and cannot repair this one."), true)
 			return nil
 		}
 		return m.runSkill("/doctor", args)
 	}
-	m.sessionReply("/doctor", "checking…", false)
+	m.sessionReply("/doctor", i18n.T("checking…"), false)
 	at := len(m.history) - 2
 	return func() tea.Msg {
 		exe, err := os.Executable()
@@ -187,7 +188,7 @@ func (m *model) doctorCommand(args string) tea.Cmd {
 			return sideAnswerMsg{at: at, command: "/doctor", err: err}
 		}
 		if err != nil && !remote {
-			text += "\n\n/doctor fix has the agent repair what it can. It asks before each change."
+			text += "\n\n" + i18n.T("/doctor fix has the agent repair what it can. It asks before each change.")
 		}
 		return sideAnswerMsg{at: at, command: "/doctor", text: text}
 	}

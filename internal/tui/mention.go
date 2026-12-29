@@ -15,6 +15,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // mention is one @-addressable target. Agents are the durable identities,
@@ -113,9 +114,9 @@ func (m *model) mentionTargets(filter string) []mention {
 		if !matches(token) {
 			continue
 		}
-		desc := "MCP server"
+		desc := i18n.T("MCP server")
 		if srv.State != "" {
-			desc += " · " + srv.State
+			desc += " · " + stateWord(srv.State)
 		}
 		if len(srv.Tools) > 0 {
 			desc += " · " + plural(len(srv.Tools), "tool", "tools")

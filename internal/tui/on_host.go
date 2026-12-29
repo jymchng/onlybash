@@ -12,6 +12,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -28,23 +29,22 @@ func (m *model) host() string {
 // computer would run it in another folder than the one the screen shows, and
 // the model would take the output for the host's.
 func (m *model) refuseShell(command, host string) tea.Cmd {
-	m.sessionReply("!"+command, "Not run: this conversation works on "+host+", and ! runs commands on this computer. "+
-		"Ask for the command in a prompt: the agent runs it on "+host+". For one on this computer use another terminal.", true)
+	m.sessionReply("!"+command, i18n.F("Not run: this conversation works on %[1]s, and ! runs commands on this computer. Ask for the command in a prompt: the agent runs it on %[1]s. For one on this computer use another terminal.", host), true)
 	return func() tea.Msg { return advanceQueue{} }
 }
 
 // hostErrText is errText for a conversation on host; "" leaves the error to
 // the texts for any server.
 func hostErrText(err error, host, retry string) string {
-	check := " Check it: onlybash remote test " + host
+	check := " " + i18n.F("Check it: onlybash remote test %s", host)
 	var api *client.APIError
 	switch {
 	case !errors.As(err, &api):
 		return ""
 	case api.Code == "remote_host": // the daemon here could not reach it
-		return host + " does not answer (" + api.Message + "). What runs there goes on. " + retry + check
+		return i18n.F("%s does not answer (%s). What runs there goes on. ", host, api.Message) + retry + check
 	case api.Status == http.StatusUnauthorized:
-		return host + " refused the token. Give it the right one: onlybash remote login " + host
+		return i18n.F("%[1]s refused the token. Give it the right one: onlybash remote login %[1]s", host)
 	}
 	return ""
 }

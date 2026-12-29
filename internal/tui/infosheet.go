@@ -265,7 +265,7 @@ func (m *model) renderInfoSheet(width int) string {
 			}
 		}
 		if s.speed != nil {
-			hint = speedSliderHint
+			hint = i18n.Look(speedSliderHint)
 		}
 		if s.export != nil {
 			hint = s.export.hint()
