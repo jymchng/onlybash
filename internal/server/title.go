@@ -46,7 +46,7 @@ func (e *Executor) giveTitle(ctx context.Context, task *core.Task, session *core
 			if err != nil {
 				slog.Warn("make a title", "session_id", id, "err", err)
 			} else if resp != nil {
-				title = strings.Trim(termtext.OneLine(resp.Message.Content), "\"'`*“”. ")
+				title = strings.Trim(termtext.HideKeys(termtext.OneLine(resp.Message.Content)), "\"'`*“”. ")
 			}
 		}
 		if title == "" || len([]rune(title)) > titleMax {
