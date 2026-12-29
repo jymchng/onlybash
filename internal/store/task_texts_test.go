@@ -31,7 +31,7 @@ func openTexts(t *testing.T, dir string) *Memory {
 	return m
 }
 
-func save(t *testing.T, m *Memory) {
+func saveNow(t *testing.T, m *Memory) {
 	t.Helper()
 	if err := m.Save(); err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestTheTextsOfFinishedTasksDoNotFillMemory(t *testing.T) {
 			t.Fatal(err)
 		}
 		if i%100 == 99 {
-			save(t, m)
+			saveNow(t, m)
 		}
 	}
 	check("after many turns")
@@ -96,7 +96,7 @@ func TestTheTextsOfFinishedTasksDoNotFillMemory(t *testing.T) {
 	if _, err := m.PurgeSession(ctx, "ses_3"); err != nil {
 		t.Fatal(err)
 	}
-	save(t, m)
+	saveNow(t, m)
 	check("after a deletion")
 	raw, err := os.ReadFile(m.path)
 	if err != nil {
@@ -111,7 +111,7 @@ func TestTheTextsOfFinishedTasksDoNotFillMemory(t *testing.T) {
 		t.Fatal(err)
 	}
 	m = openTexts(t, dir)
-	save(t, m)
+	saveNow(t, m)
 	check("in the next daemon")
 	if err := m.Close(); err != nil {
 		t.Fatal(err)
@@ -155,7 +155,7 @@ func TestATaskWhoseTextsAreAwayCanBeChanged(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	save(t, m)
+	saveNow(t, m)
 	if n := awayNow(m); n != 5 {
 		t.Fatalf("%d texts are away, want 5", n)
 	}
@@ -169,7 +169,7 @@ func TestATaskWhoseTextsAreAwayCanBeChanged(t *testing.T) {
 			t.Fatal(err)
 		}
 		hasText(t, m, 2, 1000)
-		save(t, m)
+		saveNow(t, m)
 		if n := awayNow(m); n != 5 {
 			t.Fatalf("%d texts are away, want 5", n)
 		}
@@ -200,7 +200,7 @@ func TestTextsAreReadWhileTheFilesChange(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	save(t, m)
+	saveNow(t, m)
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
 	for r := range 4 {
@@ -243,7 +243,7 @@ func TestTextsAreReadWhileTheFilesChange(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		save(t, m)
+		saveNow(t, m)
 	}
 	close(stop)
 	wg.Wait()
@@ -264,7 +264,7 @@ func TestTheTextsOutliveARemovedStateFile(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	save(t, m)
+	saveNow(t, m)
 	if err := os.Remove(m.path); err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +272,7 @@ func TestTheTextsOutliveARemovedStateFile(t *testing.T) {
 	if _, err := m.PurgeSession(ctx, "ses_1"); err != nil {
 		t.Fatal(err)
 	}
-	save(t, m)
+	saveNow(t, m)
 	raw, err := os.ReadFile(m.path)
 	if err != nil || !strings.Contains(string(raw), "answer 4 ") {
 		t.Fatalf("the new file lacks the answer (%v)", err)
