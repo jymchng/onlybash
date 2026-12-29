@@ -105,15 +105,15 @@ func originOf(pid, self int) string {
 func anyBelow(self int) bool {
 	all, _ := os.ReadDir("/proc")
 	for _, e := range all {
-		if pid, err := strconv.Atoi(e.Name()); err == nil && pid != self && !ended(pid) && originOf(pid, self) == fromCommand {
+		if pid, err := strconv.Atoi(e.Name()); err == nil && pid != self && !zombie(pid) && originOf(pid, self) == fromCommand {
 			return true
 		}
 	}
 	return false
 }
 
-// ended reports a process that only waits to be collected.
-func ended(pid int) bool {
+// zombie reports a process that only waits to be collected.
+func zombie(pid int) bool {
 	f := statOf(pid)
 	return len(f) < 18 || f[0] == "Z" && f[17] == "1" // its state, its threads
 }
