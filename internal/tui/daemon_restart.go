@@ -97,6 +97,9 @@ func rebindAfterHandover(c *client.Client) tea.Cmd {
 	if c == nil {
 		return nil
 	}
+	if c.RemoteHost() != "" {
+		return awaitHost(c)
+	}
 	old := c.BaseURL()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -113,6 +116,32 @@ func rebindAfterHandover(c *client.Client) tea.Cmd {
 		}
 		if err == nil {
 			err = errs.Errorf("the daemon at %s did not hand over", old)
+		}
+		return daemonReboundMsg{err: err}
+	}
+}
+
+// awaitHost waits until the next daemon of another computer answers. The daemon
+// here finds it, so the address stays the same (card #501).
+func awaitHost(c *client.Client) tea.Cmd {
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		was, err := c.RuntimeInfo(ctx)
+		for same := 0; ctx.Err() == nil; {
+			select {
+			case <-ctx.Done():
+			case <-time.After(500 * time.Millisecond):
+			}
+			info, now := c.RuntimeInfo(ctx)
+			switch {
+			case now != nil:
+				err = now
+			case err != nil || info.Version != was.Version || same == 6: // or it was the next one from the start
+				return daemonReboundMsg{url: c.RemoteHost()}
+			default:
+				same++
+			}
 		}
 		return daemonReboundMsg{err: err}
 	}
