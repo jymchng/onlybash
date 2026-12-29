@@ -465,7 +465,7 @@ func broadRule(rule string) bool {
 		return true
 	}
 	words[0] = strings.TrimSuffix(filepath.Base(words[0]), ".exe")
-	if runsOthers[words[0]] || len(words) == 2 && runsAnything[words[0]][words[1]] || strings.HasPrefix(words[0], "python") {
+	if runsOthers[words[0]] || len(words) == 2 && runsAnything()[words[0]][words[1]] || strings.HasPrefix(words[0], "python") {
 		return true
 	}
 	// "npm run *" runs any script; "npm run test *" names one.
