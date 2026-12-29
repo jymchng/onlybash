@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,11 +24,14 @@ import (
 //	cache/<marketplace>/<name>/<hash>/   approved copies
 //	data/<id>/                           ${CLAUDE_PLUGIN_DATA}
 //	options.json                         sensitive option values (0600)
+//	urls/<hash>/                         what --plugin-url unpacked (url.go)
 //	staging/                             fetched, not approved yet
 type Store struct {
 	Root string
 	// Policy says from where may be fetched; nil for everywhere.
 	Policy func() (*SourcePolicy, error)
+	// Transport fetches what --plugin-url names; nil for the usual one.
+	Transport http.RoundTripper
 }
 
 // HookVersion counts the times OnlyBash learned to run more hooks
