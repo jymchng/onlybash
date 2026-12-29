@@ -60,7 +60,7 @@ type workflowHost struct{ s *Server }
 // from the person's newest turn, as a typed prompt would send them. What a
 // program of the agent sent meanwhile has flags of its own.
 var carriedKeys = []string{ProjectDirKey, SettingsDirKey, sandboxDirsKey, "add_dirs", "setting_sources", "worktree", "worktree_branch",
-	"mcp_config", "strict_mcp_config", "plugin_dirs", "settings", agentsKey, "tools", "disable_skills", "bare",
+	"mcp_config", "strict_mcp_config", "plugin_dirs", ChannelsKey, "settings", agentsKey, "tools", "disable_skills", "bare",
 	"allowed_tools", "disallowed_tools", disallowedFromKey, RequireHooksKey, runtime.UnattendedKey, runtime.SkipMountedRmKey,
 	safeModeKey, betasKey, "thinking", promptsKey, runtime.SubagentPromptKey, runtime.MovedSectionsKey, mainAgentWas, runtime.RestrictedKey}
 

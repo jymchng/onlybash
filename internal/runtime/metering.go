@@ -106,6 +106,8 @@ func (e *EngineImpl) count(cfg *Config, st *runState, sentAt time.Time, r teleme
 	if err == nil {
 		st.meter.warn(st.meter.budget())
 		st.meter.warnLimits(e.now(cfg))
+	} else if used, limit := st.meter.budget(); limit > 0 && used > limit {
+		st.meter.endAgents(st.meter.usedUp(used, limit))
 	}
 	if above := st.meter.within.addAgent(r.USD); err == nil {
 		err = above

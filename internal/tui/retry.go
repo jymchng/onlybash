@@ -137,6 +137,9 @@ func (r *retryWait) line(now time.Time) string {
 		}
 	}
 	when := i18n.T("retrying now")
+	if r.status == 429 { // the agents of the daemon ask one after another
+		when = i18n.T("waiting for its turn")
+	}
 	if left := r.until.Sub(now); left > 0 {
 		when = i18n.F("retrying in %s", max(left.Round(time.Second), time.Second))
 	}

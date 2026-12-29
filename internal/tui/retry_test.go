@@ -19,7 +19,7 @@ func TestRetryCountdownLine(t *testing.T) {
 	if got := m.retryLine(now); got != "Rate limited · retrying in 8s · attempt 3/10" {
 		t.Fatalf("line %q", got)
 	}
-	if got := m.retryLine(now.Add(9 * time.Second)); !strings.Contains(got, "retrying now") {
+	if got := m.retryLine(now.Add(9 * time.Second)); !strings.Contains(got, "waiting for its turn") {
 		t.Fatalf("after the wait %q", got)
 	}
 	m.running = true

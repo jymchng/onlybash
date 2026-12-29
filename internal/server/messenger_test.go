@@ -56,7 +56,8 @@ func TestMessengerListsAndDelivers(t *testing.T) {
 		t.Fatalf("send to subagent: %+v %v", d, err)
 	}
 	notes := srv.shells.TakeNotices("ses_child")
-	if len(notes) != 1 || !strings.Contains(notes[0], "also count lines") || !strings.Contains(notes[0], `to="ses_me"`) {
+	// Its last answer comes back by itself: it is not told to send it, too.
+	if len(notes) != 1 || !strings.Contains(notes[0], "also count lines") || !strings.Contains(notes[0], "which started you") || strings.Contains(notes[0], `to="ses_me"`) {
 		t.Fatalf("notice: %v", notes)
 	}
 

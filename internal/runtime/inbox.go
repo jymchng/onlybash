@@ -142,6 +142,7 @@ func (r *Shells) PostUserMessage(sessionID string, m UserMessage) bool {
 		return true // sent again, or KeepShellOutput was faster
 	}
 	b.msgs = append(b.msgs, m)
+	r.wakeWaiting()
 	return true
 }
 

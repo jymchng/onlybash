@@ -14,3 +14,4 @@ The built program in tmux, 100 and 60 columns, in English and in German. No mode
 | `sheets/sheets-100.txt`, `sheets/sheets-60.txt` | `/diff`, `/theme`, `/sandbox`, `/autocompact`, `/effort`, `/changelog`, `/btw`, `ctrl+o` | the panels in English, then in German |
 | `answers/answers-100.txt`, `answers/answers-60.txt` | `/context all`, then small commands in a row, `/scroll-speed`, `/clear` | their answers in English, then in German |
 | `answers/reader-100.txt` | `onlybash --ax-screen-reader`: a turn, `/` and two rows down, `/theme`, a second message | screen reader mode in English, then in German |
+| `numbers/numbers-100.txt`, `numbers/numbers-60.txt` | `/stats`, `/usage`, `/context`, `/schedule add` answered with y or j, `/schedule` | numbers and dates in English, then in German |

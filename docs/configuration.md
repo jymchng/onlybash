@@ -934,7 +934,7 @@ for (`Retry-After`) or a growing one. When the retries run out, this happens:
 
 | The provider | OnlyBash |
 |---|---|
-| limits the rate (429) | ends the turn and says so: the model stays yours. While it waits, the screen says how long, and that Esc stops it; then choose another with `/model` or send the message again |
+| limits the rate (429) | asks for all agents of the daemon with that key and model in turn: one tries when the wait is over, and for each answer one more. When the retries run out, it ends the turn and says so: the model stays yours. While it waits, the screen says how long, and that Esc stops it; then choose another with `/model` or send the message again |
 | fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available` |
 | cannot be reached | ends the turn: the other models would meet the same |
 | sends nothing for 10 minutes before its answer, or for 5 minutes in it (`API_TIMEOUT_MS` sets both) | asks the next model of the list at once. Without one it asks the same model once more, then ends the turn and says so; a part of the answer is kept as below |
@@ -1073,7 +1073,9 @@ connection between commands (`ControlMaster`, sockets in `~/.onlybash/ssh`,
 1. Checks `onlybash version --json` there. Missing or too old: it fails
    with the command to run, or, with `install: true`, runs the installer
    pinned to this version (a development build cannot be pinned).
-2. Starts or finds your daemon there with `onlybash daemon ensure --json`.
+2. Starts or finds your daemon there with `onlybash daemon ensure --json`. One
+   that runs another version than the program there makes way as for any client:
+   at once when it is idle, else when its work is done.
 3. Reads that daemon's control key with `onlybash daemon key`, which prints
    only into a pipe. The key is kept in memory, never written here.
 4. Forwards the daemon's loopback port to a Unix socket here,
@@ -1744,7 +1746,7 @@ meter too.
 
 A provider's `"promptCache"` (`auto` \| `cache_control` \| `key` \| `off`)
 overrides that choice, e.g. for a custom gateway. `DISABLE_PROMPT_CACHING=1`
-(Claude Code's variable) or `"promptCaching": false` turns caching off;
+(Claude Code's variable) or `"promptCaching": false` turns caching off, and the start warns about the variable;
 `promptCacheTTL: "1h"` (or `ONLYBASH_PROMPT_CACHE_TTL`) requests the longer
 cache; `"24h"` asks OpenAI and the Responses API for extended retention
 (Anthropic uses its own 1h maximum). While the cache lasts, `/model` and
@@ -1890,8 +1892,9 @@ model is not told of it. `/status` shows the budget of conversations. Beyond the
 fails with `budget exceeded` and says how to go on: `continue` is a new turn with the
 turn's budget again, and a conversation at its limit goes on when you raise the setting.
 The check follows each reply, so the last one can go beyond the limit. Subagents of
-the turn, in the background too, stop at their next reply, and no new one asks the
-model; a command that one runs is not stopped for it, as it costs nothing. A model
+the turn, in the background too, stop at once, also in the middle of a command or a
+reply, and no new one asks the model. The agents of a workflow stop at their next
+reply. A model
 without a price costs nothing here, and you are told.
 Turns from before this version do not count.
 
@@ -2609,6 +2612,7 @@ executor writes and reaches (PRD-060). It is off by default, and
   "protectGit": "hooks",              // hooks | all
   "allowUnsandboxed": true,           // may the agent ask to run one command outside?
   "autoAllow": false,                 // run commands that stay inside without asking
+  "excludedCommands": ["docker compose *"], // these run outside, with the usual permissions
   "filesystem": {                     // absolute paths or ~/…, no patterns
     "allowWrite": ["~/.cache/go-build", "~/go/pkg/mod"],
     "denyWrite": [],
@@ -2674,7 +2678,7 @@ executor writes and reaches (PRD-060). It is off by default, and
   `denyRead` and `allowRead`, `credentials.preset`, `files` and `envVars`, `network.allowedDomains` and
   `network.deniedDomains` are used, with absolute paths and `~/`; `allowUnsandboxedCommands`
   and `autoAllowBashIfSandboxed` are `allowUnsandboxed` and `autoAllow` (off unless
-  set), and [`network.strictAllowlist` and `network.allowManagedDomainsOnly`](#only-listed-hosts)
+  set), [`excludedCommands`](#commands-that-stay-out) is the same, and [`network.strictAllowlist` and `network.allowManagedDomainsOnly`](#only-listed-hosts)
   count also in an object that is not enabled, once the sandbox is on. What it has
   besides, such as `network.httpProxyPort`, is named at the start.
 * **`credentials.files`** hides a file or a folder like `denyRead`, and `allowRead` opens it again.
@@ -2854,8 +2858,8 @@ does not trust, such as a test harness:
   sandbox:** you gave them. They are not held back by any of this.
 * `bypassPermissions` ends the start with a message.
 * With `bash`, commands run in the [sandbox](#command-sandbox) whatever the settings say, without the network
-  unless `sandboxNetwork` in the managed settings or in `--settings` is `true`, and none can ask to leave it. Where
-  there is no sandbox, nothing runs. **The sandbox confines what commands write. They can read
+  unless `sandboxNetwork` in the managed settings or in `--settings` is `true`. None can ask to leave it, and
+  `sandbox.excludedCommands` does not count, wherever it is set. Where there is no sandbox, nothing runs. **The sandbox confines what commands write. They can read
   what you can**, except for logins and what `denyRead` names.
 
 The conversation stays restricted: when it is resumed, also without the flag, in its copies
@@ -2945,7 +2949,7 @@ earlier in the conversation no longer counts.
 * A change of these settings counts from the next turn on; the turn that runs keeps what it began with.
 * They are about commands in the sandbox. `WebFetch` follows its own permission rules. A
   command that [leaves the sandbox](#leaving-the-sandbox) reaches every host: an administrator who wants
-  no way out sets `allowUnsandboxed: false`, `failIfUnavailable: true` and a `mode` too.
+  no way out sets `allowUnsandboxed: false` (which ends the users' `excludedCommands` too), `failIfUnavailable: true` and a `mode` too.
   Docker, MCP servers, hooks and commands you type yourself are not covered.
 
 ### What is confined
@@ -2961,11 +2965,40 @@ does not run (but see [`failIfUnavailable: false`](#only-listed-hosts)).
 | `` !`command` `` in a skill or a command file | yes | |
 | The `bash` tool that `onlybash mcp serve` offers | yes | |
 | A command that you or a `BashUnsandboxed` rule [let out](#leaving-the-sandbox) | **no** | that is what was asked |
+| A command that [`excludedCommands`](#commands-that-stay-out) names | **no** | your settings say so |
 | Hooks and the monitors of plugins | **no** | they are your own programs, or were approved, and often need what the agent may not have |
 | MCP servers over stdio, language servers | **no** | the same; what the agent asks them to do is not confined either. Permission rules such as `mcp__server__*` hold |
 | The status line, `fileSuggestion`, `apiKeyHelper`, `customHeadersHelper` and other commands in settings | **no** | the same |
 | `!` and what you type in your own shell | **no** | it is you |
 | Commands with `"executor": "docker"` | by the container | the `sandbox` settings do not count |
+
+### Commands that stay out
+
+Some programs do not work in the sandbox, `docker` for one. `sandbox.excludedCommands` runs them
+outside it, without the agent asking for that:
+
+```json
+{"sandbox": {"mode": "workspace-write", "excludedCommands": ["docker compose *"]}}
+```
+
+* An entry is what stands in the brackets of a `Bash(…)` rule. Without `*` it is exact: `docker`
+  is `docker` alone, `docker *` is `docker` with or without arguments.
+* The entries must cover **every** command of a call. `npm ci && docker build .` stays in the
+  sandbox with `docker *` alone.
+* These stay in it whatever the entries say: `sudo`, `eval`, `xargs`, `unshare`, `exec`, `source`; `cd`, `pushd`
+  and `popd`; `$(…)`, backquotes, `(…)`, loops and conditions; redirections other than `2>&1`; a
+  backslash outside quotes, except at the end of a line; a name from a variable; variables set
+  before the program that may change what runs; `git clone`, `init`, `worktree` and `bundle` with a
+  path that is absolute or has `~`, `..` or a variable. A full path (`/usr/bin/docker`) needs an entry of its own.
+* The command goes through your permission rules and the permission mode like any other, and
+  `autoAllow` does not count for it. A `deny` or `ask` rule for `BashUnsandboxed` that matches keeps it in the sandbox.
+* In a [restricted conversation](#restricted-conversations) the list does not count.
+* **It is no protection.** Such a command has all your rights, and may run files that the agent
+  wrote before. Try `filesystem.allowWrite` and [hosts](#allowed-hosts) first, and keep an entry as narrow as the program allows.
+* It counts in your own settings, the managed ones and, where these turn no sandbox on, `--settings`; the lists are added up. Unlike in
+  Claude Code a repository's list does nothing. The managed settings end the users' lists with
+  `"allowManagedExcludedCommandsOnly": true` or `"allowUnsandboxed": false`.
+* `onlybash mcp serve` and commands in a skill's text do not use it. `/sandbox` shows the list.
 
 ### Leaving the sandbox
 
@@ -3026,9 +3059,11 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `allowedMcpServers`, `deniedMcpServers`, `allowManagedMcpServersOnly` | the same, except for a list of allowed servers in a repository: [Which servers may start](skills-and-mcp.md#which-servers-may-start) |
 | `strictKnownMarketplaces` (or `allowedMarketplaces`), `blockedMarketplaces` | the same, in the managed settings only; they hold for a plugin installed from an address or folder too: [plugins.md](plugins.md#what-an-administrator-allows) |
 | `deniedModels`, `requiredMinimumVersion` | the same, in the managed settings only. The version is OnlyBash's: an older one does not start a conversation, `onlybash update` still works |
+| `channelsEnabled`, `allowedChannelPlugins` | in the managed settings only: `false` turns [channels](skills-and-mcp.md#channels) off, and a list allows only those plugins and no `server:`. Unset, a person may use any; Claude Code has a list of its own |
 | `strictPluginOnlyCustomization` | the same, in the managed settings only: [Only what plugins bring](#only-what-plugins-bring) |
 | `disableBundledSkills` | the same: none of the [skills that come with OnlyBash](skills-and-mcp.md#bundled-code-review-and-security-review) |
 | `sandbox.enabled`, `sandbox.failIfUnavailable` | the same ([Command sandbox](#command-sandbox)) |
+| `sandbox.excludedCommands`, `allowManagedExcludedCommandsOnly` | the same, but not from a repository ([Commands that stay out](#commands-that-stay-out)) |
 | `sandbox.network.allowedDomains`, `deniedDomains` | the same, from your settings and the managed ones ([Allowed hosts](#allowed-hosts)) |
 | `sandbox.network.strictAllowlist`, `allowManagedDomainsOnly` | the same ([Only listed hosts](#only-listed-hosts)) |
 | `sandbox.filesystem.allowRead`, `sandbox.credentials.preset` | the same, from your settings and the managed ones ([Hidden logins](#hidden-logins)) |

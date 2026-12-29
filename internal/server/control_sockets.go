@@ -346,7 +346,10 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 			Row: core.SessionNotice("message", cmp.Or(strings.TrimSpace(req.From), "another agent"), "", req.Message)})
 		resp.Status, resp.TaskID = "queued", busy.ID
 	} else {
-		id, err := cs.srv.executor.startMessageTurnMeta(ctx, r, text, from, extra)
+		id, err := cs.srv.executor.startTurnWith(ctx, r, text, from, turnStart{extra: extra, admit: func() error { return cs.srv.turns.free(ctx, sessionID) }})
+		if errors.Is(err, errSessionBusy) {
+			err = errors.New("the session has just begun another turn: send the message again")
+		}
 		if err != nil {
 			return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
 		}
