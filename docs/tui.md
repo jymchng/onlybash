@@ -491,7 +491,7 @@ descriptions, `t` sorts by tokens, `esc` closes and saves the changes to
 `skillOverrides` in `.onlybash/settings.local.json` (`⎿  Updated 1 skill in
 this project`, or `No changes`). `/mcp` lists the MCP
 servers (`✔ connected · N tools`, with `· on-demand` for such a server, `✘ failed: …`, `needs approval · /mcp approve
-NAME`, `approved · starts with its agent` for one of an [agent file](agents.md#servers-of-its-own)); `/mcp approve|deny NAME` records the decision for a project server;
+NAME`, `approved · starts with its agent` for one of an [agent file](agents.md#servers-of-its-own)); `/mcp approve NAME` opens the page of a project server with what an approval lets run and the choice, `/mcp deny NAME` refuses it;
 `/mcp reconnect|enable|disable NAME` (or `all`) acts on [any server](skills-and-mcp.md#reconnect-enable-disable). At
 start-up a dim line such as `1 MCP server failed · /mcp` points at servers that
 need attention, and `2 project hooks need approval · /hooks` at hooks waiting
@@ -553,7 +553,9 @@ stderr (30 lines, then `… +N lines`), then sends the command and its output
 to the model as the next turn in `<bash-input>` / `<bash-stdout>` /
 `<bash-stderr>` tags, at most 30,000 bytes of each. `Esc` or `Ctrl+C` stops a
 running command, and the model hears nothing of it. A line pasted as `!cmd` runs
-the same way.
+the same way. In a conversation on a [remote host](configuration.md#remote-hosts)
+(`onlybash attach box:demo`) `!` runs nothing and says so: the shell would be this
+computer's, not the host's.
 
 A command that ends while a turn runs (you sent a prompt meanwhile, or a
 background command woke the agent) joins that turn, which reads the output at its
@@ -1880,11 +1882,20 @@ Measured in tmux with Claude Code 2.1.346:
   line per conversation says what is not saved and what to do: `⚠ this
   conversation cannot be saved: the disk is full. It goes on in memory. …`.
   `onlybash run` and `-p` print it on stderr.
+* A permission mode that could not be stored (`permission_mode_unsaved`, or
+  `permission.unsaved` in a turn) applies all the same: `⚠ The permission mode
+  manual applies now, but it could not be stored: …`. A stricter mode that did
+  not reach the server at all stays in the footer and is sent again every 3 s
+  until it has.
 * A turn that waits more than 2 s for a file snapshot (`snapshot.waiting`)
   shows `✻ Saving the project's files for /rewind…`. The model reads the prompt
   meanwhile; what it then runs waits for the snapshot. One that could not be
   taken (`snapshot.failed`) shows `⚠ /rewind cannot put this turn's files
   back: REASON` once per project and reason.
+* The prompt is free as soon as the answer is whole. The snapshot of what the
+  turn left is taken after that; what the next prompt runs, `/rewind` and
+  `/diff` wait for it. A file you edit in the meantime counts as yours:
+  `/rewind` names it and asks before it puts it back.
 * A running foreground Bash row shows the command's newest output (up to 5
   dimmed lines under a `⎿` connector, from `tool.output`), replaced in place
   and removed when the result row is drawn. The Background dialog's shell page

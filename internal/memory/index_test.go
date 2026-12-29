@@ -42,7 +42,7 @@ func gitIn(t testing.TB, dir string, args ...string) {
 func indexOf(t testing.TB, start string) Index {
 	t.Helper()
 	_, dirs := Project(start)
-	index, err := scanIndex(context.Background(), dirs)
+	index, err := scanIndex(context.Background(), dirs, &folders{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +275,7 @@ func TestIndexerTimeout(t *testing.T) {
 	x := NewIndexer()
 	var gate chan struct{}
 	version := "one"
-	x.scan = func(ctx context.Context, dirs []string) (Index, error) {
+	x.scan = func(ctx context.Context, dirs []string, _ *folders) (Index, error) {
 		g, v := gate, version
 		if g != nil {
 			<-g
@@ -298,7 +298,7 @@ func TestIndexerTimeout(t *testing.T) {
 	if got := lines(x.Index(t.Context(), dirs)); !strings.HasPrefix(got, "two") {
 		t.Fatalf("after: %q", got)
 	}
-	x.scan = func(context.Context, []string) (Index, error) { return Index{}, context.DeadlineExceeded }
+	x.scan = func(context.Context, []string, *folders) (Index, error) { return Index{}, context.DeadlineExceeded }
 	if got := lines(x.Index(t.Context(), dirs)); !strings.HasPrefix(got, "two") {
 		t.Fatalf("a failed search replaced the index: %q", got)
 	}

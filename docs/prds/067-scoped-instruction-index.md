@@ -264,3 +264,17 @@ A project without such files, and with files below the old limits, sends the sam
 bytes as before. Rules are still never matched against commands.
 
 Not done: the check on real tasks in a monorepo before release (see Rollout).
+
+## Changed on 2026-12-29 (card #499): the project is not listed again for each prompt
+
+`git ls-files -co` over the whole project ran after every Enter, before the request: 0.3 s with 50,000 files on a
+busy machine, and with 500,000 always the full wait of 500 ms. Now the daemon remembers the folders and the
+change time of each. A look asks the disk for these times and reads only the folders that changed; one that
+changed less than 2 s before it was read is read again the next time. Git is then asked about the instruction files
+that are there, by name, because only it knows which are ignored; without one it is not started. What stands in
+the files is read every time, as before.
+
+- Folders named `vendor`, `node_modules`, `third_party` or with a dot in front were left out before and are now
+  not even looked at. Ignored folders are, so that a changed `.gitignore` counts at once.
+- With more than 20,000 folders, or 200 instruction files, git looks for them in the whole project as before.
+- After 10 minutes all folders are read anew, for disks that do not keep these times.

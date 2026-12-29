@@ -4,7 +4,6 @@ package tui
 // Code's documentation of fullscreen rendering ("Use the mouse").
 
 import (
-	"fmt"
 	"math"
 	"os"
 	"strings"
@@ -19,6 +18,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 const (
@@ -508,7 +508,7 @@ func (m *model) copySelected() tea.Cmd {
 	how := ""
 	if !m.sel.told {
 		m.sel.told = true
-		how = " · the terminal's own selection: hold " + nativeKey(os.Getenv)
+		how = i18n.F(" · the terminal's own selection: hold %s", nativeKey(os.Getenv))
 	}
 	mine := copies.Add(1)
 	return func() tea.Msg {
@@ -519,7 +519,7 @@ func (m *model) copySelected() tea.Cmd {
 		}
 		via := copyToClipboard(text)
 		return bgMsg(func(m *model) tea.Cmd {
-			m.say(fmt.Sprintf("Copied %s%s%s", plural(utf8.RuneCountInString(text), "character", "characters"), via, how))
+			m.say(i18n.N(utf8.RuneCountInString(text), "Copied %d character%s%s", "Copied %d characters%s%s", via, how))
 			return tea.Tick(time.Until(m.toastUntil), func(time.Time) tea.Msg { return exitDisarmMsg{} })
 		})
 	}

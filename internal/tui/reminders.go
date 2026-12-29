@@ -12,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -73,12 +74,12 @@ func (m *model) nextReminder() string {
 	if m.reminders == nil || m.reminders.next.IsZero() || m.reminders.session != m.shownSession() {
 		return ""
 	}
-	name := "reminder "
+	name := i18n.T("reminder ")
 	if m.reminders.wake != "" {
-		name = "loop "
+		name = i18n.T("loop ")
 	}
 	if m.reminders.watch {
-		name = "watch "
+		name = i18n.T("watch ")
 	}
 	return name + m.reminders.at
 }

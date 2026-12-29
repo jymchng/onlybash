@@ -14,6 +14,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 const (
@@ -49,7 +50,7 @@ func (m *model) promptKey(key string, chord bool) (tea.Cmd, bool) {
 			if n := len(m.subagents); n > 0 {
 				return m.viewAgent(m.subagents[n-1]), true
 			}
-			m.say("No subagent in this conversation yet")
+			m.say(i18n.T("No subagent in this conversation yet"))
 			return nil, true
 		case "f":
 			return m.nextPath(), true
@@ -61,7 +62,7 @@ func (m *model) promptKey(key string, chord bool) (tea.Cmd, bool) {
 	case "ctrl+t":
 		m.todosHidden, m.todosPinned = m.todosShown(), !m.todosShown()
 		if len(m.todos) == 0 {
-			m.say("No tasks yet")
+			m.say(i18n.T("No tasks yet"))
 		}
 		return nil, true
 	case "alt+p":
@@ -198,7 +199,7 @@ func (m *model) escAgain(both bool) tea.Cmd {
 	if !both && time.Since(m.escAt) > escTwiceWait {
 		m.escAt = time.Now()
 		if draft {
-			m.toast, m.toastUntil = "esc again to clear", m.escAt.Add(escTwiceWait)
+			m.toast, m.toastUntil = i18n.T("esc again to clear"), m.escAt.Add(escTwiceWait)
 			return tea.Tick(escTwiceWait, func(time.Time) tea.Msg { return exitDisarmMsg{} })
 		}
 		return nil
@@ -236,7 +237,7 @@ func (m *model) stepEffort(by int) {
 	id := m.opts.Model
 	now := m.effortFor(m.provider, id)
 	if now.from == envvar.EffortLevel {
-		m.say("Effort is set by " + envvar.EffortLevel)
+		m.say(i18n.F("Effort is set by %s", envvar.EffortLevel))
 		return
 	}
 	at := slices.Index(config.EffortLevels, firstNonEmptyStr(now.taken, "medium"))
@@ -248,15 +249,15 @@ func (m *model) stepEffort(by int) {
 	}
 	switch {
 	case next == "" && m.opts.SavedEffort.Taken(m.provider, id, "max") == "":
-		m.say("This model takes no effort level")
+		m.say(i18n.T("This model takes no effort level"))
 		return
 	case next == "":
-		m.say("Effort is already " + firstNonEmptyStr(now.taken, "medium"))
+		m.say(i18n.F("Effort is already %s", firstNonEmptyStr(now.taken, "medium")))
 		return
 	}
 	set := func(m *model) tea.Cmd {
 		m.opts.Effort, m.opts.EffortPicked = next, true
-		m.say("Effort: " + next + " for this session")
+		m.say(i18n.F("Effort: %s for this session", next))
 		return nil
 	}
 	if text := m.effortSwitchCost(next, true); text != "" {
@@ -270,14 +271,18 @@ func (m *model) stepEffort(by int) {
 // toggleThinking turns the model's thinking off for this session, and on.
 func (m *model) toggleThinking() {
 	if !m.thinkingStops() {
-		m.say(noThinkingSwitch)
+		m.say(i18n.Look(noThinkingSwitch))
 		return
 	}
 	m.opts.NoThinking = !m.opts.NoThinking
-	m.say("Thinking " + m.thinkingState() + " for this session")
+	said := i18n.T("Thinking on for this session")
+	if m.opts.NoThinking {
+		said = i18n.T("Thinking off for this session")
+	}
+	m.say(said)
 }
 
-const noThinkingSwitch = "Thinking can't be turned off for this model"
+var noThinkingSwitch = i18n.Mark("Thinking can't be turned off for this model")
 
 // thinkingStops reports whether the switch does something.
 func (m *model) thinkingStops() bool {

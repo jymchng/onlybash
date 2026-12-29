@@ -22,6 +22,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // focusView is the state of the view, in viewMetrics.
@@ -99,16 +100,16 @@ func (m *model) focusCommand() {
 	focus := &m.metrics.focus
 	focus.on = !focus.on
 	m.scroll = 0
-	text := "Focus view off"
+	text := i18n.T("Focus view off")
 	if focus.on {
-		text = "Focus view on · /focus to turn it off"
+		text = i18n.T("Focus view on · /focus to turn it off")
 	}
 	if mode := m.opts.screen().ViewMode; mode != "" {
-		say(text + " · the next start is as viewMode says")
+		say(text + i18n.T(" · the next start is as viewMode says"))
 		return
 	}
 	if err := saveFocus(m.opts.viewFile(), focus.on); err != nil {
-		text += " · not kept for the next conversation: " + err.Error()
+		text += i18n.T(" · not kept for the next conversation: ") + err.Error()
 	}
 	say(text)
 }
@@ -233,7 +234,7 @@ func focusBlocks(entries []string, plain bool) (blocks []focusBlock) {
 				b.kind = focusTools
 			case dot && (plain || strings.HasSuffix(strings.TrimSuffix(line, "\n"), mdMark)):
 				b.kind = focusAnswer
-			case dot, strings.HasPrefix(bare, "✻ "), strings.HasPrefix(bare, "Thought for "):
+			case dot, strings.HasPrefix(bare, "✻ "), isThought(bare):
 				b.kind = focusWork
 			}
 			blocks = append(blocks, b)
@@ -246,6 +247,13 @@ func focusBlocks(entries []string, plain bool) (blocks []focusBlock) {
 		}
 	}
 	return blocks
+}
+
+// isThought reports the line about how long a turn took, which is in English
+// where it was written before the language was changed.
+func isThought(line string) bool {
+	in, _, _ := strings.Cut(i18n.Look(thoughtFor), "%s")
+	return strings.HasPrefix(line, in) || strings.HasPrefix(line, "Thought for ")
 }
 
 // focusEntries is the history of the focus view, nil without a prompt.

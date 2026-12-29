@@ -10,6 +10,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // execCommand runs a slash command against the live client. Every command is a
@@ -32,7 +33,7 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 func (m *model) runCommand(name, args string) tea.Cmd {
 	switch name {
 	case "/help":
-		m.info = &infoSheet{help: true, tabs: []string{"General", "Commands", "Custom commands"}}
+		m.info = &infoSheet{help: true, tabs: []string{i18n.Mark("General"), i18n.Mark("Commands"), i18n.Mark("Custom commands")}}
 		return nil
 	case "/model":
 		open := m.openModelPicker()
@@ -244,10 +245,10 @@ func (m *model) compactCommand(args string) tea.Cmd {
 	c, sessionID := m.opts.Client, m.sessionID
 	m.commandStart = time.Now()
 	if m.opts.ScreenReader != "" {
-		m.history = append(m.history, "✻ Compacting conversation…\n")
+		m.history = append(m.history, "✻ "+i18n.T("Compacting conversation")+"…\n")
 	}
 	// The working line shows how long it takes: it can be a minute.
-	m.started, m.verb, m.outChars, m.retry = m.commandStart, "Compacting conversation", 0, nil
+	m.started, m.verb, m.outChars, m.retry = m.commandStart, i18n.T("Compacting conversation"), 0, nil
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer cancel()

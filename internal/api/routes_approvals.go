@@ -184,7 +184,7 @@ func (s *Server) answerApproval(w http.ResponseWriter, r *http.Request) {
 			if q.Kind == "" {
 				answers[core.ProgramAnswer] = "true"
 			} else if strings.Contains(answers[q.Question], "don't ask again") { // may be kept for later conversations
-				respondError(w, r, NewError(http.StatusForbidden, "only_the_person", onlyThePerson))
+				respondError(w, r, s.onlyThePerson(r))
 				return
 			}
 		}

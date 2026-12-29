@@ -23,6 +23,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // actionAutoBlock is runtime.ActionAutoBlock.
@@ -35,7 +36,7 @@ const toolNetwork = "network"
 // close until the person allows it.
 const toolPath = "path"
 
-const cannotApprove = "This row can't be approved here"
+func cannotApprove() string { return i18n.T("This row can't be approved here") }
 
 // autoBlocksMsg brings a session's blocked actions, for the dialog or, with
 // offer, for the note after a turn.
@@ -86,7 +87,7 @@ func (m *model) applyAutoBlocks(msg autoBlocksMsg) {
 	if s := m.permPanel; s != nil && !msg.offer {
 		s.blocks = msg.blocks
 		if msg.err != nil {
-			s.failed = "The commands auto mode blocked cannot be listed. " + m.errText(msg.err, "")
+			s.failed = i18n.T("The commands auto mode blocked cannot be listed. ") + m.errText(msg.err, "")
 		}
 		return
 	}
@@ -149,30 +150,30 @@ func (m *model) applyApproved(msg blocksApprovedMsg) tea.Cmd {
 		return nil
 	}
 	if msg.err != nil {
-		m.history = append(m.history, m.errorLine("Could not approve the blocked command. "+m.errText(msg.err, "/permissions")))
+		m.history = append(m.history, m.errorLine(i18n.T("Could not approve the blocked command. ")+m.errText(msg.err, "/permissions")))
 	}
 	if msg.approved == 0 {
 		return nil
 	}
-	note := fmt.Sprintf("Approved %s for one retry", plural(msg.approved, "blocked command", "blocked commands"))
+	note := i18n.N(msg.approved, "Approved %d blocked command for one retry", "Approved %d blocked commands for one retry")
 	if msg.always {
-		note = "Allowed the blocked command for this session"
+		note = i18n.T("Allowed the blocked command for this session")
 	}
 	hosts := strings.Join(msg.hosts, ", ")
 	if hosts != "" {
-		note = "Commands may connect to " + hosts + " in this session"
+		note = i18n.F("Commands may connect to %s in this session", hosts)
 		if msg.always {
-			note = "Commands may always connect to " + hosts
+			note = i18n.F("Commands may always connect to %s", hosts)
 		}
 		if more := msg.approved - len(msg.hosts); more > 0 {
-			note += fmt.Sprintf(" · approved %s for one retry", plural(more, "blocked command", "blocked commands"))
+			note += i18n.N(more, " · approved %d blocked command for one retry", " · approved %d blocked commands for one retry")
 		}
 	}
 	paths := strings.Join(msg.paths, ", ")
 	if paths != "" {
-		said := "Commands may use " + paths + " in this session"
+		said := i18n.F("Commands may use %s in this session", paths)
 		if msg.always {
-			said = "Commands may always use " + paths + " · /permissions has the rule"
+			said = i18n.F("Commands may always use %s · /permissions has the rule", paths)
 		}
 		if hosts != "" || msg.approved > len(msg.paths) {
 			said += " · " + note
@@ -180,7 +181,7 @@ func (m *model) applyApproved(msg blocksApprovedMsg) tea.Cmd {
 		note = said
 	}
 	if len(msg.retry) > 0 && m.running {
-		note += " · send a message when OnlyBash has finished to let it retry"
+		note += i18n.T(" · send a message when OnlyBash has finished to let it retry")
 	}
 	m.history = append(m.history, m.styles.dim.Render("  ⎿  "+note)+"\n\n")
 	if len(msg.retry) == 0 || m.running {
@@ -308,11 +309,11 @@ func (m *model) closeAnswered(ev *core.Event) {
 	}
 	m.markAnswered(m.question)
 	if ev.Data["withdrawn"] == true {
-		m.history = append(m.history, m.styles.dim.Render("  ⎿  "+shownText(m.question.questions[0].From)+" no longer waits for an answer")+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render("  ⎿  "+shownText(m.question.questions[0].From)+i18n.T(" no longer waits for an answer"))+"\n\n")
 	}
 	m.question = nil
 	if ev.Data["expired"] == true {
-		m.history = append(m.history, m.styles.dim.Render("  ⎿  Nobody answered in time: blocked · /permissions to approve it")+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render("  ⎿  "+i18n.T("Nobody answered in time: blocked · /permissions to approve it"))+"\n\n")
 	}
 }
 
@@ -353,7 +354,7 @@ func (m *model) blockText(r blockRow) (lines []string, ok bool) {
 	list := min(m.blockListRows(), len(m.blockRows())) // over it, and the whole reason under it
 	room := max(3, m.height-list-11-len(wrapText(r.reason, width)))
 	if len(lines) > room {
-		return append(lines[:room-1:room-1], fmt.Sprintf("… %d lines not shown", len(lines)-room+1)), false
+		return append(lines[:room-1:room-1], i18n.F("… %d lines not shown", len(lines)-room+1)), false
 	}
 	return lines, r.auto.Approvable
 }
@@ -406,20 +407,20 @@ func (m *model) renderBlockedTab(width int, line func(string), pointer func(bool
 	}
 	rows := m.blockRows()
 	if len(rows) == 0 {
-		line(st.dim.Render("No recent blocks. Tool calls OnlyBash refuses will appear here."))
-		line(st.dim.Render("←/→ to switch · esc to close"))
+		line(st.dim.Render(i18n.T("No recent blocks. Tool calls OnlyBash refuses will appear here.")))
+		line(st.dim.Render(i18n.T("←/→ to switch · esc to close")))
 		return
 	}
-	line(st.dim.Render("Tool calls refused in this conversation, newest first."))
+	line(st.dim.Render(i18n.T("Tool calls refused in this conversation, newest first.")))
 	n := m.blockListRows()
 	from := max(0, min(s.sel-n+1, len(rows)-n))
 	for i := from; i < min(len(rows), from+n); i++ {
 		r, mark := rows[i], ""
 		if r.auto != nil {
 			if again, ok := s.approve[r.auto.ID]; ok {
-				mark = "✔ approved"
+				mark = i18n.T("✔ approved")
 				if again {
-					mark = "✔ approved, retry"
+					mark = i18n.T("✔ approved, retry")
 				}
 			}
 		}
@@ -433,10 +434,10 @@ func (m *model) renderBlockedTab(width int, line func(string), pointer func(bool
 		}
 	}
 	if len(rows) > n {
-		line(st.dim.Render(fmt.Sprintf("%d of %d", min(len(rows), from+n)-from, len(rows))))
+		line(st.dim.Render(i18n.F("%d of %d", min(len(rows), from+n)-from, len(rows))))
 	}
 	if !s.focus {
-		line(st.dim.Render("↓ to navigate · ←/→ to switch · esc to close"))
+		line(st.dim.Render(i18n.T("↓ to navigate · ←/→ to switch · esc to close")))
 		return
 	}
 	r := rows[min(s.sel, len(rows)-1)]
@@ -448,26 +449,26 @@ func (m *model) renderBlockedTab(width int, line func(string), pointer func(bool
 	for _, l := range wrapText(r.reason, m.contentWidth()-6) {
 		line("  " + st.dim.Render(l))
 	}
-	keys := "r to approve and retry · enter to approve for later · "
+	keys := i18n.T("r to approve and retry · enter to approve for later · ")
 	if r.auto != nil && (r.auto.Tool == toolNetwork || r.auto.Tool == toolPath) {
-		keys = "r to allow it in this session and retry · enter to allow it for later · "
+		keys = i18n.T("r to allow it in this session and retry · enter to allow it for later · ")
 	}
 	if blockedRule(r) != "" {
-		keys += "a to add an allow rule · "
+		keys += i18n.T("a to add an allow rule · ")
 	}
 	if !ok {
-		line("  " + cannotApprove)
+		line("  " + cannotApprove())
 		keys = ""
 	} else if _, marked := s.approve[r.auto.ID]; marked {
-		keys = "enter to take back · "
+		keys = i18n.T("enter to take back · ")
 	}
 	switch {
 	case s.discard:
-		line(st.yellow.Render("ctrl+c again to close and discard the approvals"))
+		line(st.yellow.Render(i18n.T("ctrl+c again to close and discard the approvals")))
 	case len(s.approve) > 0:
-		line(st.dim.Render("↑/↓ to navigate · " + keys + "esc to apply"))
+		line(st.dim.Render(i18n.T("↑/↓ to navigate · ") + keys + i18n.T("esc to apply")))
 	default:
-		line(st.dim.Render("↑/↓ to navigate · " + keys + "esc to close"))
+		line(st.dim.Render(i18n.T("↑/↓ to navigate · ") + keys + i18n.T("esc to close")))
 	}
 }
 

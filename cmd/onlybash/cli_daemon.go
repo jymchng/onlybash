@@ -60,7 +60,7 @@ func runDaemonCmd(args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, err)
 		}
 		if asJSON {
-			if err := emitJSON(stdout, map[string]any{"url": lock.URL, "version": lock.Version, "pid": lock.PID}); err != nil {
+			if err := emitJSON(stdout, map[string]any{"url": lock.URL, "version": lock.Version, "pid": lock.PID, "socket": lock.Socket}); err != nil {
 				return fail(stderr, err)
 			}
 			return exitOK

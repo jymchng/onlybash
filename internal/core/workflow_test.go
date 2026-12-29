@@ -37,7 +37,10 @@ func TestNarrowPermissionMode(t *testing.T) {
 		{PermPlan, PermAuto, PermPlan},
 		{PermAuto, "", PermAuto},
 		{PermAcceptEdits, PermManual, PermManual},
-		{PermDontAsk, PermAuto, PermAuto},
+		{PermDontAsk, PermAuto, PermDontAsk},
+		{PermAuto, PermDontAsk, PermDontAsk},
+		{PermManual, PermDontAsk, PermDontAsk},
+		{PermDontAsk, PermPlan, PermPlan},
 		{PermManual, PermBypass, PermManual},
 		{"", PermPlan, PermPlan},
 	}

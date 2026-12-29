@@ -110,7 +110,7 @@ func TestApproveBlockedCommandInPermissions(t *testing.T) {
 	for _, id := range []string{"deny", "blk_e"} {
 		pick(id)
 		m = update(t, m, keyMsg("r"), keyMsg("enter"))
-		if len(m.permPanel.approve) != 0 || !strings.Contains(stripANSI(m.View()), cannotApprove) {
+		if len(m.permPanel.approve) != 0 || !strings.Contains(stripANSI(m.View()), cannotApprove()) {
 			t.Fatalf("%s can be approved:\n%s", id, stripANSI(m.View()))
 		}
 	}
@@ -157,7 +157,7 @@ func TestLongBlockedCommandCannotBeApproved(t *testing.T) {
 	m, _ := blockModel(t, block("blk_a", "rm -rf a"+strings.Repeat("\n# x", 100), true))
 	m = openBlocked(t, m)
 	m = update(t, m, keyMsg("r"))
-	if v := stripANSI(m.View()); len(m.permPanel.approve) != 0 || !strings.Contains(v, cannotApprove) || !strings.Contains(v, "lines not shown") {
+	if v := stripANSI(m.View()); len(m.permPanel.approve) != 0 || !strings.Contains(v, cannotApprove()) || !strings.Contains(v, "lines not shown") {
 		t.Fatalf("view:\n%s", v)
 	}
 }

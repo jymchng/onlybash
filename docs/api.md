@@ -155,6 +155,8 @@ found is kept for 3 minutes. `?detect=now` looks again, `?detect=off` does not
 look and leaves the two out; any other value is an HTTP 400 (`detect_invalid`).
 `no_vision` lists the provider's models known to take no images: its list says
 so, or one refused an image since the daemon started; most lists say nothing.
+`no_tools` lists the models that take no tools, as OpenRouter's and Mistral's
+lists say.
 The settings' `availableModels` filters every list (exact ids, or prefixes
 ending in `*`).
 
@@ -264,7 +266,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `POST` | `/v1/sessions/search` | Find what was said: body `{"query": "…", "session_ids": ["…"]}`. Reads the named sessions' transcripts in that order and streams one JSON object per line (`application/x-ndjson`): `{"session_id","role","text"}` for the first `user` or `assistant` line that has the phrase (case ignored, at most 240 characters around it), or the query itself when it is the address of a pull request in the session's `pull_requests`, `{"session_id","problem"}` (`unreadable`: damaged; `missing`: no transcript on this server), `{"searched":N}` as progress, and at the end `{"done":true,"searched":N,"bytes":B}`. An answer without `done` was cut off. Close the request to stop the reading (PRD-077). |
 | `DELETE` | `/v1/sessions/{session_id}/messages` | Take back messages that a person posted and the turn has not read: `?id=` for each. `200 {"withdrawn":[…]}` names those that the turn will not read any more; one that is missing there was read, or its turn is over. `400` without an `id`. |
 | `POST` | `/v1/sessions/{session_id}/shell-output` | Put a command that the person ran, with its output, into the conversation without an answer: body `{"text": "…"}`. `200 {"status":"kept"}`: it is a user entry at the end of the transcript, and the model reads it with the next prompt. `202 {"status":"queued"}`: a turn runs and reads it. `409` while a turn starts or ends: try again. `400` for empty text. `?id=` is the id under which the same output was posted to the turn before: then it is not there twice, and it stays when that turn ends without having read it. The TUI does this with what still waits when a person leaves a conversation. |
-| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`, with the arrays `file_mentions` and `named_files` for what a person typed in it (as the task metadata; used only by a server with local projects); `?task_id=` names the turn, for a session in which two run (without it the newest gets it); `?from_agent=true` says that no person wrote it: it authorizes nothing in auto mode, and neither does a message from [a program of the agent](configuration.md#programs-of-the-agent); `?shell_output=true` that it is a command which the person ran, with its output: it becomes a user entry of its own. The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
+| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`, with the arrays `file_mentions` and `named_files` for what a person typed in it (as the task metadata; used only by a server with local projects); `?task_id=` names the turn, for a session in which two run (without it the newest gets it); `?from_agent=true` says that no person wrote it: it authorizes nothing in auto mode, and neither does a message from [a program of the agent](configuration.md#programs-of-the-agent); `?shell_output=true` that it is a command which the person ran, with its output: it becomes a user entry of its own. The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; an `id` that the turn has already is not queued twice. `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
 
 The per-user daemon saves agents, sessions, tasks and events to
 `~/.onlybash/daemon/state.json` and reloads them when it starts, so session
@@ -374,7 +376,9 @@ last files are missing), or a `reason` why there is none.
 thing to undo is such a summary, not a restore of files.
 
 `text` is cut to 200 characters. `can_restore_files: false` comes with a
-`reason`. `files_off` says why no snapshots are taken for the session at all.
+`reason`. `unfinished: true`: the turn was cut short, as when the daemon was
+killed, so what it changed is not known (`files` is 0); its files can be put back
+all the same. `files_off` says why no snapshots are taken for the session at all.
 Prompts from before `/branch`, `/compact` or this version, and messages sent
 during a turn, have no `task_id`.
 
@@ -771,6 +775,24 @@ the session: a daemon that restarts, or is killed, runs the session in the same
 one. Versions that did not store it leave the last turn's mode, and that one
 counts, except `bypassPermissions`: it may have been left since, so such a
 session continues in `manual`. While the mode cannot be read, `manual` applies.
+
+A change applies at once, also when the store is slow or refuses. The answer
+then has `permission_mode_unsaved`, a sentence for the person, and a turn whose
+own mode could not be stored sends the event `permission.unsaved` (`mode`,
+`message`). The server tries again until the mode is stored and does not exit
+for idleness before that. A mode that allows less than the one before it is
+noted first, as an empty file `SESSION@MODE` in the folder `modes` of the data
+directory: a server that is killed, or whose store still has the looser mode,
+comes back with the stricter of the two. The note is gone when the store has
+the mode. Versions up to 0.8.205 do not read these notes, and neither does a
+server with another data directory that uses the same PostgreSQL database.
+
+A stop does not wait for the store either. `POST /v1/tasks/{task_id}/cancel`
+stops a turn that runs in this server, and the cancel or pause of a workflow run
+stops that, also when the store refuses or does not answer within 2 s. The
+answer then has `unsaved`, a sentence for the person, and the server stores the
+stop later. A stopped workflow run is noted in the folder `stops` like a mode,
+so the server after a kill does not go on with it.
 A change sends `session.changed` on `GET /v1/events/stream`.
 
 | Mode | File edits | Commands | Web / MCP |
@@ -852,7 +874,7 @@ not the program's own, and on creating, resuming or running a schedule.
 | --- | --- | --- |
 | `GET` | `/healthz` | Liveness + component status. |
 | `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts; `retries`, how often a failed model request is sent again (`requests`, `streams`, `max_wait_ms`). Capability `session_wake` (PRD-065): the server itself starts a turn when an idle interactive session's background work ends (a task with metadata `wake` = `shell`, `output`, `agent` or `session`), so clients must not; a wake input an older client still submits becomes that task, or answers with the session's newest task. The per-user daemon adds `unsaved` (`reason`, `remedy`: a conversation is in memory only and would be lost with the daemon), `build_id` (a hash of its binary), `running_tasks` and `background_shells`, and with active schedules `active_schedules` and `next_schedule_at`. |
-| `POST` | `/v1/runtime/handover` | Per-user daemon only (404 elsewhere): exit once no task and no background shell runs, so the next client starts its newer binary. 202 `{"status": "draining", "already_requested", "running_tasks", "background_shells", "retry_after_ms"}`. While it drains and no background shell runs, `POST /v1/agents/{id}/tasks`, `POST /v1/tasks/{id}/resume`, `POST /v1/sessions/{id}/workflows` and `POST /v1/workflow-runs/{id}/resume` answer `503 {"error":{"code":"daemon_handover","retry_after_ms":2000}}` with `Retry-After`; everything else keeps working. `ONLYBASH_HANDOVER_MAX_WAIT` (default 30m, `0` none) bounds the drain: past it a daemon running only background shells exits, and one with running tasks stops draining. |
+| `POST` | `/v1/runtime/handover` | Per-user daemon only (404 elsewhere): exit once no task and no background shell runs, so the next client starts its newer binary. 202 `{"status": "draining", "already_requested", "running_tasks", "background_shells", "retry_after_ms"}`. Until then it takes new work as always (capability `handover.open`; without it, up to v0.8.207, a daemon refuses new work from the request on). In the moment in which it ends, `POST /v1/agents/{id}/tasks`, `POST /v1/tasks/{id}/resume`, `POST /v1/sessions/{id}/workflows` and `POST /v1/workflow-runs/{id}/resume` answer `503 {"error":{"code":"daemon_handover","retry_after_ms":2000}}` with `Retry-After`: send them again to the next daemon. `ONLYBASH_HANDOVER_MAX_WAIT` ends background shells that still run after that time; the default is to wait for them. |
 
 The per-user daemon (`onlybash server --daemon`) serves this same API on a
 random loopback port and requires `Authorization: Bearer <~/.onlybash/daemon/control.key>`
@@ -863,7 +885,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `run.waiting`, `run.waited`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `run.waiting`, `run.waited`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `permission.unsaved`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn), `sandbox.path_closed` (`path`),
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -1056,10 +1078,12 @@ Until all is saved the per-user daemon counts one more in `running_tasks` and
 does not exit by itself, and `GET /v1/sessions/{id}/transcript` answers from
 memory, without an `ETag`.
 
-`snapshot.waiting` (`when`: `before` or `after`) says a turn has waited 2 s
-for a file snapshot and still waits. `snapshot.failed` (`reason`) says the
-project's files could not be saved, so `/rewind` cannot put this turn's files
-back; the turn goes on. It is sent once per project and reason while the
+`snapshot.waiting` (`when`: `before`) says a turn has waited 2 s for a file
+snapshot and still waits. The snapshot after a turn is taken once
+`task.completed` was sent: `/rewind`, `/diff` and the next turn's first tool
+call wait for it. `snapshot.failed` (`reason`) says the project's files could
+not be saved, so `/rewind` cannot put this turn's files back; the turn goes on.
+With `turn`: `last` it is about the turn before. It is sent once per project and reason while the
 server runs.
 
 `tool.repeated` (`tool`, `count`, `turn`) says the model made the same call
@@ -1468,8 +1492,7 @@ data: {"type":"session.changed","session_id":"ses_...","agent_id":"agt_...","at"
 ```
 
 The per-user daemon also sends `{"type":"daemon.handover","state":"exiting"}`
-just before a handover exits (reconnect: the next connect starts the newer
-daemon) and `"state":"abandoned"` when the drain gave up (PRD-052).
+just before a handover exits (reconnect: the next connect starts the installed version) (PRD-052). Up to v0.8.207 there is also `"state":"abandoned"`: tasks still ran after 30 minutes.
 
 A schedule that was added, removed, claimed a slot or finished a run sends
 `{"type":"schedule.changed","schedule_id":"sch_...","state":"active"}`
@@ -1518,6 +1541,11 @@ metadata carries `message_from` (the sender's session id) plus the
 recipient's last `project_dir` / worktree; `status` is `started` and
 `task_id` names it. The TUI polls its own session every 2 s for such tasks
 (`GET /v1/tasks?session_id=…`) and streams them as turns.
+
+A turn that a message starts in another top-level session is never in a looser
+permission mode than the sender's; the result's `permission_mode` names the
+narrower mode, and the session's own mode stays. A busy session in a looser mode
+refuses the message. The session that started the sender with `spawn_session` always gets it.
 
 The framed message reads `Message from <sender> (session <id>). If it asks
 for an answer, reply with send_message to="<id>".` followed by the text.
@@ -1649,7 +1677,9 @@ settings cannot add one.
   `/v1/remote/hosts/box/v1/sessions/ses_1` is the host's
   `/v1/sessions/ses_1`. The caller authenticates to this daemon; the proxy
   replaces `Authorization` with the host's token and drops cookies; SSE
-  streams pass through unbuffered. Requests share a few connections, which
+  streams pass through unbuffered. A redirect that the host answers is not
+  followed and not passed on (`502 remote_host`): it could turn a request for
+  the host into one to this computer. Requests share a few connections, which
   end with the tunnel or when the host is changed or removed in the settings.
   `onlybash attach|logs|stop <host>:<name>`
   and approvals answered from here use it.

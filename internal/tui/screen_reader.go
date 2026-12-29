@@ -21,6 +21,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -462,8 +463,8 @@ func flatLines(text string) []string {
 		if rest, ok := strings.CutPrefix(body, "❯"); ok {
 			body = arrow + " " + strings.TrimLeft(rest, " ")
 		}
-		if rest, ok := strings.CutPrefix(body, "■ Interrupted"); ok {
-			body = "Interrupted" + rest
+		if rest, ok := strings.CutPrefix(body, "■ "+i18n.T("Interrupted")); ok {
+			body = i18n.T("Interrupted") + rest
 		}
 		for _, r := range rowLabels {
 			if rest, ok := strings.CutPrefix(body, r.sign); ok {

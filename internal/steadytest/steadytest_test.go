@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"net/http/httptrace"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -22,6 +23,16 @@ func TestAllocated(t *testing.T) {
 	for _, c := range []struct{ times, size int }{{0, 0}, {1, 1024}, {2, 1024}, {1, 1 << 20}} {
 		if n, b := Allocated(alloc(c.times, c.size)); n != uint64(c.times) || b != uint64(c.times*c.size) {
 			t.Errorf("%d of %d bytes: counted %d and %d bytes", c.times, c.size, n, b)
+		}
+	}
+}
+
+// What a pool loses by chance with -race does not count.
+func TestAllocatedWithAPool(t *testing.T) {
+	pool := sync.Pool{New: func() any { return new([32 << 10]byte) }}
+	for range 20 {
+		if n, b := Allocated(func() { pool.Put(pool.Get()) }); n > 0 {
+			t.Fatalf("counted %d and %d bytes", n, b)
 		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -16,15 +17,15 @@ func (m *model) styleDir() (dir string, here bool) {
 	return projectDir(&m.opts), !m.opts.RemoteServer
 }
 
-const styleElsewhere = "set on the computer the session runs on"
+func styleElsewhere() string { return i18n.T("set on the computer the session runs on") }
 
 // styleRow is "Output style" in /status and /config.
 func (m *model) styleRow() [2]string {
-	text := styleElsewhere
+	text := styleElsewhere()
 	if name, problem, here := m.activeStyle(); here {
 		text = strings.TrimSpace(name + " " + termtext.Printable(problem))
 	}
-	return [2]string{"Output style", text}
+	return [2]string{i18n.T("Output style"), text}
 }
 
 func (m *model) activeStyle() (name, problem string, here bool) {
@@ -47,7 +48,7 @@ func (m *model) outputStyleCommand(args string) {
 	command := strings.TrimSpace("/output-style " + args)
 	dir, here := m.styleDir()
 	if !here {
-		m.sessionReply(command, "The output style is "+styleElsewhere+".", true)
+		m.sessionReply(command, i18n.F("The output style is %s.", styleElsewhere()), true)
 		return
 	}
 	text, err := config.OutputStyleCommand(dir, strings.TrimSpace(args))

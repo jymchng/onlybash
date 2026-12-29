@@ -4,8 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -26,7 +30,7 @@ func TestMain(m *testing.M) {
 const fakeOnlybash = `#!/bin/sh
 case "$1 $2" in
 "version --json") echo '{"version":"v9.9.9","api_version":'"${OB_FAKE_API:-1}"'}' ;;
-"daemon ensure") echo ensure >> "$HOME/ensure.log"; echo '{"url":"'"$OB_FAKE_URL"'","version":"v9.9.9","pid":4242}' ;;
+"daemon ensure") echo ensure >> "$HOME/ensure.log"; echo '{"url":"'"$OB_FAKE_URL"'","version":"v9.9.9","pid":4242,"socket":"'"$OB_FAKE_SOCKET"'"}' ;;
 "daemon key") echo "$OB_FAKE_KEY" ;;
 *) echo "unknown $*" >&2; exit 2 ;;
 esac
@@ -269,7 +273,7 @@ func TestSSHHelperDoesNotHoldUpTheHost(t *testing.T) {
 	f.reg.now = time.Now
 	t.Cleanup(SetSSHCommand(stub))
 	h := f.hosts["gpu"]
-	tn, err := f.reg.openTunnel(context.Background(), "gpu", h, "1")
+	tn, err := f.reg.openTunnel(context.Background(), "gpu", h, "127.0.0.1:1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -494,6 +498,36 @@ func TestSSHSetupNamesTheFailedStep(t *testing.T) {
 		steps, chk := f.reg.Diagnose(context.Background(), "gpu")
 		if last := steps[len(steps)-1]; chk.Usable() || last.Name != step || !strings.Contains(last.Detail, "broken "+step) {
 			t.Fatalf("%s: %+v %+v", step, steps, chk)
+		}
+	}
+}
+
+// A daemon that has a socket of its own is reached there; one whose sshd does
+// not let sockets through, at its port.
+func TestSSHForwardsToTheSocket(t *testing.T) {
+	for _, open := range []bool{true, false} {
+		f := newSSHFixture(t)
+		sock := filepath.Join(filepath.Dir(tunnelSock(shortDir(), "x")), fmt.Sprintf("t%d.sock", os.Getpid()))
+		_ = os.Remove(sock)
+		if open {
+			l, err := net.Listen("unix", sock)
+			if err != nil {
+				t.Fatal(err)
+			}
+			to, _ := url.Parse(os.Getenv("OB_FAKE_URL"))
+			srv := &http.Server{Handler: httputil.NewSingleHostReverseProxy(to), ReadHeaderTimeout: time.Second}
+			go func() { _ = srv.Serve(l) }()
+			t.Cleanup(func() { _ = srv.Close() })
+		}
+		t.Setenv("OB_FAKE_SOCKET", sock)
+		steps, chk := f.reg.Diagnose(context.Background(), "gpu")
+		if !chk.Usable() {
+			t.Fatalf("open %v: %+v %+v", open, chk, steps)
+		}
+		for _, s := range steps {
+			if s.Name == "tunnel" && strings.HasSuffix(s.Detail, sock) != open {
+				t.Errorf("open %v: %s", open, s.Detail)
+			}
 		}
 	}
 }

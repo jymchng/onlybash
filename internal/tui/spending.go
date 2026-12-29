@@ -20,6 +20,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -42,7 +43,7 @@ type spendingMsg struct {
 // spendingKeys choose the days shown; d and w are Claude Code's.
 var spendingKeys = map[string]int{"d": 1, "w": 7, "m": 30, "a": -1}
 
-const spendingHint = "d today · w 7 days · m 30 days · a all · p this project/all projects · r reload"
+var spendingHint = i18n.Mark("d today · w 7 days · m 30 days · a all · p this project/all projects · r reload")
 
 // loadSpending asks for the last days' report; 0 keeps the days shown. swap
 // goes from all projects to this one and back.
@@ -89,13 +90,13 @@ func (m *model) spendingTab(width int) []string {
 	}
 	switch {
 	case v.err != nil:
-		out := []string{st.bold.Render("All conversations")}
-		for _, l := range strings.Split(wrap("Could not read the spending. "+spendingName(m.errText(v.err, "/usage")), 76), "\n") {
+		out := []string{st.bold.Render(i18n.T("All conversations"))}
+		for _, l := range strings.Split(wrap(i18n.T("Could not read the spending. ")+spendingName(m.errText(v.err, "/usage")), 76), "\n") {
 			out = append(out, st.red.Render(l))
 		}
 		return out
 	case v.report == nil:
-		return []string{st.bold.Render("All conversations"), st.dim.Render("Adding up…")}
+		return []string{st.bold.Render(i18n.T("All conversations")), st.dim.Render(i18n.T("Adding up…"))}
 	}
 	lines := SpendingLines(v.report, width)
 	lines[0] = st.bold.Render(lines[0])
@@ -104,44 +105,44 @@ func (m *model) spendingTab(width int) []string {
 
 // spendingHead says of what and since when a report is.
 func spendingHead(r *core.SpendingReport) []string {
-	period := fmt.Sprintf("the last %d days", r.Days)
+	period := i18n.F("the last %d days", r.Days)
 	switch r.Days {
 	case 0:
-		period = "since the first day"
+		period = i18n.T("since the first day")
 	case 1:
-		period = "today"
+		period = i18n.T("today")
 	}
 	if r.Project != "" {
-		return []string{"This project, " + period, "  " + spendingName(homeShort(r.Project))}
+		return []string{i18n.F("This project, %s", period), "  " + spendingName(homeShort(r.Project))}
 	}
-	return []string{"All conversations, " + period}
+	return []string{i18n.F("All conversations, %s", period)}
 }
 
 // SpendingLines is a report as plain text for a terminal of width columns.
 func SpendingLines(r *core.SpendingReport, width int) []string {
-	days := "By day"
+	days, byProject, byModel := i18n.T("By day"), i18n.T("By project"), i18n.T("By model")
 	if r.Days == 0 {
-		days = "By month"
+		days = i18n.T("By month")
 	}
 	out := spendingHead(r)
 	if r.Total.Tokens == 0 {
-		return append(out, "Nothing was spent.")
+		return append(out, i18n.T("Nothing was spent."))
 	}
 	type section struct {
 		title string
 		rows  []core.SpendingGroup
 	}
-	groups := []section{{"", []core.SpendingGroup{r.Total}}, {days, r.ByDay}, {"By project", r.ByProject}, {"By model", r.ByModel}}
+	groups := []section{{"", []core.SpendingGroup{r.Total}}, {days, r.ByDay}, {byProject, r.ByProject}, {byModel, r.ByModel}}
 	if r.Project != "" {
 		groups = slices.Delete(groups, 2, 3)
 	}
 	if len(r.ByConversation) > 0 {
-		dear := section{title: "Most expensive conversations"}
+		dear := section{title: i18n.T("Most expensive conversations")}
 		for _, c := range r.ByConversation {
 			g := c.SpendingGroup
 			switch {
 			case c.Deleted:
-				g.Name = "(deleted conversation)"
+				g.Name = i18n.T("(deleted conversation)")
 			case strings.TrimSpace(g.Name) == "":
 				g.Name = c.SessionID
 			}
@@ -153,12 +154,12 @@ func SpendingLines(r *core.SpendingReport, width int) []string {
 	name := func(title string, g core.SpendingGroup) string {
 		switch {
 		case title == "":
-			return "Total"
-		case g.Name == "" && title == "By project":
-			return "(no project)"
+			return i18n.T("Total")
+		case g.Name == "" && title == byProject:
+			return i18n.T("(no project)")
 		case g.Name == "":
-			return "(unknown)"
-		case title == "By project":
+			return i18n.T("(unknown)")
+		case title == byProject:
 			return spendingName(homeShort(g.Name))
 		case g.Provider != "":
 			return spendingName(g.Name + " · " + g.Provider)
@@ -173,7 +174,7 @@ func SpendingLines(r *core.SpendingReport, width int) []string {
 	}
 	for _, g := range groups {
 		for _, row := range g.rows {
-			costW = max(costW, len(spendingCost(row)))
+			costW = max(costW, lipgloss.Width(spendingCost(row)))
 		}
 	}
 	bars := width >= 70
@@ -185,9 +186,9 @@ func SpendingLines(r *core.SpendingReport, width int) []string {
 	fit := name
 	name = func(title string, g core.SpendingGroup) string {
 		n := fit(title, g)
-		if w := lipgloss.Width(n); title == "By project" && w > room {
+		if w := lipgloss.Width(n); title == byProject && w > room {
 			return ansi.TruncateLeft(n, w-room+1, "…") // the end of a path tells it apart
-		} else if of := " · " + spendingName(g.Provider); title == "By model" && g.Provider != "" && w > room && lipgloss.Width(of) <= room/2 {
+		} else if of := " · " + spendingName(g.Provider); title == byModel && g.Provider != "" && w > room && lipgloss.Width(of) <= room/2 {
 			return ansi.Truncate(spendingName(g.Name), room-lipgloss.Width(of), "…") + of // so does the provider
 		}
 		return ansi.Truncate(n, room, "…")
@@ -204,7 +205,7 @@ func SpendingLines(r *core.SpendingReport, width int) []string {
 		for _, row := range g.rows {
 			n, cost := name(g.title, row), spendingCost(row)
 			line := "  " + n + strings.Repeat(" ", nameW-lipgloss.Width(n)+2) +
-				cost + strings.Repeat(" ", costW-len(cost)+2) + humanTokens(row.Tokens) + " tokens"
+				cost + strings.Repeat(" ", costW-lipgloss.Width(cost)+2) + i18n.F("%s tokens", humanTokens(row.Tokens))
 			if bars && g.title == days && len(g.rows) > 1 && row.CostUSD != nil && *row.CostUSD > 0 {
 				tok := humanTokens(row.Tokens)
 				line += strings.Repeat(" ", max(0, 7-len(tok))+1) + strings.Repeat("▇", int(math.Ceil(10**row.CostUSD/most)))
@@ -212,9 +213,9 @@ func SpendingLines(r *core.SpendingReport, width int) []string {
 			out = append(out, line)
 		}
 	}
-	out = append(out, "", "Estimated from token counts and the prices in effect at the time.", "Deleted conversations count.", "Runs with --no-session-persistence do not.")
+	out = append(out, "", i18n.T("Estimated from token counts and the prices in effect at the time."), i18n.T("Deleted conversations count."), i18n.T("Runs with --no-session-persistence do not."))
 	if r.Total.UnpricedTokens > 0 {
-		out = append(out, "Price unknown: the model had no price; set modelPricing.")
+		out = append(out, i18n.T("Price unknown: the model had no price; set modelPricing."))
 	}
 	return out
 }
@@ -223,9 +224,9 @@ func SpendingLines(r *core.SpendingReport, width int) []string {
 func spendingCost(g core.SpendingGroup) string {
 	switch {
 	case g.CostUSD == nil:
-		return "price unknown"
+		return i18n.T("price unknown")
 	case g.UnpricedTokens > 0:
-		return fmt.Sprintf("$%.2f + price unknown", *g.CostUSD)
+		return i18n.F("$%.2f + price unknown", *g.CostUSD)
 	}
 	return Dollars(*g.CostUSD)
 }
@@ -243,23 +244,23 @@ func Dollars(usd float64) string {
 // BudgetWarning words the budget.warning event.
 func BudgetWarning(data map[string]any) string {
 	num := func(key string) float64 { return eventNumber(data[key]) }
-	const ends = "The turn ends when it is used up"
+	ends := i18n.T("The turn ends when it is used up")
 	percent := func(used, limit float64) int { return int(100*used/limit + 0.5) }
 	if limit := num("max_tokens"); limit > 0 {
 		used := num("used_tokens")
-		return fmt.Sprintf("%s of this turn's %s tokens are used (%d%%). %s", humanTokens(int64(used)), humanTokens(int64(limit)), percent(used, limit), ends)
+		return i18n.F("%s of this turn's %s tokens are used (%d%%). %s", humanTokens(int64(used)), humanTokens(int64(limit)), percent(used, limit), ends)
 	}
 	if limit := num("max_runtime"); limit > 0 {
 		used := num("elapsed_sec")
 		of := func(sec float64) string { return shortDuration(time.Duration(sec) * time.Second) }
-		return fmt.Sprintf("%s of this turn's %s are over (%d%%). %s", of(used), of(limit), percent(used, limit), ends)
+		return i18n.F("%s of this turn's %s are over (%d%%). %s", of(used), of(limit), percent(used, limit), ends)
 	}
 	used, limit := num("used_cost"), num("max_cost")
-	whose, then := "this turn's", ends
+	whose, then := i18n.T("this turn's"), ends
 	if data["session"] == true {
-		whose, then = "this conversation's", "It ends there; the setting defaultSessionBudgetUsd raises it"
+		whose, then = i18n.T("this conversation's"), i18n.T("It ends there; the setting defaultSessionBudgetUsd raises it")
 	}
-	return fmt.Sprintf("%s of %s %s budget is spent (%d%%). %s", Dollars(used), whose, runtime.LimitText(limit), percent(used, limit), then)
+	return i18n.F("%s of %s %s budget is spent (%d%%). %s", Dollars(used), whose, runtime.LimitText(limit), percent(used, limit), then)
 }
 
 // addLostTurn counts a turn that failed or was stopped for the session: its

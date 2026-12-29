@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.901
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-501/w/q60…
+
+❯ hello
+
+Thought for 0s
+
+● Answer to prompt 1.
+
+✻ Brewed for 0s · 120 tokens
+
+❯ from the browser, before
+
+Thought for 0s
+
+● Answer to prompt 2.
+
+✻ Pondered for 0s · 120 tokens
+
+❯ typed after the update
+
+Thought for 0s
+
+● Answer to prompt 3.
+
+✻ Noodled for 0s · 120 tokens
+
+❯ from the browser, after the update
+
+Thought for 0s
+
+● Answer to prompt 4.
+
+✻ Brewed for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

@@ -10,6 +10,8 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // questionPause is how long a prompt that has just come up takes only esc
@@ -70,7 +72,7 @@ func (m *model) questionBehind() string {
 	if m.question == nil {
 		return ""
 	}
-	return "  " + m.styles.yellow.Render("A question is waiting · close this to answer")
+	return "  " + m.styles.yellow.Render(i18n.T("A question is waiting · close this to answer"))
 }
 
 // settleQuestion starts the pause when the question starts to take keys: it
