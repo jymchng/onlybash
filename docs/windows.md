@@ -53,7 +53,7 @@ Remove-Item -Recurse "$env:USERPROFILE\.onlybash"
 | --- | --- |
 | Git for Windows | its Bash. It is found beside `git.exe`, and in `Program Files` and `AppData\Local\Programs` |
 | `ONLYBASH_SHELL` with a path | that shell |
-| neither | `cmd.exe`. OnlyBash says so at the start and in `onlybash doctor` |
+| neither | `cmd.exe` for the agent, PowerShell for `!`. OnlyBash says so at the start and in `onlybash doctor` |
 
 A Bash of WSL is never used: it would see your project under another path. `cmd.exe` is a
 makeshift: models write for Bash, and most hooks and plugins need it. OnlyBash is also more
