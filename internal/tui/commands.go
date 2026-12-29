@@ -179,6 +179,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 			return nil
 		}
 		m.history = append(m.history, RenderUserTurn(&m.opts, wrapPrompt("/init", flowWidth)))
+		m.offerImport()
 		m.startTurn()
 		return m.submit(initPrompt)
 	case "/permissions":

@@ -79,7 +79,7 @@ Cards and names such as P19 are explained under
 | `/hooks` | partly | also approves; shows what does not run as unsupported (run) |
 | `/ide` | missing | it needs Claude Code's own extension in the editor |
 | `/import` | same | also Cursor's rules. Imported servers stay off until you turn them on; what would replace something is asked about by itself ([Importing](skills-and-mcp.md#importing-from-codex-gemini-cli-and-cursor), `internal/importing/importing_test.go`) |
-| `/init` | partly | writes `AGENTS.md`, not `CLAUDE.md`; no interactive form; does not offer `/import` |
+| `/init` | partly | writes `AGENTS.md`, not `CLAUDE.md`; no interactive form; names `/import` when Codex or Gemini CLI has something new, as there (`internal/tui/init_import_test.go`) |
 | `/insights` | missing | `/usage` has the spending; P24 |
 | `/keybindings` | same | [Keybindings](tui.md#keybindings) (`internal/tui/keybindings_test.go`) |
 | `/list-agents`, `/peers` | same | conversations that ended are listed too, since the daemon can go on with them; `internal/tui/list_agents.go` (`internal/tui/small_cmds_test.go`) |
@@ -111,7 +111,7 @@ Cards and names such as P19 are explained under
 | `/stats` | same | the Stats page of `/usage`: a map of active days, streaks, the most active day, the favourite model, tokens by model (`internal/tui/activity.go`); periods with the keys of `/usage` |
 | `/status` | same | also the retries, the fallback models and the budget of conversations, which Claude Code does not show (`internal/tui/policy_rows_test.go`) |
 | `/statusline` | same | in words, or a command (`internal/tui/context_advice_test.go`) |
-| `/stop` | partly | also in a session that is not in the background; not as a reply in the hub (`internal/tui/session_stop.go`) |
+| `/stop` | same | also in a session that is not in the background, and as a reply in the hub (`internal/tui/session_stop.go`, `internal/tui/hub_stop_test.go`) |
 | `/subtask` | same | [`/fork` and `/subtask`](tui.md#fork-and-subtask) (`internal/server/fork_test.go`) |
 | `/ship`, `/steward` | partly | on GitHub with `gh`; the model makes the commit, the push and the pull request itself, so each asks or runs as your rules say, and there is no countdown before them. Not on GitLab, Bitbucket or Azure DevOps ([`/ship`](skills-and-mcp.md#bundled-ship-and-steward); `internal/runtime/ship_test.go`, `internal/server/ship_test.go`) |
 | `/tasks`, `/bashes` | same | names a subagent's model; also the goal and the copies made with `/fork`; asks before it removes a reminder or stops either of these ([`/tasks`](tui.md#tasks); `internal/tui/bgtasks_test.go`) |
@@ -524,7 +524,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | `!`: `Tab` from earlier lines, the list of paths | same | `internal/tui/shell_complete.go`; `Tab` again shows an older line (run) |
 | `Enter`, `Ctrl+J`, `Esc`, `Ctrl+C`, `Ctrl+L`, `Ctrl+G`, `Ctrl+S`, `Ctrl+V`, `Ctrl+B`, `Ctrl+Z`, `Ctrl+X Ctrl+K`, `Ctrl+X Ctrl+S`, `Ctrl+X Enter`, `Shift+Tab`, `Tab`, `↓`, `?`, `!`, `/`, `@` | same | [Interaction](tui.md#interaction), `internal/tui/app.go` (run) |
-| `Enter` with the command menu open | partly | a name or alias typed in full runs, or is sent with its prompt, as there; on a part of a name Claude Code runs the marked command, here Enter completes it and the next one runs it ([Interaction](tui.md#interaction), `internal/tui/slash_enter_test.go`) |
+| `Enter` with the command menu open | same | runs the marked command; none is marked after a typo ([Interaction](tui.md#interaction), `internal/tui/slash_enter_test.go`) |
 | `Ctrl+D` | same | `internal/tui/leave.go` (`internal/tui/leave_test.go`) |
 | `Ctrl+R` | same | the dialog of its full screen: a list with a preview, `Ctrl+S` for the scope, words of pasted texts; it opens with this project ([Searching your prompts](tui.md#searching-your-prompts), `internal/tui/history_search_test.go`) |
 | `↑` | same | takes back all queued messages, also those that the running turn has not read yet; a command or `!` lines only alone (`internal/tui/queue_takeback_test.go`) |

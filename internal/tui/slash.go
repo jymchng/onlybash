@@ -179,25 +179,10 @@ func slashMenu(filter string, selected int, width int, st *styles, current strin
 	return b.String()
 }
 
-// filterSlash returns commands whose name contains the filter (case
-// insensitive). An empty filter returns everything.
+// filterSlash returns the commands that match the filter (slash_match.go). An
+// empty filter returns everything.
 func filterSlash(filter string, extra ...slashCommand) []slashCommand {
 	return filterCommands(slashCommandsWith("", extra...), filter)
-}
-
-// filterCommands narrows a command list by name.
-func filterCommands(all []slashCommand, filter string) []slashCommand {
-	f := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(filter, "/")))
-	if f == "" {
-		return all
-	}
-	var out []slashCommand
-	for _, c := range all {
-		if strings.Contains(strings.ToLower(c.Name), f) || slices.ContainsFunc(c.Aliases, func(a string) bool { return strings.HasPrefix(a, "/"+f) }) {
-			out = append(out, c)
-		}
-	}
-	return exactFirst(out, "/"+f)
 }
 
 // selectedSlash returns the command under the menu cursor, or ok=false when
