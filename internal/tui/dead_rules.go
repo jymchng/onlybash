@@ -87,7 +87,7 @@ func DeadRules(from RuleSources) []DeadRule {
 	})
 	for _, d := range agentdefs.Discover(roots).Definitions {
 		for _, w := range d.DeadRules() {
-			out = append(out, DeadRule{List: "deny", Text: termtext.Printable("In the agent file " + d.Path + ", disallowedTools " + w)})
+			out = append(out, DeadRule{List: "deny", Text: termtext.Printable(i18n.F("In the agent file %s, disallowedTools %s", d.Path, w))})
 		}
 	}
 	return out

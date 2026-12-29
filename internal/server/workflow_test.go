@@ -534,6 +534,42 @@ func TestGoalFlowKeepsThePersonsFlags(t *testing.T) {
 	}
 }
 
+// A start in an older conversation brings flags of its own: they count, and not
+// those of the turn before it, until the person sends a prompt.
+func TestGoalFlowRunsWithTheFlagsOfItsStart(t *testing.T) {
+	f := newFlowServer(t, model.NewScript(), true)
+	ctx := context.Background()
+	prompt := func(id string, at time.Time, meta map[string]string) {
+		if err := f.st.CreateTask(ctx, &core.Task{ID: id, AgentID: "agt_g", SessionID: f.sess.ID, State: core.TaskCompleted, Input: "x", Execution: core.DefaultExecutionConfig(), Metadata: meta, CreatedAt: at, Version: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	prompt("tsk_1", core.Now().Add(-time.Minute), map[string]string{"allowed_tools": "Bash", InteractiveKey: "true"})
+	run, err := f.s.Workflows().Start(ctx, f.sess.ID, goalflow.Name, "one goal", workflow.StartOptions{Goals: []string{"one"},
+		Settings: map[string]string{ProjectDirKey: "", "disallowed_tools": "Bash(rm *)", "tools": "Read", runtime.RestrictedKey: "true"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	phase := func(id string) map[string]string {
+		t.Helper()
+		if err := (workflowHost{f.s}).SubmitTask(ctx, f.sess.ID, id, workflow.PhaseSpec{Input: "go"}, map[string]string{core.MetaWorkflowRunID: run.ID}); err != nil {
+			t.Fatal(err)
+		}
+		task, err := f.st.GetTask(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return task.Metadata
+	}
+	if m := phase("tsk_phase1"); m["disallowed_tools"] != "Bash(rm *)" || m["tools"] != "Read" || m[runtime.RestrictedKey] != "true" || m["allowed_tools"] != "" {
+		t.Errorf("not the flags of the start: %v", m)
+	}
+	prompt("tsk_2", core.Now().Add(time.Second), map[string]string{"tools": "Bash", InteractiveKey: "true"})
+	if m := phase("tsk_phase2"); m["tools"] != "Bash" || m["disallowed_tools"] != "" {
+		t.Errorf("not the flags of the prompt after it: %v", m)
+	}
+}
+
 // TestGoalFlowPhaseAllowsMoreThan25Turns: with no configured turn cap a phase
 // may run past the old fixed 25-turn limit and still complete.
 func TestGoalFlowPhaseAllowsMoreThan25Turns(t *testing.T) {

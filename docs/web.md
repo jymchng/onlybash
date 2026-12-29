@@ -109,6 +109,11 @@ phone a conversation takes the whole page; from 860 pixels on the list stands be
 * **The plan and the task list** of a conversation stand beside the answer from 1200 pixels on, and folded above the message line on
   a smaller page: the last plan, with what you said to it, and the last list, also after its turn and when the page is loaded again. A list of
   which all is done goes with its turn.
+* **Going back** to before one of your messages is under **⋯**. Choose the message, and what goes back: the conversation, the files of the
+  project, or both, as with [`/rewind`](api.md#rewind). The page then says what would happen, with the names of the files, before
+  there is a button that does it. The conversation is cut before the message, for good, and the message goes into the message line.
+  Files that something else changed since stay as they are; to put those back, too, use `/rewind` in the terminal. The last restore of files
+  can be taken back in the same place. A conversation without permission checks cannot go back from here, and none while a turn runs.
 * **Changes**, at the top of a conversation, are the files that changed in its project folder since it began, by its turns,
   by you or by another program; tap one for its diff. It is to read only. The files are those of OnlyBash's
   [snapshots](api.md#rewind), so what git ignores and folders that were added are not there. A file that may hold secrets is
@@ -153,6 +158,7 @@ end of a turn and a message that was not sent are read out, the text of an answe
 | A signed-in browser | reading files through the changes | the diff is made of snapshots; the name it asks for is only compared; what may hold secrets stays on the server |
 | | filling the disk, or reading files, with pictures | the limits [below](#writing); a picture is checked before it is kept, under a name that the server makes; a message takes only names that its own device got |
 | | sending a conversation to another provider or model | only a model that the conversation's own provider offers and the settings allow; the hooks around a switch run |
+| | cutting a conversation or putting files back | only by a message of that conversation, after a dry run and a second yes; no file that something else changed is overwritten; none without permission checks; each is in the log, and the files can be taken back |
 | | beginning conversations where it likes | off unless your settings allow it; the browser names a conversation, never a folder; the folder and the trust in it are looked at again right before the start; no mode is taken from the browser; each start is in the log |
 | A stolen device | doing more than you would | the list of routes below; no approval that lasts; no messages to a conversation without permission checks |
 | A flood | filling memory, or keeping you out | limits on connections, streams, sizes and tries; the daemon is another process, with limits of its own |
@@ -207,6 +213,7 @@ The page keeps `key` in `localStorage`, and removes it on `401`. The key alone o
 | `GET /v1/sessions/{id}/transcript` | `tail`, `offset`, `limit`; at most 200 entries, and 50 without any | `{"entries","total","offset"}` |
 | `GET /web/sessions/{id}/about` | | `{"title","model","provider","models","no_models","effort","efforts","effort_fixed","cannot_send","cost":{"turns","tokens","usd","unpriced"}}`: `models` are those that `POST …/model` takes, `effort` the last turn's, absent for the model's own; `usd` is absent when nothing had a price |
 | `GET /web/sessions/{id}/plan` | | `{"plan","answer","todos":[{"content","status","owner"}]}`: the last plan (`exit_plan_mode`) as you left it, `answer` is `approved`, `declined` or absent; the last `todo_write` list, or the list that the conversation shares with its agents |
+| `GET /web/sessions/{id}/rewind` | | `{"prompts":[{"task_id","text","files","insertions","deletions","can_restore_files","reason"}],"files_off","can_undo","cannot"}`, as in the [API](api.md#rewind), only those with a `task_id`; `cannot` is a sentence when `POST …/rewind` would be refused |
 | `GET /web/sessions/{id}/changes` | `path` | see below; `503 busy` when another one takes long |
 | `POST /web/search {"query"}` | | `{"found":[{"session_id","title","input","folder","archived","at","role","text"}],"searched","more","unread"}`: 2 to 200 characters, in any case. `input` is the beginning of the last prompt, `folder` only the folder's name; `role` and `text` are of the line that has the words, absent when the name has them. `more`: not all were looked at, or there are more than 50. `503 busy` while another search runs. It changes nothing; it is a POST so that the words are in no address |
 | `GET /v1/tasks` | `session_id`, `state`, `roots`, `latest_per_session`, `limit`, `after`, `order` | always slim |
@@ -242,6 +249,7 @@ on with `Last-Event-ID` when it is.
 | `POST /web/sessions/{id}/send {"text","id"}` | `202 {"task_id","queued"}`. The running turn reads it (`queued: true`), or a new turn starts, with the conversation's own agent, permission mode, folder and flags. `id` is made by the page, 8 to 64 letters, digits, `-` and `_`; the same one again sends nothing more and answers the same, and is `409 conflict` with another text. With `"again": true`, for a message whose answer did not come, that holds also when `onlybash web` was started anew meanwhile. At most 100,000 characters. `"effort"`, one of `about`'s or `auto`, is for the turn that it begins and those after; `409 effort_fixed` where a variable of the terminal sets it. `403 not_from_browser` with a sentence for a conversation in `bypassPermissions` |
 | `POST /web/sessions/{id}/title {"title"}` | `200 {"title"}`; at most 120 bytes, `""` takes the name away |
 | `POST /web/sessions/{id}/model {"model","confirmed"}` | `200 {"model","messages"}`, from the next turn on; `messages` are the hooks'. `403 not_offered` for one that `about` does not list, `403 not_from_browser` as in `send`, `409 confirm_required` with a hook's question |
+| `POST /web/sessions/{id}/rewind {"task_id","scope","dry_run","tree","confirmed"}` or `{"undo":true,…}` | `200 {"scope","conversation","problem","restored","deleted","kept","failed","more","tree","input"}`. `scope` is `conversation`, `files` or `both`; with `"dry_run": true` it says what would happen. Else `409 confirm_required` without `"confirmed": true`, and `409 look_first` when files go back without the dry run's `tree`; `409 rewind_conflict` when one of them changed since. Files that something else changed are in `kept`: they are never overwritten from here. `input` is the message, for writing it anew. `403 not_from_browser` as in `send`; `409 session_busy` while a turn runs |
 | `POST /web/pictures`, the bytes of one | `201 {"name"}`, for `"pictures": [names]` in `send`, at most 10. `Content-Type: application/octet-stream`; a PNG, JPEG, GIF or WebP of at most 32 MB, with its `Content-Length`, else `413 too_large`, `422 bad_picture` or `411`. One at a time for a device and three for all, else `429`; at most 10 pictures and 64 MB of a device that are not sent, else `409 too_many`. A name is good for one message of the same device, for an hour and until it signs out or `onlybash web` ends; then the file is deleted. `send` answers `409 turn_runs` while a turn runs, `409 picture_gone` for a name that is not good, and `409 no_pictures` when the model cannot see them |
 | `POST /web/conversations {"like","text","id"}` | `202 {"task_id","session_id"}`. Begins a conversation in the folder of the conversation `like`; the setting, the folder and the trust are looked at again. `id` as in `send`; with another text or folder it is `409 conflict`. `403 off`, or `403 folder` with the reason. Five in 10 minutes for a device, else `429` |
 | `POST /v1/tasks/{id}/cancel {}` | `200`, or `409` when it is over |
@@ -283,10 +291,11 @@ The page is plain HTML, CSS and JavaScript modules, without a build step and wit
 | `talk.js`, `entries.js`, `question.js` | one conversation; what entries and events say; the questions |
 | `about.js` | its name, model, effort and cost |
 | `plan.js` | its plan and its task list |
+| `back.js` | going back to an earlier message |
 | `changes.js` | what a conversation changed |
 | `pictures.js` | pictures of a message: drawn anew, shown, sent |
 | `new.js` | a new conversation |
-| `words.js` | what `about.js`, `changes.js`, `find.js`, `new.js` , `pictures.js` and `plan.js` say; words of new parts go there |
+| `words.js` | what `about.js`, `back.js`, `changes.js`, `find.js`, `new.js` , `pictures.js` and `plan.js` say; words of new parts go there |
 | `markdown.js`, `dom.js`, `text.js` | elements from an agent's text, which only ever goes in as text |
 
 `go test ./internal/webui` checks the headers and the files (nothing inline, no other address, no way to make markup from a

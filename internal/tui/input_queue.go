@@ -297,7 +297,7 @@ func (m *model) applyUserMessage(ev *core.Event) {
 	// A UserPromptSubmit hook refused them: the model never saw them.
 	if blocked, _ := ev.Data["blocked"].(bool); blocked {
 		reason, _ := ev.Data["reason"].(string)
-		m.history = append(m.history, m.errorLine("a hook blocked this message: "+termtext.Printable(reason)))
+		m.history = append(m.history, m.errorLine(i18n.F("a hook blocked this message: %s", termtext.Printable(reason))))
 	}
 	m.addPromptFiles(ev)
 	m.queuePlaceholder()

@@ -482,6 +482,21 @@ func keepTools(r *toolRegistry, spec string) {
 	}
 }
 
+// CommonTools is a --tools list with the built-in tools that both lists name.
+func CommonTools(a, b string) string {
+	var both []string
+	for tool := range builtinNames {
+		if a != "none" && b != "none" && NamesTool(a, tool) && NamesTool(b, tool) {
+			both = append(both, tool)
+		}
+	}
+	if len(both) == 0 {
+		return "none"
+	}
+	slices.Sort(both)
+	return strings.Join(both, ",")
+}
+
 func namesTool(names []string, tool string) bool {
 	return slices.ContainsFunc(names, func(n string) bool {
 		return ruleCovers(n, tool) || n == tool || slices.Contains(hooks.ToolNames(tool), n)

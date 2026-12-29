@@ -1,11 +1,11 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
@@ -124,9 +124,9 @@ func CanonicalName(id string) string {
 	return nameSuffix.ReplaceAllString(strings.TrimSpace(id), "")
 }
 
-// noEffort remembers the endpoints and models that refused a request for its
-// effort, for as long as this process runs (card #321).
-var noEffort sync.Map
+// noEffort are the endpoints and models that refused a request for its effort
+// (card #321).
+var noEffort Lessons[bool]
 
 // effortNames are the words a refusal of the effort uses. The request's own
 // text may say "effort", so that word alone does not count.
@@ -146,7 +146,7 @@ func refusesEffort(text string) bool {
 // withoutRefusedEffort runs call with req, and once more without an effort
 // when the server refuses the request because of it. The response says so
 // (EffortRefused), also when an earlier refusal kept the effort out.
-func withoutRefusedEffort(cfg ProviderConfig, req Request, call func(Request) (*Response, error)) (*Response, error) {
+func withoutRefusedEffort(ctx context.Context, cfg ProviderConfig, req Request, call func(Request) (*Response, error)) (*Response, error) {
 	if cfg.Reasoning.never() {
 		req.Effort = ""
 	}
@@ -156,7 +156,7 @@ func withoutRefusedEffort(cfg ProviderConfig, req Request, call func(Request) (*
 	name := firstNonEmpty(req.Model, cfg.Model)
 	key := cfg.Name + "\x00" + cfg.BaseURL + "\x00" + name
 	wanted := req.Effort
-	_, refused := noEffort.Load(key)
+	_, refused := noEffort.Of(ctx, key)
 	if !refused {
 		resp, err := call(req)
 		if !errors.Is(err, ErrInvalidRequest) || !refusesEffort(err.Error()) {
@@ -166,7 +166,7 @@ func withoutRefusedEffort(cfg ProviderConfig, req Request, call func(Request) (*
 	req.Effort = ""
 	resp, err := call(req)
 	if err == nil {
-		noEffort.Store(key, true)
+		noEffort.Learn(ctx, key, true, nil) // model.effort_off tells of it
 		resp.EffortRefused = &EffortRefusal{Provider: cfg.displayName(), Model: name, Effort: wanted}
 	}
 	return resp, err

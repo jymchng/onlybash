@@ -1,10 +1,10 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
@@ -36,9 +36,9 @@ const (
 	pdfNotTakenText  = "[PDF file: this provider does not take one whole; look at its pages with view_image and pages, such as \"1-5\"]"
 )
 
-// noVision remembers the endpoints and models that take no images, as
-// noTemperature does for temperatures: no list of models is kept.
-var noVision sync.Map
+// noVision are the endpoints and models that take no images, as they said
+// themselves: no list of models is kept.
+var noVision Lessons[bool]
 
 func visionKey(cfg ProviderConfig, name string) string {
 	return cfg.Name + "\x00" + cfg.BaseURL + "\x00" + name
@@ -46,20 +46,13 @@ func visionKey(cfg ProviderConfig, name string) string {
 
 // RefusedImages are the provider's models that have refused images.
 func RefusedImages(cfg ProviderConfig) (names []string) {
-	noVision.Range(func(k, _ any) bool {
-		if name, ok := strings.CutPrefix(k.(string), visionKey(cfg, "")); ok {
-			names = append(names, name)
-		}
-		return true
-	})
-	slices.Sort(names)
-	return names
+	return noVision.keys(visionKey(cfg, ""))
 }
 
 // withoutRefusedImages runs call with req, and once more with text in the
 // place of its images when the server refuses the request because of them. A
 // refusal comes before any text, so nothing is streamed twice.
-func withoutRefusedImages(cfg ProviderConfig, req Request, call func(Request) (*Response, error)) (*Response, error) {
+func withoutRefusedImages(ctx context.Context, cfg ProviderConfig, req Request, call func(Request) (*Response, error)) (*Response, error) {
 	if !hasImages(req.Messages) {
 		return call(req)
 	}
@@ -68,7 +61,7 @@ func withoutRefusedImages(cfg ProviderConfig, req Request, call func(Request) (*
 		name = cfg.Model
 	}
 	key := visionKey(cfg, name)
-	if _, blind := noVision.Load(key); blind {
+	if _, blind := noVision.Of(ctx, key); blind {
 		req.Messages = imagesAsText(req.Messages, noVisionText)
 		return call(req)
 	}
@@ -92,7 +85,7 @@ func withoutRefusedImages(cfg ProviderConfig, req Request, call func(Request) (*
 	req.Messages = imagesAsText(req.Messages, text)
 	resp, err = call(req)
 	if err == nil && blind {
-		noVision.Store(key, true)
+		noVision.Learn(ctx, key, true, &Lesson{Kind: LessonImages, Provider: cfg.displayName(), Model: name})
 	}
 	return resp, err
 }
@@ -108,23 +101,24 @@ func imageRefusal(err error) (refused, blind bool) {
 		return false, false
 	}
 	switch {
+	case takesNoImages.MatchString(msg):
+		return true, true
 	case strings.Contains(msg, "image"):
+		return true, false // this picture, or for a reason that is not known
 	case strings.Contains(msg, "must be a string"), strings.Contains(msg, "expected a string"):
 		// A server that knows text only, refusing the list an image is in.
 		return true, true
 	case strings.Contains(msg, "supported content blocks are"):
 		// A gateway that lists what it takes, and no image is among it.
 		return true, true
-	default:
-		return false, false
 	}
-	for _, s := range []string{"exceed", "too large", "too many", "too small", "dimension", "size", "process", "corrupt", "decode", "invalid image", "invalid base64"} {
-		if strings.Contains(msg, s) {
-			return true, false
-		}
-	}
-	return true, true
+	return false, false
 }
+
+// takesNoImages are the words of a refusal for a model without eyes. Any other
+// one that speaks of an image may be about that picture: its format, that it
+// could not be fetched, that its type is not what the request says.
+var takesNoImages = lazyregexp.New(`(?:not|n't|that|not currently) (?:support|accept|take)s? (?:the |any )?(?:vision\b|multimodal|image (?:input|content|understanding)|images?(?:[.,;:!"')}]|$| (?:for|with|by) ))|(?:image (?:input|content)s?|images|image_url|vision) (?:is|are) (?:not (?:supported|enabled|available|allowed)|only supported by certain)|not a (?:multimodal|vision) model|at most 0 image|unknown variant .?image|data required for image input`)
 
 // unsupportedImageInput recognises llama.cpp's answer for a model without
 // vision, which comes with status 500.

@@ -94,7 +94,7 @@ func (m *model) startView() {
 func (m *model) focusCommand() {
 	say := func(text string) { m.toast, m.toastUntil = text, time.Now().Add(6*time.Second) }
 	if m.opts.ScreenReader != "" {
-		m.sessionReply("/focus", "The focus view needs the full screen; in screen reader mode every line is printed once.", true)
+		m.sessionReply("/focus", i18n.T("The focus view needs the full screen; in screen reader mode every line is printed once."), true)
 		return
 	}
 	focus := &m.metrics.focus
@@ -178,7 +178,7 @@ func (m *model) focusToolLine() string {
 	if del > 0 {
 		line += " " + st.red.Render(fmt.Sprintf("-%d", del))
 	}
-	return clipLine(line + st.dim.Render(" (ctrl+o for the details)"))
+	return clipLine(line + st.dim.Render(i18n.T(" (ctrl+o for the details)")))
 }
 
 type focusKind byte
