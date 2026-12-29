@@ -55,7 +55,7 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		if body.ID == "" {
 			body.ID = core.NewID("msg_")
 		}
-		if s.shells == nil || !s.shells.PostUserMessage(chi.URLParam(r, "session_id"), runtime.UserMessage{ID: body.ID, Text: body.Text, TaskID: r.URL.Query().Get("task_id"), NotTyped: r.URL.Query().Get("from_agent") == "true", Shell: r.URL.Query().Get("shell_output") == "true", FileMentions: body.FileMentions, NamedFiles: body.NamedFiles, From: r.URL.Query().Get("from"), Stays: r.URL.Query().Get("stays") == "true"}) {
+		if s.shells == nil || !s.shells.PostUserMessage(chi.URLParam(r, "session_id"), runtime.UserMessage{ID: body.ID, Text: body.Text, TaskID: r.URL.Query().Get("task_id"), NotTyped: r.URL.Query().Get("from_agent") == "true" || s.fromProgram(r), Shell: r.URL.Query().Get("shell_output") == "true", FileMentions: body.FileMentions, NamedFiles: body.NamedFiles, From: r.URL.Query().Get("from"), Stays: r.URL.Query().Get("stays") == "true"}) {
 			respondError(w, r, errConflict("no turn is running in this session; submit the message as a task"))
 			return
 		}
@@ -77,7 +77,7 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		s.shells.LeaveUserMessages(chi.URLParam(r, "session_id"), r.URL.Query()["id"])
 		w.WriteHeader(http.StatusNoContent)
 	})
-	r.Post("/sessions/{session_id}/shell-output", s.keepShellOutput)
+	r.Post("/sessions/{session_id}/shell-output", s.personsOwn(s.keepShellOutput))
 	r.Get("/sessions/{session_id}/team-tasks", s.getTeamTasks)
 	r.Get("/sessions/{session_id}/shells", func(w http.ResponseWriter, r *http.Request) {
 		out := ShellList{Shells: []runtime.ShellInfo{}}

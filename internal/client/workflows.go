@@ -311,6 +311,7 @@ func (c *Client) goalWrite(ctx context.Context, method, path string, revision in
 	}
 	calls.SetHeader(req.Header, "Content-Type", "application/json")
 	calls.SetHeader(req.Header, "Accept", "application/json")
+	sayProgram(req)
 	calls.SetHeader(req.Header, "If-Match", strconv.FormatInt(revision, 10))
 	if c.token != "" {
 		calls.SetHeader(req.Header, "Authorization", "Bearer "+c.token)

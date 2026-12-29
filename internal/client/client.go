@@ -262,6 +262,7 @@ func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, ha
 		calls.SetHeader(req.Header, "Content-Type", "application/json")
 	}
 	calls.SetHeader(req.Header, "Accept", "application/json")
+	sayProgram(req)
 	c.setTerminal(req)
 	if c.token != "" {
 		calls.SetHeader(req.Header, "Authorization", "Bearer "+c.token)
