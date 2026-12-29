@@ -2535,6 +2535,7 @@ func (m *model) submit(text string) tea.Cmd { return m.submitWith(text, "", "", 
 // files it mentions.
 func (m *model) submitTyped(text string) tea.Cmd {
 	m.aside.limits.runs = 0
+	m.sayFilesHere(text)
 	return m.submitWith(text, m.namedFiles(text), strings.Join(m.fileMentions(text), "\n"), m.picturesIn(text))
 }
 

@@ -454,6 +454,9 @@ type mcpAuthMsg struct {
 // browser), so the operator approves in their own browser; then it reloads the
 // server's state.
 func (m *model) mcpSignIn(s mcp.Status) tea.Cmd {
+	if m.signInElsewhere(s.Name, false) {
+		return nil
+	}
 	cfg, ok := config.MCPEntry(projectDir(&m.opts), s.Name)
 	if !ok {
 		m.mcpPanel.err = "This project's settings here do not define " + s.Name + ". Sign in where it is defined: onlybash mcp login " + s.Name
@@ -473,6 +476,9 @@ func (m *model) mcpSignIn(s mcp.Status) tea.Cmd {
 
 // mcpSignOut forgets a server's stored OAuth token and reloads its state.
 func (m *model) mcpSignOut(s mcp.Status) tea.Cmd {
+	if m.signInElsewhere(s.Name, true) {
+		return nil
+	}
 	home := config.Home()
 	cfg, _ := config.MCPEntry(projectDir(&m.opts), s.Name)
 	return func() tea.Msg {

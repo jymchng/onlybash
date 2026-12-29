@@ -1112,6 +1112,11 @@ refreshes on its own but cannot open a browser, so a fresh sign-in runs in your
 terminal or the TUI. Tokens are never logged, printed by `onlybash mcp get`, or
 shown by `/mcp`.
 
+In a conversation on another computer (`onlybash attach box:demo`) the servers
+are called from there, so the sign-in belongs there too. OnlyBash opens nothing
+here and names the command to run on that computer: `onlybash mcp login --paste
+NAME`.
+
 Optional fields under `auth`-adjacent `"oauth"`:
 
 | Field | For |
