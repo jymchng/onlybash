@@ -1,0 +1,40 @@
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.8.901[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-501/w/after/repo[39m
+
+[38;5;205m[48;5;236m❯ [39mtool: workflow {"script":"export const meta = {name: \"three\", description: \"three
+  agents\"}\nconst a = await agent(\"drip 15 one\")\nconst b = await agent(\"drip 16 two\")\nreturn
+  a + b"}
+
+[38;5;205m[49m● [39mI do it.
+
+[38;5;205m● [39mWorkflow[38;5;245m(three)[39m
+  [38;5;245m⎿ [39m [38;5;245mRunning in the background (/workflows to watch)[39m
+[38;5;245mThought for 0s, used 1 tool[39m
+
+[38;5;205m● [39mThe tool said: {"message":"It runs in the background. Its result arrives as a task notification:
+  do not wait for it or repeat its work. shell_output reads its log, kill_shell stops
+  it.","ok":true,"run_id":"wf_my7zzi9bbf1283b0648bf4a2","script_path":"/data/workspace/wt/tmp-501/w/
+  after/ob/sessions/ses_my7zzhppdb6252
+
+[38;5;245m✻ Brewed for 0s · 240 tokens · 1 workflow still running[39m
+
+[38;5;42m●[39m Workflow "three" finished · 2 agents · 33s · /workflows shows it
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mAnswer to prompt 2.
+
+[38;5;245m✻ Pondered for 0s · 120 tokens[39m
+
+[38;5;245m  ↻ the daemon is switching to the installed version…[39m
+
+[38;5;245m  ↻ daemon switched to the installed version · http://127.0.0.1:40017[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;203m⏵⏵ bypass permissions on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

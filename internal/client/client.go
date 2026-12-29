@@ -45,8 +45,9 @@ func IsDaemonHandover(err error) bool {
 }
 
 // Reconnects reports a client of the per-user daemon, which it can start and
-// follow, and not of a server elsewhere.
-func (c *Client) Reconnects() bool { return c.reconnect != nil }
+// follow, and not of a server elsewhere: one of the settings' hosts is reached
+// through that daemon, and is elsewhere all the same.
+func (c *Client) Reconnects() bool { return c.reconnect != nil && c.RemoteHost() == "" }
 
 // Error implements error.
 func (e *APIError) Error() string {

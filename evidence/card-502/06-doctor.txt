@@ -1,0 +1,9 @@
+Provider
+- mistral (openai API) · model embedder
+- credentials: settings providers.mistral.apiKey
+- a refused request: at most 10 attempts (ONLYBASH_MAX_RETRIES) and 5m0s of waiting (ONLYBASH_MAX_RETRY_WAIT_MS)
+- model list: 2 models in 0 ms
+- not tested: credit and limits. Only a real request shows them: onlybash -p hi
+
+1 issue(s) found:
+- mistral says that the model embedder takes no tools, and OnlyBash needs them. Pick another with /model, or start with onlybash --model ID.

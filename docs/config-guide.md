@@ -60,7 +60,7 @@ onlybash config set model gpt-6-luna   # optional: otherwise the first model lis
 onlybash -p "say hello"
 ```
 
-* `--api anthropic` or `--api openai`: the wire format the gateway speaks.
+* `--api anthropic` or `--api openai`: the wire format the gateway speaks (`responses`: OpenAI's Responses API).
 * `--auth none`: the gateway needs no key, and none is sent. If it needs a
   key, leave `--auth` out and pass `--key-env GW_KEY` (the variable that
   holds it) or `--key-helper 'cmd that prints it'`.
@@ -303,7 +303,8 @@ them. Azure does not tell them to a key; name them then:
 (`https://my-resource.openai.azure.com/openai/v1/`). For the older, dated API set
 `OPENAI_API_VERSION=2024-10-21` or `"apiVersion"` in the provider's settings; the
 deployment then goes into the address. An address that ends in `/v1` or names a deployment
-already is used as it is.
+already is used as it is. A deployment that takes tools only by way of the
+[Responses API](providers.md#openais-two-apis) is asked there, with the current API.
 
 **Credentials**, the first that there is: a token from another program
 (`AZURE_OPENAI_AD_TOKEN`, `ANTHROPIC_FOUNDRY_AUTH_TOKEN`); the resource's key

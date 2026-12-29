@@ -1,0 +1,15 @@
+=== home of the merged build (0.8.902) in v0.8.206
+ses_my83nayvac39fcfcbc433de9 ses_my83nc4e2bfe5cbba87d0e46
+new ran: allowed-acceptEdits other-acceptEdits 
+The tool said: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_out":false}
+onlybash 0.8.206 (commit 009d04ada77ceca876b149852ffb92d4075e775f, built 2026-12-29T01:17:47Z)
+↻ daemon upgraded 0.8.902 → 0.8.206
+old ran: allowed-dontAsk other-dontAsk allowed-acceptEdits other-acceptEdits 
+The tool said: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_out":false}
+set editorMode in /data/workspace/wt/tmp-501/w/r206/ob/settings.json
+1a2
+>     "editorMode": "vim",
+again ran: allowed-dontAsk other-dontAsk allowed-acceptEdits other-acceptEdits 
+The tool said: {"duration_ms":20,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_out":false}
+onlybash 0.8.902 (co
+end

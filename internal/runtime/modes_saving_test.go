@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 func TestModesOfOtherSessionsDoNotWait(t *testing.T) {
 	m := NewModes()
 	entered, goOn := make(chan string, 4), make(chan struct{})
-	m.Save = func(id string, mode core.PermissionMode) error {
+	m.Save = func(_ context.Context, id string, mode core.PermissionMode, _ bool) error {
 		entered <- id + " " + string(mode)
 		if id == "slow" {
 			<-goOn

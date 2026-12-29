@@ -22,10 +22,13 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"math"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -38,13 +41,16 @@ import (
 
 // Lock is the daemon.lock file.
 type Lock struct {
-	PID          int       `json:"pid"`
-	Version      string    `json:"version"`
-	URL          string    `json:"url"`
-	StartedAt    time.Time `json:"startedAt"`
-	Origin       string    `json:"origin"` // "transient": started on demand
-	SpawnedBy    Spawner   `json:"spawnedBy"`
-	LaunchTarget string    `json:"launchTarget"` // the binary that runs it
+	PID       int       `json:"pid"`
+	Version   string    `json:"version"`
+	URL       string    `json:"url"`
+	StartedAt time.Time `json:"startedAt"`
+	// Socket is where it listens as well, "" without one: there it can tell
+	// who connects, also through a tunnel of SSH.
+	Socket       string  `json:"socket,omitempty"`
+	Origin       string  `json:"origin"` // "transient": started on demand
+	SpawnedBy    Spawner `json:"spawnedBy"`
+	LaunchTarget string  `json:"launchTarget"` // the binary that runs it
 	// BuildID identifies the binary itself (PRD-052): development builds
 	// all say "dev", so they are told apart by this.
 	BuildID string `json:"buildId,omitempty"`
@@ -109,6 +115,29 @@ type Manager struct {
 
 //go:noinline
 func (m Manager) dir() string { return filepath.Join(m.Home, "daemon") }
+
+// Listen opens the daemon's own socket, daemon/api.sock in its home: only on
+// Linux, which tells who connects, and only for the one that holds the home. It
+// is nil where that is not possible; the port is there in any case.
+func (m Manager) Listen() net.Listener {
+	path := filepath.Join(m.Home, "daemon", "api.sock")
+	if runtime.GOOS != "linux" || len(path) > 100 { // of 107 for a socket
+		return nil
+	}
+	_ = os.Remove(path) // of a daemon that was killed
+	l, err := net.Listen("unix", path)
+	if err == nil {
+		err = os.Chmod(path, 0o600)
+	}
+	if err != nil {
+		slog.Warn("the daemon has only its port", "err", err)
+		if l != nil {
+			_ = l.Close()
+		}
+		return nil
+	}
+	return l
+}
 
 // LockPath is daemon.lock.
 //

@@ -1,0 +1,28 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.901
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-501/w/q60…
+
+❯ tool: bash {"command":"echo asked >> asked.txt"}
+
+● I do it.
+
+● Bash(echo asked >> asked.txt)
+  ⎿  (No output)
+Thought for 1m 22s, ran 1 shell command
+
+● The tool said:
+  {"duration_ms":91,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Brewed for 1m 22s · 240 tokens
+
+  ↻ the daemon is switching to the installed version…
+
+  ↻ daemon switched to the installed version ·
+  http://127.0.0.1:40677
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

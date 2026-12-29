@@ -16,7 +16,14 @@ import (
 // person it does not decide for them: it answers no question there, loosens no
 // permission mode and does not rewrite what was said.
 
-const onlyThePerson = "nothing is changed: only you can do this, from a terminal or a script of your own, and " + FromCommand
+// onlyThePerson refuses the request of a program.
+func (s *Server) onlyThePerson(r *http.Request) error {
+	why := s.whyNoPerson(r)
+	if !ofProgram(why) { // what ran has ended since the first look
+		why = FromHidden
+	}
+	return NewError(http.StatusForbidden, "only_the_person", "nothing is changed: only you can do this, from a terminal or a script of your own, and "+why)
+}
 
 // programsSessions are the conversations that programs made and in which
 // nobody has sent a prompt yet.
@@ -83,7 +90,7 @@ func (s *Server) decidesFor(r *http.Request, id string) error {
 	}
 	switch is, err := s.persons(r.Context(), id); {
 	case errors.Is(err, store.ErrNotFound) || err == nil && is:
-		return NewError(http.StatusForbidden, "only_the_person", onlyThePerson)
+		return s.onlyThePerson(r)
 	default:
 		return err
 	}
@@ -96,7 +103,7 @@ func (s *Server) decidesAbout(r *http.Request, taskID string) error {
 	}
 	t, err := s.deps.Store.GetTask(r.Context(), taskID)
 	if err != nil {
-		return NewError(http.StatusForbidden, "only_the_person", onlyThePerson)
+		return s.onlyThePerson(r)
 	}
 	return s.decidesFor(r, t.SessionID)
 }
@@ -138,7 +145,7 @@ func (s *Server) personsOwn(next http.HandlerFunc) http.HandlerFunc {
 				err = s.decidesFor(r, got.SessionID)
 			}
 		} else if s.fromProgram(r) {
-			err = NewError(http.StatusForbidden, "only_the_person", onlyThePerson)
+			err = s.onlyThePerson(r)
 		}
 		if err != nil {
 			respondError(w, r, err)
@@ -153,7 +160,7 @@ func (s *Server) personsOwn(next http.HandlerFunc) http.HandlerFunc {
 func (s *Server) onlyPerson(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if s.fromProgram(r) {
-			respondError(w, r, NewError(http.StatusForbidden, "only_the_person", onlyThePerson))
+			respondError(w, r, s.onlyThePerson(r))
 			return
 		}
 		next(w, r)

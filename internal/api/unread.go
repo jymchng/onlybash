@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -69,7 +70,7 @@ func (s *Server) endUnread(id string) {
 	if err != nil || task.State.Terminal() {
 		return
 	}
-	if _, err := s.cancel(ctx, id, func() {}); err != nil {
+	if _, err := s.cancel(ctx, id, func() {}); err != nil && (errors.Is(err, core.ErrInvalidTransition) || s.StopUnstored == nil || !s.StopUnstored(id)) {
 		slog.Warn("a turn whose client has gone was not stopped", "task_id", id, "err", err)
 		return
 	}

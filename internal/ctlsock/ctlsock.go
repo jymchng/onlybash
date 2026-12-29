@@ -57,6 +57,9 @@ type Request struct {
 	// Wait keeps the connection until the turn that handles the message has
 	// finished and returns its answer in Output.
 	Wait bool `json:"wait,omitempty"`
+	// Mode is the permission mode of the agent that sends: the turn for its
+	// message is in no looser one. Empty when the sender has none.
+	Mode string `json:"permission_mode,omitempty"`
 	// TimeoutSec bounds Wait (default 600).
 	TimeoutSec int `json:"timeout_sec,omitempty"`
 }

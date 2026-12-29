@@ -1,0 +1,40 @@
+
+Thought for 0s
+
+● Answer to prompt 2.
+
+✻ Pondered for 0s · 120 tokens
+
+❯ typed after the update
+
+Thought for 0s
+
+● Answer to prompt 3.
+
+✻ Noodled for 0s · 120 tokens
+
+❯ from the browser, after the update
+
+Thought for 0s
+
+● Answer to prompt 4.
+
+✻ Brewed for 0s · 120 tokens
+
+  ↻ the daemon is switching to the installed version…
+
+  ↻ daemon switched to the installed version ·
+  http://127.0.0.1:40677
+
+❯ from the browser, after the switch
+
+Thought for 0s
+
+● Answer to prompt 5.
+
+✻ Marinating for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

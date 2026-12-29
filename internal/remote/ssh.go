@@ -23,6 +23,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -331,6 +332,7 @@ type ensured struct {
 	URL     string `json:"url"`
 	Version string `json:"version"`
 	PID     int    `json:"pid"`
+	Socket  string `json:"socket"` // "" from an older version
 }
 
 // bootstrap connects a host: binary, daemon, key, tunnel. It returns the
@@ -429,19 +431,48 @@ func (r *Registry) bootstrap(ctx context.Context, name string, h config.RemoteHo
 	}
 	steps = append(steps, Step{Name: "key", OK: true, Detail: "read over ssh, kept in memory"})
 
-	t, err := r.openTunnel(ctx, name, h, u.Port())
-	if err != nil {
-		return fail("tunnel", err.Error())
+	to := "127.0.0.1:" + u.Port()
+	var t *sshTunnel
+	if path.IsAbs(en.Socket) && !strings.ContainsAny(en.Socket, ":%\\ ") {
+		// The daemon knows who connects there: at its port, sshd cannot be
+		// told from a program that hides.
+		if t, err = r.openTunnel(ctx, name, h, en.Socket); err == nil && !t.answers(ctx) {
+			t.close() // sshd may forbid sockets (AllowStreamLocalForwarding)
+			t = nil
+		} else if err == nil {
+			to = en.Socket
+		}
+	}
+	if t == nil {
+		if t, err = r.openTunnel(ctx, name, h, to); err != nil {
+			return fail("tunnel", err.Error())
+		}
 	}
 	t.key, t.version, t.url = key, en.Version, en.URL
-	steps = append(steps, Step{Name: "tunnel", OK: true, Detail: t.sock + " → 127.0.0.1:" + u.Port()})
+	steps = append(steps, Step{Name: "tunnel", OK: true, Detail: t.sock + " → " + to})
 	return t, steps, nil
 }
 
-// openTunnel forwards the host's 127.0.0.1:port to a Unix socket here. It
+// answers reports whether something at the other end speaks HTTP.
+func (t *sshTunnel) answers(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, sshBaseURL+"/healthz", nil)
+	if err != nil {
+		return false
+	}
+	resp, err := t.tr.RoundTrip(req)
+	if err != nil {
+		return false
+	}
+	_ = resp.Body.Close()
+	return true
+}
+
+// openTunnel forwards to, a port or a socket on the host, to a Unix socket here. It
 // uses its own connection (not the ControlMaster), so ending the process
 // ends the forward.
-func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteHost, port string) (*sshTunnel, error) {
+func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteHost, to string) (*sshTunnel, error) {
 	dir, err := r.sshDir()
 	if err != nil {
 		return nil, err
@@ -454,7 +485,7 @@ func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteH
 	for _, o := range h.SSHOptions {
 		args = append(args, "-o", o)
 	}
-	args = append(args, "-N", "-L", sock+":127.0.0.1:"+port, h.SSH)
+	args = append(args, "-N", "-L", sock+":"+to, h.SSH)
 	cmd := exec.Command(sshCommand(), args...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

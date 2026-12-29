@@ -89,6 +89,9 @@ func (s *Server) handleRuntimeInfo(w http.ResponseWriter, r *http.Request) {
 	if s.turns != nil {
 		capabilities = append(append([]string(nil), capabilities...), CapabilitySessionWake)
 	}
+	if s.daemon != nil {
+		capabilities = append(append([]string(nil), capabilities...), CapabilityHandover)
+	}
 	provider := s.deps.Provider
 	if s.providerSettings != nil {
 		if cfg := s.providerSettings(); cfg != nil {
@@ -131,7 +134,7 @@ func (s *Server) handleRuntimeInfo(w http.ResponseWriter, r *http.Request) {
 
 // handleHandover is POST /v1/runtime/handover (PRD-052): the daemon exits
 // once no task or background shell runs, and the next client starts the
-// binary it was launched with. 404 on a server that is not a daemon.
+// binary it was launched with. Until then it takes new work as always. 404 on a server that is not a daemon.
 func (s *Server) handleHandover(w http.ResponseWriter, r *http.Request) {
 	d := s.daemon
 	if d == nil || d.Handover == nil {

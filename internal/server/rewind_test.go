@@ -64,6 +64,9 @@ func newRewindRig(t *testing.T, commands ...string) *rewindRig {
 			model.FakeTurn{Text: "done"})
 	}
 	srv, _ := executorHarness(t, script)
+	// A model takes longer to answer than the clocks of a virtual machine's
+	// processors differ: what the turn wrote is older than its end.
+	srv.Provider.(*model.Fake).AfterStream = func() { time.Sleep(100 * time.Millisecond) }
 	project, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -539,8 +542,10 @@ func TestSlowSnapshotSaysSo(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := r.srv.executor
-	e.sayWhenSlow(context.Background(), task, sess, "before", time.Hour)()
-	stop := e.sayWhenSlow(context.Background(), task, sess, "after", 0)
+	turn := r.srv.snapshots.Join(context.Background(), sess.ID, "tsk_slow", r.project, true)
+	defer r.srv.snapshots.End(context.Background(), turn)
+	e.sayWhenSlow(context.Background(), task, sess, turn, time.Hour)()
+	stop := e.sayWhenSlow(context.Background(), task, sess, turn, 0)
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
 		e.flushEvents(task.ID)
 		if len(taskEvents(t, r.srv, task.ID, "snapshot.waiting")) > 0 || time.Now().After(deadline) {
@@ -548,7 +553,7 @@ func TestSlowSnapshotSaysSo(t *testing.T) {
 		}
 	}
 	stop()
-	if evs := taskEvents(t, r.srv, task.ID, "snapshot.waiting"); len(evs) != 1 || evs[0].Data["when"] != "after" {
+	if evs := taskEvents(t, r.srv, task.ID, "snapshot.waiting"); len(evs) != 1 || evs[0].Data["when"] != "before" {
 		t.Fatalf("events %+v", evs)
 	}
 }

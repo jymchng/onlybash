@@ -71,7 +71,9 @@ func (s *Server) whyNoPerson(r *http.Request) string {
 
 // fromProgram reports a request of a program that a command, a hook or an MCP
 // server started. Its words are not the person's.
-func (s *Server) fromProgram(r *http.Request) bool { return s.whyNoPerson(r) == FromCommand }
+func (s *Server) fromProgram(r *http.Request) bool { return ofProgram(s.whyNoPerson(r)) }
+
+func ofProgram(why string) bool { return why == FromCommand || why == FromHidden }
 
 // personal refuses the keys of --settings that only a person can give, when
 // the request comes from somewhere else. Everything else that starts a run
@@ -80,7 +82,7 @@ func (s *Server) fromProgram(r *http.Request) bool { return s.whyNoPerson(r) == 
 // refuses /ship and /steward too, when a command of an agent sends them.
 func (s *Server) personal(r *http.Request, prompt string, meta map[string]string) error {
 	if skills.Ships(prompt) && s.fromProgram(r) {
-		return errUnprocessable("Nothing started. /ship and /steward start only from a line that a person types, and " + FromCommand)
+		return errUnprocessable("Nothing started. /ship and /steward start only from a line that a person types, and " + s.whyNoPerson(r))
 	}
 	keys := config.PersonalKeys(meta["settings"])
 	if len(keys) == 0 {
@@ -458,6 +460,30 @@ func (s *Server) getTaskResult(w http.ResponseWriter, r *http.Request) {
 // under it. A turn changes its state a few times, seconds apart.
 const cancelTries = 10
 
+// cancelWait is how long it waits for the store before it stops the turn all
+// the same.
+const cancelWait = 2 * time.Second
+
+// notCancelled answers when the store did not mark a task as cancelled. A store
+// that is slow or refuses does not keep a turn of this process from being
+// stopped (card #500).
+func (s *Server) notCancelled(w http.ResponseWriter, r *http.Request, id string, err error) {
+	if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrConflict) || errors.Is(err, core.ErrInvalidTransition) || s.StopUnstored == nil {
+		respondError(w, r, err)
+		return
+	}
+	if by, ok := interruptedBy(r); ok && s.Interrupted != nil {
+		s.Interrupted(id, by)
+	}
+	if !s.StopUnstored(id) {
+		respondError(w, r, err)
+		return
+	}
+	slog.Warn("a turn is stopped, and the store does not take it yet", "task_id", id, "err", err)
+	writeJSON(w, http.StatusOK, map[string]any{"task_id": id, "state": core.TaskCancelled,
+		"unsaved": "The turn is stopped, but that could not be stored: " + err.Error() + ". OnlyBash goes on trying."})
+}
+
 func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r, "task_id")
 	task, err := s.cancel(r.Context(), id, func() {
@@ -466,7 +492,7 @@ func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 		}
 	})
 	if err != nil {
-		respondError(w, r, err)
+		s.notCancelled(w, r, id, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, task)
@@ -475,11 +501,13 @@ func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 // cancel ends a task that runs or waits to; noted is called before its run is
 // stopped.
 func (s *Server) cancel(ctx context.Context, id string, noted func()) (*core.Task, error) {
+	stored, done := context.WithTimeout(ctx, cancelWait)
+	defer done()
 	var task *core.Task
 	var now time.Time
 	for try := 1; ; try++ {
 		var err error
-		if task, err = s.deps.Store.GetTask(ctx, id); err != nil {
+		if task, err = s.deps.Store.GetTask(stored, id); err != nil {
 			return nil, err
 		}
 		next, err := task.State.TransitionTo(core.TaskCancelled)
@@ -491,7 +519,7 @@ func (s *Server) cancel(ctx context.Context, id string, noted func()) (*core.Tas
 		task.Version++
 		now = core.Now()
 		task.FinishedAt = &now
-		err = s.deps.Store.CompareAndSwapTask(ctx, task, prevState, prevVersion)
+		err = s.deps.Store.CompareAndSwapTask(stored, task, prevState, prevVersion)
 		if err == nil {
 			break
 		}

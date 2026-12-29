@@ -599,9 +599,9 @@ func TestGoalFlowFlagValidation(t *testing.T) {
 	}
 }
 
-// ONLYBASH_HANDOVER_MAX_WAIT: a duration, 0 for none, 30m otherwise.
+// ONLYBASH_HANDOVER_MAX_WAIT: a duration, none otherwise.
 func TestHandoverMaxWait(t *testing.T) {
-	for v, want := range map[string]time.Duration{"": 30 * time.Minute, "0": 0, "90s": 90 * time.Second, "soon": 30 * time.Minute, "-1m": 30 * time.Minute} {
+	for v, want := range map[string]time.Duration{"": 0, "0": 0, "90s": 90 * time.Second, "soon": 0, "-1m": 0} {
 		t.Setenv("ONLYBASH_HANDOVER_MAX_WAIT", v)
 		if got := handoverMaxWait(); got != want {
 			t.Errorf("%q: %v, want %v", v, got, want)

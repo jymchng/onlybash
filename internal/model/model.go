@@ -197,6 +197,9 @@ type streamState struct {
 	last bool
 	// keepReasoning asks the stream readers to rebuild the reasoning.
 	keepReasoning bool
+	// cfg and model are what the request went to, for errors in the stream.
+	cfg   *ProviderConfig
+	model string
 }
 
 // text passes a delta on and remembers that something was shown.

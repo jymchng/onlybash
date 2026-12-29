@@ -1,0 +1,292 @@
+=== v0.8.203 -> v0.8.204 -> v0.8.203 -> v0.8.204
+--- $ onlybash -p hello
+Answer to prompt 1.
+--- $ onlybash schedule add every 2h look
+onlybash: schedule add asks you to confirm and needs a terminal
+--- $ onlybash update
+Downloading onlybash_0.8.204_linux_amd64.tar.gz…
+✓ updated 0.8.203 → v0.8.204 (/data/workspace/wt/tmp-501/w/m203/home/.local/bin/onlybash)
+
+Since 0.8.203: 4 features, 5 fixes, 2 other changes
+
+0.8.204 · 2026-12-28
+Added
+  - Plan mode can run tests, builds and other commands that are not known to change files.
+--- $ onlybash status
+daemon:  running
+pid:     1432511
+version: 0.8.204
+url:     http://127.0.0.1:43397
+--- $ onlybash --continue -p second
+Answer to prompt 2.
+--- $ install.sh, ONLYBASH_VERSION=v0.8.203
+Downloading onlybash v0.8.203 (linux/amd64)…
+✓ Installed onlybash 0.8.203 (commit 9746c8158906d676d712af7b5685742b24b4aef3, built 2026-12-28T23:07:46Z) to /data/workspace/wt/tmp-501/w/m203/home/.local/bin/onlybash
+↻ daemon upgraded 0.8.204 → 0.8.203
+
+--- $ onlybash status
+daemon:  running
+pid:     1432766
+--- $ onlybash --continue -p third
+Answer to prompt 3.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+--- $ onlybash update
+Downloading onlybash_0.8.204_linux_amd64.tar.gz…
+✓ updated 0.8.203 → v0.8.204 (/data/workspace/wt/tmp-501/w/m203/home/.local/bin/onlybash)
+
+Since 0.8.203: 4 features, 5 fixes, 2 other changes
+
+0.8.204 · 2026-12-28
+Added
+  - Plan mode can run tests, builds and other commands that are not known to change files.
+--- $ onlybash --continue -p fourth
+Answer to prompt 4.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+control.key
+running
+spending.jsonl
+state.json
+stderr
+onlybash
+=== v0.8.202 -> v0.8.204 -> v0.8.202 -> v0.8.204
+--- $ onlybash -p hello
+Answer to prompt 1.
+--- $ onlybash schedule add every 2h look
+onlybash: schedule add asks you to confirm and needs a terminal
+--- $ onlybash update
+Downloading onlybash_0.8.204_linux_amd64.tar.gz…
+✓ updated 0.8.202 → v0.8.204 (/data/workspace/wt/tmp-501/w/m202/home/.local/bin/onlybash)
+
+Since 0.8.202: 7 features, 15 fixes, 5 other changes
+
+0.8.204 · 2026-12-28
+Added
+  - Plan mode can run tests, builds and other commands that are not known to change files.
+--- $ onlybash status
+daemon:  running
+pid:     1433733
+version: 0.8.204
+url:     http://127.0.0.1:36769
+--- $ onlybash --continue -p second
+Answer to prompt 2.
+--- $ install.sh, ONLYBASH_VERSION=v0.8.202
+Downloading onlybash v0.8.202 (linux/amd64)…
+✓ Installed onlybash 0.8.202 (commit 0dc14d87fa413a5029a93b72fe6cefd8676a11f6, built 2026-12-28T17:04:37Z) to /data/workspace/wt/tmp-501/w/m202/home/.local/bin/onlybash
+↻ daemon upgraded 0.8.204 → 0.8.202
+
+--- $ onlybash status
+daemon:  running
+pid:     1434098
+--- $ onlybash --continue -p third
+Answer to prompt 3.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+--- $ onlybash update
+Downloading onlybash_0.8.204_linux_amd64.tar.gz…
+✓ updated 0.8.202 → v0.8.204 (/data/workspace/wt/tmp-501/w/m202/home/.local/bin/onlybash)
+
+Since 0.8.202: 7 features, 15 fixes, 5 other changes
+
+0.8.204 · 2026-12-28
+Added
+  - Plan mode can run tests, builds and other commands that are not known to change files.
+--- $ onlybash --continue -p fourth
+Answer to prompt 4.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+control.key
+running
+spending.jsonl
+state.json
+stderr
+onlybash
+=== v0.8.201 -> v0.8.204 -> v0.8.201 -> v0.8.204
+--- $ onlybash -p hello
+Answer to prompt 1.
+--- $ onlybash schedule add every 2h look
+onlybash: schedule add asks you to confirm and needs a terminal
+--- $ onlybash update
+Downloading onlybash_0.8.204_linux_amd64.tar.gz…
+✓ updated 0.8.201 → v0.8.204 (/data/workspace/wt/tmp-501/w/m201/home/.local/bin/onlybash)
+
+Since 0.8.201: 13 features, 25 fixes, 2 security fixes, 8 other changes
+
+0.8.204 · 2026-12-28
+Added
+  - Plan mode can run tests, builds and other commands that are not known to change files.
+--- $ onlybash status
+daemon:  running
+pid:     1435292
+version: 0.8.204
+url:     http://127.0.0.1:37319
+--- $ onlybash --continue -p second
+Answer to prompt 2.
+--- $ install.sh, ONLYBASH_VERSION=v0.8.201
+Downloading onlybash v0.8.201 (linux/amd64)…
+✓ Installed onlybash 0.8.201 (commit 16900f35a34f256b70102cfb97a51e78eed41cb6, built 2026-12-28T16:01:40Z) to /data/workspace/wt/tmp-501/w/m201/home/.local/bin/onlybash
+↻ daemon upgraded 0.8.204 → 0.8.201
+
+--- $ onlybash status
+daemon:  running
+pid:     1435567
+--- $ onlybash --continue -p third
+Answer to prompt 3.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+--- $ onlybash update
+Downloading onlybash_0.8.204_linux_amd64.tar.gz…
+✓ updated 0.8.201 → v0.8.204 (/data/workspace/wt/tmp-501/w/m201/home/.local/bin/onlybash)
+
+Since 0.8.201: 13 features, 25 fixes, 2 security fixes, 8 other changes
+
+0.8.204 · 2026-12-28
+Added
+  - Plan mode can run tests, builds and other commands that are not known to change files.
+--- $ onlybash --continue -p fourth
+Answer to prompt 4.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+control.key
+running
+spending.jsonl
+state.json
+stderr
+onlybash
+=== v0.8.165 -> v0.8.204 -> v0.8.165 -> v0.8.204
+--- $ onlybash -p hello
+Answer to prompt 1.
+--- $ onlybash schedule add every 2h look
+onlybash: schedule add asks you to confirm and needs a terminal
+--- $ onlybash update
+Downloading onlybash_0.8.204_linux_amd64.tar.gz…
+✓ updated 0.8.165 → v0.8.204 (/data/workspace/wt/tmp-501/w/m165/home/.local/bin/onlybash)
+
+Since 0.8.165: 200 features, 137 fixes, 21 security fixes, 94 other changes
+
+0.8.204 · 2026-12-28
+Added
+  - Plan mode can run tests, builds and other commands that are not known to change files.
+--- $ onlybash status
+daemon:  running
+pid:     1436527
+version: 0.8.204
+url:     http://127.0.0.1:37457
+--- $ onlybash --continue -p second
+Answer to prompt 2.
+--- $ install.sh, ONLYBASH_VERSION=v0.8.165
+Downloading onlybash v0.8.165 (linux/amd64)…
+✓ Installed onlybash 0.8.165 (commit 2cf2d416fffb5afcf79cd12af72093d6b8007d6f, built 2026-12-24T05:03:15Z) to /data/workspace/wt/tmp-501/w/m165/home/.local/bin/onlybash
+↻ daemon upgraded 0.8.204 → 0.8.165
+
+--- $ onlybash status
+daemon:  running
+pid:     1436786
+--- $ onlybash --continue -p third
+Answer to prompt 3.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+--- $ onlybash update
+Downloading onlybash_0.8.204_linux_amd64.tar.gz…
+✓ updated 0.8.165 → v0.8.204 (/data/workspace/wt/tmp-501/w/m165/home/.local/bin/onlybash)
+
+Since 0.8.165: 200 features, 137 fixes, 21 security fixes, 94 other changes
+
+0.8.204 · 2026-12-28
+Added
+  - Plan mode can run tests, builds and other commands that are not known to change files.
+--- $ onlybash --continue -p fourth
+Answer to prompt 4.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+control.key
+running
+spending.jsonl
+state.json
+stderr
+onlybash
+=== v0.8.142 -> v0.8.204 -> v0.8.142 -> v0.8.204
+--- $ onlybash -p hello
+Answer to prompt 1.
+--- $ onlybash schedule add every 2h look
+onlybash: schedule add asks you to confirm and needs a terminal
+--- $ onlybash update
+Downloading onlybash_0.8.204_linux_amd64.tar.gz…
+✓ updated 0.8.142 → v0.8.204 (/data/workspace/wt/tmp-501/w/m142/home/.local/bin/onlybash)
+✓ daemon restarted on 0.8.204
+--- $ onlybash status
+daemon:  running
+pid:     1437881
+version: 0.8.204
+url:     http://127.0.0.1:34015
+--- $ onlybash --continue -p second
+Answer to prompt 2.
+--- $ install.sh, ONLYBASH_VERSION=v0.8.142
+Downloading onlybash v0.8.142 (linux/amd64)…
+✓ Installed onlybash 0.8.142 (commit f60dad3030a8a8d2a688e568bfe3182ceda8f2eb, built 2026-12-22T18:46:20Z) to /data/workspace/wt/tmp-501/w/m142/home/.local/bin/onlybash
+↻ daemon upgraded 0.8.204 → 0.8.142
+
+--- $ onlybash status
+daemon:  running
+pid:     1438288
+--- $ onlybash --continue -p third
+Answer to prompt 3.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+--- $ onlybash update
+Downloading onlybash_0.8.204_linux_amd64.tar.gz…
+✓ updated 0.8.142 → v0.8.204 (/data/workspace/wt/tmp-501/w/m142/home/.local/bin/onlybash)
+✓ daemon restarted on 0.8.204
+--- $ onlybash --continue -p fourth
+Answer to prompt 4.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+control.key
+running
+spending.jsonl
+state.json
+onlybash
+=== v0.8.128 -> v0.8.204 -> v0.8.128 -> v0.8.204
+--- $ onlybash -p hello
+Answer to prompt 1.
+--- $ onlybash schedule add every 2h look
+Answer to prompt 1.
+--- $ onlybash update
+Downloading onlybash_0.8.204_linux_amd64.tar.gz…
+✓ updated 0.8.128 → v0.8.204 (/data/workspace/wt/tmp-501/w/m128/home/.local/bin/onlybash)
+✓ daemon restarted on 0.8.204
+--- $ onlybash status
+daemon:  running
+pid:     1439419
+version: 0.8.204
+url:     http://127.0.0.1:34509
+--- $ onlybash --continue -p second
+Answer to prompt 2.
+--- $ install.sh, ONLYBASH_VERSION=v0.8.128
+Downloading onlybash v0.8.128 (linux/amd64)…
+✓ Installed onlybash 0.8.128 (commit 04e448af74c15e8a135c9603530f52d1b21cc515, built 2026-12-20T19:18:17Z) to /data/workspace/wt/tmp-501/w/m128/home/.local/bin/onlybash
+onlybash: the daemon runs 0.8.204, this binary is 0.8.128; run `onlybash restart` to switch
+
+--- $ onlybash status
+daemon:  running
+pid:     1439419
+--- $ onlybash --continue -p third
+onlybash: the daemon runs 0.8.204, this binary is 0.8.128; run `onlybash restart` to switch
+Answer to prompt 3.
+--- $ onlybash schedule list
+onlybash: the daemon runs 0.8.204, this binary is 0.8.128; run `onlybash restart` to switch
+Answer to prompt 1.
+--- $ onlybash update
+Downloading onlybash_0.8.204_linux_amd64.tar.gz…
+✓ updated 0.8.128 → v0.8.204 (/data/workspace/wt/tmp-501/w/m128/home/.local/bin/onlybash)
+✓ daemon restarted on 0.8.204
+--- $ onlybash --continue -p fourth
+Answer to prompt 2.
+--- $ onlybash schedule list
+no schedules (add one with: onlybash schedule add --daily 09:00 "…")
+control.key
+running
+spending.jsonl
+state.json
+onlybash
