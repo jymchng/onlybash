@@ -16,7 +16,7 @@ Use `/model` to change the model of the conversation on screen. Enter saves the 
 With `-p`, the prompt argument comes first and piped text follows on a new line. The final assistant text goes to stdout. A failed turn returns a nonzero exit status. Use `--max-budget-usd` with a positive amount to cap the cost of a print-mode task.
 
 `/btw <question>` and `/recap` are answered from a throwaway copy of the
-conversation with no tools; neither joins the conversation. `/btw` has a
+conversation with no tools, which is deleted afterwards; neither joins the conversation. `/btw` has a
 [sheet of its own](#side-questions). `/branch`
 continues in a copy of the conversation and names the original to resume.
 `/statusline` has the agent write a status line, or sets a command: see [Status line](#status-line).
@@ -528,7 +528,9 @@ row's number only moves the cursor there so typing starts (digits typed there
 are text). Several questions end on a review tab (`Library:   React` …
 `Submit answers` / `Cancel`). The transcript then shows `● Answered
 OnlyBash's questions:` with `· question → answer` lines. `Esc` declines
-(`● Declined to answer OnlyBash's questions:`) and ends the turn. The
+(`● Declined to answer OnlyBash's questions:`) and ends the turn. Commands and other
+calls that the agent had planned in the same reply after the question do not run: it
+decides again when it has read your answer. The
 spinner rests while the dialog is open.
 
 `Run outside the sandbox` is the prompt for a command that leaves the command

@@ -1744,7 +1744,7 @@ meter too.
 
 A provider's `"promptCache"` (`auto` \| `cache_control` \| `key` \| `off`)
 overrides that choice, e.g. for a custom gateway. `DISABLE_PROMPT_CACHING=1`
-(Claude Code's variable) or `"promptCaching": false` turns caching off;
+(Claude Code's variable) or `"promptCaching": false` turns caching off, and the start warns about the variable;
 `promptCacheTTL: "1h"` (or `ONLYBASH_PROMPT_CACHE_TTL`) requests the longer
 cache; `"24h"` asks OpenAI and the Responses API for extended retention
 (Anthropic uses its own 1h maximum). While the cache lasts, `/model` and

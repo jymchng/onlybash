@@ -1050,6 +1050,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	if command != "agents" {
 		from := tui.RuleSources{Dir: ws, Setting: settingSources, Bare: bare, Remote: elsewhere(cf, c), Deny: disallowedTools}
 		lines := tui.DeadRuleLines(tui.DeadRules(from))
+		if name := config.CacheOffBy(); name != "" && !from.Remote {
+			lines = append(lines, "Prompt caching is off ("+name+"), so every turn pays for the whole conversation anew. To turn it on, take the variable away and run onlybash restart")
+		}
 		if st, err := config.LoadSettings(); err == nil && !from.Remote && st.Sandbox.On() && st.Sandbox.FailIfUnavailable != nil && st.Executor != "docker" {
 			if err := trySandbox(ctx, st); err != nil && !st.Sandbox.MayBeMissing() {
 				return fail(stderr, err)

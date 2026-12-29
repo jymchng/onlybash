@@ -958,7 +958,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				return m, cmd
 			}
 		}
-		if p, ok := m.openPanel(); ok {
+		if p, ok := m.openPanel(); ok && !m.typedPastRewind(msg) {
 			if m.strayInPanel(msg) {
 				return m, nil
 			}
