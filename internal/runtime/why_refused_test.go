@@ -26,13 +26,10 @@ func lastOf(run *testRun, kind string) map[string]any {
 func TestRefusalInParts(t *testing.T) {
 	t.Parallel()
 	settings := filepath.Join(t.TempDir(), "settings.json")
-	refusal := func(mode core.PermissionMode, source, command string) map[string]any {
-		run := newTestRun(t, toolTurn(call("c1", "bash", map[string]any{"command": command})), textTurn("done", model.Usage{InputTokens: 5}))
-		run.cfg.Rules = &runtime.PermissionRules{Deny: []string{"Bash(touch *)"}, Source: map[string]string{"Bash(touch *)": source}}
-		run.cfg.Execution.PermissionMode = mode
-		if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
-			t.Fatal(err)
-		}
+	refusal := func(source, command string) map[string]any {
+		_, run := blockRun(t, runtime.NewModes(), func(c *runtime.Config) {
+			c.Rules = &runtime.PermissionRules{Deny: []string{"Bash(touch *)"}, Source: map[string]string{"Bash(touch *)": source}}
+		}, command)
 		end := lastOf(run, "tool.end")
 		if end["refused"] == nil {
 			t.Fatalf("it ran: %v", end)
@@ -40,13 +37,13 @@ func TestRefusalInParts(t *testing.T) {
 		parts, _ := end["refusal"].(map[string]any)
 		return parts
 	}
-	if got, want := refusal(core.PermAuto, settings, "touch x"), (map[string]any{"by": "rule", "rule": "Bash(touch *)", "source": settings}); fmt.Sprint(got) != fmt.Sprint(want) {
+	if got, want := refusal(settings, "touch x"), (map[string]any{"by": "rule", "rule": "Bash(touch *)", "source": settings}); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("%v, want %v", got, want)
 	}
-	if got := refusal(core.PermAuto, "the agent file x", "touch x"); fmt.Sprint(got) != "map[by:rule rule:Bash(touch *)]" {
+	if got := refusal("the agent file x", "touch x"); fmt.Sprint(got) != "map[by:rule rule:Bash(touch *)]" {
 		t.Errorf("a source in English words: %v", got)
 	}
-	if got := refusal(core.PermAuto, settings, "rm -rf ../else"); fmt.Sprint(got) != "map[by:auto_mode]" {
+	if got := refusal(settings, "rm -rf d0"); fmt.Sprint(got) != "map[by:auto_mode]" {
 		t.Errorf("a fixed check of auto mode: %v", got)
 	}
 }
