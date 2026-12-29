@@ -114,10 +114,13 @@ func (e *Executor) runAs(ctx context.Context, task *core.Task, agent *core.Agent
 
 // forMain is restrict for the main conversation. Its model, effort and first
 // mode are the client's to choose, and the person can change them; what the
-// tools say holds. omitClaudeMd and maxTurns are for subagents.
+// tools say holds. omitClaudeMd, maxTurns, autoCompactWindow and the time of the
+// cache are for subagents.
 func (c *childDefinition) forMain(meta map[string]string, file *agentdefs.Definition, first bool) {
 	delete(c.meta, agentOmitKey)
 	delete(c.meta, agentTurnsKey)
+	delete(c.meta, agentWindowKey)
+	delete(c.meta, agentCacheKey)
 	delete(c.meta, agentColorKey)
 	if !first {
 		delete(c.meta, agentSkillsKey)

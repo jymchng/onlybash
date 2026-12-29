@@ -46,7 +46,7 @@ func (m *model) scrollSpeed() float64 {
 // the next one.
 func (m *model) wheelLines() int {
 	c := m.clicked()
-	lines, rest := math.Modf(c.notch + m.scrollSpeed())
+	lines, rest := math.Modf(c.notch + m.scrollSpeed()*m.acceleration())
 	c.notch = rest
 	return int(lines)
 }

@@ -223,7 +223,7 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 		cmds = append(cmds, m.loadShellDetail(m.bg.detail))
 	}
 	if m.runs != nil && m.runs.run != "" {
-		cmds = append(cmds, m.loadRun(m.runs.run))
+		cmds = append(cmds, m.loadRun(m.runs.run), m.loadCalls())
 	}
 	if wake && !m.serverWakes && !m.running && m.question == nil {
 		// Nothing is running: start a turn so the agent hears of it, as

@@ -23,6 +23,9 @@ func (m *model) planCommand(args string) tea.Cmd {
 	if args == "open" {
 		return m.openLastPlan()
 	}
+	if m.plansBeside() {
+		return m.planBesideCommand(args)
+	}
 	if m.opts.Permission == core.PermPlan {
 		if args == "" {
 			if strings.TrimSpace(m.lastPlan) == "" {

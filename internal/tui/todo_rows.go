@@ -21,7 +21,9 @@ type todoItem struct {
 const maxTodoRows = 6
 
 // applyTodo folds a todo.updated event into the model.
-func (m *model) applyTodo(ev *core.Event) {
+func (m *model) applyTodo(ev *core.Event) { m.todos = todosIn(ev) }
+
+func todosIn(ev *core.Event) []todoItem {
 	raw, _ := ev.Data["todos"].([]any)
 	items := make([]todoItem, 0, len(raw))
 	for _, r := range raw {
@@ -34,7 +36,7 @@ func (m *model) applyTodo(ev *core.Event) {
 		active, _ := obj["activeForm"].(string)
 		items = append(items, todoItem{Content: content, Status: status, ActiveForm: active})
 	}
-	m.todos = items
+	return items
 }
 
 // todoCounts reports done and total for the turn summary ("3/7").
