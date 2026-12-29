@@ -225,7 +225,7 @@ func (m *model) sandboxTab() []string {
 		out = append(out, st.hit(hitEnter, i, i == v.sel)+row)
 	}
 	if len(v.outside) > 0 {
-		out = append(out, "", "Not in the sandbox, by excludedCommands: "+termtext.Printable(strings.Join(v.outside, ", ")))
+		out = append(out, "", i18n.F("Not in the sandbox, by excludedCommands: %s", termtext.Printable(strings.Join(v.outside, ", "))))
 	}
 	if by := config.SandboxedBy(v.dirs[0], v.dirs); len(by) > 0 {
 		out = append(out, "", i18n.F("Always on here, asked for by %s. What you choose can only add to it.", strings.Join(by, ", ")))

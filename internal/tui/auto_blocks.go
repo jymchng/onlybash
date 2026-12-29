@@ -241,35 +241,35 @@ func (m *model) stoppedNote(width int) []string {
 	if m.stopped == nil || m.running {
 		return nil
 	}
-	title, keys := "Blocked by auto mode", "ctrl+x o to allow it once · ctrl+x y to always allow it in this session"
+	title, keys := i18n.T("Blocked by auto mode"), i18n.T("ctrl+x o to allow it once · ctrl+x y to always allow it in this session")
 	if m.stopped.Tool == toolNetwork {
-		title, keys = "The sandbox refused a connection to", "ctrl+x o to allow it in this session · ctrl+x y to always allow it"
+		title, keys = i18n.T("The sandbox refused a connection to"), i18n.T("ctrl+x o to allow it in this session · ctrl+x y to always allow it")
 	}
 	if m.stopped.Tool == toolPath {
-		title, keys = "The settings close this path to commands", "ctrl+x o to allow it in this session · ctrl+x y to always allow it"
+		title, keys = i18n.T("The settings close this path to commands"), i18n.T("ctrl+x o to allow it in this session · ctrl+x y to always allow it")
 		if m.stopped.Write {
-			title += " that write"
+			title = i18n.T("The settings close this path to commands that write")
 		}
 		if m.stopped.Once {
-			keys = "ctrl+x o to allow it in this session"
+			keys = i18n.T("ctrl+x o to allow it in this session")
 		}
 	}
 	if m.stopped.Agent != "" {
-		title += " in the subagent " + shownText(m.stopped.Agent)
+		title += i18n.F(" in the subagent %s", shownText(m.stopped.Agent))
 	}
 	out := []string{"  " + m.styles.yellow.Render(fitWidth(title, max(10, width-2)))}
 	for _, l := range commandLines(m.stopped.Detail, width-6) {
 		out = append(out, "    "+l)
 	}
 	if m.stopped.Dir != "" {
-		out = append(out, "  "+m.styles.dim.Render(fitWidth("Allowed, it runs in "+shownText(m.stopped.Dir), max(10, width-2))))
+		out = append(out, "  "+m.styles.dim.Render(fitWidth(i18n.F("Allowed, it runs in %s", shownText(m.stopped.Dir)), max(10, width-2))))
 	}
 	if why := m.stopped.Why; why != "" {
 		for _, l := range wrapText(shownText(why), max(10, width-4)) {
 			out = append(out, "  "+m.styles.dim.Render(l))
 		}
 	}
-	return append(out, m.keyLines(keys+" · ctrl+x d to dismiss", width)...)
+	return append(out, m.keyLines(keys+i18n.T(" · ctrl+x d to dismiss"), width)...)
 }
 
 // The question's time limit.
@@ -480,5 +480,5 @@ func blockRule(summary string) string {
 	if !ok || !end {
 		return ""
 	}
-	return " · Auto mode: [" + rule + "]"
+	return i18n.F(" · Auto mode: [%s]", rule)
 }
