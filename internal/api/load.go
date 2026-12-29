@@ -6,7 +6,6 @@ package api
 
 import (
 	"net/http"
-	"strconv"
 	"strings"
 	"sync/atomic"
 
@@ -61,13 +60,11 @@ func refuseOverload(w http.ResponseWriter, what string) {
 }
 
 // refuseBusy has the client send the request again after a moment.
-func refuseBusy(w http.ResponseWriter, why string) { refuseFor(w, overloadRetryMS, why) }
-
-func refuseFor(w http.ResponseWriter, ms int, why string) {
-	calls.SetHeader(w.Header(), "Retry-After", strconv.Itoa((ms+999)/1000))
+func refuseBusy(w http.ResponseWriter, why string) {
+	calls.SetHeader(w.Header(), "Retry-After", "1")
 	writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": map[string]any{
 		"code":           "overloaded",
 		"message":        why,
-		"retry_after_ms": ms,
+		"retry_after_ms": overloadRetryMS,
 	}})
 }

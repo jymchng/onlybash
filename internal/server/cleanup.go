@@ -137,7 +137,6 @@ func (s *Server) StartCleanup(ctx context.Context) {
 			} else {
 				s.cleanupTime(time.Now(), true)
 			}
-			s.API.CancelUnstarted(ctx, time.Now())
 			wait.Reset(cleanupTick)
 		}
 	}()

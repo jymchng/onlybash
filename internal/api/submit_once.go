@@ -26,16 +26,13 @@ const createWait = 20 * time.Second
 // first was stored after all: it waits instead.
 const createWaitNoKey = 5 * time.Minute
 
-// keyedTaskPrefix begins the id of a task that a request with a key made.
-const keyedTaskPrefix = core.PrefixTask + "k"
-
 // submittedID is the id of the task that a request with key makes.
 func submittedID(key string) string {
 	if key == "" {
 		return core.NewID(core.PrefixTask)
 	}
 	sum := sha256.Sum256([]byte("task.submit:" + key))
-	return keyedTaskPrefix + hex.EncodeToString(sum[:12])
+	return core.PrefixTask + "k" + hex.EncodeToString(sum[:12])
 }
 
 // submittedBefore answers a request that an earlier one with the same key
@@ -103,9 +100,7 @@ func (s *Server) launch(task *core.Task, agent *core.Agent) {
 		return
 	}
 	t := *task
-	started := s.backlog.add(time.Now())
 	s.starts.Go(func() {
-		defer started()
 		ctx, cancel := context.WithTimeout(context.WithValue(context.Background(), submittedTo{}, agent), 5*time.Minute)
 		defer cancel()
 		if err := s.Exec(ctx, t.ID); err != nil {
