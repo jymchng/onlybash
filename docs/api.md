@@ -376,7 +376,9 @@ last files are missing), or a `reason` why there is none.
 thing to undo is such a summary, not a restore of files.
 
 `text` is cut to 200 characters. `can_restore_files: false` comes with a
-`reason`. `files_off` says why no snapshots are taken for the session at all.
+`reason`. `unfinished: true`: the turn was cut short, as when the daemon was
+killed, so what it changed is not known (`files` is 0); its files can be put back
+all the same. `files_off` says why no snapshots are taken for the session at all.
 Prompts from before `/branch`, `/compact` or this version, and messages sent
 during a turn, have no `task_id`.
 
@@ -1072,10 +1074,12 @@ Until all is saved the per-user daemon counts one more in `running_tasks` and
 does not exit by itself, and `GET /v1/sessions/{id}/transcript` answers from
 memory, without an `ETag`.
 
-`snapshot.waiting` (`when`: `before` or `after`) says a turn has waited 2 s
-for a file snapshot and still waits. `snapshot.failed` (`reason`) says the
-project's files could not be saved, so `/rewind` cannot put this turn's files
-back; the turn goes on. It is sent once per project and reason while the
+`snapshot.waiting` (`when`: `before`) says a turn has waited 2 s for a file
+snapshot and still waits. The snapshot after a turn is taken once
+`task.completed` was sent: `/rewind`, `/diff` and the next turn's first tool
+call wait for it. `snapshot.failed` (`reason`) says the project's files could
+not be saved, so `/rewind` cannot put this turn's files back; the turn goes on.
+With `turn`: `last` it is about the turn before. It is sent once per project and reason while the
 server runs.
 
 `tool.repeated` (`tool`, `count`, `turn`) says the model made the same call

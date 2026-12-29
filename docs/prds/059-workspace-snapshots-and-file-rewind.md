@@ -285,3 +285,15 @@ above a subfolder project are honoured, but a `.gitignore` that is itself a syml
   present time and an unchanged project of any size is not read again. No git command was added.
 - Not seen: an edit that keeps the size and sets the old time again, where the change time does not show it
   (within one second, or on Windows, where git has no change time).
+
+**Changed later (card #499): the prompt does not wait for the snapshot after a turn**
+
+- `task.completed` is recorded first, the snapshot is taken then. The turn is marked as over just before: what
+  asks for the session's records, a restore and the session's next turn wait until its snapshot is there, so the
+  next turn still cannot change a file in between.
+- What changed after that mark is kept as `late` in the record and is a conflict (`edited_since`): it goes by
+  the change time of a file, and for a deleted one by that of its folder. On Windows there is no change time;
+  the time of the file counts, so a file moved there with an old time is taken for the turn's.
+- The mark is the time that a file written in that moment gets: the clock of a program and that of the files
+  differ. On a virtual machine whose processors' clocks differ (0.09 s were seen), a file that the turn wrote
+  just before its end can count as changed after it; `/rewind` then asks once too often, and loses nothing.
