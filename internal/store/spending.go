@@ -478,6 +478,20 @@ func (p *Postgres) migrateSpending(ctx context.Context) error {
 
 // AddSpending implements SpendingStore.
 func (p *Postgres) AddSpending(ctx context.Context, s core.Spending) error {
+	return p.AddSpendingOnce(ctx, core.NewID("spend_"), s)
+}
+
+// SpendingOnceStore is a SpendingStore that can be told the same thing again
+// when nobody knows whether it was stored.
+type SpendingOnceStore interface {
+	SpendingStore
+	// AddSpendingOnce is AddSpending unless it was called with id, within the
+	// last hour, and that was stored.
+	AddSpendingOnce(ctx context.Context, id string, s core.Spending) error
+}
+
+// AddSpendingOnce implements SpendingOnceStore.
+func (p *Postgres) AddSpendingOnce(ctx context.Context, id string, s core.Spending) error {
 	if s.Day == "" {
 		return errs.Errorf("spending: day is required: %w", ErrInvalidArgument)
 	}
@@ -485,14 +499,17 @@ func (p *Postgres) AddSpending(ctx context.Context, s core.Spending) error {
 		cache_read = o.cache_read + EXCLUDED.cache_read, cache_write = o.cache_write + EXCLUDED.cache_write,
 		usd = o.usd + EXCLUDED.usd, unpriced = o.unpriced + EXCLUDED.unpriced`
 	// One statement: all tables get the reply, or none does.
-	_, err := p.db.ExecContext(ctx, `WITH per_session AS (INSERT INTO spending_sessions AS o
-		SELECT $1::text,$2::text,$3::text,$4::text,$5::bigint,$6::bigint,$7::bigint,$8::bigint,$9::double precision,$10::bigint WHERE $4::text <> ''
+	_, err := p.db.ExecContext(ctx, `WITH once AS (INSERT INTO idempotency (key, expires_at) VALUES ($12, now() + interval '1 hour')
+		ON CONFLICT DO NOTHING RETURNING key),
+		old AS (DELETE FROM idempotency WHERE key IN (SELECT key FROM idempotency WHERE expires_at < now() - interval '1 hour' LIMIT 10 FOR UPDATE SKIP LOCKED)),
+		per_session AS (INSERT INTO spending_sessions AS o
+		SELECT $1::text,$2::text,$3::text,$4::text,$5::bigint,$6::bigint,$7::bigint,$8::bigint,$9::double precision,$10::bigint FROM once WHERE $4::text <> ''
 		ON CONFLICT (day, project, model, session)`+more+`),
 		per_provider AS (INSERT INTO spending_providers AS o
-		SELECT $1::text,$2::text,$3::text,$11::text,$5::bigint,$6::bigint,$7::bigint,$8::bigint,$9::double precision,$10::bigint WHERE $11::text <> ''
+		SELECT $1::text,$2::text,$3::text,$11::text,$5::bigint,$6::bigint,$7::bigint,$8::bigint,$9::double precision,$10::bigint FROM once WHERE $11::text <> ''
 		ON CONFLICT (day, project, model, provider)`+more+`)
-		INSERT INTO spending AS o VALUES ($1,$2,$3,$5,$6,$7,$8,$9,$10) ON CONFLICT (day, project, model)`+more,
-		s.Day, s.Project, s.Model, s.Session, s.InputTokens, s.OutputTokens, s.CacheReadTokens, s.CacheWriteTokens, s.CostUSD, s.UnpricedTokens, s.Provider)
+		INSERT INTO spending AS o SELECT $1::text,$2::text,$3::text,$5::bigint,$6::bigint,$7::bigint,$8::bigint,$9::double precision,$10::bigint FROM once ON CONFLICT (day, project, model)`+more,
+		s.Day, s.Project, s.Model, s.Session, s.InputTokens, s.OutputTokens, s.CacheReadTokens, s.CacheWriteTokens, s.CostUSD, s.UnpricedTokens, s.Provider, "spending:"+id)
 	if err != nil {
 		return errs.Errorf("spending: %w", err)
 	}

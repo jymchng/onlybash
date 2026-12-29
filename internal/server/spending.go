@@ -27,7 +27,8 @@ const spendingGather = 250 * time.Millisecond
 type ledger struct {
 	st store.SpendingStore
 
-	writing sync.Mutex // held by flush, so that a second one waits
+	writing sync.Mutex       // held by flush, so that a second one waits
+	unsure  []unsureSpending // under writing
 
 	mu   sync.Mutex
 	rows []core.Spending // one for each day, project, model and conversation: a few
@@ -79,12 +80,38 @@ func (l *ledger) flush() {
 	l.rows = nil
 	l.mu.Unlock()
 	for _, s := range rows {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		if err := l.st.AddSpending(ctx, s); err != nil {
-			slog.Warn("record spending", "err", err)
-		}
-		cancel()
+		l.unsure = append(l.unsure, unsureSpending{core.NewID("spend_"), s})
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	for len(l.unsure) > 0 {
+		s, err := l.unsure[0], error(nil)
+		st, again := l.st.(store.SpendingOnceStore)
+		if again {
+			err = st.AddSpendingOnce(ctx, s.id, s.Spending)
+		} else {
+			err = l.st.AddSpending(ctx, s.Spending)
+		}
+		if err != nil {
+			slog.Warn("record spending", "err", err, "again", again)
+			if again { // the database is away for a moment (card #514)
+				time.AfterFunc(spendingAgain, l.flush)
+				return
+			}
+		}
+		l.unsure = l.unsure[1:]
+	}
+	l.unsure = nil
+}
+
+// spendingAgain is how long after a failure the same is stored again.
+const spendingAgain = 2 * time.Second
+
+// unsureSpending is what may be in the store or not. With its id the store
+// takes it once.
+type unsureSpending struct {
+	id string
+	core.Spending
 }
 
 func (l *ledger) addOther(session string, s core.Spending) {

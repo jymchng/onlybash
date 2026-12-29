@@ -14,6 +14,10 @@ import (
 // stopWait bounds the requests of a print-mode command that was stopped.
 const stopWait = 5 * time.Second
 
+// submitQuiet is how long a print-mode command waits for a busy server before
+// it says so.
+const submitQuiet = 10 * time.Second
+
 // lostOutput ends a stream-json run whose lines nobody can read any more: a
 // closed pipe, a full disk.
 type lostOutput struct{ error }
@@ -29,6 +33,9 @@ func submitPrinted(ctx context.Context, o *Options, t client.TaskSubmit) (*clien
 	send, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	defer cancel()
 	defer context.AfterFunc(ctx, func() { time.AfterFunc(stopWait, cancel) })()
+	defer time.AfterFunc(submitQuiet, func() {
+		fmt.Fprintln(errOut(o), "onlybash: still waiting for the server to take the prompt")
+	}).Stop()
 	ref, err := o.Client.SubmitTask(send, o.AgentID, t, "")
 	if err == nil {
 		if text := ref.TakenForProgram(); text != "" {
