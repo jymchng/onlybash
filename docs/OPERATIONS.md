@@ -197,8 +197,11 @@ many there are and when the next is due.
   the next slot runs as usual. `onlybash schedule show ID` lists the runs.
 - Times are the daemon machine's local time. When the computer goes to another time
   zone, or its clock is set back, the next times move with it within half a minute; a
-  time at which a schedule ran already does not count twice. On Windows, and where `TZ`
-  is set, a new zone counts from the next start of the daemon (`onlybash restart`).
+  time at which a schedule ran already does not count twice. Where `TZ` names a place
+  (`Europe/Berlin`), that place counts until the daemon starts again (`onlybash restart`).
+- A prompt for one time (`--at`) whose provider is away when it is due waits and is sent
+  again: after 15 minutes, then after as long as it has waited so far, at most four hours,
+  for a day. Once its model has started a tool it is not sent again, so nothing runs twice.
 - They go on when the computer gets another name. With `ONLYBASH_DB_URL` they belong to
   the name of the machine (`ONLYBASH_MACHINE_ID`), as other machines may share the database.
 - An older OnlyBash binary does not know schedules and drops them from
