@@ -328,7 +328,7 @@ GET /v1/tasks/tsk_parent/subagents
 → 200 {"subagents":[{"task_id":"tsk_child","parent_task_id":"tsk_parent","agent_id":"agt_child","state":"RUNNING","input":"research X"}]}
 ```
 
-The event stream closing does not itself mean a task completed. Clients must observe a terminal event or check the task state; a disconnected task can still be running. Provider failure diagnostics appear in `task.failed` and the task's `error` field.
+A task's event stream that closes without a terminal event was cut off: the task can still be running, and the client opens the stream again. Provider failure diagnostics appear in `task.failed` and the task's `error` field.
 
 Submission accepts `Idempotency-Key`; replaying it returns the original task.
 
@@ -1433,7 +1433,11 @@ data: {"task_id":"tsk_...","seq":500,"type":"events.gap","data":{"requested_afte
 ```
 
 The stream closes after a terminal event (`task.completed`, `task.failed`,
-`task.cancelled`) or when the client disconnects. Events are pushed as they
+`task.cancelled`) or when the client disconnects. When a task is over and its log
+has no such event, because the server was killed in between, the stream says it
+from the task's state, with `"from_state": true` in `data`; that event is not in the
+log. While the server still has events of the task to store, it waits for them,
+up to 30 s. Events are pushed as they
 are appended (no polling interval); keep-alive `: ping` comments are written
 every 15 s while idle. The `onlybash` client reconnects from the last event it
 saw with a capped backoff, so a dropped connection does not end a turn whose

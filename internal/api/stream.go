@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/calls"
-	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -195,9 +194,7 @@ func (s *Server) streamTaskEvents(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if current.State.Terminal() {
-				// Drain any final events appended between polls.
-				s.replayEvents(ctx, sw, flusher, taskID, lastSeq)
-				flusher.Flush()
+				s.streamEnd(ctx, sw, flusher, current, lastSeq)
 				return
 			}
 		}
@@ -272,32 +269,6 @@ func (s *Server) streamWithNotifier(ctx context.Context, sw *sseWriter, flusher 
 	}
 }
 
-// sseEndGrace is how long a stream waits for the last event of a task that
-// has just ended: the state is saved before the event that tells of it.
-const sseEndGrace = 2 * time.Second
-
-func endsTask(ev *core.Event) bool {
-	return ev.Type == "task.completed" || ev.Type == "task.failed" || ev.Type == "task.cancelled"
-}
-
-// streamEnd writes what is left of a finished task. Without its last event a
-// client takes the end of the stream for a lost connection and comes back.
-func (s *Server) streamEnd(ctx context.Context, sw *sseWriter, flusher http.Flusher, task *core.Task, lastSeq int64) {
-	lastSeq = s.replayEvents(ctx, sw, flusher, task.ID, lastSeq)
-	notifier, ok := s.deps.Store.(store.EventNotifier)
-	if !ok || sw.ended || task.FinishedAt == nil || time.Since(*task.FinishedAt) > sseEndGrace {
-		return
-	}
-	ctx, cancel := context.WithTimeout(ctx, sseEndGrace)
-	defer cancel()
-	for !sw.ended && ctx.Err() == nil {
-		if _, err := notifier.WaitEvents(ctx, task.ID, lastSeq, 1); err != nil {
-			return
-		}
-		lastSeq = s.replayEvents(ctx, sw, flusher, task.ID, lastSeq)
-	}
-}
-
 // streamPollFallback is the legacy polling loop, used when the store cannot
 // notify.
 func (s *Server) streamPollFallback(ctx context.Context, sw *sseWriter, flusher http.Flusher, taskID string, lastSeq int64) {
@@ -314,8 +285,7 @@ func (s *Server) streamPollFallback(ctx context.Context, sw *sseWriter, flusher 
 				return
 			}
 			if current.State.Terminal() {
-				s.replayEvents(ctx, sw, flusher, taskID, lastSeq)
-				flusher.Flush()
+				s.streamEnd(ctx, sw, flusher, current, lastSeq)
 				return
 			}
 		}

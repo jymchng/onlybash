@@ -71,6 +71,9 @@ type Server struct {
 	compact SessionCompactor
 	// sessionHooks runs the SessionEnd and Notification hooks.
 	modelSwitch ModelSwitchHooks
+	// EventsPending reports that this server still has events of a task to
+	// store. Optional.
+	EventsPending func(taskID string) bool
 	// Interrupted hears how a turn is stopped, before CancelTask. Optional.
 	Interrupted  func(taskID string, by InterruptedBy)
 	sessionHooks func(context.Context, string, SessionHookRequest) (*SessionHookResult, error)

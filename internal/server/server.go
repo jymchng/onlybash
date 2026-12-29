@@ -275,6 +275,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetTaskExecutor(exec.Run)
 	apiSrv.SetTaskCanceller(exec.Cancel)
 	apiSrv.Interrupted = exec.Interrupted
+	apiSrv.EventsPending = func(id string) bool { return exec.active(id) || exec.events.pending(id) }
 	apiSrv.SetModelSwitchHooks(exec)
 	apiSrv.TaskActive = exec.active
 	apiSrv.FlushSpending, apiSrv.ProjectKey = s.ledger.flush, s.spendingProject
