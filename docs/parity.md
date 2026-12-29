@@ -281,7 +281,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | before the first run | on purpose | every hook of yours or a project waits for your approval, with `-p` too (**approval**) |
-| `type: command`, `if`, `timeout`, `shell`, `args` | partly | `args` not on Windows, where a hook without `shell` never runs in PowerShell; matchers are RE2 |
+| `type: command`, `if`, `timeout`, `shell`, `args` | partly | on Windows `args` needs the bash of Git for Windows, and a hook without `shell` never runs in PowerShell; matchers are RE2 |
 | `type: http`, `onFailure` | on purpose | the approval names the URL, the headers and their variables; no redirects ([Hooks](configuration.md#hooks), `internal/hooks/http_test.go`, `evidence/card-404`) |
 | `async` | same | `internal/server/async_hooks_test.go` |
 | `type: mcp_tool`, `prompt`; `asyncRewake` | partly | `mcp_tool` not on the events outside a turn; a `prompt` hook without `model` asks the conversation's model ([Hooks](configuration.md#hooks), `internal/hooks/model_test.go`) |

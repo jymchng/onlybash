@@ -3,7 +3,8 @@
 // Code, other OnlyBash sessions, scripts) talk to that session directly.
 //
 // Where: $XDG_RUNTIME_DIR/onlybash/<session-id>.sock when XDG_RUNTIME_DIR is
-// set, otherwise /tmp/onlybash-socks-<uid>/<session-id>.sock
+// set, otherwise /tmp/onlybash-socks-<uid>/<session-id>.sock, on Windows in
+// the temporary folder, or ~/.obs when the path of that is too long
 // (ONLYBASH_SOCKET_DIR overrides both). The folder is 0700 and each socket
 // 0600; on Linux the server also refuses a peer whose uid is not its own.
 //
@@ -116,12 +117,26 @@ func Dir() string {
 	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
 		return filepath.Join(d, "onlybash")
 	}
-	name := fmt.Sprintf("onlybash-socks-%d", os.Getuid())
-	dir := filepath.Join(os.TempDir(), name)
-	// A socket path stops at 103 characters on macOS, whose temporary folder
-	// is long; "/ses_….sock" takes 34.
-	if len(dir) > 69 && runtime.GOOS != "windows" {
-		return filepath.Join("/tmp", name)
+	short := "/tmp"
+	if runtime.GOOS == "windows" {
+		if home, err := os.UserHomeDir(); err == nil {
+			short = home
+		}
+	}
+	return socketDir(os.TempDir(), short, os.Getuid())
+}
+
+// socketDir is the folder in temp, or in short when the paths of sockets would
+// be too long there: they stop at 103 characters on macOS and at 107 on Linux
+// and Windows, and "/ses_….sock" takes 34.
+func socketDir(temp, short string, uid int) string {
+	name := fmt.Sprintf("onlybash-socks-%d", uid)
+	dir := filepath.Join(temp, name)
+	if uid < 0 { // Windows, where a home folder is one user's
+		name = ".obs"
+	}
+	if other := filepath.Join(short, name); len(dir) > 69 && len(other) < len(dir) {
+		return other
 	}
 	return dir
 }
