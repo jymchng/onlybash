@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.215] - 2026-12-29
+
 ### Security
 
 - **Approving, trusting, installing plugins, signing in and deleting for good ask who is speaking**, and refuse a program that the agent started. This also holds for the screens `/hooks`, `/mcp` and `/plugin`. On macOS, and on Windows without a running daemon, only the environment counts. (card #521)
