@@ -180,8 +180,8 @@ func TestLoadSettingsAgainIsCheap(t *testing.T) {
 		load()
 	})
 	t.Logf("%.0f allocations, %.0f when the file has changed", n, anew)
-	if n > anew/2 {
-		t.Errorf("LoadSettings allocates %.0f times, and %.0f times when the file has changed: want at most half", n, anew)
+	if anew-n < 50 { // about 100, of which writing the file is 5
+		t.Errorf("LoadSettings allocates %.0f times, and %.0f times when the file has changed: it was taken apart again", n, anew)
 	}
 }
 
