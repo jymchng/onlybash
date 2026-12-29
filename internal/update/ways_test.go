@@ -126,7 +126,7 @@ func TestUpdateWithoutTheRightToWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer os.Chmod(dir, 0o755)
-	rel, err := Latest(context.Background())
+	rel, err := latest(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
