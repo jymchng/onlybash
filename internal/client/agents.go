@@ -903,6 +903,7 @@ func (c *Client) SessionHook(ctx context.Context, sessionID, event, kind, messag
 type SkillList struct {
 	Skills   []skills.Skill `json:"skills"`
 	Problems []string       `json:"problems,omitempty"`
+	Locked   bool           `json:"locked,omitempty"` // they come from plugins only
 	Uses     *skills.Uses   `json:"uses,omitempty"`
 }
 

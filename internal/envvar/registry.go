@@ -45,6 +45,8 @@ const (
 	DisableMouseClicks = "ONLYBASH_DISABLE_MOUSE_CLICKS"
 	// HorizontalScroll set to 0 wraps the cells of wide tables.
 	HorizontalScroll = "ONLYBASH_HORIZONTAL_SCROLL"
+	// ScrollSpeed is how many lines a notch of the wheel moves (/scroll-speed).
+	ScrollSpeed = "ONLYBASH_SCROLL_SPEED"
 )
 
 // DisableCron turns /loop and reminders off.
@@ -193,6 +195,7 @@ var Vars = []Var{
 	{TitleModel, "", "full id of the model of the conversation's provider that makes [titles](tui.md#titles) of conversations; `none` sends no request and takes the first words of the prompt (default: the newest Claude Haiku that the provider lists, for conversations with a Claude model only; not from a project's settings)"},
 	{DisableMouse, "CLAUDE_CODE_DISABLE_MOUSE", "`1` leaves the mouse to the terminal, with its own selection; `PgUp` and `PgDn` scroll"},
 	{DisableMouseClicks, "CLAUDE_CODE_DISABLE_MOUSE_CLICKS", "`1` takes only the mouse wheel: no clicks and no selecting"},
+	{ScrollSpeed, "CLAUDE_CODE_SCROLL_SPEED", "how many lines a notch of the mouse wheel moves (default 3): any number above 0 up to 20, such as `0.5` where the terminal sends many notches; `/scroll-speed` sets it"},
 	{HorizontalScroll, "", "`0` makes [wide tables](tui.md#wide-tables) fit the window; else they go sideways with the mouse. Claude Code's changelog names `CLAUDE_CODE_HORIZONTAL_SCROLL`"},
 	{DisableShip, "CLAUDE_CODE_DISABLE_SHIP", "set to 1 to turn off /ship and /steward; a watch that runs ends"},
 	{DisableCron, "CLAUDE_CODE_DISABLE_CRON", "set to 1 to turn off /loop and the tool reminder; reminders that are set do not come"},
@@ -499,7 +502,6 @@ var notApplicable = map[string]string{
 	"CLAUDE_CODE_NO_FLICKER":                     "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_PACKAGE_MANAGER":                "update with onlybash update",
 	"CLAUDE_CODE_PERFORCE":                       "no Perforce mode",
-	"CLAUDE_CODE_SCROLL_SPEED":                   "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_TMUX_TRUECOLOR":                 "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_USER_DIALOG":                    "dialogs wait for the user",
 	"CLAUDE_CODE_ALT_SCREEN":                     "terminal behaviour of Claude Code's own UI",

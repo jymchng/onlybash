@@ -41,7 +41,7 @@ var immediateCommands = map[string]bool{
 	"/reload-plugins": true,
 	"/doctor":         true, "/import": true, "/keybindings": true, "/terminal-setup": true, "/statusline": true,
 	"/changelog": true, "/login": true, "/logout": true,
-	"/focus": true, "/theme": true, "/color": true, "/permissions": true,
+	"/focus": true, "/theme": true, "/scroll-speed": true, "/color": true, "/permissions": true,
 	"/output-style": true,
 	"/diff":         true, "/copy": true, "/btw": true,
 	"/autocompact": true, "/rename": true, "/export": true,

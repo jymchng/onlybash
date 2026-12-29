@@ -386,7 +386,7 @@ func (m *model) panelContexts() (names string, field bool) {
 		return "ModelPicker Select Global", true
 	case m.skillsPanel != nil:
 		return "Settings Select Global", m.skillsPanel.searching
-	case m.info != nil && m.info.effort != nil:
+	case m.info != nil && (m.info.effort != nil || m.info.speed != nil):
 		return "EffortSlider Select Global", false
 	case m.info != nil && m.info.help:
 		return "Help Tabs Select Global", false

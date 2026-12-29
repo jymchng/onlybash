@@ -337,6 +337,7 @@ func (m *model) applySkills(msg skillsLoadedMsg) {
 	m.showCosts(msg.list.Uses)
 	if msg.show && m.skillsPanel != nil { // not closed meanwhile
 		m.openSkillsSheet(m.allSkills(), msg.list.Problems)
+		m.skillsPanel.locked = msg.list.Locked
 	}
 }
 

@@ -83,6 +83,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_TITLE_MODEL` | (OnlyBash's own) | full id of the model of the conversation's provider that makes [titles](tui.md#titles) of conversations; `none` sends no request and takes the first words of the prompt (default: the newest Claude Haiku that the provider lists, for conversations with a Claude model only; not from a project's settings) |
 | `ONLYBASH_DISABLE_MOUSE` | `CLAUDE_CODE_DISABLE_MOUSE` | `1` leaves the mouse to the terminal, with its own selection; `PgUp` and `PgDn` scroll |
 | `ONLYBASH_DISABLE_MOUSE_CLICKS` | `CLAUDE_CODE_DISABLE_MOUSE_CLICKS` | `1` takes only the mouse wheel: no clicks and no selecting |
+| `ONLYBASH_SCROLL_SPEED` | `CLAUDE_CODE_SCROLL_SPEED` | how many lines a notch of the mouse wheel moves (default 3): any number above 0 up to 20, such as `0.5` where the terminal sends many notches; `/scroll-speed` sets it |
 | `ONLYBASH_HORIZONTAL_SCROLL` | (OnlyBash's own) | `0` makes [wide tables](tui.md#wide-tables) fit the window; else they go sideways with the mouse. Claude Code's changelog names `CLAUDE_CODE_HORIZONTAL_SCROLL` |
 | `ONLYBASH_DISABLE_SHIP` | `CLAUDE_CODE_DISABLE_SHIP` | set to 1 to turn off /ship and /steward; a watch that runs ends |
 | `ONLYBASH_DISABLE_CRON` | `CLAUDE_CODE_DISABLE_CRON` | set to 1 to turn off /loop and the tool reminder; reminders that are set do not come |
@@ -534,7 +535,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_RETRY_WATCHDOG_USAGE_LIMIT_RECHECK_MS` | — retry watchdog for unattended Claude sessions (see ONLYBASH_MAX_RETRIES) |
 | `CLAUDE_CODE_SAFE_MODE` | ✅ `ONLYBASH_SAFE_MODE`: `1` starts in safe mode, as `--safe-mode` (not with `--bg`) |
 | `CLAUDE_CODE_SCRIPT_CAPS` | — no script caps |
-| `CLAUDE_CODE_SCROLL_SPEED` | — terminal behaviour of Claude Code's own UI |
+| `CLAUDE_CODE_SCROLL_SPEED` | ✅ `ONLYBASH_SCROLL_SPEED`: how many lines a notch of the mouse wheel moves (default 3): any number above 0 up to 20, such as `0.5` where the terminal sends many notches; `/scroll-speed` sets it |
 | `CLAUDE_CODE_SEND_FEEDBACK` | — no feedback drafts |
 | `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS` | ✅ `ONLYBASH_SESSIONEND_HOOKS_TIMEOUT_MS`: time limit in ms for SessionEnd hooks together, and for each without a timeout of its own (default 1500, or the longest timeout in a settings file, at most 60000) |
 | `CLAUDE_CODE_SESSION_ID` | — set by Claude Code for its own commands |
@@ -700,4 +701,4 @@ OnlyBash does with it.
 | `OTEL_LOGRECORD_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 | `OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 
-151 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+152 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
