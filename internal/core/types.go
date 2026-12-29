@@ -396,6 +396,9 @@ type Session struct {
 	// --fork-session). Without it the copy is /fork's: it works beside the
 	// original, whose /tasks lists it.
 	Branched bool `json:"branched,omitempty"`
+	// Restricted is --restricted: every turn of the session is, whoever
+	// starts it, and so is a copy.
+	Restricted bool `json:"restricted,omitempty"`
 	// Archived hides the session in the list of --resume and from --continue,
 	// until a message is sent to it. It is deleted for its age like any other.
 	Archived bool `json:"archived,omitempty"`

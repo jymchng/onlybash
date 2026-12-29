@@ -1182,8 +1182,12 @@ deny rule that names a whole tool (`WebSearch`, `Write`) removes the tool from
 the run's tool list instead of refusing each call.
 Subagents and turns started by a message inherit `disallowed_tools` and the
 other restricting keys (`tools`, `bare`, `disable_skills`, `setting_sources`,
-`mcp_config`, `strict_mcp_config`, `require_hooks`, `settings`), not
+`mcp_config`, `strict_mcp_config`, `require_hooks`, `settings`, `restricted`), not
 `allowed_tools`.
+
+Task metadata `restricted` (`"true"`) is `--restricted`. From the first task that has it on, the session
+does (`restricted` in `GET /v1/sessions/ID`), whatever later tasks say, and so do its copies. A server that
+holds sessions to it has the capability `restricted`.
 
 Task metadata `settings` is `--settings`: a JSON object with keys of
 `settings.json` that count for this run, over the settings files and under the

@@ -69,6 +69,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ANTHROPIC_DEFAULT_OPUS_MODEL` | same name | anthropic provider: the model that "opus" means in an agent or skill file |
 | `ANTHROPIC_DEFAULT_FABLE_MODEL` | same name | anthropic provider: the model that "fable" means in an agent or skill file |
 | `ONLYBASH_FORWARD_SUBAGENT_TEXT` | `CLAUDE_CODE_FORWARD_SUBAGENT_TEXT` | `1` prints the messages of subagents with `-p --output-format stream-json`, as `--forward-subagent-text` |
+| `ONLYBASH_RESTRICTED` | `CLAUDE_CODE_RESTRICTED` | `1` starts a restricted conversation, as `--restricted`; no value switches the flag off |
 | `ONLYBASH_SAFE_MODE` | `CLAUDE_CODE_SAFE_MODE` | `1` starts in safe mode, as `--safe-mode` (not with `--bg`) |
 | `ONLYBASH_EFFORT_LEVEL` | `CLAUDE_CODE_EFFORT_LEVEL` | reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
 | `MAX_THINKING_TOKENS` | same name | `0`: the model answers without thinking, where it can ([Reasoning effort](configuration.md#reasoning-effort)); a positive number turns thinking on, whatever `alwaysThinkingEnabled` says. The number itself does nothing: the effort level says how much |
@@ -527,7 +528,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_REMOTE` | — no cloud sessions |
 | `CLAUDE_CODE_REMOTE_SESSION_ID` | — no cloud sessions |
 | `CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP` | — there is no ~/.claude.json; a damaged settings file is an error that names it |
-| `CLAUDE_CODE_RESTRICTED` | — no restricted mode (use permissions) |
+| `CLAUDE_CODE_RESTRICTED` | ✅ `ONLYBASH_RESTRICTED`: `1` starts a restricted conversation, as `--restricted`; no value switches the flag off |
 | `CLAUDE_CODE_RESUME_HINT_COMMAND` | ✅ `ONLYBASH_RESUME_HINT_COMMAND`: for a script that starts OnlyBash: the name to print instead of `onlybash` in `Resume this session with:` (letters, digits, `-` and `_`; not from a settings file) |
 | `CLAUDE_CODE_RESUME_INTERRUPTED_TURN` | — Agent SDK resume behaviour |
 | `CLAUDE_CODE_RESUME_INTERRUPTED_TURN_MAX_AGE_MS` | — Agent SDK resume behaviour |

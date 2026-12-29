@@ -52,6 +52,12 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 			respondError(w, r, errBadRequest("text is required"))
 			return
 		}
+		if r.URL.Query().Get("from_agent") == "true" && r.URL.Query().Get("shell_output") != "true" || s.fromProgram(r) {
+			if err := s.takesNoMessages(r.Context(), chi.URLParam(r, "session_id")); err != nil {
+				respondError(w, r, err)
+				return
+			}
+		}
 		if body.ID == "" {
 			body.ID = core.NewID("msg_")
 		}
