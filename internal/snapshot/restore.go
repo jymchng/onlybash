@@ -250,7 +250,7 @@ func (m *Manager) busyLocked(session, key string) (err error, dying bool) {
 		} else if err == nil {
 			err = ErrProjectBusy
 		}
-		dying = dying && t.ctx.Err() != nil
+		dying = dying && (t.ctx.Err() != nil || t.over)
 	}
 	if m.restoring[key] && err == nil {
 		return ErrProjectBusy, false
@@ -497,6 +497,9 @@ func (m *Manager) plan(ctx context.Context, s *store, p *project, recs []*Record
 			if why != "" {
 				note(name, why)
 			}
+		}
+		for _, name := range r.Late {
+			note(name, ReasonEditedSince)
 		}
 		last = r
 	}

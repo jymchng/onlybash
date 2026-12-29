@@ -25,6 +25,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -243,19 +244,19 @@ func (m *model) goalIndicator() string {
 		state, set = remote.Status, remote.SetAt
 	}
 	if state == core.GoalPaused {
-		return "◎ /goal " + state
+		return "◎ /goal " + i18n.Look(state)
 	}
-	return fmt.Sprintf("◎ /goal %s (%s)", state, shortDuration(time.Since(set).Round(time.Second)))
+	return fmt.Sprintf("◎ /goal %s (%s)", i18n.Look(state), shortDuration(time.Since(set).Round(time.Second)))
 }
 
 func (g goalState) status() string {
 	if g.paused {
-		return "paused"
+		return i18n.Mark("paused")
 	}
 	if g.checking {
-		return "checking"
+		return i18n.Mark("checking")
 	}
-	return "active"
+	return i18n.Mark("active")
 }
 
 func (m *model) goalTab(width int) []string {

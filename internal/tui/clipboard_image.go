@@ -27,6 +27,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
@@ -246,7 +247,7 @@ func (m *model) pasteClipboard() tea.Cmd {
 		return nil
 	}
 	m.pasting = true
-	m.toast, m.toastUntil = "Pasting…", time.Now().Add(clipboardWait)
+	m.toast, m.toastUntil = i18n.T("Pasting…"), time.Now().Add(clipboardWait)
 	rs := []rune(m.input.Value())
 	before := string(rs[:min(m.input.Position(), len(rs))])
 	sys, remote := systemClipboard, m.opts.RemoteServer
@@ -256,9 +257,9 @@ func (m *model) pasteClipboard() tea.Cmd {
 		msg := clipboardMsg{before: before}
 		if msg.picture, msg.why = sys.picture(ctx); msg.picture != nil {
 			if err := runtime.CheckImage(msg.picture); err != nil {
-				msg.picture, msg.why = nil, "The picture cannot be sent: "+err.Error()+"."
+				msg.picture, msg.why = nil, i18n.F("The picture cannot be sent: %s.", err)
 			} else if remote {
-				msg.picture, msg.why = nil, "A picture can be pasted only when OnlyBash's daemon runs on this computer. Copy it there and paste its full path."
+				msg.picture, msg.why = nil, i18n.T("A picture can be pasted only when OnlyBash's daemon runs on this computer. Copy it there and paste its full path.")
 			}
 			return msg
 		}
@@ -287,7 +288,7 @@ func (m *model) applyClipboard(msg clipboardMsg) tea.Cmd {
 		m.notePaste(normalizePaste(msg.text))
 		return m.typeText([]rune(msg.text))
 	case msg.picture != nil && m.shellMode:
-		msg.why = "A shell command takes no picture."
+		msg.why = i18n.T("A shell command takes no picture.")
 		fallthrough
 	case msg.picture == nil:
 		m.pictureNotice(msg.why)

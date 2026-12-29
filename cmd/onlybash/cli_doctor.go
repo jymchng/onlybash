@@ -259,7 +259,13 @@ func checkProvider(cfg *config.Config, daemonRuns bool, stdout io.Writer) []stri
 		return issues
 	}
 	start := time.Now()
-	ids, err := model.ListModels(ctx, cfg.ProviderConfig())
+	list, err := model.ListModelInfo(ctx, cfg.ProviderConfig())
+	ids := make([]string, len(list))
+	for i, m := range list {
+		if ids[i] = m.ID; m.NoTools && m.ID == cfg.Model {
+			issues = append(issues, cfg.Provider+" says that the model "+m.ID+" takes no tools, and OnlyBash needs them. Pick another with /model, or start with onlybash --model ID.")
+		}
+	}
 	var p *model.Problem
 	switch {
 	case errors.As(err, &p) && p.NoAPI():

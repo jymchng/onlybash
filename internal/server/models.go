@@ -235,6 +235,9 @@ func (p *providerSet) entry(ctx context.Context, cfg *config.Config, name string
 			if m.NoVision && !slices.Contains(e.NoVision, m.ID) {
 				e.NoVision = append(e.NoVision, m.ID)
 			}
+			if m.NoTools {
+				e.NoTools = append(e.NoTools, m.ID)
+			}
 		}
 	}
 	e.Models = cfg.Settings().AllowedModels(e.Models)

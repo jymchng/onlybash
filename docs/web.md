@@ -134,7 +134,7 @@ show.
 * A POST has an `Origin` of its own, else `403 wrong_origin`; `Content-Type: application/json`, else `415`; and at most
   256 KiB, else `413`.
 * All of `/web` and `/v1` but `POST /web/sign-in` needs the session cookie **and** the header `X-OnlyBash-Web` with the
-  key from the sign-in, else `401 signed_out`. A stream too: read it with `fetch`, as `EventSource` cannot send the header.
+  key from the sign-in, else `401 signed_out`; `503 devices` when the list of devices cannot be read, which opens nothing but does not mean signed out. A stream too: read it with `fetch`, as `EventSource` cannot send the header.
 * What is not listed here is `403 not_allowed`, whatever the daemon can do.
 * `429 slow_down` has `Retry-After`, in seconds.
 
@@ -144,9 +144,9 @@ The address is `http://HOST/#code=XXXX`. The page removes the code from the addr
 
 | Request | Answer |
 | --- | --- |
-| `POST /web/sign-in {"code"}`, with `X-OnlyBash-Web: 1` | `200 {"key","device"}` and the cookie (`HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` over https; its name has the port). `401 bad_code` for a wrong, used or old code, all with the same words; `429` |
+| `POST /web/sign-in {"code","attempt"}`, with `X-OnlyBash-Web: 1` | `200 {"key","device"}` and the cookie (`HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` over https; its name has the port). `401 bad_code` for a wrong, used or old code, all with the same words; `429`. `attempt` (optional) is a secret of 32 to 64 letters and digits that the page makes for its try: with the same code and the same secret the same answer comes again for a minute, for a page whose answer was lost |
 | `GET /web/me` | `200 {"device","version"}` or `401` |
-| `POST /web/sign-out {}` | `204`; the device is forgotten and its streams end |
+| `POST /web/sign-out {}` | `204`; the device is forgotten and its streams end. `500` when that could not be written down: the browser is still signed in, and the page says so |
 
 The page keeps `key` in `localStorage`, and removes it on `401`. The key alone opens nothing either.
 
@@ -180,7 +180,7 @@ on with `Last-Event-ID` when it is.
 
 | Request | Answer |
 | --- | --- |
-| `POST /web/sessions/{id}/send {"text","id"}` | `202 {"task_id","queued"}`. The running turn reads it (`queued: true`), or a new turn starts, with the conversation's own agent, permission mode, folder and flags. `id` is made by the page, 8 to 64 letters, digits, `-` and `_`; the same one again sends nothing more and answers the same. At most 100,000 characters. `403 not_from_browser` with a sentence for a conversation in `bypassPermissions` |
+| `POST /web/sessions/{id}/send {"text","id"}` | `202 {"task_id","queued"}`. The running turn reads it (`queued: true`), or a new turn starts, with the conversation's own agent, permission mode, folder and flags. `id` is made by the page, 8 to 64 letters, digits, `-` and `_`; the same one again sends nothing more and answers the same. With `"again": true`, for a message whose answer did not come, that holds also when `onlybash web` was started anew meanwhile. At most 100,000 characters. `403 not_from_browser` with a sentence for a conversation in `bypassPermissions` |
 | `POST /v1/tasks/{id}/cancel {}` | `200`, or `409` when it is over |
 | `POST /v1/approvals/{id}/answer {"answers","comment","confirmed"}` | `200`; `409 conflict` when it was answered already, here or elsewhere; `403 not_from_browser` for an answer that is not offered; `409 confirm_required` when `confirmed` is missing |
 | `POST /v1/approvals/{id}/decision {"decision":"denied"}` | `200`; only `denied` |
@@ -214,6 +214,7 @@ The page is plain HTML, CSS and JavaScript modules, without a build step and wit
 
 | File | What it does |
 | --- | --- |
+| `index.html`, `boot.js` | the page says that it loads before any script or style is there; `boot.js` starts the rest, and says what did not come |
 | `api.js` | the only one that knows the server's addresses; reads streams and comes back after a loss |
 | `store.js`, `list.js` | the conversations and what waits for you; the list |
 | `talk.js`, `entries.js`, `question.js` | one conversation; what entries and events say; the questions |
@@ -221,4 +222,6 @@ The page is plain HTML, CSS and JavaScript modules, without a build step and wit
 
 `go test ./internal/webui` checks the headers and the files (nothing inline, no other address, no way to make markup from a
 string, the contrast of the colours) and runs the modules' tests when `node` is installed. `testdata/walk.mjs` is a walk
-through the page in a browser, against the stand-in server of `standin_test.go`; it says how to start both.
+through the page in a browser, against the stand-in server of `standin_test.go`; it says how to start both. `browser_test.go`
+opens the page in the Chrome that is installed, with files that are slow or do not come; `TestBrowserUI` in `test/e2e` walks
+through it with the built program.

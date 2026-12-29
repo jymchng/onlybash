@@ -12,6 +12,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -42,9 +43,9 @@ func (m *model) confirmExit(ctrlD bool) tea.Cmd {
 
 func (m *model) exitHint() string {
 	if m.exitByD {
-		return "ctrl+d again to exit"
+		return i18n.T("ctrl+d again to exit")
 	}
-	return "ctrl+c again to exit"
+	return i18n.T("ctrl+c again to exit")
 }
 
 // leave quits, or asks first when work would end.

@@ -1,5 +1,5 @@
 {
-  "$comment": "Built-in provider definitions: the lowest settings layer. Any field can be overridden, and new providers added, under \"providers\" in ~/.onlybash/settings.json (or a project/managed settings file) with the same shape. api: openai (Chat Completions), anthropic (Messages) or codex (ChatGPT subscription). baseUrl follows the API's own convention: OpenAI-style roots include the version (/v1), Anthropic-style roots do not. No model names or model details live here: with discoverModels the list comes from {baseUrl}/models and its first entry is the default unless settings name a model.",
+  "$comment": "Built-in provider definitions: the lowest settings layer. Any field can be overridden, and new providers added, under \"providers\" in ~/.onlybash/settings.json (or a project/managed settings file) with the same shape. api: openai (Chat Completions), responses (OpenAI's Responses API; at another baseUrl openai, unless api says it), anthropic (Messages) or codex (ChatGPT subscription). baseUrl follows the API's own convention: OpenAI-style roots include the version (/v1), Anthropic-style roots do not. No model names or model details live here: with discoverModels the list comes from {baseUrl}/models and its first entry is the default unless settings name a model.",
   "providers": {
     "anthropic": {
       "title": "Anthropic", "api": "anthropic", "aliases": ["claude"],
@@ -7,7 +7,7 @@
       "discoverModels": true
     },
     "openai": {
-      "title": "OpenAI", "api": "openai",
+      "title": "OpenAI", "api": "responses",
       "baseUrl": "https://api.openai.com/v1", "apiKeyEnv": ["OPENAI_API_KEY"], "discoverModels": true
     },
     "chatgpt": {
@@ -18,19 +18,19 @@
     },
     "opencode": {
       "title": "OpenCode Zen", "api": "openai", "aliases": ["opencode-zen", "zen"],
-      "baseUrl": "https://opencode.ai/zen/v1", "apiKeyEnv": ["OPENCODE_API_KEY"], "discoverModels": true
+      "baseUrl": "https://opencode.ai/inference/openai/v1", "apiKeyEnv": ["OPENCODE_API_KEY"], "discoverModels": true
     },
     "commandcode": {
       "title": "Command Code", "api": "openai", "aliases": ["command-code"],
-      "baseUrl": "https://api.commandcode.ai/provider/v1", "apiKeyEnv": ["COMMANDCODE_API_KEY"], "discoverModels": true
+      "baseUrl": "https://api.commandcode.ai/provider/v1", "apiKeyEnv": ["COMMANDCODE_API_KEY", "CMD_API_KEY"], "discoverModels": true
     },
     "gemini": {
       "title": "Google Gemini", "api": "openai", "aliases": ["google"],
       "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai", "apiKeyEnv": ["GEMINI_API_KEY", "GOOGLE_API_KEY"], "discoverModels": true
     },
     "xai": {
-      "title": "xAI", "api": "openai", "aliases": ["grok"],
-      "baseUrl": "https://api.x.ai/v1", "apiKeyEnv": ["XAI_API_KEY"], "discoverModels": true
+      "title": "xAI", "api": "responses", "aliases": ["grok"],
+      "baseUrl": "https://api.grok.com/v1", "apiKeyEnv": ["XAI_API_KEY"], "discoverModels": true
     },
     "mistral": {
       "title": "Mistral", "api": "openai",
@@ -38,7 +38,7 @@
     },
     "deepseek": {
       "title": "DeepSeek", "api": "openai",
-      "baseUrl": "https://api.deepseek.com/v1", "apiKeyEnv": ["DEEPSEEK_API_KEY"], "discoverModels": true,
+      "baseUrl": "https://api.deepseek.com", "apiKeyEnv": ["DEEPSEEK_API_KEY"], "discoverModels": true,
       "reasoning": {
         "replay": "reasoning_content", "efforts": ["low", "high", "max"],
         "off": {"thinking": {"type": "disabled"}}
@@ -54,7 +54,7 @@
     },
     "together": {
       "title": "Together AI", "api": "openai",
-      "baseUrl": "https://api.together.xyz/v1", "apiKeyEnv": ["TOGETHER_API_KEY"], "discoverModels": true
+      "baseUrl": "https://api.together.ai/v1", "apiKeyEnv": ["TOGETHER_API_KEY"], "discoverModels": true
     },
     "fireworks": {
       "title": "Fireworks AI", "api": "openai",

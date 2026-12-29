@@ -2,7 +2,6 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -13,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // resumeRow is one conversation /resume can switch to.
@@ -168,21 +168,15 @@ func firstLine(s string) string {
 // agoLabel writes how long ago t was: "just now", "5 minutes ago".
 func agoLabel(t time.Time) string {
 	d := time.Since(t)
-	unit := func(n int, word string) string {
-		if n == 1 {
-			return "1 " + word + " ago"
-		}
-		return fmt.Sprintf("%d %ss ago", n, word)
-	}
 	switch {
 	case d < time.Minute:
-		return "just now"
+		return i18n.T("just now")
 	case d < time.Hour:
-		return unit(int(d.Minutes()), "minute")
+		return i18n.N(int(d.Minutes()), "%d minute ago", "%d minutes ago")
 	case d < 24*time.Hour:
-		return unit(int(d.Hours()), "hour")
+		return i18n.N(int(d.Hours()), "%d hour ago", "%d hours ago")
 	}
-	return unit(int(d.Hours()/24), "day")
+	return i18n.N(int(d.Hours()/24), "%d day ago", "%d days ago")
 }
 
 // openResumePicker shows the conversations; also when this folder has none,

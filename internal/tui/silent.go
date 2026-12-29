@@ -1,9 +1,13 @@
 package tui
 
 import (
+	"fmt"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // silentWait is a provider that sends nothing (model.waiting), shown where a
@@ -25,33 +29,33 @@ func newSilentWait(ev *core.Event, now time.Time) *retryWait {
 
 func (s *silentWait) hint() string {
 	if s.local {
-		return "the model may still be loading"
+		return i18n.T("the model may still be loading")
 	}
-	return "check your network"
+	return i18n.T("check your network")
 }
 
 func (r *retryWait) silentLine(now time.Time) string {
-	what, after := "will give up in ", "giving up now"
+	what, after := i18n.T("will give up in %s"), i18n.T("giving up now")
 	switch {
 	case r.silent.again:
-		what, after = "will retry in ", "retrying now"
+		what, after = i18n.T("will retry in %s"), i18n.T("retrying now")
 	case r.silent.other:
-		what, after = "will ask another model in ", "asking another model"
+		what, after = i18n.T("will ask another model in %s"), i18n.T("asking another model")
 	}
 	left := r.until.Sub(now).Round(time.Second)
 	if left > 24*time.Hour { // API_TIMEOUT_MS=0
-		return "Waiting for the provider"
+		return i18n.T("Waiting for the provider")
 	}
 	if left > 0 {
-		after = what + shortDuration(left)
+		after = fmt.Sprintf(what, shortDuration(left))
 	}
-	return "Waiting for the provider · " + after
+	return i18n.T("Waiting for the provider") + " · " + after
 }
 
 // silentFits reports whether the hint has room behind the line; else it has
 // a line of its own. The room is measured with the longest time.
 func (m *model) silentFits(r *retryWait) bool {
-	return m.width == 0 || m.width >= len("  -  Waiting for the provider - will ask another model in 59m 59s - ")+len(r.silent.hint())
+	return m.width == 0 || m.width >= ansi.StringWidth("  -  "+i18n.T("Waiting for the provider")+" - "+i18n.F("will ask another model in %s", "59m 59s")+" - "+r.silent.hint())
 }
 
 // SilentProvider is a model.waiting event in one line, "" for its end.
