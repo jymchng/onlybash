@@ -12,6 +12,7 @@ import (
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -30,9 +31,11 @@ const (
 	agentHooksKey   = "agent_hooks"   // the file whose header has hooks
 	agentServersKey = "agent_servers" // the file that writes out MCP servers
 	agentSkillsKey  = "agent_skills"  // names, a line each
+	agentWindowKey  = "agent_compact_window"
+	agentCacheKey   = "agent_cache_ttl"
 )
 
-var agentFieldKeys = []string{agentTurnsKey, agentMemoryKey, agentOmitKey, agentColorKey, agentHooksKey, agentServersKey}
+var agentFieldKeys = []string{agentTurnsKey, agentMemoryKey, agentOmitKey, agentColorKey, agentHooksKey, agentServersKey, agentWindowKey, agentCacheKey}
 
 // maxAgentSkills is how many skills an agent starts with, as in Claude Code.
 const maxAgentSkills = 32
@@ -43,6 +46,12 @@ func (d *delegator) fields(file *agentdefs.Definition) (meta map[string]string, 
 	meta = map[string]string{}
 	if file.MaxTurns > 0 {
 		meta[agentTurnsKey] = strconv.Itoa(file.MaxTurns)
+	}
+	if file.AutoCompactWindow > 0 {
+		meta[agentWindowKey] = strconv.Itoa(file.AutoCompactWindow)
+	}
+	if file.CacheTTL != "" {
+		meta[agentCacheKey] = file.CacheTTL
 	}
 	if file.OmitClaudeMd {
 		meta[agentOmitKey] = "true"
@@ -138,6 +147,12 @@ func (d *delegator) agentServers(x *extensions, want []string) (names, warnings 
 func (e *Executor) applyAgentFields(cfg *runtime.Config, task *core.Task) {
 	md := task.Metadata
 	cfg.AgentTurns, _ = strconv.Atoi(md[agentTurnsKey])
+	if n, _ := strconv.Atoi(md[agentWindowKey]); n > 0 && cfg.AutoCompactTokens > 0 { // it only lowers
+		cfg.AutoCompactTokens = min(cfg.AutoCompactTokens, n)
+	}
+	if ttl := md[agentCacheKey]; ttl != "" && !envvar.Truthy("FORCE_PROMPT_CACHING_5M") {
+		cfg.PromptCache.TTL = ttl
+	}
 	if md[agentSkillsKey] != "" {
 		cfg.PreloadSkills = strings.Split(md[agentSkillsKey], "\n")
 	}

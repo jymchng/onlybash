@@ -453,7 +453,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `background` | same | agents are always in the background, so `true` changes nothing (`internal/runtime/tools_task.go`) (run) |
 | `hooks` | partly | after an approval; not from `--agents` ([Hooks](configuration.md#hooks)) |
 | `initialPrompt` | same | for `--agent` and the setting `agent`; not with `--input-format stream-json` (`internal/server/main_agent_test.go`) |
-| `autoCompactWindow`, `experimental` | missing | named in a warning |
+| `autoCompactWindow`, `experimental.cacheTtl` | same | [agents.md](agents.md#fields) (`internal/server/agent_fields_test.go`, `internal/agentdefs/agentdefs_test.go`) |
 | scan of a subagent's report | same | the line before a report has other words; also for a teammate and a session that the agent started ([agents.md](agents.md#what-a-report-may-hold), `internal/runtime/agent_report_internal_test.go`) |
 | built-in `Explore` and `Plan` | partly | `bash` runs only commands that read, not every command the conversation may run; they can be written to again; the other built-in agents (`claude`, `statusline-setup`, `claude-code-guide`) are missing ([Built in](agents.md#built-in), `internal/server/explore_plan_test.go`) |
 | model of a call, a file, `CLAUDE_CODE_SUBAGENT_MODEL`, `…_FORCE` | partly | a call takes a full id too; `opus` in a file is the newest, also when the conversation runs on an older Opus; with `…_FORCE` a skill with `model: inherit` is on the forced model too ([Model](agents.md#model), `internal/server/subagent_model_test.go`) |
