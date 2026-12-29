@@ -3200,6 +3200,8 @@ starts a subagent that can use tools before it gives the same verdict:
 
 - It works in the mode `dontAsk`: it may read, and run what your allow rules allow, such as
   `Bash(npm test *)`. What needs an approval is refused, whatever the mode of the conversation.
+  It has the tools for reading, commands and the web, and none for MCP servers, for changing files, for other
+  agents or for messages.
 - It has 60 seconds without `timeout`, and at most 50 turns. You see it like any subagent, and
   it costs like one: on `PostToolUse` or `PreToolUse` one for every tool call that matches.
 - A no goes back to the agent with the reason, as with `"continueOnBlock": true`. When it

@@ -142,7 +142,7 @@ func (e *EngineImpl) askHook(ctx context.Context, cfg *Config, name, prompt stri
 	if resp == nil {
 		return "", errors.New("the model did not answer")
 	}
-	return resp.Message.Content, nil
+	return plainVerdict(resp.Message.Content), nil
 }
 
 // agentType is the name of the definition a run works by, else a subagent's
