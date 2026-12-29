@@ -55,20 +55,36 @@ func (s *Server) mountTaskRoutes(r chi.Router) {
 // terminal or script, "" when it did.
 func (s *Server) SetPersonCheck(fn func(*http.Request) string) { s.notAPerson = fn }
 
+// whyNoPerson says why a request did not come from a person's terminal or
+// script, "" when it did.
+func (s *Server) whyNoPerson(r *http.Request) string {
+	if r.Header.Get(core.ProgramHeader) != "" {
+		return FromCommand
+	}
+	if s.notAPerson == nil {
+		return ""
+	}
+	return s.notAPerson(r)
+}
+
+// fromProgram reports a request of a program that a command, a hook or an MCP
+// server started. Its words are not the person's.
+func (s *Server) fromProgram(r *http.Request) bool { return s.whyNoPerson(r) == FromCommand }
+
 // personal refuses the keys of --settings that only a person can give, when
 // the request comes from somewhere else. Everything else that starts a run
 // (a schedule, a tool of the agent, another computer) has no way to send
 // settings: it gets those of the conversation it belongs to, or none. It
 // refuses /ship and /steward too, when a command of an agent sends them.
 func (s *Server) personal(r *http.Request, prompt string, meta map[string]string) error {
-	if skills.Ships(prompt) && s.notAPerson != nil && s.notAPerson(r) == FromCommand {
+	if skills.Ships(prompt) && s.fromProgram(r) {
 		return errUnprocessable("Nothing started. /ship and /steward start only from a line that a person types, and " + FromCommand)
 	}
 	keys := config.PersonalKeys(meta["settings"])
-	if len(keys) == 0 || s.notAPerson == nil {
+	if len(keys) == 0 {
 		return nil
 	}
-	if why := s.notAPerson(r); why != "" {
+	if why := s.whyNoPerson(r); why != "" {
 		return errUnprocessable("--settings: " + strings.Join(keys, " and ") + " count only when you start OnlyBash yourself, and " + why)
 	}
 	return nil
@@ -135,6 +151,13 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		Metadata:       in.Metadata,
 		CreatedAt:      now,
 		Version:        1,
+	}
+	delete(task.Metadata, core.MetaFromProgram)
+	if s.fromProgram(r) {
+		if task.Metadata == nil {
+			task.Metadata = map[string]string{}
+		}
+		task.Metadata[core.MetaFromProgram] = "true"
 	}
 	// Continuing a session preserves the conversation transcript; validate it
 	// exists and belongs to this agent so a bad id fails fast.

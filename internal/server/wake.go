@@ -459,7 +459,7 @@ func (t *turnGates) countWake(sessionID string, task *core.Task) {
 }
 
 // wakeDropped are the keys of a client's task that belong to that one turn.
-var wakeDropped = []string{"message_from", runtime.WorkflowKeywordKey, "new_session_id", core.MetaLate, core.MetaDescribe, core.MetaBrowser, core.MetaNamedFiles, core.MetaFileMentions, core.MetaPastedImages, core.MetaShellOutput, setupKey, setupOnlyKey,
+var wakeDropped = []string{"message_from", core.MetaFromProgram, runtime.WorkflowKeywordKey, "new_session_id", core.MetaLate, core.MetaDescribe, core.MetaBrowser, core.MetaNamedFiles, core.MetaFileMentions, core.MetaPastedImages, core.MetaShellOutput, setupKey, setupOnlyKey,
 	core.MetaWorkflowRunID, core.MetaWorkflowPhase, core.MetaWorkflowAttempt, metaPhaseModel, metaModeCeiling,
 	metaAMPReplyMachine, metaAMPReplySession, metaAMPReplyAgent, metaAMPCorrelation, metaAMPDelivery}
 
@@ -502,7 +502,7 @@ func (t *turnGates) Submit(ctx context.Context, task *core.Task, create func() (
 	defer t.lock(task.SessionID)()
 	if !core.IsWakeInput(task.Input) {
 		existing, err := create()
-		if err == nil && existing == nil && task.Metadata["message_from"] == "" {
+		if err == nil && existing == nil && task.Metadata["message_from"] == "" && task.Metadata[core.MetaFromProgram] == "" {
 			t.mu.Lock()
 			t.gate(task.SessionID).wakes = 0 // a person is there again
 			t.mu.Unlock()

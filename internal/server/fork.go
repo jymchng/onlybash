@@ -50,7 +50,7 @@ func (d *delegator) forkedSkill(meta map[string]string, sk *skills.Skill) {
 // Subtask implements POST /v1/sessions/{id}/subtasks: a subagent with a copy
 // of the conversation works on input, and its answer comes back as a task
 // notification. It works beside a turn of the conversation, too.
-func (e *Executor) Subtask(ctx context.Context, sessionID, input, description string) (*api.Subtask, error) {
+func (e *Executor) Subtask(ctx context.Context, sessionID, input, description string, program bool) (*api.Subtask, error) {
 	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: sessionID, Roots: true})
 	if err != nil {
 		return nil, err
@@ -68,7 +68,7 @@ func (e *Executor) Subtask(ctx context.Context, sessionID, input, description st
 	parent.Metadata, parent.Execution = last.Metadata, last.Execution
 	d := e.delegatorFor(&parent, 0)
 	child, failed := make(chan *core.Task, 1), make(chan error, 1)
-	d.fork = true
+	d.fork, d.program = true, program
 	e.srv.shells.InBackground(ctx, sessionID, description, forkName, func(bg context.Context) (string, error) {
 		answer, err := d.Delegate(runtime.WithDelegationOptions(bg, runtime.DelegationOptions{
 			Description: description, Background: true, Isolation: "none", Started: func(t *core.Task) { child <- t },

@@ -382,7 +382,7 @@ const FromCommand = "this one was started by a command, a hook or an MCP server 
 // not start, which has no task and nobody's name. A mirror is no conversation.
 // Who is at another computer is not known here; its own daemon asks there.
 func (s *Server) agentMayDelete(r *http.Request, id string, onHost bool) error {
-	if s.notAPerson == nil || s.notAPerson(r) != FromCommand {
+	if !s.fromProgram(r) {
 		return nil
 	}
 	sess, err := s.deps.Store.GetSession(r.Context(), id)
@@ -470,11 +470,9 @@ func (s *Server) postPurge(w http.ResponseWriter, r *http.Request) {
 	if s.refuseWhileDraining(w, r) {
 		return
 	}
-	if s.notAPerson != nil {
-		if why := s.notAPerson(r); why != "" {
-			respondError(w, r, errUnprocessable("nothing is deleted: only you can do that, from a terminal or a script of your own, and "+why))
-			return
-		}
+	if why := s.whyNoPerson(r); why != "" {
+		respondError(w, r, errUnprocessable("nothing is deleted: only you can do that, from a terminal or a script of your own, and "+why))
+		return
 	}
 	var in struct {
 		Path  string   `json:"path"`

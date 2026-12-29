@@ -8,9 +8,11 @@ import (
 )
 
 // What starts programs from --settings (hooks, env) is taken from a person
-// only. The daemon does not ask the client who it is: where it can, it looks
-// which process holds the other end of the connection, and whether a command,
-// a hook or an MCP server started that process.
+// only, and only a person's words authorize something. The daemon does not ask
+// the client who it is: where it can, it looks which process holds the other
+// end of the connection, and whether a command, a hook or an MCP server started
+// that process. A client that says it is such a program is believed
+// (core.ProgramHeader).
 
 const (
 	fromCommand = api.FromCommand

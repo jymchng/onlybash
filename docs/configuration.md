@@ -110,7 +110,7 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
   `disableAllHooks` in your own file unless `--settings` has it as `false`. None run with `--bare`.
 * **`env` and `hooks` are taken from you only.** A command, hook or MCP server that OnlyBash runs
   cannot start a conversation with them: `onlybash -p --settings …` ends there with a message.
-  On Linux the daemon checks which process is connected; on other systems the
+  On Linux and Windows the daemon checks which process is connected; on macOS the
   program looks at `ONLYBASH_IN_COMMAND` in its environment. A schedule, a tool of the agent and
   another computer cannot send settings at all.
 * `sandbox` can turn the [command sandbox](#command-sandbox) on or make it stricter,
@@ -2001,6 +2001,13 @@ on a web page never reaches it from there. A project's instruction files can for
 conversation ("don't push until I have looked") and the judge holds the agent to it; for a limit that must hold, use a deny or ask rule.
 What you write to a subagent, in `/subtask` or in its view while it works, counts for that subagent and the ones it starts;
 what you write in the conversation counts for all of them. Messages from other agents and sessions, and a skill's text, are never your word.
+<a id="programs-of-the-agent"></a>Neither is what a program sends that a command of the agent, a hook or an MCP server started, such as
+`onlybash -p` in a script that the agent runs. Such a prompt works as before; the judge gets it as the text of a program, which authorizes
+nothing. What you start yourself is yours: in your terminal, with `!`, in your own scripts, in CI, from cron and from another program.
+On Linux and Windows the daemon finds out who sent a prompt from the processes. On macOS the program says so itself, from
+`ONLYBASH_IN_COMMAND` in its environment. Two limits: a program that the agent has something else start for it (cron, a service of the
+system, a terminal of yours that it can type into) is taken for yours, and so can be one that runs as root. The
+[sandbox](#command-sandbox) keeps commands away from the daemon.
 Of a `!` command the judge reads the command, not its output; of `/goal` your goal, not what a check says is missing; of `/debug` what you
 say is wrong, not the logs. Text that you paste is your word. In `-p` with text from standard input the judge is told that you may not have
 written that part.
