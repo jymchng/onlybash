@@ -4,19 +4,20 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"net/url"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -478,19 +479,19 @@ func (o *overlayState) groups() []hubGroup {
 		if o.removed[h.SessionID] || (o.searching && !strings.Contains(strings.ToLower(h.Name+" "+h.Title+" "+h.Brief+" "+h.Directory+" "+h.SessionID), query)) {
 			continue
 		}
-		name := "Completed"
+		name := i18n.Mark("Completed")
 		switch {
 		case o.isPinned(h):
-			name = "Pinned"
+			name = i18n.Mark("Pinned")
 		case o.projects:
 			name = h.Directory
 			if name == "" {
-				name = "Other sessions"
+				name = i18n.Mark("Other sessions")
 			}
 		case h.group() == "needs":
-			name = "Needs input"
+			name = i18n.Mark("Needs input")
 		case h.group() == "working":
-			name = "Working"
+			name = i18n.Mark("Working")
 		}
 		pos, exists := positions[name]
 		if !exists {
@@ -714,7 +715,7 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 					o.removed[h.SessionID] = true
 					o.sel = max(0, min(o.sel, len(flat)-2))
 					o.removeID = ""
-					o.notice = fmt.Sprintf("Removed %s from this machine; it stays on %s (onlybash rm --on-host %s deletes it there)", hubDisplayName(h), h.Host, h.SessionID)
+					o.notice = i18n.F("Removed %s from this machine; it stays on %s (onlybash rm --on-host %s deletes it there)", hubDisplayName(h), h.Host, h.SessionID)
 					return m.deleteSession(h.SessionID)
 				}
 				o.removeID = h.SessionID
@@ -766,7 +767,7 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 			// Its transcript lives on the host: the CLI attaches through
 			// the daemon's proxy.
 			m.overlay = o
-			o.notice = fmt.Sprintf("%s runs on %s: open it with  onlybash attach %s:%s", hubDisplayName(h), h.Host, h.Host, h.RemoteID)
+			o.notice = i18n.F("%s runs on %s: open it with  onlybash attach %s:%s", hubDisplayName(h), h.Host, h.Host, h.RemoteID)
 			return nil
 		}
 		e := subagentEntry{
@@ -891,17 +892,17 @@ func (m *model) renderAgentHub(width, height int) string {
 	ws := m.opts.Workspace
 	info := []string{
 		st.bold.Render("OnlyBash") + " " + st.dim.Render(versionLabel(m.opts.Version)),
-		st.dim.Render("New sessions: " + m.opts.Model + " · " + ws),
-		st.dim.Render(fmt.Sprintf("%d awaiting input", len(needs))),
+		st.dim.Render(i18n.F("New sessions: %s · %s", m.opts.Model, ws)),
+		st.dim.Render(i18n.F("%d awaiting input", len(needs))),
 	}
 	for i, line := range logoLines {
 		right := fitWidth(info[i], width-logoColumn)
 		b.WriteString(st.accent.Render(padLogo(line)) + right + "\n")
 	}
 	b.WriteString("\n")
-	hint := "Your session moved to the background · enter/→ to open · esc to return · ctrl+c twice to exit"
+	hint := i18n.T("Your session moved to the background · enter/→ to open · esc to return · ctrl+c twice to exit")
 	if m.opts.AgentHub {
-		hint = "Enter/→ to open · type a task to start a session · esc to exit"
+		hint = i18n.T("Enter/→ to open · type a task to start a session · esc to exit")
 	}
 	b.WriteString("  " + st.dim.Render(fitWidth(hint, width-2)) + "\n")
 	if o.err != nil {
@@ -919,7 +920,7 @@ func (m *model) renderAgentHub(width, height int) string {
 		glyph, name := "◯", h.Name
 		switch {
 		case h.Current:
-			glyph, name = starStyle.Render("✻"), "current session"
+			glyph, name = starStyle.Render("✻"), i18n.T("current session")
 		case h.Unreachable:
 			glyph = st.yellow.Render("⚠") // the host is not answering
 		case h.State == core.TaskWaitingApproval:
@@ -943,9 +944,9 @@ func (m *model) renderAgentHub(width, height int) string {
 		}
 		if h.Unreachable {
 			if h.Reason == "" {
-				brief = "unreachable · " + h.Brief
+				brief = i18n.F("unreachable · %s", h.Brief)
 			} else {
-				brief = "unreachable: " + h.Reason + " · " + h.Brief
+				brief = i18n.F("unreachable: %s · %s", h.Reason, h.Brief)
 			}
 		}
 		if h.SpawnedBy != "" {
@@ -953,7 +954,7 @@ func (m *model) renderAgentHub(width, height int) string {
 			brief = "↳ " + h.SpawnedBy + " · " + brief
 		} else if h.FromHost != "" {
 			// On the host: a run on another machine started it.
-			brief = "↳ from " + h.FromHost + " · " + brief
+			brief = "↳ " + i18n.F("from %s", h.FromHost) + " · " + brief
 		}
 		var age string
 		if !h.Started.IsZero() {
@@ -984,17 +985,19 @@ func (m *model) renderAgentHub(width, height int) string {
 	groups := o.groups()
 	if len(groups) == 0 {
 		if o.searching {
-			fmt.Fprintf(&b, "\n  No sessions match %q\n", o.query)
+			b.WriteString("\n  " + i18n.F("No sessions match %q", o.query) + "\n")
 		} else if !o.loaded && m.opts.Client != nil {
 			if o.err == nil {
-				b.WriteString("\n  " + st.dim.Render("Loading sessions…") + "\n")
+				b.WriteString("\n  " + st.dim.Render(i18n.T("Loading sessions…")) + "\n")
 			}
 		} else {
-			b.WriteString("\n  Needs input\n  Sessions that have a question or need your decision land here\n\n  Working\n  Sessions at work, even after you exit\n\n  Completed\n  Finished sessions wait here for you to review\n")
+			b.WriteString("\n  " + i18n.T("Needs input") + "\n  " + i18n.T("Sessions that have a question or need your decision land here") +
+				"\n\n  " + i18n.T("Working") + "\n  " + i18n.T("Sessions at work, even after you exit") +
+				"\n\n  " + i18n.T("Completed") + "\n  " + i18n.T("Finished sessions wait here for you to review") + "\n")
 		}
 	}
 	for _, g := range groups {
-		b.WriteString("\n  " + st.bold.Render(g.name) + "\n")
+		b.WriteString("\n  " + st.bold.Render(i18n.Look(g.name)) + "\n")
 		for _, i := range g.rows {
 			b.WriteString(row(i))
 		}
@@ -1003,8 +1006,7 @@ func (m *model) renderAgentHub(width, height int) string {
 	// Bottom: what the hub is for, the new-session prompt, then the footer
 	// or the shortcut sheet.
 	var bottom textBuilder
-	about := "A different way to work with OnlyBash: hand off a bigger task than you would chat through, " +
-		"and OnlyBash organizes it in the sections above so you know when it needs you."
+	about := i18n.T("A different way to work with OnlyBash: hand off a bigger task than you would chat through, and OnlyBash organizes it in the sections above so you know when it needs you.")
 	if len(flat) == 0 && !o.searching && o.input == "" {
 		for _, l := range strings.Split(wrap(about, width-4), "\n") {
 			bottom.WriteString("  " + st.dim.Render(l) + "\n")
@@ -1021,12 +1023,13 @@ func (m *model) renderAgentHub(width, height int) string {
 	if o.searching {
 		bottom.WriteString("⌕ n:" + o.query + "\n")
 	} else if o.input == "" {
-		placeholder := "describe a task for a new session"
-		cursor := lipgloss.NewStyle().Reverse(true).Render(placeholder[:1])
+		placeholder := i18n.T("describe a task for a new session")
+		_, n := utf8.DecodeRuneInString(placeholder)
+		cursor := lipgloss.NewStyle().Reverse(true).Render(placeholder[:n])
 		if st.plain || inputBlurred {
-			cursor = st.dim.Render(placeholder[:1])
+			cursor = st.dim.Render(placeholder[:n])
 		}
-		bottom.WriteString(st.dim.Render("❯ ") + cursor + st.dim.Render(placeholder[1:]) + "\n")
+		bottom.WriteString(st.dim.Render("❯ ") + cursor + st.dim.Render(placeholder[n:]) + "\n")
 	} else if inputBlurred {
 		bottom.WriteString(st.dim.Render("❯ ") + o.input + "\n")
 	} else {
@@ -1036,37 +1039,37 @@ func (m *model) renderAgentHub(width, height int) string {
 	if !m.exitArmed.IsZero() {
 		bottom.WriteString("  " + st.yellow.Render(m.exitHint()) + "\n")
 	} else if !o.clearArmed.IsZero() && time.Since(o.clearArmed) < exitWindow {
-		bottom.WriteString("  esc again to clear\n")
+		bottom.WriteString("  " + i18n.T("esc again to clear") + "\n")
 	} else if o.removeID != "" {
-		bottom.WriteString("  ctrl+x again to remove\n")
+		bottom.WriteString("  " + i18n.T("ctrl+x again to remove") + "\n")
 	} else if o.searching {
-		bottom.WriteString("  enter to open · esc to clear\n")
+		bottom.WriteString("  " + i18n.T("enter to open · esc to clear") + "\n")
 	} else if o.shortcuts {
 		cols := [][3]string{
-			{"ctrl+r to rename", "ctrl+s to switch views", "ctrl+t to pin to top"},
-			{"ctrl+f to find", "ctrl+j to add a line", "alt+1…9 to open"},
-			{"alt+↑/↓ to jump groups", "ctrl+x to stop/remove", "? to close"},
+			{i18n.T("ctrl+r to rename"), i18n.T("ctrl+s to switch views"), i18n.T("ctrl+t to pin to top")},
+			{i18n.T("ctrl+f to find"), i18n.T("ctrl+j to add a line"), i18n.T("alt+1…9 to open")},
+			{i18n.T("alt+↑/↓ to jump groups"), i18n.T("ctrl+x to stop/remove"), i18n.T("? to close")},
 		}
 		for _, c := range cols {
-			line := fmt.Sprintf("  %-26s%-26s%s", c[0], c[1], c[2])
+			line := "  " + padCells(c[0], 26) + padCells(c[1], 26) + c[2]
 			bottom.WriteString(st.dim.Render(strings.TrimRight(line, " ")) + "\n")
 		}
 	} else if o.renaming {
-		bottom.WriteString("  " + st.dim.Render("enter to save · esc to cancel") + "\n")
+		bottom.WriteString("  " + st.dim.Render(i18n.T("enter to save · esc to cancel")) + "\n")
 	} else if o.replying {
 		if o.replyText != "" {
-			bottom.WriteString("  " + st.dim.Render("enter to send · esc to close · ctrl+x to stop") + "\n")
+			bottom.WriteString("  " + st.dim.Render(i18n.T("enter to send · esc to close · ctrl+x to stop")) + "\n")
 		} else {
-			bottom.WriteString("  " + st.dim.Render("enter to open · space to close · ctrl+x to stop") + "\n")
+			bottom.WriteString("  " + st.dim.Render(i18n.T("enter to open · space to close · ctrl+x to stop")) + "\n")
 		}
 	} else if o.input != "" {
-		bottom.WriteString("  enter to create · esc twice to clear · ctrl+f to find\n")
+		bottom.WriteString("  " + i18n.T("enter to create · esc twice to clear · ctrl+f to find") + "\n")
 	} else if o.cleared != "" {
-		bottom.WriteString("  Cleared · ctrl+y to restore\n")
+		bottom.WriteString("  " + i18n.T("Cleared · ctrl+y to restore") + "\n")
 	} else {
-		hint := " · ? for shortcuts"
+		hint := i18n.T(" · ? for shortcuts")
 		if selIdx >= 0 {
-			hint = " · enter to open · space to reply · ctrl+x to stop/remove · ? for shortcuts"
+			hint = i18n.T(" · enter to open · space to reply · ctrl+x to stop/remove · ? for shortcuts")
 		}
 		bottom.WriteString("  " + st.dim.Render(m.opts.Model+hint) + "\n")
 	}
@@ -1108,7 +1111,7 @@ func hubDisplayName(h hubSession) string {
 	case h.Name != "":
 		return termtext.Printable(h.Name)
 	case h.Current:
-		return "current session"
+		return i18n.T("current session")
 	}
 	return h.AgentID
 }
@@ -1282,7 +1285,7 @@ func (m *model) renderHubReply(h hubSession, width int, now time.Time) string {
 	b.WriteString(st.dim.Render("╭"+strings.Repeat("─", inner+2)+"╮") + "\n")
 	brief := h.Brief
 	if brief == "" {
-		brief = "send a prompt to start"
+		brief = i18n.T("send a prompt to start")
 	}
 	b.WriteString(line(brief))
 	if h.State.Terminal() || h.State == "" {
@@ -1291,12 +1294,12 @@ func (m *model) renderHubReply(h hubSession, width int, now time.Time) string {
 			since = h.Started
 		}
 		if !since.IsZero() {
-			b.WriteString(line(st.dim.Render("  waiting " + shortDuration(now.Sub(since).Round(time.Second)))))
+			b.WriteString(line(st.dim.Render(i18n.F("  waiting %s", shortDuration(now.Sub(since).Round(time.Second))))))
 		}
 	}
 	b.WriteString(line(""))
 	if o := m.overlay; o.replyText == "" {
-		b.WriteString(line(st.dim.Render("❯ reply")))
+		b.WriteString(line(st.dim.Render("❯ " + i18n.T("reply"))))
 	} else {
 		b.WriteString(line("❯ " + o.replyText + "█"))
 	}

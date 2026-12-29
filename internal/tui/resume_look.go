@@ -19,6 +19,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/pin"
 	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/worktree"
@@ -185,7 +186,7 @@ func (p *ResumePicker) widen(to resumeReach) tea.Cmd {
 				p.look.reading = false
 				if err != nil {
 					p.look.reach = reachHere
-					p.note = "The other conversations could not be read. " + safeLine(p.errText(err, "ctrl+a"))
+					p.note = i18n.T("The other conversations could not be read. ") + safeLine(p.errText(err, "ctrl+a"))
 					return nil
 				}
 				for id, on := range archived {
@@ -275,7 +276,7 @@ func (p *ResumePicker) Place() (string, ResumePlace) {
 func CopyResume(dir, id string) string {
 	command := "cd " + quotedPath(dir) + " && onlybash --resume " + id
 	copyToClipboard(command)
-	return "This conversation belongs to another folder. The command that opens it there is on your clipboard:\n  " + command
+	return i18n.T("This conversation belongs to another folder. The command that opens it there is on your clipboard:") + "\n  " + command
 }
 
 // quotedPath quotes a path for a shell where it has to be.
@@ -297,9 +298,9 @@ func (p *ResumePicker) showBranch() tea.Cmd {
 	k := &p.look
 	switch {
 	case k.old:
-		p.note = "This server is too old to tell the branches of conversations."
+		p.note = i18n.T("This server is too old to tell the branches of conversations.")
 	case k.branch == "" && !k.onBranch:
-		p.note = "This folder is on no git branch."
+		p.note = i18n.T("This folder is on no git branch.")
 	default:
 		k.onBranch = !k.onBranch
 		return p.refresh()
@@ -324,7 +325,7 @@ func (p *ResumePicker) rename(key tea.KeyMsg) tea.Cmd {
 			err := c.RenameSession(ctx, id, name)
 			return func(p *ResumePicker) tea.Cmd {
 				if p.note = ""; err != nil {
-					p.note = "It keeps its name. " + safeLine(p.errText(err, "ctrl+r"))
+					p.note = i18n.T("It keeps its name. ") + safeLine(p.errText(err, "ctrl+r"))
 					return nil
 				}
 				d := p.look.info[id]
@@ -413,17 +414,17 @@ func (p *ResumePicker) drawPreview(width, height int) string {
 	var b textBuilder
 	line := cutLines(&b, "", width-1)
 	row := p.row1(v.id)
-	name := cmp.Or(safeLine(p.titleOf(row)), "(untitled)")
+	name := cmp.Or(safeLine(p.titleOf(row)), i18n.T("(untitled)"))
 	line(p.st.bold.Render(name) + p.st.dim.Render(strings.Join(append([]string{""}, p.about(row)...), " · ")))
 	b.WriteString("\n")
 	room := max(1, height-6)
 	switch {
 	case v.loading:
-		line(p.st.dim.Render("Reading the conversation…"))
+		line(p.st.dim.Render(i18n.T("Reading the conversation…")))
 	case client.IsNotFound(v.err) || v.err == nil && len(v.entries) == 0:
-		line(p.st.dim.Render("It has no messages."))
+		line(p.st.dim.Render(i18n.T("It has no messages.")))
 	case v.err != nil:
-		for l := range strings.SplitSeq(ansi.Wrap("It could not be read. "+safeLine(p.errText(v.err, "space")), width-1, ""), "\n") {
+		for l := range strings.SplitSeq(ansi.Wrap(i18n.T("It could not be read. ")+safeLine(p.errText(v.err, "space")), width-1, ""), "\n") {
 			line(p.st.dim.Render(l))
 		}
 	default:
@@ -439,14 +440,14 @@ func (p *ResumePicker) drawPreview(width, height int) string {
 		}
 		above := ""
 		if start > 0 || v.earlier > 0 {
-			above = fmt.Sprintf("%s above", plural(start, "line", "lines"))
+			above = i18n.N(start, "%d line above", "%d lines above")
 			if v.earlier > 0 {
-				above += " and " + plural(v.earlier, "earlier message", "earlier messages") + " that are not shown"
+				above += i18n.N(v.earlier, " and %d earlier message that is not shown", " and %d earlier messages that are not shown")
 			}
 		}
 		line(p.st.dim.Render(above))
 	}
-	hints(line, p.st, width, "↑/↓ scroll", "enter resume", "space back")
+	hints(line, p.st, width, i18n.T("↑/↓ scroll"), i18n.T("enter resume"), i18n.T("space back"))
 	return b.String()
 }
 
@@ -456,7 +457,7 @@ func (p *ResumePicker) about(r resumeRow) []string {
 	d := p.look.info[r.id]
 	var out []string
 	if p.archived[r.id] {
-		out = append(out, "archived")
+		out = append(out, i18n.T("archived"))
 	}
 	if d.Background {
 		out = append(out, "bg")
@@ -488,43 +489,43 @@ func sizeLabel(n int64) string {
 func (p *ResumePicker) keys() []string {
 	k := &p.look
 	if k.name != nil {
-		return []string{"enter save the name", "esc cancel"}
+		return []string{i18n.T("enter save the name"), i18n.T("esc cancel")}
 	}
-	look, end := "space preview", "esc cancel"
+	look, end := i18n.T("space preview"), i18n.T("esc cancel")
 	if k.typing {
-		look, end = "ctrl+v preview", "esc end typing"
+		look, end = i18n.T("ctrl+v preview"), i18n.T("esc end typing")
 	}
 	if p.state == resumeSearching {
-		end = "esc stop searching"
+		end = i18n.T("esc stop searching")
 	}
-	put, see := "ctrl+e archive", "ctrl+s show archived"
+	put, see := i18n.T("ctrl+e archive"), i18n.T("ctrl+s show archived")
 	if p.archived[p.Selected()] {
-		put = "ctrl+e bring back"
+		put = i18n.T("ctrl+e bring back")
 	}
 	if p.all {
-		see = "ctrl+s hide archived"
+		see = i18n.T("ctrl+s hide archived")
 	}
-	out := []string{"↑/↓ select", "enter resume", end, look, "ctrl+r rename"}
+	out := []string{i18n.T("↑/↓ select"), i18n.T("enter resume"), end, look, i18n.T("ctrl+r rename")}
 	none := len(p.rows) == 0
 	if none {
 		out = []string{end}
 	}
 	if k.reach == reachAll {
-		out = append(out, "ctrl+a this folder")
+		out = append(out, i18n.T("ctrl+a this folder"))
 	} else {
-		out = append(out, "ctrl+a all projects")
+		out = append(out, i18n.T("ctrl+a all projects"))
 	}
 	if len(k.tops) > 1 {
 		if k.reach == reachTrees {
-			out = append(out, "ctrl+w this worktree")
+			out = append(out, i18n.T("ctrl+w this worktree"))
 		} else {
-			out = append(out, "ctrl+w all worktrees")
+			out = append(out, i18n.T("ctrl+w all worktrees"))
 		}
 	}
 	if k.onBranch {
-		out = append(out, "ctrl+b all branches")
+		out = append(out, i18n.T("ctrl+b all branches"))
 	} else if k.branch != "" {
-		out = append(out, "ctrl+b this branch")
+		out = append(out, i18n.T("ctrl+b this branch"))
 	}
 	if none {
 		return out
@@ -534,17 +535,19 @@ func (p *ResumePicker) keys() []string {
 
 // none says that there are no conversations where the picker looks.
 func (p *ResumePicker) none() string {
-	what := "No conversations"
+	texts := [3]string{i18n.T("No conversations in this project. ctrl+a lists those of all projects."),
+		i18n.T("No conversations in the worktrees of this repository."), i18n.T("No conversations in any project.")}
 	if p.look.current != "" {
-		what = "No other conversations"
+		texts = [3]string{i18n.T("No other conversations in this project. ctrl+a lists those of all projects."),
+			i18n.T("No other conversations in the worktrees of this repository."), i18n.T("No other conversations in any project.")}
 	}
 	switch p.look.reach {
 	case reachTrees:
-		return what + " in the worktrees of this repository."
+		return texts[1]
 	case reachAll:
-		return what + " in any project."
+		return texts[2]
 	}
-	return what + " in this project. ctrl+a lists those of all projects."
+	return texts[0]
 }
 
 // WithTrees lists the conversations of all worktrees from the start.
@@ -552,15 +555,15 @@ func (p *ResumePicker) WithTrees() { p.look.trees = true }
 
 // where says whose conversations are listed.
 func (p *ResumePicker) where() string {
-	text := "this project (" + safeLine(p.scope) + ")"
+	text := i18n.F("this project (%s)", safeLine(p.scope))
 	switch p.look.reach {
 	case reachTrees:
-		text = "all worktrees of this repository"
+		text = i18n.T("all worktrees of this repository")
 	case reachAll:
-		text = "all projects"
+		text = i18n.T("all projects")
 	}
 	if p.look.onBranch {
-		text = "branch " + safeLine(p.look.branch) + " · " + text
+		text = i18n.F("branch %s · %s", safeLine(p.look.branch), text)
 	}
 	return text
 }

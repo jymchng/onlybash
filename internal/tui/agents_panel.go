@@ -5,7 +5,6 @@ package tui
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -302,14 +301,14 @@ func (m *model) renderAgentPanel(width int) (string, []footerSpan) {
 		}
 		var left, right string
 		if r.entry == idleRow {
-			left = fmt.Sprintf("%s %d idle agents", marker, r.idle)
+			left = marker + " " + i18n.F("%d idle agents", r.idle)
 		} else if e == nil {
 			left = marker + " main"
 		} else {
 			left = marker + " " + e.displayName() + "  " + e.label()
 			right = shortDuration(e.elapsed(now))
 			if e.Tokens > 0 {
-				right += " · ↓ " + humanTokens(e.Tokens) + " tokens"
+				right += " · ↓ " + i18n.F("%s tokens", humanTokens(e.Tokens))
 			}
 		}
 		// Fit: the label truncates first, the metrics column stays put.
@@ -354,7 +353,7 @@ func (m *model) renderAgentPanel(width int) (string, []footerSpan) {
 		spans = append(spans, footerSpan{Line: k, Col: 0, End: lipgloss.Width(plainLine), Index: ri})
 	}
 	if hidden := len(agents) - (end - start); hidden > 0 {
-		more := fmt.Sprintf("  … +%d more", hidden)
+		more := i18n.F("  … +%d more", hidden)
 		b.WriteString(st.dim.Render(more) + "\n")
 	}
 	return b.String(), spans
@@ -729,14 +728,14 @@ func (m *model) sendToAgent(e subagentEntry, text string) tea.Cmd {
 
 // agentActionFailed says what did not happen, before errText's reason.
 var agentActionFailed = map[string]string{
-	"stop":       "Could not stop the agent. ",
-	"send":       "Your message was not sent. ",
-	"reply":      "Your reply was not sent. ",
-	"delete":     "The session is not deleted. ",
-	"start":      "The session did not start. ",
-	"rename":     "The new name is not saved. ",
-	"pin":        "The pin is not saved. ",
-	"clear goal": "The goal is not cleared. ",
+	"stop":       i18n.Mark("Could not stop the agent. "),
+	"send":       i18n.Mark("Your message was not sent. "),
+	"reply":      i18n.Mark("Your reply was not sent. "),
+	"delete":     i18n.Mark("The session is not deleted. "),
+	"start":      i18n.Mark("The session did not start. "),
+	"rename":     i18n.Mark("The new name is not saved. "),
+	"pin":        i18n.Mark("The pin is not saved. "),
+	"clear goal": i18n.Mark("The goal is not cleared. "),
 }
 
 // applyAgentAction folds a stop/send result into the model.
@@ -756,7 +755,7 @@ func (m *model) applyAgentAction(msg agentActionMsg) tea.Cmd {
 				delete(m.overlay.removed, msg.key)
 			}
 		}
-		text := agentActionFailed[msg.what] + m.errText(msg.err, "")
+		text := i18n.Look(agentActionFailed[msg.what]) + m.errText(msg.err, "")
 		switch {
 		case m.overlay != nil: // the hub covers the conversation
 			m.overlay.failed = text
@@ -783,7 +782,7 @@ func (m *model) applyAgentAction(msg agentActionMsg) tea.Cmd {
 			e.State = core.TaskRunning
 			e.Finished = time.Time{}
 			e.Activity = ""
-			m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf("● Agent %q was resumed by the user", cmp.Or(e.Teammate, e.Brief)))+"\n\n")
+			m.history = append(m.history, m.styles.dim.Render("● "+i18n.F("Agent %q was resumed by the user", cmp.Or(e.Teammate, e.Brief)))+"\n\n")
 		}
 		return tea.Batch(m.ensurePolling(), m.loadView())
 	}
