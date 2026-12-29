@@ -93,7 +93,7 @@ phone a conversation takes the whole page; from 860 pixels on the list stands be
 * **When a question waits** its conversation is counted in the page's title, and a phone vibrates shortly while the page is
   open (an iPhone cannot do that for a page). Nothing is sent when the page is closed: a browser is then reached only
   through the push service of its maker, so your computer would have to send to an outside service each time.
-  A [`Notification` hook](hooks.md) can call a service that you choose yourself.
+  A [`Notification` hook](configuration.md#hooks) can call a service that you choose yourself.
 * **Without a connection** the page says so and goes on by itself where it was. A page that you do not look at holds no
   connection; it catches up when you come back.
 * **Long conversations** open at the end; earlier entries come as you scroll up.
