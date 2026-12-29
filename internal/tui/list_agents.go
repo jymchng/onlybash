@@ -4,12 +4,13 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // maxListedSessions bounds /list-agents' other sessions, the newest first.
@@ -24,7 +25,7 @@ type agentsListedMsg struct {
 func (m *model) listAgentsCommand() tea.Cmd {
 	c, current := m.opts.Client, m.sessionID
 	if c == nil {
-		m.sessionReply("/list-agents", "No server to ask.", true)
+		m.sessionReply("/list-agents", i18n.T("No server to ask."), true)
 		return nil
 	}
 	known := make(map[string]bool, len(m.agentNames))
@@ -46,12 +47,12 @@ func (m *model) applyAgentsListed(msg *agentsListedMsg) {
 	}
 	var b textBuilder
 	if m.sessionID != "" {
-		b.WriteString("This session: " + firstNonEmptyStr(oneLine(m.opts.SessionTitle), "(no name; /rename gives it one)") + " · " + m.sessionID + "\n")
+		b.WriteString(i18n.T("This session: ") + firstNonEmptyStr(oneLine(m.opts.SessionTitle), i18n.T("(no name; /rename gives it one)")) + " · " + m.sessionID + "\n")
 	}
 	if len(m.subagents) > 0 {
-		b.WriteString("Subagents")
+		b.WriteString(i18n.T("Subagents"))
 		for _, a := range m.subagents {
-			b.WriteString("\n  " + firstNonEmptyStr(oneLine(a.Name), a.AgentID) + " · " + strings.ToLower(string(a.State)))
+			b.WriteString("\n  " + firstNonEmptyStr(oneLine(a.Name), a.AgentID) + " · " + stateWord(strings.ToLower(string(a.State))))
 			if a.Brief != "" {
 				b.WriteString(" · " + oneLine(a.Brief))
 			}
@@ -70,12 +71,12 @@ func (m *model) applyAgentsListed(msg *agentsListedMsg) {
 		if h.Host != "" {
 			name = h.Host + ":" + name
 		}
-		state := "idle"
+		state := i18n.T("idle")
 		switch {
 		case h.Unreachable:
-			state = "offline"
+			state = i18n.T("offline")
 		case h.TaskID != "" && !h.State.Terminal():
-			state = "working"
+			state = i18n.T("working")
 		}
 		row := name + " · " + state + " · " + h.SessionID
 		if h.Directory != "" {
@@ -84,12 +85,12 @@ func (m *model) applyAgentsListed(msg *agentsListedMsg) {
 		rows = append(rows, row)
 	}
 	if len(rows) == 0 {
-		b.WriteString("No other sessions.")
+		b.WriteString(i18n.T("No other sessions."))
 	} else {
-		b.WriteString("Other sessions")
+		b.WriteString(i18n.T("Other sessions"))
 		for i, r := range rows {
 			if i == maxListedSessions {
-				fmt.Fprintf(&b, "\n  … %d more (onlybash sockets)", len(rows)-i)
+				b.WriteString("\n  " + i18n.F("… %d more (onlybash sockets)", len(rows)-i))
 				break
 			}
 			b.WriteString("\n  " + r)

@@ -26,7 +26,7 @@ func TestSandboxFollowsTheConversation(t *testing.T) {
 		return k
 	}
 	confined := func(k *core.Task) bool {
-		ex, _, err := h.srv.executor.executorFor(ctx, &core.Agent{}, t.TempDir(), core.PermAuto, nil, sandboxDirs(k), nil, asked{})
+		ex, _, err := h.srv.executor.executorFor(ctx, &core.Agent{}, t.TempDir(), core.PermAuto, nil, sandboxDirs(k), nil, asked{}, false)
 		if err != nil {
 			return true // there is no sandbox here, and nothing runs
 		}

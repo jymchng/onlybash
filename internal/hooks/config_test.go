@@ -59,7 +59,7 @@ func TestParseReportsEveryProblem(t *testing.T) {
 		{"if without a tool", `{"Stop":[{"hooks":[{"type":"command","command":"x","if":"Bash"}]}]}`, StateInvalid, "if"},
 		{"unknown event", `{"NoSuchEvent":[{"hooks":[{"type":"command","command":"x"}]}]}`, StateUnsupported, "NoSuchEvent"},
 		{"event there is not", `{"NoSuchEvent":[{"hooks":[{"type":"command","command":"x"}]}]}`, StateUnsupported, "no NoSuchEvent event"},
-		{"agent handler", `{"Stop":[{"hooks":[{"type":"agent","prompt":"x"}]}]}`, StateUnsupported, "prompt"},
+		{"agent handler", `{"PermissionRequest":[{"hooks":[{"type":"agent","prompt":"x"}]}]}`, StateUnsupported, "PermissionRequest"},
 		{"prompt at a start", `{"SessionStart":[{"hooks":[{"type":"prompt","prompt":"x"}]}]}`, StateUnsupported, "SessionStart"},
 		{"server at an end", `{"SessionEnd":[{"hooks":[{"type":"mcp_tool","server":"s","tool":"t"}]}]}`, StateUnsupported, "SessionEnd"},
 	} {

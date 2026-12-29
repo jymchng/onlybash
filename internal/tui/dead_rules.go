@@ -8,6 +8,7 @@ import (
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/rulecheck"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -98,7 +99,7 @@ func DeadRuleLines(dead []DeadRule) []string {
 	var out []string
 	for i, d := range dead {
 		if i == maxDeadRules {
-			return append(out, "There is more that has no effect. To see it all: onlybash config check")
+			return append(out, i18n.T("There is more that has no effect. To see it all: onlybash config check"))
 		}
 		out = append(out, d.Text)
 	}

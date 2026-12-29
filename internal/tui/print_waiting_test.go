@@ -31,6 +31,16 @@ func TestWaitingNote(t *testing.T) {
 	}
 }
 
+// An administrator's hook that gave no answer is said, whatever the output is.
+func TestMissedManagedHookNote(t *testing.T) {
+	var out bytes.Buffer
+	(&waitingNote{}).see(&Options{Err: &out, OutputFormat: "json"}, &core.Event{Type: "hook.missed",
+		Data: map[string]any{"event": "PreToolUse", "source": "managed", "name": "check.sh", "why": "took longer than 5s"}})
+	if got := out.String(); got != "Warning: your administrator's PreToolUse hook \"check.sh\" took longer than 5s. The run goes on without it.\n" {
+		t.Errorf("%q", got)
+	}
+}
+
 // Card #P128: what ran past the wait is named, also where stderr is no terminal.
 func TestWaitedNote(t *testing.T) {
 	var out bytes.Buffer

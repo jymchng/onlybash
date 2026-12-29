@@ -1,0 +1,30 @@
+onlybash: bypassPermissions not supported in restricted mode
+EXIT 1
+onlybash: --restricted works with none of --safe-mode, --
+plugin-dir and --plugin-url
+EXIT 2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -325,6 +325,9 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 			extra = map[string]string{metaModeCeiling: string(c)}
 		}
 	}
+	if err := cs.srv.executor.noMessages(ctx, sessionID); err != nil {
+		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
+	}
 	text := runtime.CrossSessionText(req.From, req.ReplyTo, req.Message, req.Wait)
 	resp := ctlsock.Response{OK: true, SessionID: sessionID, PermissionMode: extra[metaModeCeiling]}
 	from := req.ReplyTo

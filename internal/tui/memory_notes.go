@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/memory"
 )
 
@@ -53,7 +54,7 @@ func (p *memorySheet) deleteKey(m *model, key string) bool {
 		err = p.notes.Delete(context.Background(), x.Name, now.Version)
 	}
 	if err != nil {
-		p.problem = "Not deleted. " + m.errText(err, "")
+		p.problem = i18n.T("Not deleted. ") + m.errText(err, "")
 		return true
 	}
 	selected := p.selected
@@ -67,7 +68,7 @@ func (p *memorySheet) noteHint() string {
 	case x == nil:
 		return ""
 	case p.deleting == p.selected:
-		return "d again deletes this note and its line in MEMORY.md · esc keep it"
+		return i18n.T("d again deletes this note and its line in MEMORY.md · esc keep it")
 	}
-	return "↑/↓ choose · enter open · d delete · tab auto-memory · esc close"
+	return i18n.T("↑/↓ choose · enter open · d delete · tab auto-memory · esc close")
 }

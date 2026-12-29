@@ -150,7 +150,17 @@ func unzip(archive, cache string) (string, error) {
 }
 
 func unpackAll(zr *zip.Reader, dir string) error {
-	if len(zr.File) > MaxFiles {
+	return unpackInto(zr, dir, &room{files: MaxFiles, bytes: MaxBytes})
+}
+
+// room is what may still be unpacked.
+type room struct {
+	files int
+	bytes int64
+}
+
+func unpackInto(zr *zip.Reader, dir string, left *room) error {
+	if left.files -= len(zr.File); left.files < 0 {
 		return errs.Errorf("more than %d files", MaxFiles)
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -161,7 +171,6 @@ func unpackAll(zr *zip.Reader, dir string) error {
 		return err
 	}
 	defer func() { _ = root.Close() }()
-	left := int64(MaxBytes)
 	for _, f := range zr.File {
 		p := path.Clean(strings.ReplaceAll(f.Name, "\\", "/"))
 		if !filepath.IsLocal(filepath.FromSlash(p)) {
@@ -180,11 +189,11 @@ func unpackAll(zr *zip.Reader, dir string) error {
 		if err := root.MkdirAll(filepath.FromSlash(path.Dir(p)), 0o700); err != nil {
 			return err
 		}
-		n, err := unpackFile(root, f, filepath.FromSlash(p), 0o600|mode.Perm()&0o100, left)
+		n, err := unpackFile(root, f, filepath.FromSlash(p), 0o600|mode.Perm()&0o100, max(left.bytes, 0))
+		left.bytes -= n
 		if err != nil {
 			return err
 		}
-		left -= n
 	}
 	return nil
 }

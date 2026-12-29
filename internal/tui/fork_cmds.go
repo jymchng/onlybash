@@ -5,7 +5,6 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"strings"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/worktree"
 )
 
@@ -32,7 +32,7 @@ func (m *model) forkCommand(args string) tea.Cmd {
 	prompt := strings.TrimSpace(args)
 	command := strings.TrimSpace("/fork " + prompt)
 	if m.sessionID == "" || m.opts.Client == nil {
-		m.sessionReply(command, "Nothing to fork yet. Send a message first.", true)
+		m.sessionReply(command, i18n.T("Nothing to fork yet. Send a message first."), true)
 		return nil
 	}
 	c, agentID, from := m.opts.Client, m.opts.AgentID, m.sessionID
@@ -80,11 +80,11 @@ func forkFolder(ctx context.Context, ws string, moved bool, meta map[string]stri
 	switch {
 	case main != "":
 		meta[projectDirKey] = main
-		return main, "It runs in the origin tree, " + main + "."
+		return main, i18n.F("It runs in the origin tree, %s.", main)
 	case !linked && moved:
-		return ws, "It runs in the origin tree, " + ws + "."
+		return ws, i18n.F("It runs in the origin tree, %s.", ws)
 	case linked || config.Worktrees(ws, flag).BgIsolation == config.IsolateNone:
-		return ws, "It edits this checkout."
+		return ws, i18n.T("It edits this checkout.")
 	}
 	return ws, ""
 }
@@ -96,16 +96,16 @@ func (m *model) forked(msg *forkedMsg) tea.Cmd {
 	}
 	switch {
 	case msg.err != nil:
-		m.sessionReply(msg.command, "Could not fork. "+m.errText(msg.err, msg.command), true)
+		m.sessionReply(msg.command, i18n.T("Could not fork. ")+m.errText(msg.err, msg.command), true)
 	case msg.prompted:
-		m.sessionReply(msg.command, fmt.Sprintf("Copy running in the background: %s (%s). You stay here; onlybash attach %s opens it.%s", msg.title, msg.id, msg.id, where), false)
+		m.sessionReply(msg.command, i18n.F("Copy running in the background: %s (%s). You stay here; onlybash attach %s opens it.%s", msg.title, msg.id, msg.id, where), false)
 	default:
-		m.sessionReply(msg.command, fmt.Sprintf("Copy waiting in the background: %s (%s). You stay here; onlybash attach %s opens it for its first prompt.%s", msg.title, msg.id, msg.id, where), false)
+		m.sessionReply(msg.command, i18n.F("Copy waiting in the background: %s (%s). You stay here; onlybash attach %s opens it for its first prompt.%s", msg.title, msg.id, msg.id, where), false)
 	}
 	return m.loadHub(true)
 }
 
-const nothingToGive = "There is no conversation to give along yet: send a message first."
+var nothingToGive = i18n.Mark("There is no conversation to give along yet: send a message first.")
 
 // subtaskMsg reports /subtask.
 type subtaskMsg struct {
@@ -120,10 +120,10 @@ func (m *model) subtaskCommand(args string) tea.Cmd {
 	task := strings.TrimSpace(args)
 	switch {
 	case task == "":
-		m.sessionReply("/subtask", "Usage: /subtask <task>. A subagent that has this conversation works on it while you go on.", true)
+		m.sessionReply("/subtask", i18n.T("Usage: /subtask <task>. A subagent that has this conversation works on it while you go on."), true)
 		return nil
 	case m.sessionID == "" || m.opts.Client == nil:
-		m.sessionReply("/subtask "+task, nothingToGive, true)
+		m.sessionReply("/subtask "+task, i18n.Look(nothingToGive), true)
 		return nil
 	}
 	c, id := m.opts.Client, m.sessionID
@@ -138,14 +138,14 @@ func (m *model) subtaskCommand(args string) tea.Cmd {
 
 func (m *model) subtaskStarted(msg *subtaskMsg) tea.Cmd {
 	if msg.err != nil {
-		text := "Could not start it. " + m.errText(msg.err, msg.command)
+		text := i18n.T("Could not start it. ") + m.errText(msg.err, msg.command)
 		if client.IsConflict(msg.err) && strings.Contains(msg.err.Error(), "there is no conversation yet") {
-			text = nothingToGive
+			text = i18n.Look(nothingToGive)
 		}
 		m.sessionReply(msg.command, text, true)
 		return nil
 	}
-	m.sessionReply(msg.command, "A subagent with this conversation works on it. Its answer comes back here.", false)
+	m.sessionReply(msg.command, i18n.T("A subagent with this conversation works on it. Its answer comes back here."), false)
 	if msg.conv != m.sessionID {
 		return nil // another conversation is on screen by now
 	}

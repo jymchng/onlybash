@@ -11,12 +11,14 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
-const speedSliderHint = "←/→ to adjust · the wheel tries it · r to reset · enter to save · esc to cancel"
+var speedSliderHint = i18n.Mark("←/→ to adjust · the wheel tries it · r to reset · enter to save · esc to cancel")
 
 // scrollSpeeds are the stops of the slider; the variable takes any up to 20.
 var scrollSpeeds = []float64{0.25, 0.5, 0.75, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
@@ -50,12 +52,12 @@ func (m *model) wheelLines() int {
 }
 
 func speedWords(v float64) string {
-	words := strconv.FormatFloat(v, 'f', -1, 64) + " lines a notch"
+	words := i18n.F("%s lines a notch", strconv.FormatFloat(v, 'f', -1, 64))
 	switch v {
 	case 1:
-		words = "1 line a notch"
+		words = i18n.T("1 line a notch")
 	case scrollLines:
-		words += " (default)"
+		words += i18n.T(" (default)")
 	}
 	return words
 }
@@ -68,9 +70,9 @@ func (m *model) scrollSpeedCommand(args string) {
 	case ok:
 		m.saveSpeed(v)
 	case args != "":
-		m.sessionReply("/scroll-speed", "Give a number above 0 up to 20, or default", true)
+		m.sessionReply("/scroll-speed", i18n.T("Give a number above 0 up to 20, or default"), true)
 	case m.opts.ScreenReader != "":
-		m.sessionReply("/scroll-speed", speedWords(m.scrollSpeed())+". /scroll-speed <number> changes it.", false)
+		m.sessionReply("/scroll-speed", i18n.F("%s. /scroll-speed <number> changes it.", speedWords(m.scrollSpeed())), false)
 	default:
 		now, near := m.scrollSpeed(), 0
 		for i, s := range scrollSpeeds {
@@ -78,7 +80,7 @@ func (m *model) scrollSpeedCommand(args string) {
 				near = i
 			}
 		}
-		m.info = &infoSheet{tabs: []string{"Scroll speed"}, speed: &speedSlider{near}}
+		m.info = &infoSheet{tabs: []string{i18n.Mark("Scroll speed")}, speed: &speedSlider{near}}
 		m.menuOpen, m.mentionOpen = false, false
 	}
 }
@@ -97,7 +99,7 @@ func (m *model) saveSpeed(v float64) {
 		return
 	}
 	m.clicked().notch = 0
-	m.sessionReply("/scroll-speed", "The mouse wheel scrolls "+speedWords(v), false)
+	m.sessionReply("/scroll-speed", i18n.T("The mouse wheel scrolls ")+speedWords(v), false)
 }
 
 func (m *model) handleSpeedKey(msg tea.KeyMsg) {
@@ -124,8 +126,9 @@ func (m *model) handleSpeedKey(msg tea.KeyMsg) {
 func (m *model) speedTab() []string {
 	st, sel := m.styles, m.info.speed.sel
 	bar := st.dim.Render(strings.Repeat("──", sel)) + st.cyan.Render("▲") + st.dim.Render(strings.Repeat("──", len(scrollSpeeds)-1-sel))
+	slow, fast := i18n.T("Slower"), i18n.T("Faster")
 	return []string{
-		st.dim.Render("Slower" + strings.Repeat(" ", 2*len(scrollSpeeds)-1-len("SlowerFaster")) + "Faster"),
+		st.dim.Render(slow + strings.Repeat(" ", max(1, 2*len(scrollSpeeds)-1-lipgloss.Width(slow+fast))) + fast),
 		bar, "", speedWords(scrollSpeeds[sel]),
 	}
 }

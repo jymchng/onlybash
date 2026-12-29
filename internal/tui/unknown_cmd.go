@@ -13,6 +13,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/editdist"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -75,7 +76,7 @@ func (m *model) lookUpCommand(text string) tea.Cmd {
 func (m *model) applyLookedUp(msg commandLookedUpMsg) tea.Cmd {
 	if msg.err != nil {
 		name, _ := skills.CutCommand(msg.text)
-		m.commandProblem(msg.text, name+" did not run: the skills could not be read. "+m.errText(msg.err, ""))
+		m.commandProblem(msg.text, i18n.F("%s did not run: the skills could not be read. ", name)+m.errText(msg.err, ""))
 		return nil
 	}
 	m.applySkills(skillsLoadedMsg{list: msg.list, agents: m.agentDefs})
@@ -94,9 +95,9 @@ func (m *model) applyLookedUp(msg commandLookedUpMsg) tea.Cmd {
 
 func (m *model) reportUnknownCommand(text string) {
 	name, _ := skills.CutCommand(text)
-	said := "Unknown command: " + name
+	said := i18n.F("Unknown command: %s", name)
 	if near := m.nearestCommand(name); near != "" {
-		said += ". Did you mean " + near + "?"
+		said = i18n.F("Unknown command: %s. Did you mean %s?", name, near)
 	}
 	m.commandProblem(text, said)
 }
