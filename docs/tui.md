@@ -521,7 +521,9 @@ row's number only moves the cursor there so typing starts (digits typed there
 are text). Several questions end on a review tab (`Library:   React` …
 `Submit answers` / `Cancel`). The transcript then shows `● Answered
 OnlyBash's questions:` with `· question → answer` lines. `Esc` declines
-(`● Declined to answer OnlyBash's questions:`) and ends the turn. The
+(`● Declined to answer OnlyBash's questions:`) and ends the turn. Commands and other
+calls that the agent had planned in the same reply after the question do not run: it
+decides again when it has read your answer. The
 spinner rests while the dialog is open.
 
 `Run outside the sandbox` is the prompt for a command that leaves the command
