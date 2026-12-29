@@ -14,6 +14,7 @@ import (
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/shell"
 )
 
@@ -75,7 +76,7 @@ func (e *Entry) withHelper(ctx context.Context, cfg ServerConfig, dir, home stri
 	case ScopeUser:
 		cmd.Dir = home
 	}
-	env = append(env, "CLAUDE_CODE_MCP_SERVER_NAME="+e.Name, "CLAUDE_CODE_MCP_SERVER_URL="+url)
+	env = append(env, sandbox.InCommand+"=1", "CLAUDE_CODE_MCP_SERVER_NAME="+e.Name, "CLAUDE_CODE_MCP_SERVER_URL="+url)
 	if e.Root != "" {
 		cmd.Dir = e.Root
 		env = append(env, "CLAUDE_PLUGIN_ROOT="+e.Root)

@@ -242,6 +242,22 @@ func TestListAgents(t *testing.T) {
 	}
 }
 
+// Conversations without a name, such as those of -p, are told apart by what was
+// asked last.
+func TestListAgentsWithoutANameOfTheirOwn(t *testing.T) {
+	m := newModel(plainOpts())
+	m.applyAgentsListed(&agentsListedMsg{sessions: []hubSession{
+		{SessionID: "ses_a", Name: "onlybash-cli", Brief: "count the tests of the parser and of the printer"},
+		{SessionID: "ses_b", Name: "onlybash-cli", Title: "parser", Brief: "go on"}, {SessionID: "ses_c", Name: "helper", Brief: "go on"},
+	}})
+	got := saidInHistory(&m)
+	for _, want := range []string{"“count the tests of the parser and of th…” · idle · ses_a", "parser · idle · ses_b", "helper · idle · ses_c"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in\n%s", want, got)
+		}
+	}
+}
+
 func TestSmallCommandNames(t *testing.T) {
 	m := newModel(plainOpts())
 	for typed, want := range map[string]string{"/bashes": "/tasks", "/peers": "/list-agents", "/settings": "/config", "/stats": "/stats", "/stop": "/stop", "/debug": "/debug"} {

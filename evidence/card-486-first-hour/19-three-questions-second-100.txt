@@ -1,0 +1,30 @@
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(Kid one)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Bash(mkdir -p c-three)
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 7s, ran 2 agents · 1 declined
+
+
+✻ Noodled for 7s · 18.8k tokens
+
+❯ and what now
+  ⎿  Queued · ctrl+x ctrl+s to send now
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Bash command · @general-purpose
+
+  mkdir -p kid-two
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for `mkdir` commands this session
+    3. Yes, and don't ask again in this project
+       saves Bash(mkdir -p kid-two) in
+       /data/workspace/wt/tmp-486/runs/project/.onlybash/settings.local.json
+    4. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · tab to add a comment · esc to cancel
+

@@ -41,7 +41,7 @@ const (
 
 // ImageGoneText stands for an image whose copy is missing.
 const (
-	imageRefusedText = "[image taken out: the provider refused its size; make a smaller copy with bash and open that]"
+	imageRefusedText = "[image taken out: the provider refused it, for its size or as damaged; make a smaller copy with bash and open that]"
 	imageDroppedText = "[image not sent again: open it again if you need it]"
 	ImageGoneText    = "[image no longer available]"
 )
@@ -57,7 +57,7 @@ type ImageRef struct {
 	Pages     int    `json:"pages,omitempty"` // of a PDF file, which has no sides
 	// From is what it was before it was made smaller, for the model to read.
 	From string `json:"from,omitempty"`
-	// Refused is set once the provider would not take it for its size.
+	// Refused is set once the provider would not take it.
 	Refused bool `json:"refused,omitempty"`
 
 	// behind is set on the copies that requests are built from: another
@@ -155,7 +155,7 @@ func describeImage(data []byte) (ImageRef, error) {
 	r := ImageRef{MediaType: imageKind(data), Bytes: len(data)}
 	r.Width, r.Height = imageSize(data)
 	switch {
-	case r.Width <= 0 || r.Height <= 0:
+	case damaged(data, r):
 		return r, errs.Errorf("it starts like %s but is damaged or incomplete", r.MediaType)
 	case r.Bytes > MaxImageBytes:
 		return r, errs.Errorf("the image has %d bytes and the limit is %d; %s", r.Bytes, MaxImageBytes, smallerCopy)

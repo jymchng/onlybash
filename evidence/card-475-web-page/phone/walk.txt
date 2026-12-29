@@ -1,0 +1,20 @@
+ok signed out
+ok a wrong code
+ok signing in takes the code out of the address
+ok the list
+ok hostile text is text
+ok an answer with Markdown
+ok a turn, live
+ok a message to a turn that runs
+ok a permission, asked twice where the terminal does
+ok answered in another place
+ok the connection is lost and comes back
+ok a page that is not seen holds no stream
+ok stop
+ok questions of the agent
+   5001 rows, all read in 30600 ms; work for a frame: 2.5 ms scrolling, 5.2 ms writing
+ok 5,000 entries stay smooth
+ok an error of the server
+ok no conversations
+ok revoked
+all well

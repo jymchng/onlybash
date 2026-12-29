@@ -57,7 +57,7 @@ func (e *EngineImpl) confirmer(ctx context.Context, cfg *Config, stopped **toolR
 			return errors.New("this needs the user's yes, and nobody can be asked here")
 		}
 		a, comment, err := askPermission(ctx, ask, core.Question{Kind: core.QuestionPermission, Header: "Worktree", Question: question,
-			Options: []core.QuestionOption{{Label: "Yes"}, {Label: "No, and tell OnlyBash what to do differently (esc)"}}})
+			Options: []core.QuestionOption{{Label: "Yes", Scope: core.ScopeOnce}, {Label: "No, and tell OnlyBash what to do differently (esc)", Scope: core.ScopeNo}}})
 		switch {
 		case errors.Is(err, ErrDeclined):
 			*stopped = stopResult()

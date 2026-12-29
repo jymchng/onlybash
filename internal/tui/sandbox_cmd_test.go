@@ -77,3 +77,27 @@ func TestSandboxCommand(t *testing.T) {
 		t.Errorf("%s", said())
 	}
 }
+
+// Card #488: /sandbox says that only listed hosts can be reached, and why.
+func TestSandboxCommandClosedHosts(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(home, "managed.json"))
+	t.Chdir(dir)
+	if err := os.WriteFile(config.ManagedSettingsPath(), []byte(`{"sandbox":{"network":{"allowManagedDomainsOnly":true}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := newModel(plainOpts())
+	m.opts.Workspace, m.width, m.height = dir, 60, 40
+	run := func(args string) { m.applySandboxReady(m.runCommand("/sandbox", args)().(sandboxReadyMsg)) }
+	flat := func(s string) string { return strings.Join(strings.Fields(stripANSI(s)), " ") }
+	run("")
+	if s := flat(m.renderInfoSheet(60)); !strings.Contains(s, "listed hosts only") || !strings.Contains(s, "allowManagedDomainsOnly") {
+		t.Errorf("the panel: %s", s)
+	}
+	m.info = nil
+	run("on")
+	if s := flat(m.history[len(m.history)-1]); !strings.Contains(s, "listed hosts only") || !strings.Contains(s, "allowManagedDomainsOnly") {
+		t.Errorf("the answer: %s", s)
+	}
+}

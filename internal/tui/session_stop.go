@@ -156,7 +156,7 @@ func (m *model) backgroundPrompt(prompt string) tea.Cmd {
 		posted := false
 		if running && id != "" {
 			var err error
-			if posted, err = c.PostTyped(ctx, id, taskID, postID, prompt, mentions, strings.Split(meta[core.MetaNamedFiles], "\n")); err != nil {
+			if posted, err = c.PostAndLeave(ctx, id, taskID, postID, prompt, mentions, strings.Split(meta[core.MetaNamedFiles], "\n")); err != nil {
 				return failed(err)
 			}
 		}
