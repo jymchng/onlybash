@@ -136,7 +136,7 @@ type recentConn struct {
 	recent *recentWrites
 	tx     *recentTx // the one that is open
 	line   *silentLine
-	stop   func() bool // for the call before
+	stop   func() // for the call before
 }
 
 // call is for the start of each call that waits for the database.
@@ -147,7 +147,14 @@ func (c *recentConn) call(ctx context.Context) {
 	if c.stop != nil {
 		c.stop()
 	}
-	c.stop = c.line.during(ctx)
+	c.stop = c.line.during(ctx, c.recent.leaving)
+}
+
+func (c *recentConn) Close() error {
+	if c.stop != nil {
+		c.stop()
+	}
+	return c.pqConn.Close()
 }
 
 func (c *recentConn) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
@@ -169,6 +176,7 @@ func (c *recentConn) Ping(ctx context.Context) error {
 func (c connector) open(ctx context.Context) (driver.Conn, *lineOf, error) {
 	ctx, done := context.WithTimeout(ctx, silentConnect)
 	defer done()
+	defer context.AfterFunc(c.recent.leaving, func() { time.AfterFunc(silentLeaving, done) })()
 	o := &lineOf{}
 	defer context.AfterFunc(ctx, o.giveUp)()
 	conn, err := c.Connector.Connect(context.WithValue(ctx, lineOfKey{}, o))
@@ -332,12 +340,12 @@ func (c connector) oneLateRound(ctx context.Context, late []written) (left []wri
 	if err != nil {
 		return late, err
 	}
-	defer conn.Close()
 	pc, ok := conn.(pqConn)
 	if !ok {
-		return nil, nil
+		return nil, conn.Close()
 	}
-	rc := &recentConn{pqConn: pc, line: o.line}
+	rc := &recentConn{pqConn: pc, recent: c.recent, line: o.line}
+	defer rc.Close()
 	for i := 0; i < len(late); i++ {
 		did, err := late[i].again(ctx, rc)
 		if err != nil {

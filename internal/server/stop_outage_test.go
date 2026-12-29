@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"runtime"
 	"testing"
 	"time"
 
@@ -38,7 +39,12 @@ func TestTheServerStopsWhileTheDatabaseIsAwayPostgres(t *testing.T) {
 			case <-stopped:
 				t.Logf("stopped after %s", time.Since(began).Round(100*time.Millisecond))
 			case <-time.After(20 * time.Second):
-				t.Fatal("it does not stop")
+				buf := make([]byte, 1<<20)
+				buf = buf[:runtime.Stack(buf, true)]
+				l.silent.Store(false)
+				l.cut(false)
+				<-stopped
+				t.Fatalf("it does not stop\n%s", buf)
 			}
 
 			l.silent.Store(false)

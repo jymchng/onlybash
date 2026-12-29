@@ -17,6 +17,8 @@ import (
 const (
 	silentGrace   = time.Second // for the answer "cancelled", which keeps the connection usable
 	silentConnect = 20 * time.Second
+	// silentLeaving is for each call of a server that stops, whatever its context.
+	silentLeaving = 3 * time.Second
 )
 
 // silentLine is the network connection below one of lib/pq.
@@ -33,15 +35,16 @@ func (l *silentLine) Read(p []byte) (int, error) {
 }
 
 // during is for the start of a call with ctx. The call before must be over.
-func (l *silentLine) during(ctx context.Context) (stop func() bool) {
+func (l *silentLine) during(ctx, leaving context.Context) (stop func()) {
 	n := l.call.Add(1)
-	return context.AfterFunc(ctx, func() {
-		time.AfterFunc(silentGrace, func() {
-			if l.call.Load() == n && l.reading.Load() {
-				_ = l.Conn.SetDeadline(time.Unix(1, 0))
-			}
-		})
-	})
+	cut := func() {
+		if l.call.Load() == n && l.reading.Load() {
+			_ = l.Conn.SetDeadline(time.Unix(1, 0))
+		}
+	}
+	a := context.AfterFunc(ctx, func() { time.AfterFunc(silentGrace, cut) })
+	b := context.AfterFunc(leaving, func() { time.AfterFunc(silentLeaving, cut) })
+	return func() { a(); b() }
 }
 
 // lineOf receives the line that a connector opens.
