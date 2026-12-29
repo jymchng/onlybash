@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -99,9 +100,7 @@ func signInChoices(cfg *config.Config) (first, all []signInChoice) {
 		}
 		all = append(all, c)
 	}
-	slices.SortFunc(all, func(a, b signInChoice) int {
-		return strings.Compare(strings.ToLower(a.label), strings.ToLower(b.label))
-	})
+	sort.Slice(all, func(i, j int) bool { return strings.ToLower(all[i].label) < strings.ToLower(all[j].label) })
 	return append(first, otherProvider), all
 }
 
