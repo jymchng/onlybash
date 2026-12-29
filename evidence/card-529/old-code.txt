@@ -1,0 +1,31 @@
+--- FAIL: TestOutputLimitFrom (0.00s)
+    output_limit_test.go:62: Anthropic, context: {Tokens:100240 Kind:output_limit} true, want {Tokens:99760 Kind:}
+    output_limit_test.go:62: Anthropic, context full: {Tokens:400 Kind:output_limit} true, want {Tokens:0 Kind:}
+    output_limit_test.go:62: Anthropic, thinking: {Tokens:400 Kind:output_limit} true, want {Tokens:0 Kind:}
+    output_limit_test.go:62: Anthropic, rate: {Tokens:8000 Kind:output_limit} true, want {Tokens:0 Kind:}
+    output_limit_test.go:62: a gateway in front of it: {Tokens:8000 Kind:output_limit} true, want {Tokens:0 Kind:}
+    output_limit_test.go:62: OpenAI, name of the field: {Tokens:400 Kind:output_limit} true, want {Tokens:0 Kind:}
+    output_limit_test.go:62: OpenAI, context: {Tokens:0 Kind:output_limit} false, want {Tokens:126986 Kind:}
+    output_limit_test.go:62: no number: {Tokens:400 Kind:output_limit} true, want {Tokens:0 Kind:}
+    output_limit_test.go:62: OpenRouter: {Tokens:0 Kind:output_limit} false, want {Tokens:125572 Kind:}
+    output_limit_test.go:62: OpenRouter, credit: {Tokens:5123 Kind:output_limit} true, want {Tokens:5123 Kind:credit_limit}
+    output_limit_test.go:62: OpenRouter, no credit: {Tokens:402 Kind:output_limit} true, want {Tokens:0 Kind:}
+    output_limit_test.go:62: Bedrock: {Tokens:0 Kind:output_limit} false, want {Tokens:8192 Kind:output_limit}
+    output_limit_test.go:62: Vertex: {Tokens:0 Kind:output_limit} false, want {Tokens:65536 Kind:output_limit}
+    output_limit_test.go:62: Groq, a number in the name: {Tokens:32768 Kind:output_limit} true, want {Tokens:8192 Kind:output_limit}
+    output_limit_test.go:62: vLLM: {Tokens:32768 Kind:output_limit} true, want {Tokens:31268 Kind:}
+    output_limit_test.go:62: vLLM, newer: {Tokens:32768 Kind:output_limit} true, want {Tokens:31268 Kind:}
+    output_limit_test.go:62: unknown words, two numbers: {Tokens:32000 Kind:output_limit} true, want {Tokens:0 Kind:}
+    output_limit_test.go:62: unknown words, only a name: {Tokens:32000 Kind:output_limit} true, want {Tokens:0 Kind:}
+    output_limit_test.go:62: unknown words, a server's own failure: {Tokens:32000 Kind:output_limit} true, want {Tokens:0 Kind:}
+    output_limit_test.go:67: x refused the request (HTTP 400). x says: max_tokens is too large: {Tokens:400 Kind:output_limit}
+--- FAIL: TestBlindOrBadPicture (0.00s)
+    output_limit_test.go:103: "deepseek-r1 is not a multimodal model": refused false, takes none false, want true
+    output_limit_test.go:103: "You uploaded an unsupported image. Please make sure your image has of one the following formats: ['png', 'jpeg', 'gif', 'webp'].": refused true, takes none true, want false
+    output_limit_test.go:103: "messages.0.content.1.image.source.base64: The image was specified using the image/png media type, but the image appears to be a image/jpeg image": refused true, takes none true, want false
+    output_limit_test.go:103: "messages.2.content.0.tool_result.content.0.image.source.base64.media_type: Input should be 'image/jpeg', 'image/png', 'image/gif' or 'image/webp'": refused true, takes none true, want false
+    output_limit_test.go:103: "Unable to download the file. Please verify the URL and try again. (image)": refused true, takes none true, want false
+    output_limit_test.go:103: "Image format image/bmp is not supported": refused true, takes none true, want false
+    output_limit_test.go:103: "This model does not support images larger than 5 MB": refused true, takes none true, want false
+    output_limit_test.go:103: "This model does not support images in tool results": refused true, takes none true, want false
+    output_limit_test.go:103: "At most 1 image(s) may be provided in one request.": refused true, takes none true, want false

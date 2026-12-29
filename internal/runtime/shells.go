@@ -641,6 +641,7 @@ func (r *Shells) TakeEndNotices(sessionID string) []string {
 type notices struct {
 	texts []string
 	rows  []core.Notice
+	wrote bool // an agent wrote one of them
 }
 
 func (n *notices) add(text string, row core.Notice) {

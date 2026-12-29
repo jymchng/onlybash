@@ -1717,8 +1717,9 @@ without a restart.
 **Output cap.** Each reply may use up to `maxOutputTokens` (default
 `128000`; `ONLYBASH_MAX_OUTPUT_TOKENS` overrides it, as
 `CLAUDE_CODE_MAX_OUTPUT_TOKENS` does in Claude Code). When a model's own
-limit is lower, its error names that limit; the request is retried at it,
-and later requests to that model use it from the start. Anthropic replies
+limit is lower, its error names that limit: the request is sent again with it,
+a line says so, and for an hour later requests to that model use it from the start
+([What refusals teach](providers.md#what-refusals-teach)). Anthropic replies
 are streamed, so a long reply is not cut off by a request timeout.
 
 An answer that reaches the cap, or that the provider's content filter or the
