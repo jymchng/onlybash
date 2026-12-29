@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // cacheCount is what this session saw of the provider's prompt cache, for the
@@ -50,25 +52,25 @@ func (m *model) cacheText() string {
 	if m.promptCacheRead+m.promptCacheWrite == 0 {
 		return text
 	}
-	c, parts := &m.status.cache, []string{plural(m.statusRequests, "request", "requests"), text}
+	c, parts := &m.status.cache, []string{i18n.N(m.statusRequests, "%d request", "%d requests"), text}
 	ago := func(t time.Time) string { return shortDuration(max(0, time.Since(t)).Round(time.Second)) }
-	miss := plural(c.misses, "miss", "misses")
+	miss := i18n.N(c.misses, "%d miss", "%d misses")
 	if c.misses > 0 {
-		miss += fmt.Sprintf(" (last %s ago, %s tokens read again)", ago(c.missed), humanTokens(c.again))
+		miss += i18n.F(" (last %s ago, %s tokens read again)", ago(c.missed), humanTokens(c.again))
 	}
 	parts = append(parts, miss)
 	if c.rebuilds > 0 {
-		parts = append(parts, plural(c.rebuilds, "expected rebuild", "expected rebuilds")+" (compaction)")
+		parts = append(parts, i18n.N(c.rebuilds, "%d expected rebuild (compaction)", "%d expected rebuilds (compaction)"))
 	}
 	if a := m.answered; a != nil && a.cached > 0 {
-		life, state, ttl := cacheLife(switchSettings(), a.provider), "warm", "5m"
+		life, state, ttl := cacheLife(switchSettings(), a.provider), i18n.T("warm"), "5m"
 		if life >= time.Hour {
 			ttl = fmt.Sprintf("%dh", life/time.Hour)
 		}
 		if time.Since(a.at) >= life {
-			state = "cold"
+			state = i18n.T("cold")
 		}
-		parts = append(parts, fmt.Sprintf("%s (kept %s, last answer %s ago)", state, ttl, ago(a.at)))
+		parts = append(parts, i18n.F("%s (kept %s, last answer %s ago)", state, ttl, ago(a.at)))
 	}
 	return strings.Join(parts, " · ")
 }

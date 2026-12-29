@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -23,19 +24,19 @@ import (
 // command that tries once more; "" where a panel's own hint says how.
 // Other errors made on this side are sentences already and stay as they are.
 func (m *model) errText(err error, again string) string {
-	server, restart := "The OnlyBash daemon", "/restart-daemon starts it again."
+	server, restart := i18n.T("The OnlyBash daemon"), i18n.T("/restart-daemon starts it again.")
 	switch {
 	case m.opts.RemoteServer:
-		server, restart = "The OnlyBash server", "Check that it runs."
+		server, restart = i18n.T("The OnlyBash server"), i18n.T("Check that it runs.")
 		if m.opts.Client != nil {
-			server += " at " + m.opts.Client.BaseURL()
+			server = i18n.F("The OnlyBash server at %s", m.opts.Client.BaseURL())
 		}
 	case m.overlay != nil: // the hub's prompt starts sessions, not commands
-		restart = "In a shell, onlybash restart starts it again."
+		restart = i18n.T("In a shell, onlybash restart starts it again.")
 	}
-	retry := "Try again."
+	retry := i18n.T("Try again.")
 	if again != "" {
-		retry = "Try again: " + again
+		retry = i18n.F("Try again: %s", again)
 	}
 	if host := m.host(); host != "" {
 		server, restart = "OnlyBash on "+host, "Check it: onlybash remote test "+host
@@ -50,30 +51,30 @@ func (m *model) errText(err error, again string) string {
 		switch {
 		case api.Status == http.StatusUnauthorized:
 			if m.opts.RemoteServer {
-				return server + " refused the token. Start onlybash again with the right --token."
+				return i18n.F("%s refused the token. Start onlybash again with the right --token.", server)
 			}
-			return server + " refused this terminal's key. Start onlybash again."
+			return i18n.F("%s refused this terminal's key. Start onlybash again.", server)
 		case api.Status == http.StatusNotFound && api.Code == http.StatusText(http.StatusNotFound):
 			// No such route: the API's own 404s have a code.
 			if m.opts.RemoteServer {
-				return server + " is too old for this. Update it, then try again."
+				return i18n.F("%s is too old for this. Update it, then try again.", server)
 			}
-			return server + " is too old for this. " + restart
+			return i18n.F("%s is too old for this. %s", server, restart)
 		case api.Status >= 500:
-			return server + " failed: " + firstNonEmptyStr(api.Message, api.Code) + ". " + retry
+			return i18n.F("%s failed: %s. %s", server, firstNonEmptyStr(api.Message, api.Code), retry)
 		case api.Status == http.StatusNotFound && m.overlay == nil && strings.HasPrefix(api.Message, "session "):
 			id, _, _ := strings.Cut(strings.TrimPrefix(api.Message, "session "), ":")
-			return "There is no conversation " + id + " any more. /resume lists the others."
+			return i18n.F("There is no conversation %s any more. /resume lists the others.", id)
 		}
 		return firstNonEmptyStr(api.Message, api.Code)
 	case errors.As(err, &ue) && !ue.Timeout():
-		return server + " is not answering (" + rootCause(err) + "). " + restart
+		return i18n.F("%s is not answering (%s). %s", server, rootCause(err), restart)
 	case errors.Is(err, context.DeadlineExceeded), ue != nil:
-		return server + " took too long to answer. " + retry
+		return i18n.F("%s took too long to answer. %s", server, retry)
 	case errors.Is(err, io.ErrUnexpectedEOF):
-		return server + " stopped in the middle of its answer. " + retry
+		return i18n.F("%s stopped in the middle of its answer. %s", server, retry)
 	case strings.HasPrefix(err.Error(), "decode "): // the client's own words
-		return server + " sent an answer this version cannot read. " + restart
+		return i18n.F("%s sent an answer this version cannot read. %s", server, restart)
 	}
 	return fileErrText(err, retry)
 }
@@ -98,15 +99,15 @@ func fileErrText(err error, retry string) string {
 		}
 		file = strings.TrimPrefix(file, "settings ")
 		if strings.Contains(filepath.Base(file), "settings") {
-			retry = "onlybash config check shows where. " + retry
+			retry = i18n.T("onlybash config check shows where. ") + retry
 		}
-		return "The file " + file + " cannot be read: " + rootCause(err) + ". Correct it. " + retry
+		return i18n.F("The file %s cannot be read: %s. Correct it. %s", file, rootCause(err), retry)
 	case errors.As(err, &path):
 		do := ""
 		if errors.Is(err, fs.ErrPermission) {
-			do = "Check who may read and write it. "
+			do = i18n.T("Check who may read and write it. ")
 		}
-		return "Could not use " + path.Path + " (" + rootCause(err) + "). " + do + retry
+		return i18n.F("Could not use %s (%s). %s", path.Path, rootCause(err), do+retry)
 	}
 	return err.Error()
 }

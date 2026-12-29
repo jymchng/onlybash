@@ -3,13 +3,13 @@ package tui
 // /config key=value: one setting, or several, for the user's own file.
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -68,29 +68,28 @@ func configPairs(text string) (pairs []configPair, bad string) {
 	return pairs, ""
 }
 
-const configSetUsage = "Usage: /config key=value, such as /config theme=dark. key= removes a setting. /config --help lists the keys."
+var configSetUsage = i18n.Mark("Usage: /config key=value, such as /config theme=dark. key= removes a setting. /config --help lists the keys.")
 
 // configSet runs /config with text after it.
 func (m *model) configSet(args string) tea.Cmd {
 	args = strings.TrimSpace(args)
 	if args == "--help" || args == "-h" || args == "help" {
-		m.sessionReply("/config "+args, configSetUsage+"\nKeys: "+strings.Join(config.SettingKeys(), ", ")+
-			"\nOne inside another is written with a dot: permissions.defaultMode. docs/configuration.md explains them.", false)
+		m.sessionReply("/config "+args, i18n.Look(configSetUsage)+"\n"+i18n.F("Keys: %s", strings.Join(config.SettingKeys(), ", "))+
+			"\n"+i18n.T("One inside another is written with a dot: permissions.defaultMode. docs/configuration.md explains them."), false)
 		return nil
 	}
 	if m.opts.RemoteServer {
-		m.sessionReply("/config", "This session's server has settings of its own: change them there.", true)
+		m.sessionReply("/config", i18n.T("This session's server has settings of its own: change them there."), true)
 		return nil
 	}
 	pairs, bad := configPairs(args)
 	if bad != "" {
-		m.sessionReply("/config "+args, "Not a key=value pair: "+bad+"\n"+configSetUsage, true)
+		m.sessionReply("/config "+args, i18n.F("Not a key=value pair: %s", bad)+"\n"+i18n.Look(configSetUsage), true)
 		return nil
 	}
 	for _, p := range pairs {
 		if config.SecretSetting(p.key, p.value) {
-			m.sessionReply("/config "+p.key+"=…", "Not saved: "+p.key+" is a secret, and what is typed here stays on the screen. "+
-				"Use onlybash auth, or an environment variable named in the settings.", true)
+			m.sessionReply("/config "+p.key+"=…", i18n.F("Not saved: %s is a secret, and what is typed here stays on the screen. Use onlybash auth, or an environment variable named in the settings.", p.key), true)
 			return nil
 		}
 	}
@@ -99,7 +98,7 @@ func (m *model) configSet(args string) tea.Cmd {
 	for _, p := range pairs {
 		text, err := m.setOne(p)
 		if err != nil {
-			text, failed = p.key+" is not saved. "+m.errText(err, "/config"), true
+			text, failed = i18n.F("%s is not saved. ", p.key)+m.errText(err, "/config"), true
 		}
 		out = append(out, text)
 	}
@@ -139,24 +138,24 @@ func (m *model) setOne(p configPair) (string, error) {
 		m.opts.NoThinking = p.value == "false"
 	case slices.Contains(configAtOnce, p.key):
 	case config.NeedsRestart(p.key):
-		text += " The daemon takes it over when it starts again: /restart-daemon."
+		text += i18n.T(" The daemon takes it over when it starts again: /restart-daemon.")
 	default:
-		text += " Turns take it over from the next one, this window when it opens again."
+		text += i18n.T(" Turns take it over from the next one, this window when it opens again.")
 	}
 	return text, nil
 }
 
 // savedText says what was saved, and whether that counts here.
 func savedText(p configPair) (text string, counts bool) {
-	text = fmt.Sprintf("Set %s to %s in %s.", p.key, p.value, config.PermissionScopeLabel(config.ScopeUser))
+	text = i18n.F("Set %s to %s in %s.", p.key, p.value, config.PermissionScopeLabel(config.ScopeUser))
 	if p.value == "" {
-		text = fmt.Sprintf("Removed %s from %s.", p.key, config.PermissionScopeLabel(config.ScopeUser))
+		text = i18n.F("Removed %s from %s.", p.key, config.PermissionScopeLabel(config.ScopeUser))
 	}
 	if at, ok := config.OverriddenBy(p.key); ok {
-		return text + " It has no effect here: " + termtext.Printable(at) + " sets it too, and counts more.", false
+		return text + i18n.F(" It has no effect here: %s sets it too, and counts more.", termtext.Printable(at)), false
 	}
 	if name := envCounts(p.key); name != "" {
-		return text + " It has no effect here: " + name + " is set, and counts more.", false
+		return text + i18n.F(" It has no effect here: %s is set, and counts more.", name), false
 	}
 	return text, true
 }
