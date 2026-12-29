@@ -159,7 +159,7 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	if req.Background {
 		if err := cmd.Start(); err != nil {
 			if g != nil {
-				err = g.startFailed(err)
+				err = forNow(g.plan, g.startFailed(err))
 			}
 			return nil, errs.Errorf("start background command: %w", err)
 		}
@@ -167,7 +167,7 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 			if err := g.started(); err != nil {
 				_ = killProcessGroup(cmd.Process.Pid)
 				_ = cmd.Wait()
-				return nil, err
+				return nil, forNow(g.plan, err)
 			}
 		}
 		pid := cmd.Process.Pid
@@ -190,13 +190,13 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 		if g != nil {
 			// Whether the sandbox was set up is told apart from the
 			// command's own exit code.
-			if confineErr = g.started(); confineErr != nil {
+			if confineErr = forNow(g.plan, g.started()); confineErr != nil {
 				_ = killProcessGroup(cmd.Process.Pid)
 			}
 		}
 		err = cmd.Wait()
 	} else if g != nil {
-		confineErr = g.startFailed(err)
+		confineErr = forNow(g.plan, g.startFailed(err))
 	}
 	duration := max(0, time.Since(started)) // a virtual machine's clock can step back
 	result := &ExecResult{

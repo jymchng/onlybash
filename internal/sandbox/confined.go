@@ -290,6 +290,15 @@ func Reason(err error) string {
 	return err.Error()
 }
 
+// forNow is err of a command whose plan was tried before: the sandbox is here,
+// so it did not start this once.
+func forNow(p *Plan, err error) error {
+	if m := (missing{}); errors.As(err, &m) {
+		return unavailable(p, m.error)
+	}
+	return err
+}
+
 // unavailable explains a sandbox that does not work and what can be done.
 func unavailable(p *Plan, cause error) error {
 	if errors.Is(cause, ErrUnavailable) {

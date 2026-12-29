@@ -164,11 +164,23 @@ func applyRule(p *Plan, r Rule) error {
 	if r.Access == AccessHidden {
 		return p.hide(r)
 	}
-	mounted, err := bindSelf(r.Path)
-	if err != nil || !mounted {
-		return err
+	return whileReplaced(func() error {
+		mounted, err := bindSelf(r.Path)
+		if err != nil || !mounted {
+			return err
+		}
+		return setReadOnly(r.Path, r.Access != AccessWrite)
+	})
+}
+
+// whileReplaced does it again when the file was replaced meanwhile: its mount
+// goes with it, and the next step finds a file that is not mounted.
+func whileReplaced(do func() error) error {
+	err := do()
+	for n := 0; errors.Is(err, unix.EINVAL) && n < 20; n++ {
+		err = do()
 	}
-	return setReadOnly(r.Path, r.Access != AccessWrite)
+	return err
 }
 
 // openPath opens path for mounting. The plan's paths have no symbolic
