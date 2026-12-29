@@ -19,3 +19,4 @@ The built program in tmux, 100 and 60 columns, in English and in German. No mode
 | `questions/questions-100.txt`, `questions/questions-60.txt` | a command that writes elsewhere, tab with a comment, esc; another command answered with 2 | the same questions in English, then in German |
 | `approvals/approvals-100.txt`, `approvals/approvals-60.txt` | `/hooks`, enter, Approve; `/plugin install ./demo`, enter | both pages and what follows, in English, then in German |
 | `approvals/hooks-side-by-side.txt` | drawn by the test `TestHookPagesInGerman` | every kind of hook, English left, German right |
+| `rest/rest-100.txt`, `rest/rest-60.txt` | `/compact`, `/effort high --session`, `/model`, `/memory`, `/exit` while a goal is active, then Leave | each screen in English, then in German; the last lines, under the closed screen, are English in both |

@@ -1,11 +1,11 @@
 package tui
 
 import (
-	"fmt"
 	"slices"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 // noteLostShells tells of what ran in the background and is unknown to the
@@ -20,9 +20,9 @@ func (m *model) noteLostShells(now []client.Shell) {
 			m.shellSeen = map[string]bool{}
 		}
 		m.shellSeen[s.ID] = true
-		text := fmt.Sprintf("Background command %q ended with the OnlyBash daemon", s.Title())
+		text := i18n.F("Background command %q ended with the OnlyBash daemon", s.Title())
 		if s.Workflow != nil {
-			text = fmt.Sprintf("Workflow %q ended with the OnlyBash daemon · its finished agents are kept: ask to go on with it", s.Workflow.Name)
+			text = i18n.F("Workflow %q ended with the OnlyBash daemon · its finished agents are kept: ask to go on with it", s.Workflow.Name)
 		}
 		m.addNotice(noticeRow(&m.opts, core.Notice{Text: text, State: "failed"}) + "\n")
 	}

@@ -274,7 +274,7 @@ func shellOutput(o *Options, d shellDoneMsg, room, limit int) (string, int) {
 		b.WriteString(prefix + text + "\n")
 	}
 	if more > 0 {
-		b.WriteString("     " + st.dim.Render("… +"+plural(more, "line", "lines")) + "\n")
+		b.WriteString("     " + st.dim.Render(i18n.N(more, "… +%d line", "… +%d lines")) + "\n")
 	}
 	return b.String() + "\n", more
 }

@@ -58,10 +58,10 @@ type hostWait struct {
 // waitFor is what has got no answer, and what becomes of it.
 type waitFor string
 
-const (
-	waitTurn   waitFor = "The turn goes on there, and this terminal shows it when the connection is back. Esc stops waiting."
-	waitPrompt waitFor = "Your prompt is sent again until it answers; it runs once. Esc gives it up."
-	waitAnswer waitFor = "Your answer is sent again until it arrives; it counts once. Esc stops the turn."
+var (
+	waitTurn   = waitFor(i18n.Mark("The turn goes on there, and this terminal shows it when the connection is back. Esc stops waiting."))
+	waitPrompt = waitFor(i18n.Mark("Your prompt is sent again until it answers; it runs once. Esc gives it up."))
+	waitAnswer = waitFor(i18n.Mark("Your answer is sent again until it arrives; it counts once. Esc stops the turn."))
 )
 
 // hostSilentMsg reports a prompt that got no answer: it may have arrived.
@@ -147,9 +147,9 @@ func (m *model) showHostWait(err error, what waitFor) {
 	if errors.As(err, &api) && api.Code == "remote_host" && !strings.Contains(api.Message, ".sock") && !strings.Contains(api.Message, "context ") {
 		why = " (" + termtext.Printable(api.Message) + ")"
 	}
-	text := m.host() + " does not answer" + why + ". " + string(what)
+	text := i18n.F("%s does not answer%s. %s", m.host(), why, i18n.Look(string(what)))
 	if d := time.Since(m.aside.wait.since).Round(time.Second); d > 0 {
-		text = m.host() + " has not answered for " + d.String() + why + ". " + string(what)
+		text = i18n.F("%s has not answered for %s%s. %s", m.host(), d, why, i18n.Look(string(what)))
 	}
 	m.showReconnectRow(m.styles.dim.Render(wrapPrompt(text, flowWidth)) + "\n\n")
 }
@@ -157,7 +157,7 @@ func (m *model) showHostWait(err error, what waitFor) {
 // leaveHostWait says what esc leaves open while the host is silent.
 func (m *model) leaveHostWait() {
 	if w := m.aside.wait; w != nil && w.what == waitPrompt {
-		m.history = append(m.history, m.noticeLine("The prompt may have reached "+m.host()+" all the same. Look at the conversation before you send it again: onlybash attach "+m.host()+":"+m.sessionID))
+		m.history = append(m.history, m.noticeLine(i18n.F("The prompt may have reached %s all the same. Look at the conversation before you send it again: onlybash attach %s", m.host(), m.host()+":"+m.sessionID)))
 	}
 	m.aside.wait = nil
 }
