@@ -1270,7 +1270,7 @@ anything older, also with `--force`, which on the stable channel can go back to 
 a value that is no version counts for nothing. An administrator's `requiredMinimumVersion` keeps it, too. Both are read from your settings and the managed ones,
 which go before yours, not from a repository's. OnlyBash updates only when you ask it to.
 
-or re-run the installer:
+Or run the installer again:
 
 ```sh
 curl -fsSL https://onlybash.uvwx.ai/install.sh | sh

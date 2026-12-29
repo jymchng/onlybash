@@ -13,8 +13,10 @@ up to date: a change that closes a gap changes its row in the same pull request.
   entries of the keys that OnlyBash reads. On the same day
   every row under "same" without a test beside it was tried in the built program or
   given its test ([evidence](../evidence/card-477-parity/README.md)); the wrong ones were
-  repaired or corrected.
-- Claude Code: its public documentation and changelog up to 2.1.358, the newest version in it on 28 December 2026
+  repaired or corrected. On 29 December the changelog was read again from 2.1.341 on, every name of a
+  setting, flag, command, tool, hook and key in the documentation was looked for in this table, and forty rows under
+  "same" were tried once more, where the program had changed most ([evidence](../evidence/card-518/README.md)).
+- Claude Code: its public documentation and changelog up to 2.1.358, the newest version in it on 29 December 2026
   (<https://code.claude.com/docs>), nothing else.
 
 | Status | Meaning |
@@ -125,7 +127,8 @@ Cards and names such as P19 are explained under
 | `/usage`, `/cost` | same | with spending per day, project, model of each provider, and conversation; the line about the cache names no cause of a miss (`internal/tui/cache_count_test.go`). Claude Code's plan limits, shares per skill or MCP server, and recommendations are missing |
 | `/voice` | not for OnlyBash | it needs a claude.ai account: Anthropic's service turns speech into text |
 | `/workflows` | partly | watch, stop, pause, resume, restart an agent, filter, save ([workflows.md](workflows.md)); an agent's detail has its latest calls and its list (`internal/tui/workflow_calls_test.go`); an agent that falls silent does not begin again by itself; P22 |
-| `/access`, `/advisor`, `/artifact…`, `/artifacts`, `/auto-mode-setup`, `/autofix-pr`, `/big-bets`, `/buddy`, `/chrome`, `/claude-api`, `/claude-approvals`, `/claude-in-chrome`, `/design…`, `/desktop`, `/eval-builder`, `/install-github-app`, `/install-slack-app`, `/mobile`, `/motion`, `/passes`, `/plugin-authoring`, `/powerup`, `/privacy-settings`, `/project`, `/radio`, `/rate-limit-options`, `/remote-control`, `/remote-env`, `/setup-bedrock`, `/setup-vertex`, `/slides`, `/stickers`, `/tags`, `/teleport`, `/ultrareview`, `/upgrade`, `/usage-credits` | not for OnlyBash | Anthropic's account, cloud, apps and guides |
+| `/access`, `/advisor`, `/artifact…` (also `/artifact-capabilities`, `/artifact-diagramming`), `/artifacts`, `/auto-mode-setup`, `/autofix-pr`, `/big-bets`, `/buddy`, `/chrome`, `/claude-api`, `/claude-approvals`, `/claude-in-chrome`, `/design…`, `/desktop`, `/eval-builder`, `/install-github-app`, `/install-slack-app`, `/mobile`, `/motion`, `/passes`, `/plugin-authoring`, `/powerup`, `/privacy-settings`, `/project`, `/radio`, `/rate-limit-options`, `/remote-control`, `/remote-env`, `/setup-bedrock`, `/setup-vertex`, `/slides`, `/stickers`, `/tags`, `/teleport`, `/ultrareview`, `/upgrade`, `/usage-credits`, `/web-setup`, `/whiteboard` | not for OnlyBash | Anthropic's account, cloud, apps and guides |
+| `/workflow-authoring` | on purpose | the model gets the script reference with the tool `workflow` ([workflows.md](workflows.md)) |
 | `/heapdump`, `/pr-comments`, `/ultraplan`, `/vim` | not for OnlyBash | no JavaScript heap; removed. Vim keys: `/config` |
 
 A command inside a prompt (`hi /st`) completes as in Claude Code, and a command of
@@ -142,10 +145,10 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--agent` | partly | an agent file or built-in agent, also an agent of the server; its limits bind its subagents; not used with `--resume`, which keeps the conversation's; not for sessions started from `onlybash agents` ([evidence](../evidence/card-p48/README.md)) |
 | `--agents` | partly | fields without effect in [agent files](agents.md#fields) have none here; also checked with `--resume` |
 | `--append-system-prompt-file`, `--system-prompt-file` | same | `cmd/onlybash/prompt_files_test.go` |
-| `--append-subagent-system-prompt`, `…-file` | same | `internal/server/run_flags_test.go` |
+| `--append-subagent-system-prompt`, `--append-subagent-system-prompt-file` | same | `internal/server/run_flags_test.go` |
 | `--exclude-dynamic-system-prompt-sections` | same | the instruction files move too (`internal/runtime/moved_sections.go`) |
 | `--system-prompt-snapshot` | missing | OnlyBash builds the system prompt anew for every turn, as Claude Code with `off` |
-| `--allowedTools`, `--disallowedTools` | same | a rule that can match nothing is named (`TestCLIDeadRules`) (run) |
+| `--allowedTools`, `--disallowedTools` | same | a `deny` or `ask` rule that can match nothing is named (`TestCLIDeadRules`), an `allow` rule is not, as there (run) |
 | `--allow-dangerously-skip-permissions`, `--dangerously-skip-permissions`, `--permission-mode` | same | an unknown mode is refused (run) |
 | `--autocompact` | partly | the managed settings go before it; `auto` is 400,000 tokens, or the model's window if that is smaller; less than 100,000 is accepted |
 | `--ax-screen-reader` | same | [Screen reader mode](tui.md#screen-reader-mode) (`internal/tui/screen_reader_test.go`) |
@@ -182,6 +185,7 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--version` | same | run |
 | `--worktree` | partly | in `.onlybash/worktrees`; one that is there is opened as it is, never reset; the worktree of a pull request (`"#123"`) has a trust of its own and gets no copies of `.worktreeinclude` (`cmd/onlybash/cli_worktree_pr_test.go`) |
 | `--advisor`, `--allow-account-switch`, `--channels`, `--chrome`, `--cloud`, `--correlation-id`, `--desktop`, `--environment`, `--metadata`, `--no-chrome`, `--ref`, `--remote…`, `--teleport` | not for OnlyBash | Anthropic's account, cloud and apps |
+| `--enable-auto-mode` | not for OnlyBash | removed in Claude Code; `--permission-mode auto` |
 
 ## Subcommands
 
@@ -224,7 +228,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `EnterWorktree`, `ExitWorktree` | partly | tools `enter_worktree`, `exit_worktree`; a question before work is lost, also when you quit; `/clear` and `/branch` leave the worktree ([Worktrees](reference.md#worktrees), `internal/server/session_worktree_test.go`) |
 | `ListAgents`, `SendMessage` | partly | `send_message` and `session_status` |
 | `ListMcpResourcesTool`, `ReadMcpResourceTool` | same | one tool, `mcp_resources` ([Resources and prompts](skills-and-mcp.md#resources-and-prompts)) (`internal/server/mcp_offers_test.go`) |
-| `McpEvents` | missing | P24 |
+| `McpEvents`, `ReadNotifications` | missing | P24 |
 | `WaitForMcpServers` | on purpose | nothing has to be called: a prompt waits up to 5 seconds (`MCP_CONNECT_TIMEOUT_MS`) for a server that is still starting, and one that comes later joins the turn that runs (`Soon` in `internal/mcp/patience.go`, `internal/mcp/patience_test.go`) |
 | `LSP` | partly | the lookups and the errors after a change, with a plugin's server; errors that were there before are told once too ([Language servers](plugins.md#language-servers); `internal/lsp`) |
 | `Monitor` | partly | `bash` with `notify_on` wakes the model at a line that matches |
@@ -239,7 +243,8 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `WebFetch` | same | [web-tools.md](web-tools.md) (`internal/runtime/tools_web_test.go`) |
 | `WebSearch` | partly | Anthropic's own search with `"webSearch": "provider"` (test); without it Bing, whose unrelated results are left out and reported as "no good result" (test, [measured](../research/web-search-results.md)); no limit of searches per session |
 | `Workflow` | same | tool `workflow` ([workflows.md](workflows.md)); `stallMs` has no effect (`internal/server/scripts_test.go`) |
-| `Artifact`, `CodeHost`, `EndConversation`, `ListConnectors`, `ListPlugins`, `ListSkills`, `RemoteTrigger`, `REPL`, `SendUserFile`, `ShareOnboardingGuide`, the claude.ai searches and suggestions | not for OnlyBash | Anthropic's services |
+| `Artifact`, `CodeHost`, `EndConversation`, `ListConnectors`, `ListPlugins`, `ListSkills`, `RemoteTrigger`, `REPL`, `SendUserFile`, `ShareOnboardingGuide`, the claude.ai searches and suggestions (`SearchMcpRegistry`, `SearchPlugins`, `SearchSkills`, `SuggestConnectors`, `SuggestPluginInstall`, `SuggestSkills`) | not for OnlyBash | Anthropic's services |
+| `SendFeedback`, `TaskOutput` | not for OnlyBash | removed in Claude Code |
 
 ## Hooks
 
@@ -315,6 +320,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `sandbox.network.strictAllowlist`, `allowManagedDomainsOnly` | partly | the same sources and the same refusal without a question ([Only listed hosts](configuration.md#only-listed-hosts)); `WebFetch(domain:…)` rules count for the second key only; where there is no sandbox, commands do not run instead of running with every host open, unless `failIfUnavailable` is `false` (`internal/config/hosts.go`, `internal/server/sandbox_hosts.go`) |
 | `sandbox.network.allowUnixSockets`, `allowLocalBinding`, `allowMachLookup` | not for OnlyBash | they count on macOS alone there too, where OnlyBash has no sandbox; named at the start |
 | `sandbox.network.allowAllUnixSockets`, `httpProxyPort`, `socksProxyPort`, `tlsTerminate` | on purpose | not used, and named at the start: the first opens the Docker socket and with it the computer, a proxy of your own would take the place of the one that checks the hosts, and nothing here needs to read what goes through it |
+| the other keys of `sandbox.network`, such as `allowLocalPorts`; `sandbox.allowNewRepositories` (macOS) | missing | named at the start; the sandbox is for Linux |
+| `permissions.webFetchAllowRulesSkipAsk`, `pluginRedirects` | missing | managed settings; an ask rule for `WebFetch` asks also about a site that is allowed |
 | `sandbox.credentials.files`, `envVars` | same | with `"mode": "deny"`; a `mask` entry is hidden too, since no proxy here opens TLS to put the real value in, and `awsPairs`, `sigv4` and `allowPlaintextInject`, which belong to that proxy, are named at the start; user and managed settings only ([Command sandbox](configuration.md#command-sandbox), `internal/config/sandbox_credentials_test.go`, `internal/server/sandbox_credentials_test.go`) |
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl`, `fileCheckpointingEnabled` | same | read under OnlyBash's names (`internal/config/claudecode.go`, `internal/config/claudecode_test.go`) |
 | `modelSettings`, `maxEffortLevel` | same | with `autoCompactWindow` (`internal/config/compact_model_test.go`); the limit is `internal/server/restrict_test.go` |
@@ -548,10 +555,11 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `Ctrl+O`, `Ctrl+T`, `Alt+P`, `Alt+T`, `Shift+↑` and `Shift+↓`, `Ctrl+X Ctrl+E`, `Ctrl+_`, `Ctrl+Y`, `Alt+Y`, `Alt+D` | same | `internal/tui/prompt_keys_test.go` |
 | `Esc Esc` | same | clears a draft, else opens the list of `/rewind` (`internal/tui/rewind_list.go`) (run) |
 | `Alt+O` | not for OnlyBash | fast mode |
+| `Shift+←` at an empty prompt, `Ctrl+]` | missing | the keys change a selection that the mouse began; a link is opened with the mouse or the terminal's own key |
 | `:name:` for emoji | same | [Emoji](tui.md#emoji), about 320 names (`internal/tui/screen_settings_test.go`) |
 | transcript view with its keys | same | [Transcript view](tui.md#transcript-view), `internal/tui/prompt_keys_test.go`; says of cut output what is missing (`internal/tui/transcript_left_out_test.go`) |
 | vim keys | same | [Vim keys](tui.md#vim-keys) (`internal/tui/vim_test.go`) |
-| `keybindings.json` | partly | also in dialogs, `internal/tui/keybindings_test.go`, `internal/tui/small_gaps_test.go`; Attachments, AbovePrompt, Pane and Agents have no counterpart here and are named by `/keybindings` and doctor; a change counts at the next key (`internal/tui/keybindings_fresh_test.go`) |
+| `keybindings.json` | partly | also in dialogs, `internal/tui/keybindings_test.go`, `internal/tui/small_gaps_test.go`; Attachments, AbovePrompt, Pane and Agents have no counterpart here and are named by `/keybindings` and doctor; a change counts at the next key (`internal/tui/keybindings_fresh_test.go`). `selection:openLink`, `selection:clear`, `diff:previousSource`, `theme:editCustom`, `transcript:toggleShowAll` and `plugin:favorite` are missing |
 | status line | partly | no `rate_limits`, which come from a claude.ai subscription, GitLab merge requests or the cause of a cache miss; `total_duration_ms` starts again after `--resume` ([Status line](tui.md#status-line)) |
 | screen reader, reduced motion (also as GNOME or macOS asks), colours | same | [Accessibility](tui.md#accessibility) (`internal/tui/screen_reader_test.go`) |
 | notifications | same | [Notifications](tui.md#notifications) (`internal/tui/notify_test.go`) |
