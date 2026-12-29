@@ -31,9 +31,10 @@ const (
 // limits is what a window knows of rate limits; it is in the model's asides.
 type limits struct {
 	wait *limitWait
-	left time.Time // the end of the one that the person cancelled
-	runs int       // turns started since the person last wrote
-	task string    // the last turn that this window sent
+	last *limitWait // the limit that stopped the last turn, waited for or not
+	left time.Time  // the end of the one that the person cancelled
+	runs int        // turns started since the person last wrote
+	task string     // the last turn that this window sent
 }
 
 // limitWait is one wait.
@@ -44,6 +45,7 @@ type limitWait struct {
 	session string
 	goal    bool // the turn worked on a goal
 	asks    bool // the computer slept: Enter goes on
+	picked  bool // in /rate-limit-options, whatever the setting says
 }
 
 type limitTickMsg struct{ w *limitWait }
@@ -53,19 +55,24 @@ type limitTickMsg struct{ w *limitWait }
 func (m *model) waitForLimit(ev *core.Event, now time.Time) tea.Cmd {
 	text, _ := ev.Data["retry_at"].(string)
 	ends, err := time.Parse(time.RFC3339, text)
-	if err != nil || m.taskID == "" || m.taskID != m.aside.limits.task || turnedOff(m.opts.screen().AutoContinueAtUsageLimit) || m.flow.active() ||
+	if err != nil || m.taskID == "" || m.taskID != m.aside.limits.task || m.flow.active() ||
 		!ends.After(now) || ends.Sub(now) > limitFarthest {
+		return nil
+	}
+	w := &limitWait{ends: ends, seen: now.Round(0), turn: m.turn, session: m.sessionID, goal: m.goal != nil && !m.goal.paused}
+	m.aside.limits.last = w
+	if turnedOff(m.opts.screen().AutoContinueAtUsageLimit) {
 		return nil
 	}
 	if d := ends.Sub(m.aside.limits.left); d.Abs() < time.Minute {
 		return nil // the person cancelled the wait for this one
 	}
 	if m.aside.limits.runs >= limitRepeats {
-		m.history = append(m.history, m.noticeLine("Automatic continue stopped after repeated rate limits. Send a message to go on."))
+		m.history = append(m.history, m.noticeLine("Automatic continue stopped after repeated rate limits. Send a message to go on, or wait again with /rate-limit-options."))
 		return m.limitHook("disabled", "OnlyBash does not continue after repeated rate limits")
 	}
-	m.aside.limits.wait = &limitWait{ends: ends, seen: now.Round(0), turn: m.turn, session: m.sessionID, goal: m.goal != nil && !m.goal.paused}
-	return m.aside.limits.wait.tick(now)
+	m.aside.limits.wait = w
+	return w.tick(now)
 }
 
 func (w *limitWait) tick(now time.Time) tea.Cmd {
@@ -76,7 +83,7 @@ func (w *limitWait) tick(now time.Time) tea.Cmd {
 // or the setting ends it.
 func (m *model) limitWaiting() *limitWait {
 	w := m.aside.limits.wait
-	if w == nil || w.turn != m.turn || w.session != "" && w.session != m.sessionID || turnedOff(m.opts.screen().AutoContinueAtUsageLimit) {
+	if w == nil || w.turn != m.turn || w.session != "" && w.session != m.sessionID || !w.picked && turnedOff(m.opts.screen().AutoContinueAtUsageLimit) {
 		return nil
 	}
 	return w
@@ -131,9 +138,15 @@ func (m *model) leaveLimit() bool {
 	if w == nil || m.hasDraft() || m.viewKey != "" {
 		return false
 	}
-	m.aside.limits.wait, m.aside.limits.left = nil, w.ends
-	m.history = append(m.history, m.styles.dim.Render("  Automatic continue cancelled. Send a message to go on.")+"\n\n")
+	m.endLimitWait()
 	return true
+}
+
+func (m *model) endLimitWait() {
+	if w := m.aside.limits.wait; w != nil {
+		m.aside.limits.wait, m.aside.limits.left = nil, w.ends
+		m.history = append(m.history, m.styles.dim.Render("  Automatic continue cancelled. Send a message to go on, or wait again with /rate-limit-options.")+"\n\n")
+	}
 }
 
 // limitLines stand above the prompt during the wait.

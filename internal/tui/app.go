@@ -582,6 +582,9 @@ func (m *model) begin() tea.Cmd {
 	} else if m.opts.InitialPrompt != "" {
 		resume = m.submitWith(m.opts.InitialPrompt, "", strings.Join(m.fileMentions(m.opts.InitialPrompt), "\n"), nil)
 	}
+	if resume == nil && m.opts.GoalFlow == nil {
+		resume = m.lookAtResumed()
+	}
 	if m.opts.GoalFlow != nil && resume == nil {
 		resume = func() tea.Msg { return startFlowAtLaunch{} }
 	}
@@ -2239,7 +2242,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if msg.mode != "" {
 			mode = core.NarrowPermissionMode(mode, msg.mode)
 		}
-		return m, tea.Batch(back, m.choosePermission(mode), m.maybeLoadEarlier(), ended)
+		return m, tea.Batch(back, m.choosePermission(mode), m.maybeLoadEarlier(), ended, m.lookAtResumed())
+	case resumeOldMsg:
+		m.offerSummary(msg)
+		return m, nil
 	case sessionEndedMsg:
 		for _, s := range msg.messages {
 			m.hookNote(s)
