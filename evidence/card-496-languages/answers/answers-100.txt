@@ -1,0 +1,280 @@
+=== en · /context all
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":19,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Brewed for 0s · done 09:08 · 0 tokens
+
+❯ /context all
+  ⎿  Context usage
+     ⛁ ⛁ ⛁ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   standin-1
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   2.8k/367k tokens (0%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Estimated tokens by category
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System prompt: 771 (0.2%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System tools: 2.0k (0.5%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ Messages: 15 (<0.1%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛶ Free space: 364.2k (99.2%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Auto-compact at 367k tokens · /autocompact to change
+
+     Largest tool results
+     bash(touch one.txt) · 28 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== en · /copy 9, /contxt, /color bluish, /cd nowhere, /statusline delete, /notifications
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Auto-compact at 367k tokens · /autocompact to change
+
+     Largest tool results
+     bash(touch one.txt) · 28 tokens
+
+❯ /copy 9
+  ⎿  There is no response 9: this conversation has 1 response.
+
+❯ /contxt
+  ⎿  Unknown command: /contxt. Did you mean /context?
+
+❯ /color
+  ⎿  Unknown color bluish. Choose one of: blue, cyan, green, orange, pink, purple, red, yellow,
+     default.
+
+❯ /cd nowhere
+  ⎿  There is no folder /var/tmp/ob-round/w496/home/shapes/nowhere
+
+❯ /statusline delete
+  ⎿  Status line removed.
+
+❯ /notifications
+  ⎿  No notifications in this session.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== en · /subtask, /schedule list, /effort ultracode perhaps, /fork, /restart-daemon
+  ⎿  There is no folder /var/tmp/ob-round/w496/home/shapes/nowhere
+
+❯ /statusline delete
+  ⎿  Status line removed.
+
+❯ /notifications
+  ⎿  No notifications in this session.
+
+❯ /subtask
+  ⎿  Usage: /subtask <task>. A subagent that has this conversation works on it while you go on.
+
+❯ /schedule list
+  ⎿  No schedules. Add one with /schedule add --daily 09:00 PROMPT
+
+❯ /effort ultracode perhaps
+  ⎿  Usage: /effort ultracode [on|off]
+
+❯ /fork
+  ⎿  Copy waiting in the background: run: touch one.txt (Fork) (ses_my8hhm8d3987b12c37427d12). You
+     stay here; onlybash attach ses_my8hhm8d3987b12c37427d12 opens it for its first prompt.
+
+❯ /restart-daemon
+  ⎿  Restarting the daemon…
+
+  ↻ daemon restarted · http://127.0.0.1:44495
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== en · /scroll-speed
+❯ /notifications
+  ⎿  No notifications in this session.
+
+❯ /subtask
+  ⎿  Usage: /subtask <task>. A subagent that has this conversation works on it while you go on.
+
+❯ /schedule list
+  ⎿  No schedules. Add one with /schedule add --daily 09:00 PROMPT
+
+❯ /effort ultracode perhaps
+  ⎿  Usage: /effort ultracode [on|off]
+
+❯ /fork
+  ⎿  Copy waiting in the background: run: touch one.txt (Fork) (ses_my8hhm8d3987b12c37427d12). You
+     stay here; onlybash attach ses_my8hhm8d3987b12c37427d12 opens it for its first prompt.
+
+❯ /restart-daemon
+  ⎿  Restarting the daemon…
+
+  ↻ daemon restarted · http://127.0.0.1:44495
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Scroll speed
+
+  Slower             Faster
+  ──────────▲──────────────
+
+  3 lines a notch (default)
+
+  ←/→ to adjust · the wheel tries it · r to reset · enter to save · esc to cancel
+
+=== en · /clear
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier one is kept; to go back to it:
+     /resume ses_my8hgw0171899c72e79c0bad
+
+  SessionEnd hooks: unauthorized: missing or invalid bearer token (status 401)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+=== de · /context all
+  ⎿  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● The command said:
+  {"duration_ms":81,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Gebraut · 0s · fertig um 09:08 · 0 Token
+
+❯ /context all
+  ⎿  Belegter Kontext
+     ⛁ ⛁ ⛁ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   standin-1
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   2.8k/367k Token (0%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Geschätzte Token nach Art
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System-Prompt: 771 (0.2%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ Systemwerkzeuge: 2.0k (0.5%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ Nachrichten: 15 (<0.1%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛶ Frei: 364.2k (99.2%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Zusammenfassen ab 367k Token · /autocompact ändert es
+
+     Größte Ergebnisse von Werkzeugen
+     bash(touch one.txt) · 28 Token
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten
+
+=== de · /copy 9, /contxt, /color bluish, /cd nowhere, /statusline delete, /notifications
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Zusammenfassen ab 367k Token · /autocompact ändert es
+
+     Größte Ergebnisse von Werkzeugen
+     bash(touch one.txt) · 28 Token
+
+❯ /copy 9
+  ⎿  Es gibt keine Antwort 9: Diese Unterhaltung hat 1 Antwort.
+
+❯ /contxt
+  ⎿  Unbekannter Befehl: /contxt. Meintest du /context?
+
+❯ /color
+  ⎿  Unbekannte Farbe bluish. Möglich sind: blue, cyan, green, orange, pink, purple, red, yellow,
+     default.
+
+❯ /cd nowhere
+  ⎿  Es gibt keinen Ordner /var/tmp/ob-round/w496/home/shapes/nowhere
+
+❯ /statusline delete
+  ⎿  Statuszeile entfernt.
+
+❯ /notifications
+  ⎿  Keine Meldungen in dieser Sitzung.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten
+
+=== de · /subtask, /schedule list, /effort ultracode perhaps, /fork, /restart-daemon
+❯ /statusline delete
+  ⎿  Statuszeile entfernt.
+
+❯ /notifications
+  ⎿  Keine Meldungen in dieser Sitzung.
+
+❯ /subtask
+  ⎿  Gebrauch: /subtask <Aufgabe>. Ein Subagent mit dieser Unterhaltung arbeitet daran, während du
+     weitermachst.
+
+❯ /schedule list
+  ⎿  Keine Zeitpläne. Neu mit /schedule add --daily 09:00 EINGABE
+
+❯ /effort ultracode perhaps
+  ⎿  Gebrauch: /effort ultracode [on|off]
+
+❯ /fork
+  ⎿  Kopie wartet im Hintergrund: run: touch one.txt (Fork) (ses_my8hiu7d862eba12f2028314). Du
+     bleibst hier; onlybash attach ses_my8hiu7d862eba12f2028314 öffnet sie für die erste Eingabe.
+
+❯ /restart-daemon
+  ⎿  Der Daemon startet neu…
+
+  ↻ daemon neu gestartet · http://127.0.0.1:39437
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten
+
+=== de · /scroll-speed
+  ⎿  Keine Meldungen in dieser Sitzung.
+
+❯ /subtask
+  ⎿  Gebrauch: /subtask <Aufgabe>. Ein Subagent mit dieser Unterhaltung arbeitet daran, während du
+     weitermachst.
+
+❯ /schedule list
+  ⎿  Keine Zeitpläne. Neu mit /schedule add --daily 09:00 EINGABE
+
+❯ /effort ultracode perhaps
+  ⎿  Gebrauch: /effort ultracode [on|off]
+
+❯ /fork
+  ⎿  Kopie wartet im Hintergrund: run: touch one.txt (Fork) (ses_my8hiu7d862eba12f2028314). Du
+     bleibst hier; onlybash attach ses_my8hiu7d862eba12f2028314 öffnet sie für die erste Eingabe.
+
+❯ /restart-daemon
+  ⎿  Der Daemon startet neu…
+
+  ↻ daemon neu gestartet · http://127.0.0.1:39437
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Mausrad
+
+  Langsamer       Schneller
+  ──────────▲──────────────
+
+  3 Zeilen je Raste (Standard)
+
+  ←/→ ändert · das Rad probiert es · r setzt zurück · enter speichert · esc bricht ab
+
+=== de · /clear
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-round/w496/home/shapes
+
+❯ /clear
+  ⎿  Neue Unterhaltung, mit leerem Kontext. Die frühere bleibt erhalten; zurück zu ihr:
+     /resume ses_my8hi4zd34cf4a23092f3ab3
+
+  SessionEnd hooks: unauthorized: missing or invalid bearer token (status 401)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten

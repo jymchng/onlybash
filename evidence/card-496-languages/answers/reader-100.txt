@@ -1,0 +1,189 @@
+=== en · screen reader mode: a turn
+⚠ The OnlyBash daemon ended without warning: it was killed, or the computer stopped or ran out of me
+mory. Log: /var/tmp/ob-round/w496/home/.onlybash/daemon.log
+[Screen Reader Mode: on via flag]
+OnlyBash v0.1.0-dev, standin-1, in /var/tmp/ob-round/w496/home/shapes
+you: run: touch one.txt
+OnlyBash is working…
+onlybash: I run it.
+tool: Bash(touch one.txt)
+  (No output)
+Thought for 0s, ran 1 shell command
+onlybash: The command said: {"duration_ms":187,"exit_code":0,"ok":true,"output_truncated":false,"std
+err":"","stdout":"","timed_out":false}
+Brewed for 0s · done 09:12 · 0 tokens
+>
+
+=== en · the command menu, two rows down
+⚠ The OnlyBash daemon ended without warning: it was killed, or the computer stopped or ran out of me
+mory. Log: /var/tmp/ob-round/w496/home/.onlybash/daemon.log
+[Screen Reader Mode: on via flag]
+OnlyBash v0.1.0-dev, standin-1, in /var/tmp/ob-round/w496/home/shapes
+you: run: touch one.txt
+OnlyBash is working…
+onlybash: I run it.
+tool: Bash(touch one.txt)
+  (No output)
+Thought for 0s, ran 1 shell command
+onlybash: The command said: {"duration_ms":187,"exit_code":0,"ok":true,"output_truncated":false,"std
+err":"","stdout":"","timed_out":false}
+Brewed for 0s · done 09:12 · 0 tokens
+selected: /model, Choose a Provider and Model (currently standin-1)
+selected: /compact, Summarise the Conversation to Free Context
+> /
+
+=== en · /theme, one row down
+⚠ The OnlyBash daemon ended without warning: it was killed, or the computer stopped or ran out of me
+mory. Log: /var/tmp/ob-round/w496/home/.onlybash/daemon.log
+[Screen Reader Mode: on via flag]
+OnlyBash v0.1.0-dev, standin-1, in /var/tmp/ob-round/w496/home/shapes
+you: run: touch one.txt
+OnlyBash is working…
+onlybash: I run it.
+tool: Bash(touch one.txt)
+  (No output)
+Thought for 0s, ran 1 shell command
+onlybash: The command said: {"duration_ms":187,"exit_code":0,"ok":true,"output_truncated":false,"std
+err":"","stdout":"","timed_out":false}
+Brewed for 0s · done 09:12 · 0 tokens
+selected: /model, Choose a Provider and Model (currently standin-1)
+selected: /compact, Summarise the Conversation to Free Context
+you: /theme
+  Themes (choose one with /theme <name>):
+    auto              Follows your terminal's background
+  ✔ dark              Dark mode
+    light             Light mode
+    dark-daltonized   Dark mode (colorblind-friendly)
+    light-daltonized  Light mode (colorblind-friendly)
+    dark-contrast     Dark mode (high contrast)
+    light-contrast    Light mode (high contrast)
+    dark-ansi         Dark mode (ANSI colors only)
+    light-ansi        Light mode (ANSI colors only)
+>
+
+=== en · a message waits
+mory. Log: /var/tmp/ob-round/w496/home/.onlybash/daemon.log
+[Screen Reader Mode: on via flag]
+OnlyBash v0.1.0-dev, standin-1, in /var/tmp/ob-round/w496/home/shapes
+you: run: touch one.txt
+OnlyBash is working…
+onlybash: I run it.
+tool: Bash(touch one.txt)
+  (No output)
+Thought for 0s, ran 1 shell command
+onlybash: The command said: {"duration_ms":187,"exit_code":0,"ok":true,"output_truncated":false,"std
+err":"","stdout":"","timed_out":false}
+Brewed for 0s · done 09:12 · 0 tokens
+selected: /model, Choose a Provider and Model (currently standin-1)
+selected: /compact, Summarise the Conversation to Free Context
+you: /theme
+  Themes (choose one with /theme <name>):
+    auto              Follows your terminal's background
+  ✔ dark              Dark mode
+    light             Light mode
+    dark-daltonized   Dark mode (colorblind-friendly)
+    light-daltonized  Light mode (colorblind-friendly)
+    dark-contrast     Dark mode (high contrast)
+    light-contrast    Light mode (high contrast)
+    dark-ansi         Dark mode (ANSI colors only)
+    light-ansi        Light mode (ANSI colors only)
+you: run: sleep 6
+OnlyBash is working…
+onlybash: I run it.
+tool: Bash(sleep 6)
+>
+
+=== de · screen reader mode: a turn
+⚠ The OnlyBash daemon ended without warning: it was killed, or the computer stopped or ran out of me
+mory. Log: /var/tmp/ob-round/w496/home/.onlybash/daemon.log
+[Screenreader-Modus: an durch flag]
+OnlyBash v0.1.0-dev, standin-1, in /var/tmp/ob-round/w496/home/shapes
+du: run: touch one.txt
+OnlyBash arbeitet…
+onlybash: I run it.
+tool: Bash(touch one.txt)
+  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+onlybash: The command said: {"duration_ms":106,"exit_code":0,"ok":true,"output_truncated":false,"std
+err":"","stdout":"","timed_out":false}
+Gebraut · 0s · fertig um 09:13 · 0 Token
+>
+
+=== de · the command menu, two rows down
+⚠ The OnlyBash daemon ended without warning: it was killed, or the computer stopped or ran out of me
+mory. Log: /var/tmp/ob-round/w496/home/.onlybash/daemon.log
+[Screenreader-Modus: an durch flag]
+OnlyBash v0.1.0-dev, standin-1, in /var/tmp/ob-round/w496/home/shapes
+du: run: touch one.txt
+OnlyBash arbeitet…
+onlybash: I run it.
+tool: Bash(touch one.txt)
+  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+onlybash: The command said: {"duration_ms":106,"exit_code":0,"ok":true,"output_truncated":false,"std
+err":"","stdout":"","timed_out":false}
+Gebraut · 0s · fertig um 09:13 · 0 Token
+gewählt: /model, Anbieter und Modell wählen (jetzt standin-1)
+gewählt: /compact, Unterhaltung zusammenfassen, um Kontext frei zu machen
+> /
+
+=== de · /theme, one row down
+⚠ The OnlyBash daemon ended without warning: it was killed, or the computer stopped or ran out of me
+mory. Log: /var/tmp/ob-round/w496/home/.onlybash/daemon.log
+[Screenreader-Modus: an durch flag]
+OnlyBash v0.1.0-dev, standin-1, in /var/tmp/ob-round/w496/home/shapes
+du: run: touch one.txt
+OnlyBash arbeitet…
+onlybash: I run it.
+tool: Bash(touch one.txt)
+  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+onlybash: The command said: {"duration_ms":106,"exit_code":0,"ok":true,"output_truncated":false,"std
+err":"","stdout":"","timed_out":false}
+Gebraut · 0s · fertig um 09:13 · 0 Token
+gewählt: /model, Anbieter und Modell wählen (jetzt standin-1)
+gewählt: /compact, Unterhaltung zusammenfassen, um Kontext frei zu machen
+du: /theme
+  Farbschemas (Auswahl mit /theme <Name>):
+    auto              Wie der Hintergrund deines Terminals
+  ✔ dark              Dunkel
+    light             Hell
+    dark-daltonized   Dunkel (bei Farbenblindheit)
+    light-daltonized  Hell (bei Farbenblindheit)
+    dark-contrast     Dunkel (hoher Kontrast)
+    light-contrast    Hell (hoher Kontrast)
+    dark-ansi         Dunkel (nur ANSI-Farben)
+    light-ansi        Hell (nur ANSI-Farben)
+>
+
+=== de · a message waits
+mory. Log: /var/tmp/ob-round/w496/home/.onlybash/daemon.log
+[Screenreader-Modus: an durch flag]
+OnlyBash v0.1.0-dev, standin-1, in /var/tmp/ob-round/w496/home/shapes
+du: run: touch one.txt
+OnlyBash arbeitet…
+onlybash: I run it.
+tool: Bash(touch one.txt)
+  (Keine Ausgabe)
+Nachgedacht: 0s, 1 Befehl ausgeführt
+onlybash: The command said: {"duration_ms":106,"exit_code":0,"ok":true,"output_truncated":false,"std
+err":"","stdout":"","timed_out":false}
+Gebraut · 0s · fertig um 09:13 · 0 Token
+gewählt: /model, Anbieter und Modell wählen (jetzt standin-1)
+gewählt: /compact, Unterhaltung zusammenfassen, um Kontext frei zu machen
+du: /theme
+  Farbschemas (Auswahl mit /theme <Name>):
+    auto              Wie der Hintergrund deines Terminals
+  ✔ dark              Dunkel
+    light             Hell
+    dark-daltonized   Dunkel (bei Farbenblindheit)
+    light-daltonized  Hell (bei Farbenblindheit)
+    dark-contrast     Dunkel (hoher Kontrast)
+    light-contrast    Hell (hoher Kontrast)
+    dark-ansi         Dunkel (nur ANSI-Farben)
+    light-ansi        Hell (nur ANSI-Farben)
+du: run: sleep 6
+OnlyBash arbeitet…
+onlybash: I run it.
+tool: Bash(sleep 6)
+>
