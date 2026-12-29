@@ -92,3 +92,15 @@ func TestToolsThatDoNotExistAreNamed(t *testing.T) {
 		}
 	}
 }
+
+// `onlybash attach` and `onlybash agents` define none of these flags, and
+// crashed at their start.
+func TestRunFlagsOfACommandWithoutThem(t *testing.T) {
+	t.Parallel()
+	o := tui.Options{InputFormat: "text", OutputFormat: "text"}
+	given := runFlags{prompts: "host"}
+	given.options(&o)
+	if o.HostAnswers || o.RefusePrompts || o.SetupOnly {
+		t.Errorf("%+v", o)
+	}
+}
