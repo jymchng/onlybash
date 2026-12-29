@@ -47,8 +47,10 @@ type Server struct {
 	providers  *providerSet
 	lastSeen   atomic.Int64 // unix nanos of the latest request
 	httpServer *http.Server
-	stopOnce   sync.Once // stopWork
-	leaving    *leaving  // workflows of conversations nobody has open
+	// Socket, when set, is served beside the port (see socketOrigin).
+	Socket   net.Listener
+	stopOnce sync.Once // stopWork
+	leaving  *leaving  // workflows of conversations nobody has open
 	// budgetCommands are the runs of budgetExceededCommand.
 	budgetCommands commandRuns
 	closers        []func() error
@@ -348,6 +350,9 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	}
 	errCh := make(chan error, 1)
 	go func() { errCh <- s.httpServer.Serve(ln) }()
+	if s.Socket != nil {
+		go func() { _ = s.httpServer.Serve(s.Socket) }()
+	}
 
 	select {
 	case <-ctx.Done():

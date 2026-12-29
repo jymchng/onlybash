@@ -1,0 +1,185 @@
+package server
+
+import (
+	"bufio"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+// hidden asks url over a connection that no process is seen to have open.
+func hidden(url string) (string, error) {
+	conn, err := net.Dial("tcp", strings.TrimPrefix(url, "http://"))
+	if err != nil {
+		return "", err
+	}
+	pair, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		return "", err
+	}
+	raw, err := conn.(*net.TCPConn).SyscallConn()
+	if err != nil {
+		return "", err
+	}
+	// The daemon is to look only when nobody has it open.
+	if _, err := io.WriteString(conn, "GET / HTTP/1.0\r\nX-Wait: 1\r\n\r\n"); err != nil {
+		return "", err
+	}
+	if cerr := raw.Control(func(fd uintptr) { err = unix.Sendmsg(pair[0], []byte("x"), unix.UnixRights(int(fd)), nil, 0) }); cerr != nil || err != nil {
+		return "", fmt.Errorf("%v %v", cerr, err)
+	}
+	_ = conn.Close()
+	time.Sleep(1500 * time.Millisecond)
+	oob := make([]byte, 64)
+	_, n, _, _, err := unix.Recvmsg(pair[1], make([]byte, 1), oob, 0)
+	if err != nil {
+		return "", err
+	}
+	got, err := unix.ParseSocketControlMessage(oob[:n])
+	if err != nil {
+		return "", err
+	}
+	fds, err := unix.ParseUnixRights(&got[0])
+	if err != nil {
+		return "", err
+	}
+	f := os.NewFile(uintptr(fds[0]), "conn")
+	defer f.Close()
+	all, err := io.ReadAll(f)
+	_, body, _ := strings.Cut(string(all), "\r\n\r\n")
+	return body, err
+}
+
+// A program that hides its end of the connection is not taken for the person,
+// and the person is known by the daemon's socket. The test runs itself: as the
+// daemon, and as a program of it.
+func TestHiddenProgram(t *testing.T) {
+	again := func(part string, more ...string) *exec.Cmd {
+		c := exec.Command(os.Args[0], "-test.run=^TestHiddenProgram$")
+		c.Env = append(append(os.Environ(), "OB_TEST_HIDDEN="+part), more...)
+		c.Stderr = os.Stderr
+		return c
+	}
+	overSocket := func(path string) string {
+		c, err := net.Dial("unix", path)
+		if err != nil {
+			return err.Error()
+		}
+		defer c.Close()
+		_, _ = io.WriteString(c, "GET / HTTP/1.0\r\n\r\n")
+		all, _ := io.ReadAll(c)
+		_, body, _ := strings.Cut(string(all), "\r\n\r\n")
+		return body
+	}
+	say := func(what, got string) { _, _ = fmt.Fprintf(os.Stdout, "%s=%q\n", what, got) }
+	url, sock := os.Getenv("OB_TEST_URL"), os.Getenv("OB_TEST_SOCK")
+	switch os.Getenv("OB_TEST_HIDDEN") {
+	case "daemon":
+		// Programs of other daemons on this computer have a higher one.
+		var l unix.Rlimit
+		if err := unix.Getrlimit(unix.RLIMIT_MSGQUEUE, &l); err != nil {
+			t.Fatal(err)
+		}
+		l.Max = min(l.Max, 819200) - 8192
+		l.Cur = l.Max
+		if err := unix.Setrlimit(unix.RLIMIT_MSGQUEUE, &l); err != nil {
+			t.Fatal(err)
+		}
+		MarkDescendants()
+		srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("X-Wait") != "" {
+				time.Sleep(500 * time.Millisecond)
+			}
+			_, _ = io.WriteString(w, notAPerson(r))
+		}))
+		srv.Config.ConnContext = rememberOrigin
+		srv.Start()
+		defer srv.Close()
+		own, err := net.Listen("unix", sock)
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() { _ = srv.Config.Serve(own) }()
+		p := again("program", "OB_TEST_URL="+srv.URL)
+		p.Stdout = os.Stdout
+		if err := p.Run(); err != nil {
+			t.Fatal(err)
+		}
+		say("URL", srv.URL)
+		in := bufio.NewReader(os.Stdin)
+		_, _ = in.ReadString('\n')
+		p = exec.Command("sleep", "60") // a program that has nothing to do with it
+		if err := p.Start(); err != nil {
+			t.Fatal(err)
+		}
+		say("RUNS", "")
+		_, _ = in.ReadString('\n')
+		_ = p.Process.Kill()
+		_ = p.Wait()
+		return
+	case "program":
+		got, err := hidden(url)
+		say("HIDDEN", fmt.Sprint(got, err))
+		say("SOCKET", overSocket(sock))
+		return
+	}
+	dir, err := os.MkdirTemp("/tmp", "ob") // a short path
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	sock = filepath.Join(dir, "s")
+	d := again("daemon", "OB_TEST_SOCK="+sock)
+	in, err := d.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := d.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = in.Close(); _ = d.Wait() }()
+	said := bufio.NewScanner(out)
+	next := func(what string) (got string) {
+		t.Helper()
+		for said.Scan() {
+			if rest, ok := strings.CutPrefix(said.Text(), what+"="); ok {
+				_, _ = fmt.Sscanf(rest, "%q", &got)
+				return got
+			}
+		}
+		t.Fatalf("the daemon did not say %s", what)
+		return ""
+	}
+	if got := next("HIDDEN"); got != fromHidden+"<nil>" {
+		t.Errorf("a program that hides: %q", got)
+	}
+	if got := next("SOCKET"); got != fromCommand {
+		t.Errorf("a program at the socket: %q", got)
+	}
+	url = next("URL")
+	if got, err := hidden(url); err != nil || got != fromUnknown {
+		t.Errorf("nobody seen, as with a tunnel, and no program runs: %q %v", got, err)
+	}
+	_, _ = io.WriteString(in, "\n")
+	next("RUNS")
+	if got, err := hidden(url); err != nil || got != fromHidden {
+		t.Errorf("nobody seen, and a program runs: %q %v", got, err)
+	}
+	if got := overSocket(sock); got != "" {
+		t.Errorf("the person at the socket: %q", got)
+	}
+}

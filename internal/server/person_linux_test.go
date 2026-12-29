@@ -55,7 +55,7 @@ func TestPeerOrigin(t *testing.T) {
 		}
 		mu.Unlock()
 	}
-	if got := peerOrigin("127.0.0.1:1", "127.0.0.1:2", nobody); got != fromUnknown {
+	if got := peerOrigin("127.0.0.1:1", "127.0.0.1:2", nobody); got != fromHidden {
 		t.Errorf("no such connection: %q", got)
 	}
 }

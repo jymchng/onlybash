@@ -378,6 +378,10 @@ func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
 // FromCommand is the person check's answer for a process below a session.
 const FromCommand = "this one was started by a command, a hook or an MCP server that OnlyBash runs"
 
+// FromHidden is its answer when nobody can be seen at the other end while such
+// programs run: it may be one of them.
+const FromHidden = "the sender of this cannot be told from a command, a hook or an MCP server that OnlyBash runs now; with a tunnel of your own, forward to the socket ~/.onlybash/daemon/api.sock instead of the port"
+
 // agentMayDelete refuses to delete a conversation for a process below a
 // session: bypass mode ends, and what it deleted stays deleted. Such a process
 // may be OnlyBash itself, cleaning up: a run with --no-session-persistence,
