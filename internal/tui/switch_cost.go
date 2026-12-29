@@ -6,7 +6,6 @@ package tui
 // too, so the next request reads everything again at the full price.
 
 import (
-	"fmt"
 	"path"
 	"strings"
 	"time"
@@ -169,7 +168,7 @@ func aboutUSD(tokens int64, perMTok float64) string {
 	if usd < 0.01 {
 		return i18n.T("less than $0.01")
 	}
-	return fmt.Sprintf("$%.2f", usd)
+	return i18n.Dollars(usd, 2)
 }
 
 func switchSettings() *config.Settings {

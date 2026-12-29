@@ -15,7 +15,6 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/i18n"
-	"github.com/jymchng/onlybash/internal/schedule"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -115,7 +114,7 @@ func fetchCopies(ctx context.Context, c *client.Client, session string) ([]bgOth
 func (m *model) otherRows() (out []bgOther) {
 	if r := m.reminders; r != nil && r.session == m.shownSession() {
 		for _, s := range r.list {
-			next := schedule.Next(s.Schedule)
+			next := nextRun(s.Schedule)
 			if s.NextAt != nil && time.Until(*s.NextAt) < 24*time.Hour {
 				next = m.opts.clock(*s.NextAt)
 			}
@@ -123,7 +122,7 @@ func (m *model) otherRows() (out []bgOther) {
 			if s.Reminder == core.ReminderWake {
 				o.kind = bgLoop
 			} else if s.At == nil {
-				o.about = s.When() + " · " + o.about
+				o.about = scheduleWhen(s.Schedule) + " · " + o.about
 			}
 			if s.Status != core.ScheduleActive {
 				o.about += " · " + stateWord(string(s.Status))

@@ -1352,9 +1352,9 @@ func shortDuration(d time.Duration) string {
 func humanTokens(n int64) string {
 	switch {
 	case n >= 1_000_000:
-		return fmt.Sprintf("%.1fM", float64(n)/1e6)
+		return i18n.Number(float64(n)/1e6, 1) + "M"
 	case n >= 1_000:
-		return fmt.Sprintf("%.1fk", float64(n)/1e3)
+		return i18n.Number(float64(n)/1e3, 1) + "k"
 	default:
 		return fmt.Sprintf("%d", n)
 	}
