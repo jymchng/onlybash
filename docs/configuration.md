@@ -187,7 +187,7 @@ your user settings instead.
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `verbose`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` and `idleCompaction` (only `false`), `spinnerTipsOverride` (only plain texts in `tips`), `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `copyOnSelect`, `bashOutputMaxChars` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `verbose`, `autoScrollEnabled`, `wheelScrollAccelerationEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` and `idleCompaction` (only `false`), `spinnerTipsOverride` (only plain texts in `tips`), `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `copyOnSelect`, `bashOutputMaxChars` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -345,6 +345,7 @@ onlybash trust --revoke             # forget the answer
   "viewMode": "default",               // or verbose, focus: the view a conversation starts in (tui.md#the-focus-view)
   "verbose": false,
   "autoScrollEnabled": true,           // false: the view stays while output arrives
+  "wheelScrollAccelerationEnabled": true, // false: each notch of the wheel moves as far (tui.md#scroll-speed)
   "maxProseWidth": 100,                // text of answers wraps there, from 40; not set: the window's width
   "promptSuggestionEnabled": false,    // true: a suggested next prompt after an answer, one more request each (tui.md#suggested-next-prompt)
   "awaySummaryEnabled": true,          // a recap when you come back (tui.md#recap)
@@ -2804,7 +2805,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
 | `spinnerTipsOverride`, `footerLinksRegexes`, `externalEditorContext`, `idleCompaction`, `spellcheck` | the same ([Screen settings](tui.md#screen-settings)); `externalEditorContext` stands in `settings.json` here |
-| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `showNotificationPreviews`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` | the same ([Screen settings](tui.md#screen-settings)) |
+| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `showNotificationPreviews`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `autoScrollEnabled`, `wheelScrollAccelerationEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` | the same ([Screen settings](tui.md#screen-settings)) |
 | `verbose` | the same, except that long output is still cut ([Screen settings](tui.md#screen-settings)) |
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | the same, except that suggestions are off until you turn them on ([Suggested next prompt](tui.md#suggested-next-prompt), [Recap](tui.md#recap)) |
 | `autoContinueAtUsageLimit` | the same, with any provider that says when the limit ends ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn)) |

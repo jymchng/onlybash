@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/steadytest"
 )
@@ -21,6 +22,7 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	_ = os.Setenv("ONLYBASH_HOME", dir)
+	wheelNow = func() time.Time { return time.Time{} } // one speed
 	code := m.Run()
 	_ = os.RemoveAll(dir)
 	os.Exit(code)

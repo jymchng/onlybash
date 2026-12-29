@@ -444,6 +444,7 @@ settings:
   vimInsertModeRemaps{}.
   webSearch
   webTools
+  wheelScrollAccelerationEnabled
   workflowKeywordTriggerEnabled
   workflowSizeGuideline
   worktree.baseRef

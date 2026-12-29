@@ -169,6 +169,9 @@ from 0.25 to 10. Turn the wheel while it is open to try it; `Enter` saves it for
 back to the default of 3, `Esc` changes nothing. `/scroll-speed 5` and `/scroll-speed default`
 do it without the slider. It is kept as `env.ONLYBASH_SCROLL_SPEED` in your `settings.json`, which
 takes any number up to 20. Take less than 1 where your terminal sends many notches for one turn.
+A wheel that you turn fast goes up to three times as far with each notch, and at the usual speed
+again after a short pause. `"wheelScrollAccelerationEnabled": false` turns that off; Terminal.app,
+Ghostty and Rex speed up by themselves, so there it is off unless you set `true`.
 
 A click approves nothing by accident. A question that has just come up takes no click for
 0.7 seconds, like no key, and the second click of a double click chooses nothing. Nor does the
@@ -837,6 +840,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `viewMode` | the view a conversation starts in: `default`, `verbose` (the tool calls are unfolded) or `focus`, see [The focus view](#the-focus-view). It goes before `verbose` and the last `/focus`; `--verbose` goes before it, once |
 | `verbose` | `true`: tool calls are shown one by one with their output, as if unfolded; long output is still cut, `Ctrl+O` has all of it |
 | `autoScrollEnabled` | `false`: the view stays where it is while output arrives, also after you sent a prompt or scrolled to the end. The last row counts what is below, and `Ctrl+End` goes there. Permission prompts and questions still appear below |
+| `wheelScrollAccelerationEnabled` | `false`: every notch of the mouse wheel moves as far, however fast it is turned, see [Scroll speed](#scroll-speed) |
 | `maxProseWidth` | a whole number from 40: the text of answers (paragraphs, headings, lists, quotes) wraps there in a wider window; tables and code use all of it. Other values are ignored |
 | `askUserQuestionTimeout` | `60s`, `5m` or `10m`: how long the model's questions wait, see [Questions that nobody answers](#questions-that-nobody-answers) |
 

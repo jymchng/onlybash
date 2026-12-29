@@ -123,6 +123,7 @@ type clickState struct {
 	cuts     map[uint32]*cutResult
 	slid     map[uint32]int // how far wide tables have gone (table_slide.go)
 	notch    float64        // what the wheel owes: less than a line (scroll_speed.go)
+	wheel    wheelRun       // how fast it turns (scroll_fast.go)
 }
 
 // clickWaits reports a row that was clicked once and takes one click more.
