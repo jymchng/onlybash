@@ -57,14 +57,14 @@ func (e *Executor) autoJudge(ctx context.Context, task *core.Task, agent *core.A
 		Models: judgeModels(task, agent.Model), Rules: p.AutoMode, Conversation: conversation, Below: below,
 		Typed: typedByPerson(task) || typedSubtask(task), Prompt: personWrote(task),
 		Earlier: func(session string, before time.Time) []string {
-			return e.typedBefore(context.WithoutCancel(ctx), session, before, task.ID)
+			return e.typedBefore(context.WithoutCancel(ctx), session, before)
 		},
 	}
 }
 
 // typedBefore is what the person wrote in a session, oldest first: the
-// prompts and what they typed while a turn ran. except is the running task.
-func (e *Executor) typedBefore(ctx context.Context, session string, before time.Time, except string) (out []string) {
+// prompts, of a turn that runs too, and what they typed while one ran.
+func (e *Executor) typedBefore(ctx context.Context, session string, before time.Time) (out []string) {
 	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: session})
 	if err != nil {
 		slog.Warn("auto mode: read the earlier messages", "session_id", session, "err", err)
@@ -74,7 +74,7 @@ func (e *Executor) typedBefore(ctx context.Context, session string, before time.
 		if t.CreatedAt.After(before) {
 			continue
 		}
-		if t.ID != except && (typedByPerson(t) || typedSubtask(t)) && strings.TrimSpace(t.Input) != "" {
+		if (typedByPerson(t) || typedSubtask(t)) && strings.TrimSpace(t.Input) != "" {
 			out = append(out, personWrote(t))
 		}
 		events, err := e.srv.Store.ListEvents(ctx, t.ID, 0, 0)
