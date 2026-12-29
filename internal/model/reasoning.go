@@ -20,6 +20,9 @@ type Reasoning struct {
 	// its output items of the Responses API, its reasoning_details
 	// (ReplayDetails) or its content's parts (ReplayParts).
 	Native json.RawMessage `json:"native,omitempty"`
+	// Summary is only for the person to read (Request.ThinkingSummary): it is
+	// not sent back, and Size leaves it out.
+	Summary string `json:"summary,omitempty"`
 	// Provider and Model name who wrote it, as configured and as requested.
 	Provider string `json:"provider"`
 	Model    string `json:"model"`
@@ -146,6 +149,18 @@ func nativeReasoning(blocks []json.RawMessage, msg Message, provider, model stri
 		return nil
 	}
 	return r
+}
+
+// thinkingText is what the thinking blocks say, a blank line between them.
+func thinkingText(blocks []json.RawMessage) string {
+	var out []string
+	for _, b := range blocks {
+		var p struct{ Type, Thinking string }
+		if json.Unmarshal(b, &p) == nil && p.Type == "thinking" && strings.TrimSpace(p.Thinking) != "" {
+			out = append(out, strings.TrimSpace(p.Thinking))
+		}
+	}
+	return strings.Join(out, "\n\n")
 }
 
 // unsigned reports whether a thinking block has no signature. Servers other
