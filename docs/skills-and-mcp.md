@@ -1205,6 +1205,9 @@ onlybash mcp logout github  # forget a stored OAuth token
 onlybash mcp remove files
 ```
 
+A name that the scope has already is not replaced: `mcp add` and `mcp add-json` say so and exit with 1; remove the old one first. A name that
+is in several scopes is removed only with `-s`, and `mcp remove` lists them.
+
 In the TUI, `/mcp` shows the same list, and a start-up line such as
 `1 MCP server failed · /mcp` points at problems.
 
