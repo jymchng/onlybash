@@ -144,3 +144,29 @@ func TestHooksOutsideATurnObeyTheOpenTerminal(t *testing.T) {
 		})
 	}
 }
+
+// A side question from a browser is answered in a copy, which no terminal has
+// open: the flags of the terminal that has the conversation open count there.
+func TestAsideFromABrowserObeysTheOpenTerminal(t *testing.T) {
+	for name, flags := range map[string]map[string]string{
+		"": nil, "bare": {"bare": "true"}, "restricted": {runtime.RestrictedKey: "true"}, "sources": {"setting_sources": "none"},
+		"settings": {flagKey: `{"disableAllHooks":true}`}, "safe": {safeModeKey: "true"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHookHarness(t, repeatTurns(2, "echo hi"))
+			h.settings(h.shared(), "echo x >> "+h.mark, "")
+			h.approve()
+			task := h.run(h.project, map[string]string{InteractiveKey: "true"})
+			if err := os.Remove(h.mark); err != nil {
+				t.Fatal(err) // the hooks of the turn itself ran
+			}
+			if err := (&extensions{exec: h.srv.executor}).Opened(context.Background(), task.SessionID, flags); err != nil {
+				t.Fatal(err)
+			}
+			h.run(h.project, map[string]string{InteractiveKey: "true", core.MetaBrowser: "true", core.MetaAsideOf: task.SessionID, "no_session_persistence": "true"})
+			if ran := fileExists(h.mark); ran != (flags == nil) {
+				t.Errorf("a hook ran: %v", ran)
+			}
+		})
+	}
+}

@@ -99,7 +99,7 @@ phone a conversation takes the whole page; from 860 pixels on the list stands be
   | your skills and own commands | sent as a message, as in the terminal; while a turn runs, they wait for its end |
   | `/compact [instructions]` | has the conversation summarized to free context, when no turn runs |
   | `/clear` (`/new`, `/reset`) | opens **New conversation** with this one's folder chosen; this one stays in the list |
-  | `/btw <question>`, `/recap` | the answer stands in a frame in the conversation, does not join it, and is gone when you leave the page. No tool is used. A next `/btw` knows the last five |
+  | `/btw <question>`, `/recap` | the answer stands in a frame in the conversation, does not join it, and is gone when you leave the page. No tool is used, and the flags with which a terminal opened the conversation since (`--restricted`, `--bare`, `--safe-mode` and others) count. A next `/btw` knows the last five |
   | `/context`, `/usage` | the page behind **⋯**, with what fills the context and what the conversation cost |
   | `/model`, `/effort`, `/rename` | that page, too |
   | `/rewind`, `/diff`, `/resume`, `/search` | the pages for it |
