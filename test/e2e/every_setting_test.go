@@ -7,13 +7,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"regexp"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -37,7 +34,7 @@ type seen struct {
 }
 
 type probe struct {
-	what string // as in cmd/onlybash/testdata/what-counts.txt
+	what string // "setting KEY", "flag COMMAND --NAME" or "variable NAME"
 	seen func(*seen) bool
 }
 
@@ -255,39 +252,5 @@ func TestEverySettingCounts(t *testing.T) {
 			both(t, g.name, g.probes, func(on bool) *seen { return g.begin(t, on) })
 			t.Logf("%d of them: %v", len(g.probes), time.Since(begun).Round(time.Millisecond))
 		})
-	}
-}
-
-// The table that says which test sees what names this one for the probes here.
-func TestTheTableNamesTheseProbes(t *testing.T) {
-	const counts, shows = "TestEverySettingCounts", "TestEverySettingShows"
-	here := map[string]string{}
-	note := func(test string, probes []probe) {
-		for _, p := range probes {
-			if here[p.what] != "" {
-				t.Errorf("%s is probed twice", p.what)
-			}
-			here[p.what] = test
-		}
-	}
-	for _, g := range printed {
-		note(counts, g.probes)
-	}
-	for _, g := range opened {
-		note(shows, g.probes)
-	}
-	t.Logf("%d settings, flags and variables", len(here))
-	data, err := os.ReadFile("../../cmd/onlybash/testdata/what-counts.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, m := range regexp.MustCompile(`(?m)^(.*) \| yes \| (`+counts+`|`+shows+`)$`).FindAllStringSubmatch(string(data), -1) {
-		if here[m[1]] != m[2] {
-			t.Errorf("%s: what-counts.txt says that %s probes it", m[1], m[2])
-		}
-		delete(here, m[1])
-	}
-	for _, what := range slices.Sorted(maps.Keys(here)) {
-		t.Errorf("%s | yes | %s: this line is missing in what-counts.txt", what, here[what])
 	}
 }

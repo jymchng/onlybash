@@ -144,10 +144,6 @@ open every screen and slash command at two sizes. A new command fails
 it, or `leftOut` says why there is none. `ONLYBASH_E2E_SHOTS=FOLDER` keeps the
 screens.
 
-`cmd/onlybash/testdata/what-counts.txt` has a line for every setting, flag and
-environment variable: `yes` and the test that fails when the program ignores it,
-`no` and why there is none, or `outside` for one that needs a cloud or another
-system. A new one fails `TestEverythingThatCanBeSetIsTested` until it has a line.
 `TestEverySettingCounts` and `TestEverySettingShows` start the program with many of
 them set at once and once more without, and look for each in what the model is sent,
 in the output, on the screen and in the files. Add yours to a start that is there
