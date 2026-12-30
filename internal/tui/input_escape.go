@@ -39,6 +39,7 @@ type escapeReader struct {
 	// pasting: what was read last ended in a paste (plainKeys).
 	pasting bool
 	long    *longPastes
+	early   bool // the first read is of what was typed before the program (typed_early.go)
 }
 
 func newEscapeReader(f *os.File) *escapeReader { return &escapeReader{f: f, long: new(longPastes)} }
@@ -57,6 +58,7 @@ func (r *escapeReader) Read(p []byte) (int, error) {
 		n, err := r.f.Read(buf)
 		if n > 0 {
 			r.pending = append(r.pending, buf[:n]...)
+			r.takeEarly()
 			r.finishTail()
 			r.takeAnswers("\x1b]11;", r.background, backgroundReply)
 			r.takeAnswers(statusPrefix, r.status, statusReply)

@@ -319,6 +319,7 @@ type model struct {
 	status         *statusState
 	statusRequests int               // answers of the model, for the status line
 	background     chan bool         // the terminal's answers: a light background
+	keysIn         *escapeReader     // the terminal's keys, nil without one
 	notify         *notifier         // terminal notifications (PRD-072)
 	aside          *asides           // suggested prompt, recap (aside.go) and rate limits
 	outChars       int               // model output this turn, for the working line's ↓ tokens
@@ -574,6 +575,7 @@ func (m *model) setUp(o *Options) {
 func (m model) Init() tea.Cmd { return m.begin() }
 
 func (m *model) begin() tea.Cmd {
+	m.keysIn.begin()
 	var resume tea.Cmd
 	if m.opts.ResumeTask != "" {
 		resume = m.openStream(m.opts.ResumeTask)
@@ -3643,9 +3645,10 @@ func Run(ctx context.Context, opts Options) error {
 	// sequence would otherwise leak its tail into the composer as text.
 	background, statusKnown := make(chan bool, 1), make(chan bool, 1)
 	var long *longPastes
+	var keysIn *escapeReader
 	if in, cleanup, ok := inputEscapeOptions(os.Stdin); ok {
 		if r, ok := in.(*escapeReader); ok {
-			r.background, r.status, long = background, statusKnown, r.long
+			r.background, r.status, long, keysIn = background, statusKnown, r.long, r
 			programOpts = append(programOpts, tea.WithFilter(func(_ tea.Model, msg tea.Msg) tea.Msg { return long.whole(msg) }))
 		}
 		defer cleanup()
@@ -3658,6 +3661,7 @@ func Run(ctx context.Context, opts Options) error {
 	useLanguage(&opts)
 	m := new(model)
 	m.setUp(&opts)
+	m.keysIn = keysIn
 	m.background = background
 	if m.tab = newTabTitle(); m.tab != nil {
 		m.tab.known = statusKnown
