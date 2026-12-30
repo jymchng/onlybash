@@ -46,8 +46,9 @@ func TestRefusalInParts(t *testing.T) {
 	if got := refusal(settings, "rm -rf d0"); fmt.Sprint(got) != "map[by:auto_mode]" {
 		t.Errorf("a fixed check of auto mode: %v", got)
 	}
-	outside := filepath.Join(t.TempDir(), "x")
-	if got := refusal(settings, "cp a "+outside); got["by"] != "auto_mode" || got["writes"] != outside {
+	outside := filepath.ToSlash(filepath.Join(t.TempDir(), "x")) // for the shell of Windows too
+	got := refusal(settings, "cp a "+outside)
+	if writes, _ := got["writes"].(string); got["by"] != "auto_mode" || filepath.ToSlash(writes) != outside {
 		t.Errorf("a file outside the project: %v", got)
 	}
 }
