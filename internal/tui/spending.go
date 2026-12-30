@@ -20,7 +20,6 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/i18n"
-	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // spendingView is the report in the Usage and Stats tabs. With neither report nor err it
@@ -259,7 +258,7 @@ func BudgetWarning(data map[string]any) string {
 	if data["session"] == true {
 		whose, then = i18n.T("this conversation's"), i18n.T("It ends there; the setting defaultSessionBudgetUsd raises it")
 	}
-	return i18n.F("%s of %s %s budget is spent (%d%%). %s", Dollars(used), whose, runtime.LimitText(limit), percent(used, limit), then)
+	return i18n.F("%s of %s %s budget is spent (%d%%). %s", Dollars(used), whose, limitDollars(limit), percent(used, limit), then)
 }
 
 // addLostTurn counts a turn that failed or was stopped for the session: its

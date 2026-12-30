@@ -278,6 +278,15 @@ func (b *writesBlocked) list() string {
 	return strings.Join(out, " and ")
 }
 
+// files is list without the reasons, "" if no path is known.
+func (b *writesBlocked) files() string {
+	var out []string
+	for _, why := range []string{whyOutside, whyProtected, whyFolder, whyMode} {
+		out = append(out, b.names[why]...)
+	}
+	return strings.Join(out, ", ")
+}
+
 // whyNotWrite says why the agent may not write the file p unasked, or "".
 func whyNotWrite(cfg *Config, mode core.PermissionMode, p string) string {
 	inside, rel := false, p

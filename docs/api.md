@@ -1192,7 +1192,8 @@ When a rule, a mode, a hook or the person did not let a call run, its
 when a `PreToolUse` hook decided it. `refusal`, where there is one, says why in
 parts, for a client that speaks another language: `by` is `rule` (with `rule`
 and its `source`), `hook` (`reason`, `path` for one about a file), `auto_mode`
-(`reason`, none for the fixed checks), `auto_mode_unchecked` (`reason`),
+(`reason`, none for the fixed checks; `writes`, files outside the project that
+the command names), `auto_mode_unchecked` (`reason`),
 `outside` (`path`, `setting`) or `plan_mode`. A refusal without it is said by
 `refused` alone.
 

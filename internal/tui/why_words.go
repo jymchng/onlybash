@@ -50,10 +50,14 @@ func refusalWords(refusal map[string]any) string {
 			}
 			return say(i18n.Mark("Not run: a hook refused it. Its reason: %s"), part("reason"))
 		case "auto_mode":
+			text := say(i18n.Mark("Blocked by auto mode: it could be destructive or reach outside the project."))
 			if why := part("reason"); why != "" {
-				return say(i18n.Mark("Blocked by auto mode after a model checked it: %s"), why) + " " + say(i18n.Mark("/permissions can allow it."))
+				text = say(i18n.Mark("Blocked by auto mode after a model checked it: %s"), why)
 			}
-			return say(i18n.Mark("Blocked by auto mode: it could be destructive or reach outside the project.")) + " " + say(i18n.Mark("/permissions can allow it."))
+			if files := part("writes"); files != "" {
+				text += " " + say(i18n.Mark("It would write to %s."), files)
+			}
+			return text + " " + say(i18n.Mark("/permissions can allow it."))
 		case "auto_mode_unchecked":
 			return say(i18n.Mark("Not run: auto mode could not check it: %s"), part("reason"))
 		case "outside":
@@ -82,6 +86,9 @@ func failureWords(ev *core.Event, msg string) string {
 		case "api_error", "turn_setup_failed":
 		default:
 			return ""
+		}
+		if failure := code("failure"); code("partial_output") != "" && (failure == "server_error" || failure == "connection_failed") {
+			return say(i18n.Mark("The provider's answer broke off.")) + " " + say(i18n.Mark("The answer above may be incomplete: send “continue” to go on."))
 		}
 		switch code("failure") {
 		case "rate_limit":
@@ -118,9 +125,9 @@ func limitWords(limit map[string]any) string {
 		case "cost":
 			if limit["session"] == true {
 				return say(i18n.Mark("This conversation cost %s of its %s (setting defaultSessionBudgetUsd). To go on, raise it with “%s”, or start a new conversation."),
-					i18n.Dollars(used, 4), i18n.Dollars(most, 2), "onlybash config set defaultSessionBudgetUsd "+i18n.Look(i18n.Mark("AMOUNT")))
+					i18n.Dollars(used, 4), limitDollars(most), "onlybash config set defaultSessionBudgetUsd "+i18n.Look(i18n.Mark("AMOUNT")))
 			}
-			return say(i18n.Mark("This turn cost %s, with its subagents, of its %s (--max-budget-usd, or the max_budget of the agent or task)."), i18n.Dollars(used, 4), i18n.Dollars(most, 2)) + again
+			return say(i18n.Mark("This turn cost %s, with its subagents, of its %s (--max-budget-usd, or the max_budget of the agent or task)."), i18n.Dollars(used, 4), limitDollars(most)) + again
 		case "tokens":
 			return say(i18n.Mark("This turn used %s of its %s tokens."), i18n.Number(used, 0), i18n.Number(most, 0)) + again
 		case "time":
@@ -130,4 +137,13 @@ func limitWords(limit map[string]any) string {
 		}
 		return ""
 	})
+}
+
+// limitDollars is an amount that a person set: in cents, unless it has parts
+// of one, as runtime.LimitText.
+func limitDollars(usd float64) string {
+	if digits := i18n.Number(usd, 4); !strings.HasSuffix(digits, "00") {
+		return i18n.Dollars(usd, 4)
+	}
+	return i18n.Dollars(usd, 2)
 }
