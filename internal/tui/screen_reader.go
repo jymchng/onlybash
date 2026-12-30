@@ -341,7 +341,7 @@ func (o *reader) newExtras(m *model, byKey bool) []string {
 			t[6] = slashMenu(m.menuFilter(), m.menuSel, readerWidth, m.styles, m.currentModelName(), m.skillCmds...)
 		}
 		if o.moved && m.mentionOpen {
-			t[6] = mentionMenu(m.mentionTargets(activeToken(m.input.Value())), m.mentionSel, readerWidth, m.styles)
+			t[6] = mentionMenu(m.mentionTargets(m.mentionToken()), m.mentionSel, readerWidth, m.styles)
 		}
 		if o.moved && m.shellAid.open() {
 			t[6] = m.shellPathMenu(readerWidth)
