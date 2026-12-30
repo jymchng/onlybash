@@ -34,6 +34,10 @@ func TestModelListsAskedOnce(t *testing.T) {
 	srv, _ := executorHarness(t, nil)
 	home := t.TempDir()
 	t.Setenv("ONLYBASH_HOME", home)
+	// The request that is stuck ends by itself after 4 seconds, and a busy
+	// Windows runner took longer than that to have the others read the settings
+	// a hundred times. With a minute it still ends first if they wait for it.
+	t.Setenv("ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS", "60000")
 	provider := `{"api":"openai","auth":"none","discoverModels":true,"baseUrl":%q}`
 	settings := fmt.Sprintf(`{"providers":{"fast":`+provider+`,"stuck":`+provider+`}}`, fast, stuck)
 	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(settings), 0o600); err != nil {
@@ -59,6 +63,7 @@ func TestModelListsAskedOnce(t *testing.T) {
 	go func() { _, err := list(ctx, "stuck"); held <- err }()
 	<-reached
 
+	began := time.Now()
 	var wg sync.WaitGroup
 	for range 100 {
 		wg.Go(func() {
@@ -73,7 +78,7 @@ func TestModelListsAskedOnce(t *testing.T) {
 	}
 	select {
 	case err := <-held:
-		t.Fatalf("the other provider's request ended first: %v", err)
+		t.Fatalf("the other provider's request ended first, within %s: %v", time.Since(began), err)
 	default:
 	}
 	cancel()
