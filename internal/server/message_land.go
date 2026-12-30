@@ -31,6 +31,7 @@ type landing struct {
 // the message could land in, since that turn may be in another mode than the
 // last. r.State and r.last are as the caller found them.
 func (e *Executor) land(ctx context.Context, r *recipient, sender core.PermissionMode, m *runtime.SessionMessage) (*landing, error) {
+	m.Sender = sender // for a turn that it starts later (startUnread)
 	for round := 0; ; round++ {
 		out := &landing{}
 		joins := r.State == "busy" && r.inConversation()

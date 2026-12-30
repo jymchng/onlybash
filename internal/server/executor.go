@@ -918,11 +918,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if depth > 0 {
 		cfg.Roster = talk.roster(ctx)
 	}
-	at := depth
-	if at == 0 && s.teams.of(session.ID) == nil {
-		at = len(below) // written to again, a subagent stands where it did
-	}
-	engine.SetDelegator(e.delegatorFor(task, at))
+	engine.SetDelegator(e.delegatorFor(task, depth))
 	if s.ext != nil && s.ext.localProjects && (depth == 0 || forked != nil) && projectWorkdir(task) != "" && !bare {
 		in := &sessionTrees{e: e, task: task, session: session, agent: agent, cfg: &cfg, engine: engine}
 		defer in.close()
@@ -1696,6 +1692,9 @@ func (e *Executor) eventSink(ctx context.Context, task *core.Task, session *core
 		}
 		if ev.Type == "tool.start" && ev.Data["tool"] != "send_message" {
 			e.exchanges.worked(session.ID)
+		}
+		if typed, _ := ev.Data["typed_ids"].([]string); ev.Type == "user.message" && len(typed) > 0 {
+			e.exchanges.over(session.ID) // the person wrote while the turn runs
 		}
 		if ev.Type == "instructions.imports" {
 			files, _ := ev.Data["files"].([]map[string]any)

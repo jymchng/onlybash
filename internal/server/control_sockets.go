@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -23,6 +24,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/ctlsock"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -50,6 +52,7 @@ type controlSockets struct {
 	open   map[string]*ctlsock.Listener
 	asked  map[string]time.Time // when an open socket was last asked for
 	warned map[string]bool
+	wrote  map[string]map[string]bool // sockets that a session's agent wrote to
 	stop   chan struct{}
 	done   chan struct{}
 }
@@ -137,6 +140,7 @@ func (cs *controlSockets) reconcile(ctx context.Context) {
 			gone = append(gone, l)
 			delete(cs.open, id)
 			delete(cs.asked, id)
+			delete(cs.wrote, id)
 		}
 	}
 	cs.mu.Unlock()
@@ -206,6 +210,59 @@ func (cs *controlSockets) path(sessionID string) string {
 		return l.Path
 	}
 	return ""
+}
+
+// session is the session of this daemon whose open socket path is, or "".
+func (cs *controlSockets) session(path string) string {
+	if cs == nil {
+		return ""
+	}
+	path = realPath(path)
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	for id, l := range cs.open {
+		if filepath.Base(l.Path) == filepath.Base(path) && realPath(l.Path) == path {
+			return id
+		}
+	}
+	return ""
+}
+
+// writes notes that sessionID's agent writes to a socket, which may answer it.
+func (cs *controlSockets) writes(sessionID, path string) {
+	if cs == nil {
+		return
+	}
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	if cs.wrote == nil {
+		cs.wrote = map[string]map[string]bool{}
+	}
+	if cs.wrote[sessionID] == nil {
+		cs.wrote[sessionID] = map[string]bool{}
+	}
+	cs.wrote[sessionID][realPath(path)] = true
+}
+
+// takesFrom is an error when an agent of another conversation writes to a
+// subagent that did not write to it first: a conversation's subagents are its
+// own. A person or a program (no mode) may.
+func (cs *controlSockets) takesFrom(ctx context.Context, sessionID string, req *ctlsock.Request) error {
+	if req.Mode == "" {
+		return nil
+	}
+	conversation, below := conversationPath(ctx, cs.srv.Store, sessionID, nil)
+	if len(below) == 0 {
+		return nil
+	}
+	if path, ok := ctlsock.ParseAddress(req.ReplyTo); ok {
+		cs.mu.Lock()
+		defer cs.mu.Unlock()
+		if cs.wrote[sessionID][realPath(path)] {
+			return nil
+		}
+	}
+	return errs.Errorf("this is a subagent of another conversation, and only that conversation's agents write to it. Write to the conversation itself: %s", conversation)
 }
 
 func (cs *controlSockets) close() error {
@@ -301,6 +358,9 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 		if sender, ok = core.ParsePermissionMode(req.Mode); !ok {
 			sender = core.PermPlan
 		}
+	}
+	if err := cs.takesFrom(ctx, sessionID, &req); err != nil {
+		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
 	}
 	if err := cs.srv.executor.noMessages(ctx, sessionID); err != nil {
 		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}

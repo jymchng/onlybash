@@ -61,6 +61,11 @@ another daemon, or a `reply_to` address a message gave). The sending
 session's own socket goes along as `reply_to`, so the recipient can answer
 with `send_message` too.
 
+The subagents of a conversation are its own: an agent of another conversation that writes to a subagent's socket
+is refused, unless that subagent wrote to it first. Within one conversation the address leads to the same place
+as the name, with [the same limits](agents.md#subagents-that-write-to-each-other). You, and programs that send no
+`permission_mode`, reach every session.
+
 ## Protocol
 
 Newline-delimited JSON on the stream: one request per line, one response per

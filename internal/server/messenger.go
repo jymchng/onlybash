@@ -371,11 +371,19 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 // daemon, or a peer's reply_to address. This session's own socket goes as
 // reply_to, so the recipient can answer.
 func (m *messenger) sendSocket(ctx context.Context, to, path, message string) (*runtime.Delivery, error) {
+	// An agent of this conversation has one way in, with its limits.
+	if id := m.exec.srv.ctl.session(path); id != "" && id != m.session.ID {
+		theirs, _ := conversationPath(ctx, m.exec.srv.Store, id, nil)
+		if mine, _ := conversationPath(ctx, m.exec.srv.Store, m.session.ID, m.task); mine == theirs {
+			return m.Send(ctx, id, message)
+		}
+	}
 	req := ctlsock.Request{Op: "send", Message: message, From: m.senderName(ctx), Mode: string(m.modeNow(ctx))}
 	if own := m.exec.srv.ctl.ensure(m.session.ID); own != "" {
 		if own == path {
 			return nil, errs.Errorf("%s is this session's own socket", to)
 		}
+		m.exec.srv.ctl.writes(m.session.ID, path)
 		req.ReplyTo = ctlsock.Address(own)
 	}
 	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)

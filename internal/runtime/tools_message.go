@@ -120,16 +120,22 @@ func CrossSessionText(fromName, replyTo, message string, waiting bool) string {
 	return b.String()
 }
 
+// agentWords is a message with what imitates the conversation made to read as
+// text. A lone carriage return begins a line, too.
+func agentWords(message string) string {
+	return ScanReport(strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(message))
+}
+
 // SubagentText is MessageText to a subagent of who writes.
 func SubagentText(fromName, fromSession, message string) string {
-	return fmt.Sprintf("Message from %s (session %s), which started you. Your last answer goes back to it when you are done; do not send it with send_message as well.\n\n%s", fromName, fromSession, message)
+	return fmt.Sprintf("Message from %s (session %s), which started you. Your last answer goes back to it when you are done; do not send it with send_message as well.\n\n%s", fromName, fromSession, agentWords(message))
 }
 
 // PeerText frames a message between two agents of one conversation. What the
 // sender wrote cannot end its tag and go on as somebody else. who says what the
 // sender is to the reader, back that the answer of a turn it starts goes to it.
 func PeerText(fromName, fromSession, who, message string, back bool) string {
-	body, _ := truncateOutput(ScanReport(message), maxDelegationBytes, "message")
+	body, _ := truncateOutput(agentWords(message), maxDelegationBytes, "message")
 	how := ""
 	if back {
 		how = " If you had finished, your last answer goes back to it by itself."

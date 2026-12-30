@@ -163,7 +163,8 @@ func (x *exchanges) at(conversation, session string) *exchange {
 
 // next counts a message, or says that the chain is too long; first is true when
 // nobody was told of it yet.
-func (x *exchanges) next(conversation, from, to string, peers bool) (n int, ok, first bool) {
+func (x *exchanges) next(conversation, from, to string) (n int, ok, first bool) {
+	peers := from != conversation && to != conversation
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	me, you := x.at(conversation, from), x.at(conversation, to)
@@ -173,7 +174,7 @@ func (x *exchanges) next(conversation, from, to string, peers bool) (n int, ok, 
 	case peers && me.all >= maxExchange:
 		n = me.all
 	default:
-		you.row = me.row + 1
+		you.row = max(you.row, me.row+1) // a third agent's word does not begin the count again
 		if peers {
 			you.all = max(you.all, me.all+1)
 		}
@@ -189,7 +190,7 @@ func (x *exchanges) answered(conversation, from, to string) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	me, you := x.at(conversation, from), x.at(conversation, to)
-	you.row, you.all = me.row+1, max(you.all, me.all+1)
+	you.row, you.all = max(you.row, me.row+1), max(you.all, me.all+1)
 }
 
 // worked: the session's agent did something else than write.
@@ -198,10 +199,13 @@ func (x *exchanges) worked(session string) {
 	defer x.mu.Unlock()
 	if e := x.by[session]; e != nil {
 		e.row = 0
+		if e.all < maxExchange {
+			e.told = false // the person hears of the next time, too
+		}
 	}
 }
 
-// over: the person wrote to the conversation, or it is gone.
+// over: the person wrote to the conversation.
 func (x *exchanges) over(conversation string) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
@@ -220,7 +224,7 @@ func (m *messenger) mayWrite(ctx context.Context, r *recipient) error {
 	}
 	e := m.exec
 	conversation := e.conversation(ctx, m.task, m.session)
-	n, ok, first := e.exchanges.next(conversation, m.session.ID, r.SessionID, r.Kind == kindAgent)
+	n, ok, first := e.exchanges.next(conversation, m.session.ID, r.SessionID)
 	if ok {
 		return nil
 	}
