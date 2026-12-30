@@ -124,8 +124,8 @@ func limitWords(limit map[string]any) string {
 		switch limit["kind"] {
 		case "cost":
 			if limit["session"] == true {
-				return say(i18n.Mark("This conversation cost %s of its %s (setting defaultSessionBudgetUsd). To go on, raise it with “%s”, or start a new conversation."),
-					i18n.Dollars(used, 4), limitDollars(most), "onlybash config set defaultSessionBudgetUsd "+i18n.Look(i18n.Mark("AMOUNT")))
+				return say(i18n.Mark("This conversation cost %s of its %s (setting defaultSessionBudgetUsd). To go on, raise it with “onlybash config set defaultSessionBudgetUsd AMOUNT”, or start a new conversation."),
+					i18n.Dollars(used, 4), limitDollars(most))
 			}
 			return say(i18n.Mark("This turn cost %s, with its subagents, of its %s (--max-budget-usd, or the max_budget of the agent or task)."), i18n.Dollars(used, 4), limitDollars(most)) + again
 		case "tokens":
