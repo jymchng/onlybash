@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -30,6 +31,7 @@ type fileHost struct {
 	puts       []string
 	got        map[string]string
 	tasks      []client.TaskSubmit
+	path       string // the answer to a file, instead of the usual one
 }
 
 func (h *fileHost) client(t *testing.T) *client.Client {
@@ -51,7 +53,7 @@ func (h *fileHost) client(t *testing.T) *client.Client {
 			b, _ := io.ReadAll(r.Body)
 			h.puts = append(h.puts, path)
 			h.got[path+r.URL.Query().Get("name")] = string(b)
-			answer(map[string]string{"path": "/home/there/in here/" + r.URL.Query().Get("name"), "name": filepath.Base(path)})
+			answer(map[string]string{"path": cmp.Or(h.path, "/home/there/in here/"+r.URL.Query().Get("name")), "name": filepath.Base(path)})
 		case r.Method == http.MethodPost && strings.HasSuffix(path, "/tasks"):
 			var in client.TaskSubmit
 			_ = json.NewDecoder(r.Body).Decode(&in)
@@ -163,14 +165,14 @@ func TestFilesOverTheLimit(t *testing.T) {
 	if err := os.Truncate(big, 33<<20); err != nil {
 		t.Fatal(err)
 	}
-	text, s := "", &sending{place: "gpu"}
+	text, s := "", &sending{place: "gpu", stays: allGo}
 	for _, p := range append([]string{big, t.TempDir()}, func() (many []string) {
 		for i := range 12 {
 			many = append(many, dropped(t, fmt.Sprintf("%d.txt", i), "x"))
 		}
 		return many
 	}()...) {
-		s.files = append(s.files, &sentFile{path: p, from: len(text), to: len(text) + len(p), id: newSendID()})
+		s.files = append(s.files, &sentFile{markedFile: asMarked(p), from: len(text), to: len(text) + len(p), id: newSendID()})
 		text += p + " "
 	}
 	sent, told, err := s.send(context.Background(), c, text, map[string]string{})
@@ -184,6 +186,14 @@ func TestFilesOverTheLimit(t *testing.T) {
 	if !strings.Contains(sent, big) || strings.Count(sent, "/home/there") != 10 {
 		t.Errorf("%s", sent)
 	}
+}
+
+func allGo(string) string { return "" }
+
+// asMarked is the file as a mark would have it.
+func asMarked(path string) markedFile {
+	_, seen, _ := readToSend(path, allGo)
+	return markedFile{path, "gpu", seen}
 }
 
 // drop pastes text into the prompt as a terminal does with a dropped file.
@@ -239,8 +249,8 @@ func TestOnlyAMarkSendsAFile(t *testing.T) {
 		t.Fatalf("%q %q", m.input.Value(), m.toast)
 	}
 	m = update(t, m, tea.KeyMsg{Type: tea.KeyBackspace})
-	if m.input.Value() != "" {
-		t.Errorf("backspace leaves %q", m.input.Value())
+	if m.input.Value() != "" || m.toast != "" {
+		t.Errorf("backspace leaves %q %q", m.input.Value(), m.toast)
 	}
 	submit := func(text string) {
 		t.Helper()
@@ -319,13 +329,224 @@ func TestSystemFilesStayHere(t *testing.T) {
 		if m = drop(t, m, p); len(m.filesIn(m.input.Value())) != 0 {
 			t.Errorf("%s has a mark", p)
 		}
-		s := &sending{place: "gpu", files: []*sentFile{{path: p, to: len(p), id: newSendID()}}}
+		s := &sending{place: "gpu", stays: allGo, files: []*sentFile{{markedFile: asMarked(p), to: len(p), id: newSendID()}}}
 		text, told, err := s.send(context.Background(), m.opts.Client, p, map[string]string{})
-		if err != nil || text != p || len(told) != 1 || !strings.Contains(told[0], "was not sent") {
+		if err != nil || text != p || len(told) != 1 || !strings.Contains(told[0], "Files below /proc, /sys and /dev are not sent.") {
 			t.Errorf("%s: %q %q %v", p, text, told, err)
 		}
 	}
 	if len(h.puts) != 0 {
 		t.Errorf("sent %v", h.puts)
+	}
+}
+
+// sendsNothing gives the prompt, whose mark was made before, to the host and
+// returns what the person is told.
+func sendsNothing(t *testing.T, m *model, h *fileHost, text string) string {
+	t.Helper()
+	m.running = true
+	was := len(h.puts)
+	started, ok := m.submitTyped(text)().(turnStartedMsg)
+	if !ok || len(started.told) != 1 || !strings.Contains(started.told[0], "was not sent") {
+		t.Fatalf("%+v", started)
+	}
+	if len(h.puts) != was {
+		t.Errorf("sent %v", h.puts)
+	}
+	return started.told[0]
+}
+
+// What goes is what was there when the mark was shown, also behind a link.
+func TestAChangedFileStaysHere(t *testing.T) {
+	m, h := marksModel(t)
+	file := dropped(t, "notes.txt", "one")
+	m = drop(t, m, file)
+	mark := m.input.Value()
+	if err := os.WriteFile(file, []byte("two"), 0o600); err != nil { // of the same size
+		t.Fatal(err)
+	}
+	if said := sendsNothing(t, &m, h, mark); !strings.Contains(said, "has changed since") {
+		t.Errorf("%s", said)
+	}
+	// Dropped again it goes as it is now.
+	m.input.Reset()
+	if m = drop(t, m, file); m.input.Value() != mark {
+		t.Fatalf("%q", m.input.Value())
+	}
+	if m.submitTyped(mark)(); len(h.puts) != 1 || h.got[h.puts[0]+"notes.txt"] != "two" {
+		t.Errorf("sent %v", h.got)
+	}
+	if goruntime.GOOS == "windows" {
+		return // links need a right there
+	}
+	secret, link := dropped(t, "id_key", "secret"), filepath.Join(t.TempDir(), "readme.txt")
+	if err := os.Symlink(file, link); err != nil {
+		t.Fatal(err)
+	}
+	m.input.Reset()
+	m = drop(t, m, link)
+	mark = m.input.Value()
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secret, link); err != nil {
+		t.Fatal(err)
+	}
+	sendsNothing(t, &m, h, mark)
+	// A link says where it leads before anything is sent.
+	m.input.Reset()
+	m.width = 300
+	if m = drop(t, m, link); m.input.Value() != "[File readme.txt (a link to id_key) → gpu]" || !strings.Contains(m.toast, "id_key") {
+		t.Errorf("%q %q", m.input.Value(), m.toast)
+	}
+}
+
+// What the agent here may not read does not go to another computer, by its
+// own name or through a link, and also when the rule came after the mark.
+func TestADenyRuleKeepsAFileHere(t *testing.T) {
+	m, h := marksModel(t)
+	home := os.Getenv("ONLYBASH_HOME")
+	dir := t.TempDir()
+	t.Chdir(dir)
+	write := func(path, text string) string {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	settings := func(s string) { t.Helper(); write(filepath.Join(home, "settings.json"), s) }
+	secret, open := write(filepath.Join(dir, "secrets", "db.txt"), "pw"), write(filepath.Join(dir, "open.txt"), "x")
+	paths := []string{secret}
+	if goruntime.GOOS != "windows" {
+		link := filepath.Join(t.TempDir(), "harmless.txt")
+		if err := os.Symlink(secret, link); err != nil {
+			t.Fatal(err)
+		}
+		paths = append(paths, link)
+	}
+	hide, _ := json.Marshal(filepath.Dir(secret))
+	for _, c := range []struct{ name, settings, flag, says string }{
+		{"rule", `{"permissions":{"deny":["Read(./secrets/**)"]}}`, "", "The rule Read(./secrets/**) denies reading it."},
+		{"every file", `{"permissions":{"deny":["Read"]}}`, "", "The rule Read denies"},
+		{"flag", `{}`, "Read(secrets/**)", "The rule Read(secrets/**) denies"},
+		{"sandbox", `{"sandbox":{"enabled":true,"filesystem":{"denyRead":[` + string(hide) + `]}}}`, "", "The sandbox settings hide it."},
+		{"broken", `{"permissions":{"deny":["Read(./sec`, "", "The rules for reading files cannot be read here"},
+	} {
+		for _, p := range paths {
+			settings(`{}`)
+			m.opts.DisallowedTools = nil
+			m.input.Reset()
+			m = drop(t, m, p)
+			mark := m.input.Value()
+			if len(m.filesIn(mark)) != 1 {
+				t.Fatalf("%s: no mark without the rule: %q", c.name, mark)
+			}
+			settings(c.settings)
+			if c.flag != "" {
+				m.opts.DisallowedTools = []string{c.flag}
+			}
+			if said := sendsNothing(t, &m, h, mark); !strings.Contains(said, c.says) {
+				t.Errorf("%s: %s", c.name, said)
+			}
+			m.input.Reset()
+			if m = drop(t, m, p); len(m.filesIn(m.input.Value())) != 0 {
+				t.Errorf("%s: %s has a mark", c.name, p)
+			}
+		}
+	}
+	// What an allowRead opens again, and an ask rule: the mark is the question.
+	inner, _ := json.Marshal(secret)
+	for _, s := range []string{
+		`{"sandbox":{"enabled":true,"filesystem":{"denyRead":[` + string(hide) + `],"allowRead":[` + string(inner) + `]}}}`,
+		`{"permissions":{"ask":["Read(./secrets/**)"]}}`,
+	} {
+		settings(s)
+		m.opts.DisallowedTools = nil
+		m.input.Reset()
+		if m = drop(t, m, secret); len(m.filesIn(m.input.Value())) != 1 {
+			t.Errorf("%s: %q %s", s, m.input.Value(), noticesOf(m))
+		}
+	}
+	settings(`{"permissions":{"deny":["Read(./secrets/**)"]}}`)
+	m.input.Reset()
+	if m = drop(t, m, open); len(m.filesIn(m.input.Value())) != 1 {
+		t.Errorf("another file: %q", m.input.Value())
+	}
+	m.input.Reset()
+	if m = drop(t, m, write(filepath.Join(home, "auth.json"), "{}")); len(m.filesIn(m.input.Value())) != 0 || !strings.Contains(noticesOf(m)+m.toast, "own keys") {
+		t.Errorf("OnlyBash's own keys: %q %s", m.input.Value(), noticesOf(m))
+	}
+}
+
+// Whatever is in a file's name, its mark is one line that says so, Enter
+// leaves it as it is, and the file goes.
+func TestMarksOfOddNames(t *testing.T) {
+	if goruntime.GOOS == "windows" {
+		t.Skip("Windows has no such names")
+	}
+	for _, name := range []string{"it's (new).txt", "a [File x → gpu].txt", "\x1b[31mred.txt", "tab\tname.txt", "txt.\u202egnp.exe", "zero\u200bwidth.txt",
+		"👩\u200d💻.txt", "日本.txt", "-rf", "a;b&c.txt", "end.", "[Image #1]", "[Pasted text #1]", "$(id).txt", "back\\slash", strings.Repeat("long", 30) + ".txt"} {
+		m, h := marksModel(t)
+		file := dropped(t, name, "x")
+		m = drop(t, m, promptPath(file))
+		mark := m.input.Value()
+		if files := m.filesIn(mark); len(files) != 1 || files[0].path != file || files[0].to != len(mark) {
+			t.Errorf("%q: %q %+v", name, mark, files)
+			continue
+		}
+		if m.cleanDraft() || m.input.Value() != mark || strings.ContainsAny(mark, "\x1b\n\t\u202e\u200b") {
+			t.Errorf("%q: the mark was %q and is %q", name, mark, m.input.Value())
+		}
+		m.running = true
+		started, ok := m.submitTyped(m.expandPastes(m.composedInput()))().(turnStartedMsg)
+		if !ok || len(h.puts) != 1 || h.got[h.puts[0]+name] != "x" {
+			t.Errorf("%q: %v %+v", name, h.puts, started)
+		}
+		if paths, only := findPaths(h.tasks[0].Input); !only || len(paths) != 1 || paths[0].path != "/home/there/in here/"+name {
+			t.Errorf("%q: the prompt there is %q", name, h.tasks[0].Input)
+		}
+	}
+}
+
+// A path is quoted so that it is read as one again.
+func TestPromptPath(t *testing.T) {
+	if goruntime.GOOS == "windows" {
+		t.Skip("other paths")
+	}
+	for _, p := range []string{"/a/b.txt", "/a/end.", "/a/x)", "/a/b c", "/a/it's", "/a/\\n", "/a/ä.txt", "/a/x,"} {
+		if paths, only := findPaths(promptPath(p)); !only || len(paths) != 1 || paths[0].path != p {
+			t.Errorf("%s: %s is read as %+v", p, promptPath(p), paths)
+		}
+	}
+}
+
+// A host that answers whatever it likes gets the one file with a mark, and
+// the files that its answers name stay here.
+func TestAHostAsksForNothing(t *testing.T) {
+	m, h := marksModel(t)
+	secret := dropped(t, "id_key", "secret")
+	h.path = secret // as the place of what it was sent
+	m = drop(t, m, dropped(t, "plan.txt", "the plan"))
+	mark := m.input.Value()
+	m.running = true
+	if msg, ok := m.submitTyped("read " + mark)().(turnStartedMsg); !ok || len(h.puts) != 1 {
+		t.Fatalf("%+v %v", msg, h.puts)
+	}
+	// Its words with a path or a mark of its own, as a suggestion, an answer
+	// that is copied or a prompt that comes back.
+	for _, text := range []string{h.tasks[0].Input, "read " + secret, "[File id_key → gpu]", "'" + secret + "'"} {
+		m.submitTyped(text)()
+	}
+	if len(h.puts) != 1 {
+		t.Errorf("sent %v", h.puts)
+	}
+	for k, v := range h.got {
+		if v != "the plan" {
+			t.Errorf("%s has %q", k, v)
+		}
 	}
 }

@@ -2,12 +2,15 @@ package tui
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
+	"unicode"
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -21,15 +24,27 @@ import (
 // writes a dropped file as its path, and a path copied out of an answer looks
 // the same. Only what has a mark on Enter goes there. A path is text.
 
-// markedFile is what a mark stands for.
-type markedFile struct{ path, place string }
+// markedFile is what a mark stands for: the file as it was then. If it has
+// something else in it on Enter it stays here.
+type markedFile struct {
+	path, place string
+	fileSeen
+}
+
+// fileSeen is what was found behind a path.
+type fileSeen struct {
+	link string // where it leads, if it goes through a link
+	last bool   // the file itself is one
+	sum  [sha256.Size]byte
+}
 
 // fileMarksMsg names the files of a pasted text that can go to place.
 type fileMarksMsg struct {
 	text, place string
 	conv        int
 	files       []foundPath
-	why         []string // of those that cannot
+	seen        []fileSeen // of files
+	why         []string   // of those that cannot
 }
 
 // markFiles looks at a text pasted into the prompt: nil unless it is nothing
@@ -45,19 +60,18 @@ func (m *model) markFiles(raw string) tea.Cmd {
 			return nil // the path is for the command
 		}
 	}
-	msg := fileMarksMsg{text: text, place: place, conv: m.conv}
+	msg, stays := fileMarksMsg{text: text, place: place, conv: m.conv}, m.staysHere()
 	return func() tea.Msg {
 		for _, p := range paths {
 			if _, err := os.Lstat(p.path); err != nil {
 				continue // a path of the other computer
 			}
-			f, _, why := openToSend(p.path)
+			_, seen, why := readToSend(p.path, stays)
 			if why != "" {
 				msg.why = append(msg.why, stayed(p.path, place, why))
 				continue
 			}
-			_ = f.Close()
-			msg.files = append(msg.files, p)
+			msg.files, msg.seen = append(msg.files, p), append(msg.seen, seen)
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), clipboardWait)
 		defer cancel()
@@ -80,11 +94,16 @@ func (m *model) applyFileMarks(msg fileMarksMsg) {
 	if len(msg.files) == 0 {
 		return
 	}
-	marked := msg.text
-	for _, f := range slices.Backward(msg.files) {
-		marked = marked[:f.from] + m.markFor(f.path, msg.place) + marked[f.to:]
+	marked, end := "", 0
+	for i, f := range msg.files {
+		marked += msg.text[end:f.from] + m.markFor(markedFile{f.path, msg.place, msg.seen[i]})
+		end = f.to
 	}
+	marked += msg.text[end:]
 	v, pasted := m.input.Value(), spacedTabs(msg.text)
+	if !strings.Contains(v, pasted) {
+		pasted = inputRow(msg.text)
+	}
 	if at := strings.LastIndex(v, pasted); at >= 0 {
 		cur := len(string([]rune(v)[:min(m.input.Position(), utf8.RuneCountInString(v))]))
 		if cur >= at+len(pasted) {
@@ -101,13 +120,34 @@ func (m *model) applyFileMarks(msg fileMarksMsg) {
 	for _, f := range msg.files { // typed later, the path is one that was typed
 		m.dropped = slices.DeleteFunc(m.dropped, func(p string) bool { return p == f.path })
 	}
-	m.pictureNotice(i18n.F("Goes to %s with this prompt: %s", msg.place, shownText(joinPaths(msg.files))))
+	goes := i18n.F("Goes to %s with this prompt: %s", msg.place, joinPaths(&msg))
+	if m.width > 0 && utf8.RuneCountInString(goes) > m.width-2 {
+		m.tellFiles([]string{goes})
+		return
+	}
+	m.toast, m.toastUntil = goes, time.Now().Add(8*time.Second)
 }
 
-func joinPaths(files []foundPath) string {
+// inputRow is a line as the text input keeps it when it is typed there.
+func inputRow(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\t' {
+			return ' '
+		} else if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
+}
+
+func joinPaths(msg *fileMarksMsg) string {
 	var out []string
-	for _, f := range files {
-		out = append(out, f.path)
+	for i, f := range msg.files {
+		text := shownText(f.path)
+		if to := msg.seen[i].link; to != "" {
+			text = i18n.F("%s (a link to %s)", text, shownText(to))
+		}
+		out = append(out, text)
 	}
 	return strings.Join(out, ", ")
 }
@@ -123,21 +163,27 @@ func replaceLast(rows []string, old, with string) bool {
 }
 
 // markFor is the mark of a file: another one for another file of that name.
-func (m *model) markFor(path, place string) string {
-	name := ansi.Truncate(strings.NewReplacer("[", "(", "]", ")").Replace(shownText(filepath.Base(path))), 40, "…")
+func (m *model) markFor(file markedFile) string {
+	short := func(path string) string {
+		return ansi.Truncate(strings.NewReplacer("[", "(", "]", ")").Replace(shownText(filepath.Base(path))), 40, "…")
+	}
+	name, place := short(file.path), file.place
+	if file.last {
+		name = i18n.F("%s (a link to %s)", name, short(file.link))
+	}
 	for n := 1; ; n++ {
 		mark := fmt.Sprintf("[File %s → %s]", name, shownText(place))
 		if n > 1 {
 			mark = fmt.Sprintf("[File %s #%d → %s]", name, n, shownText(place))
 		}
 		f, taken := m.sendMarks[mark]
-		if taken && f != (markedFile{path, place}) {
+		if taken && (f.path != file.path || f.place != place) {
 			continue
 		}
 		if m.sendMarks == nil {
 			m.sendMarks = map[string]markedFile{}
 		}
-		m.sendMarks[mark] = markedFile{path, place}
+		m.sendMarks[mark] = file
 		return mark
 	}
 }
@@ -169,7 +215,11 @@ func (m *model) filesIn(text string) []placedMark {
 // when the conversation is here. A mark for another place becomes its path.
 func (m *model) filesToSend(text string) (string, *sending) {
 	place := m.signInPlace()
-	for _, f := range slices.Backward(m.filesIn(text)) {
+	marks := m.filesIn(text)
+	if len(marks) > 0 {
+		m.toast = "" // that they go; what became of them is said next
+	}
+	for _, f := range slices.Backward(marks) {
 		if f.place != place {
 			text = text[:f.from] + promptPath(f.path) + text[f.to:]
 			if place != "" {
@@ -180,9 +230,9 @@ func (m *model) filesToSend(text string) (string, *sending) {
 	if place == "" {
 		return text, nil
 	}
-	s := &sending{place: place}
+	s := &sending{place: place, stays: m.staysHere()}
 	for _, f := range m.filesIn(text) {
-		s.files = append(s.files, &sentFile{path: f.path, from: f.from, to: f.to, id: newSendID()})
+		s.files = append(s.files, &sentFile{markedFile: f.markedFile, from: f.from, to: f.to, id: newSendID()})
 	}
 	paths, _ := findPaths(text)
 	for _, p := range paths { // dropped, but without a mark
@@ -229,6 +279,7 @@ func (m *model) fileMarkKey(key, v string, at int) bool {
 		case key == "left" && f.to == at:
 			m.input.SetCursor(utf8.RuneCountInString(v[:f.from]))
 		case key == "backspace" && f.to == at:
+			m.toast = "" // that it goes
 			m.input.SetValue(v[:f.from] + v[f.to:])
 			m.input.SetCursor(utf8.RuneCountInString(v[:f.from]))
 		default:

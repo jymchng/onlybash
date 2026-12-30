@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"io"
 	"os"
@@ -12,9 +13,11 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/i18n"
+	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -34,13 +37,14 @@ const (
 // between tries: what has arrived is not sent again.
 type sending struct {
 	place    string
+	stays    func(path string) string // staysHere
 	pictures [][]byte
 	names    []string // of the pictures there
 	files    []*sentFile
 }
 
 type sentFile struct {
-	path     string
+	markedFile
 	from, to int // of its mark in the text
 	id       string
 	there    string // its path there, once it is sent
@@ -107,7 +111,10 @@ func (s *sending) send(ctx context.Context, c *client.Client, text string, metad
 		if n++; f.there == "" {
 			data, why := []byte(nil), i18n.T("Copy it there first.")
 			if able {
-				data, why = readToSend(f.path)
+				var now fileSeen
+				if data, now, why = readToSend(f.path, s.stays); why == "" && now.sum != f.sum {
+					why = i18n.T("It has changed since it was put into the prompt. Drop it there again.")
+				}
 			}
 			if why == "" && (n > maxSent || sum+len(data) > maxSentBytes) {
 				why = tooMuch()
@@ -147,60 +154,127 @@ func stayed(path, place, why string) string {
 }
 
 func promptPath(p string) string {
-	if strings.ContainsAny(p, " '\"()") {
+	if strings.ContainsAny(p, " \t\n'\"`()[]{}<>$&|;,!?*#") || strings.HasSuffix(p, ".") || strings.HasSuffix(p, ":") ||
+		strings.HasPrefix(p, "/") && strings.Contains(p, `\`) { // on Windows it divides folders
 		return "'" + strings.ReplaceAll(p, "'", `'\''`) + "'"
 	}
 	return p
 }
 
-// openToSend opens a file that may go to another computer, or says why not.
-// Links are followed first: what counts is where the file is.
-func openToSend(path string) (f *os.File, size int64, why string) {
+// readToSend reads a file that may go to another computer, or says why it may
+// not. Links are followed first: what counts is where the file is. stays is
+// staysHere.
+func readToSend(path string, stays func(string) string) (data []byte, seen fileSeen, why string) {
+	no := func(why string) ([]byte, fileSeen, string) { return nil, fileSeen{}, why }
+	unread, single := i18n.T("It cannot be read."), i18n.T("Only a single file is sent along. Copy it there first.")
 	real, err := filepath.EvalSymlinks(path)
 	if err != nil {
-		return nil, 0, i18n.T("It cannot be read.")
+		return no(unread)
 	}
 	for _, dir := range []string{"/proc", "/sys", "/dev"} {
 		if real == dir || strings.HasPrefix(real, dir+"/") {
-			return nil, 0, i18n.T("Files below /proc, /sys and /dev are not sent.")
+			return no(i18n.T("Files below /proc, /sys and /dev are not sent."))
 		}
 	}
-	single := i18n.T("Only a single file is sent along. Copy it there first.")
-	if fi, err := os.Stat(real); err != nil || !fi.Mode().IsRegular() { // a pipe would block the open
-		return nil, 0, single
+	for _, p := range []string{path, real} {
+		if why := stays(p); why != "" {
+			return no(why)
+		}
 	}
-	if f, err = os.Open(real); err != nil {
-		return nil, 0, i18n.T("It cannot be read.")
+	was, err := os.Stat(real)
+	if err != nil || !was.Mode().IsRegular() { // a pipe would block the open
+		return no(single)
 	}
-	fi, err := f.Stat()
-	switch {
-	case err != nil || !fi.Mode().IsRegular():
-		why = single
-	case fi.Size() > runtime.MaxPictureBytes:
-		why = tooMuch()
-	default:
-		return f, fi.Size(), ""
-	}
-	_ = f.Close()
-	return nil, 0, why
-}
-
-// readToSend reads such a file. One that has more in it than its size says is
-// made by the system as it is read, wherever that is mounted, or still grows.
-func readToSend(path string) (data []byte, why string) {
-	f, size, why := openToSend(path)
-	if why != "" {
-		return nil, why
+	f, err := os.Open(real)
+	if err != nil {
+		return no(unread)
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, size+1))
-	if err != nil {
-		return nil, i18n.T("It cannot be read.")
+	fi, err := f.Stat()
+	switch {
+	case err != nil || !os.SameFile(was, fi): // another one than was looked at
+		return no(unread)
+	case fi.Size() > runtime.MaxPictureBytes:
+		return no(tooMuch())
 	}
-	if int64(len(data)) > size {
-		return nil, i18n.T("Its size is not the one that the system names.")
+	if data, err = io.ReadAll(io.LimitReader(f, fi.Size()+1)); err != nil {
+		return no(unread)
 	}
-	return data, ""
+	// One that the system makes as it is read, wherever that is mounted, or
+	// that is being written.
+	if int64(len(data)) != fi.Size() {
+		return no(i18n.T("Its size is not the one that the system names."))
+	}
+	seen.sum = sha256.Sum256(data)
+	if real != filepath.Clean(path) {
+		seen.link = real
+		li, err := os.Lstat(path)
+		seen.last = err != nil || li.Mode()&os.ModeSymlink != 0
+	}
+	return data, seen, ""
+}
+
+// staysHere says why a file may not leave this computer, "" when it may: what
+// the agent here may not read by the rules, what the sandbox hides from its
+// commands by name, and OnlyBash's own keys. An ask rule does not count: the
+// person sees the mark and presses Enter.
+func (m *model) staysHere() func(path string) string {
+	dir, err := os.Getwd()
+	sources, own := m.ruleSources(), m.opts.DisallowedTools
+	return func(path string) string {
+		unknown := i18n.T("The rules for reading files cannot be read here; onlybash config check says why.")
+		if err != nil {
+			return unknown
+		}
+		p, err := config.ReadTaskPermissions(dir, sources)
+		if err != nil {
+			return unknown
+		}
+		rules := &runtime.PermissionRules{Deny: slices.Concat(p.Deny, own)}
+		if rule := rules.DeniesRead(path, dir); rule != "" {
+			return i18n.F("The rule %s denies reading it.", shownText(rule))
+		}
+		if runtime.IsOwnKeyFile(path) {
+			return i18n.T("OnlyBash's own keys are in it.")
+		}
+		box, err := config.SandboxSettingIn([]string{dir})
+		if err != nil {
+			return unknown
+		}
+		if box != nil && hiddenFrom(box, path) {
+			return i18n.T("The sandbox settings hide it.")
+		}
+		return ""
+	}
+}
+
+// hiddenFrom reports whether denyRead or credentials.files names path or a
+// folder around it, and allowRead nothing closer.
+func hiddenFrom(box *config.SandboxSettings, path string) bool {
+	deepest := func(list []string) (depth int) {
+		for _, p := range list {
+			abs, err := config.ExpandHome(p)
+			if err != nil {
+				continue
+			}
+			abs = filepath.Clean(abs)
+			for _, at := range []string{abs, resolved(abs)} {
+				if memory.Within(at, path) {
+					depth = max(depth, len(at))
+				}
+			}
+		}
+		return depth
+	}
+	hidden := deepest(box.HiddenPaths())
+	return hidden > 0 && hidden >= deepest(box.Filesystem.AllowRead)
+}
+
+func resolved(path string) string {
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		return real
+	}
+	return path
 }
 
 func timed(ctx context.Context, do func(context.Context) error) error {

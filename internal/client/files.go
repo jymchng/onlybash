@@ -50,8 +50,12 @@ func (c *Client) putBytes(ctx context.Context, path string, data []byte, out any
 	if c.token != "" {
 		calls.SetHeader(req.Header, "Authorization", "Bearer "+c.token)
 	}
+	sayProgram(req)
+	c.setTerminal(req)
 	hc := *c.http
 	hc.Timeout = 90 * time.Second
+	// The person chose where the bytes go: no redirect takes them elsewhere.
+	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	resp, err := hc.Do(req)
 	if err != nil {
 		return err
@@ -59,6 +63,9 @@ func (c *Client) putBytes(ctx context.Context, path string, data []byte, out any
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
 		return decodeError(resp)
+	}
+	if resp.StatusCode >= 300 {
+		return errs.Errorf("the server answered with a redirect (%d), which is not followed", resp.StatusCode)
 	}
 	if err := json.NewDecoder(c.answer(resp.Body)).Decode(out); err != nil {
 		return errs.Errorf("decode the answer: %w", err)

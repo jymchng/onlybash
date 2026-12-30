@@ -1162,11 +1162,29 @@ before the mark appears, is a path on the other computer. In some Windows
 terminals a dropped file arrives as single keys and stays text; copy its path and
 press Ctrl+V there.
 
+What goes is what you saw. If the file has changed since its mark appeared, it stays
+here; drop it again. The mark of a link names the file it leads to:
+`[File notes.txt (a link to id_rsa) → box]`. The other computer cannot ask for a
+file: nothing in its answers makes a mark or sends anything.
+
+These stay on this computer, and OnlyBash says why. For a link, both its name and the
+file it leads to count:
+
+* a file that a `Read` rule in `permissions.deny` (or `--disallowedTools`) covers, by the
+  settings of the folder that you are in. All files stay if those settings cannot be read.
+  An `ask` rule does not stop a file: the mark is the question, and Enter the answer;
+* a file that the sandbox, if it is on, hides from commands by `denyRead` or `credentials.files`,
+  unless `allowRead` opens it;
+* the files with OnlyBash's own keys;
+* folders, and files below `/proc`, `/sys` and `/dev`.
+
+The rules go by the file's name and place. A copy of the file elsewhere, or a second
+hard link to it, is another file to them.
+
 The picture is kept with the conversation, as here. The file goes to
 `~/.onlybash/received/` on that computer, the prompt names it there, and it is
 deleted after 30 days. With one prompt go at most 10, each up to 32 MB, together
-64 MB. Folders stay here, and so do files below `/proc`, `/sys` and `/dev`, also
-when a link leads to them.
+64 MB. Every conversation on that computer can read the folder without a question.
 
 An OnlyBash there that is older, or that shares a database with other servers,
 does not take them: a picture is then refused when you paste it, and a file stays
