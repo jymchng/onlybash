@@ -62,7 +62,9 @@ func (s *Settings) checkScreen() (found []error) {
 		word(fmt.Sprintf("footerLinksRegexes[%d].type", i), l.Type, "regex")
 	}
 	for _, name := range slices.Sorted(maps.Keys(s.SkillOverrides)) {
-		word(overrideKey+name, s.SkillOverrides[name], append([]string{"on"}, skills.Modes[1:]...)...)
+		if v := s.SkillOverrides[name]; !knownOverride(v) {
+			bad(overrideKey+name, v, "on, "+strings.Join(skills.Modes[1:], ", "))
+		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(s.RemoteHosts)) {
 		number("remoteHosts."+name+".maxSessions", s.RemoteHosts[name].MaxSessions)

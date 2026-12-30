@@ -11,7 +11,9 @@ import (
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
-func knownOverride(mode string) bool { return mode == "" || mode == "on" || skills.ValidMode(mode) }
+// knownOverride reports whether a file may set an override to mode. Empty is
+// none: it would turn on what another file turns off.
+func knownOverride(mode string) bool { return mode == "on" || skills.ValidMode(mode) }
 
 // SkillOverrides returns the skillOverrides in effect for projectDir ("" =
 // user settings only), lowest precedence first: Claude Code's
@@ -62,7 +64,8 @@ func claudeSkillOverrides(path string) map[string]string {
 	var f struct {
 		SkillOverrides map[string]string `json:"skillOverrides"`
 	}
-	if json.Unmarshal(data, &f) != nil {
+	// An entry that is no text is empty, and the others count.
+	if err := json.Unmarshal(data, &f); err != nil && !errors.As(err, new(*json.UnmarshalTypeError)) {
 		return nil
 	}
 	return byNormalName(f.SkillOverrides)

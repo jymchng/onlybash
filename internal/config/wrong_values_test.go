@@ -178,6 +178,28 @@ func TestWrongRestrictionsAreSaidAtTheStart(t *testing.T) {
 	if st, err := LoadSettings(); err != nil || st.SkillOverrides["review"] != "off" {
 		t.Errorf("a wrong word in a later file turns the skill on in the merged settings: %v", err)
 	}
+	// An empty value and null are no way to say "on" either.
+	for _, v := range []string{`""`, `null`} {
+		dir = limitsHome(t, `{"skillOverrides":{"review":"off"}}`, `{"skillOverrides":{"review":`+v+`}}`, "")
+		trustFolder(t, dir)
+		if got, err := SkillOverrides(dir); err != nil || got["review"] != "off" {
+			t.Errorf("%s in a later file turns the skill on: %q %v", v, got, err)
+		}
+		if got := strings.Join(Limits(true, nil), "\n"); !strings.Contains(got, "skillOverrides.review in ") {
+			t.Errorf("%s is not said: %q", v, got)
+		}
+	}
+	// One entry of a Claude Code file that is no text leaves the others alone.
+	dir = limitsHome(t, `{}`, "", "")
+	if err := os.MkdirAll(filepath.Join(dir, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".claude", "settings.json"), []byte(`{"skillOverrides":{"deploy":true,"review":"off"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := SkillOverrides(dir); err != nil || got["review"] != "off" {
+		t.Errorf("a wrong entry beside it turns the skill on: %q %v", got, err)
+	}
 	dir = limitsHome(t, `{"maxEffortLevel":"low"}`, `{"maxEffortLevel":"lowest"}`, `{"maxEffortLevel":"none"}`)
 	if got := EffortCap(dir, nil)("m"); got != "low" {
 		t.Errorf("a wrong word in a later file lifts maxEffortLevel to %q", got)
