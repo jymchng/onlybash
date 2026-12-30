@@ -193,10 +193,18 @@ func TestFramesShowTheSame(t *testing.T) {
 					lines[at] = line()
 				}
 			}
+			anew := p.last == nil
 			frame := p.frame(width, lines)
 			short := f.shorter(frame)
+			most := len(frame)
+			if anew { // tmux forgets which rows it broke only when they are erased first
+				most += len(eraseBelow)
+				if !bytes.HasPrefix(short, []byte(ansi.CursorHomePosition+eraseBelow)) {
+					t.Fatalf("seed %d, step %d: a frame for another size does not erase first: %q", seed, step, short)
+				}
+			}
 			// Longer only where Bubble Tea's frame loses its last line.
-			if len(short) > len(frame) && !bytes.Contains(frame, []byte(eraseBelow)) {
+			if len(short) > most && !bytes.Contains(frame, []byte(eraseBelow)) {
 				t.Fatalf("seed %d, step %d: %d bytes became %d", seed, step, len(frame), len(short))
 			}
 			_, _ = screen.Write(short)
