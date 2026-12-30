@@ -498,7 +498,9 @@ recapped already). Another `kind` is `400`.
 asks the session agent's model, given the tail of the session transcript,
 whether the condition is met: `200 {"met":false,"reason":"No test run is
 shown.","tokens":812,"cost_usd":0.0031}` (`cost_usd` is absent when the
-model has no known price). The transcript is only read. The TUI calls it after
+model has no known price). `"limit":true` beside `met` says that only a limit in the
+condition's own words ended it, `"impossible":true` that nothing the agent can do would
+meet it. The transcript is only read. The TUI calls it after
 each turn while a `/goal` is set and starts the next turn with the reason
 until it is met. `502 provider_away` says that the model's provider failed in a way
 that ends by itself: the check is worth sending again later.
@@ -909,7 +911,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `run.waiting`, `run.waited`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `model.learned`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `permission.unsaved`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `run.waiting`, `run.waited`, `goal.checked`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `model.learned`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `permission.unsaved`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn), `sandbox.path_closed` (`path`),
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -1024,6 +1026,10 @@ kept word for word) and what it used: `input_tokens` (uncached),
 warm attempt that failed is included in those three. After `overflow` the
 request is sent again; when it is still too long, the task fails with the
 provider's words, which name the limit, and with what was tried.
+
+`goal.checked` (`goal`, `met`, `limit`, `impossible`, `reason`, `turns`, `elapsed_ms`) is a check within
+a run: a task with the metadata `goal` does not end before one says that its goal is met or cannot be,
+and goes on with the reason after each other (`onlybash -p "/goal …"`). A subagent does not get it.
 
 `run.waiting` (`count`) says that a run which has answered has waited five seconds
 for its background agents and workflows; only for a turn with

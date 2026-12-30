@@ -387,9 +387,10 @@ These built-in commands work as the prompt of `-p`, and with stream-json input:
 | `/mcp` | One line for each MCP server: its state and how many tools it has |
 | `/config key=value …` | Saves settings of how things look and how the model answers; `/config --help` lists them. Permissions, hooks, the sandbox, variables and other settings that decide what may run are refused: use the terminal, or `onlybash config set` |
 | `/init` | Writes an AGENTS.md |
+| `/goal CONDITION` | Works until a check says that the condition holds ([Without the terminal](tui.md#without-the-terminal)) |
 | `/output-style`, `/skill-doctor`, `/import` | As in the terminal, as text |
 
-But for `/compact` and `/init` they ask no model. With `--resume` or `--continue` they are about that conversation; without, `/model` and `/rename` begin
+But for `/compact`, `/init` and `/goal` they ask no model. With `--resume` or `--continue` they are about that conversation; without, `/model` and `/rename` begin
 one and say its id. A value that is wrong, and a command that only the terminal has, end with exit code 1. A skill of the same name goes first.
 
 | Command | What it does |

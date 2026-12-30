@@ -79,6 +79,7 @@ type Options struct {
 	// SavedEffort are the levels in the settings files.
 	Ultracode      *bool // --effort or /effort ultracode; nil: as the settings say
 	SavedEffort    *config.EffortSettings
+	goal           string                // the /goal of this run of print mode (print_goal.go)
 	PromptArgument string                // the part of InitialPrompt that was not piped in
 	StatusLine     config.StatusLine     // its command's output shows under the footer
 	Worktree       *StatusWorktree       // --worktree

@@ -59,6 +59,7 @@
   " Choose Sign in to try again.": " Wähle „Anmelden“, um es noch einmal zu versuchen.",
   " Free space: %s (%s)": " Frei: %s (%s)",
   " Goal achieved ": " Ziel erreicht ",
+  " Goal cannot be met ": " Ziel ist nicht zu erreichen ",
   " Goal ended by its own stop rule ": " Ziel endete nach seiner eigenen Regel ",
   " It has no effect here: %s is set, and counts more.": " Das wirkt hier nicht: %s ist gesetzt und hat Vorrang.",
   " It has no effect here: %s sets it too, and counts more.": " Das wirkt hier nicht: %s setzt es auch und hat Vorrang.",

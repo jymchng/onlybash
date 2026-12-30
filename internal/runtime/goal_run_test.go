@@ -1,0 +1,53 @@
+package runtime_test
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/model"
+)
+
+// The goal of an onlybash -p run keeps the run going until a check ends it.
+func TestGoalOfARun(t *testing.T) {
+	say := func(text string) *model.Response { return textTurn(text, model.Usage{InputTokens: 1, OutputTokens: 1}) }
+	missing, met := say(`{"met": false, "reason": "no test ran"}`), say(`{"met": true, "reason": "tests pass"}`)
+	goalRun := func(h *fakeHooks, turns ...*model.Response) (*testRun, string, error) {
+		tr := newTestRun(t, turns...)
+		if h != nil {
+			tr.cfg.Hooks = h
+		}
+		tr.cfg.Task.Metadata = map[string]string{core.MetaGoal: "the tests pass"}
+		res, err := tr.engine.Run(context.Background(), tr.cfg)
+		if err != nil {
+			return tr, "", err
+		}
+		return tr, res.Output, nil
+	}
+
+	tr, out, err := goalRun(nil, say("first"), missing, say("second"), met)
+	if err != nil || out != "second" || len(tr.script.requests) != 4 || !tr.hasEvent("task.completed") {
+		t.Fatalf("%q %v, %d requests", out, err, len(tr.script.requests))
+	}
+	if check := lastUser(tr.script.requests[1]); !strings.Contains(check, "Goal: the tests pass\n") || !strings.Contains(check, "turns: 1") || !strings.Contains(check, "first") {
+		t.Errorf("the check read %q", check)
+	}
+	if got := lastUser(tr.script.requests[2]); !strings.Contains(got, "no test ran") || core.PersonsWords(got) != "/goal the tests pass" {
+		t.Errorf("the model heard %q", got)
+	}
+
+	// What can never be met ends the goal, and so do checks nobody can read.
+	if tr, out, err = goalRun(nil, say("first"), say(`{"met": false, "impossible": true, "reason": "there are no tests"}`)); err != nil || out != "first" || len(tr.script.requests) != 2 {
+		t.Errorf("%q %v, %d requests", out, err, len(tr.script.requests))
+	}
+	if tr, _, err = goalRun(nil, say("1"), say("?"), say("2"), say("?"), say("3"), say("?"), say("4")); err == nil || !strings.Contains(err.Error(), "3 times in a row") || !tr.hasEvent("task.failed") {
+		t.Errorf("%v", err)
+	}
+	// A Stop hook goes first, and its "continue": false ends the run unchecked.
+	h := &fakeHooks{on: map[string]func(hooks.Request) hooks.Outcome{hooks.Stop: says(hooks.Outcome{Stop: true, StopReason: "enough"})}}
+	if tr, out, err = goalRun(h, say("first"), missing); err != nil || out != "first" || len(tr.script.requests) != 1 {
+		t.Errorf("%q %v, %d requests", out, err, len(tr.script.requests))
+	}
+}

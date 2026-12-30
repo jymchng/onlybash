@@ -89,6 +89,9 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		}
 		initSent = true
 		emit(initLine(opts, sessionID, about))
+		if opts.goal != "" {
+			emit(messageLine(sessionID, "assistant", opts.Model, map[string]any{"type": "text", "text": "Goal set: " + opts.goal}))
+		}
 	}
 	replayed := false
 	sendReplay := func() {
@@ -206,6 +209,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		}
 		withheld.see(opts, ev)
 		waiting.see(opts, ev)
+		sayGoal(opts, ev)
 		given.see(ev)
 		if ev.Type == "subagent.started" {
 			flush()
@@ -270,6 +274,11 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			call, block := toolUse(ev)
 			calls[call.ID] = &openCall{denial: call}
 			emit(messageLine(sessionID, "assistant", opts.Model, block))
+		case "goal.checked":
+			flush()
+			if line := goalFeedback(sessionID, ev); line != nil {
+				emit(line)
+			}
 		case "hook.started", "hook.finished":
 			if line := hookLine(ev); line != nil {
 				sendInit()

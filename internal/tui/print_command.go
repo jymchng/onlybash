@@ -19,7 +19,7 @@ import (
 // print-mode run, as in Claude Code: done here, without a request to a model.
 
 // printCommands are done on this side (printCommand).
-var printCommands = []string{"/model", "/effort", "/rename", "/mcp", "/config", "/init"}
+var printCommands = []string{"/model", "/effort", "/rename", "/mcp", "/config", "/init", "/goal"}
 
 // daemonCommands are the terminal's commands that the daemon answers, too.
 var daemonCommands = []string{"/compact", "/output-style", "/skill-doctor", "/import"}
@@ -37,8 +37,9 @@ var configInPrint = []string{
 
 // printCommand does what text says when it is a command for this side. It
 // returns what to print; with an error nothing was changed, or not all. /init
-// is a prompt of its own, which takes the place of the text.
+// and /goal are prompts of their own, which take the place of the text.
 func printCommand(ctx context.Context, o *Options, prompt *string) (said string, ours bool, err error) {
+	o.goal = ""
 	text := *prompt
 	word, ok := skills.CommandName(text)
 	if !ok || o.DisableSlashCommands || o.PipedInput {
@@ -66,11 +67,13 @@ func printCommand(ctx context.Context, o *Options, prompt *string) (said string,
 		said, err = printMCP(ctx, o, args)
 	case "/config":
 		said, err = printConfig(o, args)
+	case "/goal":
+		return printGoal(ctx, o, args, prompt)
 	case "/init":
 		*prompt = initPrompt
 		return "", false, nil
 	default:
-		err = errs.Errorf("%s is a command of the terminal: it does nothing with -p. These work there: /model, /effort, /rename, /mcp, /config key=value, /init, %s and skills",
+		err = errs.Errorf("%s is a command of the terminal: it does nothing with -p. These work there: /model, /effort, /rename, /mcp, /config key=value, /init, /goal, %s and skills",
 			name, strings.Join(daemonCommands, ", "))
 	}
 	return said, true, err
