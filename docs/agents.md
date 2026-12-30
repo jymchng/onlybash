@@ -298,6 +298,9 @@ conversation like the first one, and what it costs counts in the budget of the t
 
 A message that reaches a subagent while it gives its answer is answered, too: the conversation gets both answers.
 
+A subagent that is written to again keeps its place: one that could start no more agents, since it was three deep,
+still cannot.
+
 If several subagents have the same name, a message to that name is refused, and the model is told the
 session of each to choose from.
 
