@@ -664,7 +664,7 @@ export class Talk {
         if (!this.running) setTimeout(() => this.sendWaiting(), 2000);
         return;
       }
-      if (err.code === 'effort_fixed') effortSent(this.id, effort);
+      if (err.code === 'effort_fixed' || err.code === 'effort_denied') effortSent(this.id, effort);
       if (err.code === 'picture_gone') sendAnew(u.pictures);
       u.tried = true;
       u.node.classList.add('lost');

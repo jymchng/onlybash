@@ -51,6 +51,9 @@ func TestArrangeAndBeginOnThePage(t *testing.T) {
 		p.Until("what it begins with", `document.querySelector('.with summary')?.textContent.includes('standin-1')`)
 		chrome.Eval[any](p, `(document.querySelector('.with').open = true, null)`)
 		chrome.Eval[any](p, `(() => { for (const [id, v] of [['model', 'standin-1-large'], ['effort', 'high']]) { const s = document.getElementById(id); s.value = v; s.dispatchEvent(new Event('change')); } return null; })()`)
+		if got := chrome.Eval[string](p, `[...document.querySelectorAll('#effort option')].map((o) => o.value).join()`); got != ",low,medium,high,xhigh" {
+			t.Errorf("%s: the efforts of a model with a limit: %s", name, got)
+		}
 		p.Until("it says so", `document.querySelector('.with summary').textContent.includes('standin-1-large · high')`)
 		p.Type("#first", "Write the changelog")
 		p.Shot("begin-with-" + name)

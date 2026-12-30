@@ -199,10 +199,16 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) error {
 		if files := mentioned(in.Text, in.Mentions); len(files) > 0 {
 			meta[core.MetaFileMentions] = strings.Join(files, "\n")
 		}
-		if err := withEffort(meta, in.Effort); err != nil {
+		if err := withEffort(meta, in.Effort, func() string {
+			if in.Model != "" {
+				return in.Model
+			}
+			_, name := s.api.ConversationModel(r.Context(), "", p.agent)
+			return name
+		}); err != nil {
 			return err
 		}
-		session, err := s.sessionWith(r.Context(), p, in.Model)
+		session, err := s.sessionWith(r.Context(), p, in.Model, meta)
 		if err != nil {
 			return err
 		}
@@ -210,7 +216,10 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) error {
 		ref, err := s.api.SubmitTask(r.Context(), p.agent, client.TaskSubmit{SessionID: session, Input: in.Text, Execution: &exec, Metadata: meta}, key)
 		if err != nil {
 			s.unused(r.Context(), session, err)
-			return err
+			// An earlier try can have begun it, with a session of its own.
+			if ref = s.earlier(r.Context(), session, key, err); ref == nil {
+				return err
+			}
 		}
 		slog.Info("web: a conversation began", "device", device.ID, "name", device.Name, "folder", p.dir, "task_id", ref.TaskID)
 		begun, err := s.sessionOf(r.Context(), ref.TaskID, func(t *core.Task) error {
@@ -230,11 +239,11 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) error {
 
 // sessionWith makes the session of a conversation that begins with another model than
 // the folder's, "" for one of its own.
-func (s *Server) sessionWith(ctx context.Context, p *place, name string) (string, error) {
+func (s *Server) sessionWith(ctx context.Context, p *place, name string, meta map[string]string) (string, error) {
 	if name == "" {
 		return "", nil
 	}
-	provider, now, all, err := s.models(ctx, "", p.agent)
+	provider, now, all, err := s.models(ctx, "", p.agent, meta)
 	switch {
 	case err != nil:
 		return "", err
@@ -257,6 +266,25 @@ func (s *Server) unused(ctx context.Context, session string, err error) {
 	if session != "" && errors.As(err, &no) && no.Status < http.StatusInternalServerError {
 		_ = s.api.DeleteSession(context.WithoutCancel(ctx), session)
 	}
+}
+
+// earlier is the turn that a try with the same key began, nil without one. The
+// daemon knows a try again only by the same session, and this one was made anew.
+func (s *Server) earlier(ctx context.Context, session, key string, err error) *client.TaskRef {
+	var no *client.APIError
+	if session == "" || !errors.As(err, &no) || no.Status != http.StatusConflict {
+		return nil
+	}
+	tasks, err := s.api.ListTasks(ctx, map[string]string{"roots": "true", "order": "desc", "limit": "200"})
+	if err != nil {
+		return nil
+	}
+	for _, t := range tasks {
+		if t.IdempotencyKey == key {
+			return &client.TaskRef{TaskID: t.ID}
+		}
+	}
+	return nil
 }
 
 // sessionOf waits for the conversation of a turn that begins one.

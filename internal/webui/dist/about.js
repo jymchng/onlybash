@@ -146,6 +146,8 @@ export class About {
     const form = this.part(words.model, field, words.use, async (confirmed) => {
       const got = await api.setModel(this.id, field.value, confirmed);
       g.model = got.model;
+      const was = this.effortForm; // the settings can allow this one less
+      was?.replaceWith(this.effort());
       return [words.modelSet(oneLine(got.model, 200)), ...(got.messages || []).map(printable)].join(' ');
     });
     form.append(el('p', { class: 'dim' }, words.modelElsewhere));
@@ -154,14 +156,16 @@ export class About {
 
   effort() {
     const g = this.got;
-    if (g.effort_fixed) return el('div', {}, el('h2', {}, words.effort), el('p', {}, words.effortFixed(g.effort)));
-    const now = chosenEffort(this.id) || g.effort || 'auto';
-    const field = pick('effort', [['auto', words.effortAuto], ...g.efforts.map((e) => [e, words.efforts[e] ? `${e}: ${words.efforts[e]}` : e])], now);
+    if (g.effort_fixed) return this.effortForm = el('div', {}, el('h2', {}, words.effort), el('p', {}, words.effortFixed(g.effort)));
+    const all = [['auto', words.effortAuto], ...levels(g, g.model)], has = (level) => all.some(([l]) => l === level);
+    const now = [chosenEffort(this.id), g.effort, 'auto'].find((level) => level && has(level));
+    const field = pick('effort', all, now);
     const form = this.part(words.effort, field, words.use, async () => {
       efforts.set(this.id, field.value === (g.effort || 'auto') ? '' : field.value);
       return words.effortSet;
     });
     form.append(el('p', { class: 'dim' }, words.effortAbout));
+    this.effortForm = form;
     return form;
   }
 
@@ -180,6 +184,12 @@ export class About {
     return el('div', {}, el('h2', {}, words.cost), el('dl', {}, rows.map(([name, value]) => el('div', {}, el('dt', {}, name), el('dd', {}, value)))),
       c.usd !== undefined && c.unpriced > 0 && el('p', { class: 'dim' }, words.unpriced(c.unpriced)), el('p', { class: 'dim' }, words.costAbout));
   }
+}
+
+// levels are the efforts to choose from: what the settings allow the model.
+export function levels(got, model) {
+  const most = got.efforts.indexOf(got.most?.[model]);
+  return (most < 0 ? got.efforts : got.efforts.slice(0, most + 1)).map((e) => [e, words.efforts[e] ? `${e}: ${words.efforts[e]}` : e]);
 }
 
 export function pick(id, all, now) {

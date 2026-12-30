@@ -1,6 +1,6 @@
 // A new conversation, in a folder where the person had one in a terminal.
 
-import { pick as choice } from './about.js';
+import { levels, pick as choice } from './about.js';
 import * as api from './api.js';
 import { Complete, commandIn } from './complete.js';
 import { button, el, inPage } from './dom.js';
@@ -79,7 +79,14 @@ export class New {
     if (this.gone || this.place !== p) return;
     const all = [...new Set([got.model, ...got.models].filter(Boolean))], name = el('span', {});
     this.model = choice('model', all.map((m) => [m === got.model ? '' : m, oneLine(m, 200)]), '');
-    this.effort = choice('effort', [['', words.effortUsual], ...got.efforts.map((e) => [e, words.efforts[e] ? `${e}: ${words.efforts[e]}` : e])], '');
+    this.effort = choice('effort', [], '');
+    const offer = () => { // a model can have a limit of its own
+      const was = this.effort.value, all = [['', words.effortUsual], ...levels(got, this.model.value || got.model)];
+      this.effort.replaceChildren(...all.map(([value, text]) => el('option', { value }, text)));
+      this.effort.value = all.some(([level]) => level === was) ? was : '';
+    };
+    offer();
+    this.model.addEventListener('change', offer);
     const tell = () => { name.textContent = [this.model.selectedOptions[0]?.textContent, this.effort.value].filter(Boolean).join(' · '); };
     for (const f of [this.model, this.effort]) f.addEventListener('change', tell);
     tell();
