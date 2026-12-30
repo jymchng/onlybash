@@ -108,7 +108,7 @@ func TestWordsToASubagentReachTheJudge(t *testing.T) {
 	}
 	// What the next daemon reads.
 	w.srv.executor.flushEvents(id)
-	if got := w.srv.executor.typedBefore(context.Background(), copySession, time.Now(), ""); !slices.Equal(got, typed) {
+	if got := w.srv.executor.typedBefore(context.Background(), copySession, time.Now()); !slices.Equal(got, typed) {
 		t.Errorf("after a restart: %q", got)
 	}
 }

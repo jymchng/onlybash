@@ -619,7 +619,7 @@ func (m *model) selectionKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 }
 
 // mouseOptions is how much of the mouse the program asks the terminal for.
-func mouseOptions() []tea.ProgramOption {
+func mouseOptions(long *longPastes) []tea.ProgramOption {
 	if envvar.Truthy(envvar.DisableMouse) {
 		return nil
 	}
@@ -630,6 +630,6 @@ func mouseOptions() []tea.ProgramOption {
 				return nil
 			}
 		}
-		return msg
+		return long.whole(msg)
 	})}
 }

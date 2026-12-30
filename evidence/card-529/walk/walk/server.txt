@@ -1,0 +1,23 @@
+ws opened, subprotocol mcp
+sse opened
+ws server/discover
+ws initialize
+ws notifications/initialized
+ws tools/list
+sse initialize
+sse notifications/initialized
+sse tools/list
+sse tools/call
+ws tools/call
+ws opened, subprotocol mcp
+sse opened
+ws server/discover
+ws initialize
+ws notifications/initialized
+ws tools/list
+sse initialize
+sse notifications/initialized
+sse tools/list
+ws closed
+sse closed
+ws closed

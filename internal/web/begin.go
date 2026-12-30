@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -152,6 +153,8 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) error {
 		Like string `json:"like"`
 		Text string `json:"text"`
 		ID   string `json:"id"` // of this try, so that it begins once
+		// Mentions are as in send.
+		Mentions []string `json:"mentions"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return err
@@ -161,6 +164,9 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) error {
 	}
 	if utf8.RuneCountInString(in.Text) > maxMessage {
 		return refuse(http.StatusRequestEntityTooLarge, "too_large", "The message is longer than 100,000 characters.")
+	}
+	if len(in.Mentions) > core.MaxFileMentions {
+		return refuse(http.StatusBadRequest, "invalid_request", "At most 100 files can be named in one message.")
 	}
 	device := deviceOf(r)
 	key, about := "web_new_"+device.ID+"_"+in.ID, hashed(in.Like+"\n"+in.Text)
@@ -185,6 +191,9 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) error {
 		exec, meta := server.NewTurn(p.dir, core.PermissionMode(p.Mode), p.exec)
 		if off, _ := envvar.First(envvar.DisableTerminalTitle, envvar.DisableTerminalTitleCC); !envvar.Truthy(off) { // as a terminal asks for it
 			meta[core.MetaTitle] = "true"
+		}
+		if files := mentioned(in.Text, in.Mentions); len(files) > 0 {
+			meta[core.MetaFileMentions] = strings.Join(files, "\n")
 		}
 		o.about = about // before: the daemon may take it and the answer be lost
 		ref, err := s.api.SubmitTask(r.Context(), p.agent, client.TaskSubmit{Input: in.Text, Execution: &exec, Metadata: meta}, key)

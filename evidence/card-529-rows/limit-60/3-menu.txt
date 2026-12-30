@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo/project
+
+❯ I am limited by the rate
+
+✗ standin accepts no more requests for now (HTTP 429). It
+  asks to wait 1h. Send it again then, or pick another model
+  with /model. standin says: Rate limit reached for
+  standin-1. Please try again in 1h0m0s.
+
+  Automatic continue cancelled. Send a message to go on, or
+  wait again with /rate-limit-options.
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+  Ask · Rate limit
+
+  The rate limit ends at 14:29. How do you want to go on?
+
+  ❯ 1. Wait here, then continue automatically at 14:29
+       Leave this window open. Permissions still ask
+    2. Choose another model
+       Opens /model. Then send a message to go on
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

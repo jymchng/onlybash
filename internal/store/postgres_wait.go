@@ -171,6 +171,16 @@ func (t *eventTails) made(task string) {
 	}
 }
 
+// unasked takes a look back that after gave to a reader whose time ran out
+// before the database answered: the next reader looks at once. Readers that
+// give up as often as looks are due would else never see what another server
+// stored.
+func (t *eventTails) unasked(tail *eventTail) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	tail.look = time.Now()
+}
+
 // lost notes that the database has an event that was not stored here: another
 // server runs the task now, and is looked at as often as any other's.
 func (t *eventTails) lost(tail *eventTail, seq int64) {
@@ -213,6 +223,9 @@ func (p *Postgres) WaitEvents(ctx context.Context, taskID string, afterSeq int64
 		if v.ask {
 			found, err := p.ListEvents(ctx, taskID, afterSeq, limit)
 			if err != nil {
+				if v.own {
+					p.tails.unasked(tail)
+				}
 				if ctx.Err() != nil {
 					return nil, ctx.Err()
 				}

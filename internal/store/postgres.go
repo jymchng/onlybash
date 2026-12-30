@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -24,6 +25,7 @@ type Postgres struct {
 	db      *sql.DB
 	urgent  *sql.DB // postgres_conns.go; nil: db does it
 	appends *sql.DB
+	recent  *recentWrites // postgres_failover.go
 	outputs outputEvents
 	tails   eventTails // postgres_wait.go
 }
@@ -496,7 +498,7 @@ func (p *Postgres) HeartbeatSession(ctx context.Context, id string, at time.Time
 		return errs.Errorf("heartbeat session: encode: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE sessions SET data=$1, lease_expiry=$2, updated_at=$3, version=$4 WHERE id=$5`,
+		`UPDATE sessions SET data=$1, lease_expiry=$2, updated_at=$3, version=$4 WHERE id=$5 AND version < $4`,
 		next, nullTime(s.LeaseExpiry), nullTime(s.UpdatedAt), s.Version, id); err != nil {
 		return errs.Errorf("heartbeat session: update: %w", err)
 	}
@@ -692,7 +694,7 @@ func (p *Postgres) ExpireSessions(ctx context.Context, now time.Time) ([]string,
 	}
 	for id, data := range updates {
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE sessions SET data=$1, status=$2, updated_at=$3, version=version+1 WHERE id=$4`,
+			`UPDATE sessions SET data=$1, status=$2, updated_at=$3, version=(($1::jsonb)->>'version')::bigint WHERE id=$4 AND version < (($1::jsonb)->>'version')::bigint`,
 			data, string(core.SessionOffline), now, id); err != nil {
 			return nil, errs.Errorf("expire sessions: update %s: %w", id, err)
 		}
@@ -788,6 +790,8 @@ func (p *Postgres) ClaimedTask(ctx context.Context, id, owner string, ttl time.D
 	if err != nil {
 		return nil, errs.Errorf("lease task: %w", err)
 	}
+	p.recent.add(statement{leaseSQL + `(lease_expiry IS NULL OR lease_expiry <= now() OR lease_owner = $2)`, []driver.NamedValue{
+		{Ordinal: 1, Value: id}, {Ordinal: 2, Value: owner}, {Ordinal: 3, Value: ttl.Microseconds()}}})
 	var t core.Task
 	if err := json.Unmarshal(data, &t); err != nil {
 		return nil, errs.Errorf("lease task %s: decode: %w", id, err)
@@ -848,6 +852,27 @@ func (p *Postgres) ReleaseTask(ctx context.Context, id, owner string) error {
 		return errs.Errorf("release task: %w", err)
 	}
 	return nil
+}
+
+// AbandonedTasks implements AbandonedTaskStore.
+func (p *Postgres) AbandonedTasks(ctx context.Context) (map[string]string, error) {
+	rows, err := p.on(ctx).QueryContext(ctx,
+		`SELECT id, COALESCE(lease_owner, '') || ' ' || COALESCE(lease_expiry::text, '') || ' ' || version FROM tasks
+		 WHERE state = ANY($1::text[]) AND (lease_expiry IS NULL OR lease_expiry <= now()) LIMIT 1000`,
+		pq.Array([]string{string(core.TaskRunning), string(core.TaskRecovering), string(core.TaskWaitingApproval), string(core.TaskWaitingAgent)}))
+	if err != nil {
+		return nil, errs.Errorf("look for abandoned tasks: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, lease string
+		if err := rows.Scan(&id, &lease); err != nil {
+			return nil, errs.Errorf("look for abandoned tasks: %w", err)
+		}
+		out[id] = lease
+	}
+	return out, rows.Err()
 }
 
 const leaseSQL = `UPDATE tasks SET lease_owner=$2::text, lease_expiry=now() + $3::bigint * interval '1 microsecond' WHERE id=$1 AND `
@@ -1223,7 +1248,7 @@ func (p *Postgres) DecideApproval(ctx context.Context, id, decision, by string, 
 		return errs.Errorf("decide approval: encode: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE approvals SET state=$1, data=$2 WHERE id=$3`, decision, next, id); err != nil {
+		`UPDATE approvals SET state=$1, data=$2 WHERE id=$3 AND state='pending'`, decision, next, id); err != nil {
 		return errs.Errorf("decide approval: update: %w", err)
 	}
 	return tx.Commit()
@@ -1258,7 +1283,7 @@ func (p *Postgres) AnswerApproval(ctx context.Context, id string, answers map[st
 		return errs.Errorf("answer approval: encode: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE approvals SET state=$1, data=$2 WHERE id=$3`, core.ApprovalApproved, next, id); err != nil {
+		`UPDATE approvals SET state=$1, data=$2 WHERE id=$3 AND state='pending'`, core.ApprovalApproved, next, id); err != nil {
 		return errs.Errorf("answer approval: update: %w", err)
 	}
 	return tx.Commit()

@@ -1,0 +1,34 @@
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/demo/project
+
+❯ use the skill
+
+⚠ standin says that standin-1 writes at most 16.4k tokens in one reply. OnlyBash asks for no more
+  until 14:31, then it tries again.
+
+● Skill(count)
+  ⎿  Successfully loaded skill
+Thought for 5s, used 1 tool
+
+● It says: {"agent_id":"general-purpose","answer":"There are 2 files.","name":"count","ok":
+
+✻ Brewed for 5s · done 13:31 · 240 tokens · <$0.01
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Discover   Installed   Marketplaces   Errors   Stats
+
+  Skills: 1. Their lines in every request: < 20 tokens. Never used but listed: 0, counted on this
+  computer since 2026-12-29.
+
+  ❯ count · < 20 tokens · used once
+      .claude/skills/count/SKILL.md
+
+  enter to turn it off · tab for the next tab · esc to close
+
