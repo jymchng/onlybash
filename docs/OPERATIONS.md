@@ -314,6 +314,10 @@ the conversations there ever were. The file is written whole again when the
 journal is as long as the file, when a conversation is deleted, and when the
 daemon stops; then the journal is gone. Copy both files, or stop the daemon first.
 
+- From that size on the prompts and answers of finished turns are only in these two files.
+  The daemon reads them there when somebody opens the conversation, and keeps up to 16 MB of
+  those used last in memory. A file that somebody deletes while the daemon runs is written
+  again, with all of it, at the next whole save.
 - `state.json` begins with `"version":2` while there may be a journal, and with
   `"version":1` when it holds everything, as after a stop. A version of OnlyBash
   that knows no journal does not start with a file marked 2: from v0.8.165 on it
@@ -441,6 +445,12 @@ A turn that runs holds about 300 kB and two or three files; the daemon with 1,00
 at 450 MB and 2,300 files. Afterwards the control sockets of the newest conversations stay open
 (780 to 950 files in all, which does not grow any more). When 1,000 conversations start in the same moment
 the wait is for the processor: their turns queue, nothing fails.
+
+A daemon that has carried out 2,000 ordinary turns, however long ago, has under 90 MB, and one that
+starts after them 71 MB. After 20,000 turns it is 100 to 250 MB, the most while it writes the state
+file whole, and 440 MB for a moment at its start (card #530, `evidence/card-530-daemon-memory`). About 2.5 kB stay
+in memory for each turn until its conversation is deleted; the prompts and answers do not. CI
+fails when 2,000 turns take the daemon, or the next one's start, above 150 MB.
 
 The API of an otherwise idle daemon with 1,000 conversations of 100 events each, requests a second
 and p50 / p95 / p99 in ms (`test/load`, the same machine; an empty `net/http` server reached 3,100 /

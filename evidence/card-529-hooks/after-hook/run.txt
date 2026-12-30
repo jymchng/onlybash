@@ -1,0 +1,5 @@
+$ onlybash run hello 
+⚠ Your administrator's UserPromptSubmit hook "/no/such/program" could not be started (exit code 127). The run goes on without it.
+⚠ Your administrator's UserPromptSubmit hook "sleep 30" took longer than 1s. The run goes on without it.
+Hello from the stand-in.
+exit 0 after 3 s

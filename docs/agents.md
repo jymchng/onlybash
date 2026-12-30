@@ -273,7 +273,7 @@ To forbid a model, or be asked before a subagent takes it, write a
 
 At most 64 subagents of one conversation run at the same time, 32 on a computer with 4 GB
 of memory or less. Subagents of subagents count too. Over the limit a new one is refused
-with `Concurrent subagent limit reached`, and the model can start it when another has finished.
+with `Concurrent subagent limit reached`, and the model can start it when another has finished. With [ultracode](workflows.md#ultracode) on there is no limit.
 `ONLYBASH_MAX_CONCURRENT_SUBAGENTS` sets another number; run `onlybash restart` after a change.
 
 When the provider limits the rate, they wait together: one asks again when the wait is over, and the others
@@ -382,7 +382,8 @@ can send 200 messages before you write to the lead again.
 
 The [hooks](configuration.md#hooks) `TaskCreated`, `TaskCompleted` and `TeammateIdle` can keep a teammate working.
 
-Not there yet: split panes (`teammateMode`) and plans that the lead approves. There is no
+Two things are left out on purpose: split panes (`teammateMode`), since every teammate has its own view in the
+one window, and plans of teammates that the lead approves, since a plan is for a person to approve. There is no
 `teams/…/config.json`: `send_message` without a name lists the members. A lead in
 `dontAsk` mode has teammates in `dontAsk` mode, not in Manual.
 

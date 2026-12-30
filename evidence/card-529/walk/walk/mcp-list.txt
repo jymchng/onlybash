@@ -1,0 +1,4 @@
+$ onlybash mcp list 
+oldsse  user  http://127.0.0.1:18530/sse  ✔ connected · 1 tool
+socket  user  ws://127.0.0.1:18530/ws     ✔ connected · 1 tool
+exit 0 after 1 s

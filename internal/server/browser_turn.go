@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // BrowserTurn is what a turn started from the browser UI runs with: the agent,
@@ -42,6 +43,7 @@ func PersonsTurn(tasks []*core.Task) *core.Task {
 // newFlags are the metadata keys of flags that a conversation begun from a
 // browser does not take over from an earlier one.
 var newFlags = [][2]string{
+	{runtime.RestrictedKey, "--restricted"}, {promptsKey, "--permission-prompts"}, {ChannelsKey, "--channels"},
 	{"disallowed_tools", "--disallowedTools"}, {"tools", "--tools"}, {"allowed_tools", "--allowedTools"}, {"settings", "--settings"},
 	{"setting_sources", "--setting-sources"}, {core.MetaMainAgent, "--agent"}, {"agents", "--agents"}, {"system_prompt", "--system-prompt"},
 	{"append_system_prompt", "--append-system-prompt"}, {"add_dirs", "--add-dir"}, {"mcp_config", "--mcp-config"},

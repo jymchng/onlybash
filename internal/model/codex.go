@@ -18,6 +18,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // Codex is the ChatGPT-subscription provider: the Responses API served at
@@ -566,6 +567,10 @@ func truncateStr(s string, n int) string {
 	return s[:n] + "…"
 }
 
+// planLacksModel is "The 'gpt-5.1-codex' model is not supported when using Codex
+// with a ChatGPT account.", and not "'x' is not supported with this model".
+var planLacksModel = lazyregexp.New(`(?i)\bmodel (?:['"\x60]?[\w.:/-]+['"\x60]? )?(?:is )?not supported\b`)
+
 // codexHTTPError turns a failed Codex response into a sentence that names the
 // cause. The endpoint answers {"error":{"message","code",...}} or
 // {"detail": ...}; a model outside the plan's catalogue is the common case
@@ -603,7 +608,7 @@ func codexHTTPError(status int, modelName string, body []byte) (err error) {
 	case status >= 400 && status < 500 && status != http.StatusTooManyRequests && (strings.Contains(lower, "image") || refusesEffort(msg)):
 		return errs.Errorf("chatgpt: HTTP %d %s: %s: %w", status, code, truncateStr(msg, 600), ErrInvalidRequest)
 	case strings.Contains(lower, "model_not_found") || strings.Contains(lower, "not_in_accessible_catalog") ||
-		(strings.Contains(lower, "model") && strings.Contains(lower, "not supported")):
+		planLacksModel.MatchString(msg):
 		failure = "model_not_found"
 		return errs.Errorf("chatgpt: model %q is not available on this ChatGPT plan (HTTP %d %s). "+
 			"Pick one your account offers with /model: %s", modelName, status, code, truncateStr(msg, 300))

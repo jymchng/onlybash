@@ -1,0 +1,34 @@
+● Hello from the stand-in.
+
+✻ Brewed for 0s · 120 tokens · <$0.01
+
+❯ hello again
+
+Thought for 0s
+
+● Hello from the stand-in.
+
+✻ Pondered for 0s · 120 tokens · <$0.01
+
+❯ my credit
+
+Thought for 0s
+
+● Hello from the stand-in.
+
+✻ Noodled for 0s · 120 tokens · <$0.01
+
+❯ look at @pic.png
+
+  ⎿  Read pic.png (image/png, 1×1, 70B)
+
+Thought for 0s
+
+● Hello from the stand-in.
+
+✻ Brewed for 0s · 120 tokens · <$0.01
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ accept edits on (shift+tab to cycle) · ← for agents
+

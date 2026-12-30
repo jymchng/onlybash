@@ -1,6 +1,6 @@
 # What card #520 had read in tests only, once in the built program.
 mkdir -p "$D/project/.claude/skills/count"; printf -- '---\nname: count\ndescription: Counts the files\ncontext: fork\nbackground: false\n---\nCount the files of this project.\n' > "$D/project/.claude/skills/count/SKILL.md"
-printf '{"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"/no/such/program"},{"type":"command","command":"sleep 30","timeout":1}]}]}}\n' > "$D/managed.json"
+printf '{"enableHooks":true,"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"/no/such/program"},{"type":"command","command":"sleep 30","timeout":1}]}]}}\n' > "$D/managed.json"
 W=100; open; say "hello"; cap hook-missed; P=1 say "/exit"
 run hook-missed -p "hello" --output-format stream-json --verbose
 printf '{}\n' > "$D/managed.json"; endd

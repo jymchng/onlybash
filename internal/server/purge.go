@@ -272,7 +272,7 @@ func (p *purge) conversations(ctx context.Context, out *core.PurgePlan) (worktre
 		return nil, err
 	}
 	// A conversation is where it was last continued, as --resume finds it.
-	newest, err := s.Store.ListTasks(ctx, store.TaskFilter{Resumable: true, LatestPerSession: true, Descending: true})
+	newest, err := s.Store.ListTasks(ctx, store.TaskFilter{Resumable: true, LatestPerSession: true, Descending: true, NoTexts: true})
 	if err != nil {
 		return nil, err
 	}

@@ -102,6 +102,12 @@ func (e *EngineImpl) count(cfg *Config, st *runState, sentAt time.Time, r teleme
 	if cfg.Spent != nil {
 		cfg.Spent(r.Model, sentAt, r.Usage, r.USD, p.HasPrice())
 	}
+	if r.Query == "" && !r.Lost && r.USD > 0 {
+		st.lastReply = r.USD
+		for _, m := range st.meter.payers() {
+			m.flights.replied(r.USD)
+		}
+	}
 	err := st.meter.Add(r.Usage, p.At(sentAt), e.now(cfg))
 	if err == nil {
 		st.meter.warn(st.meter.budget())

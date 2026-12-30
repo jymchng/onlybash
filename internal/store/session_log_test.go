@@ -43,9 +43,10 @@ func TestSessionLogsFilePerSession(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "ses_b", sessionEventsFile)); err != nil {
 		t.Fatal(err)
 	}
-	all, err := l.LoadAll()
-	if err != nil || len(all) != 2 || len(all["ses_b"]) != 1 {
-		t.Fatalf("load all: %v %v", all, err)
+	all := map[string]int{}
+	err = l.eachLine(func(session string, _ []byte) { all[session]++ })
+	if err != nil || len(all) != 2 || all["ses_b"] != 1 {
+		t.Fatalf("all lines: %v %v", all, err)
 	}
 }
 
