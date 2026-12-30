@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -46,107 +46,143 @@ func (d *day) lengthen(n int) int {
 	return len(long)
 }
 
-// TestAfterTheTranscript measures the detailed transcript of a conversation of
-// 5,000 messages, and what comes right after it (card #528). The conversation
-// is ten turns, stored 125 times over. SCREEN_TIMES (10) is how often.
-func TestAfterTheTranscript(t *testing.T) {
+// longTalk stores a conversation of 5,000 messages (ten turns, 125 times over)
+// and calls run with a new client that continues it, SCREEN_RUNS times for each
+// of SCREEN_VERSIONS in turn. SCREEN_BUILD is a program that puts the version
+// it is told to ONLYBASH_MEMDAY_BINARY; without it there is one version, that one.
+func longTalk(t *testing.T, runs int, env string, run func(version string, c *client)) {
 	d := newScreenDay(t)
 	defer d.stopAll()
+	d.env = append(d.env, env)
+	versions := strings.Fields(or(os.Getenv("SCREEN_VERSIONS"), "this"))
+	build := func(version string) {
+		if with := os.Getenv("SCREEN_BUILD"); with != "" {
+			if out, err := exec.Command(with, version).CombinedOutput(); err != nil {
+				t.Fatalf("%s %s: %v\n%s", with, version, err, out)
+			}
+		}
+	}
+	build(versions[0])
 	c := d.start(0)
 	c.turns(0, 10)
 	time.Sleep(3 * time.Second)
 	d.stopAll()
-	entries := d.lengthen(number("SCREEN_LONGER", 125))
+	fmt.Printf("%d entries\n", d.lengthen(number("SCREEN_LONGER", 125)))
 	d.args = []string{"-c"}
-	c = d.start(0)
-	c.wait("end-of-turn-0-9", 60*time.Second)
-	time.Sleep(8 * time.Second)
-	times := number("SCREEN_TIMES", 10)
-	fmt.Printf("%d entries\n", entries)
-	d.report("at first", "client", c.pid)
-
-	print := func(what string, all []time.Duration, used time.Duration) {
-		slices.Sort(all)
-		fmt.Printf("%-42s median %5s ms  slowest %5s ms  cpu %6.0f ms each\n", what, ms(all[len(all)/2]), ms(all[len(all)-1]),
-			float64(used.Milliseconds())/float64(len(all)))
-	}
-	open := func() time.Duration {
-		c.mu.Lock()
-		c.tail = nil
-		c.mu.Unlock()
-		begin := time.Now()
-		_, _ = c.tty.WriteString("\x0f")
-		c.wait("Transcript ·", 90*time.Second)
-		return time.Since(begin)
-	}
-	var there []time.Duration
-	before := cpu(c.pid)
-	for range times {
-		there = append(there, open())
-		c.after("\x0f", 300*time.Millisecond)
-	}
-	print("the whole transcript is there", there, cpu(c.pid)-before)
-	d.report("after "+strconv.Itoa(times)+" transcripts", "client", c.pid)
-
-	// quiet waits until the client works no more on what came before.
-	quiet := func() {
-		for end := time.Now().Add(30 * time.Second); time.Now().Before(end); {
-			was := cpu(c.pid)
-			time.Sleep(500 * time.Millisecond)
-			if cpu(c.pid)-was <= 10*time.Millisecond {
-				return
-			}
+	for i := range number("SCREEN_RUNS", runs) {
+		for j := range versions {
+			version := versions[(i+j)%len(versions)] // none is always the first
+			build(version)
+			c := d.start(0)
+			c.wait("end-of-turn-0-9", 60*time.Second)
+			d.quiet()
+			run(version, c)
+			d.stopAll()
 		}
 	}
-	sheets := func(state string, first func()) {
+}
+
+// used is the processor time of the client, its daemon and what they started.
+func (d *day) used() (all time.Duration) {
+	for _, pid := range d.pids() {
+		all += cpu(pid)
+	}
+	return all
+}
+
+// quiet waits until they work no more on what came before.
+func (d *day) quiet() {
+	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); {
+		was := d.used()
+		time.Sleep(500 * time.Millisecond)
+		if d.used()-was <= 10*time.Millisecond {
+			return
+		}
+	}
+}
+
+func load() string {
+	b, _ := os.ReadFile("/proc/loadavg")
+	return strings.Fields(string(b) + " ?")[0]
+}
+
+// TestSheetsAfterTranscript: how long /resume and /search take to be there
+// alone, and right after a detailed transcript that was closed while it came
+// (card #528). What is still done for the closed one shows in the processor
+// time and in the bytes that the client allocates.
+func TestSheetsAfterTranscript(t *testing.T) {
+	longTalk(t, 3, "SCREEN=1", func(version string, c *client) {
 		for _, sheet := range []struct{ command, shows string }{{"/resume", "Resume conversation"}, {"/search brown", `brown +[1-9][0-9]*/[0-9]+`}} {
-			var all []time.Duration
-			var used time.Duration
-			for range times {
-				quiet()
-				before := cpu(c.pid)
-				first()
+			for _, closed := range []bool{false, true} {
+				state := "alone"
+				c.d.quiet()
+				allocated := c.d.heap("client", c.pid).Total
+				c.d.quiet()
+				own, all := cpu(c.pid), c.d.used()
+				if closed {
+					state = "after a closed transcript"
+					_, _ = c.tty.WriteString("\x0f")
+					c.seen("Reading the transcript", true)
+					_, _ = c.tty.WriteString("\x0f")
+					c.seen("Reading the transcript", false)
+				}
 				_, _ = c.tty.WriteString(sheet.command)
 				c.seen("❯ "+sheet.command, true)
 				time.Sleep(50 * time.Millisecond) // an Enter right behind text is part of a paste
 				begin := time.Now()
 				_, _ = c.tty.WriteString("\r")
 				c.seen(sheet.shows, true)
-				all = append(all, time.Since(begin))
-				quiet()
-				used += cpu(c.pid) - before
+				took := time.Since(begin)
+				c.d.quiet()
+				own, all = cpu(c.pid)-own, c.d.used()-all
+				allocated = c.d.heap("client", c.pid).Total - allocated
+				fmt.Printf("%-10s %-13s %-26s %5s ms  cpu client %5s ms  all %5s ms  allocated %6.1f MB  load %s\n",
+					version, sheet.command, state, ms(took), ms(own), ms(all), float64(allocated)/1e6, load())
 				_, _ = c.tty.WriteString("\x1b")
 				c.seen(sheet.shows, false)
 			}
-			print(sheet.command+" "+state, all, used)
 		}
-	}
-	sheets("alone", func() {})
-	sheets("after a transcript that was read", func() {
-		open()
-		_, _ = c.tty.WriteString("\x0f")
-		c.seen("Transcript ·", false)
 	})
-	quick := func() {
-		_, _ = c.tty.WriteString("\x0f")
-		c.seen("Reading the transcript", true)
-		_, _ = c.tty.WriteString("\x0f")
-		c.seen("Reading the transcript", false)
-	}
-	sheets("after one that was closed at once", quick)
-	var used []time.Duration
-	for range times {
-		quiet()
-		quick()
-		before := cpu(c.pid)
-		time.Sleep(5 * time.Second)
-		used = append(used, cpu(c.pid)-before)
-	}
-	slices.Sort(used)
-	fmt.Printf("processor time after a transcript was closed at once: median %s ms, most %s ms\n", ms(used[len(used)/2]), ms(used[len(used)-1]))
-	d.report("at the end", "client", c.pid)
-	time.Sleep(3 * time.Minute)
-	fmt.Printf("three minutes later: resident %d KB\n", statusKB(c.pid, "VmRSS"))
+}
+
+// TestTranscriptPeak says what the detailed transcript needs at its highest,
+// opened once and SCREEN_OPENS (10) times, and what is left when it is closed.
+// With MEMDAY_OUT the heap profiles are kept.
+func TestTranscriptPeak(t *testing.T) {
+	longTalk(t, 1, "ONLYBASH_MEMDAY_PEAK=1", func(version string, c *client) {
+		opens := number("SCREEN_OPENS", 10)
+		for i := range opens {
+			before, begin := cpu(c.pid), time.Now()
+			_, _ = c.tty.WriteString("\x0f")
+			c.seen("Transcript ·", true)
+			took := time.Since(begin)
+			time.Sleep(200 * time.Millisecond)
+			used := cpu(c.pid) - before
+			_, _ = c.tty.WriteString("\x0f")
+			c.seen("Transcript ·", false)
+			if i != 0 && i != opens-1 {
+				continue
+			}
+			base := filepath.Join(c.d.dir, strconv.Itoa(c.pid)) + ".peak"
+			var most struct{ Live, Objects, Inuse uint64 }
+			b, err := os.ReadFile(base + ".json")
+			if err == nil {
+				err = json.Unmarshal(b, &most)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			peak := statusKB(c.pid, "VmHWM")
+			if out := os.Getenv("MEMDAY_OUT"); out != "" {
+				b, _ := os.ReadFile(base + ".pprof")
+				_ = os.WriteFile(filepath.Join(out, version+"-peak.pprof"), b, 0o600)
+			}
+			c.d.quiet()
+			left := c.d.heap("client", c.pid)
+			fmt.Printf("%-10s opened %2d  there after %5s ms  cpu %5s ms  most alive %5.1f MB  with garbage %5.1f MB  resident %5.1f MB  closed: alive %4.1f MB  load %s\n",
+				version, i+1, ms(took), ms(used), float64(most.Live)/1e6, float64(most.Objects)/1e6, float64(peak)/1e3, float64(left.Heap)/1e6, load())
+		}
+	})
 }
 
 // seen waits until a match of the expression is on the screen, or is there no longer.
@@ -163,51 +199,5 @@ func (c *client) seen(text string, there bool) {
 		if time.Since(begin) > 60*time.Second {
 			c.d.t.Fatalf("%q on the screen: not %v within a minute:\n%s", text, there, screen)
 		}
-	}
-}
-
-// TestTranscriptPeak says what the detailed transcript of 5,000 messages needs
-// at its highest, three times in a new client: opened once, and ten times.
-func TestTranscriptPeak(t *testing.T) {
-	d := newScreenDay(t)
-	defer d.stopAll()
-	d.env = append(d.env, "ONLYBASH_MEMDAY_PEAK=1")
-	c := d.start(0)
-	c.turns(0, 10)
-	time.Sleep(3 * time.Second)
-	d.stopAll()
-	entries := d.lengthen(number("SCREEN_LONGER", 125))
-	d.args = []string{"-c"}
-	for run := range number("SCREEN_RUNS", 3) {
-		c = d.start(0)
-		c.wait("end-of-turn-0-9", 60*time.Second)
-		time.Sleep(5 * time.Second)
-		for i := range 10 {
-			_, _ = c.tty.WriteString("\x0f")
-			c.seen("Transcript ·", true)
-			time.Sleep(200 * time.Millisecond)
-			_, _ = c.tty.WriteString("\x0f")
-			c.seen("Transcript ·", false)
-			if i != 0 && i != 9 {
-				continue
-			}
-			base := filepath.Join(d.dir, strconv.Itoa(c.pid)) + ".peak"
-			var most struct{ Live, Objects, Inuse uint64 }
-			b, err := os.ReadFile(base + ".json")
-			if err == nil {
-				err = json.Unmarshal(b, &most)
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			fmt.Printf("%d entries, run %d, opened %2d times: at most alive %6.1f MB, with garbage %6.1f MB, in use %6.1f MB, resident %6.1f MB\n", entries, run+1, i+1,
-				float64(most.Live)/1e6, float64(most.Objects)/1e6, float64(most.Inuse)/1e6, float64(statusKB(c.pid, "VmHWM"))/1e3)
-			if out := os.Getenv("MEMDAY_OUT"); out != "" {
-				b, _ := os.ReadFile(base + ".pprof")
-				_ = os.WriteFile(filepath.Join(out, fmt.Sprintf("peak-%d-%d.pprof", run+1, i+1)), b, 0o600)
-			}
-		}
-		d.report("after ten", "client", c.pid)
-		d.stopAll()
 	}
 }

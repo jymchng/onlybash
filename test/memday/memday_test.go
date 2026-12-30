@@ -165,12 +165,27 @@ type heapNumbers struct{ Heap, Total, Mallocs, Goroutines uint64 }
 func (d *day) report(state, who string, pid int) {
 	d.t.Helper()
 	rss, peak := statusKB(pid, "VmRSS"), statusKB(pid, "VmHWM")
+	h := d.heap(who, pid)
+	fmt.Printf("%-22s %-9s heap %7.1f MB  rss %6.1f MB  peak %6.1f MB  allocated %8.1f MB  goroutines %d\n",
+		state, who, float64(h.Heap)/1e6, float64(rss)/1e3, float64(peak)/1e3, float64(h.Total)/1e6, h.Goroutines)
+	if out := os.Getenv("MEMDAY_OUT"); out != "" {
+		base := filepath.Join(d.dir, strconv.Itoa(pid))
+		for _, kind := range []string{".pprof", ".goroutines"} {
+			if b, err := os.ReadFile(base + kind); err == nil {
+				_ = os.WriteFile(filepath.Join(out, strings.ReplaceAll(state, " ", "-")+"-"+who+kind), b, 0o600)
+			}
+		}
+	}
+}
+
+// heap collects a process's garbage and reads its numbers.
+func (d *day) heap(who string, pid int) (h heapNumbers) {
+	d.t.Helper()
 	base := filepath.Join(d.dir, strconv.Itoa(pid))
 	_ = os.Remove(base + ".json")
 	if err := syscall.Kill(pid, syscall.SIGUSR1); err != nil {
 		d.t.Fatalf("%s: %v", who, err)
 	}
-	var h heapNumbers
 	for i := 0; ; i++ {
 		if b, err := os.ReadFile(base + ".json"); err == nil && json.Unmarshal(b, &h) == nil {
 			break
@@ -180,15 +195,7 @@ func (d *day) report(state, who string, pid int) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	fmt.Printf("%-22s %-9s heap %7.1f MB  rss %6.1f MB  peak %6.1f MB  allocated %8.1f MB  goroutines %d\n",
-		state, who, float64(h.Heap)/1e6, float64(rss)/1e3, float64(peak)/1e3, float64(h.Total)/1e6, h.Goroutines)
-	if out := os.Getenv("MEMDAY_OUT"); out != "" {
-		for _, kind := range []string{".pprof", ".goroutines"} {
-			if b, err := os.ReadFile(base + kind); err == nil {
-				_ = os.WriteFile(filepath.Join(out, strings.ReplaceAll(state, " ", "-")+"-"+who+kind), b, 0o600)
-			}
-		}
-	}
+	return h
 }
 
 type client struct {
