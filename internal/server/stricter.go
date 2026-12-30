@@ -25,6 +25,8 @@ func (e *Executor) limitsOf(ctx context.Context, task *core.Task, session *core.
 	switch main := e.conversation(ctx, task, session); {
 	case main != session.ID:
 		now, err = e.presentFlags(ctx, main)
+	case task.Metadata[core.MetaAsideOf] != "" && task.Metadata[core.MetaBrowser] != "":
+		now, err = e.asideFlags(ctx, task.Metadata[core.MetaAsideOf])
 	case session.Opened != nil && (!typedByPerson(task) || task.Metadata[core.MetaBrowser] != ""):
 		now, err = e.openedFlags(ctx, session, task.ID)
 	}
@@ -87,6 +89,18 @@ func (e *Executor) openedFlags(ctx context.Context, session *core.Session, excep
 		return nil, nil
 	}
 	return session.Opened.Metadata, nil
+}
+
+// asideFlags are openedFlags for a question beside a conversation: no terminal
+// has the copy that answers it open.
+func (e *Executor) asideFlags(ctx context.Context, of string) (map[string]string, error) {
+	main, err := e.srv.Store.GetSession(ctx, of)
+	if errors.Is(err, store.ErrNotFound) || err == nil && main.Opened == nil {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	return e.openedFlags(ctx, main, "")
 }
 
 // openedSince reports whether a terminal opened s with flags of its own after
