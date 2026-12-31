@@ -10,10 +10,11 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// Bubble Tea reads 256 bytes at a time and begins a paste anew with each of
-// them until its end is there: 5 MB took minutes. From longPasteBytes on the
-// text goes past it, and what it gets is a paste with the text's name.
-const longPasteBytes = 16 << 10
+// Bubble Tea reads 256 bytes at a time, and only when the terminal has some: the
+// rest of a longer paste would wait here for the next key. It also begins a paste
+// anew with each read until its end is there: 5 MB took minutes. So the text of a
+// paste that takes more than one read goes past it, and what it gets is a paste
+// with the text's name.
 
 const longPasteName = "\x00onlybash long paste "
 
@@ -43,19 +44,14 @@ func (l *longPastes) keep(b []byte) []byte {
 	end += from
 	paste, rest := l.reading[:end], l.reading[end+len(pasteEnds):]
 	l.reading = nil
-	var out []byte
-	if len(paste) < longPasteBytes {
-		out = append(paste[:end:end], pasteEnds...)
-	} else {
-		l.mu.Lock()
-		l.last++
-		if l.texts == nil {
-			l.texts = map[int][]byte{}
-		}
-		l.texts[l.last] = paste[len(pasteBegins):]
-		out = []byte(pasteBegins + longPasteName + strconv.Itoa(l.last) + pasteEnds)
-		l.mu.Unlock()
+	l.mu.Lock()
+	l.last++
+	if l.texts == nil {
+		l.texts = map[int][]byte{}
 	}
+	l.texts[l.last] = paste[len(pasteBegins):]
+	out := []byte(pasteBegins + longPasteName + strconv.Itoa(l.last) + pasteEnds)
+	l.mu.Unlock()
 	return append(out, l.keep(rest)...)
 }
 

@@ -25,6 +25,7 @@ import (
 type transcriptView struct {
 	ctx     context.Context // ends when the view closes: nobody waits for its work
 	stop    context.CancelFunc
+	aside   bool // draws for another view, which has a use for laid alone
 	entries []map[string]any
 	loaded  bool
 	loading bool
@@ -165,12 +166,15 @@ func (t *transcriptView) lay(m *model) {
 	blank := true
 	laid := laidEntry{width: t.width}
 	put := func(s laidStep) {
+		if t.aside {
+			return // the view makes its lines itself, from what is laid
+		}
 		ce, prompt := s.text, s.prompt
 		if ce == nil {
 			blank = true
 			return
 		}
-		if len(ce.lines) == 0 || s.gap && blank {
+		if ce.spaced == "" || s.gap && blank {
 			return
 		}
 		if !blank && (ce.startsOpener || prompt) {
@@ -179,7 +183,7 @@ func (t *transcriptView) lay(m *model) {
 		if prompt {
 			t.prompts = append(t.prompts, len(t.lines))
 		}
-		t.lines, blank = append(t.lines, ce.lines...), !ce.lastNonblank
+		t.lines, blank = slices.AppendSeq(t.lines, strings.SplitSeq(strings.TrimSuffix(ce.spaced, "\n"), "\n")), !ce.lastNonblank
 	}
 	step := func(s laidStep) {
 		laid.steps = append(laid.steps, s)
@@ -187,7 +191,7 @@ func (t *transcriptView) lay(m *model) {
 	}
 	add := func(text string, prompt bool) {
 		ce := newCachedEntry(text, false, t.width)
-		ce.raw = "" // kept no longer than needed
+		ce.raw, ce.lines = "", nil // kept no longer than needed: the view has the lines
 		step(laidStep{text: &ce, prompt: prompt})
 	}
 	from := m // whose errors: a viewed agent's come from its replay, at the end

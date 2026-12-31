@@ -77,3 +77,15 @@ func Word(s string, i int) (string, int) {
 	}
 	return strings.TrimRight(b.String(), ".,;:?!)]}>'\"`"), at
 }
+
+// Written is how a text names a file so that Find reads its whole name: in
+// quotes when a part of it could be taken for the end.
+func Written(name string) string {
+	if w, end := Word(name, 0); w == name && end == len(name) {
+		return "@" + name
+	}
+	if !strings.Contains(name, `"`) {
+		return `@"` + name + `"`
+	}
+	return "@'" + strings.ReplaceAll(name, "'", `'\''`) + "'" // as a shell has it
+}

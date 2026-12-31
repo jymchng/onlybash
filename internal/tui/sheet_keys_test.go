@@ -15,12 +15,9 @@ import (
 	"github.com/jymchng/onlybash/internal/snapshot"
 )
 
-// Every sheet says which key closes it, and that key does, on the full
-// screen and for a screen reader. The sheets are found in the model, so a new
-// one has to be added here.
-func TestSheetsNeedNoMouse(t *testing.T) {
-	t.Parallel()
-	open := map[string]func(*model){
+// everySheet opens each sheet there is; TestSheetsNeedNoMouse finds one that is missing.
+func everySheet() map[string]func(*model) {
+	return map[string]func(*model){
 		"switchAsk": func(m *model) {
 			m.askSwitch(&switchAsk{title: "Change?", keep: "a", no: func(*model) tea.Cmd { return nil }})
 		},
@@ -54,6 +51,14 @@ func TestSheetsNeedNoMouse(t *testing.T) {
 			m.resumePanel = newResumePicker(nil, "", nil, m.styles, m.errTextLater())
 		},
 	}
+}
+
+// Every sheet says which key closes it, and that key does, on the full
+// screen and for a screen reader. The sheets are found in the model, so a new
+// one has to be added here.
+func TestSheetsNeedNoMouse(t *testing.T) {
+	t.Parallel()
+	open := everySheet()
 	for i, typ := 0, reflect.TypeFor[model](); i < typ.NumField(); i++ {
 		m := waitingModel()
 		f := reflect.ValueOf(&m).Elem().Field(i)

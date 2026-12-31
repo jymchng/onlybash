@@ -290,7 +290,7 @@ func (m *model) handlePermissionsKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	case "/":
-		if s.tab != permTabBlocked && s.tab != permTabWorkspace {
+		if s.tab != permTabBlocked && s.tab != permTabWorkspace && (s.focus || s.search == "") { // else it is part of what is searched
 			s.focus = false
 			return nil
 		}

@@ -17,13 +17,21 @@ func (s *standIn) everyday(w http.ResponseWriter, route, id string, body obj) bo
 			s.fail(w, 404, "not_found", "There is no such conversation.")
 			return true
 		}
-		out := obj{"title": o["title"], "model": o["model"], "provider": "standin", "models": []string{"standin-1", "standin-1-large", hostile}, "efforts": []string{"low", "medium", "high", "xhigh", "max"}, "effort": "high",
+		out := obj{"pinned": o["pinned"] == true, "archived": o["archived"] == true, "title": o["title"], "model": o["model"], "provider": "standin", "models": []string{"standin-1", "standin-1-large", hostile}, "efforts": []string{"low", "medium", "high", "xhigh", "max"}, "effort": "high", "most": obj{"standin-1-large": "xhigh"},
 			"cost":    obj{"turns": 12, "tokens": 1204311, "usd": 1.834, "unpriced": 311},
 			"context": obj{"tokens": 48200, "compacts": 155000, "window": 200000, "parts": []obj{{"name": "System prompt", "tokens": 4100}, {"name": "System tools", "tokens": 9700}, {"name": "Messages", "tokens": 34400}}}}
 		if id == "ses_hostile" {
 			out["cannot_send"], out["cost"] = "This conversation runs without permission checks.", obj{"turns": 1, "tokens": 90}
 		}
 		reply(w, 200, out)
+	case "POST /web/sessions/ID/list":
+		o := s.find(s.sessions, "session_id", id)
+		for _, k := range []string{"pinned", "archived"} {
+			if v, ok := body[k]; ok {
+				o[k] = v
+			}
+		}
+		reply(w, 200, obj{"pinned": o["pinned"] == true, "archived": o["archived"] == true})
 	case "POST /web/sessions/ID/title":
 		s.find(s.sessions, "session_id", id)["title"] = body["title"]
 		reply(w, 200, obj{"title": body["title"]})

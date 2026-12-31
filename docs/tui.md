@@ -957,6 +957,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | Key | Action |
 | --- | --- |
 | `Enter` | Submit input. A command typed in full runs at once, also with the slash menu open and when it could take an argument: `/compact` Enter. On a part of a name Enter runs the marked command: `/expo` Enter runs `/export`. `Tab` fills in `/<command> ` instead, for arguments. In front of other text, or in the middle of a prompt, Enter only completes the name. What is looked up and replaced is what stands between the `/` and the cursor: the text behind the cursor stays, one space away, so `/con` typed in front of `explore this machine` becomes `/config explore this machine`. |
+| Typing during the start | What you type while OnlyBash starts is in the prompt when it is there. Enter behind one line sends it, as if you had typed it later: a line that begins with `!` runs as a shell command, and one that begins with `/` runs as a command (on a part of a name, the marked one). Several lines stay a draft until you press Enter: they could be a paste, and nothing of one is sent line by line. An Enter from the start never answers a question: when one is open, the line stays a draft. A dialog that comes first, such as the one about the folder, drops what was typed before it. |
 | `Shift+Tab` | The next permission mode: auto → manual → accept edits → plan → bypass permissions → auto (see "Footer" above). |
 | `Ctrl+C` | Interrupt the running turn (a draft in the prompt is kept); on an idle prompt, clear the text (`↑` restores it); press again to exit. |
 | Paste | As in Claude Code 2.1.353, a paste stays in the prompt and nothing is sent until Enter. Short text (up to 2 line breaks and 800 characters) goes in at the cursor as typed, with `❯` on the first row and later rows indented. Its indentation and its blank lines stay, on the screen and in what is sent (in the row you edit a tab becomes four spaces); only the blank lines before and after the whole prompt go. Longer text becomes one `[Pasted text #N +K lines]` token (`[Pasted text #N]` for a single long line; `N` counts up for the session, `K` counts line breaks), and the footer says `paste again to expand`. Pasting the same text again swaps the token for the text, unless it is larger than 256 KB. The token acts as one character: Backspace just after it deletes it, and `←`/`→` step over it. Enter sends the pasted text in the token's place. A dropped file is a paste of its path: a picture then opens from anywhere; a path inside other pasted text does not have that effect. `↑` history recalls the prompt with the token. A newline inside an unbracketed burst of keys is still taken as Enter. |
@@ -1101,8 +1102,8 @@ file, also when the conversation is reopened:
 ```
 
 * A path is relative to the folder of the conversation, absolute, or starts
-  with `~/`. One with spaces goes in quotes: `@"my notes.txt"`; the picker
-  writes them. Up to 100 mentions of a prompt count.
+  with `~/`. One with spaces goes in quotes: `@"my notes.txt"`, or in single ones
+  when its name has a `"`; the picker writes them. Up to 100 mentions of a prompt count.
 * `@docs/note.txt#10-20` sends only those lines, `@docs/note.txt#10` only one:
   `Read docs/note.txt#10-20 (11 lines)`. So a part of a long file goes along
   too, if the file has at most 32 MB. A range that runs past the end stops
@@ -1321,7 +1322,9 @@ and has no shell.
 **When OnlyBash is killed** (`kill -9`, or the system had no memory left), a small shell
 that waited beside it puts the terminal in order: the cursor, the mouse, the echo of what
 you type and the shell's own screen are back. The conversation is on the
-server; `onlybash -c` opens it again. Not on Windows, where the shell does that itself.
+server; `onlybash -c` opens it again. Not on Windows, where the shell does that itself. `ps`
+shows that shell as `/bin/sh -c : OnlyBash puts this terminal in order when it is killed`,
+one for each open terminal. It does nothing but wait, and ends with its OnlyBash.
 
 **What was tried**: tmux, tmux inside tmux, GNU screen, a window of 20 columns and 6 rows, one that
 changes its size all the time, `NO_COLOR`, a terminal that answers none of OnlyBash's

@@ -1,0 +1,30 @@
+OnlyBash v0.1.0-dev · standin-1                                               │ Plan                                             ✕
+/home/ann/project                                               │ ↑/↓ choose a line, type a comment · tab to go on ·
+                                                                              │ ctrl+g to edit · esc to close
+❯ hello                                                                       │
+                                                                              │    1 # Plan
+Thought for 0s                                                                │ ❯  2
+                                                                              │    3 - read the file again and change it
+● You said: hello                                                             │    4 - read the file again and change it
+                                                                              │    5 - read the file again and change it
+✻ Brewed for 0s · done 12:18 · 120 tokens                                     │    6 - read the file again and change it
+                                                                              │    7 - read the file again and change it
+❯ ask: Which colour is it?                                                    │    8 - read the file again and change it
+                                                                              │    9 - read the file again and change it
+● Answered OnlyBash's questions:                                              │   10 - read the file again and change it
+  ⎿  · Which colour is it? → Blue                                             │   11 - read the file again and change it
+                                                                              │   12 - read the file again and change it
+Thought for 3s                                                                │   13 - read the file again and change it
+                                                                              │   14 - read the file again and change it
+● You chose blue.                                                             │   15 - read the file again and change it
+                                                                              │   16 - read the file again and change it
+✻ Pondered for 3s · done 12:18 · 240 tokens                                   │   17 - read the file again and change it
+                                                                              │   18 - read the file again and change it
+❯ plan: read the file again and change it                                     │   19 - read the file again and change it
+                                                                              │   20 - read the file again and change it
+● User rejected OnlyBash's plan                                               │   21 - read the file again and change it
+──────────────────────────────────────────────────────────────────────────────│   22 - read the file again and change it
+❯ Try "how does <filepath> work?"                                             │   23 - read the file again and change it
+──────────────────────────────────────────────────────────────────────────────│   24 - read the file again and change it
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents                          │   25 - read the file again and change it
+                                                                              │ lines 1-25 of 42
