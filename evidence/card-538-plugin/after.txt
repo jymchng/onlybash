@@ -1,0 +1,22 @@
+$ onlybash plugin validate pl
+problem: commands: x.txt is not loaded: the name of a file listed here must end in .md, in small letters
+Validation failed
+Plugin pl
+It starts nothing by itself: no MCP servers, hooks or monitors.
+
+Commands: /pl:go
+Problem: commands: x.txt is not loaded: the name of a file listed here must end in .md, in small letters
+3 files, 1 KiB
+[exit 1]
+
+$ onlybash plugin validate pl --strict
+problem: commands: x.txt is not loaded: the name of a file listed here must end in .md, in small letters
+Validation failed
+Plugin pl
+It starts nothing by itself: no MCP servers, hooks or monitors.
+
+Commands: /pl:go
+Problem: commands: x.txt is not loaded: the name of a file listed here must end in .md, in small letters
+3 files, 1 KiB
+[exit 1]
+
