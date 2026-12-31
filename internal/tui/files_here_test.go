@@ -441,6 +441,53 @@ func TestAChangedFileStaysHere(t *testing.T) {
 
 // What the agent here may not read does not go to another computer, by its
 // own name or through a link, and also when the rule came after the mark.
+// Between the look at a file's name and the reading of it another program can
+// put something else there. The rules have not been asked about that.
+func TestAFileSwappedWhileItIsCheckedStaysHere(t *testing.T) {
+	if goruntime.GOOS == "windows" {
+		t.Skip("links need a right there")
+	}
+	for name, swap := range map[string]func(dir, other string) error{
+		"the file": func(dir, other string) error {
+			return os.Symlink(filepath.Join(other, "a.txt"), filepath.Join(dir, "a.txt"))
+		},
+		"its folder": func(dir, other string) error { return os.Symlink(other, dir) },
+	} {
+		root := t.TempDir()
+		dir, other := filepath.Join(root, "open"), filepath.Join(root, "secrets")
+		for _, d := range []string{dir, other} {
+			if err := os.Mkdir(d, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(d, "a.txt"), []byte(filepath.Base(d)), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		path, asked := filepath.Join(dir, "a.txt"), 0
+		if data, _, why := readToSend(path, allGo); string(data) != "open" || why != "" {
+			t.Fatalf("%s: %q %q", name, data, why)
+		}
+		data, _, why := readToSend(path, func(string) string {
+			if asked++; asked == 2 { // both names have been looked at
+				was := path
+				if name == "its folder" {
+					was = dir
+				}
+				if err := os.Rename(was, was+".old"); err != nil {
+					t.Fatal(err)
+				}
+				if err := swap(dir, other); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return ""
+		})
+		if asked != 2 || data != nil || why == "" {
+			t.Errorf("%s: asked %d times, read %q %q", name, asked, data, why)
+		}
+	}
+}
+
 func TestADenyRuleKeepsAFileHere(t *testing.T) {
 	m, h := marksModel(t)
 	home := os.Getenv("ONLYBASH_HOME")
@@ -514,6 +561,16 @@ func TestADenyRuleKeepsAFileHere(t *testing.T) {
 	if m = drop(t, m, open); len(m.filesIn(m.input.Value())) != 1 {
 		t.Errorf("another file: %q", m.input.Value())
 	}
+	if goruntime.GOOS != "windows" { // a link that the rule covers, to a file that it does not
+		link := filepath.Join(filepath.Dir(secret), "link.txt")
+		if err := os.Symlink(open, link); err != nil {
+			t.Fatal(err)
+		}
+		m.input.Reset()
+		if m = drop(t, m, link); len(m.filesIn(m.input.Value())) != 0 {
+			t.Errorf("a denied link: %q", m.input.Value())
+		}
+	}
 	m.input.Reset()
 	if m = drop(t, m, write(filepath.Join(home, "auth.json"), "{}")); len(m.filesIn(m.input.Value())) != 0 || !strings.Contains(noticesOf(m)+m.toast, "own keys") {
 		t.Errorf("OnlyBash's own keys: %q %s", m.input.Value(), noticesOf(m))
@@ -536,7 +593,7 @@ func TestMarksOfOddNames(t *testing.T) {
 			t.Errorf("%q: %q %+v", name, mark, files)
 			continue
 		}
-		if m.cleanDraft() || m.input.Value() != mark || strings.ContainsAny(mark, "\x1b\n\t\u202e\u200b") {
+		if m.cleanDraft() || m.input.Value() != mark || strings.ContainsAny(mark, "\x1b\n\t\u202e\u200b") || strings.Count(mark, "[")+strings.Count(mark, "]") != 2 {
 			t.Errorf("%q: the mark was %q and is %q", name, mark, m.input.Value())
 		}
 		m.running = true

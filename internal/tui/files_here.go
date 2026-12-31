@@ -184,7 +184,8 @@ func readToSend(path string, stays func(string) string) (data []byte, seen fileS
 			return no(why)
 		}
 	}
-	was, err := os.Stat(real)
+	// Lstat: a link that is there now was put there after the look.
+	was, err := os.Lstat(real)
 	if err != nil || !was.Mode().IsRegular() { // a pipe would block the open
 		return no(single)
 	}
@@ -194,8 +195,9 @@ func readToSend(path string, stays func(string) string) (data []byte, seen fileS
 	}
 	defer f.Close()
 	fi, err := f.Stat()
+	now, moved := filepath.EvalSymlinks(path)
 	switch {
-	case err != nil || !os.SameFile(was, fi): // another one than was looked at
+	case err != nil || !os.SameFile(was, fi) || moved != nil || now != real: // another one than was looked at
 		return no(unread)
 	case fi.Size() > runtime.MaxPictureBytes:
 		return no(tooMuch())
