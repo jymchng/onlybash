@@ -217,7 +217,9 @@ func TestEffortSwitchDoesNotAsk(t *testing.T) {
 
 		{"same level", "", "openai", "gpt-5.6", "high", "high", nil, false},
 		{"same as saved", saved, "openai", "gpt-5.6", "high", "auto --session", nil, false},
-		{"runs as the same", "", "openai", "gpt-5.6", "high", "max", nil, false},
+		{"runs as the same", "", "anthropic", "claude-opus-4-6", "high", "xhigh", nil, false},
+		{"max", "", "openai", "gpt-5.6", "high", "max", nil, true},
+		{"a level of one's own", "", "openai", "gpt-5.6", "high", "turbo", nil, true},
 		{"the default by name", "", "anthropic", "claude-opus-5-6", "", "medium", nil, false},
 		{"the older default by name", "", "anthropic", "claude-opus-4-8", "high", "auto", nil, false},
 		{"takes no level", "", "anthropic", "claude-haiku-4-5", "", "high", nil, false},
@@ -226,7 +228,7 @@ func TestEffortSwitchDoesNotAsk(t *testing.T) {
 		{"another model answered", "", "openai", "gpt-5.6", "low", "high", map[string]any{"model": "gpt-6-luna"}, false},
 		{"no cache", "", "openai", "gpt-5.6", "low", "high", map[string]any{"cache_read_tokens": 0.0}, false},
 		{"only shows it", "", "openai", "gpt-5.6", "low", "status", nil, false},
-		{"unknown level", "", "openai", "gpt-5.6", "low", "huge", nil, false},
+		{"unknown level", "", "openai", "gpt-5.6", "low", "hihg", nil, false},
 	} {
 		m := effortModel(t, c.settings)
 		m.provider, m.opts.Model = c.provider, c.model

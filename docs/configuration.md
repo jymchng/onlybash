@@ -776,8 +776,10 @@ others from `medium` down.
 
 [A level of your own](#a-level-of-your-own) has no place in that order, so with a limit it
 is never sent, whoever asks for it: the model runs as if nobody had asked for a level.
-`/effort`, `/status` and a line in the conversation say so. A limit itself is one of the known levels; another word there does
-nothing, and `onlybash config check` and `onlybash doctor` say so.
+`/effort`, `/status` and a line in the conversation say so. `max` is no limit here either: it
+lets such a level through, unless another file has a lower one. A limit itself is one of the
+known levels; another word there does nothing, and `onlybash config check` and `onlybash
+doctor` say so.
 
 The settings take `low`, `medium`, `high`, `xhigh` and a level of your own. `max` lasts for one
 session: choose it with `/effort max`, `--effort max` or the variable. All
