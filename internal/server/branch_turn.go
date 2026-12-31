@@ -61,6 +61,14 @@ func (e *Executor) copiedTurn(ctx context.Context, sessionID string) (*core.Task
 				t.Metadata[k] = v
 			}
 		}
+		// It is newer than the flags with which the copy was opened.
+		if own, err := e.srv.Store.GetSession(ctx, sessionID); err != nil {
+			return nil, err
+		} else if own.Opened != nil {
+			if err := stricter(t.Metadata, own.Opened.Metadata); err != nil {
+				return nil, err
+			}
+		}
 		if set {
 			t.Execution.PermissionMode = mode
 		}

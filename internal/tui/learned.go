@@ -31,6 +31,8 @@ func Learned(data map[string]any) string {
 		return i18n.F("%s says that %s takes no pictures. It gets a note in their place until %s, then it is tried again.", who, name, until)
 	case llm.LessonTemperature:
 		return i18n.F("%s takes no temperature for %s, so the one that is set is left out until %s.", who, name, until)
+	case llm.LessonNoLimit:
+		return i18n.F("%s takes no output limit for %s, so a reply can be as long as the model makes it until %s, then the limit is tried again.", who, name, until)
 	case llm.LessonAPI:
 		return i18n.F("%s wants another API for %s (%s). OnlyBash uses it until %s, then it tries again.", who, name, text("api"), until)
 	}

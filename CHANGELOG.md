@@ -11,6 +11,72 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.218] - 2026-12-31
+
+### Security
+
+- **`/btw` and `/recap` have no tools at all, also none of MCP servers**, and run in the permission mode that the conversation is in now. An MCP tool that a rule allows could run there. (card #533)
+- **`--bare`, `--restricted`, `--setting-sources` and `disableAllHooks` count for hooks from the moment a conversation is opened again**, also for those of `/compact`, a change of the model, notifications and its end, and for `/btw` and `/recap` from a browser. (card #536)
+- **A restriction in the managed settings that cannot be read counts as set**, and the start, `onlybash config check` and `onlybash doctor` name it. A mistyped `disableBypassPermissionsMode` or `disableAutoMode` did nothing, without a word; one in a later file could take back a right one. (card #531)
+- On Windows, the download of a plugin or marketplace repository ends at 512 MB. It had no limit there. (card #525)
+
+### Added
+
+- **Browser UI: `/` offers the commands**, with your skills: `/compact`, `/clear`, `/btw`, `/recap` and others work in the page, the rest say how to go on in the terminal. (card #533)
+- **The first minute in German**: whether the folder is trusted, imports, signing in and the warnings of the first screen, by your own `interfaceLanguage` or locale and never by the folder's settings. (card #534)
+- `GET /v1/spending?conversation=ID`: what one conversation has cost. (card #526)
+
+### Changed
+
+- A `permissions.defaultMode` that does not exist starts conversations in manual mode, not in auto, and is named at the start. (card #531)
+- A managed `disableAllHooks` of the wrong type no longer counts, as in Claude Code: write `true` without quotes. (card #531)
+- `/usage` shows tokens with and without the prompt cache, and names tokens that have no price. (card #526)
+
+### Fixed
+
+- **The cost in `/usage` and the status line is that of the whole conversation**: with the last replies of agents, `/btw`, `/recap` and the title, and with what was spent before it was opened again. `/btw` and `/recap` count for `defaultSessionBudgetUsd` too. (card #526)
+- **Hundreds of commands at once no longer end the daemon** where few processes are allowed: commands wait, and the model is told when one was not run. (card #530)
+- A command that ended well while something it left behind held its output is no longer reported as not run. (card #530)
+- Kept output of commands stops before the disk is full. (card #530)
+- In tmux, rows are no longer copied as one line after the window changed its size; already so in v0.8.217, whose list lacks it. (#1012)
+- Near the end of a budget, a request at a provider that does not answer no longer holds up all other agents: after two minutes one more goes. (card #526)
+- `onlybash session get` says what the conversation used and cost; it always said 0. `modelUsage.webSearchRequests` has the number of searches. (card #526)
+- `usage` of a `--goal-max` run has the cost of its subagents and its cached tokens; `cost_usd` is `null` when a phase has no price. (card #526)
+
+## [0.8.217] - 2026-12-29
+
+### Security
+
+- **The flags of a terminal count from the moment it opens a conversation.** A schedule, the browser, another session's message and `/subtask` ran with the flags of the last prompt until you had sent one yourself. (card #527)
+- An agent's message can no longer join a turn in a looser permission mode that began at the same moment (since v0.8.216). (card #532)
+
+### Added
+
+- **`--resume`, `--continue` and `/resume` of a long old conversation offer to go on from a summary.** From 200,000 tokens and an hour of pause; Esc keeps all of it, `idleCompaction: false` turns the question off. (card #529)
+- `/rate-limit-options`: what to do when your subscription's limit is reached. (card #529)
+- Browser UI: `@` offers the files of the conversation's folder, by the rules of the terminal. (card #533)
+- Ctrl+Z suspends OnlyBash and `fg` brings it back (not on Windows). (card #513)
+
+### Changed
+
+- **OnlyBash over slow lines**: an answer takes about a third of the bytes, and so does scrolling. The detailed transcript (Ctrl+O) of a long conversation no longer holds up the keys. (card #513)
+- **A daemon that runs for weeks no longer keeps every prompt and answer in memory.** After 20,000 turns it starts with a third of the memory in half the time. (card #530)
+- **Near the end of a budget only as many requests run at once as still fit.** A workflow of 60 agents with a limit of $1 ended at $1.18 and cost $2.42; now $1.04. (card #532)
+- Turns that a session on another computer starts without end are put together to one notice. (card #525)
+- With `/effort ultracode` the limit of subagents at once is lifted, as in Claude Code. (card #529)
+
+### Fixed
+
+- **A message of several megabytes can be pasted**: it blocked the prompt. Over 256 KB it is no longer expanded there. (card #513)
+- The terminal stayed unusable after OnlyBash was killed with `kill -9` (not on Windows), and the mouse after an external editor. (card #513)
+- A workflow that `onlybash -p --resume` starts is no longer stopped, without a word, when a terminal had left that conversation. (card #527)
+- The wait that a provider names in words after a rate limit is kept to, and a request that is too large for a limit is asked once and not ten times. (card #529)
+- When an administrator's hook gave no answer, the terminal and `onlybash run` say so too. (card #529)
+- Two gateways that serve a model of the same name no longer share its reply limit. (card #529)
+- A message to a session on another computer counts once, also when its daemon starts again in between. (card #525)
+- **On PostgreSQL no turn stays "running" for ever**: a turn waits for as long as the database is away, and one whose server died ends with the reason after five minutes. A copy that is a few seconds behind can take over. (card #530)
+- With several servers on one database, a client could see the events of a turn that another server took over many seconds late. (card #514)
+
 ## [0.8.216] - 2026-12-29
 
 ### Security

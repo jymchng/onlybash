@@ -846,7 +846,10 @@ ahead, and says once that its spend is not measured.
 A run's cost counts every model call made for it: its turns, compactions and
 `web_fetch` answers, each at the price of the model that wrote the reply (a
 `--fallback-model` has its own). `/compact` and goal checks run between
-turns; the TUI adds them to the session's cost.
+turns. The cost of a conversation in `/usage` and in the [status line](tui.md#status-line)
+counts those too, and its subagents, workflows, title, `/btw` and `/recap`: it is
+what the server has added up for the conversation since its first prompt, also
+before you resumed it.
 
 #### What was spent
 
@@ -866,14 +869,15 @@ days, or months, by cost. `--json` prints the same figures.
   the model and its provider, the conversation's id, tokens and cost, in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the
   tables `spending`, `spending_sessions` and `spending_providers`); no title and no text. To start again, stop the daemon and delete the file: it then starts from the
   conversations still stored.
+- `onlybash session get ID` says what one conversation has used and cost, all of it.
 - What was spent is written about four times a second, so a crash can lose the
   last moment. Each task also keeps what it cost (`spent` in `GET /v1/tasks/{id}`).
-- A conversation counts with its subagents, `/compact`, title and goal checks. One
+- A conversation counts with its subagents, `/compact`, title, goal checks, `/btw` and `/recap`. One
   without a title is listed by its first words. What was spent before the version that keeps
   the id is in the sums, but not in the list.
 - A model at two providers is two lines, `MODEL · PROVIDER`. What was spent before
   the version that keeps the provider has a line without one.
-- A model without a price is `price unknown`, never 0. The price is the one in effect
+- A model without a price is `price unknown`, never 0, and a sum with such a model in it says how many tokens it leaves out. OnlyBash has no list of prices of its own that could grow old. The price is the one in effect
   when the request was sent: setting `modelPricing` later changes nothing before.
 - Days before you upgraded come from the finished runs still stored. They have no
   cached tokens, and are listed under the model their conversation uses now.
@@ -951,7 +955,10 @@ to go on with (Claude Code's key). `--fallback-model model-b,model-c` does it
 for one session and goes before the setting.
 
 A request that fails is first sent again, after the wait the provider asks
-for (`Retry-After`) or a growing one. When the retries run out, this happens:
+for or a growing one. The wait comes from `Retry-After`, the reset of the limit that is
+used up, or the words of the refusal (`Please try again in 6m0s`, `retry after 26 seconds`).
+One request with more tokens than the rate allows in a minute (`Request too large for …
+Limit 30000, Requested 41000`) is not sent again: the conversation is summarised. When the retries run out, this happens:
 
 | The provider | OnlyBash |
 |---|---|
@@ -1136,6 +1143,7 @@ fill the memory here. Over the limit OnlyBash stops reading and says so.
 | | one event of a stream; one change notice | 8 MB; 1 MB |
 | | turns of a session that are looked at | the 200 newest |
 | | a session's name, its folder; the text of an error | 200 bytes, 4 KB; 8 KB |
+| | notices of one session | 10 one by one, and one more a minute; then [put together](api.md#messages-between-agents-send_message) |
 | | what its shell writes over SSH before OnlyBash answers | 1 MB |
 | An MCP server | one message; all pages of one list | 32 MB; 64 MB and 100 pages |
 | A model provider | one answer: a stream; without a stream | 256 MB; 8 to 32 MB |
@@ -1146,8 +1154,11 @@ fill the memory here. Over the limit OnlyBash stops reading and says so.
 | Sign-in (ChatGPT, MCP, account) | one answer | 1 MB, 64 KB for the account |
 | A hook over HTTP | its answer | 1 MB |
 
-A repository of a marketplace is fetched to a temporary folder first. That
-download has no limit in size, only one of two minutes.
+A repository of a marketplace or a plugin is fetched to a temporary folder
+first. That download ends at 512 MB on disk or two minutes, whichever comes
+first, and what came of it is deleted.
+A clone that another computer asks this one for (`spawn_session` with a git
+address) has ten minutes and no limit in size; one that fails is deleted too.
 
 `onlybash doctor` asks all hosts at once, for 10 seconds at most, and says of
 each whether it answers, its version and what to do. A host that is switched
@@ -1905,7 +1916,7 @@ when these work on after it; a turn that the daemon starts because one of them h
 ended has the budget again. With several messages on stdin (`--input-format
 stream-json`) `--max-budget-usd` is for all of them together. The default is for the
 whole conversation: all its
-turns, also failed ones, with their subagents, workflows, `/compact` and goal checks. With
+turns, also failed ones, with their subagents, workflows, `/compact`, goal checks, `/btw` and `/recap`. With
 `--max-budget-usd` and an agent's budget the CLI sends the lower one. A session
 that an agent started with `spawn_session` is a conversation of its own.
 
@@ -1913,7 +1924,11 @@ At 80% you see one warning, also for a turn's `max_tokens` and `max_runtime`; th
 model is not told of it. `/status` shows the budget of conversations. Beyond the limit the turn
 fails with `budget exceeded` and says how to go on: `continue` is a new turn with the
 turn's budget again, and a conversation at its limit goes on when you raise the setting.
-The check follows each reply, so the last one can go beyond the limit. Subagents of
+The check follows each reply, so the last one can go beyond the limit. With many agents
+at work, only as many ask the model at once near the end as still fit: a request counts
+with what the dearest of the last replies cost. The rest wait for a
+reply, and one always goes. When none has come or begun for two minutes, as with a provider that is
+silent, one more goes. Subagents of
 the turn, in the background too, stop at once, also in the middle of a command or a
 reply, and no new one asks the model. The agents of a workflow stop at their next
 reply. A model
@@ -2877,7 +2892,7 @@ does not trust, such as a test harness:
   with `HEAD`, `objects`, `refs` and a `config` is a repository to git under any name: if you run git below
   such a folder afterwards, set `safe.bareRepository` to `explicit`.
 * Only the managed settings and `--settings` count, except for what the server needs to reach
-  the model: provider, address and key. Skills, commands, plugins, agents of files, instruction files, notes,
+  the model: provider, address and key. `customHeadersHelper` runs for such a conversation too. Skills, commands, plugins, agents of files, instruction files, notes,
   schedules, workflows and language servers are left out, and no messages of other agents come or go.
 * **The servers of `--mcp-config`, the hooks of `--settings` and the managed hooks do run, outside the
   sandbox:** you gave them. They are not held back by any of this.

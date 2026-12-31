@@ -125,6 +125,8 @@ type Options struct {
 	Remote *remote.Registry
 	// clock overrides the time source of wakes and schedules (tests).
 	clock clock
+	// leaseTTL is the config's, shorter (tests).
+	leaseTTL time.Duration
 	// SandboxHelper starts this program as the sandbox helper (see
 	// sandbox.HelperCommand). Without it a run whose settings ask for the
 	// sandbox fails.
@@ -136,6 +138,9 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	if cfg == nil {
 		return nil, errors.New("server: nil config")
 	}
+	if opts.leaseTTL > 0 {
+		cfg.LeaseTTL = opts.leaseTTL
+	}
 	s := &Server{Config: cfg, sandboxProber: sandbox.NewProber(opts.SandboxHelper), cleanupPause: pauseCleaning}
 	if opts.Logger != nil {
 		s.Logger = opts.Logger
@@ -143,6 +148,10 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 		s.Logger = slog.Default()
 	}
 	s.disk.log = s.Logger
+	if low := sandbox.LowLimits(); low != nil {
+		sandbox.TakeThreads()
+		s.Logger.Warn("this process may have few open files or processes: commands wait for each other when many turns run", "limits", low)
+	}
 	s.startTelemetry(opts.Version)
 	s.transcripts = &runtime.Unsaved{Report: s.disk.failed, Rebuild: s.mendTranscript}
 	s.closers = append(s.closers, func() error { // after everything that saves
@@ -325,6 +334,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	s.shells.SetOnNotice(s.turns.poke)
 	s.leaving = newLeaving(s)
 	s.closers = append(s.closers, s.leaving.close)
+	s.watchAbandoned()
 	return s, nil
 }
 

@@ -128,7 +128,9 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 			m.sessionReply("/recap", i18n.T("Nothing to recap yet."), false)
 			return nil
 		}
-		return m.sideQuestion("/recap", recapPrompt)
+		return m.sideQuestion("/recap", client.RecapPrompt)
+	case "/rate-limit-options":
+		return m.limitCommand()
 	case "/plan":
 		return m.planCommand(args)
 	case "/color":
@@ -264,8 +266,9 @@ func (m *model) compactCommand(args string) tea.Cmd {
 
 // compactDoneMsg reports a finished /compact.
 type compactDoneMsg struct {
-	res  *client.CompactResult
-	idle bool // nobody asked for it (idle_compact.go)
+	res     *client.CompactResult
+	idle    bool // nobody asked for it (idle_compact.go)
+	resumed bool // chosen when it was opened again (resume_summary.go)
 }
 
 // autocompactCommand toggles automatic compaction in the user settings file,

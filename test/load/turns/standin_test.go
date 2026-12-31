@@ -35,7 +35,11 @@ type standin struct {
 	progress               atomic.Int64 // requests, pieces of answers and ended turns; see guard
 	open, held             atomic.Int64
 
-	noise *noise // of TestFair
+	noise *noise              // of TestFair
+	calls int                 // commands that a turn runs before its answer; 0: one, if its name says tool
+	print int                 // bytes each of them prints
+	other string              // the command, in place of one that prints; as it is inside JSON inside JSON
+	heard func(result string) // what a command said
 
 	mu    sync.Mutex
 	turns map[string]*spans
@@ -104,6 +108,23 @@ func (m *standin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	wantsTool := strings.HasPrefix(id, mark+"tool") && req.Messages[len(req.Messages)-1].Role == "user"
+	command := "echo hello"
+	if m.calls > 0 {
+		ran := 0
+		for i := len(req.Messages) - 1; i >= 0 && !strings.Contains(string(req.Messages[i].Content), mark); i-- {
+			if req.Messages[i].Role == "tool" {
+				ran++
+			}
+		}
+		wantsTool = ran < m.calls
+		command = fmt.Sprintf("yes word | head -c %d; echo %d", m.print, ran)
+		if m.other != "" {
+			command = m.other
+		}
+		if last := req.Messages[len(req.Messages)-1]; m.heard != nil && last.Role == "tool" {
+			m.heard(string(last.Content))
+		}
+	}
 
 	w.Header().Set("Content-Type", "text/event-stream")
 	flush := http.NewResponseController(w)
@@ -116,7 +137,7 @@ func (m *standin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if wantsTool {
 		// The first of two requests: a command, at the same pace.
 		time.Sleep(m.every)
-		send(`{"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"bash","arguments":"{\"command\":\"echo hello\"}"}}]}`, "null")
+		send(`{"tool_calls":[{"index":0,"id":"c`+fmt.Sprint(m.requests.Load())+`","type":"function","function":{"name":"bash","arguments":"{\"command\":\"`+command+`\"}"}}]}`, "null")
 		send(`{}`, `"tool_calls"`)
 	} else {
 		for i := range m.chunks {

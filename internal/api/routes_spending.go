@@ -20,6 +20,18 @@ const maxSpendingDays = 3660
 
 func (s *Server) mountSpendingRoutes(r chi.Router) {
 	r.Get("/spending", func(w http.ResponseWriter, r *http.Request) {
+		if id := r.URL.Query().Get("conversation"); id != "" {
+			if s.FlushSpending != nil {
+				s.FlushSpending()
+			}
+			sum, err := s.deps.Store.ConversationSpending(r.Context(), id)
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, core.SpendingReport{Conversation: id, To: time.Now().Format(time.DateOnly), Total: sum.Group("")})
+			return
+		}
 		all := r.URL.Query().Get("days") == "all"
 		days, err := 0, error(nil)
 		if !all {

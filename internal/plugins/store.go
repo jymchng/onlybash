@@ -105,7 +105,7 @@ func (s Store) statePath() string { return filepath.Join(s.Root, "installed.json
 // cannot be understood approves nothing and is an error.
 func (s Store) State() (*State, error) {
 	st := &State{Version: stateVersion, Marketplaces: map[string]MarketplaceRecord{}, Plugins: map[string]Record{}}
-	data, err := os.ReadFile(s.statePath())
+	data, err := disk.ReadFile(s.statePath())
 	if errors.Is(err, fs.ErrNotExist) {
 		return st, nil
 	}
@@ -263,10 +263,15 @@ func (s Store) stagingDir() (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	// Left by a process that was killed.
+	// Left by a process that was killed. A download is large and has ended
+	// after two minutes; a copy may wait for the person's answer.
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
-		if st, err := e.Info(); err == nil && time.Since(st.ModTime()) > 24*time.Hour {
+		keep := 24 * time.Hour
+		if strings.HasPrefix(e.Name(), scratchPrefix) {
+			keep = 10 * time.Minute
+		}
+		if st, err := e.Info(); err == nil && time.Since(st.ModTime()) > keep {
 			_ = os.RemoveAll(filepath.Join(dir, e.Name()))
 		}
 	}

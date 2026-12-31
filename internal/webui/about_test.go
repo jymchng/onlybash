@@ -34,6 +34,7 @@ func TestAboutOnThePage(t *testing.T) {
 		}
 		return false
 	})
+	const turn = `document.querySelector('#main .state:not([hidden])')`
 	for name, p := range map[string]*chrome.Page{"phone": b.Phone(), "desk": b.Desk()} {
 		p.Go(address + "#code=standin-code")
 		p.Sees("Release notes for 2.4")
@@ -84,7 +85,7 @@ func TestAboutOnThePage(t *testing.T) {
 		p.Until("the conversation", `document.querySelector('textarea')`)
 		p.Type("textarea", "Go on")
 		p.Press("Send")
-		p.Sees("Working")
+		p.Until("the turn", turn) // on the desk the list says "Working" too
 		if got, _ := sent.Load().(string); !strings.Contains(got, `"effort":"xhigh"`) {
 			t.Errorf("sent: %s", got)
 		}
@@ -92,7 +93,7 @@ func TestAboutOnThePage(t *testing.T) {
 		p.Sees("Stopped")
 		p.Type("textarea", "Again")
 		p.Press("Send")
-		p.Sees("Working")
+		p.Until("the turn", turn) // on the desk the list says "Working" too
 		if got, _ := sent.Load().(string); strings.Contains(got, "effort") {
 			t.Errorf("sent again: %s", got)
 		}
@@ -112,4 +113,23 @@ func TestAboutOnThePage(t *testing.T) {
 			t.Errorf("%s: %q", name, w)
 		}
 	}
+}
+
+// The plan of a conversation comes after its line to write in, and moves Send
+// to the side. A press in just that moment went beside it.
+func TestPressOnWhatMoves(t *testing.T) {
+	p := chrome.Start(t).Desk()
+	p.Go(pageLab(t, nil) + "#code=standin-code")
+	p.Sees("Release notes for 2.4")
+	chrome.Eval[any](p, `(() => {
+		const b = document.createElement('button');
+		b.textContent = 'Runaway';
+		b.style = 'position: fixed; left: 600px; top: 300px; width: 90px; height: 44px; z-index: 9';
+		b.onclick = () => { b.textContent = 'Caught'; };
+		b.scrollIntoView = () => queueMicrotask(() => { b.style.left = '200px'; }); // it was measured, and moves
+		document.body.append(b);
+		return null;
+	})()`)
+	p.Press("Runaway")
+	p.Sees("Caught")
 }

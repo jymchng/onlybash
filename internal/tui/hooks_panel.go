@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/i18n"
@@ -307,6 +309,11 @@ func (m *model) applyHookEvent(ev *core.Event) {
 	case ev.Type == "hook.finished" && str("message") != "":
 		m.hookNote(i18n.F("%s hook: %s", str("event"), str("message")))
 		return
+	case ev.Type == "hook.finished" && str("event") == hooks.PreToolUse && str("source") != filepath.ToSlash(config.PermissionScopeLabel(config.ScopeManaged)) && hookBroke[str("outcome")]:
+		// The call may go on although nothing checked it: the person is to know.
+		// An administrator's hook has hook.missed.
+		m.hookNote(i18n.F("PreToolUse hook failed: %s", str("command")))
+		return
 	case ev.Type == "skill.command" && str("not_run") != "":
 		m.hookNote(i18n.F("Not run in /%s: %s (blocked by hook: %s)", str("skill"), str("command"), str("not_run")))
 		return
@@ -318,6 +325,15 @@ func (m *model) applyHookEvent(ev *core.Event) {
 		m.flushAnswer()
 		m.history = append(m.history, m.styles.dim.Render("  "+note)+"\n\n")
 	}
+}
+
+// hookBroke are the outcomes of a hook without an answer.
+var hookBroke = map[string]bool{"error": true, "timeout": true, "bad_output": true, "invalid": true}
+
+// HookMissed words the hook.missed event.
+func HookMissed(data map[string]any) string {
+	str := func(k string) string { s, _ := data[k].(string); return termtext.Printable(s) }
+	return i18n.F("Your administrator's %s hook %q %s. The run goes on without it.", str("event"), str("name"), str("why"))
 }
 
 // hookNote shows what a hook had to say, whole: it may be why it failed.

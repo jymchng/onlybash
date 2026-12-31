@@ -15,12 +15,13 @@ import (
 
 // A database that is away for a moment (it starts again, another one takes
 // over, the network) must not end the turns that run: what they save and read
-// is tried again until it is back (card #514). A request of a client gets its
-// error at once, and the client asks again.
+// is tried again until it is back (card #514), however long that takes: given up,
+// they stayed RUNNING for ever (card #530). A request of a client gets its error at
+// once, and the client asks again.
 
 const (
-	// patientFor is how long a turn waits for the database.
-	patientFor = 5 * time.Minute
+	// patientSays is how often a turn that waits for the database says so in the log.
+	patientSays = 5 * time.Minute
 	// patientStatement is how long for one answer: a line that is dead says nothing.
 	patientStatement = 20 * time.Second
 	patientFirst     = 100 * time.Millisecond
@@ -29,7 +30,8 @@ const (
 
 type patientKey struct{}
 
-// Patient marks a context whose calls wait while the database is away.
+// Patient marks a context whose calls wait while the database is away, until the
+// context ends.
 func Patient(ctx context.Context) context.Context {
 	return context.WithValue(ctx, patientKey{}, true)
 }
@@ -40,15 +42,16 @@ func (p *Postgres) patiently(ctx context.Context, f func(ctx context.Context, un
 	if ctx.Value(patientKey{}) == nil {
 		return f(ctx, false)
 	}
-	end := time.Now().Add(patientFor)
+	var said time.Time
 	for wait, unsure := patientFirst, false; ; wait = min(2*wait, patientMost) {
 		tctx, cancel := context.WithTimeout(ctx, patientStatement)
 		err := f(tctx, unsure)
 		cancel()
-		if err == nil || !away(err) || ctx.Err() != nil || time.Now().Add(wait).After(end) {
+		if err == nil || !away(err) || ctx.Err() != nil {
 			return err
 		}
-		if !unsure {
+		if time.Since(said) > patientSays {
+			said = time.Now()
 			slog.Warn("the database does not answer; trying again", "err", err)
 		}
 		unsure = true

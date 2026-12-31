@@ -71,8 +71,8 @@ async function read(path, query = {}) {
   }
 }
 
-async function write(path, body = {}, signal) {
-  const limit = AbortSignal.timeout(30000);
+async function write(path, body = {}, signal, wait = 30000) {
+  const limit = AbortSignal.timeout(wait);
   const res = await request('POST', path, { body, signal: signal ? AbortSignal.any?.([limit, signal]) || signal : limit });
   return res.status === 204 ? null : res.json().catch(() => null);
 }
@@ -116,7 +116,12 @@ export const sessions = (query) => read('/v1/sessions', query);
 export const session = (s) => read(`/v1/sessions/${id(s)}`);
 export const transcript = (s, query) => read(`/v1/sessions/${id(s)}/transcript`, query);
 export const folders = () => read('/web/folders');
-export const begin = (like, text, attempt) => write('/web/conversations', { like, text, id: attempt });
+export const begin = (like, text, attempt, mentions) => write('/web/conversations', { like, text, id: attempt, ...(mentions?.length ? { mentions } : {}) });
+export const commands = (s, fresh) => read(`/web/sessions/${id(s)}/commands`, { new: fresh ? 1 : undefined });
+// Both ask the model: a summary takes up to ten minutes, a side question three.
+export const compact = (s, instructions) => write(`/web/sessions/${id(s)}/compact`, { instructions }, undefined, 630000);
+export const aside = (s, what, signal) => write(`/web/sessions/${id(s)}/aside`, what, signal, 200000);
+export const files = (s, query, fresh) => write(`/web/sessions/${id(s)}/files`, { query: query.slice(0, 300), ...(fresh ? { new: true } : {}) });
 // search changes nothing; the words are in the body, as addresses are kept in
 // logs. One at a time is answered, and another device may be the one.
 export async function search(query, signal) {
@@ -143,7 +148,7 @@ export const task = (t) => read(`/v1/tasks/${id(t)}`);
 export const approvals = () => read('/v1/approvals', { state: 'pending' });
 
 // again: it was sent before, and the answer did not come.
-export const send = (s, text, message, again, pictures, effort) => write(`/web/sessions/${id(s)}/send`, { text, id: message, ...(again ? { again } : {}), ...(effort ? { effort } : {}), ...(pictures?.length ? { pictures } : {}) });
+export const send = (s, text, message, again, pictures, effort, mentions) => write(`/web/sessions/${id(s)}/send`, { text, id: message, ...(again ? { again } : {}), ...(effort ? { effort } : {}), ...(mentions?.length ? { mentions } : {}), ...(pictures?.length ? { pictures } : {}) });
 export async function addPicture(blob) {
   const res = await request('POST', '/web/pictures', { bytes: blob, headers: { 'Content-Type': 'application/octet-stream' }, signal: AbortSignal.timeout(90000) });
   return res.json();

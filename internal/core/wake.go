@@ -11,6 +11,10 @@ const (
 	// read it: the daemon started it, with the person's words.
 	MetaLate = "late_message"
 
+	// MetaMessageID is the id of the message that started the turn, when no
+	// turn had read it: the same message sent again does not start another.
+	MetaMessageID = "message_id"
+
 	WakeShell  = "shell"  // a background command ended
 	WakeOutput = "output" // a background command printed a line it watches for
 	WakeAgent  = "agent"  // a background agent finished

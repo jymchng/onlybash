@@ -94,11 +94,11 @@ type Rebuilt struct {
 // the caller makes once it has added what it knows, replaces the file. Until then
 // a kill leaves the damaged file, which another start rebuilds again.
 func RebuildMemoryFile(path, sessionsRoot string, deltaBytes int) (*Memory, *Rebuilt, error) {
-	data, err := os.ReadFile(path)
+	data, err := disk.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, err
 	}
-	journal, err := os.ReadFile(journalPath(path))
+	journal, err := disk.ReadFile(journalPath(path))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, err // not damaged: it cannot be read
 	}
@@ -111,7 +111,7 @@ func RebuildMemoryFile(path, sessionsRoot string, deltaBytes int) (*Memory, *Reb
 	left := salvageJournal(snap, data, journal, folder)
 
 	var last memorySnapshot
-	good, _ := os.ReadFile(goodPath(path))
+	good, _ := disk.ReadFile(goodPath(path))
 	if json.Unmarshal(good, &last) == nil && (last.Version == snapshotVersion || last.Version == journaledVersion) {
 		found = true // the schedules, as they were
 		snap.fill(&last, folder)
@@ -128,7 +128,7 @@ func RebuildMemoryFile(path, sessionsRoot string, deltaBytes int) (*Memory, *Reb
 	m.restore(snap)
 	m.saved = "" // to be written
 	m.logs = NewSessionLogs(sessionsRoot, deltaBytes)
-	if err := m.hydrateSessionLogs(); err != nil {
+	if err := m.hydrateSessionLogs(true); err != nil {
 		return nil, nil, err
 	}
 	err = m.openSpending()
@@ -151,7 +151,7 @@ func keepDamaged(path string) (string, error) {
 		if err := linkSynced(from, to); err == nil {
 			continue
 		}
-		b, err := os.ReadFile(from) // a file system without links
+		b, err := disk.ReadFile(from) // a file system without links
 		if err == nil {
 			err = disk.Replace(to, b, 0o600)
 		}
@@ -351,7 +351,7 @@ func (r *Rebuilt) Write(dir string) {
 
 // ReadRebuilt is the last rebuild of the list in dir, nil without one.
 func ReadRebuilt(dir string) *Rebuilt {
-	b, err := os.ReadFile(filepath.Join(dir, rebuiltName))
+	b, err := disk.ReadFile(filepath.Join(dir, rebuiltName))
 	var r Rebuilt
 	if err != nil || json.Unmarshal(b, &r) != nil {
 		return nil

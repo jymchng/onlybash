@@ -60,6 +60,7 @@ var slashCommands = []slashCommand{
 	{Name: "/context", Description: i18n.Mark("Show What Fills the Context and What Would Help"), Hint: "[all]"},
 	{Name: "/btw", Description: i18n.Mark("Ask a Side Question Without Adding It to the Conversation"), Hint: "[question]"},
 	{Name: "/recap", Description: i18n.Mark("Recap Where This Conversation Stands")},
+	{Name: "/rate-limit-options", Description: i18n.Mark("Show How to Go On After a Rate Limit Stopped the Turn")},
 	{Name: "/plan", Description: i18n.Mark("Turn On Plan Mode or View the Plan"), Hint: "[open|description]"},
 	{Name: "/workflows", Description: i18n.Mark("Watch and Stop the Workflows of This Session")},
 	{Name: "/tasks", Description: i18n.Mark("List This Session's Background Shells and Subagents (also /bashes)"), Aliases: []string{"/bashes"}},
@@ -242,12 +243,13 @@ func (m *model) slashLine(text string) (name, args string, ok bool) {
 	return parseSlashLine(text, m.skillCmds...)
 }
 
-// slashToken finds the /command token the caret is in, wherever in the
+// slashToken finds the /command token that ends at the caret, wherever in the
 // prompt it sits: a slash that opens a word (at the start of the draft or
 // right after whitespace) with no whitespace between it and the caret.
 // Positions are rune offsets, as textinput reports them. A slash inside a
 // path or URL (src/agt, https://…) never fires, and neither does one
-// followed by a space (a / b): neither is a command being typed.
+// followed by a space (a / b): neither is a command being typed. What stands
+// behind the caret is the rest of the prompt, not of the name.
 func slashToken(value string, pos int) (query string, start, end int, ok bool) {
 	r := []rune(value)
 	pos = max(0, min(pos, len(r)))
@@ -272,18 +274,14 @@ func slashToken(value string, pos int) (query string, start, end int, ok bool) {
 			return "", 0, 0, false
 		}
 	}
-	end = pos
-	for end < len(r) && !unicode.IsSpace(r[end]) {
-		end++
-	}
-	return string(r[slash+1 : pos]), slash, end, true
+	return string(r[slash+1 : pos]), slash, pos, true
 }
 
 // acceptSlashToken replaces the /token at [start,end) with a command name,
-// leaving the rest of the prompt untouched. Completing a command that is the
-// whole draft adds one trailing space so the next keystroke is its argument
-// (and its argument hint shows); a command inside a sentence does not, because
-// what follows is already the rest of the sentence.
+// leaving the rest of the prompt untouched. Text behind it stays, one space
+// away, with the caret in front of it. Completing a command that is the whole
+// draft adds one trailing space so the next keystroke is its argument (and its
+// argument hint shows); a command that ends a sentence does not.
 func acceptSlashToken(value string, start, end int, name string, addSpace bool) (string, int) {
 	r := []rune(value)
 	start = max(0, min(start, len(r)))
@@ -293,12 +291,11 @@ func acceptSlashToken(value string, start, end int, name string, addSpace bool) 
 	out = append(out, r[:start]...)
 	out = append(out, nameRunes...)
 	caret := len(out)
-	out = append(out, r[end:]...)
-	if addSpace && start == 0 && end >= len(r) {
-		out = append(out, ' ')
-		caret++
+	rest := strings.TrimLeft(string(r[end:]), " \t")
+	if rest == "" && !(addSpace && start == 0) {
+		return string(append(out, r[end:]...)), caret
 	}
-	return string(out), caret
+	return string(out) + " " + rest, caret + 1
 }
 
 // menuFilter is the filter the slash menu renders for the token under the

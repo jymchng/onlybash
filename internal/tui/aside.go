@@ -38,6 +38,7 @@ type asides struct {
 	links      footerLinks        // footerLinksRegexes (footer_links.go)
 	idle       idleCompact        // idleCompaction (idle_compact.go)
 	keys       keysFile           // keybindings.json (keybindings_fresh.go)
+	paid       paidSum            // what the server has counted (conversation_cost.go)
 }
 
 // asideMsg is an answer, for the conversation as it was after turn.

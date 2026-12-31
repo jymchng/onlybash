@@ -216,8 +216,10 @@ func TestAppendEventsRoundTripsPostgres(t *testing.T) {
 	p, queries := openCountedPostgres(t)
 	statements := func(tasks int) int {
 		var evs []*core.Event
-		for i := range tasks {
-			evs = append(evs, &core.Event{TaskID: fmt.Sprintf("tsk_%d_%d", tasks, i), Type: "x", At: core.Now()})
+		for range tasks {
+			// Names of its own: the lock of a task is one for the whole
+			// database, and another run of the tests may use it, too.
+			evs = append(evs, &core.Event{TaskID: core.NewID(core.PrefixTask), Type: "x", At: core.Now()})
 		}
 		for round := range 2 {
 			queries.reset()
@@ -234,6 +236,28 @@ func TestAppendEventsRoundTripsPostgres(t *testing.T) {
 		return len(queries.statements())
 	}
 	if one, many := statements(1), statements(90); many != one || one > 1 {
-		t.Errorf("%d statements for one task, %d for 90", one, many)
+		t.Errorf("%d statements for one task, %d for 90; the last: %q", one, many, queries.statements())
+	}
+}
+
+// A look that a reader could not finish is not counted: the next one looks.
+func TestUnfinishedLookIsDueAgain(t *testing.T) {
+	t.Parallel()
+	var tails eventTails
+	tail := tails.enter("tsk")
+	defer tails.leave(tail)
+	tails.add("tsk", 0, []*core.Event{{TaskID: "tsk", Seq: 1}})
+	tails.mu.Lock()
+	tail.look = time.Now() // tailQuiet is over
+	tails.mu.Unlock()
+	if !tails.after(tail, 1, 0).ask {
+		t.Fatal("no look when one is due")
+	}
+	if tails.after(tail, 1, 0).ask {
+		t.Fatal("a second look at once")
+	}
+	tails.unasked(tail)
+	if !tails.after(tail, 1, 0).ask {
+		t.Error("the look that was cut off is not made up for")
 	}
 }

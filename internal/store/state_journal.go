@@ -129,9 +129,10 @@ func (c *stateChange) findGone(cache map[encKey]encoded, agents []*core.Agent, s
 	}
 }
 
-// addToJournal writes the change as a line. An error leaves the journal as it was;
+// addToJournal writes the change as a line, and says where in it the tasks are, whose
+// records those are of c, in their order. An error leaves the journal as it was;
 // the caller then writes the state file whole.
-func (m *Memory) addToJournal(c *stateChange, eventSeq map[string]int64, schedules []*core.Schedule) error {
+func (m *Memory) addToJournal(c *stateChange, tasks []savedTask, eventSeq map[string]int64, schedules []*core.Schedule) ([]savedTask, error) {
 	j := &m.journal
 	line := map[string]any{}
 	for name, raws := range c.records {
@@ -156,14 +157,14 @@ func (m *Memory) addToJournal(c *stateChange, eventSeq map[string]int64, schedul
 	}
 	allSchedules, err := m.scheduleBytes(schedules)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !bytes.Equal(allSchedules, j.schedules) {
 		line["schedules"] = json.RawMessage(allSchedules) // always all of them
 	}
 	b, err := json.Marshal(line)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	b = append(b, '\n')
 	if j.size == 0 {
@@ -171,61 +172,41 @@ func (m *Memory) addToJournal(c *stateChange, eventSeq map[string]int64, schedul
 	}
 	j.left = j.base
 	if err := appendAt(journalPath(m.path), j.size, b); err != nil {
-		return err
+		return nil, err
 	}
 	stateStep()
+	tasks = placesIn(b, j.size, tasks, c.records["tasks"])
 	j.size += int64(len(b))
 	j.seqs, j.schedules = eventSeq, allSchedules
 	if j.size > j.whole {
 		j.base = ""
 	}
-	return nil
+	return tasks, nil
 }
 
 // startJournal is called when the state file was written whole, at savedAt, to
 // have a journal. It reports whether the next saves go there.
-func (m *Memory) startJournal(savedAt []byte, size int, eventSeq map[string]int64, schedules []*core.Schedule) bool {
+func (m *Memory) startJournal(savedAt []byte, size int64, eventSeq map[string]int64, schedules []*core.Schedule) bool {
 	all, err := m.scheduleBytes(schedules)
 	if err != nil {
 		return false
 	}
 	j := &m.journal
-	j.base, j.whole, j.size, j.seqs, j.schedules = string(savedAt), int64(size), 0, eventSeq, all
+	j.base, j.whole, j.size, j.seqs, j.schedules = string(savedAt), size, 0, eventSeq, all
 	return true
 }
 
-// writeWhole writes the state file, whose data begins with its version, and
-// removes the journal, all of which is in data. journal says that a new one
-// begins. plain reports that every version can read the file.
-func writeWhole(path string, data []byte, journal bool) (plain bool, err error) {
-	_, err = os.Lstat(journalPath(path))
-	old := !errors.Is(err, fs.ErrNotExist)
-	mark := byte('0' + snapshotVersion)
-	if journal || old {
-		mark = '0' + journaledVersion
-	}
-	data[versionAt] = mark
-	if err := writeFileAtomic(path, data, journal || old); err != nil {
+// writeWhole writes data, a state file that begins with its version, without a
+// journal: data has all of the one there is. plain reports that every version can
+// read the file.
+func writeWhole(path string, data []byte) (plain bool, err error) {
+	out, err := newStateOut(path)
+	if err != nil {
 		return false, err
 	}
-	stateStep()
-	if !old {
-		return !journal, nil
-	}
-	// The file names the old journal as folded: it is harmless if it stays,
-	// but then the mark stays too.
-	if err := removeJournal(path); err != nil {
-		return false, nil
-	}
-	stateStep()
-	if journal {
-		return false, nil
-	}
-	if err := markPlain(path); err != nil {
-		return false, nil
-	}
-	stateStep()
-	return true, nil
+	defer out.drop()
+	_, _ = out.Write(data)
+	return out.done(false, func(put func() error) error { return put() })
 }
 
 // versionAt is where the digit of the version is in a state file.
@@ -313,7 +294,7 @@ type foundJournal struct {
 // first with its head or another one, was not saved; anything else that cannot
 // be read is an error.
 func readJournal(path string) (foundJournal, error) {
-	data, err := os.ReadFile(path)
+	data, err := disk.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return foundJournal{}, nil
 	}
@@ -458,7 +439,7 @@ func FoldJournal(path string) (folded bool, kept string, err error) {
 	if err != nil {
 		return false, kept, err
 	}
-	plain, err := writeWhole(path, data, false)
+	plain, err := writeWhole(path, data)
 	if err == nil && !plain {
 		err = errs.Errorf("%s cannot be removed", journalPath(path))
 	}

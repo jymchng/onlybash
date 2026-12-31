@@ -22,6 +22,6 @@ clean() { sed -e "s#$D#/tmp/demo#g" -e "s#$(hostname)#host#g"; }
 cap() { mkdir -p "$OUT/$WHAT-$W"; $T capture-pane -p -t x | clean > "$OUT/$WHAT-$W/$1.txt"; $T capture-pane -p -e -t x | clean > "$OUT/$WHAT-$W/$1.ansi"; }
 key() { $T send-keys -t x "$@"; sleep "${P:-0.7}"; }
 say() { $T send-keys -t x -l "$1"; sleep 0.5; $T send-keys -t x Enter; sleep "${P:-3}"; }
-open() { $T kill-server 2>/dev/null; sleep 0.3; $T new-session -d -s x -x "$W" -y 34 -c "$D/project" "$B $*"; sleep 6; $T capture-pane -p -t x | grep -q 'Do you trust' && { key Down; key Enter; sleep 3; }; true; }
+open() { $T kill-server 2>/dev/null; sleep 0.3; $T new-session -d -s x -x "$W" -y 34 -c "$D/project" "$B $*"; sleep 6; case $($T capture-pane -p -t x) in *'[y/n]'*) key y; key Enter; sleep 4;; *'Do you trust'*) key Down; key Enter; sleep 3;; esac; }
 run() { n=$1; shift; mkdir -p "$OUT/$WHAT"; { echo "\$ onlybash $(printf '%q ' "$@")"; S0=$(date +%s); ( cd "$D/project"; timeout 60 "$B" "$@" </dev/null ); echo "exit $? after $(( $(date +%s)-S0 )) s"; } 2>&1 | clean > "$OUT/$WHAT/$n.txt"; }
 . "$C/$WHAT.sh"

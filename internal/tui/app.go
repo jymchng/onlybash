@@ -517,6 +517,9 @@ func (m *model) setUp(o *Options) {
 	if o.FromClaudeCode && !o.SafeMode && !o.RemoteServer {
 		m.history = append(m.history, "  "+i18n.Look(newcomerLine)+"\n\n")
 	}
+	if o.LanguageNote {
+		m.history = append(m.history, "  "+LanguageNote(os.Getenv)+"\n\n")
+	}
 	if n := len(o.Announcements); n > 0 {
 		m.history = append(m.history, announcement(m.styles, o.Announcements[rand.IntN(n)]))
 	}
@@ -582,6 +585,9 @@ func (m *model) begin() tea.Cmd {
 	} else if m.opts.InitialPrompt != "" {
 		resume = m.submitWith(m.opts.InitialPrompt, "", strings.Join(m.fileMentions(m.opts.InitialPrompt), "\n"), nil)
 	}
+	if resume == nil && m.opts.GoalFlow == nil {
+		resume = m.lookAtResumed()
+	}
 	if m.opts.GoalFlow != nil && resume == nil {
 		resume = func() tea.Msg { return startFlowAtLaunch{} }
 	}
@@ -589,7 +595,7 @@ func (m *model) begin() tea.Cmd {
 	if m.animScheduled {
 		frame = m.animTick()
 	}
-	return tea.Batch(m.showTitle(), resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
+	return tea.Batch(m.tellOpened(), m.showTitle(), resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.watchTheme(), m.nextBackground(), m.askStatus(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.pollShells(),        // what it left running
@@ -862,6 +868,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	if due := m.hookNotice(was); due != nil {
 		cmd = tea.Batch(cmd, due)
 	}
+	if due := m.paidDue(); due != nil {
+		cmd = tea.Batch(cmd, due)
+	}
 	if due := m.sideDue(was); due != nil {
 		cmd = tea.Batch(cmd, due)
 	}
@@ -937,6 +946,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if key == "ctrl+z" && m.opts.Attached {
 			m.closeStream()
 			return m, tea.Quit
+		}
+		if key == "ctrl+z" && canSuspend {
+			return m, m.suspend()
 		}
 		if m.showHelp && key != "?" && key != "esc" {
 			m.showHelp = false
@@ -1108,8 +1120,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				if cmd, ok := selectedSlash(m.menuFilter(), max(0, m.menuSel), m.skillCmds...); ok {
 					if _, start, end, tok := slashToken(m.input.Value(), m.input.Position()); tok {
 						val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
-						m.input.SetValue(val)
-						m.input.SetCursor(caret)
+						m.editRow(val, caret)
 						m.menuOpen = false
 					}
 					return m, nil
@@ -1119,8 +1130,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			// the picker works after a command (/goal @repo) and mid-prompt.
 			if m.mentionOpen {
 				if token, ok := m.selectedMention(); ok {
-					m.input.SetValue(applyMention(m.input.Value(), token))
-					m.input.CursorEnd()
+					m.takeMention(token)
 					m.mentionOpen = strings.HasPrefix(m.input.Value(), cdPrefix) // on to the folders in it
 					m.mentionSel = 0
 					return m, nil
@@ -1274,7 +1284,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				return m, nil
 			}
 			if m.mentionOpen {
-				if n := len(m.mentionTargets(activeToken(m.input.Value()))); m.mentionSel < n-1 {
+				if n := len(m.mentionTargets(m.mentionToken())); m.mentionSel < n-1 {
 					m.mentionSel++
 				}
 				return m, nil
@@ -1292,8 +1302,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 			if m.mentionOpen {
 				if token, ok := m.selectedMention(); ok {
-					m.input.SetValue(applyMention(m.input.Value(), token))
-					m.input.CursorEnd()
+					m.takeMention(token)
 					m.mentionOpen = false
 					m.mentionSel = 0
 					return m, nil
@@ -1481,6 +1490,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case earlierLoadedMsg:
 		return m, m.applyEarlier(msg)
 
+	case transcriptLaidMsg:
+		m.transcriptLaid(msg)
+		return m, nil
 	case transcriptMsg:
 		m.applyTranscript(msg)
 		return m, nil
@@ -1488,6 +1500,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.applyExternalEdit(msg)
 		return m, nil
 
+	case backMsg:
+		m.isBack(msg)
+		return m, nil
 	case runCallsMsg:
 		if m.runs != nil {
 			m.runs.calls.add(msg)
@@ -1953,7 +1968,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case suggestedFilesMsg:
 		m.suggest.running = false
 		m.suggest.query, m.suggest.files = msg.query, msg.files
-		if n := len(m.mentionTargets(activeToken(m.input.Value()))); m.mentionSel >= n {
+		if n := len(m.mentionTargets(m.mentionToken())); m.mentionSel >= n {
 			m.mentionSel = 0
 		}
 		return m, nil
@@ -2048,7 +2063,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			return m, nil
 		}
 		m.history = append(m.history, m.styles.dim.Render(i18n.F(
-			"✻ Conversation compacted · %s → %s tokens · the next turn starts from the summary",
+			"✻ Conversation compacted · %s → %s tokens of messages · the next turn starts from the summary",
 			humanTokens(int64(msg.res.TokensBefore)), humanTokens(int64(msg.res.TokensAfter))))+"\n\n")
 		for _, s := range msg.res.HookMessages {
 			m.hookNote(s)
@@ -2118,7 +2133,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	case recapDueMsg:
 		return m, m.sendRecap(msg)
+	case paidMsg:
+		return m, m.applyPaid(msg)
 	case sideAnswerMsg:
+		m.asidePaid()
 		if msg.to != nil {
 			m.sideAnswered(msg)
 			return m, nil
@@ -2242,7 +2260,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if msg.mode != "" {
 			mode = core.NarrowPermissionMode(mode, msg.mode)
 		}
-		return m, tea.Batch(back, m.choosePermission(mode), m.maybeLoadEarlier(), ended)
+		return m, tea.Batch(back, m.choosePermission(mode), m.maybeLoadEarlier(), m.lookAtResumed(), ended)
+	case resumeOldMsg:
+		m.offerSummary(msg)
+		return m, nil
 	case sessionEndedMsg:
 		for _, s := range msg.messages {
 			m.hookNote(s)
@@ -2373,12 +2394,12 @@ func (m *model) syncMenus() {
 	if m.keywordOff && !hasKeyword(m.composedInput()) {
 		m.keywordOff = false
 	}
-	// The @ menu tracks an in-progress mention token — alone, in a sentence,
+	// The @ menu tracks the mention token before the caret — alone, in a sentence,
 	// or after a command (/goal @repo): the mention opens the picker and the
 	// rows are agents, repositories, MCP servers and workspace files.
 	if m.running {
 		m.mentionOpen = false
-	} else if tok, ok := activeMention(m.input.Value()); ok {
+	} else if tok, ok := m.openMention(); ok {
 		wasOpen := m.mentionOpen
 		m.mentionOpen = true
 		if !wasOpen {
@@ -2394,7 +2415,7 @@ func (m *model) syncMenus() {
 	// the prompt (/goal /st in the middle of a goal, hi /st in a sentence), as
 	// Claude Code completes commands mid-prompt. A slash inside a path or URL
 	// does not open it.
-	if _, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok && !m.mentionOpen && !m.opts.DisableSlashCommands && !m.shellMode {
+	if _, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok && !m.mentionOpen && !m.opts.DisableSlashCommands && !m.shellMode && !m.commandAround() {
 		opened := !m.menuOpen
 		m.menuOpen = true
 		m.markTop(opened)
@@ -2902,6 +2923,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.channelStarted(ev)
 	case "channel.message":
 		m.addNotice(noticeRow(&m.opts, core.Notice{Text: str(ev.Data["text"])}) + "\n")
+	case "hook.missed":
+		m.flushAnswer()
+		m.history = append(m.history, m.noticeLine(HookMissed(ev.Data)))
 	case "hooks.withheld", "hook.finished", "skill.command":
 		m.hooksOf = ""
 		m.applyHookEvent(ev)
@@ -3225,7 +3249,7 @@ func (m *model) layout() (string, []footerSpan) {
 		bottom.WriteString(m.historySearchLine(width))
 	}
 	if m.mentionOpen {
-		if menu := mentionMenu(m.mentionTargets(activeToken(m.input.Value())), m.mentionSel, width, m.styles); menu != "" {
+		if menu := mentionMenu(m.mentionTargets(m.mentionToken()), m.mentionSel, width, m.styles); menu != "" {
 			bottom.WriteString(menu)
 		}
 	}
@@ -3398,7 +3422,7 @@ func (m *model) layout() (string, []footerSpan) {
 		if m.panelFocus {
 			fs.Hint = m.panelHint()
 		}
-		if fs.Hint == "" && m.hasPasteToken() {
+		if fs.Hint == "" && m.mayExpandPaste() {
 			fs.Hint = m.styles.dim.Render(i18n.T("paste again to expand"))
 		}
 		if fs.Hint == "" && m.keywordOn() {
@@ -3612,6 +3636,9 @@ func Run(ctx context.Context, opts Options) error {
 	// operator's scrollback on exit, as the reference does.
 	var programOpts []tea.ProgramOption
 	opts.Plain = opts.Plain || opts.ScreenReader != ""
+	if os.Getenv("TERM") == "dumb" { // whatever COLORTERM says
+		lipgloss.SetColorProfile(termenv.Ascii)
+	}
 	if themeName() == "auto" { // asked before the program had the terminal
 		dark := termenv.HasDarkBackground()
 		lipgloss.SetHasDarkBackground(dark)
@@ -3621,9 +3648,11 @@ func Run(ctx context.Context, opts Options) error {
 	// Keep escape sequences (mouse reports) whole across reads: a split
 	// sequence would otherwise leak its tail into the composer as text.
 	background, statusKnown := make(chan bool, 1), make(chan bool, 1)
+	var long *longPastes
 	if in, cleanup, ok := inputEscapeOptions(os.Stdin); ok {
 		if r, ok := in.(*escapeReader); ok {
-			r.background, r.status = background, statusKnown
+			r.background, r.status, long = background, statusKnown, r.long
+			programOpts = append(programOpts, tea.WithFilter(func(_ tea.Model, msg tea.Msg) tea.Msg { return long.whole(msg) }))
 		}
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
@@ -3656,7 +3685,7 @@ func Run(ctx context.Context, opts Options) error {
 		fm, err = runScreenReader(run, m, file, programOpts)
 	} else {
 		var final tea.Model
-		final, err = tea.NewProgram(asProgram(m), append(append(programOpts, mouseOptions()...), tea.WithAltScreen())...).Run()
+		final, err = tea.NewProgram(asProgram(m), append(append(programOpts, mouseOptions(long)...), tea.WithAltScreen())...).Run()
 		fm = fromProgram(final)
 		if fm != nil && fm.progressOn {
 			_, _ = io.WriteString(opts.Out, progressOff)

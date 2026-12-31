@@ -61,9 +61,24 @@ func Rename(from, to string) error {
 	return Patiently(func() error { return os.Rename(from, to) })
 }
 
+// ReadFile is os.ReadFile for a file that another program may be replacing.
+func ReadFile(path string) (data []byte, err error) {
+	err = patiently(isShut, func() (err error) {
+		data, err = os.ReadFile(path)
+		return err
+	})
+	return data, err
+}
+
 // Remove is os.Remove for a file that another program may be reading.
 func Remove(path string) error {
 	return Patiently(func() error { return os.Remove(path) })
+}
+
+// RemoveAll is os.RemoveAll for a folder that a program which was just ended
+// may still have as its working directory.
+func RemoveAll(dir string) error {
+	return Patiently(func() error { return os.RemoveAll(dir) })
 }
 
 // Patiently does it again for a moment while it fails with inUse: Windows

@@ -16,6 +16,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/jymchng/onlybash/internal/termsetup"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -50,18 +52,33 @@ func moreKeys(getenv func(string) string) (on, off string) {
 type keyboardFile struct {
 	*os.File
 	on, off string
+	frames  frames
+	guard   guard
+	mouse   string // what turned the mouse on: Bubble Tea forgets it for an editor
 }
 
 func (f *keyboardFile) Write(p []byte) (int, error) {
 	switch string(p) {
 	case altScreenOn:
-		_, _ = io.WriteString(f.File, altScreenOn+f.on)
+		f.frames.forget()
+		f.guard.begin(f.File)
+		_, _ = io.WriteString(f.File, altScreenOn+f.on+f.mouse)
 		return len(p), nil
 	case altScreenOff:
 		_, _ = io.WriteString(f.File, f.off+altScreenOff)
+		f.guard.end()
 		return len(p), nil
+	case ansi.SetButtonEventMouseMode, ansi.SetSgrExtMouseMode:
+		if !strings.Contains(f.mouse, string(p)) {
+			f.mouse += string(p)
+		}
 	}
-	return f.File.Write(p)
+	if short := f.frames.shorter(p); len(short) > 0 {
+		if _, err := f.File.Write(short); err != nil {
+			return 0, err
+		}
+	}
+	return len(p), nil
 }
 
 // WriteString is what io.WriteString calls, instead of the file's own.

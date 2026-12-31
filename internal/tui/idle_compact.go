@@ -88,13 +88,22 @@ func (m *model) compactIdle(msg idleDueMsg, now time.Time) tea.Cmd {
 
 // compactedIdle says so, and what to do about it.
 func (m *model) compactedIdle(msg *compactDoneMsg) bool {
-	if !msg.idle {
+	switch {
+	case msg.resumed:
+		m.answered = nil
+		m.history = append(m.history, m.styles.dim.Render(i18n.F("✻ Resumed from a summary to save usage · %s → %s tokens of messages",
+			humanTokens(int64(msg.res.TokensBefore)), humanTokens(int64(msg.res.TokensAfter))))+"\n\n")
+		for _, s := range msg.res.HookMessages {
+			m.hookNote(s)
+		}
+		return true
+	case !msg.idle:
 		return false
 	}
 	m.answered, m.aside.idle.left = nil, msg.res.TokensAfter
 	m.notify.turnEnd = turnStopped // no notice that something is done
 	m.history = append(m.history, m.styles.dim.Render(i18n.F(
-		"✻ Compacted while idle, before the prompt cache expired · %s → %s tokens · /config idleCompaction=false turns this off",
+		"✻ Compacted while idle, before the prompt cache expired · %s → %s tokens of messages · /config idleCompaction=false turns this off",
 		humanTokens(int64(msg.res.TokensBefore)), humanTokens(int64(msg.res.TokensAfter))))+"\n\n")
 	for _, s := range msg.res.HookMessages {
 		m.hookNote(s)

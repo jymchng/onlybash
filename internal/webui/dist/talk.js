@@ -4,6 +4,7 @@
 
 import { chosenEffort, effortSent } from './about.js';
 import * as api from './api.js';
+import { Complete, commandIn } from './complete.js';
 import { button, el, inPage } from './dom.js';
 import { fromEntries, stateWords, toolAbout, toolEnded, toolName, working } from './entries.js';
 import { titleOf } from './list.js';
@@ -11,6 +12,7 @@ import { markdown, settled } from './markdown.js';
 import { Pictures, giveBack, sendAnew, thumbs, upload } from './pictures.js';
 import { Plan } from './plan.js';
 import { question } from './question.js';
+import { run } from './run.js';
 import { count, folder, oneLine, plainOutput, printable, took } from './text.js';
 import { words } from './words.js';
 
@@ -34,6 +36,8 @@ export class Talk {
     this.running = null; // the task that works now
     this.sending = 0;
     this.ended = new Set(); // tasks whose end was drawn: older news of them can still come
+    this.asides = new Map(); // what was asked beside the conversation: its node → how to stop it
+    this.askedAside = [];
     this.unread = new Map(); // message id → its bubble, until the turn reads it
     this.cards = new Map(); // approval id → its card
     this.build();
@@ -52,6 +56,7 @@ export class Talk {
     this.gone = true;
     this.endStream?.();
     this.plan.close();
+    for (const stop of this.asides.values()) stop.abort();
     clearInterval(this.clock);
     cancelAnimationFrame(this.frame);
     for (const c of this.cards.values()) c.close();
@@ -79,6 +84,7 @@ export class Talk {
     this.field.value = drafts.get(this.id);
     this.pictures = new Pictures(this.id, { changed: () => this.grow(), problem: (text) => { this.news(text, 'failed'); this.say(text, true); } });
     this.field.addEventListener('paste', (e) => this.pictures.pasted(e));
+    this.complete = new Complete(this.field, () => ({ id: this.id }), { say: this.say, sends: () => matchMedia('(any-pointer: fine)').matches });
     this.sendButton = el('button', { type: 'submit', class: 'button main-one' }, 'Send');
     this.line = el('form', { class: 'line', on: { submit: (e) => { e.preventDefault(); this.send(); } } }, this.pictures.input, this.pictures.button, this.field, this.sendButton);
     this.cannot = el('p', { class: 'cannot', hidden: true });
@@ -91,7 +97,7 @@ export class Talk {
         this.send();
       }
     });
-    this.foot = el('div', { class: 'foot' }, this.down, this.asks, this.state, this.pictures.row, this.line, this.cannot);
+    this.foot = el('div', { class: 'foot' }, this.down, this.asks, this.state, this.pictures.row, this.complete.node, this.line, this.cannot);
     this.main.replaceChildren(
       el('header', { class: 'top' }, inPage('/', { class: 'back', 'aria-label': 'All conversations' }, '←'), el('div', { class: 'names' }, this.name, this.under), inPage(`/c/${encodeURIComponent(this.id)}/changes`, { class: 'side' }, words.changes),
         inPage(`/c/${encodeURIComponent(this.id)}/about`, { class: 'side more', 'aria-label': words.about_, title: words.about_ }, el('span', { 'aria-hidden': 'true' }, '⋯'))),
@@ -162,7 +168,7 @@ export class Talk {
     this.finish(null);
     this.plan.turn();
     this.offset = page.offset || 0;
-    const kept = [...this.unread.values()].map((u) => u.node);
+    const kept = [...this.asides.keys(), ...[...this.unread.values()].map((u) => u.node)];
     const last = page.entries.at(-1);
     this.known = last ? Date.parse(last.timestamp) || 0 : 0;
     this.last = page.entries.filter((e) => e.role === 'user').slice(-3);
@@ -582,9 +588,33 @@ export class Talk {
 
   // --- what the person writes ---
 
-  send() {
+  async send() {
     const text = this.field.value.trim();
-    if (this.pictures.reading || !text && !this.pictures.list.length) return;
+    if (this.checking || this.pictures.reading || !text && !this.pictures.list.length) return;
+    if (this.compacting) { this.complete.tell(words.compactFirst); return; }
+    let command = null;
+    if (commandIn(text)) {
+      this.checking = true;
+      try {
+        command = await this.complete.command(text);
+      } catch (err) {
+        if (!this.gone) this.complete.tell(words.commandsNot(err.message));
+        return;
+      } finally {
+        this.checking = false;
+      }
+      if (this.gone || this.field.value.trim() !== text) return;
+      if (command && command.act !== 'send') {
+        const not = run(this, command);
+        if (not) { this.complete.tell(not); return; }
+        this.complete.shut();
+        this.complete.take(text);
+        this.field.value = '';
+        drafts.set(this.id, '');
+        this.grow();
+        return;
+      }
+    }
     if (text.length > 100000) {
       this.news('This message is too long: at most 100,000 characters can be sent.', 'failed');
       return;
@@ -592,7 +622,7 @@ export class Talk {
     this.field.value = '';
     drafts.set(this.id, '');
     this.grow();
-    const id = api.newId(), pictures = this.pictures.take(), u = { text, pictures, node: this.you(text), fate: el('div', { class: 'fate' }) };
+    const id = api.newId(), pictures = this.pictures.take(), u = { text, pictures, files: this.complete.take(text), command: !!command, node: this.you(text), fate: el('div', { class: 'fate' }) };
     if (pictures.length) u.node.append(thumbs(pictures));
     u.node.append(u.fate);
     this.unread.set(id, u);
@@ -604,7 +634,7 @@ export class Talk {
 
   async deliver(id, u) {
     u.node.classList.remove('lost');
-    u.waits = u.pictures.length > 0 && !!this.running && !u.tried;
+    u.waits = (u.pictures.length > 0 || u.command) && !!this.running && !u.tried;
     if (u.waits) {
       u.fate.replaceChildren(el('span', {}, words.afterTurn), this.takeBack(id, u));
       return;
@@ -613,7 +643,7 @@ export class Talk {
     this.sending++;
     const effort = chosenEffort(this.id);
     try {
-      const { task_id: task, queued } = await api.send(this.id, u.text, id, u.tried, await upload(u.pictures), effort);
+      const { task_id: task, queued } = await api.send(this.id, u.text, id, u.tried, await upload(u.pictures), effort, u.files);
       if (!queued) effortSent(this.id, effort);
       if (this.gone) return;
       if (queued) {
@@ -661,6 +691,7 @@ export class Talk {
       this.unread.delete(id);
       u.node.remove();
       this.field.value = [u.text, this.field.value].filter(Boolean).join('\n');
+      this.complete.back(u.text, u.files);
       this.pictures.put([...u.pictures, ...this.pictures.list].slice(0, 10));
       this.grow();
       this.field.focus();
