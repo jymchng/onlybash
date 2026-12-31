@@ -102,16 +102,10 @@ func TestTypingUnderLoad(t *testing.T) {
 	git("init", "-q")
 	git("add", "-A")
 	git("commit", "-qm", "one")
-	// Else it asks about a folder with a repository, and starts nothing.
-	trust := func(args ...string) string {
-		cmd := exec.Command(d.bin, append([]string{"trust"}, args...)...)
-		cmd.Dir, cmd.Env = project, d.env
-		out, _ := cmd.CombinedOutput()
-		return string(out)
-	}
-	_, hash, _ := strings.Cut(trust(), "--hash ")
-	if out := trust("--hash", strings.TrimSpace(hash)); !strings.Contains(out, "Trusted.") {
-		t.Fatalf("the project is not trusted: %s", out)
+	// Else it asks whether this repository is trusted, and starts nothing.
+	trust := fmt.Sprintf(`{"version":1,"folders":[{"folder":%q,"repository":true,"at":"2026-01-01T00:00:00Z"}]}`, project)
+	if err := os.WriteFile(filepath.Join(d.dir, "home", ".onlybash", "folder-trust.json"), []byte(trust), 0o600); err != nil {
+		t.Fatal(err)
 	}
 	c := d.start(0)
 	time.Sleep(4 * time.Second)
