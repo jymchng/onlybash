@@ -2,11 +2,11 @@ package client
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
-	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // AsideWait bounds a question asked aside.
@@ -21,6 +21,19 @@ type SideQuestion struct {
 	Agent, Dir, Session, Question string
 	Execution                     core.ExecutionConfig
 	Metadata                      map[string]string
+}
+
+// NoAnswer is a side question whose turn ended without a text.
+type NoAnswer struct {
+	State core.TaskState
+	Why   string // of a turn that failed
+}
+
+func (e *NoAnswer) Error() string {
+	if e.Why != "" {
+		return "no answer: " + e.Why
+	}
+	return fmt.Sprintf("no answer (%s)", e.State)
 }
 
 // AskAside has a question answered from a throwaway copy of the conversation,
@@ -62,7 +75,7 @@ func (c *Client) AskAside(ctx context.Context, in *SideQuestion) (string, error)
 				return "", err
 			}
 			if res == nil || strings.TrimSpace(res.Output) == "" {
-				return "", errs.Errorf("no answer (%s)", t.State)
+				return "", &NoAnswer{State: t.State, Why: t.Error}
 			}
 			return strings.TrimSpace(res.Output), nil
 		}

@@ -1841,6 +1841,7 @@
   "Transcript · %s · n/N for the next/previous match · esc to close": "Verlauf · %s · n/N nächster/voriger Treffer · esc schließt",
   "Transcript · ctrl+o or esc to close · ? for keys": "Verlauf · ctrl+o oder esc schließt · ? zeigt Tasten",
   "Transport": "Transport",
+  "Trusted.": "Vertraut.",
   "Try \"how does <filepath> work?\"": "Versuche „Wie funktioniert <Dateipfad>?“",
   "Try again.": "Versuche es noch einmal.",
   "Try again: %s": "Noch einmal: %s",
