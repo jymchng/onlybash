@@ -259,7 +259,7 @@ func TestReasoningMissingTurnsThinkingOff(t *testing.T) {
 		{"same provider, other model", deepseek, kept, bashTool, 0, false, "max", 2, true},
 		{"no off setting", noOff, nil, bashTool, 0, false, "max", 1, true},
 		{"no tools", deepseek, nil, nil, 0, false, "max", 1, true},
-		{"not asked for", ReasoningConfig{}, kept, bashTool, 0, false, "high", 0, false},
+		{"not asked for", ReasoningConfig{}, kept, bashTool, 0, false, "max", 0, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

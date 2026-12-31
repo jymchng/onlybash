@@ -162,7 +162,7 @@ var (
 	// levelRefused is a refusal that says which values there are, or that the
 	// value is wrong; fieldRefused one that does not know the field.
 	levelRefused = lazyregexp.New(`(?i)(?:supported|allowed|valid|accepted|possible) (?:values?|levels?|efforts?)(?: are| is)?|(?:must|should) be|one of|\b(?:unsupported|invalid|unknown|unexpected) value`)
-	fieldRefused = lazyregexp.New(`(?i)(?:unsupported|unknown|unrecogni[sz]ed|unexpected|extra|additional) (?:request )?(?:parameters?|arguments?|fields?|names?|keys?|inputs?|propert(?:y|ies))|(?:support|take|accept)s? (?:the |an? )?[\w.'"` + "`" + `]*effort[\w.'"` + "`" + `]*(?: parameter|[.,]|\s*$)|is unknown`)
+	fieldRefused = lazyregexp.New(`(?i)(?:unsupported|unknown|unrecogni[sz]ed|unexpected|extra|additional) (?:request )?(?:parameters?|arguments?|fields?|names?|keys?|inputs?|propert(?:y|ies))|(?:support|take|accept)s? (?:the |an? )?[\w.'"\x60]*effort[\w.'"\x60]*(?: parameter|[.,]|\s*$)|is unknown`)
 	quoted       = lazyregexp.New("['\"`\u2018\u201c]([A-Za-z0-9._-]{1,64})['\"`\u2019\u201d]")
 	plainWord    = lazyregexp.New(`[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*`)
 	sentenceEnd  = lazyregexp.New(`[.;](?:\s|$)|[\n}]`)
