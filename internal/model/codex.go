@@ -147,7 +147,7 @@ func (c *Codex) completeStream(ctx context.Context, req Request, h StreamHandler
 		"tool_choice":         "auto",
 		"parallel_tool_calls": false,
 	}
-	if e := TakenEffort(WireCodex, nil, "", req.Effort); e != "" {
+	if e := TakenEffort(WireCodex, c.cfg.Reasoning.Efforts, "", req.Effort); e != "" {
 		body["reasoning"] = map[string]any{"effort": e}
 	}
 	if k := req.Cache.Key; k != "" && !req.Cache.Disabled && c.cfg.PromptCache != CacheOff {

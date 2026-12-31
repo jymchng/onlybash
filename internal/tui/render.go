@@ -1294,6 +1294,9 @@ func EffortOff(data map[string]any) string {
 	name, _ := data["provider"].(string)
 	id, _ := data["model"].(string)
 	effort, _ := data["effort"].(string)
+	if text := effortOther(data, name, id, effort); text != "" {
+		return text
+	}
 	return i18n.F("%s takes no effort level for %s, so effort %s is left out for now. To never send one: onlybash config set providers.%s.reasoning.efforts '[]'", name, id, effort, name)
 }
 

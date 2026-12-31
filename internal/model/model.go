@@ -180,7 +180,15 @@ type Response struct {
 }
 
 // EffortRefusal is an effort a provider does not take for a model.
-type EffortRefusal struct{ Provider, Model, Effort string }
+type EffortRefusal struct {
+	Provider, Model, Effort string
+	// Used is the level the request was taken with, "" for none.
+	Used string
+	// Level says that the provider refused this level and not the field, and
+	// Takes which ones it named.
+	Level bool
+	Takes []string
+}
 
 // Provider is implemented by model backends (Anthropic, OpenAI-compatible,
 // scripted fake).

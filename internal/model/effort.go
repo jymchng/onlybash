@@ -15,20 +15,20 @@ var EffortLevels = []string{"low", "medium", "high", "xhigh", "max"}
 
 // TakenEffort is the level sent when want is asked of a model: want, or the
 // nearest level below it that the model takes ("" for none). efforts are the
-// levels the provider's reasoning.efforts lists besides low, medium and high;
-// set but empty, it takes none.
+// provider's reasoning.efforts: set, it takes those besides low, medium and
+// high; set but empty, it takes none; not set, nothing is known of it, and
+// want is tried as it is (withoutRefusedEffort). A level of one's own goes to
+// every model that takes one, unless efforts are set and do not have it.
 func TakenEffort(wire Wire, efforts []string, id, want string) string {
-	if (ReasoningConfig{Efforts: efforts}).never() {
+	taken := takenEfforts(wire, efforts, id)
+	if want == "" || len(taken) == 0 {
 		return ""
 	}
-	taken := EffortLevels
-	switch wire {
-	case WireAnthropic:
-		taken = claudeEfforts(id)
-	case WireOpenAI, WireResponses:
-		taken = append(slices.Clone(efforts), EffortLevels[:3]...)
-	case WireCodex:
-		taken = EffortLevels[:3]
+	if !KnownEffort(want) {
+		if wire != WireAnthropic && efforts != nil && !slices.Contains(efforts, want) {
+			return ""
+		}
+		return want
 	}
 	for i := slices.Index(EffortLevels, want); i >= 0; i-- {
 		if slices.Contains(taken, EffortLevels[i]) {
@@ -36,6 +36,18 @@ func TakenEffort(wire Wire, efforts []string, id, want string) string {
 		}
 	}
 	return ""
+}
+
+func takenEfforts(wire Wire, efforts []string, id string) []string {
+	switch {
+	case (ReasoningConfig{Efforts: efforts}).never():
+		return nil
+	case wire == WireAnthropic:
+		return claudeEfforts(id)
+	case efforts != nil:
+		return append(slices.Clone(efforts), EffortLevels[:3]...)
+	}
+	return EffortLevels
 }
 
 // claudeEfforts are the levels a model of the Anthropic API takes. Sending
@@ -125,8 +137,11 @@ func CanonicalName(id string) string {
 }
 
 // noEffort are the endpoints and models that refused a request for its effort
-// (card #321).
-var noEffort Lessons[bool]
+// field (card #321), otherEffort what those run at that refused only the level.
+var (
+	noEffort    Lessons[bool]
+	otherEffort Lessons[EffortRefusal]
+)
 
 // effortNames are the words a refusal of the effort uses. The request's own
 // text may say "effort", so that word alone does not count.
@@ -143,31 +158,116 @@ func refusesEffort(text string) bool {
 	return false
 }
 
-// withoutRefusedEffort runs call with req, and once more without an effort
-// when the server refuses the request because of it. The response says so
-// (EffortRefused), also when an earlier refusal kept the effort out.
-func withoutRefusedEffort(ctx context.Context, cfg ProviderConfig, req Request, call func(Request) (*Response, error)) (*Response, error) {
-	if cfg.Reasoning.never() {
-		req.Effort = ""
-	}
-	if req.Effort == "" {
-		return call(req)
-	}
-	name := firstNonEmpty(req.Model, cfg.Model)
-	key := cfg.Name + "\x00" + cfg.BaseURL + "\x00" + name
-	wanted := req.Effort
-	_, refused := noEffort.Of(ctx, key)
-	if !refused {
-		resp, err := call(req)
-		if !errors.Is(err, ErrInvalidRequest) || !refusesEffort(err.Error()) {
-			return resp, err
+var (
+	// levelRefused is a refusal that says which values there are, or that the
+	// value is wrong; fieldRefused one that does not know the field.
+	levelRefused = lazyregexp.New(`(?i)(?:supported|allowed|valid|accepted|possible) (?:values?|levels?|efforts?)(?: are| is)?|(?:must|should) be|one of|\b(?:unsupported|invalid|unknown|unexpected) value`)
+	fieldRefused = lazyregexp.New(`(?i)(?:unsupported|unknown|unrecogni[sz]ed|unexpected|extra|additional) (?:request )?(?:parameters?|arguments?|fields?|names?|keys?|inputs?|propert(?:y|ies))|(?:support|take|accept)s? (?:the |an? )?[\w.'"` + "`" + `]*effort[\w.'"` + "`" + `]*(?: parameter|[.,]|\s*$)|is unknown`)
+	quoted       = lazyregexp.New("['\"`\u2018\u201c]([A-Za-z0-9._-]{1,64})['\"`\u2019\u201d]")
+	plainWord    = lazyregexp.New(`[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*`)
+	sentenceEnd  = lazyregexp.New(`[.;](?:\s|$)|[\n}]`)
+)
+
+// levelsNamed are the levels that a refusal of level says there are.
+func levelsNamed(text, level string) (names []string) {
+	after := text
+	if m := levelRefused.FindAllStringIndex(text, -1); m != nil {
+		after = text[m[len(m)-1][1]:]
+		if end := sentenceEnd.FindStringIndex(after); end != nil {
+			after = after[:end[0]]
 		}
 	}
-	req.Effort = ""
-	resp, err := call(req)
-	if err == nil {
-		noEffort.Learn(ctx, key, true, nil) // model.effort_off tells of it
-		resp.EffortRefused = &EffortRefusal{Provider: cfg.displayName(), Model: name, Effort: wanted}
+	add := func(w string) {
+		if w != level && !slices.Contains(names, w) && len(names) < 12 {
+			names = append(names, w)
+		}
 	}
-	return resp, err
+	if after != text {
+		for _, m := range quoted.FindAllStringSubmatch(after, -1) {
+			if !refusesEffort(m[1]) {
+				add(m[1])
+			}
+		}
+	}
+	if names == nil {
+		for _, w := range plainWord.FindAllString(after, -1) {
+			if w = strings.ToLower(w); KnownEffort(w) {
+				add(w)
+			}
+		}
+	}
+	return names
+}
+
+// lowerThan is the level to try after a refusal of level: the highest one below
+// it that the model takes and, if the refusal names any, that it names. A
+// level of one's own is below or above none.
+func lowerThan(level string, taken, named []string) string {
+	for i := slices.Index(EffortLevels, level) - 1; i >= 0; i-- {
+		if l := EffortLevels[i]; slices.Contains(taken, l) && (len(named) == 0 || slices.Contains(named, l)) {
+			return l
+		}
+	}
+	return ""
+}
+
+// withoutRefusedEffort runs call with req. When the server refuses the request
+// because of the level, the next lower one is tried, and never a higher; when
+// it does not take the field, or no level is left, the request goes without.
+// The response says so (EffortRefused), also when an earlier refusal did it.
+func withoutRefusedEffort(ctx context.Context, cfg ProviderConfig, req Request, call func(Request) (*Response, error)) (*Response, error) {
+	name := firstNonEmpty(req.Model, cfg.Model)
+	asked := TakenEffort(cfg.wire(), cfg.Reasoning.Efforts, name, req.Effort)
+	if req.Effort = asked; asked == "" {
+		return call(req)
+	}
+	place := cfg.Name + "\x00" + cfg.BaseURL + "\x00" + name
+	out := EffortRefusal{Provider: cfg.displayName(), Model: name, Effort: asked}
+	if _, refused := noEffort.Of(ctx, place); refused {
+		req.Effort = ""
+	} else if known, ok := otherEffort.Of(ctx, place+"\x00"+asked); ok {
+		out, req.Effort = known, known.Used
+	}
+	var refused []string // levels, in this call
+	field := false
+	for {
+		resp, err := call(req)
+		about := errors.Is(err, ErrInvalidRequest) && refusesEffort(err.Error())
+		if field && (err == nil || errors.Is(err, ErrInvalidRequest) && !about) {
+			noEffort.Learn(ctx, place, true, nil) // model.effort_off tells of it
+		}
+		if err == nil && req.Effort != asked {
+			out.Used = req.Effort
+			for _, l := range refused {
+				one := out
+				one.Effort = l
+				otherEffort.Learn(ctx, place+"\x00"+l, one, nil)
+			}
+			resp.EffortRefused = &out
+		}
+		if !about || req.Effort == "" {
+			return resp, err
+		}
+		text, level := err.Error(), req.Effort
+		names := levelsNamed(text, level)
+		switch {
+		case !levelRefused.MatchString(text) && (fieldRefused.MatchString(text) || !KnownEffort(level) || slices.Index(EffortLevels, level) < 3 && !namesLevel(text, level)):
+			// The field, or nothing that says that another level would do.
+			field = KnownEffort(level) || fieldRefused.MatchString(text)
+			out.Level, out.Takes, refused = !field, nil, nil
+			req.Effort = ""
+			if !field {
+				refused = []string{level}
+			}
+		default:
+			out.Level, out.Takes = true, names
+			refused = append(refused, level)
+			req.Effort = lowerThan(level, takenEfforts(cfg.wire(), cfg.Reasoning.Efforts, name), names)
+		}
+	}
+}
+
+// namesLevel reports whether a refusal has the level as a word of its own.
+func namesLevel(text, level string) bool {
+	return slices.Contains(plainWord.FindAllString(strings.ToLower(text), -1), strings.ToLower(level))
 }

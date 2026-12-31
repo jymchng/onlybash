@@ -16,6 +16,12 @@ import (
 // Card P32, end to end: maxEffortLevel holds for --effort, for a skill's
 // effort and for a subagent's.
 func TestMaxEffortLevelHolds(t *testing.T) {
+	for name, level := range map[string][2]string{"known": {"max", "high"}, "their own": {"turbo", "warp"}} {
+		t.Run(name, func(t *testing.T) { maxEffortLevelHolds(t, level[0], level[1]) })
+	}
+}
+
+func maxEffortLevelHolds(t *testing.T, chosen, inFiles string) {
 	var asked []string
 	w := newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
 		if len(req.Tools) == 0 { // the title's
@@ -29,17 +35,17 @@ func TestMaxEffortLevelHolds(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\ndescription: d\neffort: high\n---\nDo it"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\ndescription: d\neffort: "+inFiles+"\n---\nDo it"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	project := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(project, ".claude", "agents"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(project, ".claude", "agents", "scout.md"), []byte("---\nname: scout\ndescription: d\neffort: high\n---\nLook."), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(project, ".claude", "agents", "scout.md"), []byte("---\nname: scout\ndescription: d\neffort: "+inFiles+"\n---\nLook."), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	md := map[string]string{ProjectDirKey: project, "effort": "max"}
+	md := map[string]string{ProjectDirKey: project, "effort": chosen}
 	parent := waitTask(t, w.srv, w.mustSubmit("", "hello", md))
 	waitTask(t, w.srv, w.mustSubmit(parent.SessionID, "/probe", md))
 	d := &delegator{exec: w.srv.executor, parent: parent}

@@ -97,7 +97,7 @@ func TestModelAndEffort(t *testing.T) {
 	if m := turn("message-3", map[string]any{"effort": "auto"}).Metadata; m["effort"] != "" {
 		t.Errorf("%v", m)
 	}
-	if st, _ := post("send", map[string]any{"text": "x", "id": "message-4", "effort": "huge"}); st != 400 {
+	if st, _ := post("send", map[string]any{"text": "x", "id": "message-4", "effort": "hihg"}); st != 400 {
 		t.Errorf("an effort that is none: %d", st)
 	}
 

@@ -24,11 +24,16 @@ type ModelSetting struct {
 // EffortLevels are the reasoning effort levels, lowest first.
 var EffortLevels = model.EffortLevels
 
-// savedEfforts are the levels a settings file may hold; max is for one
+// savedEfforts are the known levels a settings file may hold; max is for one
 // session only.
 var savedEfforts = EffortLevels[:4]
 
-func savesEffort(level string) bool { return slices.Contains(savedEfforts, level) }
+// savesEffort reports whether a settings file may hold level: one of
+// savedEfforts, or a level of the provider's own.
+func savesEffort(level string) bool {
+	read, _ := model.ReadEffort(level)
+	return read != "" && read == level && level != "max"
+}
 
 // EffortSettings is what the settings files say about reasoning effort. A
 // value does not change; Save returns a new one.
@@ -56,7 +61,7 @@ func (l *effortLayer) cap(id string) string {
 			break
 		}
 	}
-	if !savesEffort(most) { // max, or no level
+	if !slices.Contains(savedEfforts, most) { // max, or no level that has a rank
 		return ""
 	}
 	return most
@@ -74,7 +79,7 @@ func (e *EffortSettings) Cap(id string) string {
 	return out
 }
 
-// lowerEffort is the lower of two levels; "" is no level.
+// lowerEffort is the lower of two levels that have a rank; "" is no level.
 func lowerEffort(a, b string) string {
 	if a == "" || b != "" && slices.Index(EffortLevels, b) < slices.Index(EffortLevels, a) {
 		return b
@@ -84,8 +89,12 @@ func lowerEffort(a, b string) string {
 
 // CappedEffort is the level to ask a model for when level is wanted and most
 // is its Cap. Without a wanted level the provider's default counts, which can
-// be above: high for a Claude, medium or nothing known for the others.
+// be above: high for a Claude, medium or nothing known for the others. A level
+// that has no rank may be above too: with a Cap it counts as none.
 func CappedEffort(id, level, most string) string {
+	if most != "" && !model.KnownEffort(level) {
+		level = ""
+	}
 	if level != "" {
 		return lowerEffort(level, most)
 	}

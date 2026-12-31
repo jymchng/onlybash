@@ -312,12 +312,13 @@ func TestReasoningContentOfAnotherType(t *testing.T) {
 	}
 }
 
-// S55-9: levels pass unchanged only where the settings list them.
+// S55-9: with a list only its levels pass unchanged; without one each does,
+// since nothing is known of the provider (card #539).
 func TestReasoningEfforts(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ in, listed, plain string }{
 		{"low", "low", "low"}, {"medium", "medium", "medium"}, {"high", "high", "high"},
-		{"xhigh", "high", "high"}, {"max", "max", "high"}, {"", "", ""}, {"bogus", "", ""},
+		{"xhigh", "high", "xhigh"}, {"max", "max", "max"}, {"", "", ""}, {"own", "", "own"},
 	} {
 		if got := deepseek.effort(c.in); got != c.listed {
 			t.Errorf("listed %q -> %q", c.in, got)
@@ -349,9 +350,13 @@ func TestTakenEffort(t *testing.T) {
 		{WireAnthropic, nil, "claude-haiku-4-5", "low", ""},
 		{WireAnthropic, nil, "another-model", "max", "max"},
 		{WireOpenAI, []string{"xhigh"}, "gpt", "max", "xhigh"},
-		{WireOpenAI, nil, "gpt", "max", "high"},
-		{WireCodex, nil, "gpt", "xhigh", "high"},
-		{WireOpenAI, nil, "gpt", "bogus", ""},
+		{WireOpenAI, nil, "gpt", "max", "max"},
+		{WireCodex, nil, "gpt", "xhigh", "xhigh"},
+		{WireCodex, []string{"xhigh"}, "gpt", "max", "xhigh"},
+		{WireOpenAI, nil, "gpt", "own", "own"},
+		{WireAnthropic, nil, "claude-opus-5-5", "own", "own"},
+		{WireAnthropic, nil, "claude-haiku-4-5", "own", ""},
+		{WireOpenAI, []string{}, "gpt", "own", ""},
 	} {
 		if got := TakenEffort(c.wire, c.efforts, c.id, c.want); got != c.sent {
 			t.Errorf("%s %s: %s -> %q, want %q", c.wire, c.id, c.want, got, c.sent)

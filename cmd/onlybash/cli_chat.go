@@ -30,6 +30,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/hooks"
+	llm "github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/server"
@@ -135,7 +136,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		fs.BoolVar(&bare, "bare", false, "minimal mode: no skills, project instruction files, auto-memory, configured MCP servers, permission rules except managed ones, or web tools unless --tools names them")
 		fs.BoolVar(&requireHooks, "require-hooks", false, "fail before the first model call if a configured hook would not run (not approved, changed, denied or invalid)")
 		fs.BoolVar(&noSlash, "disable-slash-commands", false, "turn off slash commands and skills: text starting with / goes to the model")
-		fs.StringVar(&effort, "effort", "", "reasoning effort for the conversation: low, medium, high, xhigh, max, or ultracode (xhigh, and workflows without being asked)")
+		fs.StringVar(&effort, "effort", "", "reasoning effort for the conversation: low, medium, high, xhigh, max, a level of your provider's own, or ultracode (xhigh, and workflows without being asked)")
 		fs.Var(&toolsFlag, "tools", `built-in tools to offer: "" for none, "default" for all, or names (e.g. "Bash,Edit,Read")`)
 		fs.Var(&pluginDirs, "plugin-dir", "load a plugin from this folder or .zip archive, or those in a folder of plugins, for this conversation, without installing it (repeatable; for plugin development)")
 		fs.Var(&pluginURLs, "plugin-url", "fetch a plugin's .zip archive from an https address for this conversation; you are shown what is in it and asked first (repeatable; #sha256=DIGEST after it answers for you)")
@@ -327,20 +328,24 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	if merr != nil {
 		return fail(stderr, merr)
 	}
-	switch strings.ToLower(envvar.Get(envvar.EffortLevel)) {
-	case "", "auto", "unset", "low", "medium", "high", "xhigh", "max":
+	switch said := envvar.Get(envvar.EffortLevel); strings.ToLower(said) {
+	case "", "auto", "unset":
 	default:
-		return usageError(stderr, "%s must be low, medium, high, xhigh or max, or auto to send no level", envvar.EffortLevel)
+		if level, _ := llm.ReadEffort(said); level == "" {
+			return usageError(stderr, "%s is %q: %s, or auto to send no level", envvar.EffortLevel, said, llm.EffortProblem(said))
+		}
 	}
 	var ultracode *bool
 	if effort == "ultracode" {
 		on := true
 		effort, ultracode = "xhigh", &on
 	}
-	switch effort {
-	case "", "low", "medium", "high", "xhigh", "max":
-	default:
-		return usageError(stderr, "--effort must be low, medium, high, xhigh, max or ultracode")
+	if effort != "" {
+		level, _ := llm.ReadEffort(effort)
+		if level == "" {
+			return usageError(stderr, "--effort %q: %s, or ultracode", effort, llm.EffortProblem(effort))
+		}
+		effort = level
 	}
 	if partialMessages && (!printResult || outputFormat != "stream-json") {
 		return fail(stderr, errs.Errorf("--include-partial-messages requires --print and --output-format=stream-json"))

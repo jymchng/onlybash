@@ -9,6 +9,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/i18n"
+	llm "github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -23,16 +24,31 @@ var effortAbout = map[string]string{
 
 // effortInForce is a reasoning effort level, where it comes from, and what
 // the model runs at.
-type effortInForce struct{ level, from, taken string }
+type effortInForce struct {
+	level, from, taken string
+	limit              string // maxEffortLevel, when it keeps a level of one's own out
+}
+
+// ownLevel reports a level that is none of config.EffortLevels.
+func ownLevel(level string) bool { return level != "" && !llm.KnownEffort(level) }
+
+// aboutEffort is what a level is for.
+func aboutEffort(level string) string {
+	if about := effortAbout[level]; about != "" {
+		return i18n.Look(about)
+	}
+	return i18n.T("a level of your own, sent as it is; only your provider knows what it does")
+}
 
 // effortFor is the level for a model, by the first of: the variable, /effort
 // in this session, --effort, the settings.
 func (o *Options) effortFor(id string) effortInForce {
-	switch v := strings.ToLower(envvar.Get(envvar.EffortLevel)); {
-	case v == "auto" || v == "unset":
+	said := envvar.Get(envvar.EffortLevel)
+	if v := strings.ToLower(said); v == "auto" || v == "unset" {
 		return effortInForce{from: envvar.EffortLevel}
-	case effortAbout[v] != "":
-		return effortInForce{level: v, from: envvar.EffortLevel}
+	}
+	if level, _ := llm.ReadEffort(said); level != "" {
+		return effortInForce{level: level, from: envvar.EffortLevel}
 	}
 	switch {
 	case o.Effort != "" && o.EffortPicked:
@@ -44,6 +60,11 @@ func (o *Options) effortFor(id string) effortInForce {
 		return effortInForce{level: s.Level, from: savedIn(s)}
 	}
 	return effortInForce{}
+}
+
+func isEffort(level string) bool {
+	read, _ := llm.ReadEffort(level)
+	return read != "" && read == level
 }
 
 // savedIn names the file first: a narrow /status cuts the end.
@@ -80,6 +101,9 @@ func (o *Options) PutEffort(md map[string]string) {
 func (m *model) effortFor(provider, id string) effortInForce {
 	e := m.opts.effortFor(id)
 	e.taken = m.opts.SavedEffort.Taken(provider, id, e.level)
+	if ownLevel(e.level) && e.taken != e.level {
+		e.limit = m.opts.SavedEffort.Cap(id)
+	}
 	return e
 }
 
@@ -91,6 +115,12 @@ func (e effortInForce) String() string {
 		return i18n.F("auto: no level is sent (%s)", e.from)
 	case e.level == "":
 		return i18n.T("auto (the provider's default)")
+	case e.limit != "" && e.taken == "":
+		return i18n.F("%s (%s), which is not sent: maxEffortLevel is %s, and no level of your own passes a limit", e.level, e.from, e.limit)
+	case e.limit != "":
+		return i18n.F("%s (%s), which runs as %s: maxEffortLevel is set, and no level of your own passes a limit", e.level, e.from, e.taken)
+	case e.taken == "" && ownLevel(e.level):
+		return i18n.F("%s (%s), but this model does not take it, so none is sent", e.level, e.from)
 	case e.taken == "":
 		return i18n.F("%s (%s), but this model takes no level, so none is sent", e.level, e.from)
 	case e.taken != e.level:
@@ -104,16 +134,22 @@ func effortReset(level string) bool {
 	return level == "auto" || level == "default" || level == "reset"
 }
 
+// parseEffort reads the words after /effort. A level of one's own stays as it
+// is written.
 func parseEffort(args string) (level string, session bool) {
-	for _, w := range strings.Fields(strings.ToLower(args)) {
-		switch {
-		case w == "--session":
+	for _, w := range strings.Fields(args) {
+		if lower := strings.ToLower(w); lower == "--session" {
 			session = true
-		case level == "":
-			level = w
-		default:
-			level += " " + w
+			continue
+		} else if read, _ := llm.ReadEffort(w); read == "" || level != "" {
+			w = lower
+		} else {
+			w = read
 		}
+		if level != "" {
+			level += " "
+		}
+		level += w
 	}
 	return level, session
 }
@@ -158,7 +194,7 @@ func (m *model) setEffort(args string) {
 // effortText does what /effort says and tells it.
 func (m *model) effortText(provider, id, args string) (text string, failed bool) {
 	level, session := parseEffort(args)
-	usage := i18n.F("/effort LEVEL [--session]. LEVEL is %s auto, or ultracode [on|off].", strings.Join(config.EffortLevels, ", "))
+	usage := i18n.F("/effort LEVEL [--session]. LEVEL is %s, auto, ultracode [on|off], or a level of your provider's own, one word.", strings.Join(config.EffortLevels, ", "))
 	var said []string
 	say := sayTo(&said)
 	switch {
@@ -173,13 +209,13 @@ func (m *model) effortText(provider, id, args string) (text string, failed bool)
 		if level == "" {
 			say(i18n.Mark("Usage: %s"), usage)
 		}
-	case effortAbout[level] != "":
+	case isEffort(level):
 		m.opts.Effort, m.opts.EffortPicked = level, true
 		switch {
 		case level == "max":
-			say(i18n.Mark("Set effort level to max for this session only (max is never saved): %s."), i18n.Look(effortAbout[level]))
+			say(i18n.Mark("Set effort level to max for this session only (max is never saved): %s."), aboutEffort(level))
 		case session:
-			say(i18n.Mark("Set effort level to %s for this session only: %s."), level, i18n.Look(effortAbout[level]))
+			say(i18n.Mark("Set effort level to %s for this session only: %s."), level, aboutEffort(level))
 		default:
 			next, err := m.opts.SavedEffort.Save(id, level)
 			if err != nil {
@@ -188,7 +224,7 @@ func (m *model) effortText(provider, id, args string) (text string, failed bool)
 				break
 			}
 			m.opts.SavedEffort = next
-			say(i18n.Mark("Set effort level to %s, saved for %s in new sessions: %s."), level, id, i18n.Look(effortAbout[level]))
+			say(i18n.Mark("Set effort level to %s, saved for %s in new sessions: %s."), level, id, aboutEffort(level))
 			if s := next.For(id); s.Key != "modelSettings" || s.Path != config.SettingsPath() {
 				say(i18n.Mark("In this folder new sessions still start with %s (%s)."), s.Level, savedIn(s))
 			}
@@ -209,7 +245,11 @@ func (m *model) effortText(provider, id, args string) (text string, failed bool)
 		}
 		say(i18n.Mark("Effort level: %s."), m.effortFor(provider, id))
 	default:
-		say(i18n.Mark("Unknown effort level %q. Usage: %s"), level, usage)
+		if _, meant := llm.ReadEffort(level); meant != "" {
+			say(i18n.Mark("Unknown effort level %q. Did you mean %s? Nothing was changed."), level, meant)
+		} else {
+			say(i18n.Mark("Unknown effort level %q. Usage: %s"), level, usage)
+		}
 		failed = true
 	}
 	return strings.Join(said, " "), failed

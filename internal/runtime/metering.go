@@ -79,8 +79,8 @@ func (e *EngineImpl) charge(cfg *Config, st *runState, modelName string, sentAt 
 	effort, text := "", ""
 	if query == "" {
 		text = resp.Message.Content
-		if resp.EffortRefused == nil {
-			effort = taskEffort(cfg)
+		if effort = taskEffort(cfg); resp.EffortRefused != nil {
+			effort = resp.EffortRefused.Used
 		}
 	}
 	return e.count(cfg, st, sentAt, telemetry.Reply{Model: modelName, Effort: effort, Usage: resp.Usage, Query: query, Text: text, Took: e.now(cfg).Sub(sentAt)})

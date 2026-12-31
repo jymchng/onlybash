@@ -35,6 +35,7 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/frontmatter"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -406,8 +407,7 @@ func parse(doc string) (sk Skill, meta map[string]string, body string, err error
 			}
 			continue
 		case "effort":
-			if e := strings.ToLower(strings.TrimSpace(v)); slices.Contains(efforts, e) {
-				sk.Effort = e
+			if sk.Effort, _ = model.ReadEffort(v); sk.Effort != "" {
 				continue
 			}
 			key += ": " + v
@@ -421,9 +421,6 @@ func parse(doc string) (sk Skill, meta map[string]string, body string, err error
 	}
 	return sk, meta, body, err
 }
-
-// efforts are the values of the effort field.
-var efforts = []string{"low", "medium", "high", "xhigh", "max"}
 
 // oneLine is at most most characters of s, fit for a line of a terminal.
 func oneLine(s string, most int) string {

@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/config"
+	llm "github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/startedby"
 	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
@@ -169,8 +170,8 @@ func movedArgs(fs *flag.FlagSet, e *tui.MovedError, v movedFlags) []string {
 		e.DebugLog = filepath.Join(v.startDir, e.DebugLog)
 	}
 	add("debug-file", e.DebugLog)
-	if slices.Contains([]string{"low", "medium", "high", "xhigh", "max"}, e.Effort) {
-		add("effort", e.Effort)
+	if level, _ := llm.ReadEffort(e.Effort); level != "" {
+		add("effort", level)
 	}
 	each := func(name string, values []string) {
 		for _, x := range values {

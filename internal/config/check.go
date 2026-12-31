@@ -62,9 +62,18 @@ func (s *Settings) Check() []error {
 	oneOf("compactMethod", s.CompactMethod, false, "text", "warm")
 	oneOf("preferredNotifChannel", s.PreferredNotifChannel, false, NotifChannels...)
 	oneOf("interfaceLanguage", s.InterfaceLanguage, false, InterfaceLanguages()...)
-	oneOf("effortLevel", s.EffortLevel, false, savedEfforts...)
+	effort := func(key, val string) {
+		switch _, meant := model.ReadEffort(val); {
+		case val == "" || savesEffort(val):
+		case meant != "" || model.KnownEffort(strings.ToLower(val)) && val != "max":
+			bad(key, val, "probably "+firstNonEmpty(meant, strings.ToLower(val))+": it is "+strings.Join(savedEfforts, ", ")+" or a level of your provider's own, one word")
+		default:
+			bad(key, val, strings.Join(savedEfforts, ", ")+" or a level of your provider's own, one word")
+		}
+	}
+	effort("effortLevel", s.EffortLevel)
 	for _, name := range slices.Sorted(maps.Keys(s.ModelSettings)) {
-		oneOf("modelSettings."+name+".effortLevel", s.ModelSettings[name].EffortLevel, false, savedEfforts...)
+		effort("modelSettings."+name+".effortLevel", s.ModelSettings[name].EffortLevel)
 		if m := s.ModelSettings[name]; m.AutoCompactWindow != nil && m.window() == 0 {
 			bad("modelSettings."+name+".autoCompactWindow", fmt.Sprint(m.AutoCompactWindow), `a number of tokens, such as 200000, or "auto"`)
 		}
@@ -131,10 +140,9 @@ func (s *Settings) Check() []error {
 				found = append(found, errs.Errorf("%s.reasoning.replay: %q needs api %q, not %q", key, r.Replay, w, api))
 			}
 			for _, e := range r.Efforts {
-				if e == "" {
-					bad(key+".reasoning.efforts", e, "low, medium, high, xhigh, max")
+				if level, _ := model.ReadEffort(e); level == "" || level != e {
+					bad(key+".reasoning.efforts", e, "low, medium, high, xhigh, max or a level of the provider's own, one word")
 				}
-				oneOf(key+".reasoning.efforts", e, false, "low", "medium", "high", "xhigh", "max")
 			}
 		}
 		found = append(found, checkPrices(key+".modelPricing", p.ModelPricing)...)
