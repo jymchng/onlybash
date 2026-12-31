@@ -69,7 +69,7 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 	sel, current, remote := strings.TrimSpace(args), m.sessionID, m.opts.RemoteServer
 	ws, _ := os.Getwd()
 	ws, _ = filepath.Abs(ws)
-	kept, own := m.opts.Kept, m.ownFlags()
+	kept, own := m.opts.kept().Read, m.ownFlags()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()

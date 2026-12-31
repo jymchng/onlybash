@@ -27,6 +27,8 @@ func (e *Executor) limitsOf(ctx context.Context, task *core.Task, session *core.
 		now, err = e.presentFlags(ctx, main)
 	case task.Metadata[core.MetaAsideOf] != "" && task.Metadata[core.MetaBrowser] != "":
 		now, err = e.asideFlags(ctx, task.Metadata[core.MetaAsideOf])
+	case session.Background && !typedByPerson(task):
+		now, err = e.flagsKept(ctx, session, task.ID)
 	case session.Opened != nil && (!typedByPerson(task) || task.Metadata[core.MetaBrowser] != ""):
 		now, err = e.openedFlags(ctx, session, task.ID)
 	}
@@ -89,6 +91,16 @@ func (e *Executor) openedFlags(ctx context.Context, session *core.Session, excep
 		return nil, nil
 	}
 	return session.Opened.Metadata, nil
+}
+
+// flagsKept are the flags that session keeps in the background: a message or a
+// schedule after a run of -p obeys them too. except is a task that does not count.
+func (e *Executor) flagsKept(ctx context.Context, session *core.Session, except string) (map[string]string, error) {
+	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: session.ID, Roots: true})
+	if err != nil {
+		return nil, err
+	}
+	return KeptFlags(session, slices.DeleteFunc(slices.Clone(tasks), func(t *core.Task) bool { return t.ID == except }))
 }
 
 // asideFlags are openedFlags for a question beside a conversation: no terminal

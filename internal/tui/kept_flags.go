@@ -37,6 +37,31 @@ type OwnFlags struct {
 	NoAuto      bool
 }
 
+// Keeping is what a client needs for conversations that keep their flags.
+type Keeping struct {
+	// Read reads the flags that a conversation goes on with in a terminal that
+	// has own.
+	Read func(ctx context.Context, c *client.Client, sessionID string, own map[string]string) (map[string]string, error)
+	// Own are the terminal's while it goes on with others, else nil.
+	Own    *OwnFlags
+	limits map[string]string // see keptKeys
+	viewed *viewedFlags
+}
+
+func (o *Options) kept() Keeping {
+	if o.Keep == nil {
+		return Keeping{}
+	}
+	return *o.Keep
+}
+
+// keep changes it for o and not for its copies.
+func (o *Options) keep(change func(*Keeping)) {
+	k := o.kept()
+	change(&k)
+	o.Keep = &k
+}
+
 // PickFlags are those of a prompt's metadata that a conversation can keep.
 func PickFlags(meta map[string]string) map[string]string {
 	out := map[string]string{}
@@ -79,14 +104,14 @@ func (o *Options) SetFlags(f map[string]string) {
 
 // SetLimits gives o the limits in f that no flag names.
 func (o *Options) SetLimits(f map[string]string) {
-	o.limits = nil
+	limits := map[string]string{}
 	for _, k := range keptKeys {
 		if f[k] != "" {
-			if o.limits == nil {
-				o.limits = map[string]string{}
-			}
-			o.limits[k] = f[k]
+			limits[k] = f[k]
 		}
+	}
+	if len(limits) > 0 || o.Keep != nil {
+		o.keep(func(k *Keeping) { k.limits = limits })
 	}
 }
 
@@ -117,8 +142,8 @@ func KeptNote(kept, own map[string]string) string {
 
 // ownFlags are the terminal's own flags, whichever conversation it shows.
 func (m *model) ownFlags() map[string]string {
-	if m.opts.Own != nil {
-		return m.opts.Own.Flags
+	if own := m.opts.kept().Own; own != nil {
+		return own.Flags
 	}
 	return m.opts.Flags()
 }
@@ -127,18 +152,20 @@ func (m *model) ownFlags() map[string]string {
 // back.
 func (m *model) takeFlags(kept map[string]string) {
 	o := &m.opts
+	own := o.kept().Own
 	if kept == nil {
-		if o.Own == nil {
+		if own == nil {
 			return
 		}
-		o.SetFlags(o.Own.Flags)
-		config.UseFlag(o.Own.Settings)
-		o.AllowBypass, o.NoAuto, o.Own = o.Own.AllowBypass, o.Own.NoAuto, nil
+		o.SetFlags(own.Flags)
+		config.UseFlag(own.Settings)
+		o.AllowBypass, o.NoAuto = own.AllowBypass, own.NoAuto
+		o.keep(func(k *Keeping) { k.Own = nil })
 	} else {
-		if o.Own == nil {
-			o.Own = &OwnFlags{Flags: o.Flags(), Settings: config.FlagInUse(), AllowBypass: o.AllowBypass, NoAuto: o.NoAuto}
+		if own == nil {
+			own = &OwnFlags{Flags: o.Flags(), Settings: config.FlagInUse(), AllowBypass: o.AllowBypass, NoAuto: o.NoAuto}
+			o.keep(func(k *Keeping) { k.Own = own })
 		}
-		own := o.Own
 		o.SetFlags(kept)
 		o.AllowBypass, o.NoAuto = own.AllowBypass, own.NoAuto
 		config.UseFlag(own.Settings)
@@ -161,10 +188,11 @@ func (m *model) takeFlags(kept map[string]string) {
 // keptBy reads the flags that conversation id goes on with in a terminal that
 // has own.
 func keptBy(ctx context.Context, o *Options, c *client.Client, id string, own map[string]string) (map[string]string, error) {
-	if o.Kept == nil {
+	read := o.kept().Read
+	if read == nil {
 		return nil, nil
 	}
-	return o.Kept(ctx, c, id, own)
+	return read(ctx, c, id, own)
 }
 
 // putFlags gives the metadata of a prompt these flags and no others; nil leaves
@@ -190,7 +218,7 @@ type viewedFlags struct {
 // flagRules are the rules of --allowedTools or --disallowedTools that hold in
 // the conversation on screen.
 func (m *model) flagRules(key string, own []string) []string {
-	if v := m.viewFlags; v != nil && v.session == m.viewedSessionID() {
+	if v := m.opts.kept().viewed; v != nil && v.session == m.viewedSessionID() {
 		return slices.DeleteFunc(strings.Split(v.flags[key], "\n"), func(r string) bool { return r == "" })
 	}
 	return own

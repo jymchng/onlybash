@@ -148,8 +148,7 @@ type model struct {
 	exitArmed   time.Time // first ctrl+c on an idle prompt; see exitWindow
 	// viewPermSaved is the main conversation's permission mode while a
 	// hub session (with its own mode) is on screen; see view_permission.go.
-	viewPermSaved core.PermissionMode
-	viewFlags     *viewedFlags
+	viewPermSaved *core.PermissionMode
 	// permOut are the mode changes the server has not confirmed (the first is
 	// on its way); permGen counts the changes seen here, so that an answer
 	// from before one is not shown after it (view_permission.go).
@@ -383,7 +382,6 @@ type model struct {
 	plain             bool
 	running           bool
 	used              bool
-	viewPermSet       bool
 	notesOff          bool
 	notePending       bool
 	notePerm          bool // the mode of the session on screen may have changed
@@ -2247,7 +2245,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			return m, nil
 		}
 		ended := m.endConversation("resume")
-		note, had := KeptNote(msg.flags, m.ownFlags()), m.opts.Own != nil
+		note, had := KeptNote(msg.flags, m.ownFlags()), m.opts.kept().Own != nil
 		m.takeFlags(msg.flags)
 		m.startSource = "resume"
 		m.leaveConversation()

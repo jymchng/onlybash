@@ -48,7 +48,7 @@ func splitLines(s string) []string {
 	return slices.DeleteFunc(strings.Split(s, "\n"), func(l string) bool { return l == "" })
 }
 
-// readKept is tui.Options.Kept: what the conversation keeps, less what the
+// readKept is tui.Keeping.Read: what the conversation keeps, less what the
 // terminal's own flags leave out.
 func readKept(elsewhere bool) func(context.Context, *client.Client, string, map[string]string) (map[string]string, error) {
 	return func(ctx context.Context, c *client.Client, id string, own map[string]string) (map[string]string, error) {

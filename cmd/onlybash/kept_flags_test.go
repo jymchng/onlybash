@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/jymchng/onlybash/internal/core"
 )
 
 // keptServer has one conversation that was started with flags, and keeps what
@@ -123,12 +125,19 @@ func TestBackgroundResumeKeepsTheFlags(t *testing.T) {
 		}
 	})
 	t.Run("what is gone stops it", func(t *testing.T) {
-		for key, value := range map[string]string{"settings": `{"permissions":`, "plugin_dirs": filepath.Join(t.TempDir(), "gone")} {
-			k := newKeptServer(t, map[string]string{key: value}, true, "manual")
-			code, _, errOut := run("--server", k.URL, "--bg", "--resume", "ses_1", "go on")
-			if _, sent := k.last(); code == 0 || sent && key == "settings" || !sent && !strings.Contains(errOut, "so it is not opened") {
-				t.Errorf("%s: exit %d, sent %v, %s", key, code, sent, errOut)
-			}
+		k := newKeptServer(t, map[string]string{"settings": `{"permissions":`}, true, "manual")
+		code, _, errOut := run("--server", k.URL, "--bg", "--resume", "ses_1", "go on")
+		if _, sent := k.last(); code == 0 || sent || !strings.Contains(errOut, "so it is not opened") {
+			t.Errorf("exit %d, sent %v, %s", code, sent, errOut)
+		}
+		dir := t.TempDir()
+		turn := &core.Task{SessionID: "ses_1", Metadata: map[string]string{"interactive": "true", "add_dirs": dir + "\n" + filepath.Join(dir, "gone")}}
+		if kept, err := keptFlags(&core.Session{ID: "ses_1"}, []*core.Task{turn}, false); err != nil || kept["add_dirs"] != dir {
+			t.Errorf("a folder that only allowed something: %v %v", kept, err)
+		}
+		turn.Metadata["plugin_dirs"] = filepath.Join(dir, "gone")
+		if _, err := keptFlags(&core.Session{ID: "ses_1"}, []*core.Task{turn}, false); err == nil || !strings.Contains(err.Error(), "so it is not opened") {
+			t.Errorf("a plugin that is gone: %v", err)
 		}
 	})
 	t.Run("one that waits for its first prompt", func(t *testing.T) {

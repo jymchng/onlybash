@@ -57,7 +57,7 @@ func TestResumeTakesAndGivesBackFlags(t *testing.T) {
 	}
 	next, _ = m.Update(resumedMsg{command: "/resume 2", id: "ses_c", title: "C"})
 	m = next.(model)
-	if got := m.opts.Flags(); !maps.Equal(got, map[string]string{"disallowed_tools": "WebFetch"}) || !m.opts.AllowBypass || m.opts.Own != nil || config.FlagInUse() != nil {
+	if got := m.opts.Flags(); !maps.Equal(got, map[string]string{"disallowed_tools": "WebFetch"}) || !m.opts.AllowBypass || m.opts.kept().Own != nil || config.FlagInUse() != nil {
 		t.Fatalf("back in its own: %v", got)
 	}
 	if out := stripANSI(strings.Join(m.history, "")); !strings.Contains(out, "The flags of this terminal apply again.") {
@@ -77,7 +77,7 @@ func TestResumeReadsTheFlagsFirst(t *testing.T) {
 	for _, fails := range []bool{false, true} {
 		o := plainOpts()
 		o.Client, o.Tools = client.New(srv.URL), "Bash"
-		o.Kept = func(_ context.Context, _ *client.Client, id string, own map[string]string) (map[string]string, error) {
+		o.Keep = &Keeping{Read: func(_ context.Context, _ *client.Client, id string, own map[string]string) (map[string]string, error) {
 			if id != "ses_b" || own["tools"] != "Bash" {
 				t.Errorf("asked for %s with %v", id, own)
 			}
@@ -85,7 +85,7 @@ func TestResumeReadsTheFlagsFirst(t *testing.T) {
 				return nil, errors.New("cannot be read")
 			}
 			return map[string]string{"tools": "Read"}, nil
-		}
+		}}
 		m := newModel(o)
 		msg, _ := m.resumeCommand("ses_b")().(resumedMsg)
 		if fails != (msg.err != nil) || !fails && msg.flags["tools"] != "Read" {
@@ -111,9 +111,9 @@ func TestHubKeepsTheSessionsFlags(t *testing.T) {
 	o := plainOpts()
 	o.Client, o.AllowedTools = client.New(srv.URL), []string{"Bash"}
 	var fail error
-	o.Kept = func(context.Context, *client.Client, string, map[string]string) (map[string]string, error) {
+	o.Keep = &Keeping{Read: func(context.Context, *client.Client, string, map[string]string) (map[string]string, error) {
 		return map[string]string{"disallowed_tools": "Bash(touch *)"}, fail
-	}
+	}}
 	m := newModel(o)
 	m.overlay = &overlayState{}
 	reply := func() []any {

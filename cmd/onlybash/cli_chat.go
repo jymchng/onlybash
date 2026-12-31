@@ -150,7 +150,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		}
 		fs.BoolVar(&allowBypass, "allow-dangerously-skip-permissions", false, "offer bypass mode without selecting it (now the default; kept for Claude Code compatibility)")
 		fs.Float64Var(&maxCost, "max-budget-usd", 0, "maximum cost of a print-mode task")
-		fs.BoolVar(&latest, "continue", false, "continue the most recent conversation")
+		fs.BoolVar(&latest, "continue", false, "continue the most recent conversation; give flags such as --disallowed-tools again, only one in the background keeps its own")
 		fs.BoolVar(&latest, "c", false, "continue the most recent conversation")
 		fs.BoolVar(&resume, "resume", false, "resume a conversation")
 		fs.BoolVar(&resume, "r", false, "resume a conversation")
@@ -1392,7 +1392,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		opts.Out = f
 	}
 	mv.fill(&opts)
-	opts.Kept, opts.Own = readKept(elsewhere(cf, c)), own
+	opts.Keep = &tui.Keeping{Read: readKept(elsewhere(cf, c)), Own: own}
 	opts.SetLimits(limits)
 	if screen != nil && !cf.json && mv.from == nil {
 		opts.LanguageNote = languageNote(screen.InterfaceLanguage, os.Getenv)

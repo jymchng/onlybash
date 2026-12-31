@@ -1,10 +1,13 @@
 package server
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 func TestKeptFlags(t *testing.T) {
@@ -32,7 +35,7 @@ func TestKeptFlags(t *testing.T) {
 		"a schedule":         {tasks: []*core.Task{begun, turn(2, md{core.MetaSchedule: "x"})}, deny: "Bash(touch *)", tools: "Bash,Read"},
 		"a program":          {tasks: []*core.Task{begun, turn(2, md{InteractiveKey: "true", core.MetaFromProgram: "true"})}, deny: "Bash(touch *)", tools: "Bash,Read"},
 		"not its own":        {tasks: []*core.Task{begun, child, other}, deny: "Bash(touch *)", tools: "Bash,Read"},
-		"opened since":       {tasks: []*core.Task{begun}, opened: &core.SessionOpened{At: at.Add(time.Hour), Metadata: md{"disallowed_tools": "Edit", "tools": "Read"}}, deny: "Bash(touch *)\nEdit", tools: "Read"},
+		"opened since":       {tasks: []*core.Task{begun}, opened: &core.SessionOpened{At: at.Add(time.Hour), Metadata: md{"disallowed_tools": "Edit", "tools": "Read"}}, deny: "Bash(touch *)\nEdit", tools: "read,view_image"},
 		"opened before":      {tasks: []*core.Task{begun}, opened: &core.SessionOpened{At: at, Metadata: md{"tools": "Read"}}, deny: "Bash(touch *)", tools: "Bash,Read"},
 		"opened, no prompt":  {opened: &core.SessionOpened{At: at, Metadata: md{"tools": "Read"}}, tools: "Read"},
 		"opened, a message":  {tasks: []*core.Task{turn(5, md{InteractiveKey: "true", "message_from": "x"})}, opened: &core.SessionOpened{At: at, Metadata: md{"tools": "Read"}}, tools: "Read"},
@@ -47,5 +50,48 @@ func TestKeptFlags(t *testing.T) {
 	}
 	if _, err := KeptFlags(&core.Session{ID: "ses_a", Opened: &core.SessionOpened{At: at.Add(time.Hour), Metadata: md{"settings": "{"}}}, []*core.Task{begun}); err == nil {
 		t.Error("settings that cannot be read are taken for none")
+	}
+}
+
+// A message to a conversation in the background obeys the flags it keeps, also
+// after a run of -p that had none.
+func TestAMessageObeysTheKeptFlags(t *testing.T) {
+	for _, background := range []bool{true, false} {
+		srv, exec := executorHarness(t, []model.FakeTurn{{Text: "ok"}})
+		ctx := context.Background()
+		_, seed := seedAgentAndTask(t, srv, "first")
+		if err := srv.Store.CreateSession(ctx, &core.Session{ID: "ses_bg", AgentID: seed.AgentID, Background: background, CreatedAt: core.Now()}); err != nil {
+			t.Fatal(err)
+		}
+		first := &core.Task{ID: "tsk_first", AgentID: seed.AgentID, SessionID: "ses_bg", State: core.TaskCompleted, Input: "x", Metadata: map[string]string{InteractiveKey: "true", "disallowed_tools": "Bash(touch *)"}, CreatedAt: core.Now(), Version: 1}
+		printed := &core.Task{ID: "tsk_print", AgentID: seed.AgentID, SessionID: "ses_bg", State: core.TaskCompleted, Input: "y", Metadata: map[string]string{"await_background_agents": "true"}, CreatedAt: core.Now().Add(time.Millisecond), Version: 1}
+		for _, k := range []*core.Task{first, printed} {
+			if err := srv.Store.CreateTask(ctx, k); err != nil {
+				t.Fatal(err)
+			}
+		}
+		id, err := exec.startMessageTurn(ctx, &recipient{agentID: seed.AgentID, last: printed, Recipient: runtime.Recipient{Name: "x", SessionID: "ses_bg"}}, "hello", "ses_other")
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitTask(t, srv, id)
+		task, err := srv.Store.GetTask(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		session, err := srv.Store.GetSession(ctx, "ses_bg")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := exec.limitsOf(ctx, task, session); err != nil {
+			t.Fatal(err)
+		}
+		want := ""
+		if background {
+			want = "Bash(touch *)"
+		}
+		if got := task.Metadata["disallowed_tools"]; got != want {
+			t.Errorf("in the background %v: %q", background, got)
+		}
 	}
 }

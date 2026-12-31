@@ -26,8 +26,9 @@ type viewPermissionMsg struct {
 // loadViewPermission saves the main conversation's mode (once per view) and
 // reads the session's mode from the daemon.
 func (m *model) loadViewPermission(sessionID string) tea.Cmd {
-	if !m.viewPermSet {
-		m.viewPermSaved, m.viewPermSet = m.opts.Permission, true
+	if m.viewPermSaved == nil {
+		mode := m.opts.Permission
+		m.viewPermSaved = &mode
 	}
 	m.permGen++
 	return m.refreshPermission()
@@ -72,10 +73,10 @@ func (m *model) applyViewPermission(msg viewPermissionMsg) {
 		m.titled(msg.title, msg.auto)
 	}
 	if f := msg.flags; f != nil && f.session == m.permissionSession() {
-		if note := KeptNote(f.flags, m.ownFlags()); note != "" && (m.viewFlags == nil || m.viewFlags.session != f.session) {
+		if note := KeptNote(f.flags, m.ownFlags()); note != "" && (m.opts.kept().viewed == nil || m.opts.kept().viewed.session != f.session) {
 			m.toast, m.toastUntil = note, time.Now().Add(8*time.Second)
 		}
-		m.viewFlags = f
+		m.opts.keep(func(k *Keeping) { k.viewed = f })
 	}
 	if msg.mode == "" || msg.sessionID != m.permissionSession() || msg.gen != m.permGen || len(m.permOut) > 0 {
 		return
@@ -119,8 +120,8 @@ func (m *model) pushPermission() tea.Cmd {
 // restoreMainPermission puts back the main conversation's mode on leaving a
 // viewed session.
 func (m *model) restoreMainPermission() {
-	if m.viewPermSet {
-		m.opts.Permission, m.viewPermSet = m.viewPermSaved, false
+	if m.viewPermSaved != nil {
+		m.opts.Permission, m.viewPermSaved = *m.viewPermSaved, nil
 		m.permGen++
 	}
 }
