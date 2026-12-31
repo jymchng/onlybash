@@ -249,7 +249,7 @@ func askFolder(q *config.FolderQuestion, in *person, w, stderr io.Writer) folder
 	switch {
 	case answer == folderYes && quiet:
 	case answer == folderYes:
-		fmt.Fprintln(w, "Trusted.")
+		fmt.Fprintln(w, words.f("Trusted."))
 	case q.Repository:
 		fmt.Fprintln(w, words.f("Not trusted, so nothing was started."))
 	default:

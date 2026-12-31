@@ -29,7 +29,9 @@ func TestExplain(t *testing.T) {
 	}
 }
 
-// A plain os.Rename fails on Windows whenever something reads the file.
+// On Windows a plain os.Rename fails whenever something reads the file, and a
+// plain os.ReadFile in the moment in which another program replaces it: who
+// replaces a file here reads it with disk.ReadFile.
 func TestNoPlainRename(t *testing.T) {
 	for _, root := range []string{"..", filepath.Join("..", "..", "cmd")} {
 		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -39,6 +41,9 @@ func TestNoPlainRename(t *testing.T) {
 			b, err := os.ReadFile(path)
 			if strings.Contains(string(b), "os.Rename(") {
 				t.Errorf("%s: use disk.Rename", path)
+			}
+			if s := string(b); strings.Contains(s, "os.ReadFile(") && (strings.Contains(s, "disk.Replace(") || strings.Contains(s, "disk.Rename(")) {
+				t.Errorf("%s: use disk.ReadFile", path)
 			}
 			return err
 		})

@@ -96,6 +96,7 @@ var trustTexts = []string{
 	i18n.Mark("y"), i18n.Mark("yes"), i18n.Mark("n"), i18n.Mark("no"),
 	i18n.Mark("Not decided, so nothing was started."),
 	i18n.Mark("Not decided. These settings are ignored for now."),
+	i18n.Mark("Trusted."),
 	i18n.Mark("Not trusted, so nothing was started."),
 	i18n.Mark("These settings are ignored. To change that: %s"),
 

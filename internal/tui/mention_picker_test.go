@@ -72,7 +72,7 @@ func TestCommandThenMentionOpensPicker(t *testing.T) {
 	if !m.mentionOpen || m.menuOpen {
 		t.Fatalf("after /goal @: mentionOpen=%v menuOpen=%v", m.mentionOpen, m.menuOpen)
 	}
-	if got := m.mentionTargets(activeToken(m.input.Value())); len(got) == 0 {
+	if got := m.mentionTargets(m.mentionToken()); len(got) == 0 {
 		t.Fatal("picker has no targets")
 	}
 	// Type a filter that matches a repository.
@@ -80,7 +80,7 @@ func TestCommandThenMentionOpensPicker(t *testing.T) {
 		mm, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{ch}})
 		m = mm.(model)
 	}
-	toks := m.mentionTargets(activeToken(m.input.Value()))
+	toks := m.mentionTargets(m.mentionToken())
 	if len(toks) != 1 || toks[0].Kind != "repository" || toks[0].Token != "@onlybash" {
 		t.Fatalf("filtered targets %+v", toks)
 	}

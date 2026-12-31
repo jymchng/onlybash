@@ -150,6 +150,11 @@ func TestAnswersOnALine(t *testing.T) {
 	if askOnLine(aRepository(), in, &w) != folderYes || !strings.Contains(w.String(), "Vertraust du diesem Ordner? [j/n]") || strings.Contains(w.String(), "you") {
 		t.Errorf("%s", w.String())
 	}
+	in.Reader = bufio.NewReader(strings.NewReader("ja\n"))
+	w.Reset()
+	if askFolder(aRepository(), in, &w, &w) != folderYes || !strings.HasSuffix(w.String(), "Vertraut.\n") {
+		t.Errorf("%s", w.String())
+	}
 	in.no = "No" // onlybash trust
 	if in.words() != nil {
 		t.Error("the command does not speak English")

@@ -1,0 +1,183 @@
+
+#### 1 -p keeps the text when the reply ends in thinking
+
+'' False success
+
+#### 2 --system-prompt of spaces
+Hello from the stand-in. You said: x
+[('system', 'You are OnlyBash, an interactive agent t'), ('user', 'x\n\n<system-reminder>\nPermission mode: au')]
+
+#### 3 --tools empty
+Hello from the stand-in. You said: x
+[]
+
+#### 4 a malformed MCP tool
+Hello from the stand-in. You said: x
+['bash', 'view_image', 'transcript', 'todo_write', 'auto_memory', 'task', 'workflow', 'send_message', 'spawn_session', 'session_status', 'enter_worktree', 'exit_worktree', 'web_fetch', 'web_search', 'shell_output', 'kill_shell', 'mcp']
+GOODTOOL False
+mcp__s__good False
+
+#### 5 purge of a similar path
+  What was spent (onlybash usage).
+  The daemon's log and pasted images, which are not kept by project.
+
+Deleted 1 item.
+underword True
+
+#### 6 /code-review with a mistyped flag
+onlybash: /code-review has no option --fixx. It takes --fix, --comment, --include-nits, --include-pre-existing, --max-findings N, --stack, an effort level (low, medium, high, xhigh, max) and a pull request number, branch, commit, range or path
+exit 1
+
+#### 7 /compact that fails with -p
+Not enough messages to compact.
+exit 0
+
+#### 8 a rules folder with a broken link
+/memory lists them all.
+Hello from the stand-in. You said: x
+RULEWORD True
+
+#### 9 login files that exec another shell or change folder
+/memory lists them all.
+The command said: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"works\n/tmp/ob-538/p\n","timed_out":false}
+The command said: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"/tmp/ob-538/p\n","timed_out":false}
+
+#### 10 unicode escapes stay
+The command said: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"\\u00e9 stays","timed_out":false}
+0000000   \   u   0   0   e   9       s   t   a   y   s
+0000014
+
+#### 11 mcp add twice
+Added stdio MCP server "foo" (local scope)
+Added stdio MCP server "foo" (local scope)
+exit 0
+Removed MCP server "foo" (local scope)
+
+#### 12 stream-json with an empty message
+{"duration_api_ms":0,"duration_ms":291,"is_error":false,"modelUsage":{"standin-1":{"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"costUSD":null,"inputTokens":100,"maxOutputTokens":128000,"outputTokens":20,"webSearchRequests":0}},"num_turns":1,"permissi
+{"duration_api_ms":0,"duration_ms":0,"errors":["stream-json input: line 2 has no text"],"is_error":true,"modelUsage":{},"num_turns":0,"permission_denials":[],"result":"stream-json input: line 2 has no text","session_id":"ses_myah6j1a5dbc37b32804fa82","stop_rea
+{"duration_api_ms":0,"duration_ms":93,"is_error":false,"modelUsage":{"standin-1":{"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"costUSD":null,"inputTokens":100,"maxOutputTokens":128000,"outputTokens":20,"webSearchRequests":0}},"num_turns":1,"permissio
+
+#### 13 deeply nested tool input
+The command said: {"error":"invalid arguments: json: unknown field \"x\"","ok":false}
+Hello from the stand-in. You said: after
+
+#### 14 worktree in a repository without commits
+onlybash: create worktree wt1: git rev-parse --verify --end-of-options HEAD^{commit}: exit status 128: fatal: Needed a single revision
+exit 1
+
+#### 15 hooks path with ~ and a worktree
+⚠ The model does not get all instructions:
+/tmp/ob-538/home/.claude/rules/a.md: not loaded: a link with a full path, or one that leads out of the folder
+/memory lists them all.
+The command said: {"duration_ms":111,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"HOOKRAN\n","stdout":"[worktree-wt2 4022060] b\n","timed_out":false}
+
+#### 16 a stream of structured output after background work
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; r=json.load(sys.stdin); print(r.get("structured_output"), r["num_turns"], r["subtype"])
+                       ~~~~~~~~~^^^^^^^^^^^
+  File "/usr/lib/python3.13/json/__init__.py", line 293, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.13/json/__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.13/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+
+#### 17 -c leaves out what -p began, -p -c does not
+⚠ The model does not get all instructions:
+/tmp/ob-538/home/.claude/rules/a.md: not loaded: a link with a full path, or one that leads out of the folder
+/memory lists them all.
+onlyprint True
+
+#### 18 plugin marketplace add --json
+Install and update need a terminal: a person reads what the plugin would run
+and answers. A plugin runs with your rights. See docs/plugins.md.
+Install and update need a terminal: a person reads what the plugin would run
+and answers. A plugin runs with your rights. See docs/plugins.md.
+onlybash plugin: unknown marketplace command "--json"
+
+Usage (as Claude Code's "claude plugin"):
+  onlybash plugin list [--json]              Installed plugins, and those this project suggests
+  onlybash plugin install PLUGIN [-s SCOPE]  Show what a plugin adds and runs, ask, then install it
+  onlybash plugin update [PLUGIN...]         Fetch new versions, show what changed, and ask again
+  onlybash plugin configure PLUGIN [--values-stdin]
+                                             Give the values a plugin asks for (a JSON object on stdin)
+  onlybash plugin enable PLUGIN [-s SCOPE]   Switch an installed plugin on
+  onlybash plugin disable PLUGIN [-s SCOPE]  Switch it off
+  onlybash plugin uninstall PLUGIN [-s SCOPE] [--keep-data]
+  onlybash plugin validate [FOLDER]          Check a plugin or marketplace folder
+  onlybash plugin marketplace list [NAME]    Registered marketplaces, or what one offers
+  onlybash plugin marketplace add SOURCE     Register a marketplace (installs nothing)
+  onlybash plugin marketplace update [NAME]  Fetch its list again
+  onlybash plugin marketplace remove NAME
+
+PLUGIN is name@marketplace, a name one marketplace offers, or a source.
+SOURCE is a folder (./x), a repository (https://…, ssh://…, git@host:path) or
+GitHub's owner/repo; add #branch or #tag to pick a version.
+
+Scopes: user (default; every project), project (./.onlybash/settings.json,
+committed: others are asked to install it) and local (./.onlybash/settings.local.json).
+
+A plugin's dependencies are shown and installed with it, after one question.
+Install and update need a terminal: a person reads what the plugin would run
+and answers. A plugin runs with your rights. See docs/plugins.md.
+exit 2
+
+#### 19 plugin install --config twice
+Install and update need a terminal: a person reads what the plugin would run
+and answers. A plugin runs with your rights. See docs/plugins.md.
+Install and update need a terminal: a person reads what the plugin would run
+and answers. A plugin runs with your rights. See docs/plugins.md.
+
+#### 20 plugin validate: a file that never loads
+committed: others are asked to install it) and local (./.onlybash/settings.local.json).
+
+A plugin's dependencies are shown and installed with it, after one question.
+Install and update need a terminal: a person reads what the plugin would run
+and answers. A plugin runs with your rights. See docs/plugins.md.
+exit 2
+
+#### 21 find -prune -delete
+/memory lists them all.
+The command said: {"duration_ms":107,"exit_code":1,"ok":true,"output_truncated":false,"stderr":"find: The -delete action automatically turns on -depth, but -prune does nothing when -depth is in effect.  If you want to 
+k
+
+#### 22 a persistence-free run leaves no conversation
+⚠ The model does not get all instructions:
+/tmp/ob-538/home/.claude/rules/a.md: not loaded: a link with a full path, or one that leads out of the folder
+/memory lists them all.
+
+#### 23 --add-dir and -c in that folder
+⚠ The model does not get all instructions:
+/tmp/ob-538/home/.claude/rules/a.md: not loaded: a link with a full path, or one that leads out of the folder
+/memory lists them all.
+addedword True
+
+#### 24 a skill's prices
+PAY $20 and a and k
+
+#### 25 maxTurns of a forked skill
+{"duration_api_ms":0,"duration_ms":0,"errors":["/goal is a command of the terminal: it does nothing with -p. These work there: /model, /effort, /rename, /mcp, /config key=value, /init, /compact, /output-style, /skill-doctor, /import and skills"],"is_error":true,"modelUsage":{},"num_turns":0,"permission_denials":[],"result":"/goal is a command of the terminal: it does nothing with -p. These work there: /model, /effort, /rename, /mcp, /config key=value, /init, /compact, /output-style, /skill-docto
+
+#### 26 doctor and settings
+OnlyBash doctor
+
+Running: dev
+Commit: none
+Platform: linux-amd64
+Path: /var/tmp/ob-round/bin-538
+Home: /tmp/ob-538/home/.onlybash
+
+Account
+- Not signed in, which is optional (onlybash login)
+
+Settings
