@@ -134,10 +134,7 @@ func TestACopyThatIsBehindTakesOverPostgres(t *testing.T) {
 				t.Errorf("server %d, %s: %s %q", i, name, got.State, got.Error)
 				continue
 			}
-			// The state is stored before the event that tells of it.
-			for end := time.Now().Add(20 * time.Second); len(ends(t, look, id)) == 0 && time.Now().Before(end); {
-				time.Sleep(25 * time.Millisecond)
-			}
+			waitEnd(t, look, id)
 			events, err := look.ListEvents(context.Background(), id, 0, 0)
 			if err != nil {
 				t.Fatal(err)

@@ -1322,7 +1322,9 @@ and has no shell.
 **When OnlyBash is killed** (`kill -9`, or the system had no memory left), a small shell
 that waited beside it puts the terminal in order: the cursor, the mouse, the echo of what
 you type and the shell's own screen are back. The conversation is on the
-server; `onlybash -c` opens it again. Not on Windows, where the shell does that itself.
+server; `onlybash -c` opens it again. Not on Windows, where the shell does that itself. `ps`
+shows that shell as `/bin/sh -c : OnlyBash puts this terminal in order when it is killed`,
+one for each open terminal. It does nothing but wait, and ends with its OnlyBash.
 
 **What was tried**: tmux, tmux inside tmux, GNU screen, a window of 20 columns and 6 rows, one that
 changes its size all the time, `NO_COLOR`, a terminal that answers none of OnlyBash's

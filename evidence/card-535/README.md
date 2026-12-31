@@ -76,7 +76,7 @@ Nobody started a second attempt of these jobs. All but `TestMarketplaceWithoutEn
 
 ## Later on 31 December
 
-Three more in one morning, each in one job of `Test (linux, race, Postgres)` and on a change that has nothing to do with it. All three are faults
+Four more in one morning, each in one job of `Test (linux, race, Postgres)` and on a change that has nothing to do with it. All four are faults
 of the test. Run by themselves, many at once, on `ubuntu-latest` (branch deleted):
 
 | Test | Failed before | Failed after | Reason |
@@ -84,6 +84,7 @@ of the test. Run by themselves, many at once, on `ubuntu-latest` (branch deleted
 | `TestLostServerComesBack/turned_off` | 43 of 4176 | 0 of 1238 | counted every request as a try to connect again. The one it saw was a `GET`: the lost connection had just begun to open its event stream, and the server came to it only after the server was turned off |
 | `TestHostSwitchesItsVersion` | 34 of 2713 | 0 of 3208 | its stand-in for a daemon answered without reading the message. The tests of this package keep no connections, so it then closed this one while the last bytes of the message were still written: "broken pipe". The daemon reads a message before it answers |
 | `TestACopyThatIsBehindTakesOverPostgres` | 3 of 809 | 0 of 1104 | looked for the event of a turn's end as soon as the turn's state was "completed". The state is stored first, and the event after it |
+| `TestTurnsOutlastALongOutagePostgres` | 2 of 1511 | 0 of 754 | gave that same event 200 ms after an outage; it came up to 464 ms after the state. It fails so seldom that the count alone would not prove the repair; the delay that was measured does |
 
 ## Six packages, 20 times each with `-race`
 
