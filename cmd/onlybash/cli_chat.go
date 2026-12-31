@@ -909,7 +909,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		// As in Claude Code, a conversation in the background keeps its flags; an
 		// ordinary one, and a run with -p, has those that it is given.
 		back := mv.from != nil && !mv.from.Resumed
-		if !printResult && (command == "attach" || background || selected.Background || back && mv.from.Attached) {
+		if !printResult && (command == "attach" || background || selected.HasFlags() || back && mv.from.Attached) {
 			kept, err := keptFlags(selected, tasks, elsewhere(cf, c))
 			if err != nil {
 				return fail(stderr, err)

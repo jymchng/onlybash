@@ -29,6 +29,8 @@ func TestOpenedInATerminalWithItsFlags(t *testing.T) {
 		{"attach an ordinary one", []string{"attach", "ses_1"}, false, "disallowed_tools", true},
 		{"resume", []string{"--resume", "ses_1"}, true, "disallowed_tools", true},
 		{"continue", []string{"-c"}, true, "tools", true},
+		{"resume a stopped one", []string{"--resume", "ses_1"}, true, "disallowed_tools", true},
+		{"continue a stopped one", []string{"-c"}, true, "settings", true},
 		{"resume an ordinary one", []string{"--resume", "ses_1"}, false, "disallowed_tools", false},
 		{"continue an ordinary one", []string{"-c"}, false, "bare", false},
 	} {

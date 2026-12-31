@@ -27,7 +27,7 @@ func (e *Executor) limitsOf(ctx context.Context, task *core.Task, session *core.
 		now, err = e.presentFlags(ctx, main)
 	case task.Metadata[core.MetaAsideOf] != "" && task.Metadata[core.MetaBrowser] != "":
 		now, err = e.asideFlags(ctx, task.Metadata[core.MetaAsideOf])
-	case session.Background && !typedByPerson(task):
+	case session.HasFlags() && !typedByPerson(task):
 		now, err = e.flagsKept(ctx, session, task.ID)
 	case session.Opened != nil && (!typedByPerson(task) || task.Metadata[core.MetaBrowser] != ""):
 		now, err = e.openedFlags(ctx, session, task.ID)

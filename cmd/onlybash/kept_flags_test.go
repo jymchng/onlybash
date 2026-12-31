@@ -41,7 +41,7 @@ func newKeptServer(t *testing.T, flags map[string]string, background bool, mode 
 	meta["interactive"], meta["project_dir"], meta["skip_critical_rm"] = "true", dir, "true"
 	task, _ := json.Marshal(map[string]any{"task_id": "tsk_1", "agent_id": "agt_1", "session_id": "ses_1", "state": "COMPLETED", "input": "begin",
 		"created_at": "2026-12-31T00:00:00Z", "execution": map[string]string{"permission_mode": mode}, "metadata": meta})
-	session, _ := json.Marshal(map[string]any{"session_id": "ses_1", "agent_id": "agt_1", "workspace": dir, "background": background, "permission_mode": mode, "created_at": "2026-12-31T00:00:00Z"})
+	session, _ := json.Marshal(map[string]any{"session_id": "ses_1", "agent_id": "agt_1", "workspace": dir, "background": background && !strings.Contains(t.Name(), "stopped"), "keeps_flags": background, "permission_mode": mode, "created_at": "2026-12-31T00:00:00Z"})
 	k := &keptServer{}
 	k.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {

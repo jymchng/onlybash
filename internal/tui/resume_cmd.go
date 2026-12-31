@@ -121,7 +121,7 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 			return resumedMsg{command: command, err: err}
 		}
 		var flags map[string]string
-		if s.Background && kept != nil {
+		if s.HasFlags() && kept != nil {
 			if flags, err = kept(ctx, c, s.ID, own); err != nil {
 				return resumedMsg{command: command, err: err}
 			}

@@ -2065,7 +2065,7 @@ As in Claude Code, a conversation in the background keeps the flags it was start
 | How | Its flags |
 | --- | --- |
 | `--continue`, `--resume`, the picker or `/resume` on an ordinary conversation | Not kept. Give them again, as in `onlybash --continue --disallowed-tools "Bash(git push *)"`. `--restricted` stays in any case |
-| The same on a conversation in the background, `--bg --resume`, `attach` (any conversation), and what you write to a session in the hub | Kept |
+| The same on a conversation that is or was in the background, also after `onlybash stop`, `--bg --resume`, `attach` (any conversation), and what you write to a session in the hub | Kept |
 | `-p --resume` / `-p --continue`, any conversation | Not kept: give them again. A `-p` run changes nothing in what the conversation itself keeps |
 | `/clear` in a conversation that keeps its flags | The new conversation has them too |
 | The browser | A conversation that goes on keeps them, a new one begins without them and says which |
