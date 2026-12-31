@@ -2051,7 +2051,7 @@ A resumed conversation keeps its permission mode, as in Claude Code, unless `--p
 
 | How | Mode it continues in |
 | --- | --- |
-| `--continue`, `--resume <id or title>` | Its own. `bypassPermissions` is not taken up again: it starts in the mode of a new conversation, and says so |
+| `--continue`, `--resume <id or title>` | Its own. `bypassPermissions` is not taken up again: it starts in the mode of a new conversation, and says so. So does a copy with `--fork-session`, also of a conversation in the background |
 | Picked from the `--resume` list, or `-p --resume` / `-p --continue` | That of a new conversation, or its own when that allows less. With `-p` also for a conversation in the background |
 | `/resume` | That of this terminal, or its own when that allows less |
 | `attach`, or a conversation whose turn is running | Its own, `bypassPermissions` too |

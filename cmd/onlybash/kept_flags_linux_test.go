@@ -31,6 +31,8 @@ func TestOpenedInATerminalWithItsFlags(t *testing.T) {
 		{"continue", []string{"-c"}, true, "tools", true},
 		{"resume a stopped one", []string{"--resume", "ses_1"}, true, "disallowed_tools", true},
 		{"continue a stopped one", []string{"-c"}, true, "settings", true},
+		{"copy", []string{"--resume", "ses_1", "--fork-session"}, true, "disallowed_tools", true},
+		{"copy the newest", []string{"-c", "--fork-session"}, true, "disallowed_tools", true},
 		{"resume an ordinary one", []string{"--resume", "ses_1"}, false, "disallowed_tools", false},
 		{"continue an ordinary one", []string{"-c"}, false, "bare", false},
 	} {
@@ -75,6 +77,11 @@ func TestOpenedInATerminalWithItsFlags(t *testing.T) {
 			}
 			if got.Metadata[c.key] != want {
 				t.Errorf("%s is %q, want %q", c.key, got.Metadata[c.key], want)
+			}
+			// Only the conversation itself goes on in bypassPermissions.
+			live := c.background && !strings.HasPrefix(c.name, "copy") && !strings.Contains(c.name, "stopped") || c.args[0] == "attach"
+			if got.Execution.Mode == "bypassPermissions" != live {
+				t.Errorf("it goes on in %s", got.Execution.Mode)
 			}
 			if said := strings.Contains(screen.text(), "keeps the flags"); said != c.kept {
 				t.Errorf("said so: %v", said)

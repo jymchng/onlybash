@@ -65,9 +65,21 @@ func newKeptServer(t *testing.T, flags map[string]string, background bool, mode 
 			fmt.Fprint(w, `{"task_id":"tsk_2","state":"COMPLETED","output":"done"}`)
 		case r.URL.Path == "/v1/tasks":
 			_, _ = io.WriteString(w, `{"tasks":[`+string(task)+`]}`)
+		case r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/sessions"):
+			fmt.Fprint(w, `{"session_id":"ses_2"}`)
 		case r.URL.Path == "/v1/sessions":
+			k.mu.Lock()
+			defer k.mu.Unlock()
 			_, _ = io.WriteString(w, `{"sessions":[`+string(session)+`]}`)
 		case r.URL.Path == "/v1/sessions/ses_1":
+			k.mu.Lock()
+			defer k.mu.Unlock()
+			if r.Method == "PATCH" {
+				now := map[string]any{}
+				_ = json.Unmarshal(session, &now)
+				_ = json.NewDecoder(r.Body).Decode(&now)
+				session, _ = json.Marshal(now)
+			}
 			_, _ = w.Write(session)
 		case r.URL.Path == "/v1/runtime/info":
 			fmt.Fprint(w, `{"capabilities":["settings","restricted","agents"]}`)

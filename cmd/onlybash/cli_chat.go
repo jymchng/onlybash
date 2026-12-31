@@ -1035,7 +1035,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			effectiveModel = firstNonEmptyStr(sess.Model, effectiveModel)
 			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
 			if !flagVisited(fs, "permission-mode") && !*skipPerms && (mv.from == nil || mv.from.Resumed) {
-				live := command == "attach" || resumedBackground && !printResult || activeTask != "" && !background && !forkSession
+				live := command == "attach" || (resumedBackground && !printResult || activeTask != "" && !background) && !forkSession
 				picked := mv.from != nil && !mv.from.Named || resume && resumeID != sessionID && (resumeID == "" || !strings.EqualFold(resumeID, sess.Title))
 				was, launch := sess.PermissionMode, perm
 				perm = resumedMode(was, launch, live, picked || printResult, noBypass)
