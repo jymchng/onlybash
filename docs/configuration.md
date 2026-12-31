@@ -208,7 +208,11 @@ settings, and what the local ones set (`PgUp` and `PgDn` move through a long lis
   paste into it, is dropped, and so is the Enter behind it.
 * In a window that is too small to show the question, only no is possible.
 * In screen reader mode (`axScreenReader` in your own settings, or the variable) and with `TERM=dumb`
-  it is a line in the shell instead: `y` or `n`, then Enter.
+  it is a line in the shell instead: `y` or `n`, then Enter. Any other word asks again; an
+  empty line leaves it open. Here too, and at every other question that OnlyBash asks on a line
+  (`onlybash purge`, `hooks approve`, `plugin install`, …), only what you type after the
+  question answers it. What you typed before is dropped; on Linux and macOS a line says so. Answers that a
+  script sends through a pipe count as before.
 
 **In a git checkout** the question comes once per repository, before the terminal
 client opens or `--bg` starts a session, and before git runs there: the

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"flag"
 	"fmt"
 	"io"
@@ -10,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/term"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -167,9 +165,8 @@ func showFolder(q *config.FolderQuestion, w io.Writer) {
 
 // person is who answers, on a terminal or, in tests, from a text.
 type person struct {
-	*bufio.Reader
-	tty io.Reader // the terminal, nil without one
-	no  string    // what a no is called in the dialog, "" for the usual words
+	*answers
+	no string // what a no is called in the dialog, "" for the usual words
 }
 
 // personAt is the person at in, nil when that is nil.
@@ -177,11 +174,7 @@ func personAt(in io.Reader, no string) *person {
 	if in == nil {
 		return nil
 	}
-	p := &person{Reader: bufio.NewReader(in), no: no}
-	if f, ok := in.(term.File); ok && term.IsTerminal(f.Fd()) {
-		p.tty = in
-	}
-	return p
+	return &person{answersFrom(in), no}
 }
 
 // dialog reports whether p is asked with the dialog, drawn on w.
@@ -243,16 +236,8 @@ func askOnLine(q *config.FolderQuestion, in *person, w io.Writer) folderAnswer {
 	if q.Session {
 		does = strings.Replace(does, "and does not ask again", "for this session", 1)
 	}
-	say(w, "\n%s\nDo you trust this folder? [y/n] ", does)
-	line, _ := in.ReadString('\n')
-	switch strings.ToLower(strings.TrimSpace(line)) {
-	case "y", "yes":
-		return folderYes
-	case "n", "no":
-		return folderNo
-	}
-	fmt.Fprintln(w)
-	return folderLater
+	say(w, "\n%s\n", does)
+	return in.yesOrNo(w, "Do you trust this folder? [y/n] ")
 }
 
 // startKind is how a command line starts a session in this folder.

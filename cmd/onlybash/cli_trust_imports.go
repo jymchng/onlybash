@@ -141,14 +141,6 @@ func askImportsOnLine(outside []memory.Loaded, in *person, w io.Writer) folderAn
 	if n := len(outside) - importsShown; n > 0 {
 		fmt.Fprintf(w, "  and %d more\n", n)
 	}
-	say(w, "\n%s\nLoad files from outside this folder? [y/n] ", importsMean)
-	line, _ := in.ReadString('\n')
-	switch strings.ToLower(strings.TrimSpace(line)) {
-	case "y", "yes":
-		return folderYes
-	case "n", "no":
-		return folderNo
-	}
-	fmt.Fprintln(w)
-	return folderLater
+	say(w, "\n%s\n", importsMean)
+	return in.yesOrNo(w, "Load files from outside this folder? [y/n] ")
 }
