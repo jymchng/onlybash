@@ -63,7 +63,7 @@ func TestRefusedOutputLimit(t *testing.T) {
 				}
 				_, _ = io.WriteString(w, `{"choices":[{"message":{"role":"assistant","content":"pong"},"finish_reason":"stop"}]}`)
 			}))
-			p, err := NewFromConfig(ProviderConfig{Name: c.provider, Wire: WireOpenAI, BaseURL: srv.URL, APIKey: "k", Model: "m"})
+			p, err := NewFromConfig(ProviderConfig{Name: c.provider, Wire: WireOpenAI, BaseURL: srv.URL, APIKey: "key-of-the-test", Model: strings.ReplaceAll(name, " ", "-") + map[bool]string{true: "-stream"}[stream]}) // a lesson is told once a day for a model
 			if err != nil {
 				t.Fatal(err)
 			}
