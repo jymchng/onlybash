@@ -283,8 +283,8 @@ func (m *model) handleSearchKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		f.query = ""
 		return m.searchChanged(), true
 	}
-	if msg.Type == tea.KeyRunes && !msg.Alt {
-		f.query += string(msg.Runes)
+	if text := typedText(msg); text != "" {
+		f.query += text
 		return m.searchChanged(), true
 	}
 	// Keep the rest of the TUI out of the way while the prompt is open,
