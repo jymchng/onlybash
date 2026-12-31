@@ -17,7 +17,7 @@ func TestTypedLettersReachTheirField(t *testing.T) {
 	const typed = "aab cä/d 2b.j"
 	ask := func(m *model, q core.Question) *questionSheet {
 		m.question = &questionSheet{approvalID: "apr_1", taskID: "tsk_1", ready: true, questions: []core.Question{q},
-			cursor: make([]int, 1), picked: []map[int]bool{{}}, other: make([]string, 1), comments: make([]string, 3)}
+			cursor: make([]int, 1), picked: []map[int]bool{{}}, other: make([]string, 1), comments: map[int]string{}}
 		return m.question
 	}
 	for name, open := range map[string]func(*model) func(*model) string{
@@ -89,9 +89,8 @@ func TestTypedLettersReachTheirField(t *testing.T) {
 			return func(m *model) string { return m.rewindPanel.menu.wish[1:] }
 		},
 		"the plan": func(m *model) func(*model) string {
-			v := newPlanView(m, "one\ntwo")
-			v.open, v.focus = true, true
-			m.side.plan = v
+			m.lastPlan = "one\ntwo"
+			m.openLastPlan()
 			return func(m *model) string { return m.side.plan.draft }
 		},
 		"/agents": func(m *model) func(*model) string {
@@ -124,6 +123,7 @@ func TestTypedLettersReachTheirField(t *testing.T) {
 		for _, burst := range []int{1, 2, 3, 5} {
 			m := waitingModel()
 			field := open(&m)
+			_ = m.View() // Bubble Tea draws after each message
 			for rest := []rune(typed); len(rest) > 0; {
 				n := min(burst, len(rest))
 				k := tea.KeyMsg{Type: tea.KeyRunes, Runes: rest[:n]}
@@ -135,6 +135,7 @@ func TestTypedLettersReachTheirField(t *testing.T) {
 				}
 				next, _ := m.Update(k)
 				m, rest = next.(model), rest[n:]
+				_ = m.View()
 			}
 			if got := field(&m); got != typed {
 				t.Errorf("%s, %d at a time: %q was typed and there is %q", name, burst, typed, got)
