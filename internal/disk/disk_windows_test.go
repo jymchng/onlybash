@@ -104,9 +104,12 @@ func TestReadWhileShut(t *testing.T) {
 		}
 		time.AfterFunc(after, func() { _ = syscall.CloseHandle(h) })
 	}
-	shut(300 * time.Millisecond)
-	if b, err := ReadRegular(path, 100); err != nil || string(b) != "rules" {
-		t.Errorf("%q %v", b, err)
+	regular := func(path string) ([]byte, error) { return ReadRegular(path, 100) }
+	for name, read := range map[string]func(string) ([]byte, error){"ReadRegular": regular, "ReadFile": ReadFile} {
+		shut(300 * time.Millisecond)
+		if b, err := read(path); err != nil || string(b) != "rules" {
+			t.Errorf("%s: %q %v", name, b, err)
+		}
 	}
 	// One that stays shut is an error, soon.
 	shut(3 * time.Second)

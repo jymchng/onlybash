@@ -212,7 +212,7 @@ func claudeKey(text string) (string, error) {
 // disables the key. Missing file: none.
 func readKeybindings() (keyFile, error) {
 	f := keyFile{keys: map[string]string{}}
-	data, err := os.ReadFile(keybindingsPath())
+	data, err := disk.ReadFile(keybindingsPath())
 	if errors.Is(err, os.ErrNotExist) {
 		return f, nil
 	}

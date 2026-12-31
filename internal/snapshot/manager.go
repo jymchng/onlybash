@@ -132,7 +132,7 @@ func (m *Manager) sessionLock(session string) *sync.Mutex {
 
 func (m *Manager) load(session string) (*recordFile, error) {
 	f := &recordFile{Version: 1}
-	b, err := os.ReadFile(m.recordsPath(session))
+	b, err := disk.ReadFile(m.recordsPath(session))
 	if errors.Is(err, fs.ErrNotExist) {
 		return f, nil
 	}
@@ -729,7 +729,7 @@ func (m *Manager) Stores() map[string]string {
 	for _, k := range m.storeKeys() {
 		path := m.store(k).path
 		var meta storeMeta
-		if b, err := os.ReadFile(filepath.Join(path, "onlybash.json")); err == nil && json.Unmarshal(b, &meta) == nil {
+		if b, err := disk.ReadFile(filepath.Join(path, "onlybash.json")); err == nil && json.Unmarshal(b, &meta) == nil {
 			out[path] = meta.Root
 		}
 	}
