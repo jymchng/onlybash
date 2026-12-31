@@ -1196,7 +1196,7 @@ onlybash mcp add -s user -t http github https://api.githubcopilot.com/mcp/ -H "A
 onlybash mcp add -s project -e API_KEY='${API_KEY}' db uvx my-db-server   # writes .mcp.json
 onlybash mcp add db -s user -- uvx my-db-server --read-only   # flags also after the name; after -- comes the command
 onlybash mcp add-json docs '{"type":"http","url":"https://docs.example/mcp"}'
-onlybash mcp add-json docs - < server.json   # the same from standard input
+onlybash mcp add-json wiki - < server.json   # one from standard input
 onlybash mcp list        # scope and live health of every server
 onlybash mcp get github  # configuration, without secret values, and tool names
 onlybash mcp approve db  # approve a project server here
