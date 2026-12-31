@@ -23,6 +23,8 @@ func (sp *spawner) Settle(ctx context.Context, req *runtime.SpawnRequest) error 
 	}
 	most := sp.exec.modeNow(ctx, sp.task, sp.session)
 	if h := strings.TrimSpace(req.Host); h != "" && h != "local" {
+		// That computer does not know who began this conversation.
+		most = (&messenger{exec: sp.exec, task: sp.task, session: sp.session}).modeNow(ctx)
 		if flag := sp.flagsThatStay(); flag != "" {
 			return errs.Errorf("this conversation was started with %s, which another computer would not know of: no session is started there. Do the work here, or tell the user", flag)
 		}

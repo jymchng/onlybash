@@ -879,6 +879,15 @@ approval, a blocked action, a looser `permission_mode`, a goal, a workflow, a
 rewind, the transcript or the output of a `!` command in a conversation that is
 not the program's own, and on creating, resuming or running a schedule.
 
+`403 looser_mode` answers what such a program sends to a turn that runs in a
+looser mode than the conversation it works for, and a subtask that it asks for
+in a conversation in a looser mode. A turn that it starts in the person's
+conversation is in no looser mode than its own one, nor are the turns that follow
+by themselves until the person writes, nor is the turn for its `task.submit` or
+the conversation for its `task.delegation.request` on the fabric. A conversation
+that programs began takes nothing (`403 looser_mode`) from one that speaks in a
+stricter mode than it does, except a turn, after which it speaks in that mode.
+
 ## Artifacts
 
 | Method | Path | Description |

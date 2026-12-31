@@ -188,6 +188,9 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 		inheritRestrictions(meta, sp.task)
 		delete(meta, agentDefinitionKey)
 	}
+	if sp.task != nil && sp.session.ID != "" { // the run's own conversation, not another computer's
+		meta[core.MetaSpeaksAtMost] = string((&messenger{exec: sp.exec, task: sp.task, session: sp.session}).modeNow(ctx))
+	}
 	for k, v := range how.meta {
 		meta[k] = v
 	}

@@ -68,6 +68,27 @@ func (s *Server) fabricSend(w http.ResponseWriter, r *http.Request) {
 	if s.deps.Config != nil && s.deps.Config.APIToken != "" {
 		m.Source.Principal = "api-token"
 	}
+	mode, err := s.speaksAtMost(r)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	if mode != "" && m.Payload == nil {
+		m.Payload = map[string]any{}
+	}
+	switch {
+	case mode == "":
+	case m.Type == core.MsgTaskSubmit:
+		m.Payload["mode"] = string(mode) // the turn there gets no looser one
+	case m.Type == core.MsgDelegationRequest:
+		// Nor does the conversation there, which cannot know who began it.
+		said, _ := m.Payload["permission_mode"].(string)
+		want, ok := core.ParsePermissionMode(said)
+		if !ok || want == "" {
+			want = core.PermAuto
+		}
+		m.Payload["permission_mode"] = string(core.NarrowPermissionMode(want, mode))
+	}
 	if err := m.Validate(); err != nil {
 		respondError(w, r, errUnprocessable(err.Error()))
 		return

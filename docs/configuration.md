@@ -2220,7 +2220,7 @@ nothing. What you start yourself is yours: in your terminal, with `!`, in your o
 On Linux and Windows the daemon finds out who sent a prompt from the processes. On macOS the program says so itself, from
 `ONLYBASH_IN_COMMAND` in its environment. Two limits: a program that the agent has something else start for it (cron, a service of the
 system, a terminal of yours that it can type into) is taken for yours, and so can be one that runs as root. The other way round, a terminal
-with a lower `ulimit -Hq` than the daemon looks like such a program on Linux: OnlyBash says so at your first prompt, and
+with a lower `ulimit -Hq` than the daemon looks like such a program on Linux, also with the limits below: OnlyBash says so at your first prompt, and
 `onlybash restart` in that terminal ends it. The
 [sandbox](#command-sandbox) keeps commands away from the daemon. The commands and screens that approve, trust, install or delete for good ask the same way and refuse such a program.
 
@@ -2231,7 +2231,13 @@ by themselves when both sides have this version. A server for others (`onlybash 
 
 In your conversations such a program decides nothing for you. It cannot answer a question of the agent or a permission prompt, approve a
 blocked action, loosen the permission mode, set a goal, start a workflow, rewind or rewrite the conversation, and what it sends there runs
-in your mode or a stricter one. It cannot save a schedule or start one either. Its own conversations, those that only such programs wrote in,
+in your mode or a stricter one: a program speaks for the conversation whose command started it. `onlybash -p --resume` and `onlybash msg`
+from an agent in `dontAsk` mode start a turn in no looser mode than that, as [`send_message`](control-socket.md#protocol) does, and add nothing to a
+turn that runs in a looser one (`403 looser_mode`). The limit also holds for turns that follow by themselves, as when a background
+command ends, until you write there; the notice of a command that such a turn left running comes in your own mode after that.
+A conversation that an agent begins (`onlybash -p`, also with `--bg` or `--fork-session`, or `spawn_session`) runs in the mode it was given, but
+speaks to your other conversations in no looser mode than the agent's, through any number of steps, until you send a prompt in it. When the daemon cannot see for which conversation it speaks (it cut itself loose from the
+command, an MCP server started it, or the daemon runs on macOS or Windows), `plan` counts. It cannot save a schedule or start one either. Its own conversations, those that only such programs wrote in,
 it can steer as a client does (`onlybash -p` with any flags, the SDK), but not approve for later ones.
 Of a `!` command the judge reads the command, not its output; of `/goal` your goal, not what a check says is missing; of `/debug` what you
 say is wrong, not the logs. Text that you paste is your word. In `-p` with text from standard input the judge is told that you may not have

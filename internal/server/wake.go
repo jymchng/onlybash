@@ -442,6 +442,9 @@ func (t *turnGates) try(ctx context.Context, sessionID string) time.Duration {
 		return wakeSpacing - since
 	}
 	task, err := wakeTask(last, kind)
+	if newest := tasks[len(tasks)-1]; err == nil && keepsCeiling(newest) {
+		inheritCeiling(task.Metadata, newest, t.srv.modes)
+	}
 	if _, set := t.srv.modes.Get(sessionID); !set && err == nil {
 		task.Execution.PermissionMode = last.Execution.PermissionMode
 	}

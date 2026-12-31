@@ -84,7 +84,16 @@ Delivery follows `send_message`:
   this one ends. After a turn that somebody stopped it waits for the next one.
 * **Idle session:** the message starts a new turn (`status: started`).
 * With `permission_mode`, the sender's own, that turn is in no looser mode, and a
-  busy session in a looser one refuses the message. `send_message` gives it.
+  busy session in a looser one refuses the message. `send_message` gives it. Turns
+  that follow by themselves, as when a background command ends, have the same limit
+  until the person writes.
+* A program that an agent's command or a hook started, `onlybash msg` too, speaks for the conversation of that
+  command, with the limits of `send_message` there: that conversation's mode counts, not the `permission_mode`
+  that the program gives, or the stricter mode of the agent that began that conversation, until a person sends a
+  prompt in it. When the daemon cannot see which conversation it is (the program cut itself loose from
+  the command, or an MCP server started it), `plan` counts. On Linux and Windows the daemon looks which process
+  connected, on Windows without the conversation; elsewhere it goes by `from_program`, which `onlybash msg` sets
+  itself. What you start in a terminal of your own has no such limit.
 
 An open TUI on that session shows the message and streams the turn. With
 `wait`, the response comes when the turn that read the message ends, and

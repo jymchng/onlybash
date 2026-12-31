@@ -30,6 +30,7 @@ import (
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -337,6 +338,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	st.meter.tell = func(kind string, data map[string]any) { e.emit(&cfg, kind, data) }
 	st.meter.unpriced = func(modelName string) { e.unpriced(&cfg, st, modelName) }
 	runCtx = withBudget(runCtx, st.meter)
+	if cfg.Session != nil {
+		runCtx = sandbox.For(runCtx, cfg.Session.ID)
+	}
 	var instructions []memory.Loaded
 	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		instructions = loadInstructions(runCtx, &cfg)

@@ -323,7 +323,11 @@ func (h *remoteHub) AcceptSpawn(ctx context.Context, raw []byte, key string) (an
 		Prompt: strings.TrimSpace(body.Prompt), Name: body.Name, Model: body.Model, Effort: body.Effort,
 		PermissionMode: body.PermissionMode, Isolation: body.Isolation, ToolCallID: body.Origin.ToolCallID,
 	}
-	res, err := sp.spawnHere(ctx, req, spawnHow{claimKey: claim, find: find, origin: origin, dir: dir})
+	how := spawnHow{claimKey: claim, find: find, origin: origin, dir: dir}
+	if mode := api.SpeaksAtMost(ctx); mode != "" {
+		how.meta = map[string]string{core.MetaSpeaksAtMost: string(mode)}
+	}
+	res, err := sp.spawnHere(ctx, req, how)
 	if err != nil {
 		return nil, api.NewError(http.StatusBadRequest, "spawn_failed", err.Error())
 	}

@@ -166,11 +166,18 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		Version:        1,
 	}
 	delete(task.Metadata, core.MetaFromProgram)
+	delete(task.Metadata, core.MetaSpeaksAtMost)
 	if s.fromProgram(r) {
 		if task.Metadata == nil {
 			task.Metadata = map[string]string{}
 		}
 		task.Metadata[core.MetaFromProgram] = "true"
+		speaks, err := s.speaksAtMost(r)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		task.Metadata[core.MetaSpeaksAtMost] = string(speaks)
 		// In the person's conversation it runs in no looser mode than they gave it.
 		if in.SessionID != "" {
 			is, err := s.persons(r.Context(), in.SessionID)
@@ -186,6 +193,16 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 			}
 			if is && s.loosens(r.Context(), in.SessionID, task.Execution.PermissionMode) {
 				task.Execution.PermissionMode = s.sessionPermissionMode(r.Context(), in.SessionID)
+			}
+			if is && in.Metadata["new_session_id"] != "true" {
+				most, err := s.limitOf(r, in.SessionID, false)
+				if err != nil {
+					respondError(w, r, err)
+					return
+				}
+				if most != "" {
+					task.Metadata[s.ceilingKey] = string(most)
+				}
 			}
 		}
 	}

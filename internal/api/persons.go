@@ -167,6 +167,53 @@ func (s *Server) onlyPerson(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// ProgramLimit says which permission mode a turn may have at most that a
+// program's request starts in a session, "" for no limit but the session's own
+// mode, or why it may not. joins is for what reaches a turn that has its mode
+// already. persons says that the session is a person's; one that only programs
+// wrote in has no limit for a turn, but takes nothing from a program that
+// speaks in a stricter mode than it does. Without a session it is the mode in
+// which the program speaks.
+type ProgramLimit func(r *http.Request, sessionID string, joins, persons bool) (core.PermissionMode, error)
+
+// SetProgramLimit installs that limit, and the metadata key of a task's mode
+// ceiling.
+func (s *Server) SetProgramLimit(fn ProgramLimit, ceilingKey string) {
+	s.programLimit, s.ceilingKey = fn, ceilingKey
+}
+
+// limitOf is the mode that limits what the sender of a request may have done in
+// a conversation, "" for none. A program has the limits of the conversation it
+// works for, as with send_message; the person, and conversations that only
+// programs wrote in, have none.
+func (s *Server) limitOf(r *http.Request, id string, joins bool) (core.PermissionMode, error) {
+	if s.programLimit == nil || !s.fromProgram(r) {
+		return "", nil
+	}
+	is, err := s.persons(r.Context(), id)
+	if err != nil {
+		return "", err
+	}
+	return s.programLimit(r, id, joins, is)
+}
+
+// speaksAtMost is the mode in which the program that sent a request speaks, ""
+// for a person's request.
+func (s *Server) speaksAtMost(r *http.Request) (core.PermissionMode, error) {
+	if s.programLimit == nil || !s.fromProgram(r) {
+		return "", nil
+	}
+	return s.programLimit(r, "", false, false)
+}
+
+type spokenKey struct{}
+
+// SpeaksAtMost is that mode for a request that AcceptSpawn answers.
+func SpeaksAtMost(ctx context.Context) core.PermissionMode {
+	mode, _ := ctx.Value(spokenKey{}).(core.PermissionMode)
+	return mode
+}
+
 // takesNoMessages refuses what an agent or its program sends to a restricted
 // conversation (--restricted).
 func (s *Server) takesNoMessages(ctx context.Context, id string) error {

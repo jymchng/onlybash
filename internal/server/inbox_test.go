@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -427,6 +428,70 @@ func TestInboxTaskSubmitStartsTask(t *testing.T) {
 	tasks := f.tasks(t)
 	if len(tasks) != 1 || tasks[0].Input != "count the files" || !strings.HasPrefix(tasks[0].Metadata["message_from"], "fabric:machine-1:") {
 		t.Fatalf("tasks %+v", tasks)
+	}
+}
+
+// What a program of an agent sends through the API says its mode, not one that
+// the program chose.
+func TestInboxSubmitOfAProgram(t *testing.T) {
+	f := newSingleFabric(t, []model.FakeTurn{{Text: "one"}, {Text: "two"}})
+	if err := f.s.modes.Set(f.sess.ID, core.PermAuto); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []core.PermissionMode{"", core.PermPlan} {
+		if err := f.s.Fabric.Registry().Register(context.Background(), f.sess, time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, "the inbox", func() bool { return f.s.inbox.consuming(f.sess.ID) })
+		m := f.submit(core.NewID(core.PrefixMessage))
+		m.Payload["mode"] = string(core.PermBypass)
+		b, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest("POST", "/v1/fabric/messages", bytes.NewReader(b))
+		if want != "" {
+			req.Header.Set(core.ProgramHeader, "1")
+		}
+		rec := httptest.NewRecorder()
+		if f.s.Handler().ServeHTTP(rec, req); rec.Code != http.StatusAccepted {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		waitFor(t, "the turn's end", func() bool { return len(f.spy.ofType(core.MsgTaskCompleted)) == i+1 && !f.s.turns.inTurn(f.sess.ID) })
+		if tasks := f.tasks(t); len(tasks) != i+1 || tasks[i].Metadata[metaModeCeiling] != string(want) {
+			t.Fatalf("turn %d: %+v", i, tasks[len(tasks)-1].Metadata)
+		}
+	}
+}
+
+// Nor is a conversation that it asks another machine for in a looser mode.
+func TestDelegationOfAProgram(t *testing.T) {
+	f := newSingleFabric(t, nil)
+	there := watch(t, f.tr, core.MachineSubject("machine-2"))
+	for i, c := range []struct{ program, asks, want string }{
+		{"", "bypassPermissions", "bypassPermissions"},
+		{"1", "bypassPermissions", "plan"},
+		{"1", "", "plan"},
+	} {
+		m := f.submit(core.NewID(core.PrefixMessage))
+		m.Type, m.Destination = core.MsgDelegationRequest, core.Party{MachineID: "machine-2"}
+		m.Payload["permission_mode"] = c.asks
+		b, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest("POST", "/v1/fabric/messages", bytes.NewReader(b))
+		if c.program != "" {
+			req.Header.Set(core.ProgramHeader, c.program)
+		}
+		rec := httptest.NewRecorder()
+		if f.s.Handler().ServeHTTP(rec, req); rec.Code != http.StatusAccepted {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		waitFor(t, "the request", func() bool { return len(there.ofType(core.MsgDelegationRequest)) == i+1 })
+		if got := there.ofType(core.MsgDelegationRequest)[i].Payload["permission_mode"]; got != c.want {
+			t.Errorf("%+v: %v", c, got)
+		}
 	}
 }
 

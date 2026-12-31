@@ -27,5 +27,5 @@ func (r *TaskRef) TakenForProgram() string {
 	if !r.FromProgram || knownProgram() {
 		return ""
 	}
-	return "OnlyBash takes this program for one that the agent started: what is typed here does not count as your word in auto mode and decides nothing in your other conversations. If you started it yourself, run `onlybash restart` in this terminal and start again."
+	return "OnlyBash takes this program for one that the agent started: what is typed here does not count as your word in auto mode and decides nothing in your other conversations, where it runs in plan mode only. If you started it yourself, run `onlybash restart` in this terminal and start again."
 }
