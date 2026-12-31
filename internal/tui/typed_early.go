@@ -15,34 +15,36 @@ import (
 
 // earlyKeys knows whether what is read was typed before the program.
 type earlyKeys struct {
-	first bool        // the next read is of what was typed before
-	enter atomic.Bool // the next Ctrl+J is the Enter behind that
+	on     bool        // the next read is of what was typed before
+	text   bool        // the reads before it had text
+	broken bool        // and the end of a line
+	enter  atomic.Bool // the next Ctrl+J is the Enter behind that
 }
 
 // begin is called when the terminal has the program's modes and before the first
 // read: what can be read now was typed before.
 func (r *escapeReader) begin() {
 	if r != nil {
-		r.early.first = waitReadable(r.f.Fd(), 0)
+		r.early.on = waitReadable(r.f.Fd(), 0)
 	}
 }
 
-// takeEarly reads the rest of what was typed before the program had the terminal.
-func (r *escapeReader) takeEarly() {
-	if !r.early.first {
+// takeEarly looks at what one read gave of what was typed before the program had
+// the terminal; full says that there may be more. It reads nothing itself: what
+// stays in pending is given out only when the terminal has another key.
+func (r *escapeReader) takeEarly(full bool) {
+	e := &r.early
+	if !e.on {
 		return
 	}
-	r.early.first = false
-	for buf := make([]byte, 4096); waitReadable(r.f.Fd(), time.Millisecond); {
-		n, err := r.f.Read(buf)
-		r.pending = append(r.pending, buf[:n]...)
-		if n == 0 || err != nil {
-			break
-		}
+	if full && waitReadable(r.f.Fd(), time.Millisecond) {
+		e.text, e.broken = true, e.broken || bytes.IndexByte(r.pending, '\n') >= 0
+		return
 	}
-	if line, rest, ok := earlyLine(r.pending); ok {
+	e.on = false
+	if line, rest, ok := earlyLine(r.pending); ok && !e.broken && (e.text || len(line) > 0) {
 		r.pending = append(append(line[:len(line):len(line)], '\n'), rest...)
-		r.early.enter.Store(true)
+		e.enter.Store(true)
 	}
 }
 
@@ -53,7 +55,7 @@ func (r *escapeReader) takeEarly() {
 func earlyLine(b []byte) (line, rest []byte, ok bool) {
 	line, rest, ok = bytes.Cut(b, []byte("\n"))
 	rest = bytes.TrimLeft(rest, "\n")
-	return line, rest, ok && len(line) > 0 && bytes.IndexByte(rest, '\n') < 0 && (len(rest) == 0 || rest[0] == 0x1b)
+	return line, rest, ok && bytes.IndexByte(rest, '\n') < 0 && (len(rest) == 0 || rest[0] == 0x1b)
 }
 
 // typed is what a message from the terminal means: a long paste has its text and an

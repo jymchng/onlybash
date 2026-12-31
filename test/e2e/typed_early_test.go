@@ -22,7 +22,7 @@ func (w *walk) openTyped(keys []string, args ...string) *terminal {
 		"sh", "-c", `echo waits; until [ -e "$0" ]; do sleep 0.05; done; "$@"; echo "[exit $?]"; exec sleep 1000`, begin, w.exe}, args...)...)
 	p.wait("waits")
 	p.mustTmux(append([]string{"send-keys", "-t", p.name}, keys...)...)
-	p.wait(keys[0]) // the terminal echoes it: it has them
+	p.wait(keys[0][max(0, len(keys[0])-10):]) // the terminal echoes it: it has them
 	if err := os.WriteFile(begin, nil, 0o600); err != nil {
 		w.t.Fatal(err)
 	}
@@ -40,6 +40,7 @@ func TestTypedWhileItStarts(t *testing.T) {
 	}{
 		{name: "sent", keys: []string{"hi there", "Enter"}, want: []string{"❯ hi there", "● ", ready}},
 		{name: "a draft", keys: []string{"hi there"}, want: []string{"❯ hi there", ready}},
+		{name: "a long draft", keys: []string{strings.Repeat("0123456789", 60) + "end"}, want: []string{"❯ 0123456789", "9end", ready}},
 		{name: "two lines stay a draft", keys: []string{"hi there", "Enter", "and more", "Enter"}, want: []string{"❯ hi there and more", ready}},
 		{name: "screen reader", keys: []string{"hi there", "Enter"}, args: []string{"--ax-screen-reader"}, want: []string{"you: hi there", "onlybash: "}},
 	} {

@@ -58,7 +58,7 @@ func (r *escapeReader) Read(p []byte) (int, error) {
 		n, err := r.f.Read(buf)
 		if n > 0 {
 			r.pending = append(r.pending, buf[:n]...)
-			r.takeEarly()
+			r.takeEarly(n == len(buf))
 			r.finishTail()
 			r.takeAnswers("\x1b]11;", r.background, backgroundReply)
 			r.takeAnswers(statusPrefix, r.status, statusReply)
