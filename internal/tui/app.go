@@ -1116,8 +1116,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				if cmd, ok := selectedSlash(m.menuFilter(), max(0, m.menuSel), m.skillCmds...); ok {
 					if _, start, end, tok := slashToken(m.input.Value(), m.input.Position()); tok {
 						val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
-						m.input.SetValue(val)
-						m.input.SetCursor(caret)
+						m.editRow(val, caret)
 						m.menuOpen = false
 					}
 					return m, nil
@@ -1127,8 +1126,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			// the picker works after a command (/goal @repo) and mid-prompt.
 			if m.mentionOpen {
 				if token, ok := m.selectedMention(); ok {
-					m.input.SetValue(applyMention(m.input.Value(), token))
-					m.input.CursorEnd()
+					m.takeMention(token)
 					m.mentionOpen = strings.HasPrefix(m.input.Value(), cdPrefix) // on to the folders in it
 					m.mentionSel = 0
 					return m, nil
@@ -1282,7 +1280,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				return m, nil
 			}
 			if m.mentionOpen {
-				if n := len(m.mentionTargets(activeToken(m.input.Value()))); m.mentionSel < n-1 {
+				if n := len(m.mentionTargets(m.mentionToken())); m.mentionSel < n-1 {
 					m.mentionSel++
 				}
 				return m, nil
@@ -1300,8 +1298,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 			if m.mentionOpen {
 				if token, ok := m.selectedMention(); ok {
-					m.input.SetValue(applyMention(m.input.Value(), token))
-					m.input.CursorEnd()
+					m.takeMention(token)
 					m.mentionOpen = false
 					m.mentionSel = 0
 					return m, nil
@@ -1967,7 +1964,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case suggestedFilesMsg:
 		m.suggest.running = false
 		m.suggest.query, m.suggest.files = msg.query, msg.files
-		if n := len(m.mentionTargets(activeToken(m.input.Value()))); m.mentionSel >= n {
+		if n := len(m.mentionTargets(m.mentionToken())); m.mentionSel >= n {
 			m.mentionSel = 0
 		}
 		return m, nil
@@ -2390,12 +2387,12 @@ func (m *model) syncMenus() {
 	if m.keywordOff && !hasKeyword(m.composedInput()) {
 		m.keywordOff = false
 	}
-	// The @ menu tracks an in-progress mention token — alone, in a sentence,
+	// The @ menu tracks the mention token before the caret — alone, in a sentence,
 	// or after a command (/goal @repo): the mention opens the picker and the
 	// rows are agents, repositories, MCP servers and workspace files.
 	if m.running {
 		m.mentionOpen = false
-	} else if tok, ok := activeMention(m.input.Value()); ok {
+	} else if tok, ok := m.openMention(); ok {
 		wasOpen := m.mentionOpen
 		m.mentionOpen = true
 		if !wasOpen {
@@ -2411,7 +2408,7 @@ func (m *model) syncMenus() {
 	// the prompt (/goal /st in the middle of a goal, hi /st in a sentence), as
 	// Claude Code completes commands mid-prompt. A slash inside a path or URL
 	// does not open it.
-	if _, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok && !m.mentionOpen && !m.opts.DisableSlashCommands && !m.shellMode {
+	if _, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok && !m.mentionOpen && !m.opts.DisableSlashCommands && !m.shellMode && !m.commandAround() {
 		opened := !m.menuOpen
 		m.menuOpen = true
 		m.markTop(opened)
@@ -3245,7 +3242,7 @@ func (m *model) layout() (string, []footerSpan) {
 		bottom.WriteString(m.historySearchLine(width))
 	}
 	if m.mentionOpen {
-		if menu := mentionMenu(m.mentionTargets(activeToken(m.input.Value())), m.mentionSel, width, m.styles); menu != "" {
+		if menu := mentionMenu(m.mentionTargets(m.mentionToken()), m.mentionSel, width, m.styles); menu != "" {
 			bottom.WriteString(menu)
 		}
 	}
@@ -3649,7 +3646,7 @@ func Run(ctx context.Context, opts Options) error {
 	if in, cleanup, ok := inputEscapeOptions(os.Stdin); ok {
 		if r, ok := in.(*escapeReader); ok {
 			r.background, r.status, long, keysIn = background, statusKnown, r.long, r
-			programOpts = append(programOpts, tea.WithFilter(func(_ tea.Model, msg tea.Msg) tea.Msg { return long.whole(msg) }))
+			programOpts = append(programOpts, tea.WithFilter(func(p tea.Model, msg tea.Msg) tea.Msg { return r.early.enterFor(p, long.whole(msg)) }))
 		}
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))

@@ -39,7 +39,7 @@ type escapeReader struct {
 	// pasting: what was read last ended in a paste (plainKeys).
 	pasting bool
 	long    *longPastes
-	early   bool // the first read is of what was typed before the program (typed_early.go)
+	early   earlyKeys // what was typed before the program (typed_early.go)
 }
 
 func newEscapeReader(f *os.File) *escapeReader { return &escapeReader{f: f, long: new(longPastes)} }

@@ -2,7 +2,10 @@ package tui
 
 import (
 	"bytes"
+	"sync/atomic"
 	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 // What a person types while the program starts waits in the terminal, which
@@ -10,21 +13,26 @@ import (
 // is Ctrl+J to the prompt, a new line in the draft. So a prompt typed and sent
 // during the start was never sent.
 
+// earlyKeys knows whether what is read was typed before the program.
+type earlyKeys struct {
+	first bool        // the next read is of what was typed before
+	enter atomic.Bool // the next Ctrl+J is the Enter behind that
+}
+
 // begin is called when the terminal has the program's modes and before the first
 // read: what can be read now was typed before.
 func (r *escapeReader) begin() {
 	if r != nil {
-		r.early = waitReadable(r.f.Fd(), 0)
+		r.early.first = waitReadable(r.f.Fd(), 0)
 	}
 }
 
-// takeEarly reads the rest of what was typed before the program had the terminal
-// and gives it its Enter back.
+// takeEarly reads the rest of what was typed before the program had the terminal.
 func (r *escapeReader) takeEarly() {
-	if !r.early {
+	if !r.early.first {
 		return
 	}
-	r.early = false
+	r.early.first = false
 	for buf := make([]byte, 4096); waitReadable(r.f.Fd(), time.Millisecond); {
 		n, err := r.f.Read(buf)
 		r.pending = append(r.pending, buf[:n]...)
@@ -32,16 +40,39 @@ func (r *escapeReader) takeEarly() {
 			break
 		}
 	}
-	r.pending = earlyEnter(r.pending)
+	if line, ok := earlyLine(r.pending); ok {
+		r.pending = append(line[:len(line):len(line)], '\n')
+		r.early.enter.Store(true)
+	}
 }
 
-// earlyEnter makes the end of one line the Enter that it was. Several lines may
-// be a paste, which nothing marks as one yet: they stay a draft, so that nothing
-// is sent line by line.
-func earlyEnter(b []byte) []byte {
-	line := bytes.TrimRight(b, "\n")
-	if len(line) == len(b) || len(line) == 0 || bytes.IndexByte(line, '\n') >= 0 {
-		return b
+// earlyLine is the one line that b is, without its end. Several lines may be a
+// paste, which nothing marks as one yet: they stay a draft, so that nothing is
+// sent line by line.
+func earlyLine(b []byte) (line []byte, ok bool) {
+	line = bytes.TrimRight(b, "\n")
+	return line, len(line) < len(b) && len(line) > 0 && bytes.IndexByte(line, '\n') < 0
+}
+
+// enterFor gives the end of an early line back as the Enter that it was, where
+// that sends the prompt. It answers nothing: in a question, a list or a panel it
+// stays what it is, and the line a draft.
+func (e *earlyKeys) enterFor(p tea.Model, msg tea.Msg) tea.Msg {
+	key, ok := msg.(tea.KeyMsg)
+	if !ok || key.Type != tea.KeyCtrlJ || !e.enter.CompareAndSwap(true, false) {
+		return msg
 	}
-	return append(line[:len(line):len(line)], '\r')
+	var m *model
+	if r, ok := p.(*readerModel); ok {
+		m = r.m
+	} else {
+		m = fromProgram(p)
+	}
+	if m == nil || m.question != nil || m.overlay != nil || m.confirming() || m.searching() {
+		return msg
+	}
+	if _, panel := m.openPanel(); panel {
+		return msg
+	}
+	return tea.KeyMsg{Type: tea.KeyEnter}
 }

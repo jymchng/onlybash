@@ -7,21 +7,55 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-func TestEarlyEnter(t *testing.T) {
+func TestEarlyLine(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
-		"":           "",
-		"hi":         "hi",
-		"hi\n":       "hi\r",
-		"hi\n\n":     "hi\r",
-		"\n":         "\n", // nothing to send
-		"one\ntwo":   "one\ntwo",
-		"one\ntwo\n": "one\ntwo\n", // perhaps a paste: not sent line by line
-		"hi\r":       "hi\r",
-		"\x1b[A":     "\x1b[A",
+		"hi\n":       "hi",
+		"hi\n\n":     "hi",
+		"":           "-",
+		"hi":         "-",
+		"\n":         "-", // nothing to send
+		"one\ntwo":   "-",
+		"one\ntwo\n": "-", // perhaps a paste: not sent line by line
+		"hi\r":       "-",
+		"\x1b[A":     "-",
 	} {
-		if got := string(earlyEnter([]byte(in))); got != want {
-			t.Errorf("%q became %q, want %q", in, got, want)
+		line, ok := earlyLine([]byte(in))
+		if got := string(line); ok != (want != "-") || ok && got != want {
+			t.Errorf("%q: %q, %v, want %q", in, got, ok, want)
+		}
+	}
+}
+
+// The Enter behind an early line sends a prompt and answers nothing.
+func TestEarlyEnterAnswersNothing(t *testing.T) {
+	t.Parallel()
+	ctrlJ := tea.KeyMsg{Type: tea.KeyCtrlJ}
+	for name, c := range map[string]struct {
+		open func(m *model)
+		want tea.KeyType
+	}{
+		"the prompt":  {func(*model) {}, tea.KeyEnter},
+		"a question":  {func(m *model) { m.question = &questionSheet{} }, tea.KeyCtrlJ},
+		"a y/n":       {func(m *model) { m.confirmRestart = true }, tea.KeyCtrlJ},
+		"a panel":     {func(m *model) { m.resumePanel = &ResumePicker{} }, tea.KeyCtrlJ},
+		"the hub":     {func(m *model) { m.overlay = &overlayState{} }, tea.KeyCtrlJ},
+		"model costs": {func(m *model) { m.switchAsk = &switchAsk{} }, tea.KeyCtrlJ},
+	} {
+		m := newModel(plainOpts())
+		c.open(&m)
+		for _, p := range []tea.Model{asProgram(&m), &readerModel{m: &m}} {
+			var e earlyKeys
+			e.enter.Store(true)
+			if got := e.enterFor(p, keyRunes("y")).(tea.KeyMsg); got.Type != tea.KeyRunes {
+				t.Errorf("%s: a letter became %v", name, got)
+			}
+			if got := e.enterFor(p, ctrlJ).(tea.KeyMsg); got.Type != c.want {
+				t.Errorf("%s: the early Enter is %v", name, got)
+			}
+			if got := e.enterFor(p, ctrlJ).(tea.KeyMsg); got.Type != tea.KeyCtrlJ {
+				t.Errorf("%s: a later Ctrl+J is %v", name, got)
+			}
 		}
 	}
 }

@@ -5,7 +5,9 @@ package e2e
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
 
 // openTyped opens a terminal in which the keys were pressed before the program
@@ -32,9 +34,9 @@ func (w *walk) openTyped(keys []string, args ...string) *terminal {
 func TestTypedWhileItStarts(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		name, theme string
-		keys, args  []string
-		want        []string
+		name       string
+		keys, args []string
+		want       []string
 	}{
 		{name: "sent", keys: []string{"hi there", "Enter"}, want: []string{"❯ hi there", "● ", ready}},
 		{name: "a draft", keys: []string{"hi there"}, want: []string{"❯ hi there", ready}},
@@ -46,4 +48,33 @@ func TestTypedWhileItStarts(t *testing.T) {
 			p.wait(c.want...)
 		})
 	}
+}
+
+// What is typed during the start answers no question: one that is open in the
+// conversation, or the one about the folder.
+func TestTypedWhileItStartsAnswersNothing(t *testing.T) {
+	t.Parallel()
+	for name, reader := range map[string][]string{"window": nil, "screen reader": {"--ax-screen-reader"}} {
+		t.Run(name, func(t *testing.T) {
+			w := newWalk(t)
+			w.open(100, "--permission-mode", "manual", "run: touch made").wait("Do you want to proceed?")
+			p := w.openTyped([]string{"y", "Enter"}, append(reader, "--permission-mode", "manual", "--continue")...)
+			p.wait("touch made")
+			time.Sleep(3 * time.Second)
+			if _, err := os.Stat(filepath.Join(w.project, "made")); err == nil {
+				p.fail("the command ran", p.screen())
+			}
+			t.Logf("\n%s", p.screen())
+		})
+	}
+	t.Run("folder", func(t *testing.T) {
+		w := newWalk(t)
+		w.mkdir(filepath.Join(w.project, ".git"))
+		p := w.openTyped([]string{"y", "Enter"})
+		p.wait("Do you trust this folder?")
+		time.Sleep(2 * time.Second)
+		if s := p.screen(); !strings.Contains(s, "Do you trust this folder?") {
+			p.fail("the question was answered", s)
+		}
+	})
 }

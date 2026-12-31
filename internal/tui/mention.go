@@ -428,8 +428,8 @@ func repoMentionName(root string, roots []string) string {
 	return strings.TrimPrefix(filepath.ToSlash(filepath.Clean(root)), "/")
 }
 
-// activeMention reports whether the input currently ends in an @token being
-// typed, and returns that token.
+// activeMention reports whether input, the text before the caret, ends in an
+// @token being typed, and returns that token.
 func activeMention(input string) (string, bool) {
 	if strings.HasPrefix(input, cdPrefix) {
 		return input, true
@@ -452,8 +452,8 @@ func activeMention(input string) (string, bool) {
 	return token, true
 }
 
-// applyMention replaces the in-progress @token in the input with the chosen
-// token plus a trailing space.
+// applyMention replaces the @token that input ends in with the chosen token
+// plus a trailing space.
 func applyMention(input, chosen string) string {
 	if strings.HasPrefix(input, cdPrefix) {
 		return cdPrefix + chosen
@@ -468,19 +468,9 @@ func applyMention(input, chosen string) string {
 	return input[:i] + chosen + " "
 }
 
-// activeToken returns the in-progress @token, or "" when none is being typed.
-//
-//go:noinline
-func activeToken(input string) string {
-	if tok, ok := activeMention(input); ok {
-		return tok
-	}
-	return ""
-}
-
 // selectedMention returns the token under the mention menu cursor.
 func (m *model) selectedMention() (string, bool) {
-	matches := m.mentionTargets(activeToken(m.input.Value()))
+	matches := m.mentionTargets(m.mentionToken())
 	if m.mentionSel < 0 || m.mentionSel >= len(matches) {
 		return "", false
 	}
