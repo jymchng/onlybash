@@ -11,12 +11,12 @@ the GitHub release notes.
 
 ## [Unreleased]
 
-## [0.8.218] - 2026-12-29
+## [0.8.218] - 2026-12-31
 
 ### Security
 
 - **`/btw` and `/recap` have no tools at all, also none of MCP servers**, and run in the permission mode that the conversation is in now. An MCP tool that a rule allows could run there. (card #533)
-- **`--bare`, `--restricted`, `--setting-sources` and `disableAllHooks` count for hooks from the moment a conversation is opened again**, also for those of `/compact`, a change of the model, notifications and its end. (card #536)
+- **`--bare`, `--restricted`, `--setting-sources` and `disableAllHooks` count for hooks from the moment a conversation is opened again**, also for those of `/compact`, a change of the model, notifications and its end, and for `/btw` and `/recap` from a browser. (card #536)
 - **A restriction in the managed settings that cannot be read counts as set**, and the start, `onlybash config check` and `onlybash doctor` name it. A mistyped `disableBypassPermissionsMode` or `disableAutoMode` did nothing, without a word; one in a later file could take back a right one. (card #531)
 - On Windows, the download of a plugin or marketplace repository ends at 512 MB. It had no limit there. (card #525)
 
@@ -38,6 +38,7 @@ the GitHub release notes.
 - **Hundreds of commands at once no longer end the daemon** where few processes are allowed: commands wait, and the model is told when one was not run. (card #530)
 - A command that ended well while something it left behind held its output is no longer reported as not run. (card #530)
 - Kept output of commands stops before the disk is full. (card #530)
+- In tmux, rows are no longer copied as one line after the window changed its size; already so in v0.8.217, whose list lacks it. (#1012)
 - Near the end of a budget, a request at a provider that does not answer no longer holds up all other agents: after two minutes one more goes. (card #526)
 - `onlybash session get` says what the conversation used and cost; it always said 0. `modelUsage.webSearchRequests` has the number of searches. (card #526)
 - `usage` of a `--goal-max` run has the cost of its subagents and its cached tokens; `cost_usd` is `null` when a phase has no price. (card #526)
