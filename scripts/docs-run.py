@@ -40,6 +40,7 @@ NOT_RUN = {
     "scripts/changelog-cut.sh": "makes a release of this repository",
     "git commit -am \"docs: changelog": "makes a release of this repository",
     "gh api ": "asks GitHub",
+    "gh run ": "asks GitHub",
     "direnv ": "needs direnv",
 }
 # What stands for something of the reader's in an example.
@@ -181,9 +182,20 @@ class Home:
             "api": "openai", "auth": "none", "baseUrl": f"http://127.0.0.1:{self.model}/v1", "discoverModels": True}}, "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "true"}]}]}}, self.home)
 
     def sh(self, cmd, ok=True, cwd=None):
-        r = subprocess.run(["bash", "-c", cmd], cwd=cwd or self.work, env=self.env, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        if ok and r.returncode: raise SystemExit(f"docs-run: preparing: {cmd}\n{r.stdout}{r.stderr}")
+        try: r = subprocess.run(["bash", "-c", cmd], cwd=cwd or self.work, env=self.env, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired as e:
+            raise SystemExit(f"docs-run: preparing: {cmd}\nit did not end in 60 s\n{(e.stdout or b'').decode(errors='replace')}{(e.stderr or b'').decode(errors='replace')}\n{self.logs()}")
+        if ok and r.returncode: raise SystemExit(f"docs-run: preparing: {cmd}\n{r.stdout}{r.stderr}\n{self.logs()}")
         return r
+
+    def logs(self):
+        """The end of what the daemon and the server have logged."""
+        out = []
+        for name, path in ("the daemon's log", os.path.join(self.home, ".onlybash", "daemon.log")), ("the server's log", os.path.join(self.top, "server.log")):
+            try: lines = open(path, errors="replace").read().strip().split("\n")
+            except OSError: continue
+            out += [f"end of {name}:"] + [l[:400] for l in lines[-25:]]
+        return "\n".join(out)
 
     def repo(self, name, files):
         """A repository that git finds in the place of one on the net."""
@@ -317,8 +329,10 @@ def run_block(home, cmds, timeout=60):
     return out
 
 
-def shown(text):
-    return "\n".join("      " + l for l in text.strip().split("\n")[-12:])
+def shown(text, most=40):
+    lines = text.strip().split("\n")
+    left = [f"({len(lines) - most} lines before these)"] if len(lines) > most else []
+    return "\n".join("      " + l for l in left + lines[-most:])
 
 
 class Run:
@@ -339,9 +353,12 @@ class Run:
             top = os.path.join(self.top, str(self.n))
         return Home(self.program, top, self.model.server_port)
 
-    def wrong(self, where, what, said=""):
-        self.bad.append(where)
-        print(f"  ✗ {where}: {what}" + ("\n" + shown(said) if said.strip() else ""), flush=True)
+    def wrong(self, where, what, said="", home=None):
+        """Said again at the end: there the reader of a long log looks first."""
+        text = f"  ✗ {where}: {what}" + ("\n" + shown(said) if said.strip() else "")
+        if home and home.logs(): text += "\n" + shown(home.logs(), 60)
+        self.bad.append(text)
+        print(text, flush=True)
 
     def commands(self, page):
         home = None
@@ -365,7 +382,7 @@ class Run:
             for shownAs, (rc, said) in zip(run, run_block(home, cmds)):
                 self.ran += 1
                 want = next((FAILS[f] for f in FAILS if shownAs.startswith(f)), 0)
-                if rc != want or re.search(r'(?m)^null$', said): self.wrong(f"{page}:{line}", f"{shownAs.splitlines()[0]}  → {'exit code %d' % rc if rc is not None else 'did not end'}", said)
+                if rc != want or re.search(r'(?m)^null$', said): self.wrong(f"{page}:{line}", f"{shownAs.splitlines()[0]}  → {'exit code %d' % rc if rc is not None else 'did not end'}", said, home)
             home.sh("onlybash config set provider standin && onlybash config set model gpt-6-luna", ok=False)
             if any("rm ~/.local/bin/onlybash" in c for c in cmds):
                 home.close()
@@ -396,7 +413,7 @@ class Run:
             home.write(".onlybash/settings.json", value, home.home)
             r = home.sh("onlybash config check", ok=False)
             self.checked += 1
-            if r.returncode or "✗" in r.stdout or "unknown" in r.stdout: self.wrong(f"{page}:{line}", "onlybash config check", r.stdout + r.stderr)
+            if r.returncode or "✗" in r.stdout or "unknown" in r.stdout: self.wrong(f"{page}:{line}", "onlybash config check", r.stdout + r.stderr, home)
         if home: home.close()
 
     def request(self, page, line, text):
@@ -409,7 +426,7 @@ class Run:
         if m[2] == "/v1/agents": self.agent = json.loads(said).get("id", "none")
         if "/tsk_" in path and code == 404: return  # a task of the example
         lacks = [k for k in re.findall(r'^\{"(\w+)"', m[4] or "") if k not in said]
-        if code >= 400 or lacks: self.wrong(f"{page}:{line}", f"{m[1]} {m[2]} → {code} {lacks or ''}", said)
+        if code >= 400 or lacks: self.wrong(f"{page}:{line}", f"{m[1]} {m[2]} → {code} {lacks or ''}", said, self.server())
 
     def server(self):
         with self.api_lock:
@@ -428,7 +445,7 @@ class Run:
         for method, path in sorted(named):
             code, said = self.server().call(method, re.sub(r"\{\w+\}", "none", path).replace("*", "v1/agents"), None if method == "GET" else "{}")
             self.checked += 1
-            if code in (404, 405) and '"error"' not in said: self.wrong(page, f"{method} {path} → {code}: the server has no such route", said)
+            if code in (404, 405) and '"error"' not in said: self.wrong(page, f"{method} {path} → {code}: the server has no such route", said, self.server())
 
     def names(self, page):
         """The commands and flags in the text are in --help."""
@@ -483,10 +500,11 @@ def main():
     finally:
         if run.api: run.api.close()
         shutil.rmtree(run.top, ignore_errors=True)
-    print(f"{run.ran} commands ran, {len(run.left)} did not; {run.checked} other checks; {len(run.bad)} wrong")
     print("Not run here:\n  " + "\n  ".join(sorted(run.left)))
     if not sys.argv[2:]:
         for p in (NOT_RUN.keys() | NOT_SETTINGS | NOT_NAMES) - run.used: run.wrong("scripts/docs-run.py", f"it leaves out {p!r}, and no page has that")
+    print(f"{run.ran} commands ran, {len(run.left)} did not; {run.checked} other checks; {len(run.bad)} wrong")
+    if run.bad: print("\n".join(run.bad))
     sys.exit(1 if run.bad else 0)
 
 

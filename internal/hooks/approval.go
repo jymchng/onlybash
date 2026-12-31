@@ -65,7 +65,7 @@ func readStore() (approvals, error) {
 	if err != nil {
 		return approvals{}, err
 	}
-	data, err := os.ReadFile(path)
+	data, err := disk.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return approvals{Version: storeVersion}, nil
 	}

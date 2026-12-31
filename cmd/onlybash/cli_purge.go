@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"flag"
 	"fmt"
@@ -77,7 +76,7 @@ func purge(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	ctx, cancel := signalContext()
 	defer cancel()
 	c := purgeClient()
-	in := bufio.NewReader(stdin)
+	in := answersFrom(stdin)
 	// What a person has to answer is not sent into a pipe or a file.
 	talk := stdout
 	if !dry && !yes && isStdout(stdout) && !isTerminal(os.Stdout) {
@@ -205,9 +204,8 @@ func countItems(items []core.PurgeItem) string {
 }
 
 // agreed asks; only y deletes.
-func agreed(in *bufio.Reader, w io.Writer, question string) bool {
-	fmt.Fprint(w, question+" [y/N] ")
-	line, err := in.ReadString('\n')
+func agreed(in *answers, w io.Writer, question string) bool {
+	line, err := in.ask(w, question+" [y/N] ")
 	if err != nil {
 		fmt.Fprintln(w)
 	}
@@ -227,7 +225,7 @@ func purgeLine(x core.PurgeItem) string {
 
 // pickProject has a person choose among the folders with conversations, the one
 // used last first; "" for none.
-func pickProject(in *bufio.Reader, w io.Writer, every *core.PurgePlan) string {
+func pickProject(in *answers, w io.Writer, every *core.PurgePlan) string {
 	const most = 30
 	type project struct {
 		dir  string
@@ -266,8 +264,7 @@ func pickProject(in *bufio.Reader, w io.Writer, every *core.PurgePlan) string {
 	if len(all) > most {
 		fmt.Fprintf(w, "      and %d more: onlybash purge PATH\n", len(all)-most)
 	}
-	fmt.Fprint(w, "Which one? Its number shows what goes, before anything is deleted; Enter for none: ")
-	line, err := in.ReadString('\n')
+	line, err := in.ask(w, "Which one? Its number shows what goes, before anything is deleted; Enter for none: ")
 	if err != nil {
 		fmt.Fprintln(w)
 	}

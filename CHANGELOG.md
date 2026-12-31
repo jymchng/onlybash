@@ -11,6 +11,63 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.219] - 2026-12-31
+
+### Security
+
+- **Questions wait for your answer.** A question that OnlyBash asks on a plain line, such as whether you trust a folder, whether hooks may run or whether to delete conversations, is answered only by what you type and send with Enter after it appears. What you typed earlier is dropped, and on Linux and macOS a line says so. After another word, the question about a folder is asked again. Answers that a script sends through a pipe work as before. (card #537)
+
+### Changed
+
+- **`onlybash mcp add` and `mcp add-json` refuse a name that the scope already has**, as in Claude Code, and name the command that removes the old server. A script that adds the same server again now gets exit code 1. `mcp remove NAME` removes nothing when several scopes have the name and asks for `-s`. (card #538)
+- A draft put away with Ctrl+S is back as soon as you have sent something else, as in Claude Code. A `!` line or `/` command waits for another Ctrl+S. (card #538)
+- A plugin's command file whose name does not end in `.md` is no longer loaded, and `onlybash plugin validate` names it. (card #538)
+
+### Fixed
+
+- **Picking a command or file in front of text keeps the text.** Typing `/con` in front of a prompt and choosing `/config` replaced the first word of what you had written. `@` files, emoji and `/cd` folders can also be completed in the middle of a prompt. (card #537)
+- **Providers that refuse `max_completion_tokens` or `max_tokens` work**: the other name is tried, then none, and a line in the conversation says so once. Every turn failed there. (card #539)
+- Screen reader mode: a message typed as soon as the first line appears is sent. Its Enter could be taken as a new line. (card #535)
+- Browser UI: a message sent before the conversation is read waits for it and then goes. It was lost. (card #535)
+- Browser UI and terminal: a side question (`/btw`) that fails says why. (card #536)
+- Windows: files that OnlyBash replaces are read a moment later instead of failing with "used by another process". (card #535)
+- The Python example for the control socket in the documentation prints the error of an answer. (card #535)
+- The setting `providers.NAME.promptCache` takes effect; nothing read it before. (card #531)
+- A mistyped, empty or `null` `skillOverrides` no longer turns a skill on that another settings file turns off. (card #531)
+- `onlybash config check` names, and `config set` refuses, unknown words and negative numbers in 20 more settings, among them `theme`, `editorMode` and `autoCompactTokens`. (card #531)
+
+## [0.8.218] - 2026-12-31
+
+### Security
+
+- **`/btw` and `/recap` have no tools at all, also none of MCP servers**, and run in the permission mode that the conversation is in now. An MCP tool that a rule allows could run there. (card #533)
+- **`--bare`, `--restricted`, `--setting-sources` and `disableAllHooks` count for hooks from the moment a conversation is opened again**, also for those of `/compact`, a change of the model, notifications and its end, and for `/btw` and `/recap` from a browser. (card #536)
+- **A restriction in the managed settings that cannot be read counts as set**, and the start, `onlybash config check` and `onlybash doctor` name it. A mistyped `disableBypassPermissionsMode` or `disableAutoMode` did nothing, without a word; one in a later file could take back a right one. (card #531)
+- On Windows, the download of a plugin or marketplace repository ends at 512 MB. It had no limit there. (card #525)
+
+### Added
+
+- **Browser UI: `/` offers the commands**, with your skills: `/compact`, `/clear`, `/btw`, `/recap` and others work in the page, the rest say how to go on in the terminal. (card #533)
+- **The first minute in German**: whether the folder is trusted, imports, signing in and the warnings of the first screen, by your own `interfaceLanguage` or locale and never by the folder's settings. (card #534)
+- `GET /v1/spending?conversation=ID`: what one conversation has cost. (card #526)
+
+### Changed
+
+- A `permissions.defaultMode` that does not exist starts conversations in manual mode, not in auto, and is named at the start. (card #531)
+- A managed `disableAllHooks` of the wrong type no longer counts, as in Claude Code: write `true` without quotes. (card #531)
+- `/usage` shows tokens with and without the prompt cache, and names tokens that have no price. (card #526)
+
+### Fixed
+
+- **The cost in `/usage` and the status line is that of the whole conversation**: with the last replies of agents, `/btw`, `/recap` and the title, and with what was spent before it was opened again. `/btw` and `/recap` count for `defaultSessionBudgetUsd` too. (card #526)
+- **Hundreds of commands at once no longer end the daemon** where few processes are allowed: commands wait, and the model is told when one was not run. (card #530)
+- A command that ended well while something it left behind held its output is no longer reported as not run. (card #530)
+- Kept output of commands stops before the disk is full. (card #530)
+- In tmux, rows are no longer copied as one line after the window changed its size; already so in v0.8.217, whose list lacks it. (#1012)
+- Near the end of a budget, a request at a provider that does not answer no longer holds up all other agents: after two minutes one more goes. (card #526)
+- `onlybash session get` says what the conversation used and cost; it always said 0. `modelUsage.webSearchRequests` has the number of searches. (card #526)
+- `usage` of a `--goal-max` run has the cost of its subagents and its cached tokens; `cost_usd` is `null` when a phase has no price. (card #526)
+
 ## [0.8.217] - 2026-12-29
 
 ### Security

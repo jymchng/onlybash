@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,6 +13,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"syscall"
 	"text/tabwriter"
 
 	"github.com/jymchng/onlybash/internal/config"
@@ -36,7 +36,7 @@ const pluginUsage = `Usage (as Claude Code's "claude plugin"):
   onlybash plugin enable PLUGIN [-s SCOPE]   Switch an installed plugin on
   onlybash plugin disable PLUGIN [-s SCOPE]  Switch it off
   onlybash plugin uninstall PLUGIN [-s SCOPE] [--keep-data]
-  onlybash plugin validate [FOLDER]          Check a plugin or marketplace folder
+  onlybash plugin validate [FOLDER]          Check a plugin or marketplace folder; anything found fails, with or without --strict
   onlybash plugin marketplace list [NAME]    Registered marketplaces, or what one offers
   onlybash plugin marketplace add SOURCE     Register a marketplace (installs nothing)
   onlybash plugin marketplace update [NAME]  Fetch its list again
@@ -65,7 +65,7 @@ type pluginCLI struct {
 
 func runPlugin(args []string, stdout, stderr io.Writer) int {
 	wd, _ := os.Getwd()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 	c := pluginCLI{wd: wd, in: os.Stdin, interactive: isTerminal(os.Stdin) && isTerminal(os.Stdout), out: stdout, err: stderr}
 	c.secret = func(prompt string) (string, error) { return readSecret(prompt, stdout) }
@@ -100,6 +100,9 @@ func (c pluginCLI) parse(cmd string, args []string) (names []string, f pluginFla
 	fs.BoolVar(&f.json, "json", false, "")
 	fs.BoolVar(&f.keepData, "keep-data", false, "")
 	fs.BoolVar(&f.values, "values-stdin", false, "")
+	if cmd == "validate" {
+		fs.Bool("strict", false, "") // as in Claude Code; here every finding fails without it
+	}
 	for {
 		if err := fs.Parse(args); err != nil {
 			if errors.Is(err, flag.ErrHelp) {
@@ -124,8 +127,8 @@ func (c pluginCLI) run(ctx context.Context, args []string) int {
 	if len(args) == 0 {
 		args = []string{"list"}
 	}
-	c.in = bufio.NewReader(c.in) // one for all questions
-	_ = loadedConfig()           // the settings' "env" may name the proxy
+	c.in = answersFrom(c.in) // one for all questions
+	_ = loadedConfig()       // the settings' "env" may name the proxy
 	cmd, rest := args[0], args[1:]
 	switch cmd {
 	case "help", "-h", "--help":
@@ -223,8 +226,8 @@ func (c pluginCLI) confirm(text []string, names, verb string) bool {
 		}
 		return false
 	}
-	line, _ := c.line(fmt.Sprintf("%s %s? It runs with your rights. [y/N] ", verb, names))
-	switch strings.ToLower(line) {
+	line, _ := c.in.(*answers).ask(c.out, fmt.Sprintf("%s %s? It runs with your rights. [y/N] ", verb, names))
+	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "y", "yes":
 		return true
 	}
@@ -262,7 +265,7 @@ func (c pluginCLI) install(ctx context.Context, arg, scope string) int {
 // line asks one question.
 func (c pluginCLI) line(prompt string) (string, error) {
 	fmt.Fprint(c.out, prompt)
-	line, err := c.in.(*bufio.Reader).ReadString('\n')
+	line, err := c.in.(*answers).ReadString('\n')
 	return strings.TrimSpace(line), err
 }
 

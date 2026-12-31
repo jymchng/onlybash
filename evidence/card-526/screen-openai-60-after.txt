@@ -1,0 +1,152 @@
+── a turn with a title
+status line $0.046903, context 12687 of 12287
+bill    3 answers, in 12443, out 420, read 12160, write 5m 0, 1h 0, searches 0: $0.046903
+    big-1 turn · 2 answers, in 12301, out 411, read 12160, write 5m 0, 1h 0, searches 0: $0.046716
+    small-1 title · 1 answers, in 142, out 9, read 0, write 5m 0, 1h 0, searches 0: $0.000187
+── /btw
+status line $0.054232, context 12687 of 12287
+bill    4 answers, in 14851, out 427, read 12160, write 5m 0, 1h 0, searches 0: $0.054232
+    big-1 summary · 1 answers, in 2408, out 7, read 0, write 5m 0, 1h 0, searches 0: $0.007329
+    big-1 turn · 2 answers, in 12301, out 411, read 12160, write 5m 0, 1h 0, searches 0: $0.046716
+    small-1 title · 1 answers, in 142, out 9, read 0, write 5m 0, 1h 0, searches 0: $0.000187
+── /recap
+status line $0.061684, context 12687 of 12287
+bill    5 answers, in 17300, out 434, read 12160, write 5m 0, 1h 0, searches 0: $0.061684
+    big-1 summary · 2 answers, in 4857, out 14, read 0, write 5m 0, 1h 0, searches 0: $0.014781
+    big-1 turn · 2 answers, in 12301, out 411, read 12160, write 5m 0, 1h 0, searches 0: $0.046716
+    small-1 title · 1 answers, in 142, out 9, read 0, write 5m 0, 1h 0, searches 0: $0.000187
+── a subagent
+status line $0.070896, context 12528 of 12524
+bill    9 answers, in 25540, out 3474, read 50944, write 5m 0, 1h 0, searches 0: $0.143639
+    big-1 summary · 2 answers, in 4857, out 14, read 0, write 5m 0, 1h 0, searches 0: $0.014781
+    big-1 turn · 6 answers, in 20541, out 3451, read 50944, write 5m 0, 1h 0, searches 0: $0.128671
+    small-1 title · 1 answers, in 142, out 9, read 0, write 5m 0, 1h 0, searches 0: $0.000187
+── /goal
+status line $0.151458, context 12753 of 12653
+bill    11 answers, in 26317, out 3589, read 63488, write 5m 0, 1h 0, searches 0: $0.151458
+    big-1 goal · 1 answers, in 668, out 15, read 0, write 5m 0, 1h 0, searches 0: $0.002229
+    big-1 summary · 2 answers, in 4857, out 14, read 0, write 5m 0, 1h 0, searches 0: $0.014781
+    big-1 turn · 7 answers, in 20650, out 3551, read 63488, write 5m 0, 1h 0, searches 0: $0.134261
+    small-1 title · 1 answers, in 142, out 9, read 0, write 5m 0, 1h 0, searches 0: $0.000187
+── /compact
+status line $0.151458, context 12753 of 12653
+bill    12 answers, in 27241, out 3596, read 63488, write 5m 0, 1h 0, searches 0: $0.154335
+    big-1 goal · 1 answers, in 668, out 15, read 0, write 5m 0, 1h 0, searches 0: $0.002229
+    big-1 summary · 3 answers, in 5781, out 21, read 0, write 5m 0, 1h 0, searches 0: $0.017658
+    big-1 turn · 7 answers, in 20650, out 3551, read 63488, write 5m 0, 1h 0, searches 0: $0.134261
+    small-1 title · 1 answers, in 142, out 9, read 0, write 5m 0, 1h 0, searches 0: $0.000187
+── after it
+status line $0.160024, context 12325 of 12225
+bill    13 answers, in 27434, out 3696, read 75520, write 5m 0, 1h 0, searches 0: $0.160024
+── /usage
+✻ Marinating for 0s · done 13:14 · 293 tokens · <$0.01
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Context window
+  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  3% used
+  /compact frees it · /autocompact sets when it happens by
+    itself
+
+  Session
+  Estimated cost:         $0.1600 · $0.07 of it by agents
+  Total duration (API):   3s
+  Total duration (wall):  48s
+  Turns:                  5
+  Usage:                  106.7k tokens · 31.1k without
+                          the prompt cache
+  Prompt cache:           7 requests · 84% read from cache
+                          · 73.6k read · 0 written · 0
+                          misses · warm (kept 5m, last
+                          answer 4s ago)
+
+  All conversations, the last 7 days
+    Total                       $0.16   106.7k tokens
+
+  By day
+    2026-12-29                  $0.16   106.7k tokens
+
+  By project
+    /tmp/ob526/tui-openai/repo  $0.16   106.7k tokens
+
+  By model
+    big-1 · standin             $0.16   106.5k tokens
+    small-1 · standin           <$0.01  151 tokens
+
+  Most expensive conversations
+    {"title": "A short title"}  $0.16   106.7k tokens
+
+  Estimated from token counts and the prices in effect at
+    the time.
+  ↓ 2 more
+
+  d today · w 7 days · m 30 days · a all · p this
+  project/all projects · r reload · ←/→ to switch · esc to
+  close
+
+── /context
+
+❯ /context
+  ⎿  Context usage
+     ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+
+     big-1
+     12.3k/367k tokens (3%)
+
+     Estimated tokens by category
+     ⛁ System prompt: 3.3k (0.9%)
+     ⛁ System tools: 8.9k (2.4%)
+     ⛁ Messages: 72 (<0.1%)
+     ⛶ Free space: 354.7k (96.6%)
+     Auto-compact at 367k tokens · /autocompact to change
+
+     /context all lists every part
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+
+── /status
+     12.3k/367k tokens (3%)
+     Estimated tokens by category
+     Auto-compact at 367k tokens · /autocompact to change
+     /context all lists every part
+  Budget:           none · setting defaultSessionBudgetUsd
+── the end
+     Auto-compact at 367k tokens · /autocompact to change
+
+     /context all lists every part
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+
+── onlybash usage
+All conversations, the last 7 days
+  Total             $0.16   106.7k tokens
+
+By day
+  2026-12-29        $0.16   106.7k tokens
+
+By project
+  …tui-openai/repo  $0.16   106.7k tokens
+
+By model
+  big-1 · standin   $0.16   106.5k tokens
+  small-1 · stand…  <$0.01  151 tokens
+
+Most expensive conversations
+  {"title": "A sh…  $0.16   106.7k tokens
+
+Estimated from token counts and the prices in effect at the time.
+Deleted conversations count.
+Runs with --no-session-persistence do not.

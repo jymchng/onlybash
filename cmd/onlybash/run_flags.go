@@ -13,6 +13,7 @@ import (
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/rulecheck"
 	"github.com/jymchng/onlybash/internal/tui"
 )
@@ -114,9 +115,9 @@ func (r *runFlags) options(o *tui.Options) {
 	}
 }
 
-const safeModeNote = "Safe mode: your instruction files, skills, plugins, hooks, MCP servers, agents, output style, key bindings, status line and auto memory are off. Start without --safe-mode to have them again."
+var safeModeNote = i18n.Mark("Safe mode: your instruction files, skills, plugins, hooks, MCP servers, agents, output style, key bindings, status line and auto memory are off. Start without --safe-mode to have them again.")
 
-const restrictedNote = "Restricted: the agent starts no commands and its file tools stay in the working folders. What --mcp-config and the hooks of --settings start is not held back."
+var restrictedNote = i18n.Mark("Restricted: the agent starts no commands and its file tools stay in the working folders. What --mcp-config and the hooks of --settings start is not held back.")
 
 // restrictedMode is the permission mode of a --restricted conversation: the one
 // that was given, else that of --settings or of the administrator. The person's
@@ -159,7 +160,7 @@ func toolNote(spec string) []string {
 	if len(none) == 0 {
 		return nil
 	}
-	return []string{"--tools: OnlyBash has no tool named " + strings.Join(none, ", ")}
+	return []string{i18n.F("--tools: OnlyBash has no tool named %s", strings.Join(none, ", "))}
 }
 
 // hookMayBegin reports whether an approved SessionStart hook could supply the

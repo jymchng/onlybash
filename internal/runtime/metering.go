@@ -143,6 +143,7 @@ func (e *EngineImpl) countLost(ctx context.Context, cfg *Config, st *runState, m
 // exceeds is not an error here: the reply is paid for, and the loop ends the
 // run before its next request (budgetBreach).
 func (e *EngineImpl) meteredComplete(ctx context.Context, cfg *Config, st *runState, req model.Request) (*model.Response, error) {
+	defer e.admitAside(ctx, cfg, st, &req)()
 	sentAt := e.now(cfg)
 	resp, err := cfg.Provider.Complete(e.countLost(ctx, cfg, st, req.Model, telemetry.MadeFor(ctx), sentAt), req)
 	if err == nil && resp != nil {

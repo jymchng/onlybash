@@ -296,7 +296,7 @@ func (s Store) urlApprovalsPath() string {
 
 func (s Store) urlApprovals() (list urlApprovals, err error) {
 	p := s.urlApprovalsPath()
-	data, err := os.ReadFile(p)
+	data, err := disk.ReadFile(p)
 	if errors.Is(err, fs.ErrNotExist) {
 		return list, nil
 	}

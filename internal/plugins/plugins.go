@@ -20,6 +20,7 @@ package plugins
 import (
 	"fmt"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/jymchng/onlybash/internal/calls"
@@ -33,8 +34,13 @@ const (
 	MaxBytes = 64 << 20
 	// maxText bounds a manifest, configuration or prompt file.
 	maxText = 1 << 20
-	// maxFetchBytes bounds what a git fetch may write to disk.
-	maxFetchBytes = 512 << 20
+)
+
+// maxFetchBytes bounds what a git fetch may write to disk, and gitTimeout how
+// long it may take; tests shorten them.
+var (
+	maxFetchBytes int64 = 512 << 20
+	gitTimeout          = 2 * time.Minute
 )
 
 // DirectMarketplace is the part after "@" for a plugin installed from a

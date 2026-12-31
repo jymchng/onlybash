@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -72,7 +73,26 @@ func NewLocal(p Policy) *Local {
 func (l *Local) Name() string { return "local" }
 
 // Exec runs req.Command through the shell (shell.Path) inside the workspace.
+// When it could not be started for want of processes or open files, nothing was
+// run, and it is tried again for a while.
 func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) {
+	for until := time.Now().Add(roomWait); ; {
+		res, err := l.execOnce(ctx, req)
+		if err == nil || !noRoom(err) {
+			return res, err
+		}
+		if time.Now().After(until) {
+			return nil, errs.Errorf("nothing was run: for %s there was no process or open file to be had for the command. Try again later, stop what is not needed, or raise the limits (ulimit -u, ulimit -n, the pids limit of the container or service): %w", roomWait, err)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(500*time.Millisecond + rand.N(time.Second)):
+		}
+	}
+}
+
+func (l *Local) execOnce(ctx context.Context, req ExecRequest) (*ExecResult, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -100,6 +120,11 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 		maxOut = defaultMaxOutput
 	}
 
+	leave, err := waitForRoom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer leave()
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -185,6 +210,7 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 			}
 			return nil, errs.Errorf("start background command: %w", err)
 		}
+		leaveRoom(cmd.Process.Pid)
 		if g != nil {
 			if err := g.started(); err != nil {
 				_ = killProcessGroup(cmd.Process.Pid)
@@ -210,6 +236,7 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	var confineErr error
 	over, err := Start(cmd)
 	if err == nil {
+		leaveRoom(cmd.Process.Pid)
 		if g != nil {
 			// Whether the sandbox was set up is told apart from the
 			// command's own exit code.
@@ -243,7 +270,7 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	if confineErr != nil {
 		return nil, confineErr
 	}
-	if err != nil {
+	if err != nil && !errors.Is(err, exec.ErrWaitDelay) { // that one ended well; something it left behind holds its output
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
 			result.ExitCode = exitErr.ExitCode()

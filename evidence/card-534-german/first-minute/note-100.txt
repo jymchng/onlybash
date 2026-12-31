@@ -1,0 +1,12 @@
+=== no language set, LANG=de_DE.UTF-8
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/work/shapes
+
+  OnlyBash gibt es auch auf Deutsch: /config interfaceLanguage=de
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

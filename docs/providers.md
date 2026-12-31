@@ -132,6 +132,7 @@ yellow line in the conversation says each thing once a day (the event
 | not this effort level | the name of the field with the level, or with the values there are: OpenAI `Unsupported value: 'reasoning_effort' does not support 'max' … Supported values are: 'low', 'medium', and 'high'`, Anthropic `Input should be 'low', …` | the next lower level that is named, for an hour; for a level of your own none |
 | no effort level, no temperature | the name of the field in a refusal, when the same request without it is taken | left out for an hour |
 | another API | a refusal that names `/v1/responses` or `/messages`, when that answers | used for an hour |
+| no output limit by this name | `api` `openai`: `max_completion_tokens` or `max_tokens` in words such as `Unsupported parameters: …`, `Extra inputs are not permitted` | the other name; if that is refused too, no limit is sent, and a line says so. For an hour |
 
 A limit of the rate is none of these: `rate limit of 8,000 output tokens per minute`
 says when to ask again, not how long a reply may be. The same holds for numbers in a

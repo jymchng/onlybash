@@ -48,16 +48,21 @@ func (e *Executor) restrict(ctx context.Context, task *core.Task, session *core.
 	if task.Metadata == nil {
 		task.Metadata = map[string]string{}
 	}
+	restrictMeta(task.Metadata)
+	return nil
+}
+
+// restrictMeta gives a turn's metadata all that --restricted means.
+func restrictMeta(meta map[string]string) {
 	// --bare leaves out skills, instruction files, memory, and the MCP servers
 	// that --mcp-config does not name; hooksFor keeps the hooks of the
 	// administrator and of --settings.
 	for k, v := range map[string]string{runtime.RestrictedKey: "true", "bare": "true", "setting_sources": "none",
 		"strict_mcp_config": "true", "disable_skills": "true"} {
-		task.Metadata[k] = v
+		meta[k] = v
 	}
-	delete(task.Metadata, "plugin_dirs")
-	delete(task.Metadata, "channels") // no messages from outside
-	return nil
+	delete(meta, "plugin_dirs")
+	delete(meta, "channels") // no messages from outside
 }
 
 // applyRestricted takes from a run what works outside its tools: messages from

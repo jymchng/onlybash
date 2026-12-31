@@ -1,0 +1,39 @@
+$ onlybash plugin validate pl
+Plugin pl
+It starts nothing by itself: no MCP servers, hooks or monitors.
+
+Commands: /pl:go, /pl:x.txt
+3 files, 1 KiB
+Validation passed
+[exit 0]
+
+$ onlybash plugin validate pl --strict
+onlybash plugin: flag provided but not defined: -strict
+
+Usage (as Claude Code's "claude plugin"):
+  onlybash plugin list [--json]              Installed plugins, and those this project suggests
+  onlybash plugin install PLUGIN [-s SCOPE]  Show what a plugin adds and runs, ask, then install it
+  onlybash plugin update [PLUGIN...]         Fetch new versions, show what changed, and ask again
+  onlybash plugin configure PLUGIN [--values-stdin]
+                                             Give the values a plugin asks for (a JSON object on stdin)
+  onlybash plugin enable PLUGIN [-s SCOPE]   Switch an installed plugin on
+  onlybash plugin disable PLUGIN [-s SCOPE]  Switch it off
+  onlybash plugin uninstall PLUGIN [-s SCOPE] [--keep-data]
+  onlybash plugin validate [FOLDER]          Check a plugin or marketplace folder
+  onlybash plugin marketplace list [NAME]    Registered marketplaces, or what one offers
+  onlybash plugin marketplace add SOURCE     Register a marketplace (installs nothing)
+  onlybash plugin marketplace update [NAME]  Fetch its list again
+  onlybash plugin marketplace remove NAME
+
+PLUGIN is name@marketplace, a name one marketplace offers, or a source.
+SOURCE is a folder (./x), a repository (https://…, ssh://…, git@host:path) or
+GitHub's owner/repo; add #branch or #tag to pick a version.
+
+Scopes: user (default; every project), project (./.onlybash/settings.json,
+committed: others are asked to install it) and local (./.onlybash/settings.local.json).
+
+A plugin's dependencies are shown and installed with it, after one question.
+Install and update need a terminal: a person reads what the plugin would run
+and answers. A plugin runs with your rights. See docs/plugins.md.
+[exit 2]
+

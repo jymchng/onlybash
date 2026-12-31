@@ -15,9 +15,11 @@ up to date: a change that closes a gap changes its row in the same pull request.
   given its test ([evidence](../evidence/card-477-parity/README.md)); the wrong ones were
   repaired or corrected. On 29 December the changelog was read again from 2.1.341 on, every name of a
   setting, flag, command, tool, hook and key in the documentation was looked for in this table, and forty rows under
-  "same" were tried once more, where the program had changed most ([evidence](../evidence/card-518/README.md)).
-- Claude Code: its public documentation and changelog up to 2.1.358, the newest version in it on 29 December 2026
-  (<https://code.claude.com/docs>), nothing else.
+  "same" were tried once more, where the program had changed most ([evidence](../evidence/card-518/README.md)). On 31 December the
+  changelog had nothing newer. The corrections in 2.1.341 to 2.1.353 were gone through one by one, most of them only read, the changed
+  pages were compared, and twenty-four rows were tried beside Claude Code 2.1.355 ([evidence](../evidence/card-538/README.md)).
+- Claude Code: its public documentation and changelog up to 2.1.358, the newest version in it on 31 December 2026
+  (<https://code.claude.com/docs>); since 30 December also the screen of the installed program, nothing else.
 
 | Status | Meaning |
 | --- | --- |
@@ -48,7 +50,7 @@ Cards and names such as P19 are explained under
 
 | Command | Status | Difference, and proof |
 | --- | --- | --- |
-| `/add-dir` | same | `internal/tui/extra_cmds.go` (`internal/tui/turn_cmds_test.go`) |
+| `/add-dir` | partly | without a folder it says how to use it, where Claude Code asks for one in a dialog; `internal/tui/extra_cmds.go` (`internal/tui/turn_cmds_test.go`) |
 | `/agents` | not for OnlyBash | removed in Claude Code, which prints a reminder; the hub is `←` or `onlybash agents` |
 | `/autocompact` | partly | takes `on` and `off` as well; `auto` stands for 400,000 tokens for every model, or the model's window if that is smaller; it starts 33,000 before, at 367,000 and 967,000 as in Claude Code; saved for the model in use, as there ([Slash commands](tui.md#slash-commands)) |
 | `/background`, `/bg` | same | with a prompt too (`internal/tui/session_stop.go`, `internal/tui/small_cmds_test.go`, `internal/tui/session_cmds_test.go`) |
@@ -168,7 +170,7 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--init`, `--init-only`, `--maintenance` | same | `--init-only` needs a provider that is set up (`evidence/card-p18`, `internal/server/run_flags_test.go`) |
 | `--include-partial-messages`, `--input-format`, `--output-format`, `--replay-user-messages`, `--verbose` | same | `internal/tui/print_json_test.go`; the fields differ, see [Input and output of -p](#input-and-output-of--p) |
 | `--json-schema` | same | `internal/runtime/loop_test.go` and run |
-| `--max-budget-usd` | partly | subagents and all messages of a run count and end at once, as there (`internal/server/budget_shared_test.go`), the agents of a workflow at their next reply; works with a known price, without one a warning says that it cannot (run) |
+| `--max-budget-usd` | partly | subagents and all messages of a run count and end at once, as there (`internal/server/budget_shared_test.go`), one request beyond the limit at most (`internal/runtime/budget_gate_internal_test.go`), the agents of a workflow at their next reply; works with a known price, without one a warning says that it cannot (run) |
 | `--max-turns` | same | `internal/runtime/loop_test.go` and run |
 | `--mcp-config`, `--strict-mcp-config` | same | `internal/server/worktree_test.go` and run |
 | `--model` | partly | any provider's model; one that `availableModels` leaves out is replaced and that is said (run); the aliases, but not `[1m]` behind them ([Short names](configuration.md#short-names-opus-best-opusplan)) |
@@ -205,7 +207,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `gateway`, `remote-control`, `self-hosted-…`, `ultrareview` | not for OnlyBash | Anthropic's services. To read and answer from a phone without one: [`onlybash web`](web.md) |
 | `import` | same | see `/import` (`cmd/onlybash/cli_import_test.go`) |
 | `install` | on purpose | `onlybash update`, and the install script for a version you name (`ONLYBASH_VERSION`, [Updating](configuration.md#updating)) |
-| `mcp add`, `add-json`, `get`, `list`, `remove`, `login`, `logout` | same | also `approve` (`cmd/onlybash/cli_mcp_test.go`) |
+| `mcp add`, `add-json`, `get`, `list`, `remove`, `login`, `logout` | same | also `approve` (`cmd/onlybash/cli_mcp_test.go`); a name that is there already is refused, one in several scopes needs `-s` (`cmd/onlybash/cli_mcp_twice_test.go`) |
 | `mcp add-from-claude-desktop` | same | numbers instead of a dialog; also on Windows, or with a file you name ([Importing](skills-and-mcp.md#importing-servers-from-claude-desktop), `cmd/onlybash/cli_mcp_import_test.go`) |
 | `mcp serve` | on purpose | one tool, `bash`, as the model has no other for files; no commands in the background ([OnlyBash as a server](skills-and-mcp.md#onlybash-as-an-mcp-server), `internal/server/mcp_skills_test.go`) |
 | `plugin …` | partly | also `validate` (run); see [Plugins](#plugins) |
@@ -315,6 +317,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `model`, `fallbackModel`, `apiKeyHelper`, `effortLevel`, `outputStyle`, `skillOverrides`, `editorMode`, `vimInsertModeRemaps`, `cleanupPeriodDays`, `prefersReducedMotion`, `axScreenReader` | same | [Claude Code parity](configuration.md#claude-code-parity) (`internal/config/claudecode_test.go`) |
 | `availableModels` | same | everywhere, `--model` and the default model included (run); `internal/config/allowed_models.go` |
 | `permissions.*` | partly | `internal/runtime/rules_table_internal_test.go`; `blockReadsOutsideWorkingDirectories` and `blockWritesOutsideWorkingDirectories` refuse commands too, as far as the path is seen ([Keep the agent in the project](configuration.md#keep-the-agent-in-the-project), `internal/runtime/outside_internal_test.go`); Claude Code asks about such commands or leaves them alone, and its sandbox hides the folders |
+| managed values that cannot be read | partly | the restrictive value, as on Claude Code's page ([Managed values that cannot be read](configuration.md#managed-values-that-cannot-be-read), `internal/config/mode_locks_test.go`); in `sandbox`, `permissions.deny`, `permissions.ask`, `autoMode.soft_deny`, `autoMode.hard_deny`, `availableModels`, `deniedModels`, `deniedMcpServers` and `blockedMarketplaces` a wrong type stops every turn instead (**on purpose**) |
 | `disableAutoMode` at the top level | same | as inside `permissions` (`internal/config/claudecode.go`, `internal/config/limits_test.go`) |
 | `sandbox` | on purpose | a form of its own with `mode`, off by default (**defaults**); Claude Code's `{"enabled": true}` turns it on too, from your own or the managed settings, and its keys are translated (`internal/config/limits.go`) |
 | `sandbox.excludedCommands`, `allowManagedExcludedCommandsOnly` | partly | the same entries and the same shapes that stay inside ([Commands that stay out](configuration.md#commands-that-stay-out), `internal/runtime/excluded_commands_internal_test.go`); a repository's list does nothing (**repository**), and a managed `allowUnsandboxed: false` ends the users' lists |
@@ -413,7 +416,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `default` (`manual`), `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions` | same | `internal/runtime/permissions.go`; [plan mode](configuration.md#plan-mode) lets tests and builds run after the judge's or your yes (`internal/runtime/plan_commands_test.go`) |
 | `auto` | on purpose | fixed rules and then a model that judges, and it is the default; "go ahead" in words reaches the judge, and after a fixed rule it brings a question (`internal/runtime/auto_go_ahead_test.go`, [What auto mode blocks](configuration.md#what-auto-mode-blocks)) |
 | deny over ask over allow | same | an ask rule asks in every mode, bypass mode included, also for commands that only read; where nobody can answer the call is refused (`internal/runtime/permissions_test.go`, `internal/server/settings_flag_test.go`) |
-| `Bash(…)` with `*`, compound commands, wrappers, redirections | same, with one difference on purpose: `deny` and `ask` also read the script of `sh -c '…'` and `eval`, which Claude Code leaves out. A model reaches for them after a refusal, and it only refuses or asks more | `internal/runtime/rules_table_internal_test.go` |
+| `Bash(…)` with `*`, compound commands, wrappers, redirections | same, with one difference on purpose: `deny` and `ask` also read the script of `sh -c '…'` and `eval`, which Claude Code leaves out. A model reaches for them after a refusal, and it only refuses or asks more. A quoted heredoc is read too, so a commit message that names a denied command is refused; Claude Code leaves that text out | `internal/runtime/rules_table_internal_test.go` |
 | `Read(…)`, `Edit(…)`, `Write(…)` | on purpose | judged by what a command names; a program that opens a file by itself is not seen ([What path rules see](configuration.md#what-path-rules-see-in-a-command)) |
 | `Edit`, `Write`, `Read`, `Grep` without a pattern, in deny | on purpose | there is no such tool, so nothing is taken away; it is said at the start and by `config check` (run) |
 | `!` in a path rule | same | per file, as documented; not in agent files and skills ([What path rules see](configuration.md#what-path-rules-see-in-a-command)) (`internal/runtime/permission_rules_internal_test.go`) |
@@ -545,6 +548,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Key or part | Status | Difference, and proof |
 | --- | --- | --- |
+| a message sent while a `!` command runs | partly | it starts a turn at once, so the model may answer before it has the output; Claude Code waits for the command (run) |
 | `!`: `Tab` from earlier lines, the list of paths | same | `internal/tui/shell_complete.go`; `Tab` again shows an older line (run) |
 | `Enter`, `Ctrl+J`, `Esc`, `Ctrl+C`, `Ctrl+L`, `Ctrl+G`, `Ctrl+S`, `Ctrl+V`, `Ctrl+B`, `Ctrl+Z`, `Ctrl+X Ctrl+K`, `Ctrl+X Ctrl+S`, `Ctrl+X Enter`, `Shift+Tab`, `Tab`, `↓`, `?`, `!`, `/`, `@` | same | [Interaction](tui.md#interaction), `internal/tui/app.go` (run) |
 | `Enter` with the command menu open | same | runs the marked command; none is marked after a typo ([Interaction](tui.md#interaction), `internal/tui/slash_enter_test.go`) |

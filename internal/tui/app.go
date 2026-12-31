@@ -318,7 +318,7 @@ type model struct {
 	statusAsked    bool           // the agent is to write a status line
 	status         *statusState
 	statusRequests int               // answers of the model, for the status line
-	background     chan bool         // the terminal's answers: a light background
+	keysIn         *escapeReader     // the terminal's keys and answers, nil without one
 	notify         *notifier         // terminal notifications (PRD-072)
 	aside          *asides           // suggested prompt, recap (aside.go) and rate limits
 	outChars       int               // model output this turn, for the working line's ↓ tokens
@@ -517,6 +517,9 @@ func (m *model) setUp(o *Options) {
 	if o.FromClaudeCode && !o.SafeMode && !o.RemoteServer {
 		m.history = append(m.history, "  "+i18n.Look(newcomerLine)+"\n\n")
 	}
+	if o.LanguageNote {
+		m.history = append(m.history, "  "+LanguageNote(os.Getenv)+"\n\n")
+	}
 	if n := len(o.Announcements); n > 0 {
 		m.history = append(m.history, announcement(m.styles, o.Announcements[rand.IntN(n)]))
 	}
@@ -574,6 +577,7 @@ func (m *model) setUp(o *Options) {
 func (m model) Init() tea.Cmd { return m.begin() }
 
 func (m *model) begin() tea.Cmd {
+	m.keysIn.begin()
 	var resume tea.Cmd
 	if m.opts.ResumeTask != "" {
 		resume = m.openStream(m.opts.ResumeTask)
@@ -703,7 +707,11 @@ func (m *model) updated(was *model, msg tea.Msg) tea.Cmd {
 				}
 				keys = append(keys, tea.KeyMsg{Type: tea.KeyEnter})
 			}
-			return m.feed(keys)
+			stash := m.stashedDraft // not back between two of the lines
+			m.stashedDraft = nil
+			cmd := m.feed(keys)
+			m.stashedDraft = stash
+			return cmd
 		}
 		// Keys read in one burst (fast typing, a paste without bracketed
 		// paste) arrive as one message whose String() is the text: typed
@@ -756,6 +764,9 @@ func (m *model) updated(was *model, msg tea.Msg) tea.Cmd {
 	}
 	if isKey {
 		m.noteDraft(draft, k)
+		if k.Type == tea.KeyEnter {
+			m.draftBack(was)
+		}
 	}
 	m.finishUpdate(was, &cmd, before)
 	return cmd
@@ -863,6 +874,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 		cmd = tea.Batch(cmd, due)
 	}
 	if due := m.hookNotice(was); due != nil {
+		cmd = tea.Batch(cmd, due)
+	}
+	if due := m.paidDue(); due != nil {
 		cmd = tea.Batch(cmd, due)
 	}
 	if due := m.sideDue(was); due != nil {
@@ -1114,8 +1128,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				if cmd, ok := selectedSlash(m.menuFilter(), max(0, m.menuSel), m.skillCmds...); ok {
 					if _, start, end, tok := slashToken(m.input.Value(), m.input.Position()); tok {
 						val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
-						m.input.SetValue(val)
-						m.input.SetCursor(caret)
+						m.editRow(val, caret)
 						m.menuOpen = false
 					}
 					return m, nil
@@ -1125,8 +1138,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			// the picker works after a command (/goal @repo) and mid-prompt.
 			if m.mentionOpen {
 				if token, ok := m.selectedMention(); ok {
-					m.input.SetValue(applyMention(m.input.Value(), token))
-					m.input.CursorEnd()
+					m.takeMention(token)
 					m.mentionOpen = strings.HasPrefix(m.input.Value(), cdPrefix) // on to the folders in it
 					m.mentionSel = 0
 					return m, nil
@@ -1280,7 +1292,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				return m, nil
 			}
 			if m.mentionOpen {
-				if n := len(m.mentionTargets(activeToken(m.input.Value()))); m.mentionSel < n-1 {
+				if n := len(m.mentionTargets(m.mentionToken())); m.mentionSel < n-1 {
 					m.mentionSel++
 				}
 				return m, nil
@@ -1298,8 +1310,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 			if m.mentionOpen {
 				if token, ok := m.selectedMention(); ok {
-					m.input.SetValue(applyMention(m.input.Value(), token))
-					m.input.CursorEnd()
+					m.takeMention(token)
 					m.mentionOpen = false
 					m.mentionSel = 0
 					return m, nil
@@ -1965,7 +1976,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case suggestedFilesMsg:
 		m.suggest.running = false
 		m.suggest.query, m.suggest.files = msg.query, msg.files
-		if n := len(m.mentionTargets(activeToken(m.input.Value()))); m.mentionSel >= n {
+		if n := len(m.mentionTargets(m.mentionToken())); m.mentionSel >= n {
 			m.mentionSel = 0
 		}
 		return m, nil
@@ -2060,7 +2071,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			return m, nil
 		}
 		m.history = append(m.history, m.styles.dim.Render(i18n.F(
-			"✻ Conversation compacted · %s → %s tokens · the next turn starts from the summary",
+			"✻ Conversation compacted · %s → %s tokens of messages · the next turn starts from the summary",
 			humanTokens(int64(msg.res.TokensBefore)), humanTokens(int64(msg.res.TokensAfter))))+"\n\n")
 		for _, s := range msg.res.HookMessages {
 			m.hookNote(s)
@@ -2130,7 +2141,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	case recapDueMsg:
 		return m, m.sendRecap(msg)
+	case paidMsg:
+		return m, m.applyPaid(msg)
 	case sideAnswerMsg:
+		m.asidePaid()
 		if msg.to != nil {
 			m.sideAnswered(msg)
 			return m, nil
@@ -2388,12 +2402,12 @@ func (m *model) syncMenus() {
 	if m.keywordOff && !hasKeyword(m.composedInput()) {
 		m.keywordOff = false
 	}
-	// The @ menu tracks an in-progress mention token — alone, in a sentence,
+	// The @ menu tracks the mention token before the caret — alone, in a sentence,
 	// or after a command (/goal @repo): the mention opens the picker and the
 	// rows are agents, repositories, MCP servers and workspace files.
 	if m.running {
 		m.mentionOpen = false
-	} else if tok, ok := activeMention(m.input.Value()); ok {
+	} else if tok, ok := m.openMention(); ok {
 		wasOpen := m.mentionOpen
 		m.mentionOpen = true
 		if !wasOpen {
@@ -2409,7 +2423,7 @@ func (m *model) syncMenus() {
 	// the prompt (/goal /st in the middle of a goal, hi /st in a sentence), as
 	// Claude Code completes commands mid-prompt. A slash inside a path or URL
 	// does not open it.
-	if _, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok && !m.mentionOpen && !m.opts.DisableSlashCommands && !m.shellMode {
+	if _, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok && !m.mentionOpen && !m.opts.DisableSlashCommands && !m.shellMode && !m.commandAround() {
 		opened := !m.menuOpen
 		m.menuOpen = true
 		m.markTop(opened)
@@ -3243,7 +3257,7 @@ func (m *model) layout() (string, []footerSpan) {
 		bottom.WriteString(m.historySearchLine(width))
 	}
 	if m.mentionOpen {
-		if menu := mentionMenu(m.mentionTargets(activeToken(m.input.Value())), m.mentionSel, width, m.styles); menu != "" {
+		if menu := mentionMenu(m.mentionTargets(m.mentionToken()), m.mentionSel, width, m.styles); menu != "" {
 			bottom.WriteString(menu)
 		}
 	}
@@ -3641,12 +3655,12 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	// Keep escape sequences (mouse reports) whole across reads: a split
 	// sequence would otherwise leak its tail into the composer as text.
-	background, statusKnown := make(chan bool, 1), make(chan bool, 1)
-	var long *longPastes
+	statusKnown := make(chan bool, 1)
+	var keysIn *escapeReader
 	if in, cleanup, ok := inputEscapeOptions(os.Stdin); ok {
 		if r, ok := in.(*escapeReader); ok {
-			r.background, r.status, long = background, statusKnown, r.long
-			programOpts = append(programOpts, tea.WithFilter(func(_ tea.Model, msg tea.Msg) tea.Msg { return long.whole(msg) }))
+			r.background, r.status, keysIn = make(chan bool, 1), statusKnown, r
+			programOpts = append(programOpts, tea.WithFilter(r.typed))
 		}
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
@@ -3658,7 +3672,7 @@ func Run(ctx context.Context, opts Options) error {
 	useLanguage(&opts)
 	m := new(model)
 	m.setUp(&opts)
-	m.background = background
+	m.keysIn = keysIn
 	if m.tab = newTabTitle(); m.tab != nil {
 		m.tab.known = statusKnown
 		_, _ = io.WriteString(opts.Out, keepTitle)
@@ -3679,7 +3693,7 @@ func Run(ctx context.Context, opts Options) error {
 		fm, err = runScreenReader(run, m, file, programOpts)
 	} else {
 		var final tea.Model
-		final, err = tea.NewProgram(asProgram(m), append(append(programOpts, mouseOptions(long)...), tea.WithAltScreen())...).Run()
+		final, err = tea.NewProgram(asProgram(m), append(append(programOpts, mouseOptions(keysIn)...), tea.WithAltScreen())...).Run()
 		fm = fromProgram(final)
 		if fm != nil && fm.progressOn {
 			_, _ = io.WriteString(opts.Out, progressOff)

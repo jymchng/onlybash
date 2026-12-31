@@ -134,6 +134,7 @@ func TestACopyThatIsBehindTakesOverPostgres(t *testing.T) {
 				t.Errorf("server %d, %s: %s %q", i, name, got.State, got.Error)
 				continue
 			}
+			waitEnd(t, look, id)
 			events, err := look.ListEvents(context.Background(), id, 0, 0)
 			if err != nil {
 				t.Fatal(err)

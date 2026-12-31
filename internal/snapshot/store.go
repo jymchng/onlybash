@@ -277,7 +277,7 @@ func (s *store) configure(dir string) error {
 }
 
 func (s *store) format() string {
-	b, _ := os.ReadFile(filepath.Join(s.path, "config"))
+	b, _ := disk.ReadFile(filepath.Join(s.path, "config"))
 	if bytes.Contains(bytes.ToLower(b), []byte("objectformat = sha256")) {
 		return "sha256"
 	}
@@ -285,7 +285,7 @@ func (s *store) format() string {
 }
 
 func writeIfChanged(path string, data []byte) error {
-	if old, err := os.ReadFile(path); err == nil && bytes.Equal(old, data) {
+	if old, err := disk.ReadFile(path); err == nil && bytes.Equal(old, data) {
 		return nil
 	}
 	return writeFile(path, data)
@@ -573,7 +573,7 @@ func indexEntries(path string) (int, error) {
 // after now: git always compares them.
 func newestEntry(path, format string, now time.Time) (newest time.Time, err error) {
 	damaged := errors.New("the snapshot index is damaged")
-	b, err := os.ReadFile(path)
+	b, err := disk.ReadFile(path)
 	if err != nil {
 		return newest, err
 	}
@@ -682,7 +682,7 @@ func (s *store) saveBorrowed(b borrowed) {
 // stored again. It looks only after the project's object store lost some.
 func (s *store) dropMissing(ctx context.Context, p *project) ([]string, error) {
 	var old borrowed
-	b, err := os.ReadFile(s.borrowedPath())
+	b, err := disk.ReadFile(s.borrowedPath())
 	known := err == nil && json.Unmarshal(b, &old) == nil
 	now := lookBorrowed(p.objects, old)
 	if known && !now.lost(old) {

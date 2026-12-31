@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"encoding/json"
-	"os"
 	"slices"
 
 	"github.com/jymchng/onlybash/internal/config"
@@ -17,7 +16,7 @@ type reviewChoices struct {
 }
 
 func readReviewChoices(file string) (c reviewChoices) {
-	raw, err := os.ReadFile(file)
+	raw, err := disk.ReadFile(file)
 	if err != nil || json.Unmarshal(raw, &c) != nil {
 		return reviewChoices{}
 	}

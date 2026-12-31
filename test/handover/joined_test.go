@@ -13,7 +13,7 @@ import (
 )
 
 // loosened are settings of the person that each let the agent do more.
-const loosened = `"permissions":{"defaultMode":"manual","allow":["Bash(touch *)","Agent","Workflow"]},
+const loosened = `"permissions":{"defaultMode":"manual","allow":["Bash(touch *)","Agent","SendMessage","Workflow"]},
 	"sandbox":{"mode":"workspace-write","failIfUnavailable":false,"autoAllow":true,"excludedCommands":["touch *"]}`
 
 // TestFeaturesTogether walks what tightens a conversation against all that
@@ -87,13 +87,33 @@ func TestFeaturesTogether(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			say("first", touch("first"))
-			api, _ := w.api()
-			sessions, err := api.ListSessions(t.Context(), nil)
-			if err != nil || len(sessions) != 1 {
-				t.Fatalf("%d conversations, %v", len(sessions), err)
+			// The conversation and a subagent of it are older than what tightens it.
+			var begun struct {
+				Session string `json:"session_id"`
 			}
-			talk := sessions[0].ID
+			said, _ := w.try("-p", "call task "+arg(map[string]string{"agent_id": "looker", "input": "older"}), "--output-format", "json")
+			if strings.Contains(said, "sandbox does not work here") {
+				t.Skip("there is no sandbox here")
+			}
+			said = strings.TrimSpace(said)
+			if err := json.Unmarshal([]byte(said[strings.LastIndex(said, "\n")+1:]), &begun); err != nil {
+				t.Fatal(err)
+			}
+			talk, older := begun.Session, ""
+			api, _ := w.api()
+			tasks, err := api.ListTasks(t.Context(), nil)
+			for _, k := range tasks {
+				if k.ParentTaskID != "" {
+					older = k.SessionID
+				}
+			}
+			if err != nil || talk == "" || older == "" {
+				t.Fatalf("conversation %q, its subagent's %q, %v", talk, older, err)
+			}
+
+			say("new", touch("new"))
+			say("first", touch("first"), "--resume", talk)
+			say("older", "call send_message "+arg(map[string]string{"to": older, "message": touch("older")}), "--resume", talk)
 			say("resume", touch("resume"), "--resume", talk)
 			say("fork", touch("fork"), "--resume", talk, "--fork-session")
 			say("subagent", "call task "+arg(map[string]string{"agent_id": "looker", "input": touch("subagent")}), "--resume", talk)

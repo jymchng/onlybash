@@ -1,0 +1,24 @@
+name: measure
+on: {push: {branches: [card-530-measure]}}
+permissions: {contents: read}
+jobs:
+  test:
+    strategy: {fail-fast: false, matrix: {limit: [processes, container, files]}}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - run: |
+          set +e
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null
+          go test -tags load -c -o /tmp/turns ./test/load/turns || exit 1
+          cd test/load/turns; echo BEGINS; echo "limit ${{matrix.limit}}"
+          case ${{matrix.limit}} in
+            files) ulimit -Sn 1024; ulimit -Hn 1024; K0=small,output;;
+            processes) ulimit -u $(( $(ps -eLf | grep -c "^$USER") + 700 ));;
+          esac
+          K=output,children; [ ${{matrix.limit}} = none ] && K=small,output,children,endless; [ -n "$K0" ] && K=$K0
+          RUN=""; [ ${{matrix.limit}} = container ] && RUN="docker run --rm --init --pids-limit 1000 --security-opt seccomp=unconfined --security-opt apparmor=unconfined --cap-add SYS_ADMIN -u 1000 -e HOME=/tmp -v /tmp:/tmp -w /tmp ubuntu:24.04"
+          timeout 900 $RUN /tmp/turns -test.run 'TestCommands$' -test.timeout 14m -load.commands 300 -load.commands.kinds $K > out.txt 2>&1; code=$?
+          grep '^|\|^  the\|^  the daemon\|^ *--- FAIL\|_test.go\|panic\|fatal' out.txt | cut -c1-520 | head -90; tail -3 out.txt | cut -c1-600; echo ENDS $code; exit $code

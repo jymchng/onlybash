@@ -237,7 +237,7 @@ var Vars = []Var{
 	{"ONLYBASH_SESSIONEND_HOOKS_TIMEOUT_MS", "CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS", "time limit in ms for SessionEnd hooks together, and for each without a timeout of its own (default 1500, or the longest timeout in a settings file, at most 60000)"},
 	{ToolConcurrency, "CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY", "most tool calls of one reply that run at once (default 8, in Claude Code no limit; 1 runs every call in order); only calls that read run side by side"},
 	{"ONLYBASH_TOOL_CONCURRENCY", "", "the older name of ONLYBASH_MAX_TOOL_USE_CONCURRENCY, which wins"},
-	{"ONLYBASH_TOOL_OUTPUT_SPILL_MAX", "", "largest file, in bytes, kept for a command whose output outgrew its tool result (default 67108864)"},
+	{"ONLYBASH_TOOL_OUTPUT_SPILL_MAX", "", "largest file, in bytes, kept for a command whose output outgrew its tool result (default 67108864); it ends earlier when the disk has less than 512 MB free"},
 	{"ONLYBASH_MAX_RETRY_WAIT_MS", "", "most time a model request spends waiting between retries, in ms (default 300000); a provider asking for longer fails at once"},
 	{"ONLYBASH_EXTRA_BODY", "CLAUDE_CODE_EXTRA_BODY", "JSON object merged into the top level of every model request body"},
 	{"ONLYBASH_MAX_OUTPUT_TOKENS", "CLAUDE_CODE_MAX_OUTPUT_TOKENS", "output token cap per reply (default 128000; a model with a lower limit is retried at it)"},

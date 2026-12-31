@@ -78,7 +78,7 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) error {
 		return refuse(http.StatusConflict, "no_files", "No files can be offered: "+visible(err.Error())+".")
 	}
 	names := filelist.Best(s.lists.of(folder.Dir, folder.Ignored), in.Query, maxFiles, func(p string) bool {
-		return visible(p) == p && folder.Offers(p) // a name that cannot be shown as it is could pass for another
+		return visible(p) == p && !strings.ContainsAny(p, "\n\r\t") && folder.Offers(p) // a name that cannot be shown as it is could pass for another
 	})
 	if names == nil {
 		names = []string{}

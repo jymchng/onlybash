@@ -113,7 +113,7 @@ func unreadSettings() []string {
 			continue
 		}
 		if err == nil {
-			err = config.CheckSettings(data)
+			err = config.CheckSettingsFile(p, data)
 		}
 		if err != nil {
 			out = append(out, i18n.F("Rules in %s are not shown, the file cannot be read: %s. Correct it (onlybash config check), then ctrl+r.", p, rootCause(err)))
@@ -290,7 +290,7 @@ func (m *model) handlePermissionsKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	case "/":
-		if s.tab != permTabBlocked && s.tab != permTabWorkspace {
+		if s.tab != permTabBlocked && s.tab != permTabWorkspace && (s.focus || s.search == "") { // else it is part of what is searched
 			s.focus = false
 			return nil
 		}

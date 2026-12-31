@@ -78,6 +78,16 @@ func (s *Settings) runs(local bool) (keys []string) {
 	return keys
 }
 
+// UserInterfaceLanguage is interfaceLanguage in the person's own settings, for
+// what is shown before a folder's settings may be read.
+func UserInterfaceLanguage() string {
+	s, err := readKnown(SettingsPath())
+	if err != nil || homeless() || !slices.Contains(InterfaceLanguages(), s.InterfaceLanguage) {
+		return ""
+	}
+	return s.InterfaceLanguage
+}
+
 // UserScreenReader is axScreenReader in the person's own settings, for what is
 // shown before a folder's settings may be read.
 func UserScreenReader() bool {

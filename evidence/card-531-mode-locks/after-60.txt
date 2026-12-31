@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  m
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /etc/onlybash/garden
+
+⚠ disableAutoMode in /etc/onlybash/managed.json has a
+  value that cannot be read. It counts as "disable"
+
+⚠ permissions.disableBypassPermissionsMode in
+  /etc/onlybash/managed.json has a value that cannot be
+  read. It counts as "disable"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

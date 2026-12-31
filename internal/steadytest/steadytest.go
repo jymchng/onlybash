@@ -16,14 +16,15 @@ import (
 // three tries, as other goroutines allocate too. The test must not be parallel.
 //
 // With -race a sync.Pool, such as the one of fmt, loses by chance one in four
-// of what is put back, and the next call makes it anew. There it is what the
-// call in the middle allocates, not the mean; without -race work that only some
-// calls do counts, too.
+// of what is put back, and the next call makes it anew. There it is what a call
+// allocates when nothing is lost, the lowest tenth: the mean counts the losses,
+// and so does the call in the middle once f uses three pools. Without -race work
+// that only some calls do counts, too.
 func Allocated(f func()) (count, bytes uint64) {
 	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
 	f() // what only the first call allocates does not count
 	if race {
-		return middle(f)
+		return lowTenth(f)
 	}
 	const runs = 20
 	count, bytes = math.MaxUint64, math.MaxUint64
@@ -34,14 +35,14 @@ func Allocated(f func()) (count, bytes uint64) {
 	return count, bytes
 }
 
-func middle(f func()) (count, bytes uint64) {
+func lowTenth(f func()) (count, bytes uint64) {
 	counts, sizes := make([]uint64, 101), make([]uint64, 101)
 	for i := range counts {
 		counts[i], sizes[i] = allocated(f, 1)
 	}
 	slices.Sort(counts)
 	slices.Sort(sizes)
-	return counts[50], sizes[50]
+	return counts[10], sizes[10]
 }
 
 func allocated(f func(), runs int) (count, bytes uint64) {

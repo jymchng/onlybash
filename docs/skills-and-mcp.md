@@ -1196,7 +1196,7 @@ onlybash mcp add -s user -t http github https://api.githubcopilot.com/mcp/ -H "A
 onlybash mcp add -s project -e API_KEY='${API_KEY}' db uvx my-db-server   # writes .mcp.json
 onlybash mcp add db -s user -- uvx my-db-server --read-only   # flags also after the name; after -- comes the command
 onlybash mcp add-json docs '{"type":"http","url":"https://docs.example/mcp"}'
-onlybash mcp add-json docs - < server.json   # the same from standard input
+onlybash mcp add-json wiki - < server.json   # one from standard input
 onlybash mcp list        # scope and live health of every server
 onlybash mcp get github  # configuration, without secret values, and tool names
 onlybash mcp approve db  # approve a project server here
@@ -1204,6 +1204,9 @@ onlybash mcp login github   # OAuth sign-in (--paste for a headless machine)
 onlybash mcp logout github  # forget a stored OAuth token
 onlybash mcp remove files
 ```
+
+A name that the scope has already is not replaced: `mcp add` and `mcp add-json` say so and exit with 1; remove the old one first. A name that
+is in several scopes is removed only with `-s`, and `mcp remove` lists them.
 
 In the TUI, `/mcp` shows the same list, and a start-up line such as
 `1 MCP server failed · /mcp` points at problems.
