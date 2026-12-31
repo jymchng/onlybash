@@ -148,6 +148,10 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 		s.Logger = slog.Default()
 	}
 	s.disk.log = s.Logger
+	if low := sandbox.LowLimits(); low != nil {
+		sandbox.TakeThreads()
+		s.Logger.Warn("this process may have few open files or processes: commands wait for each other when many turns run", "limits", low)
+	}
 	s.startTelemetry(opts.Version)
 	s.transcripts = &runtime.Unsaved{Report: s.disk.failed, Rebuild: s.mendTranscript}
 	s.closers = append(s.closers, func() error { // after everything that saves

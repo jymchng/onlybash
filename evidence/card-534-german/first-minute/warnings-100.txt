@@ -1,0 +1,54 @@
+=== en · start warnings
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/work/shapes
+
+⚠ --tools: OnlyBash has no tool named Foo
+
+⚠ Safe mode: your instruction files, skills, plugins, hooks, MCP servers, agents, output style,
+  key bindings, status line and auto memory are off. Start without --safe-mode to have them again.
+
+⚠ settings /tmp/work/shapes/.onlybash/settings.json: not used: interfaceLanguage
+  (user settings only), sandbox (user settings only). Reason: a repository cannot set them. To use
+  them, put them in .onlybash/settings.local.json (not committed) or
+  /tmp/home/.onlybash/settings.json
+
+⚠ Prompt caching is off (DISABLE_PROMPT_CACHING), so every turn pays for the whole conversation
+  anew. To turn it on, take the variable away and run onlybash restart
+
+⚠ ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS is set, so in bypass mode the home folder and
+  the disk can be removed without a question.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+=== de · start warnings
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/work/shapes
+
+⚠ --tools: OnlyBash hat kein Werkzeug mit dem Namen Foo
+
+⚠ Sicherer Modus: Deine Anweisungsdateien, Skills, Plugins, Hooks, MCP-Server, Agenten,
+  Ausgabestil, Tastenbelegung, Statuszeile und Auto-Gedächtnis sind aus. Ohne --safe-mode gestartet,
+  sind sie wieder da.
+
+⚠ Einstellungen /tmp/work/shapes/.onlybash/settings.json: nicht verwendet:
+  interfaceLanguage (nur in deinen eigenen Einstellungen), sandbox (nur in deinen eigenen
+  Einstellungen). Grund: Ein Repository kann sie nicht setzen. Damit sie gelten, schreibe sie in
+  .onlybash/settings.local.json (nicht committet) oder
+  /tmp/home/.onlybash/settings.json
+
+⚠ Das Prompt-Caching ist aus (DISABLE_PROMPT_CACHING): Jede Runde bezahlt die ganze Unterhaltung
+  neu. Zum Einschalten die Variable entfernen und ausführen: onlybash restart
+
+⚠ ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS ist gesetzt. Im Bypass-Modus können deshalb der
+  Home-Ordner und die Festplatte ohne Frage gelöscht werden.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ Auto-Modus an (shift+tab wechselt) · ← für Agenten

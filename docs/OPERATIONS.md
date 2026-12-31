@@ -452,6 +452,12 @@ file whole, and 440 MB for a moment at its start (card #530, `evidence/card-530-
 in memory for each turn until its conversation is deleted; the prompts and answers do not. CI
 fails when 2,000 turns take the daemon, or the next one's start, above 150 MB.
 
+A daemon that has carried out 2,000 ordinary turns, however long ago, has 70 to 110 MB, and one that
+starts after them about 70 MB. After 20,000 turns it is 100 to 250 MB, the most while it writes the state
+file whole, and 440 MB for a moment at its start (card #530, `evidence/card-530-daemon-memory`). About 2.5 kB stay
+in memory for each turn until its conversation is deleted; the prompts and answers do not. CI
+fails when 2,000 turns take the daemon, or the next one's start, above 150 MB.
+
 The API of an otherwise idle daemon with 1,000 conversations of 100 events each, requests a second
 and p50 / p95 / p99 in ms (`test/load`, the same machine; an empty `net/http` server reached 3,100 /
 3,900 / 6,400 there):
@@ -535,7 +541,7 @@ follows a link, and leaves alone what a person or an agent made.
 | `history.jsonl` | its size; the oldest prompts go | half-written copies go after a day |
 | `pasted/` | a day | |
 | `received/` | 30 days | [files from other computers](configuration.md#pictures-and-files-for-a-conversation-on-a-host); 1 GB in all |
-| `plugins/` | the installed version of each and the one before | staging goes after a day |
+| `plugins/` | the installed version of each and the one before | a download goes after ten minutes, a copy that waited for your answer after a day |
 | `bundles/`: what another host sent for a session here | a day; it is cloned at once | |
 | `workspaces/`: those clones | nothing: an agent's work is in them. `doctor` names their size | |
 | Worktrees of subagents (`.onlybash/worktrees` in the project) | removed when the subagent ends without changes, else kept for you | the next daemon does the same for those that were cut short |

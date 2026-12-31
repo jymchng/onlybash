@@ -83,6 +83,17 @@ func TestBrowserUI(t *testing.T) {
 	p.wait("You said: hello from the phone")
 	page.Sees("You said: hello from the phone")
 
+	// The commands are the terminal's own; what needs a terminal says so.
+	say("/permissions")
+	page.Sees("/permissions is for the terminal.")
+	chrome.Eval[any](page, `(document.querySelector('#line').value = '', null)`)
+	say("/btw what is this")
+	page.Until("the answer beside the conversation", `document.querySelector('.sidenote .answer:not(:has(.dim))')?.innerText.includes('You said: what is this')`)
+	page.Shot("beside")
+	if strings.Contains(p.screen(), "what is this") {
+		t.Error("the side question joined the conversation")
+	}
+
 	// Nothing runs before the second tap.
 	made := filepath.Join(w.project, "made")
 	chrome.Eval[any](page, `(navigator.vibrate = () => { window.felt = (window.felt || 0) + 1; return true; }, null)`)

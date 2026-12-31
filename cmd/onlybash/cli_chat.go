@@ -30,6 +30,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/server"
@@ -281,16 +282,20 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	if len(channels) > 0 && (printResult || background || given.safe || given.restricted) {
 		return fail(stderr, errors.New("--channels needs a conversation in this terminal, without -p, --bg, --safe-mode and --restricted"))
 	}
+	if !printResult && !background && !cf.json && screen != nil {
+		i18n.Use(i18n.Choose(screen.InterfaceLanguage, os.Getenv)) // for the warnings on the screen
+		defer i18n.Use("en")
+	}
 	agents, agentNotes, problem := agentsFlag(agentsArg, printResult)
 	if problem != nil {
 		return fail(stderr, problem)
 	}
 	agentNotes = append(agentNotes, toolNote(toolsFlag.metadata())...)
 	if given.safe {
-		agentNotes = append(agentNotes, safeModeNote)
+		agentNotes = append(agentNotes, i18n.Look(safeModeNote))
 	}
 	if given.restricted && !printResult {
-		agentNotes = append(agentNotes, restrictedNote)
+		agentNotes = append(agentNotes, i18n.Look(restrictedNote))
 	}
 	if printResult || background {
 		for _, n := range agentNotes {
@@ -602,7 +607,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			if warning != "" {
 				warning += "\n\n⚠ "
 			}
-			warning += d.String()
+			warning += i18n.Whole(d.StringIn)
 		}
 	}
 	state := filepath.Join(config.Home(), "daemon")
@@ -719,7 +724,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		if d, ok := config.UntrustedSettings(ws); ok {
 			say(stderr, "⚠ %s\n", d)
 			if !printResult {
-				warning = strings.TrimPrefix(warning+"\n\n⚠ "+d.String(), "\n\n⚠ ")
+				warning = strings.TrimPrefix(warning+"\n\n⚠ "+i18n.Whole(d.StringIn), "\n\n⚠ ")
 			}
 		}
 	}
@@ -972,9 +977,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				note := ""
 				switch {
 				case was == core.PermBypass && perm != was && !live:
-					note = "This conversation was in bypassPermissions mode.\n  It continues in " + string(perm) + " mode (shift+tab changes it)."
+					note = i18n.F("This conversation was in bypassPermissions mode.\n  It continues in %s mode (shift+tab changes it).", perm)
 				case was == core.PermManual && sess.PermissionModeAt.IsZero() && launch == core.PermBypass:
-					note = "An older version ran this conversation last and did not\n  store its permission mode. It continues in manual mode\n  (shift+tab changes it)."
+					note = i18n.T("An older version ran this conversation last and did not\n  store its permission mode. It continues in manual mode\n  (shift+tab changes it).")
 				}
 				if note != "" && !printResult {
 					warning = strings.TrimPrefix(warning+"\n\n⚠ "+note, "\n\n⚠ ")
@@ -1056,7 +1061,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		from := tui.RuleSources{Dir: ws, Setting: settingSources, Bare: bare, Remote: elsewhere(cf, c), Deny: disallowedTools}
 		lines := tui.DeadRuleLines(tui.DeadRules(from))
 		if name := config.CacheOffBy(); name != "" && !from.Remote {
-			lines = append(lines, "Prompt caching is off ("+name+"), so every turn pays for the whole conversation anew. To turn it on, take the variable away and run onlybash restart")
+			lines = append(lines, i18n.F("Prompt caching is off (%s), so every turn pays for the whole conversation anew. To turn it on, take the variable away and run onlybash restart", name))
 		}
 		if st, err := config.LoadSettings(); err == nil && !from.Remote && st.Sandbox.On() && st.Sandbox.FailIfUnavailable != nil && st.Executor != "docker" {
 			if err := trySandbox(ctx, st); err != nil && !st.Sandbox.MayBeMissing() {
@@ -1201,7 +1206,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 
 	if envvar.Truthy(envvar.SkipCriticalRm) && !background {
-		notice := envvar.SkipCriticalRm + " is set, so in bypass mode the home folder and the disk can be removed without a question."
+		notice := i18n.F("%s is set, so in bypass mode the home folder and the disk can be removed without a question.", envvar.SkipCriticalRm)
 		switch {
 		case printResult:
 			fmt.Fprintln(stderr, notice)
@@ -1309,6 +1314,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		opts.Out = f
 	}
 	mv.fill(&opts)
+	if screen != nil && !cf.json && mv.from == nil {
+		opts.LanguageNote = languageNote(screen.InterfaceLanguage, os.Getenv)
+	}
 	opts.NoThinking, _ = screen.ThinkingNow()
 	opts.DebugLog = debugLog
 	opts.OpenDebug = func() (string, error) {

@@ -666,6 +666,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			ctx = runtime.PaidFrom(ctx, back.within)
 		}
 	}
+	paidBy := conversation
+	if main := e.asideOf(ctx, task); main != "" {
+		of, paidBy = main, main
+	}
 	within, script := runtime.BudgetOf(ctx), (*runtime.BudgetMeter)(nil)
 	if runtime.SpentInScript(ctx) != nil { // a workflow counts its agents itself
 		within, script = nil, within
@@ -682,7 +686,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 		return
 	}
-	spent := s.spentBy(task, tally, agent.Provider, conversation, of)
+	spent := s.spentBy(task, tally, agent.Provider, paidBy, of)
 	if add := runtime.SpentInScript(ctx); add != nil { // an agent of a workflow, or one of its agents
 		count := spent
 		spent = func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
@@ -1579,7 +1583,10 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		}
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
-	last := newestTopLevelTask(ctx, s.Store, session.ID)
+	last, err := e.asOpened(ctx, session, newestTopLevelTask(ctx, s.Store, session.ID))
+	if err != nil {
+		return nil, err
+	}
 	flag := taskFlag(last)
 	run, req, err := e.sessionHooks(ctx, session, last)
 	if err != nil {

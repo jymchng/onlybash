@@ -35,9 +35,11 @@ type standin struct {
 	progress               atomic.Int64 // requests, pieces of answers and ended turns; see guard
 	open, held             atomic.Int64
 
-	noise *noise // of TestFair
-	calls int    // commands that a turn runs before its answer; 0: one, if its name says tool
-	print int    // bytes each of them prints
+	noise *noise              // of TestFair
+	calls int                 // commands that a turn runs before its answer; 0: one, if its name says tool
+	print int                 // bytes each of them prints
+	other string              // the command, in place of one that prints; as it is inside JSON inside JSON
+	heard func(result string) // what a command said
 
 	mu    sync.Mutex
 	turns map[string]*spans
@@ -116,6 +118,12 @@ func (m *standin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		wantsTool = ran < m.calls
 		command = fmt.Sprintf("yes word | head -c %d; echo %d", m.print, ran)
+		if m.other != "" {
+			command = m.other
+		}
+		if last := req.Messages[len(req.Messages)-1]; m.heard != nil && last.Role == "tool" {
+			m.heard(string(last.Content))
+		}
 	}
 
 	w.Header().Set("Content-Type", "text/event-stream")
