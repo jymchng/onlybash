@@ -157,6 +157,7 @@ func parseEffort(args string) (level string, session bool) {
 // effortCommand runs /effort, after a question when the change makes the
 // provider read a long conversation again.
 func (m *model) effortCommand(args string) {
+	m.opts.SavedEffort = m.opts.SavedEffort.WithLimits()
 	level, session := parseEffort(args)
 	if level == "" && !session && m.openEffort() {
 		return

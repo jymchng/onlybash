@@ -1069,7 +1069,8 @@ the conversation's.
 `model.effort_off` (`turn`, `provider`, `model`, `effort`) says the provider
 refused the request because of its effort level and was asked again without
 one; once per provider and model while the daemon runs. With `reason` `level` it refused only this level: `used` is the
-one it took instead (absent: none), `takes` are those its refusal named. With `reason` `limit` nothing was
+one it took instead (absent: none), `takes` are those its refusal named; once per conversation. With `limit` in either, no
+level was sent though `maxEffortLevel` is set, and the model's default may be above it. With `reason` `limit` nothing was
 refused: `maxEffortLevel` (`limit`) keeps out a level that is not one of the known ones, and the request had `used`.
 
 `model.learned` (`turn`, `kind`, `provider`, `model`) says what a refusal of the

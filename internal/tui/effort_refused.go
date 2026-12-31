@@ -12,7 +12,7 @@ import (
 // not about every one: the provider refused it, or maxEffortLevel keeps out a
 // level of the person's own.
 func effortOther(data map[string]any, name, id, effort string) string {
-	text := func(k string) string { s, _ := data[k].(string); return termtext.Printable(s) }
+	text := effortWords(data)
 	used := text("used")
 	switch text("reason") {
 	case "limit":
@@ -35,9 +35,21 @@ func effortOther(data map[string]any, name, id, effort string) string {
 			out += i18n.F(" It takes %s.", strings.Join(takes, ", "))
 		}
 		if used == "" {
-			return out + i18n.T(" So none is sent for now.")
+			return out + i18n.T(" So none is sent for now.") + overTheLimit(data)
 		}
 		return out + i18n.F(" So it runs at %s for now.", used)
+	}
+	return ""
+}
+
+func effortWords(data map[string]any) func(k string) string {
+	return func(k string) string { s, _ := data[k].(string); return termtext.Printable(s) }
+}
+
+// overTheLimit warns that no level is sent though maxEffortLevel is set.
+func overTheLimit(data map[string]any) string {
+	if most := effortWords(data)("limit"); most != "" {
+		return i18n.F(" The model runs at its default, which may be above maxEffortLevel (%s).", most)
 	}
 	return ""
 }

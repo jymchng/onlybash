@@ -751,7 +751,7 @@ the hidden instructions). Other vendors' models are not asked about.
 `low`, `medium`, `high`, `xhigh` and `max` go to every model that takes a level. What a
 provider takes is known for Claude models and where `reasoning.efforts` lists it;
 elsewhere your level is sent as you chose it. If the provider refuses it, the next
-lower one that it takes is tried, never a higher one. One line says so, and it counts for that
+lower one that it takes is tried, never a higher one. One line in each conversation says so, and it counts for that
 provider, address and model for an hour.
 
 #### A level of your own
@@ -796,10 +796,11 @@ stands in its place (`max`: no limit). Of several files the lowest counts, a
 repository's too, so in the managed settings it holds for everyone. `/effort` and
 `/status` say what a level runs as. When nobody asks for a level, the limit itself is
 sent if the model's default may be above it: for a Claude model from `high` down, for
-others from `medium` down.
+others from `medium` down. When the provider refuses the limit too and there is no lower level it takes, none is
+sent: the model runs at its own default, which may be above the limit, and a line in the conversation says so.
 
 [A level of your own](#a-level-of-your-own) has no place in that order, so with a limit it
-is never sent, whoever asks for it: the model runs as if nobody had asked for a level.
+is never sent, whoever asks for it: the limit itself is sent in its place.
 `/effort`, `/status` and a line in the conversation say so. `max` is no limit here either: it
 lets such a level through, unless another file has a lower one. A limit itself is one of the
 known levels; another word there does nothing, and `onlybash config check` and `onlybash

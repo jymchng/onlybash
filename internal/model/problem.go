@@ -31,6 +31,7 @@ type Problem struct {
 	cause error // the connection's error, or nil
 	// failure and details are for FailureKind.
 	failure, details string
+	about            errorField
 }
 
 func (p *Problem) Error() string {
@@ -167,7 +168,7 @@ func outOfCredit(status int, code, msg string) bool {
 func statusProblem(cfg ProviderConfig, model, url string, status int, body []byte) error {
 	code, msg := refusal(status, body)
 	who := cfg.displayName()
-	p := &Problem{who: who}
+	p := &Problem{who: who, about: fieldOfBody(body)}
 	p.failure, p.details = httpFailure(status, code, msg)
 	if cfg.APIKey != "" {
 		msg = strings.ReplaceAll(msg, cfg.APIKey, "[API key]")
