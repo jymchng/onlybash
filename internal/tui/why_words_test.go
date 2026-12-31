@@ -53,6 +53,12 @@ func TestRefusedCallOnTheGermanScreen(t *testing.T) {
 	if len(m.permBlocks) != 1 || !strings.Contains(m.permBlocks[0].reason, want) {
 		t.Errorf("recently blocked: %+v", m.permBlocks)
 	}
+	m.permPanel = &permSheet{blocks: []core.AutoBlock{{Tool: "bash", Detail: "rm -rf x", Reason: "Auto mode: some words", Refusal: map[string]any{"by": "auto_mode"}}, {Tool: "network", Detail: "a.example", Reason: "as it came"}}}
+	for i, want := range []string{"Vom Auto-Modus blockiert", "as it came"} {
+		if rows := m.blockRows(); !strings.HasPrefix(rows[len(rows)-2+i].reason, want) {
+			t.Errorf("row %d: %+v", i, rows)
+		}
+	}
 }
 
 func TestFailureInGerman(t *testing.T) {

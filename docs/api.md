@@ -688,7 +688,7 @@ run. Its tasks also have the metadata `reminder`. No request can set the field.
 | `GET` | `/v1/approvals` | List approvals (`?task_id=&state=`). |
 | `POST` | `/v1/approvals/{approval_id}/decision` | `{"decision":"approved","by":"user"}`. |
 | `POST` | `/v1/approvals/{approval_id}/hold` | Lift the time limit of a question that has `timeout_seconds`; `409` once decided. |
-| `GET` | `/v1/sessions/{session_id}/blocks` | What auto mode blocked, the hosts the sandbox refused (`tool` is `network`, `detail` the host) and the paths that `sandbox.filesystem.ask` closed to a command (`path`; `write`, `session_only` and `why` say how), newest first: `id`, `tool`, `detail`, `reason`, `at`, `approvable`; for one of a subagent that ended also its name (`agent`) and folder (`dir`). `subagent.finished` has their number (`blocked`). |
+| `GET` | `/v1/sessions/{session_id}/blocks` | What auto mode blocked, the hosts the sandbox refused (`tool` is `network`, `detail` the host) and the paths that `sandbox.filesystem.ask` closed to a command (`path`; `write`, `session_only` and `why` say how), newest first: `id`, `tool`, `detail`, `reason`, `refusal` (the reason of auto mode in parts, as in `tool.end`), `at`, `approvable`; for one of a subagent that ended also its name (`agent`) and folder (`dir`). `subagent.finished` has their number (`blocked`). |
 | `POST` | `/v1/sessions/{session_id}/blocks/{block_id}/approve` | Let that exact action run once, or with `{"always":true}` for the session. A host or a path: for the session, or with `always` in the user's settings; `409` when not `approvable`, or for `always` with `session_only`. |
 | `POST` | `/v1/approvals/{approval_id}/answer` | Answer a question: `{"answers":{"<question>":"<answer>"},"by":"user"}`. |
 

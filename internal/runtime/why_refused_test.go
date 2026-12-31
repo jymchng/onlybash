@@ -56,6 +56,17 @@ func TestRefusalInParts(t *testing.T) {
 	}
 }
 
+// The list of what auto mode blocked has the same parts.
+func TestBlockInParts(t *testing.T) {
+	t.Parallel()
+	modes := runtime.NewModes()
+	blockRun(t, modes, nil, "cp a .git/config")
+	blocks := modes.AutoBlocks("ses_b")
+	if len(blocks) != 1 || fmt.Sprint(blocks[0].Refusal) != "map[by:auto_mode writes:[map[files:.git/config why:protected]]]" {
+		t.Errorf("%+v", blocks)
+	}
+}
+
 func TestLimitInParts(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

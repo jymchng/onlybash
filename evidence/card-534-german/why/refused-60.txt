@@ -9,7 +9,7 @@ Thought for 0s, ran 1 shell command · 1 failed
 
 ● Done.
 
-✻ Brewed for 0s · done 18:55 · 2.0k tokens
+✻ Brewed for 0s · done 06:34 · 2.0k tokens
 
 ────────────────────────────────────────────────────────────
 ❯ Try "how does <filepath> work?"
@@ -27,7 +27,7 @@ Thought for 0s, ran 1 shell command · 1 failed
 
 ● Done.
 
-✻ Brewed for 0s · done 18:55 · 2.0k tokens
+✻ Brewed for 0s · done 06:34 · 2.0k tokens
 
 ❯ run: ls /nowhere
 
@@ -38,7 +38,7 @@ Thought for 0s, listed 1 directory · 1 failed
 
 ● Done.
 
-✻ Pondered for 0s · done 18:55 · 2.0k tokens
+✻ Pondered for 0s · done 06:34 · 2.0k tokens
 
 ────────────────────────────────────────────────────────────
 ❯ Try "how does <filepath> work?"
@@ -55,7 +55,7 @@ Thought for 0s, listed 1 directory · 1 failed
 
 ● Done.
 
-✻ Pondered for 0s · done 18:55 · 2.0k tokens
+✻ Pondered for 0s · done 06:34 · 2.0k tokens
 
 ❯ run: rm -rf ../else
 
@@ -67,7 +67,7 @@ Thought for 0s, ran 1 shell command · 1 failed
 
 ● Done.
 
-✻ Noodled for 0s · done 18:55 · 2.0k tokens
+✻ Noodled for 0s · done 06:34 · 2.0k tokens
   Blocked by auto mode
     rm -rf ../else
   ctrl+x o to allow it once
@@ -80,7 +80,7 @@ Thought for 0s, ran 1 shell command · 1 failed
   ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
 
 === en · /permissions
-✻ Brewed for 0s · done 18:55 · 2.0k tokens
+✻ Brewed for 0s · done 06:34 · 2.0k tokens
 
 ❯ run: ls /nowhere
 
@@ -91,7 +91,7 @@ Thought for 0s, listed 1 directory · 1 failed
 
 ● Done.
 
-✻ Pondered for 0s · done 18:55 · 2.0k tokens
+✻ Pondered for 0s · done 06:34 · 2.0k tokens
 
 ❯ run: rm -rf ../else
 
@@ -103,7 +103,7 @@ Thought for 0s, ran 1 shell command · 1 failed
 
 ● Done.
 
-✻ Noodled for 0s · done 18:55 · 2.0k tokens
+✻ Noodled for 0s · done 06:34 · 2.0k tokens
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
   Permissions  Recently blocked   Allow   Ask   Deny
   Workspace   Auto mode
@@ -160,7 +160,7 @@ Nachgedacht: 0s, 1 Befehl ausgeführt · 1 gescheitert
 
 ● Done.
 
-✻ Gebraut · 0s · fertig um 18:55 · 2,0k Token
+✻ Gebraut · 0s · fertig um 06:34 · 2,0k Token
 
 ────────────────────────────────────────────────────────────
 ❯ Versuche „Wie funktioniert <Dateipfad>?“
@@ -178,7 +178,7 @@ Nachgedacht: 0s, 1 Befehl ausgeführt · 1 gescheitert
 
 ● Done.
 
-✻ Gebraut · 0s · fertig um 18:55 · 2,0k Token
+✻ Gebraut · 0s · fertig um 06:34 · 2,0k Token
 
 ❯ run: ls /nowhere
 
@@ -189,7 +189,7 @@ Nachgedacht: 0s, 1 Ordner aufgelistet · 1 gescheitert
 
 ● Done.
 
-✻ Durchdacht · 0s · fertig um 18:56 · 2,0k Token
+✻ Durchdacht · 0s · fertig um 06:34 · 2,0k Token
 
 ────────────────────────────────────────────────────────────
 ❯ Versuche „Wie funktioniert <Dateipfad>?“
@@ -206,19 +206,20 @@ Nachgedacht: 0s, 1 Ordner aufgelistet · 1 gescheitert
 
 ● Done.
 
-✻ Durchdacht · 0s · fertig um 18:56 · 2,0k Token
+✻ Durchdacht · 0s · fertig um 06:34 · 2,0k Token
 
 ❯ run: rm -rf ../else
 
 ● Bash(rm -rf ../else)
   ⎿  Vom Auto-Modus blockiert: Es könnte etwas zerstören
      oder über das Projekt hinausreichen. Geschrieben würde:
-     ../else. /permissions kann es erlauben.
+     ../else (außerhalb des Projekts). /permissions kann es
+     erlauben.
 Nachgedacht: 0s, 1 Befehl ausgeführt · 1 gescheitert
 
 ● Done.
 
-✻ Ausgetüftelt · 0s · fertig um 18:56 · 2,0k Token
+✻ Ausgetüftelt · 0s · fertig um 06:35 · 2,0k Token
   Vom Auto-Modus blockiert
     rm -rf ../else
   ctrl+x o erlaubt es einmal
@@ -240,26 +241,27 @@ Nachgedacht: 0s, 1 Ordner aufgelistet · 1 gescheitert
 
 ● Done.
 
-✻ Durchdacht · 0s · fertig um 18:56 · 2,0k Token
+✻ Durchdacht · 0s · fertig um 06:34 · 2,0k Token
 
 ❯ run: rm -rf ../else
 
 ● Bash(rm -rf ../else)
   ⎿  Vom Auto-Modus blockiert: Es könnte etwas zerstören
      oder über das Projekt hinausreichen. Geschrieben würde:
-     ../else. /permissions kann es erlauben.
+     ../else (außerhalb des Projekts). /permissions kann es
+     erlauben.
 Nachgedacht: 0s, 1 Befehl ausgeführt · 1 gescheitert
 
 ● Done.
 
-✻ Ausgetüftelt · 0s · fertig um 18:56 · 2,0k Token
+✻ Ausgetüftelt · 0s · fertig um 06:35 · 2,0k Token
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
   Erlaubnisse  Blockiert   Erlauben   Fragen   Ablehnen
   Arbeitsbereich   Auto-Modus
   In dieser Unterhaltung abgelehnte Werkzeugaufrufe, neueste
   zuerst.
     Bash(rm -rf ../else)
-      Auto mode: it could be destructive or reach outside…
+      Vom Auto-Modus blockiert: Es könnte etwas zerstören…
     bash(touch x)
       Nicht ausgeführt: Die Regel Bash(touch *) in /var/t…
   ↓ bewegt · ←/→ wechselt · esc schließt

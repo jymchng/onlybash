@@ -402,7 +402,7 @@ func (e *EngineImpl) autoBlocked(ctx context.Context, cfg *Config, class permCla
 	}
 	cfg.Modes.listBlock(session, autoBlock{exact: detail, ranIn: cfg.Workspace, AutoBlock: core.AutoBlock{
 		ID: core.NewID("blk_"), Tool: tool, Detail: visibleCommand(shown), At: e.now(cfg), Approvable: approvable,
-		Reason: "Auto mode: " + strings.ToLower(reason[:1]) + reason[1:] + writes,
+		Reason: "Auto mode: " + strings.ToLower(reason[:1]) + reason[1:] + writes, Refusal: refusal.refusal,
 	}})
 	e.deniedHook(ctx, cfg, &refusal)
 	return &refusal
