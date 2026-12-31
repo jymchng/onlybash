@@ -144,7 +144,7 @@ func TestAnswersOnALine(t *testing.T) {
 			t.Errorf("%q: %v, want %v", text, got, want)
 		}
 	}
-	in := &person{Reader: bufio.NewReader(strings.NewReader("ja\n")), tty: strings.NewReader("")}
+	in := &person{answers: &answers{Reader: bufio.NewReader(strings.NewReader("ja\n")), tty: (*os.File)(nil)}}
 	var w bytes.Buffer
 	showFolder(aRepository(), in.words(), &w)
 	if askOnLine(aRepository(), in, &w) != folderYes || !strings.Contains(w.String(), "Vertraust du diesem Ordner? [j/n]") || strings.Contains(w.String(), "you") {
