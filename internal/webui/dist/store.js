@@ -43,7 +43,7 @@ export class Store extends EventTarget {
       const known = new Map((sessions.sessions || []).map((s) => [s.session_id, s]));
       const missing = [];
       for (const task of tasks.tasks || []) {
-        if (!task.session_id) continue;
+        if (!task.session_id || task.aside) continue;
         const row = this.rows.get(task.session_id) || { id: task.session_id };
         row.task = task;
         row.session = known.get(row.id) || row.session;
@@ -130,7 +130,7 @@ export class Store extends EventTarget {
       this.soon('task ' + e.task_id, async () => {
         const task = await api.task(e.task_id);
         this.parents.delete(e.task_id);
-        if (task.parent_task_id || !task.session_id) return;
+        if (task.parent_task_id || !task.session_id || task.aside) return;
         const row = this.rows.get(task.session_id) || { id: task.session_id };
         if (!row.task || row.task.task_id === task.task_id || task.created_at >= row.task.created_at) row.task = task;
         if (!row.session) row.session = await api.session(row.id).catch(() => ({}));

@@ -94,7 +94,7 @@ func readFolderTrusts() (s folderTrusts, path string, err error) {
 		return s, "", errors.New("the OnlyBash folder is not an absolute path (is HOME set?)")
 	}
 	path = filepath.Join(home, FolderTrustFile)
-	data, err := os.ReadFile(path)
+	data, err := disk.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return folderTrusts{Version: folderTrustVersion}, path, nil
 	}
@@ -352,6 +352,7 @@ type FolderQuestion struct {
 	Folder  string
 	Path    string   // the settings file
 	Lines   []string // what it sets, one printable line per key
+	Unread  []string // settings files that cannot be read, printable
 	Hash    string   // stands for exactly these settings
 	Trusted bool
 	Refused bool
@@ -422,7 +423,7 @@ func askAboutRepository(dir string, r repository) (*FolderQuestion, error) {
 		s, err := readKnown(path)
 		if err != nil {
 			all[path] = err.Error()
-			q.Lines = append(q.Lines, termtext.Printable(path+" cannot be read"))
+			q.Unread = append(q.Unread, termtext.Printable(path))
 			continue
 		}
 		risky := s.risky()

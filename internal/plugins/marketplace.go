@@ -115,7 +115,7 @@ func (s Store) marketplacePath(name string) string {
 }
 
 func (s Store) marketplaceFile(name string) (*Marketplace, error) {
-	data, err := os.ReadFile(s.marketplacePath(name))
+	data, err := disk.ReadFile(s.marketplacePath(name))
 	if err != nil {
 		return nil, err
 	}

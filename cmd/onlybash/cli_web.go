@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/tui"
 	"github.com/jymchng/onlybash/internal/web"
 	"github.com/jymchng/onlybash/internal/webui"
 )
@@ -125,7 +126,11 @@ func serveWeb(ctx context.Context, l net.Listener, reach web.Reach, conf *tls.Co
 		return err
 	}
 	defer func() { _ = devices.Ended(served) }()
-	s := web.New(web.Options{Reach: reach, TLS: conf, API: c, Devices: devices, Page: webui.Handler(), Version: version, Allowed: config.WebAllowed, MayStart: config.WebMayStart})
+	var commands []web.Command
+	for _, c := range tui.Commands() {
+		commands = append(commands, web.Command(c))
+	}
+	s := web.New(web.Options{Commands: commands, Reach: reach, TLS: conf, API: c, Devices: devices, Page: webui.Handler(), Version: version, Allowed: config.WebAllowed, MayStart: config.WebMayStart})
 	fmt.Fprintf(stdout, "The browser UI runs at %s until you press ctrl+c.\n", open)
 	if err := printLink(devices, open, stdout); err != nil {
 		return err

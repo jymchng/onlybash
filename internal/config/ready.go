@@ -84,27 +84,34 @@ func (c *Config) WithKey() []KeyFound {
 // ProviderProblem says what a provider lacks and the command that adds it, or
 // "" when it can be used. Every place that reports it uses these words.
 func (c *Config) ProviderProblem(name string) string {
+	return c.ProviderProblemIn(name, asIs)
+}
+
+func asIs(text string) string { return text }
+
+// ProviderProblemIn is ProviderProblem with each of its formats passed
+// through say, which may translate them.
+func (c *Config) ProviderProblemIn(name string, say func(string) string) string {
 	key, ps, ok := c.LookupProvider(name)
 	switch {
 	case !ok:
-		return fmt.Sprintf("There is no provider %s. To see them: onlybash config providers", auth.Shown(name))
+		return fmt.Sprintf(say("There is no provider %s. To see them: onlybash config providers"), auth.Shown(name))
 	case c.Configured(key):
 		return ""
 	case key == c.Provider && c.unchosen && len(c.withKey) > 0:
-		return "Several providers have a key (" + strings.Join(c.withKey, ", ") + "). Choose one: onlybash config set provider " + c.withKey[0]
+		return fmt.Sprintf(say("Several providers have a key (%s). Choose one: onlybash config set provider %s"), strings.Join(c.withKey, ", "), c.withKey[0])
 	case key == c.Provider && c.unchosen:
-		return "No model provider is set up. Sign in with ChatGPT: onlybash auth login codex · or store an API key: onlybash auth login anthropic · or see all providers: onlybash config providers"
+		return say("No model provider is set up. Sign in with ChatGPT: onlybash auth login codex · or store an API key: onlybash auth login anthropic · or see all providers: onlybash config providers")
 	case strings.EqualFold(ps.Auth, "chatgpt-oauth"):
-		return "ChatGPT is not signed in. Sign in: onlybash auth login codex"
+		return say("ChatGPT is not signed in. Sign in: onlybash auth login codex")
 	case ps.InCloud():
 		_, needs := CloudNeeds(ps.Auth)
-		return needs
+		return say(needs)
 	case ps.BaseURL == "":
-		return key + " has no address. Set it: onlybash config set providers." + key + ".baseUrl URL"
+		return fmt.Sprintf(say("%[1]s has no address. Set it: onlybash config set providers.%[1]s.baseUrl URL"), key)
 	}
-	or := ""
 	if len(ps.APIKeyEnv) > 0 {
-		or = " · or set the variable " + ps.APIKeyEnv[0]
+		return fmt.Sprintf(say("%[1]s has no API key. Store one: onlybash auth login %[1]s · or set the variable %[2]s"), key, ps.APIKeyEnv[0])
 	}
-	return key + " has no API key. Store one: onlybash auth login " + key + or
+	return fmt.Sprintf(say("%[1]s has no API key. Store one: onlybash auth login %[1]s"), key)
 }

@@ -187,6 +187,7 @@ func TestOddTerminals(t *testing.T) {
 			time.Sleep(10 * time.Millisecond)
 		}
 		p.resize(100, "Wednesday's celebration.", "auto mode on")
+		p.waitStill() // the words were there before the last size was drawn
 		p.wholeWords()
 		p.keys("PPage")
 		p.keys("PPage")

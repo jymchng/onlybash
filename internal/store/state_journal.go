@@ -294,7 +294,7 @@ type foundJournal struct {
 // first with its head or another one, was not saved; anything else that cannot
 // be read is an error.
 func readJournal(path string) (foundJournal, error) {
-	data, err := os.ReadFile(path)
+	data, err := disk.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return foundJournal{}, nil
 	}

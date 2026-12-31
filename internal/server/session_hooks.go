@@ -119,6 +119,10 @@ func (e *Executor) sessionHooks(ctx context.Context, session *core.Session, task
 	if task == nil {
 		return nil, nil, nil // nothing was ever run, so no project is known
 	}
+	task, err := e.asOpened(ctx, session, task)
+	if err != nil {
+		return nil, nil, err
+	}
 	t := *task // the run is over: nothing is required of it any more
 	t.Metadata = make(map[string]string, len(task.Metadata))
 	for k, v := range task.Metadata {

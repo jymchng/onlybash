@@ -157,7 +157,7 @@ func (m Manager) startLockPath() string { return filepath.Join(m.dir(), "startin
 // ControlKey returns the control key, creating it on first use.
 func (m Manager) ControlKey() (string, error) {
 	read := func() string {
-		b, _ := os.ReadFile(m.KeyPath())
+		b, _ := disk.ReadFile(m.KeyPath())
 		if key := strings.TrimSpace(string(b)); len(key) >= 32 {
 			return key
 		}
@@ -214,7 +214,7 @@ func (m Manager) checkWritable() error {
 
 // ReadLock returns the lock file, if present.
 func (m Manager) ReadLock() (*Lock, error) {
-	b, err := os.ReadFile(m.LockPath())
+	b, err := disk.ReadFile(m.LockPath())
 	if err != nil {
 		return nil, err
 	}
@@ -384,7 +384,7 @@ func (m Manager) WhileStopped(ctx context.Context, f func() error) error {
 }
 
 func holderDied(path string) bool {
-	b, err := os.ReadFile(path)
+	b, err := disk.ReadFile(path)
 	pid, perr := strconv.Atoi(strings.TrimSpace(string(b)))
 	return err == nil && perr == nil && !alive(pid)
 }

@@ -35,6 +35,8 @@ type SpendingStore interface {
 	// cost from day since on, in all or in one project, at most limit of them.
 	// Those with the same cost are ordered by their tokens.
 	ListConversationSpending(ctx context.Context, since, project string, limit int) ([]core.Spending, error)
+	// ConversationSpending is all that one conversation cost.
+	ConversationSpending(ctx context.Context, session string) (core.Spending, error)
 }
 
 // SpendingFile is beside the file store's state file. One JSON object a line,
@@ -121,7 +123,7 @@ func (b *spendingBook) open(path string, earlier func() []core.Spending) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.path = path
-	data, err := os.ReadFile(path)
+	data, err := disk.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		for _, s := range earlier() {
 			b.addLocked(s)
