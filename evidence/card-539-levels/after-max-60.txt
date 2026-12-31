@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-539/r/proj
+
+❯ /effort max
+  ⎿  Set effort level to max for this session only (max is
+     never saved): the hardest problems, when cost matters
+     least.
+
+❯ hello one
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello one
+
+✻ Brewed for 0s · done 11:47 · 120 tokens
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

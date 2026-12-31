@@ -1,0 +1,45 @@
+#### limit: none
+## --effort turbo
+effort=turbo
+## ONLYBASH_EFFORT_LEVEL=turbo
+effort=turbo
+## a skill's effort: warp
+effort=warp
+## --settings effortLevel
+effort=turbo
+## --settings that also raises the limit
+effort=turbo
+## the user's effortLevel
+effort=turbo
+## a repository's effortLevel
+effort=turbo
+#### limit: ,"maxEffortLevel":"low"
+## --effort turbo
+effort=low
+## ONLYBASH_EFFORT_LEVEL=turbo
+effort=low
+## a skill's effort: warp
+effort=low
+## --settings effortLevel
+effort=low
+## --settings that also raises the limit
+effort=low
+## the user's effortLevel
+effort=low
+## a repository's effortLevel
+effort=low
+#### limit: ,"maxEffortLevel":"xhigh"
+## --effort turbo
+effort=-
+## ONLYBASH_EFFORT_LEVEL=turbo
+effort=-
+## a skill's effort: warp
+effort=-
+## --settings effortLevel
+effort=-
+## --settings that also raises the limit
+effort=-
+## the user's effortLevel
+effort=-
+## a repository's effortLevel
+effort=-
