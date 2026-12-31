@@ -26,7 +26,7 @@ import (
 // the same. Only what has a mark on Enter goes there. A path is text.
 
 // markedFile is what a mark stands for: the file as it was then. If it has
-// something else in it on Enter it stays here.
+// something else in it on Enter, or a link leads elsewhere, it stays here.
 type markedFile struct {
 	path, place string
 	fileSeen

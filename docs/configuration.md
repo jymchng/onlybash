@@ -1189,8 +1189,8 @@ before the mark appears, is a path on the other computer. In some Windows
 terminals a dropped file arrives as single keys and stays text; copy its path and
 press Ctrl+V there.
 
-What goes is what you saw. If the file has changed since its mark appeared, it stays
-here; drop it again. The mark of a link names the file it leads to:
+What goes is what you saw. If the file has changed since its mark appeared, or a link
+leads to another file, it stays here; drop it again. The mark of a link names the file it leads to:
 `[File notes.txt (a link to id_rsa) → box]`. The other computer cannot ask for a
 file: nothing in its answers makes a mark or sends anything.
 

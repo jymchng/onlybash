@@ -414,6 +414,23 @@ func TestAChangedFileStaysHere(t *testing.T) {
 		t.Fatal(err)
 	}
 	sendsNothing(t, &m, h, mark)
+	// Another file with the same in it is not the one that the mark named.
+	same := dropped(t, "other.txt", "two")
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(same, link); err != nil {
+		t.Fatal(err)
+	}
+	if said := sendsNothing(t, &m, h, mark); !strings.Contains(said, "has changed since") {
+		t.Errorf("%s", said)
+	}
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secret, link); err != nil {
+		t.Fatal(err)
+	}
 	// A link says where it leads before anything is sent.
 	m.input.Reset()
 	m.width = 300

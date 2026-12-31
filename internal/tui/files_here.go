@@ -112,7 +112,7 @@ func (s *sending) send(ctx context.Context, c *client.Client, text string, metad
 			data, why := []byte(nil), i18n.T("Copy it there first.")
 			if able {
 				var now fileSeen
-				if data, now, why = readToSend(f.path, s.stays); why == "" && now.sum != f.sum {
+				if data, now, why = readToSend(f.path, s.stays); why == "" && now != f.fileSeen {
 					why = i18n.T("It has changed since it was put into the prompt. Drop it there again.")
 				}
 			}
