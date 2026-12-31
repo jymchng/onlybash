@@ -30,6 +30,9 @@ func TestLongTranscriptIsDrawnAside(t *testing.T) {
 	m = next.(model)
 	drawn := func() *cachedEntry { return m.transcript.laid[500].steps[0].text }
 	was := drawn()
+	if was.lines != nil || was.raw != "" {
+		t.Error("an entry keeps its text more than once")
+	}
 	if _ = m.View(); drawn() != was {
 		t.Error("what was drawn aside is drawn again")
 	}
@@ -52,6 +55,24 @@ func TestLongTranscriptIsDrawnAside(t *testing.T) {
 	anew := &transcriptView{width: m.transcript.width, entries: entries}
 	if anew.lay(&m); !slices.Equal(anew.lines, m.transcript.lines) {
 		t.Error("the lines are not those of a new view")
+	}
+}
+
+// Only the view has the list of all lines: 16 bytes for each, however short.
+func TestTranscriptDrawnAsideHasNoLines(t *testing.T) {
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 30
+	entries := []map[string]any{{"role": "user", "content": "one"}, {"role": "assistant", "content": "two\nthree"}}
+	aside := &transcriptView{aside: true, width: 100, entries: entries}
+	aside.lay(&m)
+	if len(aside.lines) > 1 || len(aside.laid) != len(entries) {
+		t.Fatalf("%d lines, %d entries", len(aside.lines), len(aside.laid))
+	}
+	view, anew := &transcriptView{width: 100, entries: entries, laid: aside.laid}, &transcriptView{width: 100, entries: entries}
+	view.lay(&m)
+	anew.lay(&m)
+	if len(view.lines) == 0 || !slices.Equal(view.lines, anew.lines) {
+		t.Errorf("from what was drawn aside: %q\nanew: %q", view.lines, anew.lines)
 	}
 }
 

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"flag"
 	"fmt"
 	"io"
@@ -10,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/term"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -168,9 +166,8 @@ func showFolder(q *config.FolderQuestion, in words, w io.Writer) {
 
 // person is who answers, on a terminal or, in tests, from a text.
 type person struct {
-	*bufio.Reader
-	tty io.Reader // the terminal, nil without one
-	no  string    // what a no is called in the dialog, "" for the usual words
+	*answers
+	no string // what a no is called in the dialog, "" for the usual words
 }
 
 // personAt is the person at in, nil when that is nil.
@@ -178,11 +175,7 @@ func personAt(in io.Reader, no string) *person {
 	if in == nil {
 		return nil
 	}
-	p := &person{Reader: bufio.NewReader(in), no: no}
-	if f, ok := in.(term.File); ok && term.IsTerminal(f.Fd()) {
-		p.tty = in
-	}
-	return p
+	return &person{answers: answersFrom(in), no: no}
 }
 
 // dialog reports whether p is asked with the dialog, drawn on w.
@@ -201,14 +194,23 @@ func (p *person) words() words {
 	return wordsFor(trustTexts)
 }
 
-// yesNo reads the answer to a question on a line.
-func (p *person) yesNo(in words, w io.Writer) folderAnswer {
-	line, _ := p.ReadString('\n')
-	answer := in.yesNo(strings.ToLower(strings.TrimSpace(line)))
-	if answer == folderLater {
-		fmt.Fprintln(w)
+// yesNo asks a question on a line, in the words of in, until the answer is
+// one. An empty line, or the end of the input, decides nothing.
+func (p *person) yesNo(in words, w io.Writer, question string) folderAnswer {
+	p.early = in.f(typedEarly)
+	for {
+		line, err := p.ask(w, in.f(question)+" ")
+		line = strings.ToLower(strings.TrimSpace(line))
+		answer := in.yesNo(line)
+		if answer != folderLater {
+			return answer
+		}
+		if line == "" || err != nil || p.tty == nil {
+			fmt.Fprintln(w)
+			return folderLater
+		}
+		fmt.Fprintln(w, in.f("Please answer y or n, or press Enter to decide later."))
 	}
-	return answer
 }
 
 // askFolder asks about a folder and records a yes or a no: with the dialog,
@@ -266,8 +268,8 @@ func askOnLine(q *config.FolderQuestion, in *person, w io.Writer) folderAnswer {
 	case q.Repository:
 		does = words.f("Yes works here and does not ask again, no starts nothing.")
 	}
-	say(w, "\n%s\n%s ", does, words.f("Do you trust this folder? [y/n]"))
-	return in.yesNo(words, w)
+	say(w, "\n%s\n", does)
+	return in.yesNo(words, w, "Do you trust this folder? [y/n]")
 }
 
 // startKind is how a command line starts a session in this folder.

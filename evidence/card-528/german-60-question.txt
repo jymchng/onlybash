@@ -1,0 +1,20 @@
+Nachgedacht: 0s
+
+● You said: hello
+
+✻ Gebraut · 0s · fertig um 12:18 · 120 Token
+
+❯ ask: Which colour is it?
+────────────────────────────────────────────────────────────
+  Fragen · Color
+
+  Which colour is it?
+
+  ❯ 1. Red
+       warm
+    2. Blue
+       cool
+    3. Etwas anderes eingeben
+
+  ↑/↓ bewegt · enter wählt · esc bricht ab
+

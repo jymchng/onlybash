@@ -154,7 +154,10 @@ func (s *Server) sendOnce(ctx context.Context, session, device, id, text, effort
 		}
 	}
 	agent, exec, meta, _ := server.BrowserTurn(tasks)
-	if err := withEffort(meta, effort); err != nil {
+	if err := withEffort(meta, effort, func() string {
+		_, name := s.api.ConversationModel(ctx, session, agent)
+		return name
+	}); err != nil {
 		return nil, err
 	}
 	exec.PermissionMode = mode // the one that was looked at, whatever it becomes meanwhile

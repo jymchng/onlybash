@@ -1,0 +1,20 @@
+Thought for 0s
+
+● You said: hello
+
+✻ Brewed for 0s · done 12:18 · 120 tokens
+
+❯ ask: Which colour is it?
+────────────────────────────────────────────────────────────
+  Ask · Color
+
+  Which colour is it?
+
+  ❯ 1. Red
+       warm
+    2. Blue
+       cool
+    3. Type something else
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

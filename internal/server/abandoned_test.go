@@ -130,6 +130,14 @@ func ends(t *testing.T, st store.Store, id string) (out []*core.Event) {
 	return out
 }
 
+// waitEnd waits for the event of a task's end: the state is stored before it.
+func waitEnd(t *testing.T, st store.Store, id string) {
+	t.Helper()
+	for end := time.Now().Add(20 * time.Second); len(ends(t, st, id)) == 0 && time.Now().Before(end); {
+		time.Sleep(25 * time.Millisecond)
+	}
+}
+
 // Two servers, and a database that is away for a quarter of an hour: the turns of both end
 // when it is back, once.
 func TestTurnsOutlastALongOutagePostgres(t *testing.T) {
@@ -167,7 +175,8 @@ func TestTurnsOutlastALongOutagePostgres(t *testing.T) {
 		if got.State != core.TaskCompleted || got.Result != "the answer" || all[i].calls.Load() != 1 {
 			t.Errorf("server %d: %s %q %q after %d questions to the model", i, got.State, got.Result, got.Error, all[i].calls.Load())
 		}
-		time.Sleep(200 * time.Millisecond)
+		waitEnd(t, look, id)
+		time.Sleep(200 * time.Millisecond) // a second one
 		if e := ends(t, look, id); len(e) != 1 {
 			t.Errorf("server %d: the turn ended %d times", i, len(e))
 		}

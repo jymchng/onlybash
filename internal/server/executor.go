@@ -915,7 +915,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	engine := runtime.NewEngine(e.engineOpts)
 	// Give this run the ability to create subagents. Depth bounds recursion;
 	// the delegator spawns scoped child agents and runs them in child sessions.
-	engine.SetDelegator(e.delegatorFor(task, depth))
+	at := depth
+	if at == 0 && s.teams.of(session.ID) == nil {
+		at = len(below) // written to again, a subagent stands where it did
+	}
+	engine.SetDelegator(e.delegatorFor(task, at))
 	if s.ext != nil && s.ext.localProjects && (depth == 0 || forked != nil) && projectWorkdir(task) != "" && !bare {
 		in := &sessionTrees{e: e, task: task, session: session, agent: agent, cfg: &cfg, engine: engine}
 		defer in.close()

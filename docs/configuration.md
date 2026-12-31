@@ -228,7 +228,11 @@ settings, and what the local ones set (`PgUp` and `PgDn` move through a long lis
   paste into it, is dropped, and so is the Enter behind it.
 * In a window that is too small to show the question, only no is possible.
 * In screen reader mode (`axScreenReader` in your own settings, or the variable) and with `TERM=dumb`
-  it is a line in the shell instead: `y` or `n`, then Enter.
+  it is a line in the shell instead: `y` or `n`, then Enter. Any other word asks again; an
+  empty line leaves it open. Here too, and at every other question that OnlyBash asks on a line
+  (`onlybash purge`, `hooks approve`, `plugin install`, …), only what you type after the
+  question answers it. What you typed before is dropped; on Linux and macOS a line says so. Answers that a
+  script sends through a pipe count as before.
 
 **In a git checkout** the question comes once per repository, before the terminal
 client opens or `--bg` starts a session, and before git runs there: the
@@ -3155,6 +3159,8 @@ on stderr), by `onlybash config check` and by `onlybash doctor`, each with its f
 | a `maxEffortLevel` that is no level | `low`, `medium`, `high`, `xhigh` or `max` |
 | `disableAutoMode` or `disableBypassPermissionsMode` with another value than `"disable"` | `"disable"` |
 | a `defaultMode` that does not exist | `auto`, `default`, `acceptEdits`, `plan`, `dontAsk` or `bypassPermissions` |
+| a value of `skillOverrides` that is empty or does not exist | `on`, `name-only`, `user-invocable-only` or `off` |
+| `remoteHosts.NAME.maxSessions` below 0 | the number of sessions that you allow |
 | a managed `requiredMinimumVersion` that is no version | a version such as `1.2.3` |
 | a `PreToolUse` hook on `Edit` or `Write` that must see every change | a `deny` rule such as `Edit(.env)`; [such hooks](#hooks-on-edit-and-write) hear only of files that a command names |
 

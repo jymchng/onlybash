@@ -562,6 +562,10 @@ func (l *loader) commands(raw json.RawMessage, onlyExtra bool) {
 	}
 	for _, c := range list {
 		if l.t.has(c) {
+			if !strings.HasSuffix(c, ".md") {
+				l.notMarkdown("commands", c)
+				continue
+			}
 			l.commandFile(strings.TrimSuffix(path.Base(c), ".md"), c)
 			continue
 		}
@@ -573,6 +577,11 @@ func (l *loader) commands(raw json.RawMessage, onlyExtra bool) {
 	}
 }
 
+// notMarkdown tells the author why a file that the manifest names is not there.
+func (l *loader) notMarkdown(key, file string) {
+	l.problem("%s: %s is not loaded: the name of a file listed here must end in .md, in small letters", key, file)
+}
+
 func (l *loader) agents(raw json.RawMessage, onlyExtra bool) {
 	var list []string
 	if set(raw) {
@@ -581,6 +590,9 @@ func (l *loader) agents(raw json.RawMessage, onlyExtra bool) {
 		list = []string{"agents"}
 	}
 	for _, a := range list {
+		if l.t.has(a) && !strings.HasSuffix(a, ".md") {
+			l.notMarkdown("agents", a)
+		}
 		for _, f := range l.t.paths() {
 			if (f == a || within(f, a)) && strings.HasSuffix(f, ".md") {
 				l.p.Agents = append(l.p.Agents, AgentFile{Plugin: l.p.Name, Path: f, Vars: l.varPairs()})
