@@ -101,6 +101,9 @@ type SessionDiff struct {
 	Patch string `json:"patch"` // as git writes it
 	// Cut: the patch was too long, and its last files are missing.
 	Cut bool `json:"cut,omitempty"`
+	// Behind: what the turn that runs now changed is missing, since its files
+	// could not be looked at in time.
+	Behind bool `json:"behind,omitempty"`
 	// Sizes has the bytes of the binary files, of which the patch says only
 	// that they changed.
 	Sizes map[string]int64 `json:"sizes,omitempty"`

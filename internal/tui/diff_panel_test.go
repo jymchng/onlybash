@@ -174,3 +174,16 @@ func TestDiffOfTurnsAndRepositories(t *testing.T) {
 		t.Errorf("a turn's file has an ask button:\n%s", v)
 	}
 }
+
+// The daemon could not look at the files of the turn that runs in time.
+func TestDiffWithoutTheTurnThatRuns(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"patch": "", "behind": true})
+	}))
+	defer ts.Close()
+	var got diffReadMsg
+	got.fromSession(t.Context(), client.New(ts.URL), "ses_a", "")
+	if got.err != nil || !strings.HasPrefix(got.note, "Without the turn that runs") {
+		t.Errorf("%q, %v", got.note, got.err)
+	}
+}

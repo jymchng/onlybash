@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"net/url"
 	"os"
@@ -13,7 +14,56 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/model"
 )
+
+// The files are there while the first turn still runs, and what may hold
+// secrets stays here then, too.
+func TestChangesOfTheFirstTurnWhileItRuns(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("needs git")
+	}
+	goOn := make(chan struct{})
+	answers := runs(`echo hello > made; echo KEY=sesame > .env`)
+	l := newLab(t, func(ctx context.Context, req model.Request) model.Message {
+		if req.Messages[len(req.Messages)-1].Role == model.RoleTool {
+			select {
+			case <-goOn:
+			case <-ctx.Done():
+			}
+		}
+		return answers(ctx, req)
+	})
+	if out, err := exec.Command("git", "-C", l.dir, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	k := l.turn("change them", core.PermBypass, nil)
+	b := l.browser()
+	at := "/web/sessions/" + k.SessionID + "/changes"
+	var got changes
+	var raw string
+	l.until("the files of the turn that runs", func() bool {
+		_, raw = b.do("GET", at, nil, nil)
+		got = changes{}
+		return json.Unmarshal([]byte(raw), &got) == nil && len(got.Files) == 2
+	})
+	if f := got.Files[0]; f.Path != ".env" || !f.Secret || f.Added != 0 {
+		t.Errorf("%s", raw)
+	}
+	if f := got.Files[1]; f.Path != "made" || f.Added != 1 || got.Behind || got.Reason != "" {
+		t.Errorf("%s", raw)
+	}
+	for name, want := range map[string]bool{"made": true, ".env": false} {
+		if _, body := b.do("GET", at+"?path="+name, nil, nil); strings.Contains(body, "+hello") != want || strings.Contains(body, "sesame") {
+			t.Errorf("%s: %s", name, body)
+		}
+	}
+	if now, err := l.api.GetTask(context.Background(), k.ID); err != nil || now.State.Terminal() {
+		t.Errorf("the turn is over: %+v, %v", now, err)
+	}
+	close(goOn)
+	l.over(k.ID)
+}
 
 // The files that a conversation changed, with their lines; of a file that may
 // hold secrets its name alone, and of nothing else anything.

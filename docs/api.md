@@ -387,7 +387,8 @@ after it (settings `fileSnapshots`, PRD-059).
 
 `GET /v1/sessions/{session_id}/diff` is what the kept turns changed together, and with
 `?task_id=tsk_…` what one did: `{"patch": "diff --git …"}`, at most 2 MiB (`"cut": true` when its
-last files are missing), or a `reason` why there is none. `sizes` has the bytes of the binary
+last files are missing), or a `reason` why there is none. Of a turn that still runs it is what the
+files are now; `behind: true` says that this turn is missing, since its files could not be looked at in time. `sizes` has the bytes of the binary
 files by name, and `withheld` the names in the patch that a `Read` rule under `deny` or `ask` is
 about, all of them when the rules cannot be read (`rules_asked: true` says that they were asked for); the patch itself has their lines.
 
