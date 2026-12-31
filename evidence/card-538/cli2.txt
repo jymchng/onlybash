@@ -1,0 +1,55 @@
+
+#### 332 defaultMode
+The command said: {"error":"This action needs the user's permission (manual mode), and nobody can be asked here. Report what you need to do instead of doing it.","ok":false}
+ls: cannot access 'made332': No such file or directory
+
+#### 211 read-only settings
+onlybash: theme is not saved: not saved, nothing was changed: access was refused; check the folder's permissions and try again (open /tmp/ob-538/home/.onlybash/settings.json: permission denied)
+exit 1
+
+#### 353 a mistyped rule stays
+onlybash: settings /tmp/ob-538/home/.onlybash/settings.json: unknown field unknownKey. If a newer version wrote it there, `onlybash update` installs one that knows it; else take it out of the file (`onlybash config check` shows every problem in the settings files)
+Bsh(ls)
+"Bash(ls"
+unknownKey
+
+#### 75 variable then ls
+The command said: {"error":"This action needs the user's permission (manual mode), and nobody can be asked here. Report what you need to do instead of doing it.","ok":false}
+
+#### 128 long heredoc naming a denied command
+The command said: {"error":"Permission to use bash has been denied by the rule \"Bash(git push *)\" in /tmp/ob-538/home/.onlybash/settings.json. Do not try to get the same effect another way; tell the user what you nee
+The command said: {"error":"Permission to use bash has been denied by the rule \"Bash(git push *)\" in /tmp/ob-538/home/.onlybash/settings.json. Do not try to get the same effect another way; tell the user what you nee
+
+#### 74 a shell that is a wrapper
+The command said: {"duration_ms":50,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"in-wrapper\n","timed_out":false}
+
+#### 283 reading a skill folder
+The command said: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_out":false}
+copy283
+
+#### 285 purge that cannot read
+sessions: there
+
+Nothing was deleted: see above what to delete by hand.
+  The project's own files.
+  What was spent (onlybash usage).
+  The daemon's log and pasted images, which are not kept by project.
+exit 1
+
+#### 318 a skill just saved
+FRESHWORD
+FRESHWORD True
+
+#### 149 skills of an added folder
+OTHWORD
+OTHWORD True
+
+#### 3 the folder is renamed
+The command said: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"/tmp/ob-538/ren2\n","timed_out":false}
+
+#### 271 AGENTS.md of a subfolder
+SUBWORD True
+
+#### 101 stop of nothing
+onlybash: /goal is a command of the terminal: it does nothing with -p. These work there: /model, /effort, /rename, /mcp, /config key=value, /init, /compact, /output-style, /skill-doctor, /import and skills
+1
