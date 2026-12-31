@@ -3640,12 +3640,11 @@ func Run(ctx context.Context, opts Options) error {
 	// Keep escape sequences (mouse reports) whole across reads: a split
 	// sequence would otherwise leak its tail into the composer as text.
 	statusKnown := make(chan bool, 1)
-	var long *longPastes
 	var keysIn *escapeReader
 	if in, cleanup, ok := inputEscapeOptions(os.Stdin); ok {
 		if r, ok := in.(*escapeReader); ok {
-			r.background, r.status, long, keysIn = make(chan bool, 1), statusKnown, r.long, r
-			programOpts = append(programOpts, tea.WithFilter(func(p tea.Model, msg tea.Msg) tea.Msg { return r.early.enterFor(p, long.whole(msg)) }))
+			r.background, r.status, keysIn = make(chan bool, 1), statusKnown, r
+			programOpts = append(programOpts, tea.WithFilter(r.typed))
 		}
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
@@ -3678,7 +3677,7 @@ func Run(ctx context.Context, opts Options) error {
 		fm, err = runScreenReader(run, m, file, programOpts)
 	} else {
 		var final tea.Model
-		final, err = tea.NewProgram(asProgram(m), append(append(programOpts, mouseOptions(long)...), tea.WithAltScreen())...).Run()
+		final, err = tea.NewProgram(asProgram(m), append(append(programOpts, mouseOptions(keysIn)...), tea.WithAltScreen())...).Run()
 		fm = fromProgram(final)
 		if fm != nil && fm.progressOn {
 			_, _ = io.WriteString(opts.Out, progressOff)

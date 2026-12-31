@@ -56,6 +56,15 @@ func earlyLine(b []byte) (line, rest []byte, ok bool) {
 	return line, rest, ok && len(line) > 0 && bytes.IndexByte(rest, '\n') < 0 && (len(rest) == 0 || rest[0] == 0x1b)
 }
 
+// typed is what a message from the terminal means: a long paste has its text and an
+// early line its Enter.
+func (r *escapeReader) typed(p tea.Model, msg tea.Msg) tea.Msg {
+	if r == nil {
+		return msg
+	}
+	return r.early.enterFor(p, r.long.whole(msg))
+}
+
 // enterFor gives the end of an early line back as the Enter that it was, where
 // that sends the prompt. It answers nothing: in a question, a list or a panel it
 // stays what it is, and the line a draft.
