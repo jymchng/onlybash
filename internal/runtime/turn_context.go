@@ -63,7 +63,7 @@ func loadTurnNotes(path string) *turnNotes {
 	if path == "" {
 		return n
 	}
-	if data, err := os.ReadFile(path); err == nil {
+	if data, err := disk.ReadFile(path); err == nil {
 		_ = json.Unmarshal(data, &n.notes)
 	}
 	return n

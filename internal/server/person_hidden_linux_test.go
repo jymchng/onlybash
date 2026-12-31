@@ -10,7 +10,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -60,6 +62,25 @@ func hidden(url string) (string, error) {
 	return body, err
 }
 
+// programsBelow lists what anyBelow finds.
+func programsBelow(self int) string {
+	var list strings.Builder
+	all, _ := filepath.Glob("/proc/[0-9]*")
+	for _, dir := range all {
+		pid, _ := strconv.Atoi(filepath.Base(dir))
+		if pid == self || zombie(pid) || originOf(pid, self) != fromCommand {
+			continue
+		}
+		args, _ := os.ReadFile(dir + "/cmdline")
+		most, _ := hardLimit(pid)
+		_, _ = fmt.Fprintf(&list, "  %d %.150q limit %d %v\n", pid, args, most, statOf(pid)[:2])
+	}
+	return list.String()
+}
+
+// noNamespace is the exit code of a test that could not get one.
+const noNamespace = 77
+
 // A program that hides its end of the connection is not taken for the person,
 // and the person is known by the daemon's socket. The test runs itself: as the
 // daemon, and as a program of it.
@@ -84,6 +105,41 @@ func TestHiddenProgram(t *testing.T) {
 	say := func(what, got string) { _, _ = fmt.Fprintf(os.Stdout, "%s=%q\n", what, got) }
 	url, sock := os.Getenv("OB_TEST_URL"), os.Getenv("OB_TEST_SOCK")
 	switch os.Getenv("OB_TEST_HIDDEN") {
+	case "":
+		// The commands of every OnlyBash on this computer count, those that the
+		// tests of other packages run beside this one too. So it runs where no
+		// other programs are to be seen.
+		c := again("init")
+		c.SysProcAttr = &syscall.SysProcAttr{
+			Cloneflags:  unix.CLONE_NEWUSER | unix.CLONE_NEWPID | unix.CLONE_NEWNS,
+			UidMappings: []syscall.SysProcIDMap{{ContainerID: os.Getuid(), HostID: os.Getuid(), Size: 1}},
+			GidMappings: []syscall.SysProcIDMap{{ContainerID: os.Getgid(), HostID: os.Getgid(), Size: 1}},
+			AmbientCaps: []uintptr{unix.CAP_SYS_ADMIN},
+		}
+		c.Stderr = nil // to out
+		out, err := c.CombinedOutput()
+		if err == nil {
+			return
+		}
+		if c.ProcessState != nil && c.ProcessState.ExitCode() != noNamespace {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		if os.Getenv("ONLYBASH_TEST_REQUIRE_SANDBOX") != "" {
+			t.Fatalf("no namespace of its own: %v %s", err, out)
+		}
+		t.Logf("other programs on this computer count too: no namespace of its own: %v %s", err, out)
+	case "init":
+		if err := unix.Mount("proc", "/proc", "proc", unix.MS_NOSUID|unix.MS_NODEV|unix.MS_NOEXEC, ""); err != nil {
+			fmt.Println("/proc:", err)
+			os.Exit(noNamespace)
+		}
+		_ = unix.Prctl(unix.PR_CAP_AMBIENT, unix.PR_CAP_AMBIENT_CLEAR_ALL, 0, 0, 0) // nobody below needs it
+		c := again("alone")
+		c.Stdout = os.Stdout
+		if err := c.Run(); err != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
 	case "daemon":
 		// Programs of other daemons on this computer have a higher one.
 		var l unix.Rlimit
@@ -100,7 +156,11 @@ func TestHiddenProgram(t *testing.T) {
 			if r.Header.Get("X-Wait") != "" {
 				time.Sleep(500 * time.Millisecond)
 			}
-			_, _ = io.WriteString(w, notAPerson(r))
+			why := notAPerson(r)
+			if why == fromHidden { // on failure it is to be seen which one counted
+				_, _ = fmt.Fprint(os.Stderr, "programs that count:\n"+programsBelow(os.Getpid()))
+			}
+			_, _ = io.WriteString(w, why)
 		}))
 		srv.Config.ConnContext = rememberOrigin
 		srv.Start()

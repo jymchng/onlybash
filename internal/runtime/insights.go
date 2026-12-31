@@ -232,7 +232,7 @@ func gather(ctx context.Context, cfg *Config, everywhere bool) (*pastWork, error
 		if p.Path == cfg.TranscriptPath {
 			continue
 		}
-		data, err := os.ReadFile(p.Path)
+		data, err := disk.ReadFile(p.Path)
 		if err != nil {
 			continue // it has no messages yet, or was deleted just now
 		}

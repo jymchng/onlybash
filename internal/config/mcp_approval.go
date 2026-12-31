@@ -89,7 +89,7 @@ func readMCPApprovals() (s mcpApprovals, path string, err error) {
 		return s, "", errors.New("MCP approvals: the OnlyBash folder is not an absolute path (is HOME set?)")
 	}
 	path = filepath.Join(home, MCPApprovalsFile)
-	data, err := os.ReadFile(path)
+	data, err := disk.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return mcpApprovals{Version: mcpApprovalsVersion}, path, nil
 	}

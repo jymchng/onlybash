@@ -54,7 +54,7 @@ func (m *model) toggleDraftStash() {
 		m.stashedDraft = nil
 		_, _, _, tok := slashToken(tail, m.input.Position())
 		m.menuOpen = tok && !m.opts.DisableSlashCommands && !m.shellMode
-		_, m.mentionOpen = activeMention(tail)
+		_, m.mentionOpen = m.openMention()
 		m.menuSel, m.mentionSel = 0, 0
 		if m.menuOpen {
 			m.markTop(true)

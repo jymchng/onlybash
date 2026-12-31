@@ -34,6 +34,9 @@ func TestModelListsAskedOnce(t *testing.T) {
 	srv, _ := executorHarness(t, nil)
 	home := t.TempDir()
 	t.Setenv("ONLYBASH_HOME", home)
+	// The stuck one is to end when it is cancelled, not after the 4 seconds
+	// that a list may take: the hundred below can need longer on Windows.
+	t.Setenv("ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS", "60000")
 	provider := `{"api":"openai","auth":"none","discoverModels":true,"baseUrl":%q}`
 	settings := fmt.Sprintf(`{"providers":{"fast":`+provider+`,"stuck":`+provider+`}}`, fast, stuck)
 	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(settings), 0o600); err != nil {

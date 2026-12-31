@@ -148,6 +148,8 @@ type Request struct {
 	// HasFallback says that another model takes over when this one is not
 	// available: a silent provider is then not asked again.
 	HasFallback bool
+	// oldMax sends MaxTokens by its older name (withoutRefusedMax).
+	oldMax bool
 }
 
 // Search limits a provider's web search. Allowed and Blocked are domains; the
