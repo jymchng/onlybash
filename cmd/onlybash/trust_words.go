@@ -91,6 +91,8 @@ var trustTexts = []string{
 	i18n.Mark("Yes works here and does not ask again, no starts nothing."),
 	i18n.Mark("Yes works here for this session, no starts nothing."),
 	i18n.Mark("Do you trust this folder? [y/n]"),
+	i18n.Mark("Please answer y or n, or press Enter to decide later."),
+	i18n.Mark("(What was typed before this question does not answer it.)"),
 	i18n.Mark("y"), i18n.Mark("yes"), i18n.Mark("n"), i18n.Mark("no"),
 	i18n.Mark("Not decided, so nothing was started."),
 	i18n.Mark("Not decided. These settings are ignored for now."),

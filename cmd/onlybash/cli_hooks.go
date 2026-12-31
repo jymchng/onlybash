@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -168,8 +167,7 @@ func hooksCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "onlybash hooks: not approved: there is no terminal to ask on; pass --hash with the hash above")
 		return exitError
 	default:
-		fmt.Fprint(stdout, "\nLet these hooks run? [y/N] ")
-		answer, _ := bufio.NewReader(in).ReadString('\n')
+		answer, _ := answersFrom(in).ask(stdout, "\nLet these hooks run? [y/N] ")
 		if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
 			fmt.Fprintln(stdout, "Not approved.")
 			return exitError

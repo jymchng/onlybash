@@ -4,7 +4,6 @@ package main
 // judge goes by, and the way back to the built-in ones.
 
 import (
-	"bufio"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -169,7 +168,7 @@ func resetRules(in io.Reader, yes bool, stdout, stderr io.Writer) int {
 				fmt.Fprintf(stdout, "  %s: %d\n", list, n)
 			}
 		}
-		if !agreed(bufio.NewReader(in), stdout, "Reset auto mode configuration to defaults?") {
+		if !agreed(answersFrom(in), stdout, "Reset auto mode configuration to defaults?") {
 			fmt.Fprintln(stdout, "Nothing was changed")
 			return exitError
 		}

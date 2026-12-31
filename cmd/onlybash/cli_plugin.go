@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -128,8 +127,8 @@ func (c pluginCLI) run(ctx context.Context, args []string) int {
 	if len(args) == 0 {
 		args = []string{"list"}
 	}
-	c.in = bufio.NewReader(c.in) // one for all questions
-	_ = loadedConfig()           // the settings' "env" may name the proxy
+	c.in = answersFrom(c.in) // one for all questions
+	_ = loadedConfig()       // the settings' "env" may name the proxy
 	cmd, rest := args[0], args[1:]
 	switch cmd {
 	case "help", "-h", "--help":
@@ -227,8 +226,8 @@ func (c pluginCLI) confirm(text []string, names, verb string) bool {
 		}
 		return false
 	}
-	line, _ := c.line(fmt.Sprintf("%s %s? It runs with your rights. [y/N] ", verb, names))
-	switch strings.ToLower(line) {
+	line, _ := c.in.(*answers).ask(c.out, fmt.Sprintf("%s %s? It runs with your rights. [y/N] ", verb, names))
+	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "y", "yes":
 		return true
 	}
@@ -266,7 +265,7 @@ func (c pluginCLI) install(ctx context.Context, arg, scope string) int {
 // line asks one question.
 func (c pluginCLI) line(prompt string) (string, error) {
 	fmt.Fprint(c.out, prompt)
-	line, err := c.in.(*bufio.Reader).ReadString('\n')
+	line, err := c.in.(*answers).ReadString('\n')
 	return strings.TrimSpace(line), err
 }
 
