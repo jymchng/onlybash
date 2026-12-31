@@ -30,7 +30,6 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/hooks"
-	llm "github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/server"
@@ -331,8 +330,8 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	switch said := envvar.Get(envvar.EffortLevel); strings.ToLower(said) {
 	case "", "auto", "unset":
 	default:
-		if level, _ := llm.ReadEffort(said); level == "" {
-			return usageError(stderr, "%s is %q: %s, or auto to send no level", envvar.EffortLevel, said, llm.EffortProblem(said))
+		if _, problem := readEffort(said); problem != "" {
+			return usageError(stderr, "%s is %q: %s, or auto to send no level", envvar.EffortLevel, said, problem)
 		}
 	}
 	var ultracode *bool
@@ -341,9 +340,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		effort, ultracode = "xhigh", &on
 	}
 	if effort != "" {
-		level, _ := llm.ReadEffort(effort)
-		if level == "" {
-			return usageError(stderr, "--effort %q: %s, or ultracode", effort, llm.EffortProblem(effort))
+		level, problem := readEffort(effort)
+		if problem != "" {
+			return usageError(stderr, "--effort %q: %s, or ultracode", effort, problem)
 		}
 		effort = level
 	}
