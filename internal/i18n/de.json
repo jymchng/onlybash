@@ -1795,6 +1795,8 @@
   "This conversation is open in %d other terminals too; they can't see each other's work": "Diese Unterhaltung ist auch in %d anderen Terminals offen; keines sieht die Arbeit der anderen",
   "This conversation is open in another terminal too; the two can't see each other's work": "Diese Unterhaltung ist auch in einem anderen Terminal offen; keines sieht die Arbeit des anderen",
   "This conversation was in bypassPermissions mode.\n  It continues in %s mode (shift+tab changes it).": "Diese Unterhaltung war im Modus bypassPermissions.\n  Sie geht im Modus %s weiter (shift+tab ändert ihn).",
+  "This conversation went back to an earlier message in another place.": "Diese Unterhaltung wurde an anderer Stelle auf eine frühere Nachricht zurückgesetzt.",
+  "This conversation went back to an earlier message in another place. What came after it is not in the conversation any more.": "Diese Unterhaltung wurde an anderer Stelle auf eine frühere Nachricht zurückgesetzt. Was danach kam, gehört nicht mehr zur Unterhaltung.",
   "This conversation works on %s, and its memory files are there. Ask for them in a prompt.": "Diese Unterhaltung arbeitet auf %s, und ihre Gedächtnis-Dateien liegen dort. Frag mit einer Eingabe danach.",
   "This file holds no text.": "Diese Datei enthält keinen Text.",
   "This file is %s.": "Diese Datei: %s.",

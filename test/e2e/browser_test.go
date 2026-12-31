@@ -275,6 +275,11 @@ func TestBrowserUI(t *testing.T) {
 		t.Errorf("the message is still in the conversation %d times", n)
 	}
 	page.Sees("renamed by phone")
+	// The terminal has it open, and shows it as it is now.
+	p.wait("This conversation went back to an earlier message in another place.")
+	if strings.Contains(p.screen(), "after it came back") {
+		t.Errorf("the terminal still shows what is gone:\n%s", p.screen())
+	}
 	page.Press("Send")
 	page.Sees("You said: after it came back")
 
