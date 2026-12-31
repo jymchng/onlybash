@@ -90,7 +90,9 @@ class Model(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         r = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        text, use = "Hello", {"prompt_tokens": 9, "completion_tokens": 1, "total_tokens": 10}
+        # The check of /goal asks for a verdict; "Hello" is none.
+        text = '{"met": true, "reason": "shown"}' if "Some goals can never be met" in json.dumps(r) else "Hello"
+        use = {"prompt_tokens": 9, "completion_tokens": 1, "total_tokens": 10}
         sse = lambda events: b"".join((f"event: {e['type']}\n" if "type" in e else "").encode() + b"data: " + json.dumps(e).encode() + b"\n\n" for e in events)
         if self.path.endswith("/messages"):
             m = {"id": "m", "type": "message", "role": "assistant", "model": r["model"], "content": [], "stop_reason": None, "usage": {"input_tokens": 9, "output_tokens": 1}}
