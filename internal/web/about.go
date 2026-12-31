@@ -309,7 +309,8 @@ func withEffort(meta map[string]string, effort string, name func() string) error
 		if err != nil {
 			return refuse(http.StatusConflict, "settings", "The effort cannot be chosen: "+visible(err.Error())+".")
 		}
-		if most := limits.Effort(name()); most != "" && slices.Index(model.EffortLevels, effort) > slices.Index(model.EffortLevels, most) {
+		// A level of one's own has no rank, so no limit lets it through.
+		if most := limits.Effort(name()); most != "" && (!model.KnownEffort(effort) || slices.Index(model.EffortLevels, effort) > slices.Index(model.EffortLevels, most)) {
 			return refuse(http.StatusForbidden, "effort_denied", "The settings allow this model an effort of "+most+" at most (maxEffortLevel).")
 		}
 	}
