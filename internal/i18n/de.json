@@ -2154,6 +2154,7 @@
   "done": "fertig",
   "done %s": "fertig um %s",
   "done:": "fertig:",
+  "draft restored": "Entwurf wieder da",
   "draft stashed": "Entwurf beiseitegelegt",
   "driven by the daemon": "vom Daemon gesteuert",
   "e.g., WebFetch or Bash(ls *)": "z. B. WebFetch oder Bash(ls *)",
