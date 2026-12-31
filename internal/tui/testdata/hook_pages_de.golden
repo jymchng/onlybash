@@ -46,7 +46,7 @@
                                                                                |   ine Kosten, mit den Daten des Ereignisses: Look at the tests
   Scripts this approval pins:                                                  |      er darf lesen und ohne Frage benutzen, was deine Regeln erlauben
      ./check.sh  sha256:2                                                      |
-                                                                               |   Skripte, für die diese Erlaubnis genau so gilt:
+                                                                               |   Erlaubt nur mit dem jetzigen Inhalt dieser Skripte:
   Changed since the last decision:                                             |      ./check.sh  sha256:2
      the hook definitions changed                                              |
      ./check.sh changed                                                        |   Geändert seit der letzten Entscheidung:
