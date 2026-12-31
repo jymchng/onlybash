@@ -33,7 +33,8 @@ func stopSelf() bool {
 // afterKill puts the terminal in order when the program was killed and could
 // not. The shell waits for a line, and a killed program ends its input
 // without one.
-const afterKill = `trap '' HUP INT QUIT TERM TSTP TTOU TTIN
+const afterKill = `: OnlyBash puts this terminal in order when it is killed
+trap '' HUP INT QUIT TERM TSTP TTOU TTIN
 read -r line || { stty sane <&3; printf '\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?1004l\033[?2004l\033[=0;1u\033[r\033[m\033[?25h\033[?1049l\r\n' >&3; } 2>/dev/null`
 
 // guard is that shell, for as long as the program shows its own screen.

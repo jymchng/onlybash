@@ -1,0 +1,20 @@
+
+[38;5;205m● [39mAgent[38;5;245m(helper-1)[39m
+  [38;5;245m⎿ [39m [38;5;245mAgent im Hintergrund (↓ verwaltet · ctrl+x a zeigt ihn)
+
+[38;5;205m● [39mAgent[38;5;245m(helper-2)[39m
+  [38;5;245m⎿ [39m [38;5;245mAgent im Hintergrund (↓ verwaltet · ctrl+x a zeigt ihn)
+Nachgedacht: 0s, 3 Agenten ausgeführt[39m
+
+[38;5;205m● [39mThe command is done.
+
+[38;5;245m✻ Gebraut · 0s · fertig um 12:18 · 240 Token[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [38;5;245mVersuche „Wie funktioniert <Dateipfad>?“[39m
+[38;5;245m────────────────────────────────────────────────────────────
+  ↑/↓ wählt[39m
+[38;5;205m❯ [1m● main[0m
+  [38;5;245m◯ helper-3  slow 600                                   1s[39m
+  [38;5;245m◯ helper-2  slow 600                                   1s[39m
+  [38;5;245m◯ helper-1  slow 600                                   1s[39m
+

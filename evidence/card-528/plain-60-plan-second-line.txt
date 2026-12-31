@@ -1,0 +1,20 @@
+Plan
+↑/↓ choose a line, type a comment · tab to go on · ctrl+g
+to edit · esc to close
+
+   1 # Plan
+❯  2
+   3 - read the file again and change it
+   4 - read the file again and change it
+   5 - read the file again and change it
+   6 - read the file again and change it
+   7 - read the file again and change it
+   8 - read the file again and change it
+   9 - read the file again and change it
+  10 - read the file again and change it
+  11 - read the file again and change it
+  12 - read the file again and change it
+  13 - read the file again and change it
+  14 - read the file again and change it
+  15 - read the file again and change it
+lines 1-15 of 42

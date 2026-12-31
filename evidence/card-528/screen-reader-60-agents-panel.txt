@@ -1,0 +1,20 @@
+tool: Agent(helper-3)
+  Initializing…
+tool: Agent(helper-1)
+  Initializing…
+tool: Agent(helper-2)
+  Initializing…
+tool: Agent(helper-3): Backgrounded agent (↓ to manage · ctr
+l+x a to view)
+tool: Agent(helper-1): Backgrounded agent (↓ to manage · ctr
+l+x a to view)
+tool: Agent(helper-2): Backgrounded agent (↓ to manage · ctr
+l+x a to view)
+Thought for 0s, ran 3 agents
+onlybash: The command is done.
+Brewed for 0s · done 12:18 · 240 tokens
+you: ● main
+◯ helper-1  slow 600, 0s
+◯ helper-3  slow 600, 0s
+◯ helper-2  slow 600, 0s
+>
