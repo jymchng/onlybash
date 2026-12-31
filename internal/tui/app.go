@@ -318,8 +318,7 @@ type model struct {
 	statusAsked    bool           // the agent is to write a status line
 	status         *statusState
 	statusRequests int               // answers of the model, for the status line
-	background     chan bool         // the terminal's answers: a light background
-	keysIn         *escapeReader     // the terminal's keys, nil without one
+	keysIn         *escapeReader     // the terminal's keys and answers, nil without one
 	notify         *notifier         // terminal notifications (PRD-072)
 	aside          *asides           // suggested prompt, recap (aside.go) and rate limits
 	outChars       int               // model output this turn, for the working line's ↓ tokens
@@ -3640,12 +3639,12 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	// Keep escape sequences (mouse reports) whole across reads: a split
 	// sequence would otherwise leak its tail into the composer as text.
-	background, statusKnown := make(chan bool, 1), make(chan bool, 1)
+	statusKnown := make(chan bool, 1)
 	var long *longPastes
 	var keysIn *escapeReader
 	if in, cleanup, ok := inputEscapeOptions(os.Stdin); ok {
 		if r, ok := in.(*escapeReader); ok {
-			r.background, r.status, long, keysIn = background, statusKnown, r.long, r
+			r.background, r.status, long, keysIn = make(chan bool, 1), statusKnown, r.long, r
 			programOpts = append(programOpts, tea.WithFilter(func(p tea.Model, msg tea.Msg) tea.Msg { return r.early.enterFor(p, long.whole(msg)) }))
 		}
 		defer cleanup()
@@ -3659,7 +3658,6 @@ func Run(ctx context.Context, opts Options) error {
 	m := new(model)
 	m.setUp(&opts)
 	m.keysIn = keysIn
-	m.background = background
 	if m.tab = newTabTitle(); m.tab != nil {
 		m.tab.known = statusKnown
 		_, _ = io.WriteString(opts.Out, keepTitle)

@@ -19,9 +19,13 @@ func TestEarlyLine(t *testing.T) {
 		"one\ntwo\n": "-", // perhaps a paste: not sent line by line
 		"hi\r":       "-",
 		"\x1b[A":     "-",
+		"hi\nmore":   "-",
+		// The terminal's answer and its focus report come right behind.
+		"hi\n\x1b]11;rgb:0000/0000/0000\x1b\\\x1b[I": "hi\x1b]11;rgb:0000/0000/0000\x1b\\\x1b[I",
+		"hi\n\x1b[Ione\n": "-",
 	} {
-		line, ok := earlyLine([]byte(in))
-		if got := string(line); ok != (want != "-") || ok && got != want {
+		line, rest, ok := earlyLine([]byte(in))
+		if got := string(line) + string(rest); ok != (want != "-") || ok && got != want {
 			t.Errorf("%q: %q, %v, want %q", in, got, ok, want)
 		}
 	}

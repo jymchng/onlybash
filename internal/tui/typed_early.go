@@ -40,18 +40,20 @@ func (r *escapeReader) takeEarly() {
 			break
 		}
 	}
-	if line, ok := earlyLine(r.pending); ok {
-		r.pending = append(line[:len(line):len(line)], '\n')
+	if line, rest, ok := earlyLine(r.pending); ok {
+		r.pending = append(append(line[:len(line):len(line)], '\n'), rest...)
 		r.early.enter.Store(true)
 	}
 }
 
-// earlyLine is the one line that b is, without its end. Several lines may be a
-// paste, which nothing marks as one yet: they stay a draft, so that nothing is
-// sent line by line.
-func earlyLine(b []byte) (line []byte, ok bool) {
-	line = bytes.TrimRight(b, "\n")
-	return line, len(line) < len(b) && len(line) > 0 && bytes.IndexByte(line, '\n') < 0
+// earlyLine is the one line that b begins with, and what the terminal itself
+// said behind it: its answers and focus reports come with the first read. Several
+// lines may be a paste, which nothing marks as one yet: they stay a draft, so
+// that nothing is sent line by line.
+func earlyLine(b []byte) (line, rest []byte, ok bool) {
+	line, rest, ok = bytes.Cut(b, []byte("\n"))
+	rest = bytes.TrimLeft(rest, "\n")
+	return line, rest, ok && len(line) > 0 && bytes.IndexByte(rest, '\n') < 0 && (len(rest) == 0 || rest[0] == 0x1b)
 }
 
 // enterFor gives the end of an early line back as the Enter that it was, where
