@@ -197,6 +197,7 @@ func (s *Server) spentBy(task *core.Task, tally *runTally, provider, session, of
 		sp := core.Spending{
 			Day: sentAt.Local().Format(time.DateOnly), Project: project, Model: modelID, Provider: provider, Session: session, CostUSD: usd,
 			InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, CacheReadTokens: u.CacheRead, CacheWriteTokens: u.CacheWrite,
+			WebSearches: u.WebSearches,
 		}
 		if !priced {
 			sp.UnpricedTokens = sp.Tokens()

@@ -80,7 +80,9 @@ decide goals. A prompt argument beside `--goal-max` is a usage error.
   `ask_user_question` and record their assumptions; a give-up question is
   answered "Stop", so the run fails. Text output prints progress lines on
   stderr and the summary on stdout; `--output-format json` prints one
-  `{"type":"result","subtype":"goal_flow","is_error","workflow_run_id","session_id","state","reason","summary","files_affected","goals":[{"goal_id","text","status","attempts"}],"usage","duration_ms"}`;
+  `{"type":"result","subtype":"goal_flow","is_error","workflow_run_id","session_id","state","reason","summary","files_affected","goals":[{"goal_id","text","status","attempts"}],"usage","duration_ms"}`
+  (the tokens in `usage` are those of the phases' own replies; `cost_usd` has their
+  subagents too, and is `null` when a phase's model has no price);
   background shells still running are reported as with plain `-p`
   (`background_shells`, or one line on stderr);
   `stream-json` prints every run event as `{"type":"system","subtype":"workflow","event":…}`
@@ -227,14 +229,15 @@ last of them. The names are those of Claude Code's Agent SDK. Each line has a
 | --- | --- |
 | `system`/`init`, the first one | `cwd`, `model`, `permissionMode`; `tools` (names); `mcp_servers` (`name`, `status`: `connected`, `failed`, `needs-auth`, `pending` while it waits for your approval, `disabled`, also when the settings block it); `mcp_server_errors` (`--mcp-config` entries that name no server: `name`, `type`, `message`); `slash_commands` (what a prompt can start with: skills, commands, and OnlyBash's own that [work with `-p`](#slash-commands), such as `model`); `skills`; `agents`; `output_style`; `onlybash_version`; `capabilities` with stream-json input (`interrupt`, and `can_use_tool` when [questions](#questions-to-the-program-and-interrupts) come to you); `plugins` (`name`, `path`); `plugin_errors` (`plugin`, `type`, `message`, and `path` for a `--plugin-dir`). The two error lists are absent when there is nothing to say |
 | `system`/`api_retry` | A model request waits to be sent again: `attempt`, `max_retries`, `retry_delay_ms`, `error_status` (`null` without an answer), `error` (`rate_limit`, `overloaded`, `server_error`, `authentication_failed`, `unknown`); `no_response` (`waited_ms`, `retry_wait_ms`) when the provider did not begin to answer in time |
-| `system`/`compact_boundary` | The conversation was summarised: `compact_metadata` with `trigger` (`manual`, or `auto`, also for a request that was too long), `pre_tokens` and `post_tokens` |
+| `system`/`compact_boundary` | The conversation was summarised: `compact_metadata` with `trigger` (`manual`, or `auto`, also for a request that was too long), `pre_tokens` and `post_tokens`: an estimate for the messages alone, without the system prompt and the tools, which stay |
 | `system`/`permission_denied` | A call was refused: `tool_name`, `tool_use_id`, `message` (what the model was told), and `agent_id` when it was a subagent's. Not for a refusal by a `PreToolUse` hook, and never with `--permission-prompt-tool` |
 | `system`/`hook_started`, `system`/`hook_response` | A hook began or ended: `hook_id`, `hook_name` (`Setup:init`, `PreToolUse:Bash`), `hook_event`; the second also `stdout`, `stderr`, `output` (both), `exit_code` and `outcome` (`success`, `error`, `cancelled`) |
 | `result`, the last one | `subtype`, `is_error`, `result`, `num_turns`, `duration_ms`, `duration_api_ms`, `stop_reason` (why the model's last reply ended; `tool_deferred` when a hook put a call off, which `deferred_tool_use` names), `terminal_reason` (why the run ended), `usage`, `modelUsage`, `total_cost_usd`, `permission_denials` (`tool_name`, `tool_use_id`, `tool_input`; every refused call, by a hook and of a subagent too); after a success also `ttft_ms` (how long the first reply took) and [`earlier_results`](#answers-before-the-last-one); after a failure `errors`, a list with the text that is in `result` too, and `api_error_status` when the provider answered with an HTTP error |
 
 `usage` counts the conversation's own requests, with
 `cache_read_input_tokens` and `cache_creation_input_tokens`. `modelUsage` and
-`total_cost_usd` count subagents and goal checks too, as in Claude Code.
+`total_cost_usd` count subagents, workflows and goal checks too, as in Claude Code.
+`webSearchRequests` are the searches that the provider made and charged, which are in the cost.
 
 **`total_cost_usd` is `null` when the price of a model is not known**, also when
 only one of several has none; that model's `costUSD` in `modelUsage` is `null`.

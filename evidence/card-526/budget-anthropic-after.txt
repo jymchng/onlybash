@@ -1,0 +1,12 @@
+== alone-flag (--max-budget-usd 0.4)
+bill $0.3604, over $0.40 by $-0.0396; the dearest request $0.0622, 13 requests; json says $0.36043109999999995, success: Heard.
+== alone-setting (,"defaultSessionBudgetUsd":0.4)
+bill $0.3541, over $0.40 by $-0.0459; the dearest request $0.0622, 13 requests; json says $0.35410815000000007, success: Heard.
+== agents-flag (--max-budget-usd 0.4)
+bill $0.4067, over $0.40 by $0.0067; the dearest request $0.0598, 12 requests; json says $0.40667955, error_max_budget_usd: budget exceeded: this turn cost $0.4067, with its subagents, of its $0.40 (--max-budget-usd, or the max_budget of the agent or task). To go on, send “continue”, which starts a turn with the whole budg
+== agents-setting (,"defaultSessionBudgetUsd":0.4)
+bill $0.4051, over $0.40 by $0.0051; the dearest request $0.0598, 12 requests; json says $0.405063, error_max_budget_usd: budget exceeded: this conversation cost $0.4051 of its $0.40 (setting defaultSessionBudgetUsd). To go on, raise it with “onlybash config set defaultSessionBudgetUsd AMOUNT”, or start a new conversatio
+== workflow-flag (--max-budget-usd 0.4)
+bill $0.4140, over $0.40 by $0.0140; the dearest request $0.0657, 12 requests; json says $0.41396774999999997, error_max_budget_usd: budget exceeded: this turn cost $0.4140, with its subagents, of its $0.40 (--max-budget-usd, or the max_budget of the agent or task). To go on, send “continue”, which starts a turn with the whole budg
+== workflow-setting (,"defaultSessionBudgetUsd":0.4)
+bill $0.4124, over $0.40 by $0.0124; the dearest request $0.0657, 12 requests; json says $0.41239875000000004, error_max_budget_usd: budget exceeded: this conversation cost $0.4124 of its $0.40 (setting defaultSessionBudgetUsd). To go on, raise it with “onlybash config set defaultSessionBudgetUsd AMOUNT”, or start a new conversatio

@@ -200,16 +200,6 @@ func (m *model) schedulesIn(id string) tea.Cmd {
 	}
 }
 
-// carryModel gives session to the /model choice of session from.
-func carryModel(ctx context.Context, c *client.Client, from, to string) {
-	if from == "" {
-		return
-	}
-	if s, err := c.GetSession(ctx, from); err == nil && (s.Model != "" || s.Provider != "") {
-		_ = c.SetSessionModel(ctx, to, s.Model, s.Provider)
-	}
-}
-
 // sessionWithModel makes this project's next session when the one before had
 // its own /model choice. "" leaves it to the first prompt, as ever.
 func sessionWithModel(ctx context.Context, c *client.Client, agentID, from string) (string, error) {

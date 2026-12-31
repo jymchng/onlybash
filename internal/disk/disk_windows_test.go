@@ -55,6 +55,34 @@ func TestFileInUse(t *testing.T) {
 	time.Sleep(3*time.Second - time.Since(start) + 100*time.Millisecond)
 }
 
+// A folder is deleted while a program that is ending still stands in it: that
+// is a handle on the folder which does not let it be deleted.
+func TestFolderInUse(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "git-1")
+	if err := os.MkdirAll(filepath.Join(dir, "objects"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	name, err := syscall.UTF16PtrFromString(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := syscall.CreateFile(name, syscall.GENERIC_READ, syscall.FILE_SHARE_READ|syscall.FILE_SHARE_WRITE, nil,
+		syscall.OPEN_EXISTING, syscall.FILE_FLAG_BACKUP_SEMANTICS, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(dir); !inUse(err) {
+		t.Errorf("a plain RemoveAll: %v", err)
+	}
+	time.AfterFunc(300*time.Millisecond, func() { _ = syscall.CloseHandle(h) })
+	if err := RemoveAll(dir); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("it is left: %v", err)
+	}
+}
+
 // A file is read at the moment another program replaces it.
 func TestReadWhileShut(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")

@@ -1,0 +1,53 @@
+── before
+status line $0.055040, context 12475 of 12075
+bill    4 answers, in 0, out 427, read 11979, write 5m 14618, 1h 0, searches 0: $0.064376
+── opened again
+status line $0.000000, context 0 of 0
+bill    4 answers, in 0, out 427, read 11979, write 5m 14618, 1h 0, searches 0: $0.064376
+── /usage
+● first done
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Context window
+  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  0% used
+  /compact frees it · /autocompact sets when it happens by itself
+
+  Session
+  Estimated cost:         nothing yet
+  Total duration (API):   0s
+  Total duration (wall):  5s
+  Turns:                  0
+  Usage:                  0 tokens
+  Prompt cache:           no requests yet
+
+  All conversations, the last 7 days
+    Total                          $0.06   27.0k tokens
+
+  By day
+    2026-12-29                     $0.06   27.0k tokens
+
+  By project
+    /tmp/ob526/tui-anthropic/repo  $0.06   27.0k tokens
+
+  By model
+    big-1 · standin                $0.06   26.9k tokens
+    small-1 · standin              <$0.01  149 tokens
+
+  Most expensive conversations
+    {"title": "A short title"}     $0.06   24.6k tokens
+    (deleted conversation)         <$0.01  2.4k tokens
+
+  Estimated from token counts and the prices in effect at the time.
+  Deleted conversations count.
+  Runs with --no-session-persistence do not.
+
+  d today · w 7 days · m 30 days · a all · p this project/all projects · r reload · ←/→ to switch ·
+  esc to close
+
+── one more turn
+status line $0.008269, context 12414 of 12114
+bill    5 answers, in 0, out 727, read 24054, write 5m 14657, 1h 0, searches 0: $0.072645
+── onlybash session get
+  tokens     0 / 0
+  spend      $0.0000 / unlimited

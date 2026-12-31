@@ -386,8 +386,14 @@ func goalFlowSummary(ctx context.Context, c *client.Client, run *core.WorkflowRu
 			res.Goals = append(res.Goals, goalFlowResultGoal{ID: g.ID, Text: g.Text, Status: string(g.Status), Attempts: g.Attempts})
 		}
 	}
-	var in, out, cost float64
+	var in, out, read, wrote, cost float64
+	priced := true
 	for _, id := range run.PhaseTasks {
+		// With the phase's subagents, whose tokens no event of it names.
+		if t, err := c.GetTask(ctx, id); err == nil && t.Spent != nil {
+			cost += t.Spent.OthersUSD
+			priced = priced && t.Spent.UnpricedTokens == 0
+		}
 		evs, err := c.Events(ctx, id, 0)
 		if err != nil {
 			continue
@@ -396,11 +402,16 @@ func goalFlowSummary(ctx context.Context, c *client.Client, run *core.WorkflowRu
 			if strings.HasPrefix(evs[i].Type, "task.") && evs[i].Data["input_tokens"] != nil {
 				f := func(k string) float64 { v, _ := evs[i].Data[k].(float64); return v }
 				in, out, cost = in+f("input_tokens"), out+f("output_tokens"), cost+f("cost_usd")
+				read, wrote = read+f("cache_read_tokens"), wrote+f("cache_write_tokens")
 				break
 			}
 		}
 	}
-	res.Usage = map[string]any{"input_tokens": int64(in), "output_tokens": int64(out), "cost_usd": cost, "phase_tasks": len(run.PhaseTasks)}
+	res.Usage = map[string]any{"input_tokens": int64(in), "output_tokens": int64(out), "cache_read_input_tokens": int64(read),
+		"cache_creation_input_tokens": int64(wrote), "cost_usd": cost, "phase_tasks": len(run.PhaseTasks)}
+	if !priced { // a part would look like the whole
+		res.Usage["cost_usd"] = nil
+	}
 	return res
 }
 
