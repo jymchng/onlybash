@@ -1,0 +1,36 @@
+$ onlybash mcp add db -- first
+Added stdio MCP server "db" (local scope)
+[exit 0]
+
+$ onlybash mcp add db -- second
+onlybash mcp: nothing was added: the local scope has a server "db" already. To replace it, remove it first: onlybash mcp remove -s local db
+[exit 1]
+
+$ onlybash mcp add-json db '{"command":"third"}'
+onlybash mcp: nothing was added: the local scope has a server "db" already. To replace it, remove it first: onlybash mcp remove -s local db
+[exit 1]
+
+$ onlybash mcp list
+db  local  first  ✘ failed: start first: exec: "first": executable file not found in $PATH
+[exit 0]
+
+$ onlybash mcp add -s user db -- mine
+Added stdio MCP server "db" (user scope)
+[exit 0]
+
+$ onlybash mcp remove db
+onlybash mcp: nothing was removed: "db" is in several scopes. Say which one: -s local, -s user
+[exit 1]
+
+$ onlybash mcp remove -s user db
+Removed MCP server "db" (user scope)
+[exit 0]
+
+$ onlybash mcp remove -s user db
+onlybash mcp: no server named "db" in the user scope
+[exit 1]
+
+$ onlybash mcp remove db
+Removed MCP server "db" (local scope)
+[exit 0]
+
