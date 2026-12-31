@@ -166,6 +166,7 @@ type effortChange struct {
 
 // effortCommand runs /effort.
 func (m *model) effortCommand(args string) {
+	m.opts.SavedEffort = m.opts.SavedEffort.WithLimits()
 	level, session := parseEffort(args)
 	if level == "" && !session && m.openEffort() {
 		return

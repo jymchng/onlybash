@@ -53,6 +53,7 @@ type infoSheet struct {
 
 // openInfo opens the sheet on a tab: one of settingsTabs, or "Goal".
 func (m *model) openInfo(tab string) {
+	m.opts.SavedEffort = m.opts.SavedEffort.WithLimits() // for Status
 	if tab == "Goal" || tab == "Goals" {
 		m.info = &infoSheet{tabs: []string{tab}}
 		m.menuOpen, m.mentionOpen = false, false

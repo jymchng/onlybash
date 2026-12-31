@@ -354,7 +354,7 @@ func (o *OpenAI) read(ctx context.Context, body openAIRequest, url string, resp 
 	if err != nil {
 		return nil, errs.Errorf("openai: read response: %w", err)
 	}
-	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) && namesAPI(string(raw)) == "" && !(body.ReasoningEffort != "" && refusesEffort(string(raw))) && !refusesMax(string(raw), body.maxName()) {
+	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) && namesAPI(string(raw)) == "" && !(body.ReasoningEffort != "" && fieldOf(statusProblem(o.cfg, body.Model, url, resp.StatusCode, raw)).refusesEffort(body.ReasoningEffort)) && !refusesMax(string(raw), body.maxName()) {
 		return nil, errStreamRefused
 	}
 	if resp.StatusCode != http.StatusOK {

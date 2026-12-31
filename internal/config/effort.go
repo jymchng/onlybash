@@ -41,6 +41,7 @@ type EffortSettings struct {
 	layers    []effortLayer // lowest first
 	providers *Settings
 	arg       *Settings
+	limits    []effortLayer // read again since (WithLimits), nil: those of layers
 }
 
 type effortLayer struct {
@@ -72,11 +73,30 @@ func (l *effortLayer) cap(id string) string {
 func (e *EffortSettings) Cap(id string) string {
 	out := ""
 	if e != nil {
-		for i := range e.layers {
-			out = lowerEffort(out, e.layers[i].cap(id))
+		layers := e.layers
+		if e.limits != nil {
+			layers = e.limits
+		}
+		for i := range layers {
+			out = lowerEffort(out, layers[i].cap(id))
 		}
 	}
 	return out
+}
+
+// WithLimits is e with the limits that the files have now: a run reads them
+// each time, while the levels hold from the start of a conversation.
+func (e *EffortSettings) WithLimits() *EffortSettings {
+	if e == nil {
+		return nil
+	}
+	now, err := LoadEffort(e.arg)
+	if err != nil {
+		return e
+	}
+	next := *e
+	next.limits = append([]effortLayer{}, now.layers...)
+	return &next
 }
 
 // lowerEffort is the lower of two levels that have a rank; "" is no level.
@@ -88,12 +108,12 @@ func lowerEffort(a, b string) string {
 }
 
 // CappedEffort is the level to ask a model for when level is wanted and most
-// is its Cap. Without a wanted level the provider's default counts, which can
-// be above: high for a Claude, medium or nothing known for the others. A level
-// that has no rank may be above too: with a Cap it counts as none.
+// is its Cap. A level that has no rank may be above it, so the Cap itself is
+// asked for. Without a wanted level the provider's default counts, which can
+// be above: high for a Claude, medium or nothing known for the others.
 func CappedEffort(id, level, most string) string {
-	if most != "" && !model.KnownEffort(level) {
-		level = ""
+	if level != "" && most != "" && !model.KnownEffort(level) {
+		return most
 	}
 	if level != "" {
 		return lowerEffort(level, most)

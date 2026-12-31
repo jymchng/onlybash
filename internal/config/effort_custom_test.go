@@ -6,11 +6,11 @@ import (
 )
 
 // A level of one's own has no rank, so no limit lets it through: what is sent
-// in its place is what is sent when nobody asks for a level (card #539).
+// in its place is the limit (card #539).
 func TestCustomEffortIsNotAboveTheLimit(t *testing.T) {
 	for _, c := range []struct{ id, most, want string }{
-		{"gpt-5.6", "low", "low"}, {"gpt-5.6", "medium", "medium"}, {"gpt-5.6", "high", ""}, {"gpt-5.6", "xhigh", ""},
-		{"claude-opus-4-8", "high", "high"}, {"claude-opus-4-8", "xhigh", ""},
+		{"gpt-5.6", "low", "low"}, {"gpt-5.6", "medium", "medium"}, {"gpt-5.6", "high", "high"}, {"gpt-5.6", "xhigh", "xhigh"},
+		{"claude-opus-4-8", "high", "high"}, {"claude-opus-4-8", "xhigh", "xhigh"},
 		{"gpt-5.6", "", "turbo"},
 	} {
 		if got := CappedEffort(c.id, "turbo", c.most); got != c.want {
@@ -92,4 +92,27 @@ func effortFilesLoaded(t *testing.T, user string) *EffortSettings {
 		t.Fatal(err)
 	}
 	return e
+}
+
+// A limit that is set while a program runs counts there too; the level does
+// not change with the file.
+func TestLimitsReadAgain(t *testing.T) {
+	effortFiles(t, map[string]string{"user": `{"effortLevel":"xhigh"}`})
+	e, err := LoadEffort(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range map[string]string{`{"effortLevel":"low","maxEffortLevel":"medium"}`: "medium", `{"effortLevel":"low"}`: "xhigh"} {
+		effortFiles(t, map[string]string{"user": file})
+		now := e.WithLimits()
+		if got := now.For("gpt-5.6").Level; got != "xhigh" {
+			t.Errorf("%s: the level is %q", file, got)
+		}
+		if got := now.Taken("openai", "gpt-5.6", "xhigh"); got != want {
+			t.Errorf("%s: runs at %q, want %q", file, got, want)
+		}
+	}
+	if (*EffortSettings)(nil).WithLimits() != nil {
+		t.Error("settings out of nothing")
+	}
 }

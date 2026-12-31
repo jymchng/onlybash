@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -45,16 +47,31 @@ func TestEffortOfOnesOwnAndTheLimit(t *testing.T) {
 	m := effortModel(t, `{"maxEffortLevel":"medium"}`)
 	wantIn(t, effortSaid(&m, "turbo --session"), "turbo (chosen in this session), which runs as medium: maxEffortLevel is set")
 	m = effortModel(t, `{"maxEffortLevel":"high"}`)
-	wantIn(t, effortSaid(&m, "turbo --session"), "which is not sent: maxEffortLevel is high")
+	wantIn(t, effortSaid(&m, "turbo --session"), "which runs as high: maxEffortLevel is set")
 	m = effortModel(t, `{"providers":{"openai":{"reasoning":{"efforts":["max"]}}}}`)
 	wantIn(t, effortSaid(&m, "turbo --session"), "but this model does not take it, so none is sent")
 }
 
+// A limit that comes while the program runs is what the next turn is held to.
+func TestLimitSetFromOutside(t *testing.T) {
+	m := effortModel(t, "")
+	effortSaid(&m, "xhigh --session")
+	wantIn(t, effortSaid(&m, "status"), "xhigh (chosen in this session)")
+	if err := os.WriteFile(filepath.Join(os.Getenv("ONLYBASH_HOME"), "settings.json"), []byte(`{"maxEffortLevel":"medium"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	wantIn(t, effortSaid(&m, "status"), "xhigh (chosen in this session), which runs as medium")
+	m.openInfo("Status")
+	wantIn(t, stripANSI(strings.Join(m.statusTab(), "\n")), "which runs as medium")
+}
+
 func TestEffortRefusedLevelNotice(t *testing.T) {
 	for want, data := range map[string]map[string]any{
-		"gw does not take effort max for m1. It takes low, high. So it runs at high for now.":                                    {"provider": "gw", "model": "m1", "effort": "max", "reason": "level", "used": "high", "takes": []any{"low", "high"}},
-		"gw does not take effort turbo for m1. So none is sent for now.":                                                         {"provider": "gw", "model": "m1", "effort": "turbo", "reason": "level"},
-		"effort turbo is not sent: maxEffortLevel is medium, and no level of your own passes a limit. The model runs at medium.": {"provider": "gw", "model": "m1", "effort": "turbo", "reason": "limit", "limit": "medium", "used": "medium"},
+		"gw does not take effort max for m1. It takes low, high. So it runs at high for now.":                                                  {"provider": "gw", "model": "m1", "effort": "max", "reason": "level", "used": "high", "takes": []any{"low", "high"}},
+		"gw does not take effort turbo for m1. So none is sent for now.":                                                                       {"provider": "gw", "model": "m1", "effort": "turbo", "reason": "level"},
+		"gw does not take effort low for m1. So none is sent for now. The model runs at its default, which may be above maxEffortLevel (low).": {"provider": "gw", "model": "m1", "effort": "low", "reason": "level", "limit": "low"},
+		"config set providers.gw.reasoning.efforts '[]' The model runs at its default, which may be above maxEffortLevel (low).":               {"provider": "gw", "model": "m1", "effort": "low", "limit": "low"},
+		"effort turbo is not sent: maxEffortLevel is medium, and no level of your own passes a limit. The model runs at medium.":               {"provider": "gw", "model": "m1", "effort": "turbo", "reason": "limit", "limit": "medium", "used": "medium"},
 	} {
 		m := newModel(plainOpts())
 		m.width = 60
