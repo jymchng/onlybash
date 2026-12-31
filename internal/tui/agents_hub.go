@@ -1262,10 +1262,15 @@ func (m *model) replyToSession(h hubSession, text string) tea.Cmd {
 	if h.Model != "" {
 		o.Model = h.Model
 	}
-	execution, meta := o.turnExecution(), taskMetadata(&o)
+	execution, meta, own := o.turnExecution(), taskMetadata(&o), m.ownFlags()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+		flags, err := keptBy(ctx, &o, c, h.SessionID, own)
+		if err != nil {
+			return agentActionMsg{key: h.SessionID, what: "reply", err: err}
+		}
+		putFlags(meta, flags)
 		if _, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{
 			Input: text, SessionID: h.SessionID, Execution: &execution, Metadata: meta,
 		}, ""); err != nil {

@@ -20,6 +20,7 @@ type viewPermissionMsg struct {
 	gen       int
 	title     string // the session's, generated when auto is set
 	auto      bool
+	flags     *viewedFlags // of one that the hub shows
 }
 
 // loadViewPermission saves the main conversation's mode (once per view) and
@@ -41,7 +42,9 @@ func (m *model) permissionSession() string {
 // refreshPermission reads the mode the session on screen runs with: another
 // terminal, or a turn it did not start, may have changed it.
 func (m *model) refreshPermission() tea.Cmd {
-	c, id, gen := m.opts.Client, m.permissionSession(), m.permGen
+	c, id, gen, o, own := m.opts.Client, m.permissionSession(), m.permGen, m.opts, m.ownFlags()
+	e := m.viewedEntry()
+	hub := e != nil && m.findEntry(e.TaskID) < 0
 	if c == nil || id == "" {
 		return nil
 	}
@@ -52,7 +55,13 @@ func (m *model) refreshPermission() tea.Cmd {
 		if err != nil || sess == nil {
 			return nil
 		}
-		return viewPermissionMsg{sessionID: id, mode: sess.PermissionMode, gen: gen, title: sess.Title, auto: sess.TitleAuto}
+		out := viewPermissionMsg{sessionID: id, mode: sess.PermissionMode, gen: gen, title: sess.Title, auto: sess.TitleAuto}
+		if hub {
+			if flags, err := keptBy(ctx, &o, c, id, own); err == nil && flags != nil { // else the prompt says why
+				out.flags = &viewedFlags{id, flags}
+			}
+		}
+		return out
 	}
 }
 
@@ -61,6 +70,12 @@ func (m *model) refreshPermission() tea.Cmd {
 func (m *model) applyViewPermission(msg viewPermissionMsg) {
 	if msg.sessionID == m.sessionID {
 		m.titled(msg.title, msg.auto)
+	}
+	if f := msg.flags; f != nil && f.session == m.permissionSession() {
+		if note := KeptNote(f.flags, m.ownFlags()); note != "" && (m.viewFlags == nil || m.viewFlags.session != f.session) {
+			m.toast, m.toastUntil = note, time.Now().Add(8*time.Second)
+		}
+		m.viewFlags = f
 	}
 	if msg.mode == "" || msg.sessionID != m.permissionSession() || msg.gen != m.permGen || len(m.permOut) > 0 {
 		return

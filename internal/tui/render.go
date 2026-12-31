@@ -29,6 +29,12 @@ type Plain bool
 type Options struct {
 	Execution     core.ExecutionConfig
 	InitialPrompt string
+	// Kept reads the flags that a conversation goes on with when a terminal
+	// with the flags own opens it, nil for those of the terminal. Own are the
+	// terminal's, while it goes on with a conversation's.
+	Kept   func(ctx context.Context, c *client.Client, sessionID string, own map[string]string) (map[string]string, error)
+	Own    *OwnFlags
+	limits map[string]string // see keptKeys
 	// GoalFlow starts a goal-max run once the TUI is up (onlybash
 	// --goal-max, PRD-026).
 	GoalFlow *GoalFlowStart

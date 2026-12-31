@@ -47,6 +47,7 @@ type resumedMsg struct {
 	mode      core.PermissionMode // the one it was in
 	tree      *core.SessionWorktree
 	mainAgent string
+	flags     map[string]string // that it keeps, nil for the terminal's
 	err       error
 }
 
@@ -68,6 +69,7 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 	sel, current, remote := strings.TrimSpace(args), m.sessionID, m.opts.RemoteServer
 	ws, _ := os.Getwd()
 	ws, _ = filepath.Abs(ws)
+	kept, own := m.opts.Kept, m.ownFlags()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
@@ -118,11 +120,17 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 		if err != nil {
 			return resumedMsg{command: command, err: err}
 		}
+		var flags map[string]string
+		if s.Background && kept != nil {
+			if flags, err = kept(ctx, c, s.ID, own); err != nil {
+				return resumedMsg{command: command, err: err}
+			}
+		}
 		title, auto := pick.title, pick.auto
 		if title == "" || s.TitleAuto {
 			title, auto = s.Title, s.Title == "" || s.TitleAuto
 		}
-		return resumedMsg{command: command, id: pick.id, title: title, auto: auto, entries: entries, earlier: earlier, mode: s.PermissionMode, tree: s.Worktree, mainAgent: s.MainAgent}
+		return resumedMsg{command: command, id: pick.id, title: title, auto: auto, entries: entries, earlier: earlier, mode: s.PermissionMode, tree: s.Worktree, mainAgent: s.MainAgent, flags: flags}
 	}
 }
 

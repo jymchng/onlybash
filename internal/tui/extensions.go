@@ -201,6 +201,9 @@ func taskMetadata(o *Options) map[string]string {
 	if len(o.DisallowedTools) > 0 {
 		md["disallowed_tools"] = strings.Join(o.DisallowedTools, "\n")
 	}
+	for k, v := range o.limits {
+		md[k] = v
+	}
 	if len(md) == 0 {
 		return nil
 	}

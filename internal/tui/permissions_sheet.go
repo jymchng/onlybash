@@ -168,10 +168,10 @@ func (m *model) permRules(list string) []config.PermissionRule {
 	switch list {
 	case "allow":
 		if !config.ManagedOnly().AllowManagedPermissionRulesOnly {
-			flags = m.opts.AllowedTools
+			flags = m.flagRules("allowed_tools", m.opts.AllowedTools)
 		}
 	case "deny":
-		flags = m.opts.DisallowedTools
+		flags = m.flagRules("disallowed_tools", m.opts.DisallowedTools)
 	}
 	for _, f := range flags {
 		if !seen[f] {
