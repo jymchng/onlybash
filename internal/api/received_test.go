@@ -55,6 +55,15 @@ func TestTakesPicturesAndFiles(t *testing.T) {
 	if w := send("/v1/pictures/"+id(20), b.Bytes()); w.Code != http.StatusCreated {
 		t.Errorf("room again: %d %s", w.Code, w.Body)
 	}
+	// Two pictures that wait can be too much together.
+	if err := os.Remove(filepath.Join(config.SentImagesDir(), id(2))); err != nil {
+		t.Fatal(err)
+	}
+	srv.received.keep(id(20), maxWaitBytes)
+	if w := send("/v1/pictures/"+id(2), b.Bytes()); w.Code != http.StatusConflict {
+		t.Errorf("over 64 MB: %d %s", w.Code, w.Body)
+	}
+	srv.received.keep(id(20), int64(b.Len()))
 	for name, c := range map[string]struct {
 		w    *httptest.ResponseRecorder
 		want int
@@ -62,6 +71,7 @@ func TestTakesPicturesAndFiles(t *testing.T) {
 		"not a picture":  {send("/v1/pictures/"+id(1), []byte("text")), http.StatusUnprocessableEntity},
 		"a path as name": {send("/v1/pictures/..%2f..%2fx", b.Bytes()), http.StatusBadRequest},
 		"too large":      {put(srv, "/v1/files/"+id(1), nil, runtime.MaxPictureBytes+1), http.StatusRequestEntityTooLarge},
+		"more than said": {put(srv, "/v1/files/"+id(1), make([]byte, runtime.MaxPictureBytes+1), 1), http.StatusRequestEntityTooLarge},
 		"no length":      {put(srv, "/v1/files/"+id(1), nil, -1), http.StatusLengthRequired},
 		"cut off":        {put(srv, "/v1/files/"+id(1), []byte("ab"), 1), http.StatusCreated},
 	} {
