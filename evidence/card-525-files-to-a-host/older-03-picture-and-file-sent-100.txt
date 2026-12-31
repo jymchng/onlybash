@@ -14,24 +14,24 @@ OnlyBash v0.1.0-dev · standin-1
 
 ● Hello from the stand-in. You said: hello from here
 
-❯ [Image #1]What is in the picture?
+❯ What is in the picture?
 
 Thought for 0s
 
-● Hello from the stand-in. You said: [Image #1]What is in the picture?
+● Hello from the stand-in. You said: What is in the picture?
 
-✻ Brewed for 0s · done 13:43 · 120 tokens
+✻ Brewed for 0s · done 06:27 · 120 tokens
 
 ❯ '/tmp/x/proj/plan (new).txt' what does it say?
 
+⚠ /tmp/x/proj/plan (new).txt was not sent: it is on this computer, and the
+  agent looks for this path on gpu. Copy it there first.
+
 Thought for 0s
 
-● Hello from the stand-in. You said: 8d5c72958685473576b2976225/plan (new).txt' what does it say?
+● Hello from the stand-in. You said: orkspace/wt/tmp-525/w/proj/plan (new).txt' what does it say?
 
-✻ Pondered for 0s · done 13:43 · 120 tokens
-
-
-
+✻ Pondered for 0s · done 06:27 · 120 tokens
 
 ───────────────────────────────────────────────────────────────────────────────────────── gpu:demo ─
 ❯ Try "how does <filepath> work?"

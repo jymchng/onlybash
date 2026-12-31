@@ -186,6 +186,18 @@ func TestFilesOverTheLimit(t *testing.T) {
 	if !strings.Contains(sent, big) || strings.Count(sent, "/home/there") != 10 {
 		t.Errorf("%s", sent)
 	}
+	// Each limit by itself: one file too large, and one too much with the rest.
+	if data, _, why := readToSend(big, allGo); data != nil || why != tooMuch() {
+		t.Errorf("33 MB: %q", why)
+	}
+	if err := os.Truncate(big, 25<<20); err != nil {
+		t.Fatal(err)
+	}
+	s = &sending{place: "gpu", stays: allGo, pictures: [][]byte{make([]byte, 40<<20)}, names: []string{"sent before"},
+		files: []*sentFile{{markedFile: asMarked(big), to: len(big), id: newSendID()}}}
+	if sent, told, err = s.send(context.Background(), c, big, map[string]string{}); err != nil || sent != big || len(told) != 1 || !strings.HasSuffix(told[0], tooMuch()) || len(h.puts) != 10 {
+		t.Errorf("65 MB: %q %q %v", sent, told, err)
+	}
 }
 
 func allGo(string) string { return "" }

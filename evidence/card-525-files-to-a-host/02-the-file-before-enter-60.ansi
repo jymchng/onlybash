@@ -6,35 +6,35 @@
 
 [38;5;205m● [39mHello from the stand-in. You said: hello from here
 
-[38;5;203m✗ A picture cannot be pasted for gpu. Copy the file there[39m
-[38;5;203m  and give its full path in the prompt.[39m
-
-[38;5;205m[48;5;236m❯ [39mWhat is in the picture? [49m
+[38;5;205m[48;5;236m❯ [39m[Image #1]What is in the picture? [49m
 
 [38;5;245mThought for 0s[39m
 
-[38;5;205m● [39mHello from the stand-in. You said: What is in the picture?
+[38;5;205m● [39mHello from the stand-in. You said: [Image #1]What is in
+  the picture?
 
-[38;5;245m✻ Brewed for 0s · done 13:46 · 120 tokens[39m
+[38;5;245m✻ Brewed for 0s · done 06:27 · 120 tokens[39m
 
-[38;5;205m[48;5;236m❯ [39m'/tmp/x/proj/plan (new).txt' what [49m
-[48;5;236m  does it say?                                            [49m
+[38;5;214m⚠ Goes to gpu with this prompt:[39m
+[38;5;214m  /tmp/x/proj/plan (new).txt[39m
 
-[38;5;214m⚠ /tmp/x/proj/plan (new).txt was not[39m
-[38;5;214m  sent: it is on this computer, and the agent looks for this
-  path on gpu. Copy it there first.[39m
 
-[38;5;245mThought for 0s[39m
 
-[38;5;205m● [39mHello from the stand-in. You said:
-  orkspace/wt/tmp-525/w/proj/plan (new).txt' what does it
-  say?
 
-[38;5;245m✻ Pondered for 0s · done 13:46 · 120 tokens[39m
+
+
+
+
+
+
+
+
+
+
 
 
 [38;5;245m───────────────────────────────────────────────── gpu:demo ─
-[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[39m❯ [File plan (new).txt → gpu][7m [0m
 [38;5;245m────────────────────────────────────────────────────────────
 [39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
 

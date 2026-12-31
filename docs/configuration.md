@@ -1176,7 +1176,7 @@ file it leads to count:
 * a file that the sandbox, if it is on, hides from commands by `denyRead` or `credentials.files`,
   unless `allowRead` opens it;
 * the files with OnlyBash's own keys;
-* folders, and files below `/proc`, `/sys` and `/dev`.
+* folders, pipes and devices, files below `/proc`, `/sys` and `/dev`, and others whose size is not what they hold.
 
 The rules go by the file's name and place. A copy of the file elsewhere, or a second
 hard link to it, is another file to them.
