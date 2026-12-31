@@ -216,8 +216,10 @@ func TestAppendEventsRoundTripsPostgres(t *testing.T) {
 	p, queries := openCountedPostgres(t)
 	statements := func(tasks int) int {
 		var evs []*core.Event
-		for i := range tasks {
-			evs = append(evs, &core.Event{TaskID: fmt.Sprintf("tsk_%d_%d", tasks, i), Type: "x", At: core.Now()})
+		for range tasks {
+			// Names of its own: the lock of a task is one for the whole
+			// database, and another run of the tests may use it, too.
+			evs = append(evs, &core.Event{TaskID: core.NewID(core.PrefixTask), Type: "x", At: core.Now()})
 		}
 		for round := range 2 {
 			queries.reset()
@@ -234,7 +236,7 @@ func TestAppendEventsRoundTripsPostgres(t *testing.T) {
 		return len(queries.statements())
 	}
 	if one, many := statements(1), statements(90); many != one || one > 1 {
-		t.Errorf("%d statements for one task, %d for 90", one, many)
+		t.Errorf("%d statements for one task, %d for 90; the last: %q", one, many, queries.statements())
 	}
 }
 
