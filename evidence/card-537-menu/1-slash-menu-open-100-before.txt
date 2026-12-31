@@ -1,0 +1,30 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.216 · standin-1
+/data/workspace/wt/tmp-537/run.PZ8N/proj
+
+
+
+
+
+
+
+
+
+
+❯ /config         Show the Effective Settings, or Save One (also /settings)
+  /context        Show What Fills the Context and What Would Help
+  /resume         Resume Another Conversation From This Project (also /continue)
+  /update-config  Change the Settings in Your Own Words (bundled)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /conexplore this machine
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
