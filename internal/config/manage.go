@@ -123,12 +123,17 @@ func CheckFiles() (read []string, problems []FileProblems) {
 			continue
 		}
 		var s Settings
+		data, repairs := readable(p, data)
 		if err := decodeSettings(data, &s); err != nil {
 			problems = append(problems, FileProblems{Path: p, Errors: []error{err}})
 			continue
 		}
-		if errs := s.Check(); len(errs) > 0 {
-			problems = append(problems, FileProblems{Path: p, Errors: errs})
+		found := s.Check()
+		for _, r := range repairs {
+			found = append(found, errs.Errorf("%s: the value cannot be read", r.key))
+		}
+		if len(found) > 0 {
+			problems = append(problems, FileProblems{Path: p, Errors: found})
 		}
 	}
 	return read, problems

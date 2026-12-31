@@ -868,6 +868,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	if due := m.hookNotice(was); due != nil {
 		cmd = tea.Batch(cmd, due)
 	}
+	if due := m.paidDue(); due != nil {
+		cmd = tea.Batch(cmd, due)
+	}
 	if due := m.sideDue(was); due != nil {
 		cmd = tea.Batch(cmd, due)
 	}
@@ -2063,7 +2066,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			return m, nil
 		}
 		m.history = append(m.history, m.styles.dim.Render(i18n.F(
-			"✻ Conversation compacted · %s → %s tokens · the next turn starts from the summary",
+			"✻ Conversation compacted · %s → %s tokens of messages · the next turn starts from the summary",
 			humanTokens(int64(msg.res.TokensBefore)), humanTokens(int64(msg.res.TokensAfter))))+"\n\n")
 		for _, s := range msg.res.HookMessages {
 			m.hookNote(s)
@@ -2133,7 +2136,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	case recapDueMsg:
 		return m, m.sendRecap(msg)
+	case paidMsg:
+		return m, m.applyPaid(msg)
 	case sideAnswerMsg:
+		m.asidePaid()
 		if msg.to != nil {
 			m.sideAnswered(msg)
 			return m, nil

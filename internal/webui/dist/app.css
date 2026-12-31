@@ -228,6 +228,12 @@ mark { background: none; color: var(--accent); font-weight: 600; }
 .offered { list-style: none; max-height: 38dvh; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--edge); border-radius: 6px; background: var(--raised); }
 .offered li { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; min-height: 44px; padding: 10px 12px; cursor: pointer; overflow-wrap: anywhere; }
 .offered li[aria-selected=true] { box-shadow: inset 3px 0 var(--accent); background: var(--said); }
+.offered .told small { flex: 1 0 100%; }
+.offered i { color: var(--dim); font-style: normal; font-size: .92rem; }
+.sidenote { margin-block: 12px; padding: 12px; border: 1px solid var(--edge); border-radius: 6px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: start; }
+.sidenote h2 { font: 700 .95rem/1.4 var(--mono); }
+.sidenote .asked { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sidenote .dim { color: var(--dim); font-size: .9rem; }
 .offered small { color: var(--dim); }
 .line { display: flex; gap: 8px; align-items: flex-end; padding-block: 8px calc(10px + env(safe-area-inset-bottom)); }
 .line .add { flex: none; width: 44px; padding: 0; text-align: center; font-size: 1.3rem; line-height: 1; }

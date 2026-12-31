@@ -323,6 +323,7 @@ func sandboxLayers(tries int) (user, managed *SandboxSettings, err error) {
 		err := readSettled(path, tries, func(data []byte) error {
 			var s Settings
 			own = nil
+			data, _ = readable(path, data)
 			err := decodeKnown(data, &s)
 			if err == nil { // elsewhere in the file they do not matter here
 				err = unknownKeysError(slices.DeleteFunc(slices.Clone(s.unknown), func(k unknownKey) bool {
