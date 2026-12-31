@@ -31,10 +31,13 @@ func (s textSink) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func TestAllThatIsTypedComes(t *testing.T) {
 	t.Parallel()
 	var all sync.WaitGroup
+	some := make(chan struct{}, 8) // programs at once
 	for _, how := range []string{"early", "typed", "pasted"} {
 		for _, letter := range []string{"x", "ä", "🙂"} {
 			for _, size := range []int{1, 159, 160, 161, 243, 250, 255, 256, 257, 512, 680, 3000} {
 				all.Go(func() {
+					some <- struct{}{}
+					defer func() { <-some }()
 					want := strings.Repeat("x", size%len(letter)) + strings.Repeat(letter, size/len(letter))
 					if got := whatComes(t, how, want); got != want {
 						t.Errorf("%s, %d bytes of %s: %d bytes came", how, size, letter, len(got))
@@ -63,7 +66,7 @@ func whatComes(t *testing.T, how, text string) (got string) {
 	p := tea.NewProgram(sink, tea.WithInput(r), tea.WithOutput(io.Discard), tea.WithoutSignalHandler(), tea.WithoutRenderer(), tea.WithFilter(r.typed))
 	ended := make(chan struct{})
 	go func() { defer close(ended); _, _ = p.Run() }()
-	defer func() { p.Kill(); <-ended }()
+	defer func() { p.Quit(); <-ended }() // unlike Kill it waits for the reading loop
 	switch how {
 	case "typed":
 		_, _ = w.WriteString(text)
