@@ -59,7 +59,7 @@ func goalFeedback(sessionID string, ev *core.Event) map[string]any {
 func goalVerdict(ev *core.Event) (goal, reason string, ended bool) {
 	goal, _ = ev.Data["goal"].(string)
 	reason, _ = ev.Data["reason"].(string)
-	return goal, reason, ev.Data["met"] == true || ev.Data["impossible"] == true
+	return goal, reason, ev.Data["met"] == true || ev.Data["impossible"] == true || ev.Data["idle"] == true
 }
 
 // sayGoal tells on stderr how a check went. A goal that was not reached is
@@ -79,6 +79,8 @@ func sayGoal(o *Options, ev *core.Event) {
 		line = "✘" + i18n.T(" Goal cannot be met ") + spent[1:] + ": " + reason
 	case ev.Data["limit"] == true && ended:
 		line = "◎" + i18n.T(" Goal ended by its own stop rule ") + spent[1:] + ": " + reason
+	case ev.Data["idle"] == true:
+		line = "◎" + i18n.T(" Goal not met: no tool was used in the last answers ") + spent[1:] + ": " + reason
 	case !o.Verbose && !isTTY(out):
 		return
 	case ended:

@@ -20,6 +20,7 @@ const goalUnread = 3
 type runGoal struct {
 	checks int
 	unread int // checks in a row without a verdict
+	idle   int // continuations since the last tool call, as with Stop hooks
 	ended  bool
 }
 
@@ -58,8 +59,10 @@ func (e *EngineImpl) notDone(ctx context.Context, cfg *Config, st *runState, las
 	if st.goal.unread++; !res.unread {
 		st.goal.unread = 0
 	}
-	st.goal.ended = res.Met || res.Impossible
-	e.emit(cfg, "goal.checked", map[string]any{"goal": goal, "met": res.Met, "limit": res.Limit, "impossible": res.Impossible,
+	idle := !res.Met && !res.Impossible && st.goal.idle >= stopHookRow()
+	st.goal.idle++
+	st.goal.ended = res.Met || res.Impossible || idle
+	e.emit(cfg, "goal.checked", map[string]any{"goal": goal, "met": res.Met, "limit": res.Limit, "impossible": res.Impossible, "idle": idle,
 		"reason": res.Reason, "turns": st.goal.checks, "elapsed_ms": spent.Milliseconds()})
 	switch {
 	case st.goal.ended:

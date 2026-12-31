@@ -38,6 +38,12 @@ func TestGoalAsThePromptOfPrint(t *testing.T) {
 		!strings.Contains(errOut, "Goal cannot be met") || !strings.Contains(errOut, "there are no tests") {
 		t.Errorf("%d %q %q", code, out, errOut)
 	}
+	t.Setenv("ONLYBASH_STOP_HOOK_BLOCK_CAP", "0")
+	if code, out, errOut := on([]string{"only talk", missing}, "-p", "/goal the tests pass"); code != exitOK || out != "only talk\n" ||
+		!strings.Contains(errOut, "Goal not met: no tool was used") || !strings.Contains(errOut, "no test ran") {
+		t.Errorf("%d %q %q", code, out, errOut)
+	}
+	t.Setenv("ONLYBASH_STOP_HOOK_BLOCK_CAP", "8")
 
 	code, out, _ := on([]string{"first", missing, "second", met}, "-p", "--output-format", "stream-json", "--verbose", "/goal the tests pass")
 	var said []string

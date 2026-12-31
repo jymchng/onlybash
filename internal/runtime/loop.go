@@ -1072,7 +1072,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 		}
 		if doneAt != 0 {
-			st.stopRow = 0 // it worked before it said it was done
+			st.stopRow, st.goal.idle = 0, 0 // it worked before it said it was done
 		}
 		if doneAt >= 0 && !stopTurn {
 			// The model says it is done; a Stop hook or its goal may disagree.

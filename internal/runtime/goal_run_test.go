@@ -45,6 +45,11 @@ func TestGoalOfARun(t *testing.T) {
 	if tr, _, err = goalRun(nil, say("1"), say("?"), say("2"), say("?"), say("3"), say("?"), say("4")); err == nil || !strings.Contains(err.Error(), "3 times in a row") || !tr.hasEvent("task.failed") {
 		t.Errorf("%v", err)
 	}
+	// Eight answers in a row that only talk end it, as with a Stop hook.
+	t.Setenv("ONLYBASH_STOP_HOOK_BLOCK_CAP", "2")
+	if tr, out, err = goalRun(nil, say("1"), missing, say("2"), missing, say("3"), missing, say("4")); err != nil || out != "3" || len(tr.script.requests) != 6 {
+		t.Errorf("%q %v, %d requests", out, err, len(tr.script.requests))
+	}
 	// A Stop hook goes first, and its "continue": false ends the run unchecked.
 	h := &fakeHooks{on: map[string]func(hooks.Request) hooks.Outcome{hooks.Stop: says(hooks.Outcome{Stop: true, StopReason: "enough"})}}
 	if tr, out, err = goalRun(h, say("first"), missing); err != nil || out != "first" || len(tr.script.requests) != 1 {

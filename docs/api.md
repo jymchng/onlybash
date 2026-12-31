@@ -1027,9 +1027,9 @@ warm attempt that failed is included in those three. After `overflow` the
 request is sent again; when it is still too long, the task fails with the
 provider's words, which name the limit, and with what was tried.
 
-`goal.checked` (`goal`, `met`, `limit`, `impossible`, `reason`, `turns`, `elapsed_ms`) is a check within
+`goal.checked` (`goal`, `met`, `limit`, `impossible`, `idle`, `reason`, `turns`, `elapsed_ms`) is a check within
 a run: a task with the metadata `goal` does not end before one says that its goal is met or cannot be,
-and goes on with the reason after each other (`onlybash -p "/goal …"`). A subagent does not get it.
+and goes on with the reason after each other; `idle` says that it ended because the last answers used no tool (`onlybash -p "/goal …"`). A subagent does not get it.
 
 `run.waiting` (`count`) says that a run which has answered has waited five seconds
 for its background agents and workflows; only for a turn with

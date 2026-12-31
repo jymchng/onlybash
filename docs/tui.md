@@ -239,12 +239,13 @@ The goal belongs to the session, not to the terminal: it is stored on the sessio
 onlybash -p "/goal go test ./... passes, or stop after 10 turns" --permission-mode auto --max-budget-usd 5
 ```
 
-The command ends when the check says that the condition holds, that a limit in it was reached, or that it can never hold. It then prints the last
+The command ends when the check says that the condition holds, that a limit in it was reached, or that it can never hold; also after eight
+continuations in a row without a tool call, as with a [Stop hook](configuration.md#hooks) (`ONLYBASH_STOP_HOOK_BLOCK_CAP`). It then prints the last
 answer, once. `--verbose` shows each check on stderr, as a terminal does by itself. With `--output-format stream-json` the reason of a check that found something missing is a
 `user` line that begins with `Stop hook feedback:`. All of it is one run: `--max-turns`, `--max-budget-usd` and `Ctrl+C` end it, and the
 checks count in its cost.
 
-The exit code is 0 also when the goal was not reached; stderr then says `Goal ended by its own stop rule` or `Goal cannot be met`, with the reason. It is 1 when the check
+The exit code is 0 also when the goal was not reached; stderr then says `Goal ended by its own stop rule`, `Goal cannot be met` or `Goal not met`, with the reason. It is 1 when the check
 cannot be made: the provider fails, or the model gave no verdict three times in a row. Give the goal a limit: without one a goal that is never met goes on until a budget ends it.
 The goal is not shown in other terminals, and `/goal` as text from standard input is a text like any other.
 

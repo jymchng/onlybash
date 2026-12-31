@@ -275,8 +275,8 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			calls[call.ID] = &openCall{denial: call}
 			emit(messageLine(sessionID, "assistant", opts.Model, block))
 		case "goal.checked":
-			flush()
 			if line := goalFeedback(sessionID, ev); line != nil {
+				flush() // else task.completed says the answer
 				emit(line)
 			}
 		case "hook.started", "hook.finished":
