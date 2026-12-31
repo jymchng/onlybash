@@ -134,6 +134,10 @@ type Request struct {
 	// leaves the provider's default. A model with fewer levels gets the
 	// nearest below (TakenEffort).
 	Effort string
+	// EffortCap is the highest level that may go out (maxEffortLevel), "" for
+	// no limit. Effort is within it already; it is for what ONLYBASH_EXTRA_BODY
+	// adds.
+	EffortCap string
 	// Search offers the provider's own web search. Only Anthropic's API is
 	// asked for it.
 	Search *Search

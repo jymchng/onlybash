@@ -186,7 +186,7 @@ Claude Code ([its page](https://code.claude.com/docs/en/managed-settings#keys-th
 | `requiredMinimumVersion` with a text that is no version | not there |
 
 Any other value of the wrong type stops every turn, as in your own files: `permissions.deny` and
-`permissions.ask` too, where Claude Code goes on without the list.
+`permissions.ask` too, where Claude Code goes on without the list. So does a `maxEffortLevel` that is no level.
 
 ### What a committed file may set
 
@@ -780,6 +780,32 @@ repository's too, so in the managed settings it holds for everyone. `/effort` an
 `/status` say what a level runs as. When nobody asks for a level, the limit itself is
 sent if the model's default may be above it: for a Claude model from `high` down, for
 others from `medium` down.
+
+Upper and lower case do not matter: `LOW` is `low`. A word that is no level stops every
+turn when it is in the managed settings; in another file it limits nothing, and the start says so.
+
+The limit covers:
+
+* the turns of a conversation and of its subagents, with the fallback models too, each with
+  its own limit;
+* the requests beside them: a summary (`/compact`), the answer about a fetched page, the title, a goal
+  check, `/insights`. They ask for no level, so they get the limit itself when it is `low` or
+  `medium`, where the model takes a level;
+* `ONLYBASH_EXTRA_BODY`: `reasoning_effort`, `reasoning.effort` and `output_config.effort` are left
+  out of it when they are above the limit or no level. The rest is sent as it is, and the conversation
+  says it once.
+
+It does not cover:
+
+* the provider's own default, where no level is sent: under a limit of `xhigh`, under `high` for a model that is
+  no Claude and for the requests beside the turns, and when the model or its provider takes no level;
+* other fields of `ONLYBASH_EXTRA_BODY` or of a provider's `reasoning.off` that a server may read as an
+  effort, such as a number of thinking tokens;
+* a turn that runs already: a changed limit counts from the next one;
+* what other programs send, a hook's or a tool's.
+
+`--bare` and `--setting-sources` can leave out the limit of your own and the project's files, never the
+managed one.
 
 The settings take `low`, `medium`, `high` and `xhigh`. `max` lasts for one
 session: choose it with `/effort max`, `--effort max` or the variable. All
@@ -3156,7 +3182,7 @@ on stderr), by `onlybash config check` and by `onlybash doctor`, each with its f
 | a name in `strictPluginOnlyCustomization` that is none of `skills`, `agents`, `hooks`, `mcp` | correct it: it locks nothing |
 | a key for the managed settings in another file | the managed file |
 | an entry of `allowedMcpServers` or `deniedMcpServers` that does not have exactly one of `serverName`, `serverCommand`, `serverUrl` | correct it: it matches nothing |
-| a `maxEffortLevel` that is no level | `low`, `medium`, `high`, `xhigh` or `max` |
+| a `maxEffortLevel` that is no level (in the managed settings it stops every turn) | `low`, `medium`, `high`, `xhigh` or `max` |
 | `disableAutoMode` or `disableBypassPermissionsMode` with another value than `"disable"` | `"disable"` |
 | a `defaultMode` that does not exist | `auto`, `default`, `acceptEdits`, `plan`, `dontAsk` or `bypassPermissions` |
 | a value of `skillOverrides` that is empty or does not exist | `on`, `name-only`, `user-invocable-only` or `off` |

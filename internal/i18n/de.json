@@ -1693,6 +1693,7 @@
   "The daemon is not back. ": "Der Daemon ist nicht zurück. ",
   "The debug log cannot be written. ": "Das Debug-Log ist nicht beschreibbar. ",
   "The diff is too large, so the model has to read these files itself: %s (at most %d kB are given)": "Der Diff ist zu groß, deshalb muss das Modell diese Dateien selbst lesen: %s (höchstens %d kB werden mitgegeben)",
+  "The effort %s in ONLYBASH_EXTRA_BODY is not sent: the settings allow %s an effort of %s at most (maxEffortLevel).": "Die Effort-Stufe %s in ONLYBASH_EXTRA_BODY wird nicht gesendet: Die Einstellungen erlauben %s höchstens Effort %s (maxEffortLevel).",
   "The file %s cannot be read: %s. Correct it. %s": "Die Datei %s ist nicht zu lesen: %s. Berichtige sie. %s",
   "The file is empty.": "Die Datei ist leer.",
   "The files are on the server's machine": "Die Dateien liegen auf dem Rechner des Servers",

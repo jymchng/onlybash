@@ -272,7 +272,7 @@ func (o *OpenAI) completeStream(ctx context.Context, req Request, h StreamHandle
 				return nil, errs.Errorf("openai: turn reasoning off: %w", err)
 			}
 		}
-		return withExtraBody(payload), nil
+		return withExtraBody(payload, req.EffortCap), nil
 	}
 	if h.Text != nil {
 		streamed := body
