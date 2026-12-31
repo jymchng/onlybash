@@ -318,6 +318,23 @@ func TestScreenReaderWaitsBeforeThePrompt(t *testing.T) {
 	}
 }
 
+// Who hears that the mode is on begins to type. Before the program reads the
+// keys an Enter is a line's end, and "hi" was not sent.
+func TestScreenReaderSaysItIsOnWhenItReads(t *testing.T) {
+	t.Parallel()
+	o, out := plainOpts(), bytes.Buffer{}
+	o.ScreenReader = "flag"
+	m := newModel(o)
+	r := newReaderModel(&m, &out)
+	if out.Len() > 0 {
+		t.Fatalf("too soon: %q", out.String())
+	}
+	r.Init() // comes once the terminal is set up
+	if got := out.String(); got != "[Screen Reader Mode: on via flag]\r\n" {
+		t.Errorf("got %q", got)
+	}
+}
+
 // With reduced motion the working line's sign stands still and the time
 // goes on once a second.
 func TestReducedMotion(t *testing.T) {

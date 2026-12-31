@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -42,6 +43,17 @@ func TestFilesAfterAt(t *testing.T) {
 	}
 	if _, got := b.names(k.SessionID, "atx", false); len(got) != 1 || got[0] != "notes/a.txt" {
 		t.Errorf("%q", got)
+	}
+	if runtime.GOOS != "windows" {
+		l.write(filepath.Join(l.dir, "notes", "zebra\nplain.txt"), "x")
+		l.write(filepath.Join(l.dir, "notes", "zebra.txt"), "x")
+		l.until("the new file", func() bool {
+			_, got := b.names(k.SessionID, "zebra", false)
+			return slices.Contains(got, "notes/zebra.txt")
+		})
+		if _, got := b.names(k.SessionID, "zebra", false); len(got) != 1 {
+			t.Errorf("a name with a line break is offered: %q", got)
+		}
 	}
 	if st, _ := b.names(k.SessionID, strings.Repeat("a", 301), false); st != 400 {
 		t.Error(st)

@@ -116,11 +116,11 @@ func nearest(key string, known []string) string {
 	return best
 }
 
-func unknownList(keys []unknownKey, most int) string {
+func unknownList(keys []unknownKey, most int, say func(string) string) string {
 	var out []string
 	for i, k := range keys {
 		if i == most {
-			out = append(out, fmt.Sprintf("and %d more", len(keys)-most))
+			out = append(out, fmt.Sprintf(say("and %d more"), len(keys)-most))
 			break
 		}
 		out = append(out, k.String())
@@ -133,9 +133,9 @@ func unknownKeysError(keys []unknownKey) error {
 	case 0:
 		return nil
 	case 1:
-		return errors.New("unknown field " + unknownList(keys, 1))
+		return errors.New("unknown field " + unknownList(keys, 1, asIs))
 	}
-	return errors.New("unknown fields " + unknownList(keys, 50))
+	return errors.New("unknown fields " + unknownList(keys, 50, asIs))
 }
 
 func (s *Settings) unknownError(path string) error {

@@ -48,6 +48,7 @@ func TestMCPAddWithOwnClient(t *testing.T) {
 	do(exitOK, "mcp", "add-json", "two", `{"type":"http","url":"`+address+`","oauth":{"clientId":"me","callbackPort":8080}}`, "--client-secret")
 	kept(true)
 	// Without the flag the client has no secret any more.
+	do(exitOK, "mcp", "remove", "two")
 	do(exitOK, "mcp", "add", "-t", "http", "two", address, "--client-id", "me")
 	kept(false)
 	do(exitOK, "mcp", "add", "-s", "project", "-t", "http", "two", address, "--client-id", "me", "--client-secret")

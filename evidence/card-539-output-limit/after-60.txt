@@ -1,0 +1,30 @@
+     sessions: careful work on harder problems.
+
+❯ hello one
+
+⚠ standin takes no output limit for standin-1, so a reply
+  can be as long as the model makes it until 07:22, then the
+  limit is tried again.
+
+⚠ standin takes no effort level for standin-1, so effort
+  high is left out for now. To never send one: onlybash
+  config set providers.standin.reasoning.efforts '[]'
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello one
+
+✻ Brewed for 0s · done 06:22 · 120 tokens
+
+❯ hello two
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello two
+
+✻ Pondered for 0s · done 06:22 · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

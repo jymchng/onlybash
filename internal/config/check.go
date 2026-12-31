@@ -43,6 +43,11 @@ func (s *Settings) Check() []error {
 			bad("permissions.defaultMode", s.Permissions.DefaultMode, "auto, default, acceptEdits, plan, dontAsk or bypassPermissions")
 		}
 	}
+	for _, k := range s.limits {
+		if strings.HasSuffix(k, "disableAutoMode") || strings.HasSuffix(k, "disableBypassPermissionsMode") {
+			found = append(found, errs.Errorf("%s: its only value is the text %q", k, lockWord))
+		}
+	}
 	if p := s.Permissions; p != nil {
 		for key, rules := range map[string][]string{"allow": p.Allow, "ask": p.Ask, "deny": p.Deny} {
 			for _, rule := range rules {

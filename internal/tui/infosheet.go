@@ -484,7 +484,7 @@ func (m *model) usageTab(width int) []string {
 		{i18n.T("Total duration (API)"), shortDuration(m.sessAPI.Round(time.Second))},
 		{i18n.T("Total duration (wall)"), shortDuration(wall)},
 		{i18n.T("Turns"), fmt.Sprint(m.sessTurns)},
-		{i18n.T("Usage"), i18n.F("%s tokens", humanTokens(m.sessTokens))},
+		{i18n.T("Usage"), sessionTokensText(m)},
 		{i18n.T("Prompt cache"), m.cacheText()},
 	})...)
 	if m.spending != nil {

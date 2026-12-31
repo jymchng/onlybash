@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"time"
 
@@ -19,7 +18,7 @@ func skillUsesPath() string { return filepath.Join(Home(), "skill-uses.json") }
 // SkillUses are the counts of CountSkill, nil when they cannot be read.
 func SkillUses() *skills.Uses {
 	u := &skills.Uses{}
-	raw, err := os.ReadFile(skillUsesPath())
+	raw, err := disk.ReadFile(skillUsesPath())
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}

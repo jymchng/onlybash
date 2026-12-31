@@ -20,6 +20,9 @@ type Spending struct {
 	// UnpricedTokens are those of replies whose model had no known price:
 	// CostUSD does not cover them.
 	UnpricedTokens int64 `json:"unpriced,omitempty"`
+	// WebSearches are those the provider made and charged. They are in
+	// CostUSD and are not kept: only the end of a turn tells them.
+	WebSearches int64 `json:"-"`
 }
 
 // Tokens is every token, read from the cache or not.
@@ -37,6 +40,7 @@ func (s *Spending) Add(o Spending) {
 	s.CacheWriteTokens += o.CacheWriteTokens
 	s.CostUSD += o.CostUSD
 	s.UnpricedTokens += o.UnpricedTokens
+	s.WebSearches += o.WebSearches
 }
 
 // Group is s as a line of a report. Its cost is nil when nothing had a price.
@@ -44,7 +48,7 @@ func (s *Spending) Add(o Spending) {
 //go:noinline
 func (s Spending) Group(name string) SpendingGroup {
 	g := SpendingGroup{Name: name, Tokens: s.Tokens(), InputTokens: s.InputTokens, OutputTokens: s.OutputTokens,
-		CacheReadTokens: s.CacheReadTokens, CacheWriteTokens: s.CacheWriteTokens, UnpricedTokens: s.UnpricedTokens}
+		CacheReadTokens: s.CacheReadTokens, CacheWriteTokens: s.CacheWriteTokens, UnpricedTokens: s.UnpricedTokens, WebSearches: s.WebSearches}
 	if g.UnpricedTokens < g.Tokens || g.Tokens == 0 {
 		g.CostUSD = &s.CostUSD
 	}
@@ -72,6 +76,9 @@ type SpendingReport struct {
 	ByModel []SpendingGroup `json:"by_model"`
 	// Project is the only one counted; "" for all.
 	Project string `json:"project,omitempty"`
+	// Conversation is the only one counted, on all days; then there is only
+	// Total. "" for all.
+	Conversation string `json:"conversation,omitempty"`
 	// ByConversation has the most expensive ones, MaxConversations at most.
 	ByConversation []ConversationSpending `json:"by_conversation"`
 	// Activity has every day with a reply, the oldest first, whatever Days
@@ -111,6 +118,8 @@ type SpendingGroup struct {
 	// it is only a part of what was spent.
 	CostUSD        *float64 `json:"cost_usd"`
 	UnpricedTokens int64    `json:"unpriced_tokens"`
+	// WebSearches are the provider's own, in the spending of a turn.
+	WebSearches int64 `json:"web_searches,omitempty"`
 	// ContextWindow is the model's, in the last event of a turn, when known.
 	ContextWindow int `json:"context_window,omitempty"`
 	// MaxOutputTokens is how long a reply can be, there too.

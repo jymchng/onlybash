@@ -98,7 +98,7 @@ func (l *List) load() error {
 	if l.read {
 		return nil
 	}
-	data, err := os.ReadFile(l.path)
+	data, err := disk.ReadFile(l.path)
 	if err == nil {
 		err = json.Unmarshal(data, &l.kept)
 	}
