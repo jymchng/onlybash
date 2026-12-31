@@ -29,6 +29,7 @@ export const words = {
   pictureNot: 'This file is no picture that the browser can read. PNG, JPEG, GIF and WebP can be sent.',
   withPictures: (n) => `With ${count(n, 'picture', 'pictures')}`,
   afterTurn: 'It has pictures, so it goes when the turn is over.',
+  whenRead: 'It goes as soon as the conversation is read.',
   newTitle: 'New conversation',
   new: 'New',
   all: 'All conversations',

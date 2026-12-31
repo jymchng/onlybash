@@ -85,7 +85,8 @@ on top. Archived ones are behind a button at its end. On a phone a conversation 
 * **A question** takes the place of the message line, with what is asked above the choices, whole. For the first 0.6 seconds
   a tap on it does not count, so that one meant for something else approves nothing. For the choices that hold for longer,
   go to the terminal.
-* **A message** to a turn that runs is read after its present step. One that could not be sent, or that no turn has read,
+* **A message** to a turn that runs is read after its present step. One that you send before the
+  conversation is read waits for that, and goes once. One that could not be sent, or that no turn has read,
   stays with *Send again*; it is never sent twice.
 * **`@`** in the message line offers the files and folders of the conversation's folder, as in the terminal: without what git
   ignores (unless `respectGitignore` is `false`), and without files that a `Read` rule under `deny` or `ask` is about. Choose with the
