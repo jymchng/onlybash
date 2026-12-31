@@ -79,7 +79,7 @@ func (m *model) startView() {
 	default:
 		var last focusFile
 		if path := m.opts.viewFile(); path != "" {
-			if data, err := os.ReadFile(path); err == nil {
+			if data, err := disk.ReadFile(path); err == nil {
 				_ = json.Unmarshal(data, &last)
 			}
 		}

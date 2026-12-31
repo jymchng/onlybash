@@ -126,7 +126,8 @@ func TestCrashIsRecordedAndTheNextDaemonStarts(t *testing.T) {
 }
 
 // The next daemon writes its lock over that of the one that crashed, while
-// whoever starts it reads the file again and again.
+// whoever starts it reads the file again and again. An error would say that no
+// daemon runs.
 func TestLockIsReplacedWhileItIsRead(t *testing.T) {
 	m := Manager{Home: t.TempDir()}
 	if err := m.WriteLock(Lock{PID: 1}); err != nil {
@@ -140,7 +141,9 @@ func TestLockIsReplacedWhileItIsRead(t *testing.T) {
 			case <-stop:
 				return
 			default:
-				_, _ = m.ReadLock()
+				if _, err := m.ReadLock(); err != nil {
+					t.Errorf("read: %v", err)
+				}
 				time.Sleep(100 * time.Microsecond)
 			}
 		}

@@ -91,6 +91,7 @@ type walk struct {
 	project string
 	env     []string
 	panes   int
+	said    bool            // a failure has told the screen and the log
 	known   map[string]bool // words no line may break in two
 }
 
@@ -124,6 +125,9 @@ func newWalk(t *testing.T) *walk {
 	openWalks.list = append(openWalks.list, w)
 	openWalks.Unlock()
 	t.Cleanup(func() {
+		if t.Failed() && !w.said {
+			t.Log(w.seen())
+		}
 		left := w.stop()
 		model.Close()
 		openWalks.Lock()
@@ -315,13 +319,36 @@ func (p *terminal) until(problem string, right func(screen string) bool) {
 
 func (p *terminal) fail(problem, screen string) {
 	p.t.Helper()
-	size := strings.TrimSpace(p.mustTmux("display-message", "-p", "-t", p.name, "#{pane_width} columns, #{pane_height} rows"))
-	log, _ := os.ReadFile(filepath.Join(p.dir, "home", ".onlybash", "daemon.log"))
-	if len(log) > 2000 {
-		log = log[len(log)-2000:]
+	size, _ := p.tmux("display-message", "-p", "-t", p.name, "#{pane_width} columns, #{pane_height} rows")
+	p.said = true
+	p.t.Fatalf("%s\n──── keys sent ────\n%s\n──── the last screen, %s ────\n%s\n%s",
+		problem, strings.Join(p.sent, " "), strings.TrimSpace(size), screen, p.daemonLog())
+}
+
+// seen is what a failure that did not come from a terminal's own wait leaves
+// out: every screen of the walk, and the daemon's log.
+func (w *walk) seen() string {
+	var b strings.Builder
+	names, err := w.tmux("list-sessions", "-F", "#{session_name}")
+	if err != nil {
+		fmt.Fprintf(&b, "──── no terminal: %v\n", err)
 	}
-	p.t.Fatalf("%s\n──── keys sent ────\n%s\n──── the last screen, %s ────\n%s\n──── end of the daemon's log ────\n%s",
-		problem, strings.Join(p.sent, " "), size, screen, log)
+	for _, name := range strings.Fields(names) {
+		screen, err := w.tmux("capture-pane", "-p", "-t", name)
+		if err != nil {
+			screen = err.Error()
+		}
+		fmt.Fprintf(&b, "──── the screen of terminal %s ────\n%s\n", name, strings.TrimRight(screen, "\n"))
+	}
+	return b.String() + w.daemonLog()
+}
+
+func (w *walk) daemonLog() string {
+	log, err := os.ReadFile(filepath.Join(w.dir, "home", ".onlybash", "daemon.log"))
+	if err != nil {
+		return "──── no daemon's log: " + err.Error()
+	}
+	return "──── end of the daemon's log ────\n" + string(log[max(0, len(log)-4000):])
 }
 
 // settled returns the screen once it stopped changing.

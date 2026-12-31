@@ -174,7 +174,7 @@ func TestCdCompletesFolders(t *testing.T) {
 	}
 	rows := func(m model) (out []string) {
 		if m.mentionOpen {
-			for _, r := range m.mentionTargets(activeToken(m.input.Value())) {
+			for _, r := range m.mentionTargets(m.mentionToken()) {
 				out = append(out, r.Token)
 			}
 		}

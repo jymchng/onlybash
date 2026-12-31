@@ -112,8 +112,12 @@ func newWalk(t *testing.T, prefix, home, project string) *walk {
 	w := &walk{t: t, prefix: prefix, home: home, project: project, state: filepath.Join(home, ".onlybash"), exe: filepath.Join(home, "bin", "onlybash.exe"), job: newJob(t)}
 	model := httptest.NewServer(http.HandlerFunc(standIn))
 	t.Cleanup(func() {
-		if b, err := os.ReadFile(filepath.Join(w.state, "daemon.log")); t.Failed() && err == nil {
-			t.Logf("end of the daemon's log:\n%s", b[max(0, len(b)-3000):])
+		if t.Failed() {
+			for _, c := range w.consoles {
+				t.Logf("the screen of %s:\n%s", c.name, c.show(false))
+			}
+			b, err := os.ReadFile(filepath.Join(w.state, "daemon.log"))
+			t.Logf("end of the daemon's log (%v):\n%s", err, b[max(0, len(b)-3000):])
 		}
 		for _, c := range w.consoles {
 			c.close()

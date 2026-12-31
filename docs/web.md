@@ -85,7 +85,8 @@ phone a conversation takes the whole page; from 860 pixels on the list stands be
 * **A question** takes the place of the message line, with what is asked above the choices, whole. For the first 0.6 seconds
   a tap on it does not count, so that one meant for something else approves nothing. For the choices that hold for longer,
   go to the terminal.
-* **A message** to a turn that runs is read after its present step. One that could not be sent, or that no turn has read,
+* **A message** to a turn that runs is read after its present step. One that you send before the
+  conversation is read waits for that, and goes once. One that could not be sent, or that no turn has read,
   stays with *Send again*; it is never sent twice.
 * **`@`** in the message line offers the files and folders of the conversation's folder, as in the terminal: without what git
   ignores (unless `respectGitignore` is `false`), and without files that a `Read` rule under `deny` or `ask` is about. Choose with the
@@ -275,7 +276,7 @@ on with `Last-Event-ID` when it is.
 | `POST /web/pictures`, the bytes of one | `201 {"name"}`, for `"pictures": [names]` in `send`, at most 10. `Content-Type: application/octet-stream`; a PNG, JPEG, GIF or WebP of at most 32 MB, with its `Content-Length`, else `413 too_large`, `422 bad_picture` or `411`. One at a time for a device and three for all, else `429`; at most 10 pictures and 64 MB of a device that are not sent, else `409 too_many`. A name is good for one message of the same device, for an hour and until it signs out or `onlybash web` ends; then the file is deleted. `send` answers `409 turn_runs` while a turn runs, `409 picture_gone` for a name that is not good, and `409 no_pictures` when the model cannot see them |
 | `POST /web/conversations {"like","text","id"}` | `202 {"task_id","session_id"}`. Begins a conversation in the folder of the conversation `like`; the setting, the folder and the trust are looked at again. `id` and `mentions` as in `send`; with another text or folder it is `409 conflict`. `403 off`, or `403 folder` with the reason. Five in 10 minutes for a device, else `429` |
 | `POST /web/sessions/{id}/compact {"instructions"}` | `200 {"before","after","messages"}`, in tokens, after up to 10 minutes. It goes on when the browser goes away. `409` while a turn runs, or when there is nothing to summarize |
-| `POST /web/sessions/{id}/aside {"question","earlier":[{"question","answer"}]}` or `{"recap":true}` | `200 {"answer"}`, after up to 3 minutes. It is asked in a copy of the conversation, without tools; the copy is deleted, also when the browser goes away. `503` while two others are answered |
+| `POST /web/sessions/{id}/aside {"question","earlier":[{"question","answer"}]}` or `{"recap":true}` | `200 {"answer"}`, after up to 3 minutes. It is asked in a copy of the conversation, without tools; the copy is deleted, also when the browser goes away. `503` while two others are answered, `502 no_answer` with the reason when its turn failed |
 | `POST /v1/tasks/{id}/cancel {}` | `200`, or `409` when it is over |
 | `POST /v1/approvals/{id}/answer {"answers","comment","confirmed"}` | `200`; `409 conflict` when it was answered already, here or elsewhere; `403 not_from_browser` for an answer that is not offered; `409 confirm_required` when `confirmed` is missing |
 | `POST /v1/approvals/{id}/decision {"decision":"denied"}` | `200`; only `denied` |

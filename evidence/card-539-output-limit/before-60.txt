@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.216
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-539/r/proj
+
+❯ /effort high
+  ⎿  Set effort level to high, saved for standin-1 in new
+     sessions: careful work on harder problems.
+
+❯ hello one
+
+✗ standin refused the request (HTTP 400). standin says:
+  Unsupported parameters: max_completion_tokens.
+
+❯ hello two
+
+✗ standin refused the request (HTTP 400). standin says:
+  Unsupported parameters: max_completion_tokens.
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

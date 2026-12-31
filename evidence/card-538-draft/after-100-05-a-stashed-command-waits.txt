@@ -1,0 +1,30 @@
+
+❯ say one
+
+Thought for 0s
+
+● Hello from the stand-in. You said: say one
+
+✻ Brewed for 0s · done 06:46 · 120 tokens
+
+❯ say two
+
+Thought for 0s
+
+● Hello from the stand-in. You said: say two
+
+✻ Pondered for 0s · done 06:47 · 120 tokens
+
+❯ say three
+
+Thought for 0s
+
+● Hello from the stand-in. You said: say three
+
+✻ Noodled for 0s · done 06:47 · 120 tokens
+                                                                                      draft stashed
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

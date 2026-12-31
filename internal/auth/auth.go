@@ -99,7 +99,7 @@ type fileShape struct {
 
 func (s *Store) read() (fileShape, error) {
 	var f fileShape
-	data, err := os.ReadFile(s.path)
+	data, err := disk.ReadFile(s.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return fileShape{Credentials: map[string]Credential{}}, nil
 	}

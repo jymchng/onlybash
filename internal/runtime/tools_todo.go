@@ -108,7 +108,7 @@ func loadTodos(path string) []TodoItem {
 	if path == "" {
 		return nil
 	}
-	data, err := os.ReadFile(path)
+	data, err := disk.ReadFile(path)
 	if err != nil {
 		return nil
 	}

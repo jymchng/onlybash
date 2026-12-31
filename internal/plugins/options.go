@@ -342,7 +342,7 @@ func (p *Plugin) Secrets() []string { return p.secrets }
 
 func (s Store) secrets() (map[string]map[string]any, error) {
 	all := map[string]map[string]any{}
-	data, err := os.ReadFile(s.secretsFile())
+	data, err := disk.ReadFile(s.secretsFile())
 	if errors.Is(err, fs.ErrNotExist) {
 		return all, nil
 	}
