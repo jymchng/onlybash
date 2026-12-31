@@ -1069,7 +1069,7 @@ one; once per provider and model while the daemon runs.
 
 `model.learned` (`turn`, `kind`, `provider`, `model`) says what a refusal of the
 provider said about the model, once a day for each thing: `output_limit` (`limit`
-tokens in one reply), `no_images`, `no_temperature`, `other_api` (`api` names it),
+tokens in one reply), `no_images`, `no_temperature`, `no_output_limit`, `other_api` (`api` names it),
 each with `until`, the time after which it is tried again; and `credit_limit`
 (`limit` tokens are paid for), for this request only.
 

@@ -129,6 +129,7 @@ yellow line in the conversation says each thing once a day (the event
 | what the credit pays for | OpenRouter `can only afford 5123` | this request only, and a line says so |
 | a prompt that is too long | `context_length_exceeded`, `prompt is too long`, Ollama `input length exceeds the context length`, llama.cpp `exceeds the available context size`, Bedrock `Input is too long`, Vertex `input token count` | the conversation is summarised and sent once more; nothing is kept |
 | no pictures | `does not support image input`, OpenRouter `No endpoints found that support image input`, vLLM `is not a multimodal model`, Mistral `Image input is not enabled`, llama.cpp `image input is not supported` | a note stands in their place, for an hour. Any other refusal that speaks of an image is about that picture: it is left out of this request |
+| no output limit by this name | `api` `openai`: `max_completion_tokens` or `max_tokens` in words such as `Unsupported parameters: …`, `Extra inputs are not permitted` | the other name; if that is refused too, no limit is sent, and a line says so. For an hour |
 | no effort level, no temperature | the name of the field in a refusal, when the same request without it is taken | left out for an hour |
 | another API | a refusal that names `/v1/responses` or `/messages`, when that answers | used for an hour |
 
