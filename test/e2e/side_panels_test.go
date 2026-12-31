@@ -78,7 +78,7 @@ func TestPanelsLeaveNothingBehind(t *testing.T) {
 				p.keys("Escape")
 				p.settled()
 				say("/plan open")
-				seen("plan", "read the file again")
+				seen("plan", "5 - read the file again") // its fifth line: the prompt has the words too
 				p.keys("Down")
 				p.settled()
 				seen("plan-second-line", "read the file again")

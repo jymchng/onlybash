@@ -1,0 +1,20 @@
+
+● Agent(helper-1)
+  ⎿  Agent im Hintergrund (↓ verwaltet · ctrl+x a zeigt ihn)
+
+● Agent(helper-2)
+  ⎿  Agent im Hintergrund (↓ verwaltet · ctrl+x a zeigt ihn)
+Nachgedacht: 0s, 3 Agenten ausgeführt
+
+● The command is done.
+
+✻ Gebraut · 0s · fertig um 12:18 · 240 Token
+────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────
+  ↑/↓ wählt
+❯ ● main
+  ◯ helper-3  slow 600                                   1s
+  ◯ helper-2  slow 600                                   1s
+  ◯ helper-1  slow 600                                   1s
+
