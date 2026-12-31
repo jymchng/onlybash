@@ -27,11 +27,20 @@ func TestAllocated(t *testing.T) {
 	}
 }
 
-// What a pool loses by chance with -race does not count.
-func TestAllocatedWithAPool(t *testing.T) {
-	pool := sync.Pool{New: func() any { return new([32 << 10]byte) }}
+// What pools lose by chance with -race does not count. Three together
+// keep everything in 42 of 100 calls: a frame of the TUI cost 13 KB more than
+// another now and then (TestPerformanceBudgetView).
+func TestAllocatedWithPools(t *testing.T) {
+	var pools [3]sync.Pool
+	for i := range pools {
+		pools[i].New = func() any { return new([32 << 10]byte) }
+	}
 	for range 20 {
-		if n, b := Allocated(func() { pool.Put(pool.Get()) }); n > 0 {
+		if n, b := Allocated(func() {
+			for i := range pools {
+				pools[i].Put(pools[i].Get())
+			}
+		}); n > 0 {
 			t.Fatalf("counted %d and %d bytes", n, b)
 		}
 	}
