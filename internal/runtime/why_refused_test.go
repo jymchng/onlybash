@@ -40,7 +40,7 @@ func TestRefusalInParts(t *testing.T) {
 	if got, want := refusal(settings, "touch x"), (map[string]any{"by": "rule", "rule": "Bash(touch *)", "source": settings}); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("%v, want %v", got, want)
 	}
-	if got := refusal("the agent file x", "touch x"); fmt.Sprint(got) != "map[by:rule rule:Bash(touch *)]" {
+	if got := refusal("the agent file x", "touch x"); fmt.Sprint(got) != "map[by:rule from:the agent file x rule:Bash(touch *)]" {
 		t.Errorf("a source in English words: %v", got)
 	}
 	if got := refusal(settings, "rm -rf d0"); fmt.Sprint(got) != "map[by:auto_mode]" {
@@ -48,8 +48,11 @@ func TestRefusalInParts(t *testing.T) {
 	}
 	outside := filepath.ToSlash(filepath.Join(t.TempDir(), "x")) // for the shell of Windows too
 	got := refusal(settings, "cp a "+outside)
-	if writes, _ := got["writes"].(string); got["by"] != "auto_mode" || filepath.ToSlash(writes) != outside {
+	if want := fmt.Sprintf("[map[files:%s why:outside]]", outside); got["by"] != "auto_mode" || filepath.ToSlash(fmt.Sprint(got["writes"])) != want {
 		t.Errorf("a file outside the project: %v", got)
+	}
+	if got := refusal(settings, "cp a .git/config"); fmt.Sprint(got["writes"]) != "[map[files:.git/config why:protected]]" {
+		t.Errorf("a protected file: %v", got)
 	}
 }
 

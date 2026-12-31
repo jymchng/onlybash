@@ -1191,9 +1191,12 @@ When a rule, a mode, a hook or the person did not let a call run, its
 `tool.end` has `refused`: what the model was told. `refused_by_hook` is `true`
 when a `PreToolUse` hook decided it. `refusal`, where there is one, says why in
 parts, for a client that speaks another language: `by` is `rule` (with `rule`
-and its `source`), `hook` (`reason`, `path` for one about a file), `auto_mode`
-(`reason`, none for the fixed checks; `writes`, files outside the project that
-the command names), `auto_mode_unchecked` (`reason`),
+and its `source`, a settings file, or `from`, which says in words where else it
+stands), `hook` (`reason`, `path` for one about a file), `auto_mode`
+(`reason`, none for the fixed checks; `writes`, a list of `files` that the
+command would write and `why` it may not: `outside`, `protected`,
+`folder_unknown`, `mode`, or `name_unknown` without files),
+`auto_mode_unchecked` (`reason`, and `approval`: why nobody allowed it),
 `outside` (`path`, `setting`) or `plan_mode`. A refusal without it is said by
 `refused` alone.
 

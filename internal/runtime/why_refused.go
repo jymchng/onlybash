@@ -20,13 +20,14 @@ func (r *toolResult) why(by string, pairs ...string) {
 	}
 }
 
-// byRule is why for a deny rule; its source is the settings file, if it has one.
+// byRule is why for a deny rule: source is its settings file, or from says in
+// words where else it stands, such as an agent file or a skill.
 func (r *toolResult) byRule(rules *PermissionRules, rule string) {
-	source := rules.source(rule)
-	if !filepath.IsAbs(source) {
-		source = "" // words, such as those for a rule of a skill
+	where := "source"
+	if !filepath.IsAbs(rules.source(rule)) {
+		where = "from"
 	}
-	r.why("rule", "rule", rule, "source", source)
+	r.why("rule", "rule", rule, where, rules.source(rule))
 }
 
 // limitOver says which limit a turn ended at, nil when none of them is over.

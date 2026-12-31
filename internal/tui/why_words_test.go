@@ -21,7 +21,12 @@ func TestRefusalInGerman(t *testing.T) {
 		{map[string]any{"by": "rule", "rule": "Bash(rm *)"}, "Nicht ausgeführt: Die Regel Bash(rm *) lehnt es ab. Die Regeln stehen in /permissions."},
 		{map[string]any{"by": "hook", "reason": "no pushes on Friday"}, "Nicht ausgeführt: Ein Hook hat es abgelehnt. Seine Begründung: no pushes on Friday"},
 		{map[string]any{"by": "auto_mode"}, "Vom Auto-Modus blockiert: Es könnte etwas zerstören oder über das Projekt hinausreichen. /permissions kann es erlauben."},
-		{map[string]any{"by": "auto_mode", "writes": "/etc/hosts"}, "Vom Auto-Modus blockiert: Es könnte etwas zerstören oder über das Projekt hinausreichen. Geschrieben würde: /etc/hosts. /permissions kann es erlauben."},
+		{map[string]any{"by": "rule", "rule": "Bash(rm *)", "from": "the skill tidy"}, "Nicht ausgeführt: Die Regel Bash(rm *) lehnt es ab. Woher sie kommt, im Wortlaut: the skill tidy"},
+		{map[string]any{"by": "auto_mode", "writes": []any{map[string]any{"files": "/etc/hosts", "why": "outside"}, map[string]any{"files": ".git/config", "why": "protected"}, map[string]any{"why": "name_unknown"}}},
+			"Vom Auto-Modus blockiert: Es könnte etwas zerstören oder über das Projekt hinausreichen. Geschrieben würde: /etc/hosts (außerhalb des Projekts) und .git/config (eine geschützte Datei) und eine Datei, deren Name erst bekannt ist, wenn er läuft. /permissions kann es erlauben."},
+		{map[string]any{"by": "auto_mode", "writes": []any{map[string]any{"files": "x", "why": "a new code"}}}, "Vom Auto-Modus blockiert: Es könnte etwas zerstören oder über das Projekt hinausreichen. Geschrieben würde: x. /permissions kann es erlauben."},
+		{map[string]any{"by": "auto_mode_unchecked", "reason": "no answer", "approval": "nobody can be asked here"}, "Nicht ausgeführt: Der Auto-Modus konnte es nicht prüfen: no answer\nEs brauchte deine Erlaubnis. Im Wortlaut: nobody can be asked here"},
+		{map[string]any{"by": "outside", "path": "/etc", "setting": "permissions.blockReadsOutsideWorkingDirectories"}, "Nicht ausgeführt: /etc liegt außerhalb der Arbeitsordner, und die Einstellung permissions.blockReadsOutsideWorkingDirectories hält OnlyBash in ihnen. /add-dir fügt einen hinzu."},
 		{map[string]any{"by": "somebody new"}, ""},
 		{nil, ""},
 	} {

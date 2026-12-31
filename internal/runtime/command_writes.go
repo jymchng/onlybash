@@ -278,13 +278,18 @@ func (b *writesBlocked) list() string {
 	return strings.Join(out, " and ")
 }
 
-// files is list without the reasons, "" if no path is known.
-func (b *writesBlocked) files() string {
-	var out []string
-	for _, why := range []string{whyOutside, whyProtected, whyFolder, whyMode} {
-		out = append(out, b.names[why]...)
+// parts is list for a client: the files of each reason, and its code.
+func (b *writesBlocked) parts() []map[string]string {
+	var out []map[string]string
+	for _, w := range [][2]string{{whyOutside, "outside"}, {whyProtected, "protected"}, {whyFolder, "folder_unknown"}, {whyMode, "mode"}} {
+		if n := b.names[w[0]]; len(n) > 0 {
+			out = append(out, map[string]string{"why": w[1], "files": truncateRunes(strings.Join(n, ", "), hookTextMax)})
+		}
 	}
-	return strings.Join(out, ", ")
+	if len(b.names[whyUnknown]) > 0 {
+		out = append(out, map[string]string{"why": "name_unknown"})
+	}
+	return out
 }
 
 // whyNotWrite says why the agent may not write the file p unasked, or "".

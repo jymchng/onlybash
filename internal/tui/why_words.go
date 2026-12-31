@@ -40,6 +40,9 @@ func refusalWords(refusal map[string]any) string {
 	return sentences(func(say func(string, ...any) string) string {
 		switch part("by") {
 		case "rule":
+			if from := part("from"); from != "" {
+				return say(i18n.Mark("Not run: the rule %s denies it. Where it is from, in its own words: %s"), part("rule"), from)
+			}
 			if part("source") == "" {
 				return say(i18n.Mark("Not run: the rule %s denies it. /permissions has the rules."), part("rule"))
 			}
@@ -54,19 +57,54 @@ func refusalWords(refusal map[string]any) string {
 			if why := part("reason"); why != "" {
 				text = say(i18n.Mark("Blocked by auto mode after a model checked it: %s"), why)
 			}
-			if files := part("writes"); files != "" {
-				text += " " + say(i18n.Mark("It would write to %s."), files)
+			if writes := writesWords(refusal["writes"], say); writes != "" {
+				text += " " + say(i18n.Mark("It would write to %s."), writes)
 			}
 			return text + " " + say(i18n.Mark("/permissions can allow it."))
 		case "auto_mode_unchecked":
-			return say(i18n.Mark("Not run: auto mode could not check it: %s"), part("reason"))
+			text := say(i18n.Mark("Not run: auto mode could not check it: %s"), part("reason"))
+			if approval := part("approval"); approval != "" {
+				text += "\n" + say(i18n.Mark("It needed your permission. In its own words: %s"), approval)
+			}
+			return text
 		case "outside":
-			return say(i18n.Mark("Not run: the setting %s keeps OnlyBash in the working folders. /add-dir adds one."), part("setting"))
+			return say(i18n.Mark("Not run: %s is outside the working folders, and the setting %s keeps OnlyBash in them. /add-dir adds one."), part("path"), part("setting"))
 		case "plan_mode":
 			return say(i18n.Mark("Not changed: plan mode is on."))
 		}
 		return ""
 	})
+}
+
+// writesWords is the list of the files that a command would write, each with
+// why it may not. A code that is not known shows the files alone.
+func writesWords(writes any, say func(string, ...any) string) string {
+	list, _ := writes.([]any)
+	var out []string
+	for _, w := range list {
+		w, _ := w.(map[string]any)
+		files, _ := w["files"].(string)
+		files, why := shownText(files), ""
+		switch w["why"] {
+		case "outside":
+			why = say(writesWhy[0])
+		case "protected":
+			why = say(writesWhy[1])
+		case "mode":
+			why = say(writesWhy[2])
+		case "folder_unknown":
+			why = say(writesWhy[3])
+		case "name_unknown":
+			files = say(writesUnknown)
+		}
+		if why != "" {
+			files += " (" + why + ")"
+		}
+		if files != "" {
+			out = append(out, files)
+		}
+	}
+	return strings.Join(out, i18n.T(" and "))
 }
 
 // failureWords says why a turn failed, from the codes of its task.failed. The

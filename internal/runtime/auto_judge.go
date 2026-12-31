@@ -540,7 +540,7 @@ func (e *EngineImpl) unjudged(ctx context.Context, cfg *Config, class permClass,
 	why := truncateRunes(visibleCommand(strings.Join(strings.Fields(err.Error()), " ")), 300)
 	no := func(because string) *toolResult {
 		r := errorResult("Auto mode could not check this action, so it was not run: %s. It needs the user's approval, and %s. This says nothing about the action itself: wait a moment and try once more, go on with what only reads, or tell the user.", why, because)
-		r.why("auto_mode_unchecked", "reason", why)
+		r.why("auto_mode_unchecked", "reason", why, "approval", because)
 		return &r
 	}
 	if r, done := e.permissionHook(ctx, cfg, false, ""); done {
