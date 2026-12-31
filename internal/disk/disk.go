@@ -66,6 +66,12 @@ func Remove(path string) error {
 	return Patiently(func() error { return os.Remove(path) })
 }
 
+// RemoveAll is os.RemoveAll for a folder that a program which was just ended
+// may still have as its working directory.
+func RemoveAll(dir string) error {
+	return Patiently(func() error { return os.RemoveAll(dir) })
+}
+
 // Patiently does it again for a moment while it fails with inUse: Windows
 // neither replaces nor removes a file that any program has open, and does not
 // open one that is being replaced.

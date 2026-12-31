@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/netenv"
@@ -303,7 +304,7 @@ func fetchGit(ctx context.Context, s Source, dst string, only []string) (string,
 	if err != nil {
 		return "", nil, err
 	}
-	defer os.RemoveAll(scratch)
+	defer func() { _ = disk.RemoveAll(scratch) }() // git may have been ended a moment ago
 	ctx, cancel := context.WithTimeoutCause(ctx, gitTimeout, errs.Errorf("timed out after %s", gitTimeout))
 	defer cancel()
 	ctx, stop := context.WithCancelCause(ctx)
