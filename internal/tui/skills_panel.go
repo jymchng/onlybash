@@ -102,7 +102,7 @@ func (m *model) handleSkillsKey(msg tea.KeyMsg) tea.Cmd {
 			}
 		default:
 			if msg.Type == tea.KeyRunes || msg.Type == tea.KeySpace {
-				s.query += string(msg.Runes)
+				s.query += typedLine(msg.Runes)
 				if msg.Type == tea.KeySpace && len(msg.Runes) == 0 {
 					s.query += " "
 				}

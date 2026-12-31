@@ -304,7 +304,7 @@ func (m *model) handlePermissionsKey(msg tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	if msg.Type == tea.KeyRunes || msg.Type == tea.KeySpace {
-		s.search += string(msg.Runes)
+		s.search += typedLine(msg.Runes)
 		if msg.Type == tea.KeySpace && len(msg.Runes) == 0 {
 			s.search += " "
 		}
@@ -409,7 +409,7 @@ func (m *model) permFormKey(msg tea.KeyMsg) {
 		}
 	default:
 		if msg.Type == tea.KeyRunes {
-			f.input += string(msg.Runes)
+			f.input += typedLine(msg.Runes)
 		} else if msg.Type == tea.KeySpace {
 			f.input += " "
 		}
