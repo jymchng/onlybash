@@ -3,6 +3,7 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -184,5 +185,100 @@ func TestEffortColours(t *testing.T) {
 	v := &effortSlider{levels: config.EffortLevels, takenAs: config.EffortLevels}
 	if got := v.colour(newStyles(true), 4); got != "max" {
 		t.Errorf("plain: %q", got)
+	}
+}
+
+// Every place that shows the level says the same one, and it is what a turn
+// asks for (card #539).
+func TestEffortIsTheSameEverywhere(t *testing.T) {
+	const none = `{}`
+	for name, c := range map[string]struct {
+		settings, model, provider, chosen string
+		runs                              string   // the level everywhere, "" for the model's own
+		offered                           []string // in the slider and in /model
+	}{
+		"nothing chosen":    {none, "gpt-5.6", "openai", "", "", config.EffortLevels},
+		"max":               {none, "gpt-5.6", "openai", "max", "max", config.EffortLevels},
+		"saved":             {`{"modelSettings":{"gpt-5.6":{"effortLevel":"xhigh"}}}`, "gpt-5.6", "openai", "", "xhigh", config.EffortLevels},
+		"a level of one's":  {none, "gpt-5.6", "openai", "turbo --session", "turbo", config.EffortLevels},
+		"the limit":         {`{"maxEffortLevel":"high"}`, "gpt-5.6", "openai", "max", "high", config.EffortLevels[:3]},
+		"own and the limit": {`{"maxEffortLevel":"medium"}`, "gpt-5.6", "openai", "turbo --session", "medium", config.EffortLevels[:2]},
+		"not that model's":  {`{"providers":{"anthropic":{"api":"anthropic"}}}`, "claude-opus-4-6", "anthropic", "xhigh --session", "high", []string{"low", "medium", "high", "max"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := lookModel(t, c.settings)
+			m.opts.Model, m.opts.Provider, m.provider = c.model, c.provider, c.provider
+			if c.chosen != "" {
+				effortSaid(&m, c.chosen)
+			}
+			if got := m.effortFor(c.provider, c.model).taken; got != c.runs {
+				t.Fatalf("runs at %q, want %q", got, c.runs)
+			}
+			// The start screen, /status, /effort status and the status line.
+			head := strings.Join(strings.Fields(stripANSI(RenderHeader(&m.opts, 100))), " ")
+			if want := c.model + " with " + c.runs + " effort"; strings.Contains(head, want) != (c.runs != "") {
+				t.Errorf("the start screen: %s", head)
+			}
+			status := m.effortFor(c.provider, c.model).String()
+			wantIn(t, strings.Join(strings.Fields(stripANSI(strings.Join(m.statusTab(), "\n"))), " "), status)
+			wantIn(t, status, c.runs)
+			wantIn(t, effortSaid(&m, "status"), c.runs)
+			level := ""
+			if e, ok := m.statusInput("/x")["effort"].(map[string]any); ok {
+				level, _ = e["level"].(string)
+			}
+			if level != c.runs {
+				t.Errorf("the status line has %q", level)
+			}
+			// /model and the slider: where they stand and what they offer.
+			m.picker = &modelPicker{}
+			if got := m.pickerEffort(c.provider, c.model); got != c.runs {
+				t.Errorf("/model stands at %q", got)
+			}
+			if got := m.pickerLevels(c.provider, c.model); !slices.Equal(got, c.offered) {
+				t.Errorf("/model offers %v, want %v", got, c.offered)
+			}
+			m.picker = nil
+			m.effortCommand("")
+			var offered []string
+			for i, l := range m.info.effort.levels {
+				if m.info.effort.takenAs[i] == l {
+					offered = append(offered, l)
+				}
+			}
+			if !slices.Equal(offered, c.offered) {
+				t.Errorf("the slider offers %v, want %v", offered, c.offered)
+			}
+			// What a turn asks for, below the limit that holds for it.
+			asked := taskMetadata(&m.opts)["effort"]
+			if got := config.CappedEffort(c.model, asked, config.EffortCap("", nil)(c.model)); m.opts.SavedEffort.Taken(c.provider, c.model, got) != c.runs {
+				t.Errorf("a turn asks for %q", got)
+			}
+		})
+	}
+}
+
+// The switch and the level moved at once: one change, one reply. A screen
+// reader gets words.
+func TestEffortSliderBothAtOnce(t *testing.T) {
+	m := lookModel(t, "")
+	n := len(m.history)
+	m.effortCommand("")
+	pressInfo(&m, "end", "tab", "enter")
+	if len(m.history) != n+2 || !m.opts.ultracodeOn() || m.opts.Effort != "max" {
+		t.Fatalf("%d entries, %v %q", len(m.history)-n, m.opts.ultracodeOn(), m.opts.Effort)
+	}
+	wantIn(t, strings.Join(strings.Fields(stripANSI(strings.Join(m.history[n:], ""))), " "), "❯ /effort ⎿ Set effort level to max (this session only)", "· Ultracode on")
+
+	m = lookModel(t, "")
+	m.opts.ScreenReader = "on"
+	said := effortSaid(&m, "")
+	if m.info != nil {
+		t.Fatal("a slider for a screen reader")
+	}
+	wantIn(t, said, "Effort level: auto (the provider's default)", "Options: low, medium, high, xhigh, max, auto, status, ultracode [on|off], or one word that your provider knows")
+	m.sayEffortAtStart()
+	if m.toast != "" {
+		t.Errorf("a notice that goes away: %q", m.toast)
 	}
 }

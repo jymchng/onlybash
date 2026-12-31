@@ -117,7 +117,7 @@ model in use, so new sessions start with it. `/effort LEVEL --session` and
 the one it runs as; above `maxEffortLevel` there is none, and a line says so. `Custom…` below (`c`, or `→`
 from `max`) takes [a level of your provider's own](configuration.md#a-level-of-your-own): type it, then `Enter`, or `ctrl+s` for this
 session only; `←` goes back. A new session shows the level above the prompt for a few seconds, and its first
-line names it once one is chosen. In [screen reader mode](accessibility.md) `/effort` says the level in words
+line names it once one is chosen. In [screen reader mode](#screen-reader-mode) `/effort` says the level and the choices in words
 ([the order](configuration.md#reasoning-effort)); it may
 [ask first](#a-change-that-costs).
 `/add-dir <path>` adds a working directory (`--add-dir`), and `/copy [n]`

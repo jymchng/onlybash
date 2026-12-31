@@ -191,6 +191,23 @@ func TestEffortSwitchAsks(t *testing.T) {
 	}
 	wantIn(t, stripANSI(strings.Join(no.history, "")), "Not changed. Effort level: auto")
 
+	// From the slider the same question; ultracode, moved with it, waits too.
+	slid := m
+	slid.switchAsk = nil
+	slid.effortCommand("")
+	pressInfo(&slid, "end", "tab", "enter")
+	if slid.info != nil || slid.switchAsk == nil || slid.opts.ultracodeOn() {
+		t.Fatal("the slider did not ask")
+	}
+	wantIn(t, shownNow(&slid), "Change the effort to max?")
+	if kept, _ := key(t, slid, tea.KeyEsc); kept.opts.ultracodeOn() || kept.opts.EffortPicked {
+		t.Error("esc changed something")
+	}
+	slid.switchAsk.pauseEnds = time.Time{}
+	if done, _ := key(t, slid, tea.KeyEnter); !done.opts.ultracodeOn() || taskMetadata(&done.opts)["effort"] != "max" {
+		t.Error("Enter does not change both")
+	}
+
 	m.switchAsk.pauseEnds = time.Time{}
 	yes, _ := key(t, m, tea.KeyEnter)
 	if yes.switchAsk != nil || taskMetadata(&yes.opts)["effort"] != "high" {
