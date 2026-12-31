@@ -1101,8 +1101,8 @@ file, also when the conversation is reopened:
 ```
 
 * A path is relative to the folder of the conversation, absolute, or starts
-  with `~/`. One with spaces goes in quotes: `@"my notes.txt"`; the picker
-  writes them. Up to 100 mentions of a prompt count.
+  with `~/`. One with spaces goes in quotes: `@"my notes.txt"`, or in single ones
+  when its name has a `"`; the picker writes them. Up to 100 mentions of a prompt count.
 * `@docs/note.txt#10-20` sends only those lines, `@docs/note.txt#10` only one:
   `Read docs/note.txt#10-20 (11 lines)`. So a part of a long file goes along
   too, if the file has at most 32 MB. A range that runs past the end stops
