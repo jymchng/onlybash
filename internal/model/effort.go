@@ -261,6 +261,9 @@ func withoutRefusedEffort(ctx context.Context, cfg ProviderConfig, req Request, 
 			}
 		default:
 			out.Level, out.Takes = true, names
+			if refused == nil && level != asked { // what it was known to take is refused by now
+				refused = append(refused, asked)
+			}
 			refused = append(refused, level)
 			req.Effort = lowerThan(level, takenEfforts(cfg.wire(), cfg.Reasoning.Efforts, name), names)
 		}

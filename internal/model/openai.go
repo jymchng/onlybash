@@ -44,7 +44,7 @@ type openAIRequest struct {
 	OldMax      int             `json:"max_tokens,omitempty"` // in its place: dialect.maxTokens
 	Temperature float64         `json:"temperature,omitempty"`
 	Stop        []string        `json:"stop,omitempty"`
-	// ReasoningEffort is low, medium or high (reasoning models).
+	// ReasoningEffort is for reasoning models.
 	ReasoningEffort string `json:"reasoning_effort,omitempty"`
 	// PromptCacheKey routes requests of one conversation to the same cache
 	// (OpenAI, Azure).

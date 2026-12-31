@@ -135,6 +135,17 @@ func TestRefusedLevelFalls(t *testing.T) {
 	if ask("xhigh"); ask("high").EffortRefused != nil || strings.Join(*sent, " ") != "high" {
 		t.Errorf("high after a refused xhigh: %v", *sent)
 	}
+	// The level it took is refused later: that is kept in mind as well.
+	most := []string{"low", "medium", "high"}
+	ask, sent = effortServer(t, WireOpenAI, nil, func(l string) bool { return among(most...)(l) }, func(l string) string { return "invalid value for reasoning_effort: " + l })
+	ask("xhigh")
+	most = most[:1]
+	if ask("xhigh"); strings.Join(*sent, " ") != "high medium low" {
+		t.Errorf("fewer levels than before: %v", *sent)
+	}
+	if ask("xhigh"); strings.Join(*sent, " ") != "low" {
+		t.Errorf("fewer levels, once more: %v", *sent)
+	}
 	ask, sent = effortServer(t, WireOpenAI, nil, among(), func(string) string { return "Unknown parameter: reasoning_effort" })
 	if ask("max"); ask("low").EffortRefused == nil || strings.Join(*sent, " ") != "-" {
 		t.Errorf("low after the field was refused: %v", *sent)

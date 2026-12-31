@@ -795,7 +795,7 @@ New sessions, `-p`, `--bg` and `onlybash agents` follow this order; they read th
 settings of the folder they start in, once, at the start. What does not:
 
 * **schedules** and sessions an agent starts (`spawn_session`) run at their own
-  `--effort` or `effort`, else at the provider's default;
+  `--effort` or `effort`, else at the provider's default; a schedule takes only the known levels;
 * **subagents** run at the `effort` of their [definition](agents.md), else at the
   provider's default. A message you send to one carries the variable's level,
   or the one from `/effort` or `--effort`, never a saved one.

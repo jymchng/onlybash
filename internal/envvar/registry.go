@@ -207,7 +207,7 @@ var Vars = []Var{
 	{ForwardSubagents, "CLAUDE_CODE_FORWARD_SUBAGENT_TEXT", "`1` prints the messages of subagents with `-p --output-format stream-json`, as `--forward-subagent-text`"},
 	{Restricted, "CLAUDE_CODE_RESTRICTED", "`1` starts a restricted conversation, as `--restricted`; no value switches the flag off"},
 	{SafeMode, "CLAUDE_CODE_SAFE_MODE", "`1` starts in safe mode, as `--safe-mode` (not with `--bg`)"},
-	{EffortLevel, "CLAUDE_CODE_EFFORT_LEVEL", "reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings"},
+	{EffortLevel, "CLAUDE_CODE_EFFORT_LEVEL", "reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh`, `max` or [a level of your own](configuration.md#a-level-of-your-own); `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings"},
 	{MaxThinkingTokens, "MAX_THINKING_TOKENS", "`0`: the model answers without thinking, where it can ([Reasoning effort](configuration.md#reasoning-effort)); a positive number turns thinking on, whatever `alwaysThinkingEnabled` says. The number itself does nothing: the effort level says how much"},
 	{StructuredRetries, "MAX_STRUCTURED_OUTPUT_RETRIES", "after how many answers without the form of `--json-schema` a run fails (default 5); also for an agent of a workflow with a `schema`"},
 	{AutoModeModel, "CLAUDE_CODE_AUTO_MODE_MODEL", "full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings)"},
@@ -306,7 +306,7 @@ var Vars = []Var{
 	{"ONLYBASH_EXPERIMENTAL_AGENT_TEAMS", "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS", "agent teams: a conversation and its agents share one task list (default off)"},
 	{SubagentModel, "CLAUDE_CODE_SUBAGENT_MODEL", "model for subagents when neither the call nor the agent file [names one](agents.md#model) (default: the parent's), except the built-in Explore and Plan"},
 	{SubagentModelForce, "CLAUDE_CODE_SUBAGENT_MODEL_FORCE", "`1` runs every subagent, teammate and workflow agent on `ONLYBASH_SUBAGENT_MODEL`, or without it on the conversation's model, whatever the call or the file names"},
-	{SubagentEffort, "CLAUDE_CODE_SUBAGENT_EFFORT", "reasoning effort of subagents and workflow agents when nothing else names one: `low`, `medium`, `high`, `xhigh` or `max` (default: the conversation's, on the same model)"},
+	{SubagentEffort, "CLAUDE_CODE_SUBAGENT_EFFORT", "reasoning effort of subagents and workflow agents when nothing else names one: `low`, `medium`, `high`, `xhigh`, `max` or [a level of your own](configuration.md#a-level-of-your-own) (default: the conversation's, on the same model)"},
 	{NoExplorePlan, "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS", "set to 1 to remove the built-in [subagents](agents.md#built-in) Explore and Plan"},
 
 	// Files, updates, logs.

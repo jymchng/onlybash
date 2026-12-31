@@ -130,7 +130,7 @@ type Request struct {
 	Stop []string
 	// Cache controls prompt caching for this request (see PromptCache).
 	Cache PromptCache
-	// Effort is the reasoning effort: low, medium, high, xhigh or max; ""
+	// Effort is the reasoning effort: one of EffortLevels or a word of the provider's; ""
 	// leaves the provider's default. A model with fewer levels gets the
 	// nearest below (TakenEffort).
 	Effort string
