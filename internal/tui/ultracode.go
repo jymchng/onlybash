@@ -89,9 +89,9 @@ func (m *model) keywordMetadata(text string, md map[string]string) {
 	}
 }
 
-// setUltracode runs /effort ultracode [on|off].
-func (m *model) setUltracode(word string) {
-	command := strings.TrimSpace("/effort " + ultracode + " " + word)
+// setUltracode runs /effort ultracode [on|off]; command is what the reply
+// stands under.
+func (m *model) setUltracode(command, word string) {
 	on := word != "off"
 	switch {
 	case word != "" && word != "on" && word != "off":
@@ -100,9 +100,14 @@ func (m *model) setUltracode(word string) {
 		m.sessionReply(command, i18n.T("Not turned on: workflows are switched off here (disableWorkflows or enableWorkflows in the settings, or ONLYBASH_DISABLE_WORKFLOWS)."), true)
 	case on:
 		m.opts.Ultracode = &on
-		m.sessionReply(command, i18n.T("Ultracode is on for this session: the model plans a workflow of many agents for each larger task, without being asked. That uses far more tokens. /effort ultracode off ends it."), false)
+		m.sessionReply(command, i18n.F("Ultracode on (this session only): dynamic workflows on every task. Effort stays %s.", m.effortWord()), false)
 	default:
 		m.opts.Ultracode = &on
-		m.sessionReply(command, i18n.T("Ultracode is off: a workflow starts only when you ask for one."), false)
+		m.sessionReply(command, i18n.F("Ultracode off. Effort stays %s.", m.effortWord()), false)
 	}
+}
+
+// effortWord is the level that ultracode leaves as it is.
+func (m *model) effortWord() string {
+	return firstNonEmptyStr(m.runningEffort(m.provider, m.currentModelName()), "auto")
 }

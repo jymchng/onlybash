@@ -3672,6 +3672,7 @@ func Run(ctx context.Context, opts Options) error {
 	useLanguage(&opts)
 	m := new(model)
 	m.setUp(&opts)
+	m.sayEffortAtStart()
 	m.keysIn = keysIn
 	if m.tab = newTabTitle(); m.tab != nil {
 		m.tab.known = statusKnown

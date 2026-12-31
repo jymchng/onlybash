@@ -254,6 +254,21 @@ func (e *EffortSettings) Taken(provider, id, level string) string {
 	return model.TakenEffort(model.Wire(p.API), efforts, id, level)
 }
 
+// TakesOwn reports whether a level that is none of EffortLevels can reach the
+// model: it takes levels, no Cap is in force and reasoning.efforts, if set,
+// has one.
+func (e *EffortSettings) TakesOwn(provider, id string) bool {
+	if e == nil {
+		return true
+	}
+	if e.Cap(id) != "" || e.Taken(provider, id, "low") == "" {
+		return false
+	}
+	_, p, ok := e.providers.LookupProvider(provider)
+	return !ok || model.Wire(p.API) == model.WireAnthropic || p.Reasoning == nil || p.Reasoning.Efforts == nil ||
+		slices.ContainsFunc(p.Reasoning.Efforts, func(l string) bool { return !model.KnownEffort(l) })
+}
+
 // ThinkingStops reports whether requests can turn the model's thinking off.
 func (e *EffortSettings) ThinkingStops(provider, id string) bool {
 	if e == nil {

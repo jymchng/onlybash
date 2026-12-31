@@ -316,7 +316,7 @@ func RenderHeader(o *Options, width int) string {
 		product = "OnlyBash " + versionLabel(o.Version)
 	}
 	// The header names the model only; the mode lives in the footer.
-	meta := o.Model
+	meta := withEffort(o)
 	if o.MainAgent != "" {
 		meta += " · @" + o.MainAgent
 	}

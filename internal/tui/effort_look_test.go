@@ -1,0 +1,188 @@
+package tui
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/envvar"
+)
+
+func lookModel(t *testing.T, settings string) model {
+	t.Helper()
+	m := effortModel(t, settings)
+	m.width, m.height = 100, 30
+	return m
+}
+
+func sliderText(m *model, width int) string { return stripANSI(m.renderInfoSheet(width)) }
+
+// What each choice says below the slider, as in Claude Code.
+func TestEffortSliderSays(t *testing.T) {
+	m := lookModel(t, "")
+	m.effortCommand("")
+	pressInfo(&m, "end")
+	wantIn(t, sliderText(&m, 200), "May use excessive tokens resulting in long response times or overthinking. Use sparingly for the hardest tasks.",
+		"←/→ to adjust · enter to use this session only · esc to cancel")
+	pressInfo(&m, "home", "tab")
+	wantIn(t, sliderText(&m, 100), "Ultracode  on", "Ultracode: dynamic workflows on every task")
+	if strings.Contains(sliderText(&m, 200), "excessive") {
+		t.Error("low warns as max does")
+	}
+	// Narrow: the switch below, in the middle, and the whole hint.
+	narrow := sliderText(&m, 60)
+	wantIn(t, narrow, "\n                       Ultracode  on", "\n                       tab to toggle", "Faster")
+	wantIn(t, strings.Join(strings.Fields(narrow), " "), "s to use this session only · enter to save · esc to cancel")
+	small := sliderText(&m, 40)
+	wantIn(t, small, "\n                   low ›\n", "Ultracode  on")
+	pressInfo(&m, "right")
+	wantIn(t, sliderText(&m, 40), "\n               ‹ medium ›\n")
+	pressInfo(&m, "end")
+	wantIn(t, sliderText(&m, 40), "\n                 ‹ max\n")
+	pressInfo(&m, "home")
+	for w, text := range map[int]string{60: narrow, 40: small} {
+		for _, l := range strings.Split(text, "\n") {
+			if len([]rune(l)) > w {
+				t.Errorf("wider than %d: %q", w, l)
+			}
+		}
+	}
+}
+
+// A level that the model does not take is there and says what it runs as; one
+// above the limit is not offered and the limit is named.
+func TestEffortSliderHidesNothingWithoutAWord(t *testing.T) {
+	m := lookModel(t, `{"providers":{"anthropic":{"api":"anthropic"}}}`)
+	m.opts.Model, m.provider = "claude-opus-4-6", "anthropic"
+	m.effortCommand("")
+	v := m.info.effort
+	if strings.Join(v.levels, " ") != "low medium high xhigh max" {
+		t.Fatalf("levels %v", v.levels)
+	}
+	pressInfo(&m, "end", "left")
+	if v.levels[v.sel] != "xhigh" || v.takenAs[v.sel] == "xhigh" {
+		t.Fatalf("%q taken as %q", v.levels[v.sel], v.takenAs[v.sel])
+	}
+	wantIn(t, sliderText(&m, 100), "xhigh runs as "+v.takenAs[v.sel]+" on this model.")
+
+	m = lookModel(t, `{"maxEffortLevel":"high"}`)
+	m.effortCommand("")
+	text := sliderText(&m, 100)
+	wantIn(t, text, "Nothing above high: maxEffortLevel")
+	if strings.Contains(text, "xhigh") || strings.Contains(text, "Custom") {
+		t.Errorf("above the limit:\n%s", text)
+	}
+	pressInfo(&m, "end", "right", "c")
+	if m.info.effort.typing() {
+		t.Error("a level of one's own although there is a limit")
+	}
+}
+
+func TestEffortSliderCustom(t *testing.T) {
+	m := lookModel(t, "")
+	m.effortCommand("")
+	wantIn(t, sliderText(&m, 100), "Custom…")
+	pressInfo(&m, "end", "right")
+	wantIn(t, sliderText(&m, 100), "Custom: ", "ctrl+s to use this session only")
+	pressInfo(&m, "h", "i", "h", "g", "enter") // letters are text here, a slip is asked about
+	if m.info == nil {
+		t.Fatal("a slip was taken")
+	}
+	wantIn(t, sliderText(&m, 100), "hihg", "Did you mean high?")
+	pressInfo(&m, "ctrl+u", "t", "u", "r", "b", "o", "enter")
+	if m.info != nil || m.opts.EffortLevel() != "turbo" {
+		t.Fatalf("level %q", m.opts.EffortLevel())
+	}
+	saved, err := config.LoadEffort(nil)
+	if err != nil || saved.For(m.opts.Model).Level != "turbo" {
+		t.Fatalf("saved %+v %v", saved.For(m.opts.Model), err)
+	}
+	// It opens there again, and ctrl+s does not save.
+	m.effortCommand("")
+	wantIn(t, sliderText(&m, 100), "Custom: turbo")
+	pressInfo(&m, "2", "ctrl+s")
+	if saved, _ = config.LoadEffort(nil); m.opts.EffortLevel() != "turbo2" || saved.For(m.opts.Model).Level != "turbo" {
+		t.Fatalf("level %q, saved %q", m.opts.EffortLevel(), saved.For(m.opts.Model).Level)
+	}
+	m.effortCommand("")
+	pressInfo(&m, "left", "esc")
+	if m.info != nil || m.opts.EffortLevel() != "turbo2" {
+		t.Fatalf("esc: %q", m.opts.EffortLevel())
+	}
+}
+
+// A provider whose settings name its levels, none of them its own, has no
+// place for one.
+func TestEffortTakesOwn(t *testing.T) {
+	for efforts, want := range map[string]bool{`["low","high"]`: false, `["low","turbo"]`: true, `[]`: false} {
+		home := t.TempDir()
+		t.Setenv("ONLYBASH_HOME", home)
+		body := `{"providers":{"p":{"api":"openai","baseUrl":"http://127.0.0.1:1/v1","model":"m","reasoning":{"efforts":` + efforts + `}}}}`
+		if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		saved, err := config.LoadEffort(nil)
+		if err != nil || saved.TakesOwn("p", "m") != want {
+			t.Errorf("%s: %v %v", efforts, saved.TakesOwn("p", "m"), err)
+		}
+	}
+}
+
+func TestEffortAtTheStart(t *testing.T) {
+	m := lookModel(t, "")
+	m.sayEffortAtStart()
+	wantIn(t, m.notice(), "/effort")
+	if head := stripANSI(RenderHeader(&m.opts, 100)); strings.Contains(head, "effort") {
+		t.Errorf("a level nobody chose:\n%s", head)
+	}
+	effortSaid(&m, "max")
+	wantIn(t, stripANSI(RenderHeader(&m.opts, 100)), m.opts.Model+" with max effort")
+	m.toast = ""
+	m.sayEffortAtStart()
+	if m.notice() != "◈ max · /effort" {
+		t.Errorf("hint %q", m.notice())
+	}
+	effortSaid(&m, "auto")
+	if head := stripANSI(RenderHeader(&m.opts, 100)); strings.Contains(head, "effort") {
+		t.Errorf("after auto:\n%s", head)
+	}
+	t.Setenv(envvar.EffortLevel, "low")
+	wantIn(t, stripANSI(RenderHeader(&m.opts, 100)), "with low effort")
+}
+
+// Every level is readable in every theme, and has no colour in plain output.
+func TestEffortColours(t *testing.T) {
+	was := themeName()
+	defer SetTheme(was)
+	for _, th := range themes {
+		SetTheme(th.name)
+		for level, letters := range effortColours {
+			for n := range letters {
+				c := ofTheme(effortColours[level][n])
+				if strings.HasSuffix(th.name, "-ansi") {
+					if len(c) > 1 && c != "10" && c > "15" {
+						t.Errorf("%s %s: %s", th.name, level, c)
+					}
+					continue
+				}
+				bg, least := "234", 4.5
+				if strings.HasPrefix(th.name, "light") {
+					bg, least = "231", 3.0 // Claude Code's own; the text is bold
+				}
+				if strings.HasSuffix(th.name, "-contrast") {
+					least = 7
+				}
+				a, b := luminance(t, c), luminance(t, bg)
+				if r := (max(a, b) + .05) / (min(a, b) + .05); r < least && c != "58" {
+					t.Errorf("%s %s %s on %s: %.2f", th.name, level, c, bg, r)
+				}
+			}
+		}
+	}
+	v := &effortSlider{levels: config.EffortLevels, takenAs: config.EffortLevels}
+	if got := v.colour(newStyles(true), 4); got != "max" {
+		t.Errorf("plain: %q", got)
+	}
+}

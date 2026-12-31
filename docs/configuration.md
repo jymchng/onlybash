@@ -757,7 +757,7 @@ provider, address and model for an hour.
 #### A level of your own
 
 Some providers have levels with other names. `/effort minimal` sends `minimal`, word for
-word, and saves it for the model as it does `xhigh`. So do `--effort`,
+word, and saves it for the model as it does `xhigh`. The slider of `/effort` has a place for it, `Custom…`. So do `--effort`,
 `ONLYBASH_EFFORT_LEVEL`, `ONLYBASH_SUBAGENT_EFFORT`, `effortLevel`, `modelSettings.MODEL.effortLevel`
 and the `effort` of a skill or an agent. It is one word of letters, digits, `.`, `_` and `-`, at most 64, and
 does not begin with `-`. A word that is nearly a known level (`hihg`, `med`, `x-high`) is not sent: you are asked whether

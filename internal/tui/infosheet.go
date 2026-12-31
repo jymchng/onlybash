@@ -259,10 +259,7 @@ func (m *model) renderInfoSheet(width int) string {
 			hint = m.sideHint(width)
 		}
 		if s.effort != nil {
-			hint = i18n.Look(effortSliderHint)
-			if len([]rune(hint))+2 > width {
-				hint = i18n.T("←/→ adjust · s session only · Enter save · Esc cancel")
-			}
+			hint = strings.ReplaceAll(ansi.Wordwrap(s.effort.hint(), max(10, width-4), ""), "\n", "\n  ")
 		}
 		if s.speed != nil {
 			hint = i18n.Look(speedSliderHint)

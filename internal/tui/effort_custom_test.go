@@ -28,7 +28,7 @@ func TestEffortOfOnesOwn(t *testing.T) {
 	}
 	// A slip changes nothing, a sentence neither.
 	wantIn(t, effortSaid(&m, "hihg"), "Did you mean high?")
-	wantIn(t, effortSaid(&m, "very high please"), "Unknown effort level")
+	wantIn(t, effortSaid(&m, "very high please"), "Unknown option: very high please. Options: low, medium, high, xhigh, max, auto, status, ultracode [on|off], or one word")
 	if got := m.opts.EffortLevel(); got != "Turbo" {
 		t.Fatalf("now %q", got)
 	}
@@ -37,7 +37,7 @@ func TestEffortOfOnesOwn(t *testing.T) {
 		t.Fatalf("shift+up gave %q", got)
 	}
 	t.Setenv("ONLYBASH_EFFORT_LEVEL", "minimal")
-	wantIn(t, effortSaid(&m, "status"), "minimal (ONLYBASH_EFFORT_LEVEL)")
+	wantIn(t, effortSaid(&m, "status"), "Current effort level: minimal (A level of your own", "from: ONLYBASH_EFFORT_LEVEL")
 }
 
 // With a limit it is not sent, and that is said.
