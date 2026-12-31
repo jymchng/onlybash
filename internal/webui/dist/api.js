@@ -71,8 +71,8 @@ async function read(path, query = {}) {
   }
 }
 
-async function write(path, body = {}, signal) {
-  const limit = AbortSignal.timeout(30000);
+async function write(path, body = {}, signal, wait = 30000) {
+  const limit = AbortSignal.timeout(wait);
   const res = await request('POST', path, { body, signal: signal ? AbortSignal.any?.([limit, signal]) || signal : limit });
   return res.status === 204 ? null : res.json().catch(() => null);
 }
@@ -117,6 +117,10 @@ export const session = (s) => read(`/v1/sessions/${id(s)}`);
 export const transcript = (s, query) => read(`/v1/sessions/${id(s)}/transcript`, query);
 export const folders = () => read('/web/folders');
 export const begin = (like, text, attempt, mentions) => write('/web/conversations', { like, text, id: attempt, ...(mentions?.length ? { mentions } : {}) });
+export const commands = (s, fresh) => read(`/web/sessions/${id(s)}/commands`, { new: fresh ? 1 : undefined });
+// Both ask the model: a summary takes up to ten minutes, a side question three.
+export const compact = (s, instructions) => write(`/web/sessions/${id(s)}/compact`, { instructions }, undefined, 630000);
+export const aside = (s, what, signal) => write(`/web/sessions/${id(s)}/aside`, what, signal, 200000);
 export const files = (s, query, fresh) => write(`/web/sessions/${id(s)}/files`, { query: query.slice(0, 300), ...(fresh ? { new: true } : {}) });
 // search changes nothing; the words are in the body, as addresses are kept in
 // logs. One at a time is answered, and another device may be the one.

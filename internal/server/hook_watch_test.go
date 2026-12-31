@@ -65,16 +65,33 @@ func TestFileWatchHooks(t *testing.T) {
 	h.write(filepath.Join(h.project, ".onlybash", "skills", "new", "SKILL.md"), "---\nname: new\n---\nx")
 	saw("a skill", `"source":"skills"`, "SKILL.md")
 
+	over := func(what string) {
+		t.Helper()
+		h.srv.executor.watching.Wait()
+		before, _ := os.ReadFile(h.mark)
+		h.write(env, "A="+what)
+		time.Sleep(100 * time.Millisecond)
+		if after, _ := os.ReadFile(h.mark); len(after) != len(before) {
+			t.Errorf("after %s: %s", what, after[len(before):])
+		}
+	}
+	// A terminal that died said nothing; another opens the conversation without hooks.
+	x := &extensions{exec: h.srv.executor}
+	if err := x.Opened(context.Background(), id, map[string]string{"disallowed_tools": "Edit"}); err != nil {
+		t.Fatal(err)
+	}
+	h.write(env, "A=4444")
+	saw("a change, with a flag that is not about hooks", `"event":"add"`, env)
+	if err := x.Opened(context.Background(), id, map[string]string{"bare": "true"}); err != nil {
+		t.Fatal(err)
+	}
+	over("a stricter start")
+
+	id = h.turn("", "two", nil).SessionID
 	if _, err := h.srv.executor.SessionHook(context.Background(), id, api.SessionHookRequest{Event: hooks.SessionEnd, Kind: "other"}); err != nil {
 		t.Fatal(err)
 	}
-	h.srv.executor.watching.Wait()
-	before, _ := os.ReadFile(h.mark)
-	h.write(env, "A=3")
-	time.Sleep(100 * time.Millisecond)
-	if after, _ := os.ReadFile(h.mark); len(after) != len(before) {
-		t.Errorf("after the end: %s", after[len(before):])
-	}
+	over("the end")
 }
 
 // A WorktreeCreate hook makes the worktree of a subagent and of a background

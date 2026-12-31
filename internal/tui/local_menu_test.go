@@ -121,7 +121,7 @@ func TestSummaryOfAnOldConversation(t *testing.T) {
 		t.Fatal("no summary is made")
 	}
 	r.update(summaryOf(cmd))
-	if compacts != 1 || r.m.compacting || !r.shows("Resumed from a summary to save usage · 250.0k → 9.0k tokens") {
+	if compacts != 1 || r.m.compacting || !r.shows("Resumed from a summary to save usage · 250.0k → 9.0k tokens of messages") {
 		t.Fatalf("%d summaries:\n%s", compacts, stripANSI(r.m.View()))
 	}
 	r = open()

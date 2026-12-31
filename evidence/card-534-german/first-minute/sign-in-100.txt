@@ -1,0 +1,89 @@
+=== en · no provider: how to sign in
+  How do you want to sign in?
+
+  OnlyBash works with a model of your choice. You can change it at any time.
+
+  ❯ 1. ChatGPT account     uses your plan, signs in with the browser
+    2. Anthropic API key
+    3. OpenAI API key
+    4. OpenRouter API key  models of many companies
+    5. Another provider    lists them all, local ones too
+
+  ↑/↓ to choose · enter to confirm · esc to leave
+
+=== en · another provider
+  How do you want to sign in?
+
+  Find: ▏
+
+  ❯ Amazon Bedrock                                uses your account there
+    Anthropic                                     API key
+    Any OpenAI-compatible endpoint (set baseUrl)  needs an address in the settings
+    Azure OpenAI                                  uses your account there
+    Cerebras                                      API key
+    ChatGPT subscription                          signs in with the browser
+    Command Code                                  API key
+    DeepSeek                                      API key
+    Fireworks AI                                  API key
+    Google Cloud Agent Platform                   uses your account there
+    Google Gemini                                 API key
+    Groq                                          API key
+    llama.cpp server                              a server on this computer; does not run now
+    LM Studio                                     a server on this computer; does not run now
+    Microsoft Foundry                             uses your account there
+    Mistral                                       API key
+    Moonshot AI                                   API key
+    Ollama                                        a server on this computer; does not run now
+    OpenAI                                        API key
+    OpenCode Zen                                  API key
+    OpenRouter                                    API key
+    Together AI                                   API key
+    vLLM                                          a server on this computer; does not run now
+    xAI                                           API key
+
+  type to find · ↑/↓ to choose · enter to confirm · esc to go back
+
+=== de · no provider: how to sign in
+  Wie willst du dich anmelden?
+
+  OnlyBash arbeitet mit einem Modell deiner Wahl. Du kannst es jederzeit wechseln.
+
+  ❯ 1. ChatGPT-Konto             nutzt deinen Tarif, Anmeldung im Browser
+    2. Anthropic-API-Schlüssel
+    3. OpenAI-API-Schlüssel
+    4. OpenRouter-API-Schlüssel  Modelle vieler Firmen
+    5. Anderer Anbieter          zeigt alle, auch lokale
+
+  ↑/↓ bewegt · enter wählt · esc beendet
+
+=== de · another provider
+  Wie willst du dich anmelden?
+
+  Suchen: ▏
+
+  ❯ Amazon Bedrock                                nutzt dein Konto dort
+    Anthropic                                     Schlüssel
+    Any OpenAI-compatible endpoint (set baseUrl)  braucht eine Adresse in den Einstellungen
+    Azure OpenAI                                  nutzt dein Konto dort
+    Cerebras                                      Schlüssel
+    ChatGPT subscription                          Anmeldung im Browser
+    Command Code                                  Schlüssel
+    DeepSeek                                      Schlüssel
+    Fireworks AI                                  Schlüssel
+    Google Cloud Agent Platform                   nutzt dein Konto dort
+    Google Gemini                                 Schlüssel
+    Groq                                          Schlüssel
+    llama.cpp server                              ein Server auf diesem Rechner; läuft gerade nicht
+    LM Studio                                     ein Server auf diesem Rechner; läuft gerade nicht
+    Microsoft Foundry                             nutzt dein Konto dort
+    Mistral                                       Schlüssel
+    Moonshot AI                                   Schlüssel
+    Ollama                                        ein Server auf diesem Rechner; läuft gerade nicht
+    OpenAI                                        Schlüssel
+    OpenCode Zen                                  Schlüssel
+    OpenRouter                                    Schlüssel
+    Together AI                                   Schlüssel
+    vLLM                                          ein Server auf diesem Rechner; läuft gerade nicht
+    xAI                                           Schlüssel
+
+  tippen sucht · ↑/↓ bewegt · enter wählt · esc geht zurück
