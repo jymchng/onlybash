@@ -41,7 +41,7 @@ type openAIRequest struct {
 	Messages    []openAIMessage `json:"messages"`
 	Tools       []openAITool    `json:"tools,omitempty"`
 	MaxTokens   int             `json:"max_completion_tokens,omitempty"`
-	OldMax      int             `json:"max_tokens,omitempty"` // in its place: dialect.maxTokens
+	OldMax      int             `json:"max_tokens,omitempty"` // in its place: withoutRefusedMax
 	Temperature float64         `json:"temperature,omitempty"`
 	Stop        []string        `json:"stop,omitempty"`
 	// ReasoningEffort is low, medium or high (reasoning models).
@@ -248,7 +248,9 @@ func (o *OpenAI) CompleteStream(ctx context.Context, req Request, h StreamHandle
 	}
 	return withoutRefusedImages(ctx, o.cfg, req, func(req Request) (*Response, error) {
 		return withoutRefusedTemperature(ctx, o.cfg, req, func(req Request) (*Response, error) {
-			return withoutRefusedEffort(ctx, o.cfg, req, func(req Request) (*Response, error) { return o.orOther(ctx, req, h) })
+			return withoutRefusedEffort(ctx, o.cfg, req, func(req Request) (*Response, error) {
+				return withoutRefusedMax(ctx, o.cfg, req, func(req Request) (*Response, error) { return o.orOther(ctx, req, h) })
+			})
 		})
 	})
 }
@@ -352,7 +354,7 @@ func (o *OpenAI) read(ctx context.Context, body openAIRequest, url string, resp 
 	if err != nil {
 		return nil, errs.Errorf("openai: read response: %w", err)
 	}
-	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) && namesAPI(string(raw)) == "" && !(body.ReasoningEffort != "" && refusesEffort(string(raw))) {
+	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) && namesAPI(string(raw)) == "" && !(body.ReasoningEffort != "" && refusesEffort(string(raw))) && !refusesMax(string(raw), body.maxName()) {
 		return nil, errStreamRefused
 	}
 	if resp.StatusCode != http.StatusOK {
@@ -415,6 +417,17 @@ func (o *OpenAI) response(in *openAIResponse, body openAIRequest) *Response {
 	return out
 }
 
+// maxName is the name that the output limit is sent with, "" without one.
+func (b *openAIRequest) maxName() string {
+	switch {
+	case b.MaxTokens > 0:
+		return newMax
+	case b.OldMax > 0:
+		return oldMax
+	}
+	return ""
+}
+
 func (o *OpenAI) buildRequest(req Request) openAIRequest {
 	modelName := req.Model
 	if modelName == "" {
@@ -428,7 +441,7 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 	}
 	d := o.cfg.dialect()
 	if req.MaxTokens > 0 {
-		if out.MaxTokens = req.MaxTokens; d.maxTokens {
+		if out.MaxTokens = req.MaxTokens; req.oldMax {
 			out.MaxTokens, out.OldMax = 0, req.MaxTokens
 		}
 	}

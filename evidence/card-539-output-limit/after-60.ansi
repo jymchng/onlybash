@@ -1,0 +1,30 @@
+     [38;5;245msessions: careful work on harder problems.[39m
+
+[38;5;205m[48;5;236m❯ [39mhello one [49m
+
+[38;5;214m⚠ standin takes no output limit for standin-1, so a reply[39m
+[38;5;214m  can be as long as the model makes it until 07:22, then the
+  limit is tried again.[39m
+
+[38;5;214m⚠ standin takes no effort level for standin-1, so effort[39m
+[38;5;214m  high is left out for now. To never send one: onlybash[39m
+[38;5;214m  config set providers.standin.reasoning.efforts '[]'[39m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello one
+
+[38;5;245m✻ Brewed for 0s · done 06:22 · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mhello two [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello two
+
+[38;5;245m✻ Pondered for 0s · done 06:22 · 120 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

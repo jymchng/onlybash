@@ -10,9 +10,9 @@ import (
 )
 
 // What a provider's refusal taught about one of its models: that it writes at
-// most so much, takes no pictures, no effort level or no temperature, or is
-// asked with another API. It saves the refused request each time. But a
-// refusal is only words, which can be read wrongly, and a server is set up
+// most so much, takes no pictures, no effort level, no temperature or no output
+// limit, or is asked with another API. It saves the refused request each time.
+// But a refusal is only words, which can be read wrongly, and a server is set up
 // anew: a lesson ends after LessonTime, and the next request asks again. The
 // person is told of each one.
 
@@ -27,6 +27,7 @@ const (
 	LessonOutput      = "output_limit"
 	LessonCredit      = "credit_limit" // of the account, for this request only
 	LessonImages      = "no_images"
+	LessonNoLimit     = "no_output_limit" // no field for one, by either name
 	LessonTemperature = "no_temperature"
 	LessonEffort      = "no_effort" // told by model.effort_off
 	LessonAPI         = "other_api"
