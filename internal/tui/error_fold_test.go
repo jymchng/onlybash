@@ -95,7 +95,7 @@ func TestCompactionRowsAreNotIndented(t *testing.T) {
 		Data: map[string]any{"tokens_before": float64(10), "tokens_after": float64(79)}}))
 
 	body := stripANSI(m.conversationBody())
-	for _, want := range []string{"\n✻ Compacting conversation…\n", "\n✻ Conversation compacted · 10 → 79 tokens\n"} {
+	for _, want := range []string{"\n✻ Compacting conversation…\n", "\n✻ Conversation compacted · 10 → 79 tokens of messages\n"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q in:\n%s", want, body)
 		}

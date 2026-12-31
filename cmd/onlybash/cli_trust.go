@@ -111,7 +111,7 @@ func trustFolder(args []string, in *person, stdout, stderr io.Writer) (folder st
 	}
 	dialog := in.dialog(stdout) && *hash == "" && !q.Trusted
 	if !dialog {
-		showFolder(q, stdout)
+		showFolder(q, nil, stdout)
 	}
 	switch {
 	case *hash != "":
@@ -146,19 +146,20 @@ func say(w io.Writer, format string, args ...any) {
 	fmt.Fprint(w, termtext.Fold(w, fmt.Sprintf(format, args...)))
 }
 
-func showFolder(q *config.FolderQuestion, w io.Writer) {
+func showFolder(q *config.FolderQuestion, in words, w io.Writer) {
+	lines := folderLines(q, in)
 	if q.Repository {
-		say(w, "%q is a git repository you have not trusted yet.\nOnlyBash works with its files and runs git there. A repository's own git configuration can start programs.\n", q.Folder)
-		if len(q.Lines) > 0 {
-			say(w, "Its local settings turn on, unless git tracks the file:\n")
+		say(w, "%s\n", in.f("%q is a git repository you have not trusted yet.\nOnlyBash works with its files and runs git there. A repository's own git configuration can start programs.", q.Folder))
+		if len(lines) > 0 {
+			say(w, "%s\n", in.f("Its local settings turn on, unless git tracks the file:"))
 		}
-		for _, l := range q.Lines {
+		for _, l := range lines {
 			fmt.Fprintf(w, "  %s\n", l)
 		}
 		return
 	}
-	say(w, "%q is not part of a git checkout, so its settings may not be yours.\n%q sets:\n", q.Folder, q.Path)
-	for _, l := range q.Lines {
+	say(w, "%s\n", in.f("%q is not part of a git checkout, so its settings may not be yours.\n%q sets:", q.Folder, q.Path))
+	for _, l := range lines {
 		fmt.Fprintf(w, "  %s\n", l)
 	}
 }
@@ -174,7 +175,7 @@ func personAt(in io.Reader, no string) *person {
 	if in == nil {
 		return nil
 	}
-	return &person{answersFrom(in), no}
+	return &person{answers: answersFrom(in), no: no}
 }
 
 // dialog reports whether p is asked with the dialog, drawn on w.
@@ -183,11 +184,41 @@ func (p *person) dialog(w io.Writer) bool {
 	return p != nil && p.tty != nil && ok && terminalFile(f) && canAskOnScreen(f)
 }
 
+// words are those of a question before the interface starts, or while it has
+// made room for one. What a command such as onlybash trust writes around its
+// question is in English.
+func (p *person) words() words {
+	if p == nil || p.tty == nil || p.no == "No" {
+		return nil
+	}
+	return wordsFor(trustTexts)
+}
+
+// yesNo asks a question on a line, in the words of in, until the answer is
+// one. An empty line, or the end of the input, decides nothing.
+func (p *person) yesNo(in words, w io.Writer, question string) folderAnswer {
+	p.early = in.f(typedEarly)
+	for {
+		line, err := p.ask(w, in.f(question)+" ")
+		line = strings.ToLower(strings.TrimSpace(line))
+		answer := in.yesNo(line)
+		if answer != folderLater {
+			return answer
+		}
+		if line == "" || err != nil || p.tty == nil {
+			fmt.Fprintln(w)
+			return folderLater
+		}
+		fmt.Fprintln(w, in.f("Please answer y or n, or press Enter to decide later."))
+	}
+}
+
 // askFolder asks about a folder and records a yes or a no: with the dialog,
 // or where that cannot be shown with a line under what showFolder wrote.
 // Anything else decides nothing: it is asked again next time.
 func askFolder(q *config.FolderQuestion, in *person, w, stderr io.Writer) folderAnswer {
 	var answer folderAnswer
+	words := in.words()
 	quiet := false // a start goes on with the client's screen
 	if in.dialog(w) {
 		quiet = in.no == ""
@@ -205,9 +236,9 @@ func askFolder(q *config.FolderQuestion, in *person, w, stderr io.Writer) folder
 		return answer
 	case folderLater:
 		if q.Repository {
-			fmt.Fprintln(w, "Not decided, so nothing was started.")
+			fmt.Fprintln(w, words.f("Not decided, so nothing was started."))
 		} else {
-			fmt.Fprintln(w, "Not decided. These settings are ignored for now.")
+			fmt.Fprintln(w, words.f("Not decided. These settings are ignored for now."))
 		}
 		return answer
 	}
@@ -220,24 +251,25 @@ func askFolder(q *config.FolderQuestion, in *person, w, stderr io.Writer) folder
 	case answer == folderYes:
 		fmt.Fprintln(w, "Trusted.")
 	case q.Repository:
-		fmt.Fprintln(w, "Not trusted, so nothing was started.")
+		fmt.Fprintln(w, words.f("Not trusted, so nothing was started."))
 	default:
-		fmt.Fprintf(w, "These settings are ignored. To change that: %s\n", config.TrustCommand(q.Folder))
+		fmt.Fprintln(w, words.f("These settings are ignored. To change that: %s", config.TrustCommand(q.Folder)))
 	}
 	return answer
 }
 
 // askOnLine is the question where no dialog can be shown.
 func askOnLine(q *config.FolderQuestion, in *person, w io.Writer) folderAnswer {
-	does := "Yes uses these settings, no ignores them."
-	if q.Repository {
-		does = "Yes works here and does not ask again, no starts nothing."
-	}
-	if q.Session {
-		does = strings.Replace(does, "and does not ask again", "for this session", 1)
+	words := in.words()
+	does := words.f("Yes uses these settings, no ignores them.")
+	switch {
+	case q.Repository && q.Session:
+		does = words.f("Yes works here for this session, no starts nothing.")
+	case q.Repository:
+		does = words.f("Yes works here and does not ask again, no starts nothing.")
 	}
 	say(w, "\n%s\n", does)
-	return in.yesOrNo(w, "Do you trust this folder? [y/n] ")
+	return in.yesNo(words, w, "Do you trust this folder? [y/n]")
 }
 
 // startKind is how a command line starts a session in this folder.
@@ -346,7 +378,7 @@ func mayStartIn(dir string, background bool, in *person, w io.Writer) (ok bool, 
 		return false, done
 	}
 	if !in.dialog(w) {
-		showFolder(q, w)
+		showFolder(q, in.words(), w)
 	}
 	answer := askFolder(q, in, w, w)
 	if answer == folderLeave || q.Repository && answer != folderYes {

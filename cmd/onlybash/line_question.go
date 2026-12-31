@@ -2,9 +2,9 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"fmt"
 	"io"
-	"strings"
 
 	"github.com/charmbracelet/x/term"
 )
@@ -13,8 +13,12 @@ import (
 // are asked on a line.
 type answers struct {
 	*bufio.Reader
-	tty term.File // nil without a terminal
+	tty   term.File // nil without a terminal
+	early string    // typedEarly in the question's language, "" for English
 }
+
+// typedEarly says what became of text that was typed too early.
+const typedEarly = "(What was typed before this question does not answer it.)"
 
 func answersFrom(in io.Reader) *answers {
 	a := &answers{Reader: bufio.NewReader(in)}
@@ -25,11 +29,16 @@ func answersFrom(in io.Reader) *answers {
 }
 
 // ask shows a question and reads the line that answers it. At a terminal only
-// what is typed after the question answers it.
+// what is typed after the question answers it, and only with Enter: a line that
+// the end of the input cuts off is empty.
 func (a *answers) ask(w io.Writer, question string) (string, error) {
 	a.dropEarly(w)
 	fmt.Fprint(w, question)
-	return a.ReadString('\n')
+	line, err := a.ReadString('\n')
+	if err != nil && a.tty != nil {
+		line = ""
+	}
+	return line, err
 }
 
 // dropEarly drops what was typed at the terminal so far and says so. A pipe
@@ -43,26 +52,6 @@ func (a *answers) dropEarly(w io.Writer) {
 	early := n > 0 || typedWaits(a.tty.Fd())
 	dropTyped(a.tty.Fd())
 	if early {
-		fmt.Fprintln(w, "(What was typed before this question does not answer it.)")
-	}
-}
-
-// yesOrNo asks until the answer is one. An empty line, or the end of the
-// input, decides nothing.
-func (a *answers) yesOrNo(w io.Writer, question string) folderAnswer {
-	for {
-		line, err := a.ask(w, question)
-		line = strings.ToLower(strings.TrimSpace(line))
-		switch line {
-		case "y", "yes":
-			return folderYes
-		case "n", "no":
-			return folderNo
-		}
-		if line == "" || err != nil || a.tty == nil {
-			fmt.Fprintln(w)
-			return folderLater
-		}
-		fmt.Fprintln(w, "Please answer y or n, or press Enter to decide later.")
+		fmt.Fprintln(w, cmp.Or(a.early, typedEarly))
 	}
 }

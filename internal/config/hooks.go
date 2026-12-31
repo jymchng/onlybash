@@ -25,6 +25,7 @@ type HookSettings struct {
 func ReadHookSettings(path string) (HookSettings, error) {
 	var h HookSettings
 	err := readSettled(path, settleTries, func(data []byte) (err error) {
+		data, _ = readable(path, data)
 		var raw map[string]json.RawMessage
 		if err := json.Unmarshal(data, &raw); err != nil {
 			return err

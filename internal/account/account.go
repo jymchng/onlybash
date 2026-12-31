@@ -272,14 +272,20 @@ func SignOut(home string) (bool, error) { return auth.NewStore(home).Delete(stor
 // EndsSoon is a sentence for the last 14 days of a login, else "". One that
 // can be renewed does not get there while the website answers.
 func (a *Account) EndsSoon(now time.Time) string {
+	return a.EndsSoonIn(now, func(text string) string { return text }, func(t time.Time) string { return t.Format("2 January 2006") })
+}
+
+// EndsSoonIn is EndsSoon with its formats passed through say, which may
+// translate them, and its day through day.
+func (a *Account) EndsSoonIn(now time.Time, say func(string) string, day func(time.Time) string) string {
 	if a.ExpiresAt.Sub(now) >= 14*24*time.Hour {
 		return ""
 	}
-	end := a.ExpiresAt.Local().Format("2 January 2006")
+	end := day(a.ExpiresAt.Local())
 	if a.FromEnv {
-		return "The token in " + TokenVar + " ends on " + end + ": make a new one with `onlybash setup-token`."
+		return fmt.Sprintf(say("The token in %s ends on %s: make a new one with `onlybash setup-token`."), TokenVar, end)
 	}
-	return "Your OnlyBash login ends on " + end + ": sign in again with /login or `onlybash login`."
+	return fmt.Sprintf(say("Your OnlyBash login ends on %s: sign in again with /login or `onlybash login`."), end)
 }
 
 // Until is when a login ends, for a sentence.

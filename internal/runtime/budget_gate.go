@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/model"
 )
@@ -14,6 +15,11 @@ import (
 // The others wait for a reply and look again. A request that waits for nobody
 // always goes: no run ends earlier than it did.
 
+// flightPatience is how long the others wait while nothing moves: the requests
+// under way can be waiting themselves, for a provider that is silent. Then one
+// more goes, and one after each such time.
+const flightPatience = 2 * time.Minute
+
 // flights are the requests under way that a budget pays.
 type flights struct {
 	mu      sync.Mutex
@@ -22,6 +28,7 @@ type flights struct {
 	replies [8]float64 // what the last ones cost
 	seen    int
 	landed  chan struct{} // closed when one is over
+	moved   time.Time     // when one last began or was over
 }
 
 // payers are the budgets with a limit that pay for a request of the run, its
@@ -64,22 +71,26 @@ func (m *BudgetMeter) admit(ctx context.Context, last, most float64) (landed fun
 		return func() {}
 	}
 	for {
-		wait, usd := tryAll(payers, last, most)
+		wait, left, usd := tryAll(payers, last, most)
 		if wait == nil {
 			var once sync.Once
 			return func() { once.Do(func() { land(payers, usd) }) }
 		}
+		late := time.NewTimer(left)
 		select {
 		case <-wait:
+			late.Stop()
+		case <-late.C:
 		case <-ctx.Done():
+			late.Stop()
 			return func() {}
 		}
 	}
 }
 
-// tryAll takes the room, or returns what to wait for. The locks are taken from
-// the run up, by everybody.
-func tryAll(payers []*BudgetMeter, last, most float64) (wait <-chan struct{}, usd float64) {
+// tryAll takes the room, or returns what to wait for, and for how long at most.
+// The locks are taken from the run up, by everybody.
+func tryAll(payers []*BudgetMeter, last, most float64) (wait <-chan struct{}, left time.Duration, usd float64) {
 	for _, p := range payers {
 		p.flights.mu.Lock()
 		defer p.flights.mu.Unlock()
@@ -94,18 +105,20 @@ func tryAll(payers []*BudgetMeter, last, most float64) (wait <-chan struct{}, us
 	for _, p := range payers {
 		f := &p.flights
 		used, limit := p.spent()
-		if f.n > 0 && used < limit && used+f.usd+usd > limit {
+		left := flightPatience - time.Since(f.moved)
+		if f.n > 0 && left > 0 && used < limit && used+f.usd+usd > limit {
 			if f.landed == nil {
 				f.landed = make(chan struct{})
 			}
-			return f.landed, 0
+			return f.landed, left, 0
 		}
 	}
 	for _, p := range payers {
 		p.flights.n++
 		p.flights.usd += usd
+		p.flights.moved = time.Now()
 	}
-	return nil, usd
+	return nil, 0, usd
 }
 
 func land(payers []*BudgetMeter, usd float64) {
@@ -117,6 +130,7 @@ func land(payers []*BudgetMeter, usd float64) {
 		} else {
 			f.usd = max(0, f.usd-usd)
 		}
+		f.moved = time.Now()
 		if f.landed != nil {
 			close(f.landed)
 			f.landed = nil
@@ -153,4 +167,16 @@ func (st *runState) land() {
 		st.landed()
 		st.landed = nil
 	}
+}
+
+// admitAside is admit for a request that is no turn of the loop: a compaction,
+// or the answer about a page. A budget that is used up is no error here
+// (meteredComplete). It has a flight of its own, for tools run side by side.
+func (e *EngineImpl) admitAside(ctx context.Context, cfg *Config, st *runState, req *model.Request) (landed func()) {
+	size := len(req.System)
+	for i := range req.Messages {
+		size += len(req.Messages[i].Content) + len(req.Messages[i].Reminder)
+	}
+	usd := model.UsageCost(model.Usage{InputTokens: int64(EstimateTokens(size))}, st.spending.price(cfg, req.Model).At(e.now(cfg)))
+	return st.meter.admit(ctx, usd, usd)
 }

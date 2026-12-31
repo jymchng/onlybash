@@ -223,6 +223,36 @@ func TestALineQuestionDropsABegunLine(t *testing.T) {
 	}
 }
 
+// A yes that was not sent with Enter is none, also when the input ends.
+func TestTheEndOfTheInputSendsNoAnswer(t *testing.T) {
+	for _, q := range lineQuestions() {
+		if q.name == "a mistyped command" { // an empty answer runs it
+			continue
+		}
+		t.Run(q.name, func(t *testing.T) {
+			t.Setenv("TERM", "dumb")
+			t.Setenv(sandbox.InCommand, "")
+			person, tty := pseudoTerminal(t)
+			ask, agreed := q.start(t, tty)
+			screen := watch(t, person)
+			done := make(chan struct{})
+			go func() { ask(); close(done) }()
+			if !screen.wait(q.question) {
+				t.Fatalf("no question: %q", screen.text())
+			}
+			_, _ = person.WriteString(q.yes + "\x04\x04")
+			select {
+			case <-done:
+			case <-time.After(20 * time.Second):
+				t.Fatalf("it still waits: %q", screen.text())
+			}
+			if agreed() {
+				t.Errorf("it was taken for a yes: %q", screen.text())
+			}
+		})
+	}
+}
+
 // The question about a folder is asked again after a line that is no answer.
 func TestTheTrustQuestionIsAskedAgain(t *testing.T) {
 	t.Setenv("TERM", "dumb")
