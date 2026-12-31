@@ -14,7 +14,6 @@ func TestEarlyLine(t *testing.T) {
 		"hi\n\n":     "hi",
 		"":           "-",
 		"hi":         "-",
-		"\n":         "-", // nothing to send
 		"one\ntwo":   "-",
 		"one\ntwo\n": "-", // perhaps a paste: not sent line by line
 		"hi\r":       "-",

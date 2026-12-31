@@ -9,3 +9,5 @@ The built program in tmux, 100 and 60 columns, in English and in German. No mode
 | `first-minute/sign-in-100.txt`, `first-minute/sign-in-60.txt` | the first start with no provider; ↓ to the last row, enter | how to sign in, and the list of providers |
 | `first-minute/warnings-100.txt`, `first-minute/warnings-60.txt` | `onlybash --safe-mode --tools Bash,Foo` in a repository that sets `interfaceLanguage` and `sandbox`, with two variables set | the warnings on the first screen; the repository's `interfaceLanguage` does not count |
 | `first-minute/note-100.txt`, `first-minute/note-60.txt` | `onlybash` with `LANG=de_DE.UTF-8` and no `interfaceLanguage` | the one line that German is there |
+
+[`one-voice.md`](one-voice.md) is the second reading of all German texts: each one that changed, side by side with the English, by the reason for it.
