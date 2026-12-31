@@ -70,7 +70,7 @@
   " So none is sent for now.": " Deshalb wird vorerst keiner gesendet.",
   " The conversation could not be drawn again; /resume opens it.": " Die Unterhaltung konnte nicht neu gezeichnet werden; /resume öffnet sie.",
   " The daemon takes it over when it starts again: /restart-daemon.": " Der Daemon übernimmt es, wenn er neu startet: /restart-daemon.",
-  " The model runs at its default, which may be above maxEffortLevel (%s).": " Das Modell läuft mit seiner Voreinstellung, die über maxEffortLevel (%s) liegen kann.",
+  " The model runs at its default, which may be above maxEffortLevel (%s).": " Das Modell läuft mit seinem Standard, der über maxEffortLevel (%s) liegen kann.",
   " The running turn is not complete in it.": " Die laufende Runde ist darin nicht vollständig.",
   " Turns take it over from the next one, this window when it opens again.": " Es gilt ab der nächsten Runde, in diesem Fenster ab dem nächsten Öffnen.",
   " Working… (%s)": " Arbeitet… (%s)",
@@ -2175,7 +2175,7 @@
     "other": "%d Dateien bearbeitet"
   },
   "effort %s is not sent: maxEffortLevel is %s, and no level of your own passes a limit. The model runs at %s.": "Effort %s wird nicht gesendet: maxEffortLevel ist %s, und keine eigene Stufe kommt durch eine Grenze. Das Modell läuft mit %s.",
-  "effort %s is not sent: maxEffortLevel is %s, and no level of your own passes a limit. The model runs at its default.": "Effort %s wird nicht gesendet: maxEffortLevel ist %s, und keine eigene Stufe kommt durch eine Grenze. Das Modell läuft mit seiner Voreinstellung.",
+  "effort %s is not sent: maxEffortLevel is %s, and no level of your own passes a limit. The model runs at its default.": "Effort %s wird nicht gesendet: maxEffortLevel ist %s, und keine eigene Stufe kommt durch eine Grenze. Das Modell läuft mit seinem Standard.",
   "effort:": "Effort:",
   "effortLevel (%s) in user settings is not used for %s: choose a level here to save one for it.": "effortLevel (%s) in deinen Einstellungen gilt nicht für %s: Wähle hier eine Stufe, um eine dafür zu speichern.",
   "enabled": "an",

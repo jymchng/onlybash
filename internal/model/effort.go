@@ -146,9 +146,7 @@ var (
 var (
 	// effortNamed are the words a refusal of the effort uses. The request's own
 	// text may say "effort", so that word alone does not count.
-	effortNamed = lazyregexp.New(`(?i)output_config|reasoning_effort|reasoning\.effort|reasoningeffort|effort parameter|` +
-		`(?:invalid|unsupported|unknown|unrecogni[sz]ed|unexpected|supports?|accepts?|takes?)(?: value for)?(?: the| an?)? (?:reasoning effort|effort level)|` +
-		`reasoning effort (?:is |level )?(?:invalid|unsupported|unknown|not |must |should )`)
+	effortNamed = lazyregexp.New(`(?i)output_config|reasoning_effort|reasoning\.effort|reasoningeffort|effort parameter|(?:invalid|unsupported|unknown|unrecogni[sz]ed|unexpected|supports?|accepts?|takes?)(?: value for)?(?: the| an?)? (?:reasoning effort|effort level)|reasoning effort (?:is |level )?(?:invalid|unsupported|unknown|not |must |should )`)
 	// valueRefused is a value that a refusal quotes; it may be any field's.
 	valueRefused = lazyregexp.New("(?i)\\b(?:unsupported|invalid) value: ['\"`\u2018\u201c]([^'\"`\u2019\u201d]{1,64})['\"`\u2019\u201d]")
 	// contentParam is the conversation itself, which can say anything.
@@ -185,15 +183,12 @@ var (
 	fieldRefused = lazyregexp.New(`(?i)(?:unsupported|unknown|unrecogni[sz]ed|unexpected|extra|additional) (?:request )?(?:parameters?|arguments?|fields?|names?|keys?|inputs?|propert(?:y|ies))|(?:support|take|accept)s? (?:the |an? )?(?:parameter )?[\w.'"\x60]*effort[\w.'"\x60]*(?: parameter|[.,]|\s*$)|is unknown`)
 	// valuesFollow begins a list of what there is; listed is that list.
 	valuesFollow = lazyregexp.New(`(?i)\b(?:supported|allowed|valid|accepted|possible) (?:values?|levels?|efforts?)\b|\b(?:must|should) be\b|\bone of\b`)
-	listed       = lazyregexp.New("^[\\s\\[({]*" + listItem + "(?:(?:\\s*[,|/]\\s*(?:(?:and|or) )?|\\s+(?:and|or)\\s+)" + listItem + ")*")
-	listWord     = lazyregexp.New(listItem)
+	listed       = lazyregexp.New("^[\\s\\[({]*(?:['\"`\u2018\u201c][A-Za-z0-9._-]{1,64}['\"`\u2019\u201d]|[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*)(?:(?:\\s*[,|/]\\s*(?:(?:and|or) )?|\\s+(?:and|or)\\s+)(?:['\"`\u2018\u201c][A-Za-z0-9._-]{1,64}['\"`\u2019\u201d]|[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*))*")
+	listWord     = lazyregexp.New("(?:['\"`\u2018\u201c][A-Za-z0-9._-]{1,64}['\"`\u2019\u201d]|[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*)") // one of listed, in quotes or without
 	lastAre      = lazyregexp.New(`(?i)\b(?:are|is)\b:?|:|\bone of\b`)
 	plainWord    = lazyregexp.New(`[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*`)
 	sentenceEnd  = lazyregexp.New(`[.;](?:\s|$)|[\n}]`)
 )
-
-// listItem is a level in a list, in quotes or without.
-const listItem = "(?:['\"`\u2018\u201c][A-Za-z0-9._-]{1,64}['\"`\u2019\u201d]|[A-Za-z0-9_]+(?:[.-][A-Za-z0-9_]+)*)"
 
 // levelsNamed are the levels that a refusal of level says there are: the list
 // after its last "are", ":" or "one of". Without quotes only the known ones
