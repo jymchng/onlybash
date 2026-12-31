@@ -63,7 +63,7 @@ func (m Manager) KeepLock(l Lock, key string, every time.Duration) (remove func(
 			if _, err := m.ReadLock(); err != nil {
 				_ = m.WriteLock(l) // or in a moment
 			}
-			if b, _ := os.ReadFile(m.KeyPath()); strings.TrimSpace(string(b)) != key {
+			if b, _ := disk.ReadFile(m.KeyPath()); strings.TrimSpace(string(b)) != key {
 				_ = disk.Replace(m.KeyPath(), []byte(key+"\n"), 0o600)
 			}
 		}

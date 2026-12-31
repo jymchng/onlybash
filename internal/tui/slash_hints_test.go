@@ -35,7 +35,7 @@ func TestSlashTokenFindsCommandAnywhere(t *testing.T) {
 		{"/goal /st", 9, "st", 6, 9, true},
 		{"/goal /", 7, "", 6, 7, true},
 		{"word /co", 8, "co", 5, 8, true},
-		{"a /compact", 6, "com", 2, 10, true},
+		{"a /compact", 6, "com", 2, 6, true},
 		{"src/agt", 7, "", 0, 0, false},
 		{"fix src/agt/tui", 15, "", 0, 0, false},
 		{"see https://example.dev/a/b", 28, "", 0, 0, false},
@@ -56,7 +56,7 @@ func TestSlashTokenFindsCommandAnywhere(t *testing.T) {
 func TestAcceptSlashTokenReplacesOnlyTheToken(t *testing.T) {
 	t.Parallel()
 	got, caret := acceptSlashToken("please /com more words", 7, 11, "/compact", true)
-	if got != "please /compact more words" || caret != len("please /compact") {
+	if got != "please /compact more words" || caret != len("please /compact ") {
 		t.Fatalf("got %q caret %d", got, caret)
 	}
 	got, caret = acceptSlashToken("/goal /st", 6, 9, "/status", true)

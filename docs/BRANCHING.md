@@ -105,7 +105,47 @@ with the other checks.
 `scripts/docs-run.py bin/onlybash [PAGE...]` runs the examples of the README and of
 `docs/`: commands, settings, API paths, and the flags the text names. CI runs it
 too. An example that cannot run without a network goes into its list `NOT_RUN`,
-with the reason.
+with the reason. What is wrong comes at the end, with what the command said and
+the end of the daemon's log.
+
+## When a test fails by chance
+
+A failure that is gone at the second try is still a failure: of the program, of the test, or
+of the machine. Between 20 and 31 December 2026 about two in five of them were faults of the
+program that people could meet too ([the table](../evidence/card-535/README.md)). **Do not only
+run it again.**
+
+1. **Keep what it said.** Another attempt hides the first one. This prints it:
+
+   ```sh
+   gh run view RUN --attempt 1 --log-failed -R jymchng/onlybash
+   ```
+
+   The walks and the run of the documentation end with the screen and the daemon's log.
+2. **Run it again** to know whether the change can be merged: `gh run rerun RUN --failed`.
+3. **Make it fail each time.** Many times beside other work, then with the moment held open
+   by a channel, a hook or a file that is locked:
+
+   ```sh
+   go test -race -count=100 -cpu 1,4 -run '^TestName$' ./internal/PACKAGE
+   ```
+
+4. **Say which of the three it was**, in the commit. The usual reasons:
+
+   | What it said | Why | What helps |
+   | --- | --- | --- |
+   | Windows: "used by another process" | a file is read, replaced or removed while another program has it open | `disk.ReadFile`, `disk.Rename`, `disk.Remove`; it hits people too |
+   | "timed out", and all else is fine | the test looked, or moved its clock, before what it waits for was there | wait for the thing itself, never `Sleep` |
+   | "version mismatch" | the test saves a session that it read while a turn still wrote | `editSession`, or wait for the turn's end |
+   | "race detected" in a test's own variable | something the test started still reads it when the test puts it back | read it before the goroutine starts, or wait for its end |
+   | over a time limit | the machine was slow | count the work (`steadytest.Allocated`), not the time |
+   | a number or a list that is too long | the test counted something of the whole process, computer or database, and another test had its share | its own process, its own names, or only what it started itself |
+   | "address already in use" | a free port was asked for, and given to somebody else before it was used | listen first, then say the port |
+
+5. **Mend it in a pull request of its own, the same day**, the program before the test. The test
+   that shows it fails each time without the repair. No test is left out or skipped for this, and
+   no limit is made longer unless it is known what takes the time. When the reason is not found,
+   open an issue with the test's name and the output of step 1.
 
 ## The walk on Windows
 
@@ -144,6 +184,11 @@ open every screen and slash command at two sizes. A new command fails
 it, or `leftOut` says why there is none. `ONLYBASH_E2E_SHOTS=FOLDER` keeps the
 screens.
 
+`TestEverySettingCounts` and `TestEverySettingShows` start the program with many of
+them set at once and once more without, and look for each in what the model is sent,
+in the output, on the screen and in the files. Add yours to a start that is there
+(`every_setting_table_test.go`, `every_setting_screen_test.go`).
+
 ```sh
 go test -tags e2e -count=1 -v -run TestTerminal ./test/e2e
 # with a program that is built already, one case, ten times:
@@ -164,7 +209,8 @@ func TestTerminalHelp(t *testing.T) {
 ```
 
 * Wait for what you expect (`wait`, `waitGone`, `resize`); never sleep. A wait
-  gives up after 20 seconds and prints the screen and the end of the daemon's log.
+  gives up after 20 seconds and prints the screen and the end of the daemon's log;
+  so does any other failure of the walk.
 * `wholeWords` knows the words the terminal itself had to break. For lines that
   the program breaks, tell it the text first with `learn`.
 * The prompt picks the stand-in's answer: `run: COMMAND` calls bash, `count to N`

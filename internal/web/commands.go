@@ -3,6 +3,7 @@ package web
 import (
 	"cmp"
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -206,6 +207,14 @@ func (s *Server) aside(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
 			return refuse(http.StatusGatewayTimeout, "no_answer", "There was no answer in three minutes.")
+		}
+		var none *client.NoAnswer
+		if errors.As(err, &none) { // the daemon did answer
+			why := "The turn ended without an answer."
+			if none.Why != "" {
+				why = "There was no answer: " + visible(none.Why)
+			}
+			return refuse(http.StatusBadGateway, "no_answer", why)
 		}
 		return err
 	}

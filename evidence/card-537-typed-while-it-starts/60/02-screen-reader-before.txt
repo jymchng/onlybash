@@ -1,0 +1,30 @@
+$ onlybash
+explain main.go
+[Screen Reader Mode: on via flag]
+OnlyBash v0.8.216, standin-1, in /data/workspace/wt/tmp-537/
+run.ZyWM/proj
+deleted: explain main.go
+line 2 of 2 >
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

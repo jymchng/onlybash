@@ -29,7 +29,7 @@ func RewriteHistory(path string, pick func(lines [][]byte) [][]byte) error {
 	}
 	_ = lf.Close()
 	defer os.Remove(lock)
-	data, err := os.ReadFile(path)
+	data, err := disk.ReadFile(path)
 	if err != nil {
 		return err
 	}

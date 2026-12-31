@@ -58,17 +58,25 @@ export class List {
         : el('p', { class: 'wait' }, 'Reading your conversations…'));
       return;
     }
-    const { waiting, busy, rest } = s.groups(), parts = [];
+    const { waiting, busy, pinned, rest, archived } = s.groups(), parts = [];
     if (s.error && !s.error.offline) parts.push(el('div', { class: 'note' }, el('p', { class: 'wrong' }, s.error.message), button('Try again', () => s.load())));
     const group = (name, rows, kind = '') => {
       if (rows.length) parts.push(el('h2', { class: kind }, name), el('ul', { class: kind === 'waits' ? 'waiting' : '' }, rows.map((r) => el('li', {}, this.row(r, kind === 'waits')))));
     };
     group(`Waiting for you (${waiting.length})`, waiting, 'waits');
     group('Working', busy);
-    group(waiting.length + busy.length ? 'Earlier' : 'Conversations', rest);
-    if (!waiting.length && !busy.length && !rest.length) {
+    group(words.pinned, pinned);
+    group(waiting.length + busy.length + pinned.length ? 'Earlier' : 'Conversations', rest);
+    if (!waiting.length && !busy.length && !pinned.length && !rest.length && !archived.length) {
       parts.push(el('div', { class: 'note' }, el('h2', {}, 'No conversations yet'),
         el('p', {}, 'Start one on your computer: run ', el('code', {}, 'onlybash'), ' in a project. It appears here by itself.')));
+    }
+    if (archived.length) {
+      this.old ||= button('', () => { this.showsOld = !this.showsOld; this.draw(); }, 'plain');
+      this.old.setAttribute('aria-expanded', String(!!this.showsOld));
+      this.old.textContent = this.showsOld ? words.hideArchived : words.showArchived(archived.length);
+      parts.push(this.old);
+      if (this.showsOld) group(words.archivedOnes, archived);
     }
     if (s.next) parts.push(this.more ||= button('Show older conversations', async () => { await s.load(true); }));
     this.body.replaceChildren(...(this.find.on ? this.find.nodes(this.current) : parts));

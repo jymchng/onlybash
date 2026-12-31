@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"fmt"
 	"io"
@@ -53,8 +52,8 @@ func (q *quitTree) leave(ctx context.Context, c *client.Client, end tui.Quit, lo
 		if work == "" {
 			work = "nothing that would be lost, but this conversation has a name"
 		}
-		fmt.Fprintf(out, "\nThe worktree %s has %s.\n\n  1. Keep it\n  2. Remove the folder and its branch for good\n\nChoose 1 or 2 [1]: ", path, work)
-		answer, _ := bufio.NewReader(in).ReadString('\n')
+		fmt.Fprintf(out, "\nThe worktree %s has %s.\n\n  1. Keep it\n  2. Remove the folder and its branch for good\n\n", path, work)
+		answer, _ := answersFrom(in).ask(out, "Choose 1 or 2 [1]: ")
 		if strings.TrimSpace(answer) != "2" {
 			kept("")
 			return said

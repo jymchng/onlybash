@@ -1222,7 +1222,9 @@ func (s *Settings) merge(o *Settings) {
 		if s.SkillOverrides == nil {
 			s.SkillOverrides = map[string]string{}
 		}
-		s.SkillOverrides[k] = v
+		if knownOverride(v) {
+			s.SkillOverrides[k] = v
+		}
 	}
 	for k, v := range o.MCPServers {
 		if s.MCPServers == nil {
@@ -1265,6 +1267,7 @@ func (s *Settings) merge(o *Settings) {
 		str(&cur.APIKey, p.APIKey)
 		str(&cur.APIKeyHelper, p.APIKeyHelper)
 		str(&cur.AuthHeader, p.AuthHeader)
+		str(&cur.PromptCache, p.PromptCache)
 		str(&cur.Model, p.Model)
 		if r := p.Reasoning; r != nil {
 			next := ReasoningSettings{}

@@ -94,7 +94,7 @@ func readFolderTrusts() (s folderTrusts, path string, err error) {
 		return s, "", errors.New("the OnlyBash folder is not an absolute path (is HOME set?)")
 	}
 	path = filepath.Join(home, FolderTrustFile)
-	data, err := os.ReadFile(path)
+	data, err := disk.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return folderTrusts{Version: folderTrustVersion}, path, nil
 	}

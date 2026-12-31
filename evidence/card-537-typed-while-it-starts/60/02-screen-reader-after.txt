@@ -1,0 +1,30 @@
+$ onlybash
+explain main.go
+[Screen Reader Mode: on via flag]
+OnlyBash v0.1.0-dev, standin-1, in /data/workspace/wt/tmp-53
+7/run.lL95/proj
+you: explain main.go
+OnlyBash is working…
+Thought for 0s
+onlybash: Hello from the stand-in. You said: explain main.go
+Brewed for 0s · done 12:11 · 120 tokens
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

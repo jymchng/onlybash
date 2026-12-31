@@ -41,7 +41,7 @@ func (m *model) suggestFiles() tea.Cmd {
 	if command == "" || s.running || !m.mentionOpen {
 		return nil
 	}
-	query := strings.TrimPrefix(activeToken(m.input.Value()), "@")
+	query := strings.TrimPrefix(m.mentionToken(), "@")
 	if s.asked && query == s.query {
 		return nil
 	}

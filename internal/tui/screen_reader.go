@@ -113,6 +113,9 @@ func (r *readerModel) Init() tea.Cmd {
 	if d, ok := envvar.Millis(envvar.ScreenReaderQuiet); ok {
 		wait = min(d, readerMaxQuiet)
 	}
+	// Not before the terminal is read key by key: an Enter that is typed on
+	// this line would else come as a line's end and only begin a new line.
+	fmt.Fprint(r.r.out, i18n.F("[Screen Reader Mode: on via %s]", r.m.opts.ScreenReader)+"\r\n")
 	return tea.Batch(r.m.Init(), tea.Tick(wait, func(time.Time) tea.Msg { return readerQuietMsg{} }))
 }
 
@@ -120,7 +123,7 @@ func (r *readerModel) View() string { return "" }
 
 func (r *readerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	o := r.r
-	line := r.m.input.Value()
+	draft := strings.Join(r.m.inputLines(), "\n")
 	key, isKey := msg.(tea.KeyMsg)
 	var settle, cmd tea.Cmd
 	switch x := msg.(type) {
@@ -161,7 +164,7 @@ func (r *readerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd = r.pass(msg)
 	r.m.scroll = 0
 	if isKey && key.Type != tea.KeyEnter && key.Type != tea.KeyBackspace && key.Type != tea.KeyUp && key.Type != tea.KeyDown {
-		if gone := deleted(line, r.m.input.Value()); len([]rune(gone)) > 1 {
+		if gone := deleted(draft, strings.Join(r.m.inputLines(), "\n")); len([]rune(gone)) > 1 {
 			o.say = append(o.say, i18n.T("deleted: ")+strings.TrimSpace(gone))
 		}
 	}
@@ -341,7 +344,7 @@ func (o *reader) newExtras(m *model, byKey bool) []string {
 			t[6] = slashMenu(m.menuFilter(), m.menuSel, readerWidth, m.styles, m.currentModelName(), m.skillCmds...)
 		}
 		if o.moved && m.mentionOpen {
-			t[6] = mentionMenu(m.mentionTargets(activeToken(m.input.Value())), m.mentionSel, readerWidth, m.styles)
+			t[6] = mentionMenu(m.mentionTargets(m.mentionToken()), m.mentionSel, readerWidth, m.styles)
 		}
 		if o.moved && m.shellAid.open() {
 			t[6] = m.shellPathMenu(readerWidth)
@@ -740,7 +743,6 @@ func flatTables(text string) string {
 
 // runScreenReader is Run's program in screen reader mode.
 func runScreenReader(ctx context.Context, m *model, file *os.File, opts []tea.ProgramOption) (*model, error) {
-	fmt.Fprintln(file, i18n.F("[Screen Reader Mode: on via %s]", m.opts.ScreenReader))
 	p := tea.NewProgram(newReaderModel(m, file), append(opts, tea.WithContext(ctx), tea.WithOutput(&mutedFile{file}))...)
 	final, err := p.Run()
 	fm, _ := final.(*readerModel)

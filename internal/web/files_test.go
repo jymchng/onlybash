@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/mentions"
 )
 
 func (b *browser) names(session, query string, isNew bool) (int, []string) {
@@ -67,14 +68,14 @@ func TestFilesAfterAt(t *testing.T) {
 	}
 
 	outside := filepath.Join(filepath.Dir(l.dir), "outside.txt")
-	text := "Read @notes/a.txt, @keys/d.txt @../outside.txt @" + filepath.ToSlash(outside) + " @~/x @srv:x://y and @README"
+	text := "Read @notes/a.txt, @keys/d.txt @../outside.txt @" + filepath.ToSlash(outside) + " @~/x @srv:x://y and @README and " + mentions.Written(`say "hi" .txt`)
 	st, body := b.do("POST", "/web/sessions/"+k.SessionID+"/send", map[string]any{"id": "files-0001", "text": text,
-		"mentions": []string{"notes/a.txt", "keys/d.txt", "../outside.txt", filepath.ToSlash(outside), "~/x", "srv:x://y", "not/in/the/text"}}, nil)
+		"mentions": []string{"notes/a.txt", "keys/d.txt", "../outside.txt", filepath.ToSlash(outside), "~/x", "srv:x://y", "not/in/the/text", `say "hi" .txt`}}, nil)
 	var out sent
 	if st != 202 || json.Unmarshal([]byte(body), &out) != nil {
 		t.Fatalf("%d %s", st, body)
 	}
-	if got := l.over(out.TaskID).Metadata[core.MetaFileMentions]; got != "notes/a.txt\nkeys/d.txt" {
+	if got := l.over(out.TaskID).Metadata[core.MetaFileMentions]; got != "notes/a.txt\nkeys/d.txt\nsay \"hi\" .txt" {
 		t.Errorf("%q", got)
 	}
 	var said strings.Builder

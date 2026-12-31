@@ -40,6 +40,9 @@ func TestHostSwitchesItsVersion(t *testing.T) {
 	}
 	daemon := func(version string, posts *atomic.Int32) *httptest.Server {
 		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// As the daemon does. Answered while its last bytes are still written, a
+			// request over a connection that is not kept (TestMain) fails.
+			_, _ = io.Copy(io.Discard, r.Body)
 			switch {
 			case r.URL.Path == "/v1/events/stream":
 				w.Header().Set("Content-Type", "text/event-stream")
