@@ -1,0 +1,12 @@
+$ cat ~/.onlybash/settings.json   # without the provider
+{"theme":"ligth","editorMode":"emacs","skillOverrides":{"code-review":"Off"},"maxOutputTokens":-5, …}
+
+$ onlybash config check
+✗ ~/.onlybash/settings.json
+    theme: "ligth" is not valid (want auto, dark, light, dark-daltonized, light-daltonized, dark-contrast, light-contrast, dark-ansi, light-ansi)
+    editorMode: "emacs" is not valid (want normal, vim)
+    skillOverrides.code-review: "Off" is not valid (want on, name-only, user-invocable-only, off)
+    maxOutputTokens: "-5" is not valid (want 0 or more)
+Correct the file. For an example with every key: onlybash config init
+⚠ skillOverrides.code-review in ~/.onlybash/settings.json has no effect in OnlyBash. It is one of on, name-only, user-invocable-only, off
+✓ provider s (api openai, http://127.0.0.1:9/v1) ready

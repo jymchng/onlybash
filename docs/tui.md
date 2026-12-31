@@ -2088,7 +2088,7 @@ them. Use `--fork-session` to continue in a copy instead.
 
 ### Input during a turn
 
-Ctrl+S stashes the current draft. The composer clears and shows `draft stashed` above it. Press Ctrl+S with an empty composer to restore the draft. Stashing another draft replaces the first.
+Ctrl+S stashes the current draft. The composer clears and shows `draft stashed` above it. When you have sent something else, a message, a command or a `!` line, the draft is back in the composer (`draft restored`), as in Claude Code; a stashed `!` line or `/` command stays where it is, so that it does not run with what you type next. Ctrl+S with an empty composer restores any of them at once. Stashing another draft replaces the first.
 
 A background agent's permission prompt opens in place of the prompt box, titled with the agent (`Edit file · @writer`), whatever you are doing in main (with a draft in the prompt line it waits, like any prompt); answering it lets that agent go on, and esc refuses that one action without stopping main's turn.
 

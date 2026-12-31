@@ -706,7 +706,11 @@ func (m *model) updated(was *model, msg tea.Msg) tea.Cmd {
 				}
 				keys = append(keys, tea.KeyMsg{Type: tea.KeyEnter})
 			}
-			return m.feed(keys)
+			stash := m.stashedDraft // not back between two of the lines
+			m.stashedDraft = nil
+			cmd := m.feed(keys)
+			m.stashedDraft = stash
+			return cmd
 		}
 		// Keys read in one burst (fast typing, a paste without bracketed
 		// paste) arrive as one message whose String() is the text: typed
@@ -759,6 +763,9 @@ func (m *model) updated(was *model, msg tea.Msg) tea.Cmd {
 	}
 	if isKey {
 		m.noteDraft(draft, k)
+		if k.Type == tea.KeyEnter {
+			m.draftBack(was)
+		}
 	}
 	m.finishUpdate(was, &cmd, before)
 	return cmd

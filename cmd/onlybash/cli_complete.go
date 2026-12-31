@@ -431,6 +431,7 @@ func confirmTypo(args []string, in io.Reader, interactive bool, stderr io.Writer
 		say(stderr, "onlybash: %q looks like the command %q; run `onlybash %s`, or quote a prompt: onlybash %q\n", first, cmd, cmd, strings.Join(args, " "))
 		return 2, nil, true
 	}
+	answersFrom(in).dropEarly(stderr)
 	fmt.Fprintf(stderr, "%q looks like the command %q. Run it? [Y/n/p=send as prompt] ", first, cmd)
 	var answer string
 	_, _ = fmt.Fscanln(in, &answer)
