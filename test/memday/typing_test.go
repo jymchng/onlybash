@@ -117,7 +117,9 @@ func TestTypingUnderLoad(t *testing.T) {
 	c.after("twenty-please", 100*time.Millisecond)
 	c.after("\r", 500*time.Millisecond)
 	time.Sleep(time.Second)
+	c.seen(`helper \d+`, true)
 	c.typing("while twenty agents work")
+	c.seen(`helper \d+`, true) // they still do
 	time.Sleep(20 * time.Second)
 
 	// In 120 columns the changes stand beside the conversation, and the letters
@@ -126,6 +128,7 @@ func TestTypingUnderLoad(t *testing.T) {
 	c.after("/diff", 200*time.Millisecond)
 	_, _ = c.tty.WriteString("\r")
 	c.typing("while /diff of 300 files opens")
+	c.seen(`file\d+\.go`, true)
 	c.mu.Lock()
 	t.Logf("\n%s", c.screen.Text())
 	c.mu.Unlock()
