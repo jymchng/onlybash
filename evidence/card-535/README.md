@@ -74,6 +74,17 @@ Nobody started a second attempt of these jobs. All but `TestMarketplaceWithoutEn
 | `TestLoadSettingsAgainIsCheap` | 3 | Windows | 28 to 29 | test | counted 404 and 410 allocations for 400; now it counts the difference | 279332dc1 |
 | `TestStatusLine` | 2 | Windows | 28 | test | started a Python, which can take longer than a status line has | 4278f34b7 |
 
+## Later on 31 December
+
+Three more in one morning, each in one job of `Test (linux, race, Postgres)` and on a change that has nothing to do with it. All three are faults
+of the test. Run by themselves, many at once, on `ubuntu-latest` (branch deleted):
+
+| Test | Failed before | Failed after | Reason |
+| --- | --- | --- | --- |
+| `TestLostServerComesBack/turned_off` | 43 of 4176 | 0 of 1238 | counted every request as a try to connect again. The one it saw was a `GET`: the lost connection had just begun to open its event stream, and the server came to it only after the server was turned off |
+| `TestHostSwitchesItsVersion` | 34 of 2713 | 0 of 3208 | its stand-in for a daemon answered without reading the message. The tests of this package keep no connections, so it then closed this one while the last bytes of the message were still written: "broken pipe". The daemon reads a message before it answers |
+| `TestACopyThatIsBehindTakesOverPostgres` | 3 of 809 | 0 of 1104 | looked for the event of a turn's end as soon as the turn's state was "completed". The state is stored first, and the event after it |
+
 ## Six packages, 20 times each with `-race`
 
 On `ubuntu-latest` with PostgreSQL 16, two runs of a package at once on one machine. Before: 29 December (run 52542558339). After: 30 December,
@@ -96,3 +107,4 @@ with #1005, #1008, #1012, #1013, #1023 and this change (run 52820035312). Both r
 | `TestAppendEventsRoundTripsPostgres`, two runs at once, 100 times each | 13 and 14 failed | 0 and 0 |
 | `TestHiddenProgram`, beside a program that counts | 5 of 5 failed | 0 of 5 |
 | `TestAllocatedWithPools` | failed | 0 of 10 |
+| `TestACopyThatIsBehindTakesOverPostgres`, the event stored 300 ms later | 5 of 5 failed | 0 of 5 |
