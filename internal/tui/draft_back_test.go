@@ -49,6 +49,15 @@ func TestStashedDraftComesBack(t *testing.T) {
 	if m = update(t, m, stash); !m.shellMode || m.input.Value() != "make" {
 		t.Errorf("%v %q", m.shellMode, m.input.Value())
 	}
+	// Nor does a command, for the same reason.
+	m = newShellRun(t).m
+	m = update(t, m, keyMsg("/goal x"), stash, keyMsg("a message"), enter)
+	if m.input.Value() != "" || m.stashedDraft == nil {
+		t.Errorf("%q", m.input.Value())
+	}
+	if m = update(t, m, stash); m.input.Value() != "/goal x" {
+		t.Errorf("%q", m.input.Value())
+	}
 	// Lines pasted by a terminal that does not mark a paste do not mix with it.
 	m = newShellRun(t).m
 	m.running = false
