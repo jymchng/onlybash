@@ -215,7 +215,7 @@ func newDiffFile(root, name string) diffFile {
 		f.state = i18n.Mark("new, too large to show")
 		return f
 	}
-	data, err := os.ReadFile(file)
+	data, err := disk.ReadFile(file)
 	if err != nil {
 		return f
 	}
@@ -269,7 +269,7 @@ func diffBasesPath() string { return filepath.Join(config.Home(), "diff-bases.js
 
 func readDiffBases() map[string]string {
 	kept := map[string]string{}
-	if data, err := os.ReadFile(diffBasesPath()); err == nil {
+	if data, err := disk.ReadFile(diffBasesPath()); err == nil {
 		_ = json.Unmarshal(data, &kept)
 	}
 	return kept

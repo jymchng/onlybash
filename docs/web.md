@@ -99,7 +99,7 @@ on top. Archived ones are behind a button at its end. On a phone a conversation 
   | your skills and own commands | sent as a message, as in the terminal; while a turn runs, they wait for its end |
   | `/compact [instructions]` | has the conversation summarized to free context, when no turn runs |
   | `/clear` (`/new`, `/reset`) | opens **New conversation** with this one's folder chosen; this one stays in the list |
-  | `/btw <question>`, `/recap` | the answer stands in a frame in the conversation, does not join it, and is gone when you leave the page. No tool is used. A next `/btw` knows the last five |
+  | `/btw <question>`, `/recap` | the answer stands in a frame in the conversation, does not join it, and is gone when you leave the page. No tool is used, and the flags with which a terminal opened the conversation since (`--restricted`, `--bare`, `--safe-mode` and others) count. A next `/btw` knows the last five |
   | `/context`, `/usage` | the page behind **⋯**, with what fills the context and what the conversation cost |
   | `/model`, `/effort`, `/rename` | that page, too |
   | `/rewind`, `/diff`, `/resume`, `/search` | the pages for it |
@@ -278,7 +278,7 @@ on with `Last-Event-ID` when it is.
 | `POST /web/conversations {"like","text","id","model","effort"}` | `202 {"task_id","session_id"}`. Begins a conversation in the folder of the conversation `like`; the setting, the folder and the trust are looked at again. `id` and `mentions` as in `send`; `model` is one of `about?new=1`, else `403 not_offered`, and `effort` a level, else `403 effort_denied` when it is above `most`; with another text or folder it is `409 conflict`. `403 off`, or `403 folder` with the reason. Five in 10 minutes for a device, else `429` |
 | `POST /web/sessions/{id}/list {"pinned"}` or `{"archived"}` | `200 {"pinned","archived"}`. Where the conversation stands in the list; nothing is deleted |
 | `POST /web/sessions/{id}/compact {"instructions"}` | `200 {"before","after","messages"}`, in tokens, after up to 10 minutes. It goes on when the browser goes away. `409` while a turn runs, or when there is nothing to summarize |
-| `POST /web/sessions/{id}/aside {"question","earlier":[{"question","answer"}]}` or `{"recap":true}` | `200 {"answer"}`, after up to 3 minutes. It is asked in a copy of the conversation, without tools; the copy is deleted, also when the browser goes away. `503` while two others are answered |
+| `POST /web/sessions/{id}/aside {"question","earlier":[{"question","answer"}]}` or `{"recap":true}` | `200 {"answer"}`, after up to 3 minutes. It is asked in a copy of the conversation, without tools; the copy is deleted, also when the browser goes away. `503` while two others are answered, `502 no_answer` with the reason when its turn failed |
 | `POST /v1/tasks/{id}/cancel {}` | `200`, or `409` when it is over |
 | `POST /v1/approvals/{id}/answer {"answers","comment","confirmed"}` | `200`; `409 conflict` when it was answered already, here or elsewhere; `403 not_from_browser` for an answer that is not offered; `409 confirm_required` when `confirmed` is missing |
 | `POST /v1/approvals/{id}/decision {"decision":"denied"}` | `200`; only `denied` |

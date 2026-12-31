@@ -1,0 +1,34 @@
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Auto-compact at 367k tokens · /autocompact to change
+
+     /context all lists every part
+
+❯ /skills
+
+  ⎿  No changes
+
+❯ /add-dir
+  ⎿  Usage: /add-dir <path>
+Search prompts · this project
+Search: ▏
+❯ /goal · just now
+  /add-dir · just now
+  /usage · just now
+  /resume · just now
+  /export · just now
+  /diff · just now
+  /model · just now
+  /plugin · just now
+  1 of 19
+  /goal
+
+
+
+
+
+↑/↓ select · enter put in the prompt · ctrl+s all projects · esc cancel
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

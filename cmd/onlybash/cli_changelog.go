@@ -38,7 +38,7 @@ func lastVersionPath() string { return filepath.Join(config.Home(), "last-versio
 // readLastVersion is empty when the file is missing or damaged: then nothing
 // is known, which is no error.
 func readLastVersion() (v lastVersion) {
-	if data, err := os.ReadFile(lastVersionPath()); err == nil && json.Unmarshal(data, &v) != nil {
+	if data, err := disk.ReadFile(lastVersionPath()); err == nil && json.Unmarshal(data, &v) != nil {
 		return lastVersion{}
 	}
 	return v

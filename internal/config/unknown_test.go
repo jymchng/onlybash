@@ -109,7 +109,7 @@ func TestUnknownKeysMatchTheDecoder(t *testing.T) {
 		var s Settings
 		strict := dec.Decode(&s)
 		got := unknownKeys([]byte(data), reflect.TypeFor[Settings](), "")
-		if unknownList(got, 9) != want || (strict != nil) != (len(got) > 0) {
+		if unknownList(got, 9, asIs) != want || (strict != nil) != (len(got) > 0) {
 			t.Errorf("%s: %v, want %s; the decoder says %v", data, got, want, strict)
 		}
 	}

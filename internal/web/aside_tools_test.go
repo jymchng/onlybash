@@ -2,6 +2,8 @@ package web
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -20,6 +22,7 @@ func TestAsideHasNoTools(t *testing.T) {
 	var mu sync.Mutex
 	offered := map[string]bool{}
 	var modes []core.PermissionMode
+	var paidBy []string
 	before := map[string]bool{}
 	l = newLab(t, func(ctx context.Context, req model.Request) model.Message {
 		last := lastSaid(req)
@@ -42,6 +45,7 @@ func TestAsideHasNoTools(t *testing.T) {
 				tasks, _ := l.web.turns(ctx, s.ID)
 				for _, k := range tasks {
 					modes = append(modes, k.Execution.PermissionMode)
+					paidBy = append(paidBy, k.Metadata[core.MetaAsideOf])
 				}
 			}
 		}
@@ -74,5 +78,25 @@ func TestAsideHasNoTools(t *testing.T) {
 	}
 	if len(modes) == 0 || slices.ContainsFunc(modes, func(m core.PermissionMode) bool { return m != core.PermManual }) {
 		t.Errorf("it ran in %q", modes)
+	}
+	if slices.ContainsFunc(paidBy, func(id string) bool { return id != k.SessionID }) {
+		t.Errorf("its cost counts for %q, not for %s", paidBy, k.SessionID)
+	}
+}
+
+// A side question whose turn fails says why: the daemon did answer.
+func TestAsideWithoutAnAnswer(t *testing.T) {
+	l := newLab(t, nil)
+	dir := filepath.Join(os.Getenv("ONLYBASH_HOME"), "skills", "runs")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: runs\ndescription: runs\n---\n!`echo hi`\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	k := l.over(l.turn("hello", core.PermManual, nil).ID)
+	st, body := l.browser().do("POST", "/web/sessions/"+k.SessionID+"/aside", map[string]string{"question": "/runs"}, nil)
+	if st != 502 || !strings.Contains(body, `"no_answer"`) || !strings.Contains(body, "no bash tool") {
+		t.Errorf("%d %s", st, body)
 	}
 }

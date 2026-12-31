@@ -216,6 +216,9 @@ onlybash --plugin-dir ./plugins        # or all plugins in the folders of this o
 onlybash plugin validate ./my-plugin   # also checks a marketplace folder
 ```
 
+`plugin validate` ends with exit code 1 for anything it finds; `--strict`, which Claude Code needs for that, is accepted. A file that
+`commands` or `agents` in the manifest names has to end in `.md`, in small letters: another one is not loaded, and is named.
+
 <a id="from-a-folder"></a>`--plugin-dir` can be given several times. A folder without a plugin's files at its top counts as a folder of plugins:
 each folder in it that has a `.claude-plugin/plugin.json`, and no `.` at the start of its name, is a plugin. An archive has the
 plugin at its top or in one folder, and at most 5,000 files and 64 MiB; links in it are left out. Its name without `.zip` must be able to name a folder on every system:

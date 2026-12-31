@@ -129,7 +129,7 @@ var ErrDamaged = errors.New("damaged")
 // readSnapshot changes nothing. It also says what the journal beside the file is.
 func readSnapshot(path string) (*memorySnapshot, foundJournal, error) {
 	found, journalErr := readJournal(journalPath(path))
-	data, err := os.ReadFile(path)
+	data, err := disk.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) && journalErr != nil {
 			err = journalProblem(path, journalErr)

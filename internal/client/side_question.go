@@ -2,11 +2,11 @@ package client
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
-	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // AsideWait bounds a question asked aside.
@@ -23,6 +23,19 @@ type SideQuestion struct {
 	Metadata                      map[string]string
 }
 
+// NoAnswer is a side question whose turn ended without a text.
+type NoAnswer struct {
+	State core.TaskState
+	Why   string // of a turn that failed
+}
+
+func (e *NoAnswer) Error() string {
+	if e.Why != "" {
+		return "no answer: " + e.Why
+	}
+	return fmt.Sprintf("no answer (%s)", e.State)
+}
+
 // AskAside has a question answered from a throwaway copy of the conversation,
 // with no tools; neither the question nor the answer joins the conversation.
 func (c *Client) AskAside(ctx context.Context, in *SideQuestion) (string, error) {
@@ -33,6 +46,9 @@ func (c *Client) AskAside(ctx context.Context, in *SideQuestion) (string, error)
 	md["tools"] = "none"
 	md["agent_tools"] = "none" // "tools" does not speak of those of MCP servers
 	md["no_session_persistence"] = "true"
+	if in.Session != "" {
+		md[core.MetaAsideOf] = in.Session // whose cost and budget it counts for
+	}
 	side, err := c.CopyConversation(ctx, in.Agent, in.Dir, in.Session)
 	if side != "" {
 		defer func() { // also when it failed or was given up; what it cost stays counted
@@ -59,7 +75,7 @@ func (c *Client) AskAside(ctx context.Context, in *SideQuestion) (string, error)
 				return "", err
 			}
 			if res == nil || strings.TrimSpace(res.Output) == "" {
-				return "", errs.Errorf("no answer (%s)", t.State)
+				return "", &NoAnswer{State: t.State, Why: t.Error}
 			}
 			return strings.TrimSpace(res.Output), nil
 		}

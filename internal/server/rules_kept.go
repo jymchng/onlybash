@@ -26,7 +26,7 @@ func (s *Server) loadRules(id string) (rules runtime.StrictRules, err error) {
 	if err != nil {
 		return rules, err
 	}
-	data, err := os.ReadFile(path)
+	data, err := disk.ReadFile(path)
 	if os.IsNotExist(err) {
 		return rules, nil
 	}

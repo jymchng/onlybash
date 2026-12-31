@@ -75,6 +75,12 @@ func (f *frames) shorter(p []byte) []byte {
 	}
 	known := f.known
 	f.rows, f.known = rows, known || whole
+	if anew && whole {
+		// A frame for the size before may have been too wide for the terminal.
+		// tmux keeps the mark that a row goes on in the next one when the row is
+		// only written over, and then copies the two as one line.
+		p = []byte(ansi.CursorHomePosition + eraseBelow + string(body))
+	}
 	// Bubble Tea erases what is below with the cursor on the last line, which
 	// takes the line itself where it was skipped, and its last cell where it
 	// is full.

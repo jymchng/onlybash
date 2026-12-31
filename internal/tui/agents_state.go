@@ -378,11 +378,17 @@ func fetchAgentTree(ctx context.Context, c *client.Client, roots []string, prev 
 			}
 			return
 		}
+		all := kids
 		kids, later := foldTeammates(kids)
 		for _, t := range kids {
 			e := entryFromTask(t, depth)
 			if p, ok := prev[t.ID]; ok {
 				e.carry(p)
+			}
+			for _, k := range all { // a teammate has a task for each turn
+				if k.ID == t.ID || e.Teammate != "" && k.SessionID == t.SessionID {
+					e.ended(k)
+				}
 			}
 			if n := later[t.ID]; n != nil && !e.ResumedAt.After(n.CreatedAt) {
 				// The turn is read below like one the person asked for.
@@ -397,6 +403,7 @@ func fetchAgentTree(ctx context.Context, c *client.Client, roots []string, prev 
 			if e.Resumed != "" {
 				if rt, err := c.GetTask(ctx, e.Resumed); err == nil {
 					e.State = rt.State
+					e.ended(rt)
 					if rt.State.Terminal() {
 						e.Resumed, e.resumeDone = "", true
 						if rt.FinishedAt != nil {
@@ -491,8 +498,11 @@ func (m *model) mergeSubagents(fresh []subagentEntry) {
 		if i, ok := index[e.TaskID]; ok {
 			old := m.subagents[i]
 			if old.seqTask == e.seqTask && old.lastSeq > e.lastSeq {
-				e.Activity, e.Tokens, e.ToolUses, e.retry, e.costs = old.Activity, old.Tokens, old.ToolUses, old.retry, old.costs
+				e.Activity, e.Tokens, e.ToolUses, e.retry = old.Activity, old.Tokens, old.ToolUses, old.retry
 				e.lastSeq = old.lastSeq
+				for task, usd := range old.costs {
+					e.paid(task, usd)
+				}
 			}
 			// A follow-up sent after this snapshot was requested stays live.
 			if old.Resumed != "" && e.Resumed == "" && !e.resumeDone {

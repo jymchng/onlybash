@@ -1,0 +1,76 @@
+OLD
+--- FAIL: TestManagedLocksFailClosed (5.02s)
+    mode_locks_test.go:62: permissions.disableBypassPermissionsMode: true: settings /…/managed.json: permissions.disableBypassPermissionsMode: want a text in quotes, not bool
+    mode_locks_test.go:62: permissions.disableAutoMode: true: settings /…/managed.json: permissions.disableAutoMode: want a text in quotes, not bool
+    mode_locks_test.go:71: disableAutoMode: true locks: false, want true
+    mode_locks_test.go:75: disableAutoMode: true: named at the start "" and by config check "", want true
+    mode_locks_test.go:62: permissions.disableBypassPermissionsMode: false: settings /…/managed.json: permissions.disableBypassPermissionsMode: want a text in quotes, not bool
+    mode_locks_test.go:62: permissions.disableAutoMode: false: settings /…/managed.json: permissions.disableAutoMode: want a text in quotes, not bool
+    mode_locks_test.go:71: disableAutoMode: false locks: false, want true
+    mode_locks_test.go:75: disableAutoMode: false: named at the start "" and by config check "", want true
+    mode_locks_test.go:71: permissions.disableBypassPermissionsMode: "disabled" locks: false, want true
+    mode_locks_test.go:75: permissions.disableBypassPermissionsMode: "disabled": named at the start "" and by config check "", want true
+    mode_locks_test.go:71: permissions.disableAutoMode: "disabled" locks: false, want true
+    mode_locks_test.go:75: permissions.disableAutoMode: "disabled": named at the start "" and by config check "", want true
+    mode_locks_test.go:71: disableAutoMode: "disabled" locks: false, want true
+    mode_locks_test.go:75: disableAutoMode: "disabled": named at the start "" and by config check "", want true
+    mode_locks_test.go:71: permissions.disableBypassPermissionsMode: "Disable" locks: false, want true
+    mode_locks_test.go:75: permissions.disableBypassPermissionsMode: "Disable": named at the start "" and by config check "", want true
+    mode_locks_test.go:71: permissions.disableAutoMode: "Disable" locks: false, want true
+    mode_locks_test.go:75: permissions.disableAutoMode: "Disable": named at the start "" and by config check "", want true
+    mode_locks_test.go:71: disableAutoMode: "Disable" locks: false, want true
+    mode_locks_test.go:75: disableAutoMode: "Disable": named at the start "" and by config check "", want true
+    mode_locks_test.go:71: permissions.disableBypassPermissionsMode: "enable" locks: false, want true
+    mode_locks_test.go:75: permissions.disableBypassPermissionsMode: "enable": named at the start "" and by config check "", want true
+    mode_locks_test.go:71: permissions.disableAutoMode: "enable" locks: false, want true
+    mode_locks_test.go:75: permissions.disableAutoMode: "enable": named at the start "" and by config check "", want true
+    mode_locks_test.go:71: disableAutoMode: "enable" locks: false, want true
+    mode_locks_test.go:75: disableAutoMode: "enable": named at the start "" and by config check "", want true
+    mode_locks_test.go:71: permissions.disableBypassPermissionsMode: "" locks: false, want true
+    mode_locks_test.go:75: permissions.disableBypassPermissionsMode: "": named at the start "" and by config check "", want true
+    mode_locks_test.go:71: permissions.disableAutoMode: "" locks: false, want true
+    mode_locks_test.go:75: permissions.disableAutoMode: "": named at the start "" and by config check "", want true
+    mode_locks_test.go:71: disableAutoMode: "" locks: false, want true
+    mode_locks_test.go:75: disableAutoMode: "": named at the start "" and by config check "", want true
+    mode_locks_test.go:62: permissions.disableBypassPermissionsMode: 1: settings /…/managed.json: permissions.disableBypassPermissionsMode: want a text in quotes, not number
+    mode_locks_test.go:62: permissions.disableAutoMode: 1: settings /…/managed.json: permissions.disableAutoMode: want a text in quotes, not number
+    mode_locks_test.go:71: disableAutoMode: 1 locks: false, want true
+    mode_locks_test.go:75: disableAutoMode: 1: named at the start "" and by config check "", want true
+    mode_locks_test.go:62: permissions.disableBypassPermissionsMode: ["disable"]: settings /…/managed.json: permissions.disableBypassPermissionsMode: want a text in quotes, not array
+    mode_locks_test.go:62: permissions.disableAutoMode: ["disable"]: settings /…/managed.json: permissions.disableAutoMode: want a text in quotes, not array
+    mode_locks_test.go:71: disableAutoMode: ["disable"] locks: false, want true
+    mode_locks_test.go:75: disableAutoMode: ["disable"]: named at the start "" and by config check "", want true
+    mode_locks_test.go:62: permissions.disableBypassPermissionsMode: {}: settings /…/managed.json: permissions.disableBypassPermissionsMode: want a text in quotes, not object
+    mode_locks_test.go:62: permissions.disableAutoMode: {}: settings /…/managed.json: permissions.disableAutoMode: want a text in quotes, not object
+    mode_locks_test.go:71: disableAutoMode: {} locks: false, want true
+    mode_locks_test.go:75: disableAutoMode: {}: named at the start "" and by config check "", want true
+--- FAIL: TestManagedValuesThatCannotBeRead (0.47s)
+    mode_locks_test.go:158: {"allowManagedMcpServersOnly":"yes"} does not hold
+    mode_locks_test.go:162: {"allowManagedMcpServersOnly":"yes"}: at the start "", by config check "allowManagedMcpServersOnly: want true or false, not string\n"
+    mode_locks_test.go:165: {"allowManagedMcpServersOnly":"yes"}: doctor calls the file invalid
+    mode_locks_test.go:162: {"allowManagedMcpServersOnly":"false"}: at the start "", by config check "allowManagedMcpServersOnly: want true or false, not string\n"
+    mode_locks_test.go:165: {"allowManagedMcpServersOnly":"false"}: doctor calls the file invalid
+    mode_locks_test.go:93: settings /…/managed.json: allowManagedPermissionRulesOnly: want true or false, not number
+--- FAIL: TestOwnLocksAreNamed (-0.00s)
+    mode_locks_test.go:192: permissions.disableBypassPermissionsMode: at the start "", by config check ""
+    mode_locks_test.go:192: permissions.disableAutoMode: at the start "", by config check ""
+    mode_locks_test.go:198: true: at the start "", by config check ""
+    mode_locks_test.go:201: config set takes true
+    mode_locks_test.go:198: "on": at the start "", by config check ""
+    mode_locks_test.go:201: config set takes "on"
+--- FAIL: TestUnknownDefaultMode (0.60s)
+    mode_locks_test.go:236: {user:{"permissions":{"defaultMode":"paln"}} local: managed: want:manual} starts in "paln"
+    mode_locks_test.go:240: {user:{"permissions":{"defaultMode":"paln"}} local: managed: want:manual}: at the start "", by config check "permissions.defaultMode: \"paln\" is not valid (want auto, default, acceptEdits, plan, dontAs
+    mode_locks_test.go:240: {user:{"permissions":{"defaultMode":"plan"}} local:{"permissions":{"defaultMode":"x"}} managed: want:plan}: at the start "", by config check "permissions.defaultMode: \"x\" is not valid (want auto, defa
+    mode_locks_test.go:236: {user:{"permissions":{"defaultMode":"acceptEdits"}} local:{"permissions":{"defaultMode":"x"}} managed: want:manual} starts in "acceptEdits"
+    mode_locks_test.go:240: {user:{"permissions":{"defaultMode":"acceptEdits"}} local:{"permissions":{"defaultMode":"x"}} managed: want:manual}: at the start "", by config check "permissions.defaultMode: \"x\" is not valid (want a
+    mode_locks_test.go:240: {user:{"permissions":{"defaultMode":"x"}} local: managed:{"permissions":{"defaultMode":"plan"}} want:plan}: at the start "", by config check "permissions.defaultMode: \"x\" is not valid (want auto, defa
+    mode_locks_test.go:236: {user: local: managed:{"permissions":{"defaultMode":"paln"}} want:manual} starts in "paln"
+    mode_locks_test.go:240: {user: local: managed:{"permissions":{"defaultMode":"paln"}} want:manual}: at the start "", by config check "permissions.defaultMode: \"paln\" is not valid (want auto, default, acceptEdits, plan, dontAs
+    mode_locks_test.go:235: settings /…/managed.json: permissions.defaultMode: want a text in quotes, not number
+--- FAIL: TestRequiredMinimumVersionIsAVersion (0.00s)
+    mode_locks_test.go:250: 1.2: ""
+    mode_locks_test.go:250: newest: ""
+FAIL
+FAIL	github.com/jymchng/onlybash/internal/config	6.310s
+FAIL
