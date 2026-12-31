@@ -70,11 +70,11 @@ func resultLine(subtype, text, sessionID string, data map[string]any) map[string
 		u := usage[name]
 		if u == nil { // else a second day's row of the same model
 			u = map[string]any{"inputTokens": int64(0), "outputTokens": int64(0), "cacheReadInputTokens": int64(0),
-				"cacheCreationInputTokens": int64(0), "webSearchRequests": 0, "costUSD": nil}
+				"cacheCreationInputTokens": int64(0), "webSearchRequests": int64(0), "costUSD": nil}
 			usage[name] = u
 		}
 		for to, from := range map[string]string{"inputTokens": "input_tokens", "outputTokens": "output_tokens",
-			"cacheReadInputTokens": "cache_read_tokens", "cacheCreationInputTokens": "cache_write_tokens"} {
+			"cacheReadInputTokens": "cache_read_tokens", "cacheCreationInputTokens": "cache_write_tokens", "webSearchRequests": "web_searches"} {
 			u[to] = u[to].(int64) + num(r, from)
 		}
 		if n := num(r, "context_window"); n > 0 {

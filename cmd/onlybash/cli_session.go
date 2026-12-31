@@ -153,10 +153,12 @@ func sessionGet(args []string, stdout, stderr io.Writer) int {
 
 	ctx, cancel := signalContext()
 	defer cancel()
-	s, err := newAPIClient(cf).GetSession(ctx, rest[0])
+	c := newAPIClient(cf)
+	s, err := c.GetSession(ctx, rest[0])
 	if err != nil {
 		return fail(stderr, err)
 	}
+	spent := addSpent(ctx, c, s)
 	if cf.json {
 		if err := emitJSON(stdout, s); err != nil {
 			return fail(stderr, err)
@@ -173,12 +175,8 @@ func sessionGet(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "  spawned by %s (task %s)\n", s.SpawnedBy.SessionID, s.SpawnedBy.TaskID)
 	}
 	fmt.Fprintf(stdout, "  lease      %s\n", formatTime(s.LeaseExpiry))
-	fmt.Fprintf(stdout, "  tokens     %d / %d\n", s.Resources.UsedTokens, s.Resources.MaxTokens)
-	spend := fmt.Sprintf("$%.4f", s.Resources.UsedCost)
-	if s.Resources.UsedCost == 0 && s.Resources.UsedTokens > 0 {
-		spend = "price unknown"
-	}
-	fmt.Fprintf(stdout, "  spend      %s / %s\n", spend, formatBudget(s.Resources.MaxCost))
+	fmt.Fprintf(stdout, "  tokens     %d\n", s.Resources.UsedTokens)
+	fmt.Fprintf(stdout, "  spent      %s\n", spentText(spent))
 	return exitOK
 }
 

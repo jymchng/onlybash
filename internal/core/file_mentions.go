@@ -28,6 +28,10 @@ const MetaDescribe = "describe"
 // conversation (POST /v1/sessions/{id}/aside).
 const MetaAside = "aside"
 
+// MetaAsideOf names the conversation that a question beside it, answered in a
+// copy, belongs to: its cost counts there.
+const MetaAsideOf = "aside_of"
+
 // MetaTitle ("true") asks for a title of the conversation if it has none.
 const MetaTitle = "title"
 

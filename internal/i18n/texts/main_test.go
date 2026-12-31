@@ -77,6 +77,11 @@ func TestTexts(t *testing.T) {
 	}
 }
 
+// beforeTheInterface are the files of the command that speak to a person at a
+// terminal before the interface, or in its first lines.
+var beforeTheInterface = []string{"cli_chat.go", "cli_errors.go", "cli_login.go", "run_flags.go",
+	"start_words.go", "trust_words.go", "trust_words_test.go", "windows_shell.go"}
+
 // TestOnlyTheTerminalTranslates: what the daemon says goes to models, to the
 // browser, to hooks and to programs, and stays English.
 func TestOnlyTheTerminalTranslates(t *testing.T) {
@@ -89,7 +94,8 @@ func TestOnlyTheTerminalTranslates(t *testing.T) {
 			rel, _ := filepath.Rel(root, path)
 			rel = filepath.ToSlash(rel)
 			if err == nil && bytes.Contains(src, []byte(`onlybash/internal/i18n"`)) &&
-				!strings.HasPrefix(rel, "internal/tui/") && !strings.HasPrefix(rel, "internal/i18n/") {
+				!strings.HasPrefix(rel, "internal/tui/") && !strings.HasPrefix(rel, "internal/i18n/") &&
+				!slices.Contains(beforeTheInterface, strings.TrimPrefix(rel, "cmd/onlybash/")) {
 				t.Errorf("%s imports internal/i18n", rel)
 			}
 			return err

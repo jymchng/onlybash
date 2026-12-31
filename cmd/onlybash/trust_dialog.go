@@ -14,7 +14,6 @@ import (
 	"io"
 	"os"
 	"os/signal"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -50,6 +49,7 @@ type trustDialog struct {
 	details func(width int) []string // what the folder holds, which can be scrolled
 	yes, no string
 	esc     string // what esc does
+	words   words
 
 	width, height int
 	onYes         bool // the cursor is on the yes
@@ -71,20 +71,21 @@ func (d *trustDialog) styled(r *lipgloss.Renderer) *trustDialog {
 }
 
 func newTrustDialog(q *config.FolderQuestion, no string, r *lipgloss.Renderer) *trustDialog {
+	w := wordsFor(trustTexts)
 	d := (&trustDialog{
-		title: "Do you trust this folder?", about: q.Folder,
-		text: "It is not part of a git checkout, so its settings may not be yours. Yes uses them.",
-		yes:  "Yes, I trust this folder", no: "No, go on without these settings", esc: "decide later",
+		title: w.f("Do you trust this folder?"), about: q.Folder,
+		text: w.f("It is not part of a git checkout, so its settings may not be yours. Yes uses them."),
+		yes:  w.f("Yes, I trust this folder"), no: w.f("No, go on without these settings"), esc: w.f("decide later"), words: w,
 	}).styled(r)
 	if q.Repository {
-		d.text = "It is a git repository you have not trusted yet. OnlyBash works with its files and runs git there, and a repository's own git configuration can start programs."
-		d.no, d.esc = "No, exit", "leave"
+		d.text = w.f("It is a git repository you have not trusted yet. OnlyBash works with its files and runs git there, and a repository's own git configuration can start programs.")
+		d.no, d.esc = w.f("No, exit"), w.f("leave")
 	}
 	if q.Session {
-		d.yes += " for this session"
+		d.yes = w.f("Yes, I trust this folder for this session")
 	}
 	if no != "" {
-		d.no = no
+		d.no = w.f(no)
 	}
 	d.details = func(width int) []string { return folderDetails(q, d, width) }
 	return d
@@ -181,9 +182,10 @@ func (d *trustDialog) question(width int) []string {
 // folderDetails is what the folder of q holds.
 func folderDetails(q *config.FolderQuestion, d *trustDialog, width int) []string {
 	var out []string
-	files := "Settings files that count after a yes:"
+	w := d.words
+	files := w.f("Settings files that count after a yes:")
 	if len(q.Files) == 0 {
-		files = "It has no settings files."
+		files = w.f("It has no settings files.")
 	}
 	out = append(out, wrapped(files, width)...)
 	runs := false
@@ -194,9 +196,9 @@ func folderDetails(q *config.FolderQuestion, d *trustDialog, width int) []string
 		}
 		mark := ""
 		if f.Problem {
-			mark = "⚠ cannot be read"
+			mark = w.f("⚠ cannot be read")
 		} else if len(f.Runs) > 0 {
-			mark, runs = "⚠ can run commands: "+strings.Join(f.Runs, ", "), true
+			mark, runs = w.f("⚠ can run commands: %s", strings.Join(f.Runs, ", ")), true
 		}
 		if mark == "" {
 			continue
@@ -210,22 +212,32 @@ func folderDetails(q *config.FolderQuestion, d *trustDialog, width int) []string
 		}
 	}
 	if runs && q.Repository {
-		out = append(out, wrapped("Hooks, plugins and the repository's MCP servers are asked about again before they run.", width)...)
+		out = append(out, wrapped(w.f("Hooks, plugins and the repository's MCP servers are asked about again before they run."), width)...)
 	}
-	if len(q.Lines) == 0 {
+	if len(q.Lines)+len(q.Unread) == 0 {
 		return out
 	}
-	sets := "Its local settings turn on, unless git tracks the file:"
+	sets := w.f("Its local settings turn on, unless git tracks the file:")
 	if !q.Repository {
-		sets = "It sets:"
+		sets = w.f("It sets:")
 	}
 	out = append(append(out, ""), wrapped(sets, width)...)
-	for _, line := range q.Lines {
+	for _, line := range folderLines(q, w) {
 		for _, l := range hardLines(line, width-6) {
 			out = append(out, "  "+d.dim.Render("│")+" "+l)
 		}
 	}
 	return out
+}
+
+// folderLines are what the folder's settings set, and the files that cannot be
+// read.
+func folderLines(q *config.FolderQuestion, w words) []string {
+	lines := q.Lines[:len(q.Lines):len(q.Lines)]
+	for _, path := range q.Unread {
+		lines = append(lines, w.f("%s cannot be read", path))
+	}
+	return lines
 }
 
 // choices are the two answers and the keys.
@@ -236,15 +248,15 @@ func (d *trustDialog) choices(width int) []string {
 		}
 		return "    " + label
 	}
-	hint, style := "↑/↓ to choose · enter to confirm · esc to ", d.dim
+	hint, style := d.words.f("↑/↓ to choose · enter to confirm · esc to %s", d.esc), d.dim
 	switch {
 	case !d.fits:
-		hint, style = "Make the window larger to say yes · esc to ", d.warn
+		hint, style = d.words.f("Make the window larger to say yes · esc to %s", d.esc), d.warn
 	case d.stray:
-		hint, style = "Text is no answer: ↑/↓ to choose, then enter · esc to ", d.warn
+		hint, style = d.words.f("Text is no answer: ↑/↓ to choose, then enter · esc to %s", d.esc), d.warn
 	}
 	out := []string{"", row(!d.onYes, d.no), row(d.onYes, d.yes), ""}
-	for _, l := range wrapped(hint+d.esc, width) {
+	for _, l := range wrapped(hint, width) {
 		out = append(out, style.Render(l))
 	}
 	return out
@@ -270,7 +282,7 @@ func (d *trustDialog) layout() (details []string) {
 	if room < 1 {
 		return nil
 	}
-	more := "  pgup/pgdn for all " + strconv.Itoa(len(details)) + " lines"
+	more := "  " + d.words.f("pgup/pgdn for all %d lines", len(details))
 	return append(details[d.scroll:d.scroll+room:d.scroll+room], d.warn.Render(ansi.Truncate(more, width, "")))
 }
 

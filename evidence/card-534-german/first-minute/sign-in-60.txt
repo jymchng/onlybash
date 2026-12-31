@@ -1,0 +1,93 @@
+=== en · no provider: how to sign in
+  How do you want to sign in?
+
+  OnlyBash works with a model of your choice. You can
+  change it at any time.
+
+  ❯ 1. ChatGPT account
+    2. Anthropic API key
+    3. OpenAI API key
+    4. OpenRouter API key  models of many companies
+    5. Another provider    lists them all, local ones too
+
+  ↑/↓ to choose · enter to confirm · esc to leave
+
+=== en · another provider
+  How do you want to sign in?
+
+  Find: ▏
+
+  ❯ Amazon Bedrock
+    Anthropic                                     API key
+    Any OpenAI-compatible endpoint (set baseUrl)
+    Azure OpenAI
+    Cerebras                                      API key
+    ChatGPT subscription
+    Command Code                                  API key
+    DeepSeek                                      API key
+    Fireworks AI                                  API key
+    Google Cloud Agent Platform
+    Google Gemini                                 API key
+    Groq                                          API key
+    llama.cpp server
+    LM Studio
+    Microsoft Foundry
+    Mistral                                       API key
+    Moonshot AI                                   API key
+    Ollama
+    OpenAI                                        API key
+    OpenCode Zen                                  API key
+    OpenRouter                                    API key
+    Together AI                                   API key
+    vLLM
+    xAI                                           API key
+
+  type to find · ↑/↓ to choose · enter to confirm · esc to
+  go back
+
+=== de · no provider: how to sign in
+  Wie willst du dich anmelden?
+
+  OnlyBash arbeitet mit einem Modell deiner Wahl. Du
+  kannst es jederzeit wechseln.
+
+  ❯ 1. ChatGPT-Konto
+    2. Anthropic-API-Schlüssel
+    3. OpenAI-API-Schlüssel
+    4. OpenRouter-API-Schlüssel  Modelle vieler Firmen
+    5. Anderer Anbieter          zeigt alle, auch lokale
+
+  ↑/↓ bewegt · enter wählt · esc beendet
+
+=== de · another provider
+  Wie willst du dich anmelden?
+
+  Suchen: ▏
+
+  ❯ Amazon Bedrock
+    Anthropic                                     Schlüssel
+    Any OpenAI-compatible endpoint (set baseUrl)
+    Azure OpenAI
+    Cerebras                                      Schlüssel
+    ChatGPT subscription
+    Command Code                                  Schlüssel
+    DeepSeek                                      Schlüssel
+    Fireworks AI                                  Schlüssel
+    Google Cloud Agent Platform
+    Google Gemini                                 Schlüssel
+    Groq                                          Schlüssel
+    llama.cpp server
+    LM Studio
+    Microsoft Foundry
+    Mistral                                       Schlüssel
+    Moonshot AI                                   Schlüssel
+    Ollama
+    OpenAI                                        Schlüssel
+    OpenCode Zen                                  Schlüssel
+    OpenRouter                                    Schlüssel
+    Together AI                                   Schlüssel
+    vLLM
+    xAI                                           Schlüssel
+
+  tippen sucht · ↑/↓ bewegt · enter wählt · esc geht
+  zurück

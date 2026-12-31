@@ -1,0 +1,53 @@
+=== en · a folder without git
+  Do you trust this folder?
+
+  /tmp/work/shapes
+
+  It is not part of a git checkout, so its settings may
+  not be yours. Yes uses them.
+
+  Settings files that count after a yes:
+    .onlybash/settings.local.json
+      ⚠ can run commands: apiKeyHelper, env
+
+  It sets:
+  │ apiKeyHelper = "./key.sh"
+  │ env.GIT_PAGER = "less"
+
+  ❯ No, go on without these settings
+    Yes, I trust this folder
+
+  ↑/↓ to choose · enter to confirm · esc to decide later
+
+=== en · enter on the no: the first screen
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+=== de · a folder without git
+  Vertraust du diesem Ordner?
+
+  /tmp/work/shapes
+
+  Er gehört zu keinem git-Checkout, seine Einstellungen
+  sind also vielleicht nicht deine. Mit Ja gelten sie.
+
+  Einstellungsdateien, die nach einem Ja gelten:
+    .onlybash/settings.local.json
+      ⚠ kann Befehle ausführen: apiKeyHelper, env
+
+  Er setzt:
+  │ apiKeyHelper = "./key.sh"
+  │ env.GIT_PAGER = "less"
+
+  ❯ Nein, ohne diese Einstellungen weitermachen
+    Ja, ich vertraue diesem Ordner
+
+  ↑/↓ bewegt · enter wählt · esc: später entscheiden
+
+=== de · enter on the no: the first screen
+────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────
+  ⏵⏵ Auto-Modus an (shift+tab wechselt) · ← für Agenten

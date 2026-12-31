@@ -64,3 +64,23 @@ json    in 10611, out 12, read 10368, write 0: $0.0351234 · success · done
 models  {'big-1': (10611, 12, 10368, 0, 0.0351234)}
 usage   in 10611, out 12, read 10368, write 0: $0.0351234
 
+
+(the hooks again, approved this time; and a compaction)
+== hooks
+bill    7 answers, in 17043, out 48, read 34432, write 5m 0, 1h 0, searches 0: $0.062179
+    big-1 other · 5 answers, in 6416, out 35, read 24064, write 5m 0, 1h 0, searches 0: $0.026992
+    big-1 turn · 2 answers, in 10627, out 13, read 10368, write 5m 0, 1h 0, searches 0: $0.035186
+json    in 10627, out 13, read 10368, write 0: $0.0621786 · success · done
+models  {'big-1': (17043, 48, 34432, 0, 0.0621786)}
+usage   in 17043, out 48, read 34432, write 0: $0.0621786
+onlybash: PreToolUse hook: prompt: fine? got no usable answer (model "small-1" is not in the /model list, not provider/model, and has no entry in the setting agentModels; using big-1)
+onlybash: Stop hook: agent: fine? got no usable answer (no result in the form of the JSON schema after 5 answers (MAX_STRUCTURED_OUTPUT_RETRIES): the model answered in plain text)
+
+== compact
+bill    5 answers, in 192738, out 200, read 74496, write 5m 0, 1h 0, searches 0: $0.603563
+    big-1 summary · 2 answers, in 96082, out 14, read 10240, write 5m 0, 1h 0, searches 0: $0.291528
+    big-1 turn · 3 answers, in 96656, out 186, read 64256, write 5m 0, 1h 0, searches 0: $0.312035
+json    in 192738, out 200, read 74496, write 0: $0.6035628000000001 · success · All is done as asked.
+models  {'big-1': (192738, 200, 74496, 0, 0.6035628000000001)}
+usage   in 192738, out 200, read 74496, write 0: $0.6035628
+
