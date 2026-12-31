@@ -22,7 +22,7 @@ func (w *walk) openTyped(keys []string, args ...string) *terminal {
 		"sh", "-c", `echo waits; until [ -e "$0" ]; do sleep 0.05; done; "$@"; echo "[exit $?]"; exec sleep 1000`, begin, w.exe}, args...)...)
 	p.wait("waits")
 	p.mustTmux(append([]string{"send-keys", "-t", p.name}, keys...)...)
-	p.wait(keys[0][max(0, len(keys[0])-10):]) // the terminal echoes it: it has them
+	p.wait(keys[0][max(0, len(keys[0])-3):]) // the terminal echoes it: it has them
 	if err := os.WriteFile(begin, nil, 0o600); err != nil {
 		w.t.Fatal(err)
 	}
