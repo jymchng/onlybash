@@ -78,7 +78,7 @@ export class New {
     try { got = await api.about(p.like, true); } catch { return; } // it begins with what the folder has
     if (this.gone || this.place !== p) return;
     const all = [...new Set([got.model, ...got.models].filter(Boolean))], name = el('span', {});
-    this.model = choice('model', all.map((m) => [m === got.model ? '' : m, oneLine(m, 200)]), '');
+    this.model = choice('model', all.map((m) => [m === got.model ? '' : m, oneLine(m, 200)]), got.model ? '' : all[0]);
     this.effort = choice('effort', [], '');
     const offer = () => { // a model can have a limit of its own
       const was = this.effort.value, all = [['', words.effortUsual], ...levels(got, this.model.value || got.model)];

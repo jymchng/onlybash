@@ -173,7 +173,8 @@ func (s *Server) conversation(r *http.Request) (*core.Session, []*core.Task, err
 // models are the conversation's provider, its model and what else that
 // provider offers. Another provider would get all that was said, so a person
 // changes to one in the terminal. meta is the next turn's: the settings of its
-// folder can take models away.
+// folder can take models away, and then now is "" for a new conversation,
+// which has no session, when they take that one.
 func (s *Server) models(ctx context.Context, session, agent string, meta map[string]string) (provider, now string, all []string, err error) {
 	provider, now = s.api.ConversationModel(ctx, session, agent)
 	cat, err := s.api.FindModels(ctx, "off")
@@ -194,6 +195,9 @@ func (s *Server) models(ctx context.Context, session, agent string, meta map[str
 	limits, err := server.BrowserLimits(meta)
 	if err != nil {
 		return provider, now, nil, err
+	}
+	if session == "" && len(limits.Models([]string{now})) == 0 {
+		now = "" // denied, so a new conversation gets another
 	}
 	return provider, now, limits.Models(all), nil
 }

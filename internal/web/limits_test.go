@@ -15,6 +15,19 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 )
 
+// offers has the provider offer names, a JSON list; the lab's own is fake-1.
+func (l *lab) offers(names string) {
+	between := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/models" {
+			_, _ = w.Write([]byte(`{"provider":"fake","model":"fake-1","providers":[{"name":"fake","models":` + names + `}]}`))
+			return
+		}
+		l.daemon.Handler().ServeHTTP(w, r)
+	}))
+	l.t.Cleanup(between.Close)
+	l.web.api = client.New(between.URL, client.WithToken(controlKey))
+}
+
 // What the settings of a folder take away, a browser can choose neither for a
 // new conversation there nor for one that goes on.
 func TestChoicesWithinTheSettings(t *testing.T) {
@@ -24,15 +37,7 @@ func TestChoicesWithinTheSettings(t *testing.T) {
 	l.write(filepath.Join(l.dir, ".onlybash", "settings.json"),
 		`{"availableModels":["fake-1","fake-2"],"maxEffortLevel":"high","modelSettings":{"fake-2":{"maxEffortLevel":"low"}}}`)
 	k := l.over(l.turn("hello", core.PermManual, nil).ID)
-	between := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/models" {
-			_, _ = w.Write([]byte(`{"provider":"fake","model":"fake-1","providers":[{"name":"fake","models":["fake-1","fake-2","fake-3"]}]}`))
-			return
-		}
-		l.daemon.Handler().ServeHTTP(w, r)
-	}))
-	defer between.Close()
-	l.web.api = client.New(between.URL, client.WithToken(controlKey))
+	l.offers(`["fake-1","fake-2","fake-3"]`)
 
 	for _, query := range []string{"", "?new=1"} {
 		var got about
@@ -82,5 +87,43 @@ func TestChoicesWithinTheSettings(t *testing.T) {
 	}
 	if all, err := l.api.ListSessions(context.Background(), nil); err != nil || len(all) != 2 {
 		t.Errorf("%d conversations, %v", len(all), err)
+	}
+}
+
+// The model that a new conversation would have is no exception: denied, it is
+// neither named as the usual one nor taken. One that the provider does not list
+// stays, for the settings say nothing against it.
+func TestItsOwnModelIsDenied(t *testing.T) {
+	l := newLab(t, nil)
+	b := l.browser()
+	l.allowNew("true")
+	k := l.over(l.turn("hello", core.PermManual, nil).ID)
+	begin := func(id, name string) (int, string) {
+		return b.do("POST", "/web/conversations", map[string]string{"like": k.SessionID, "id": id, "text": "a new one", "model": name}, nil)
+	}
+	at := "/web/sessions/" + k.SessionID + "/about?new=1"
+
+	l.offers(`["fake-2"]`)
+	var got about
+	b.get(at, &got)
+	if got.Model != "fake-1" {
+		t.Errorf("not listed, and not denied: %+v", got)
+	}
+	if st, out := begin("its-own-1", "fake-1"); st != 202 {
+		t.Errorf("not listed, and not denied: %d %s", st, out)
+	}
+
+	l.offers(`["fake-1","fake-2"]`)
+	l.write(filepath.Join(l.dir, ".onlybash", "settings.json"), `{"availableModels":["fake-2"]}`)
+	got = about{}
+	b.get(at, &got)
+	if got.Model != "" || !slices.Equal(got.Models, []string{"fake-2"}) {
+		t.Errorf("denied: %+v", got)
+	}
+	if st, out := begin("its-own-2", "fake-1"); st != 403 || !strings.Contains(out, "not_offered") {
+		t.Errorf("denied: %d %s", st, out)
+	}
+	if st, out := begin("its-own-3", "fake-2"); st != 202 {
+		t.Errorf("the one that is allowed: %d %s", st, out)
 	}
 }
