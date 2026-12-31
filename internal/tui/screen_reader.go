@@ -123,7 +123,7 @@ func (r *readerModel) View() string { return "" }
 
 func (r *readerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	o := r.r
-	line := r.m.input.Value()
+	draft := strings.Join(r.m.inputLines(), "\n")
 	key, isKey := msg.(tea.KeyMsg)
 	var settle, cmd tea.Cmd
 	switch x := msg.(type) {
@@ -164,7 +164,7 @@ func (r *readerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd = r.pass(msg)
 	r.m.scroll = 0
 	if isKey && key.Type != tea.KeyEnter && key.Type != tea.KeyBackspace && key.Type != tea.KeyUp && key.Type != tea.KeyDown {
-		if gone := deleted(line, r.m.input.Value()); len([]rune(gone)) > 1 {
+		if gone := deleted(draft, strings.Join(r.m.inputLines(), "\n")); len([]rune(gone)) > 1 {
 			o.say = append(o.say, i18n.T("deleted: ")+strings.TrimSpace(gone))
 		}
 	}

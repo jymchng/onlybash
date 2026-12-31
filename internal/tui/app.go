@@ -318,7 +318,7 @@ type model struct {
 	statusAsked    bool           // the agent is to write a status line
 	status         *statusState
 	statusRequests int               // answers of the model, for the status line
-	background     chan bool         // the terminal's answers: a light background
+	keysIn         *escapeReader     // the terminal's keys and answers, nil without one
 	notify         *notifier         // terminal notifications (PRD-072)
 	aside          *asides           // suggested prompt, recap (aside.go) and rate limits
 	outChars       int               // model output this turn, for the working line's ↓ tokens
@@ -577,6 +577,7 @@ func (m *model) setUp(o *Options) {
 func (m model) Init() tea.Cmd { return m.begin() }
 
 func (m *model) begin() tea.Cmd {
+	m.keysIn.begin()
 	var resume tea.Cmd
 	if m.opts.ResumeTask != "" {
 		resume = m.openStream(m.opts.ResumeTask)
@@ -3654,12 +3655,12 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	// Keep escape sequences (mouse reports) whole across reads: a split
 	// sequence would otherwise leak its tail into the composer as text.
-	background, statusKnown := make(chan bool, 1), make(chan bool, 1)
-	var long *longPastes
+	statusKnown := make(chan bool, 1)
+	var keysIn *escapeReader
 	if in, cleanup, ok := inputEscapeOptions(os.Stdin); ok {
 		if r, ok := in.(*escapeReader); ok {
-			r.background, r.status, long = background, statusKnown, r.long
-			programOpts = append(programOpts, tea.WithFilter(func(_ tea.Model, msg tea.Msg) tea.Msg { return long.whole(msg) }))
+			r.background, r.status, keysIn = make(chan bool, 1), statusKnown, r
+			programOpts = append(programOpts, tea.WithFilter(r.typed))
 		}
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
@@ -3671,7 +3672,7 @@ func Run(ctx context.Context, opts Options) error {
 	useLanguage(&opts)
 	m := new(model)
 	m.setUp(&opts)
-	m.background = background
+	m.keysIn = keysIn
 	if m.tab = newTabTitle(); m.tab != nil {
 		m.tab.known = statusKnown
 		_, _ = io.WriteString(opts.Out, keepTitle)
@@ -3692,7 +3693,7 @@ func Run(ctx context.Context, opts Options) error {
 		fm, err = runScreenReader(run, m, file, programOpts)
 	} else {
 		var final tea.Model
-		final, err = tea.NewProgram(asProgram(m), append(append(programOpts, mouseOptions(long)...), tea.WithAltScreen())...).Run()
+		final, err = tea.NewProgram(asProgram(m), append(append(programOpts, mouseOptions(keysIn)...), tea.WithAltScreen())...).Run()
 		fm = fromProgram(final)
 		if fm != nil && fm.progressOn {
 			_, _ = io.WriteString(opts.Out, progressOff)
