@@ -90,4 +90,20 @@ func TestTakesPicturesAndFiles(t *testing.T) {
 			t.Errorf("%q is %q, want %q", in, got, want)
 		}
 	}
+	// No more than a few at once, and no more than the folder may hold.
+	srv.received.open = receiveAtOnce
+	if w := send("/v1/files/"+id(3), []byte("x")); w.Code != http.StatusTooManyRequests {
+		t.Errorf("one more at once: %d %s", w.Code, w.Body)
+	}
+	srv.received.open = 0
+	full := filepath.Join(config.ReceivedDir(), id(4), "big")
+	if err := keepReceived(full, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(full, maxReceivedBytes); err != nil {
+		t.Fatal(err)
+	}
+	if w := send("/v1/files/"+id(3), []byte("x")); w.Code != http.StatusInsufficientStorage {
+		t.Errorf("over 1 GB: %d %s", w.Code, w.Body)
+	}
 }

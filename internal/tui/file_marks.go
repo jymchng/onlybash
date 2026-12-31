@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -207,7 +208,7 @@ func (m *model) filesIn(text string) []placedMark {
 			at += i + len(mark)
 		}
 	}
-	slices.SortFunc(out, func(a, b placedMark) int { return a.from - b.from })
+	sort.Slice(out, func(i, j int) bool { return out[i].from < out[j].from })
 	return out
 }
 

@@ -161,6 +161,9 @@ func promptPath(p string) string {
 	return p
 }
 
+// systemDirs are where the system makes files up as they are read.
+var systemDirs = []string{"/proc", "/sys", "/dev"}
+
 // readToSend reads a file that may go to another computer, or says why it may
 // not. Links are followed first: what counts is where the file is. stays is
 // staysHere.
@@ -171,7 +174,7 @@ func readToSend(path string, stays func(string) string) (data []byte, seen fileS
 	if err != nil {
 		return no(unread)
 	}
-	for _, dir := range []string{"/proc", "/sys", "/dev"} {
+	for _, dir := range systemDirs {
 		if real == dir || strings.HasPrefix(real, dir+"/") {
 			return no(i18n.T("Files below /proc, /sys and /dev are not sent."))
 		}

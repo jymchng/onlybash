@@ -338,6 +338,15 @@ func TestSystemFilesStayHere(t *testing.T) {
 	if len(h.puts) != 0 {
 		t.Errorf("sent %v", h.puts)
 	}
+	// Mounted somewhere else, their size gives them away.
+	was := systemDirs
+	t.Cleanup(func() { systemDirs = was })
+	systemDirs = nil
+	for p, says := range map[string]string{"/proc/self/environ": "Its size is not", link: "Its size is not", "/dev/null": "Only a single file"} {
+		if data, _, why := readToSend(p, allGo); data != nil || !strings.Contains(why, says) {
+			t.Errorf("%s elsewhere: %q", p, why)
+		}
+	}
 }
 
 // sendsNothing gives the prompt, whose mark was made before, to the host and
