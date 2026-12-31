@@ -31,7 +31,7 @@ func (r *escapeReader) begin() {
 
 // takeEarly looks at what one read gave of what was typed before the program had
 // the terminal; full says that there may be more. It reads nothing itself: what
-// stays in pending is given out only when the terminal has another key.
+// does not fit into one read of Bubble Tea waits there for the next key.
 func (r *escapeReader) takeEarly(full bool) {
 	e := &r.early
 	if !e.on {
