@@ -30,7 +30,7 @@ func TestUse(t *testing.T) {
 	if a, b := N(1, "← %d agent", "← %d agents"), N(3, "← %d agent", "← %d agents"); a != "← 1 Agent" || b != "← 3 Agenten" {
 		t.Errorf("%q %q", a, b)
 	}
-	if got := F("Context left until auto-compact: %d%%", 7); got != "Kontext bis zum automatischen Verdichten: 7%" {
+	if got := F("Context left until auto-compact: %d%%", 7); got != "Kontext bis zum automatischen Zusammenfassen: 7%" {
 		t.Error(got)
 	}
 	if got := N(1, "%d thing of %s", "%d things of %s", "mine"); got != "1 thing of mine" {

@@ -99,10 +99,10 @@ func TestGermanTurn(t *testing.T) {
 	o.Plain = false
 	acts := []toolAct{{Name: "bash", Command: "make"}, {Name: "edit", Failed: true}, {Name: "edit"}}
 	line := RenderStatusSummary(&o, "Thought", 4*time.Second, TurnSummary(acts))
-	if want := "Nachgedacht: 4s, 2 Dateien bearbeitet, 1 Befehl ausgeführt · 1 fehlgeschlagen"; strings.TrimSpace(stripANSI(line)) != want {
+	if want := "Nachgedacht: 4s, 2 Dateien bearbeitet, 1 Befehl ausgeführt · 1 gescheitert"; strings.TrimSpace(stripANSI(line)) != want {
 		t.Errorf("%q, want %q", stripANSI(line), want)
 	}
-	if !strings.Contains(line, stylesFor(&o).red.Render("1 fehlgeschlagen")) {
+	if !strings.Contains(line, stylesFor(&o).red.Render("1 gescheitert")) {
 		t.Errorf("the failure is not red: %q", line)
 	}
 	for _, old := range []bool{false, true} { // true: written before the language was changed
@@ -113,7 +113,7 @@ func TestGermanTurn(t *testing.T) {
 		i18n.Use("de")
 		m.metrics.focus.on = true
 		v := stripANSI(m.View())
-		if strings.Contains(v, "Nachgedacht") || strings.Contains(v, "Thought for") || !strings.Contains(v, "2 Dateien bearbeitet, 1 Befehl ausgeführt · 1 fehlgeschlagen") {
+		if strings.Contains(v, "Nachgedacht") || strings.Contains(v, "Thought for") || !strings.Contains(v, "2 Dateien bearbeitet, 1 Befehl ausgeführt · 1 gescheitert") {
 			t.Errorf("English before %v:\n%s", old, v)
 		}
 	}

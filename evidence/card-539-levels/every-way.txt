@@ -30,16 +30,16 @@ effort=low
 effort=low
 #### limit: ,"maxEffortLevel":"xhigh"
 ## --effort turbo
-effort=-
+effort=xhigh
 ## ONLYBASH_EFFORT_LEVEL=turbo
-effort=-
+effort=xhigh
 ## a skill's effort: warp
-effort=-
+effort=xhigh
 ## --settings effortLevel
-effort=-
+effort=xhigh
 ## --settings that also raises the limit
-effort=-
+effort=xhigh
 ## the user's effortLevel
-effort=-
+effort=xhigh
 ## a repository's effortLevel
-effort=-
+effort=xhigh
