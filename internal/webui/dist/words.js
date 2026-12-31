@@ -9,6 +9,8 @@ export const words = {
   reading: 'Reading the changes…',
   notRead: 'The changes could not be read',
   tryAgain: 'Try again',
+  newest: 'Newest ↓',
+  toQuestion: 'The question ↓',
   readAgain: 'Read again',
   none: 'No file has changed since this conversation began.',
   notKnown: (why) => `The changes are not known: ${why}.`,

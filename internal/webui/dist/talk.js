@@ -73,8 +73,8 @@ export class Talk {
     this.name = el('h1', { class: 'any', dir: 'auto', tabindex: -1 });
     this.under = el('p');
     this.talk = el('div', { class: 'talk' });
-    this.scroll = el('div', { class: 'scroll', tabindex: 0, role: 'region', 'aria-label': 'What was said', on: { scroll: () => this.scrolled() } }, this.talk);
-    this.down = button('Newest ↓', () => { this.toEnd(); this.scroll.focus({ preventScroll: true }); }, 'down', { hidden: true });
+    this.scroll = el('div', { class: 'scroll', tabindex: 0, role: 'region', 'aria-label': 'What was said', on: { scroll: () => this.scrolled() } }, this.talk, this.within = el('div', { class: 'within' }));
+    this.down = button(words.newest, () => { this.toEnd(); this.scroll.focus({ preventScroll: true }); }, 'down', { hidden: true });
     this.asks = el('div');
     this.words = el('span', { class: 'words' });
     this.stopButton = button('Stop', () => this.stop());
@@ -372,16 +372,29 @@ export class Talk {
   }
 
   atEnd() { return this.scroll.scrollHeight - this.scroll.scrollTop - this.scroll.clientHeight < 80; }
+  // toEnd goes to the newest, or to the beginning of a long question that
+  // waits: its choices are behind its text.
   toEnd() {
-    this.scroll.scrollTop = this.scroll.scrollHeight;
+    const go = () => {
+      if (this.within.firstChild) this.scroll.scrollTop += this.askAt() - Math.min(96, this.scroll.clientHeight / 6); // what came before is in sight
+      else this.scroll.scrollTop = this.scroll.scrollHeight;
+    };
+    go();
     // Heights of what was never drawn are guesses until it is.
-    requestAnimationFrame(() => { if (!this.gone) this.scroll.scrollTop = this.scroll.scrollHeight; });
+    requestAnimationFrame(() => { if (!this.gone) go(); });
     this.down.hidden = true;
   }
-  follow(bottom) { bottom ? (this.scroll.scrollTop = this.scroll.scrollHeight) : (this.down.hidden = this.atEnd()); }
+  follow(bottom) { bottom ? (this.scroll.scrollTop = this.scroll.scrollHeight) : this.offerEnd(); }
+  // askAt is how far below the top of the view a long question begins.
+  askAt() { return this.within.getBoundingClientRect().top - this.scroll.getBoundingClientRect().top; }
+  offerEnd() {
+    const asks = !!this.within.firstChild;
+    this.down.textContent = asks ? words.toQuestion : words.newest;
+    this.down.hidden = asks ? this.askAt() < this.scroll.clientHeight - 44 : this.atEnd();
+  }
   scrolled() {
     if (this.atEnd()) this.down.hidden = true;
-    else if (this.running) this.down.hidden = false;
+    else if (this.running || this.within.firstChild) this.offerEnd();
     if (this.earlier && this.scroll.scrollTop < 600 && !(this.waitEarlier > Date.now())) this.loadEarlier();
   }
 
@@ -780,12 +793,16 @@ export class Talk {
       this.cards.set(next.approval_id, c);
       const bottom = this.atEnd();
       this.asks.replaceChildren(c.card);
-      this.follow(bottom);
+      // One that would take more than half of the page stands behind what was said, and
+      // scrolls with it: all of it can be read, and so can what came before.
+      const long = c.card.scrollHeight > this.main.clientHeight / 2;
+      if (long) this.within.replaceChildren(c.card);
+      bottom && long ? this.toEnd() : this.follow(bottom);
       this.say(c.title + '. The question is below the conversation.', true);
     }
     this.drawLine();
     this.status();
-    if (focus) (this.cards.size ? this.asks.firstChild : this.field).focus({ preventScroll: true });
+    if (focus) ([...this.cards.values()][0]?.card || this.field).focus({ preventScroll: true });
     this.drawTop();
   }
 }
