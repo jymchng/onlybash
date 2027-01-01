@@ -154,7 +154,7 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 				}
 				return res
 			}
-			if forksSkill(tools, sk) {
+			if forksSkill(cfg, tools, sk) {
 				return e.skillInFork(ctx, cfg, ws, tools, sk, args.Args)
 			}
 			before := cfg.effort
@@ -269,7 +269,7 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 		}
 	}
 	_, line := skills.CutCommand(cfg.Prompt)
-	prompt := skills.CommandMarks(list[0].Name, line)
+	prompt, marks := "", skills.CommandMarks(list[0].Name, line)
 	for i, sk := range list {
 		text, err := e.typedSkill(ctx, cfg, ws, tools, sk, args)
 		if err != nil {
@@ -278,7 +278,8 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 		if i > 0 {
 			prompt += "\n\n"
 		}
-		prompt += text
+		prompt += cfg.loads(sk.Name, sk.Dir, marks+text)
+		marks = ""
 	}
 	return prompt, nil
 }
@@ -317,7 +318,7 @@ func (e *EngineImpl) typedSkill(ctx context.Context, cfg *Config, ws *Workspace,
 	if cfg.SkillUsed != nil {
 		cfg.SkillUsed(sk.Name)
 	}
-	return skillPrompt(sk, "The user invoked the %q skill (directory: %s). It is loaded, do not load it again. Its instructions:\n\n", text), nil
+	return skillPrompt(sk, "The user invoked the %q skill (directory: %s). "+loadedNote+"Its instructions:\n\n", text), nil
 }
 
 // skillPrompt is a skill's text as a prompt, after intro, which takes its name

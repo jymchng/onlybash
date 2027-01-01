@@ -132,7 +132,36 @@ func pressPaste(t *testing.T, m model, sys clipboardSystem, text string) model {
 	if cmd == nil {
 		t.Fatal("ctrl+v did nothing")
 	}
-	return update(t, next.(model), cmd())
+	return update(t, next.(model), answerOf(cmd))
+}
+
+// answerOf is the message of the one command in cmd that does something: the
+// others only draw the screen again when a notice is over.
+func answerOf(cmd tea.Cmd) tea.Msg {
+	if cmd == nil {
+		return nil
+	}
+	answer := make(chan tea.Msg, 1)
+	var start func(tea.Cmd)
+	start = func(c tea.Cmd) {
+		if c == nil {
+			return
+		}
+		switch msg := c().(type) {
+		case tea.BatchMsg:
+			for _, c := range msg {
+				go start(c)
+			}
+		case exitDisarmMsg:
+		default:
+			select {
+			case answer <- msg:
+			default:
+			}
+		}
+	}
+	go start(cmd)
+	return <-answer
 }
 
 func withPicture(pic []byte) clipboardSystem {
@@ -198,6 +227,16 @@ func TestPastePictureIntoPrompt(t *testing.T) {
 	}
 	if m.submitTyped(m.composedInput())(); len(files) != 1 || files[0] != string(one) {
 		t.Errorf("sent %d pictures after one was deleted", len(files))
+	}
+	// What a menu puts in front of a picture leaves the token and the picture.
+	front := m
+	front.files = []string{"main.go"}
+	front = pressKeys(t, typeText(t, pressKeys(t, front, tea.KeyMsg{Type: tea.KeyHome}), "@mai"), tea.KeyMsg{Type: tea.KeyTab})
+	if got := front.composedInput(); got != "@main.go compare [Image #1] now" {
+		t.Errorf("a file in front of a picture: %q", got)
+	}
+	if front.submitTyped(front.composedInput())(); len(files) != 1 || files[0] != string(one) {
+		t.Errorf("a file in front of a picture: %d pictures sent", len(files))
 	}
 	if m.submitTyped("[Image #7] is text")(); len(files) != 0 || sent.Input != "[Image #7] is text" {
 		t.Errorf("a typed token: %q with %d pictures", sent.Input, len(files))

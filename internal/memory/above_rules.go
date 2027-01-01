@@ -21,7 +21,7 @@ func AboveRules(ctx context.Context, dirs []string) (out []Entry) {
 		folders = slices.DeleteFunc(slices.Clone(folders), func(f string) bool {
 			return l.refuseAbove(File{Root: dir, Name: f}) != ""
 		})
-		list := ruleIndex(ctx, dir, dir, folders)
+		list := ruleIndex(ctx, dir, dir, folders, nil)
 		for i := range list {
 			list[i].File.Above = true
 		}

@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo/…
+
+❯ say one
+
+Thought for 0s
+
+● Hello from the stand-in. You said: say one
+
+✻ Brewed for 0s · done 06:47 · 120 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                             draft restored
+────────────────────────────────────────────────────────────
+❯ the long prompt I was writing
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

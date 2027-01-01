@@ -140,7 +140,7 @@ func TestOnlyTypedPathsAreNamed(t *testing.T) {
 		readClipboard = func() (string, error) { return c.text, nil }
 		m := newModel(plainOpts())
 		next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlV})
-		m = update(t, next.(model), cmd())
+		m = update(t, next.(model), answerOf(cmd))
 		if got := m.namedFiles(m.composedInput()); m.composedInput() != c.text || got != c.want {
 			t.Errorf("ctrl+v: %q names %q, want %q", m.composedInput(), got, c.want)
 		}

@@ -60,10 +60,11 @@ goes into the changelog under `### What scripts will notice`, unless it only add
 Three jobs run at the same time: the checks with the benchmarks, the model gate
 and the e2e tests; the tests with `-race` and Postgres; and the binary's size
 with the cross-compile of the release targets. The `Verify` job then fails unless
-all three succeeded; wait for that one before merging. The release job on `main`
-waits for it too. A new part goes into the `needs` of `verify`. Two more jobs
+all three succeeded; wait for that one before merging. A new part goes into the `needs` of `verify`. Two more jobs
 run the tests on Windows and [walk through the program there](#the-walk-on-windows);
-`Verify` does not wait for them, so look at them yourself.
+`Verify` does not wait for them, so look at them yourself before merging. The release
+job on `main` waits for `Verify` and for both of them: while one is red there is no tag
+and no release. Mend it, or run the failed job again, and the release goes on.
 A push to `dev` is not tested again. Together they check:
 
 * `gofmt -l` must be empty.
@@ -183,6 +184,11 @@ open every screen and slash command at two sizes. A new command fails
 `TestEveryCommandStarts` until `uses` in `every_command_test.go` has a use of
 it, or `leftOut` says why there is none. `ONLYBASH_E2E_SHOTS=FOLDER` keeps the
 screens.
+
+`TestEverySettingCounts` and `TestEverySettingShows` start the program with many of
+them set at once and once more without, and look for each in what the model is sent,
+in the output, on the screen and in the files. Add yours to a start that is there
+(`every_setting_table_test.go`, `every_setting_screen_test.go`).
 
 ```sh
 go test -tags e2e -count=1 -v -run TestTerminal ./test/e2e

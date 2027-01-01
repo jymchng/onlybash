@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.220
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-541/w/proj
+
+❯ /reload-skills
+  ⎿  Reloaded skills: 1 skill available (added board).
+
+❯ /board x
+
+Thought for 0s
+
+● Hello from the stand-in. You said: he board ends with a
+  merged change and a note.
+
+  ARGUMENTS: x
+
+✻ Brewed for 0s · done 05:10 · 120 tokens
+
+✻ Conversation compacted · 100 → 102 tokens of messages ·
+  the next turn starts from the summary
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

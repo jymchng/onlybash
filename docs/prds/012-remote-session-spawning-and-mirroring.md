@@ -87,6 +87,9 @@ server stays the source of truth for the remote session.
 
 * Remote server: `POST /v1/remote/spawn`, `POST /v1/remote/bundles`
   (authenticated with the host's token, 011).
+* Remote server, since card #525: `PUT /v1/pictures/{name}` and
+  `PUT /v1/files/{id}` take the pictures and files that a person puts into a
+  prompt for a conversation there (capability `files`).
 * `spawn_session.host`, `spawn_session.workspace`.
 * Local: mirrored ids `<host>:<id>` accepted by `send_message`,
   `session_status`, `GET /v1/sessions/{id}` (served from the mirror plus a
@@ -106,6 +109,9 @@ the new endpoints is refused by the handshake (011).
 * **Data leaving the machine.** Only what the spawn names: the prompt and,
   with `from_local`, a git bundle. Both are shown in the tool call; a host
   accepts spawns only with `allowSpawn` (011).
+  A file goes only if its mark was in the prompt when the person pressed
+  Enter, it has not changed since, and no rule here denies reading it. The
+  remote server has no way to ask for one.
 * **Event stream load.** One stream per host; filters by session ids.
 * **Orphans** when the local daemon is gone for good: the remote session is
   an ordinary session there; the remote person can see and stop it.

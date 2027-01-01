@@ -44,6 +44,7 @@ func (p *terminal) waitModes(want string) {
 // drawnRight compares the screen with one that is drawn anew.
 func (p *terminal) drawnRight() {
 	p.t.Helper()
+	p.waitGone(passing)
 	p.waitStill()
 	was := p.screen()
 	p.keys("C-l")
@@ -52,6 +53,26 @@ func (p *terminal) drawnRight() {
 	if now := p.screen(); now != was {
 		p.t.Errorf("the screen was\n%s\nand drawn anew it is\n%s", was, now)
 	}
+}
+
+// killPrograms sends s to the terminal programs, not to the daemon.
+func (w *walk) killPrograms(s syscall.Signal) (pids []int) {
+	w.t.Helper()
+	for _, line := range w.processes() {
+		if pid, name, _ := strings.Cut(line, " "); strings.TrimSpace(name) == w.exe {
+			n, err := strconv.Atoi(pid)
+			if err != nil {
+				w.t.Fatal(err)
+			}
+			if s == 0 || syscall.Kill(n, s) == nil {
+				pids = append(pids, n)
+			}
+		}
+	}
+	if len(pids) == 0 {
+		w.t.Fatalf("the program is not among %q", w.processes())
+	}
+	return pids
 }
 
 // The shell has a terminal that works, however the program left it.
@@ -82,19 +103,7 @@ func TestTerminalIsLeftUsable(t *testing.T) {
 	p.say("hello after it")
 	p.wait("You said: hello after it")
 
-	killed := false
-	for _, line := range w.processes() {
-		if pid, name, _ := strings.Cut(line, " "); strings.TrimSpace(name) == w.exe {
-			n, err := strconv.Atoi(pid)
-			if err != nil {
-				t.Fatal(err)
-			}
-			killed = syscall.Kill(n, syscall.SIGKILL) == nil
-		}
-	}
-	if !killed {
-		t.Fatalf("the program is not among %q", w.processes())
-	}
+	w.killPrograms(syscall.SIGKILL)
 	p.waitModes(before)
 	p.command("echo still-$((40+3))")
 	p.wait("still-43")

@@ -32,8 +32,10 @@ const (
 	// logMost is what daemon.log may grow to; as much is kept as daemon.log.1.
 	logMost = 10 << 20
 	// The logs of --debug stay for debugAge, and the newest debugKeep longer.
-	debugAge  = 30 * 24 * time.Hour
-	debugKeep = 20
+	debugAge = 30 * 24 * time.Hour
+	// receivedAge is how long a file from another computer stays.
+	receivedAge = 30 * 24 * time.Hour
+	debugKeep   = 20
 )
 
 var (
@@ -116,6 +118,9 @@ func (s *Server) tidy(ctx context.Context, now time.Time) {
 	remove(filepath.Join(data, "bundles"), leftoverAge, func(e fs.DirEntry) bool {
 		return e.Type().IsRegular() && filepath.Ext(e.Name()) == ".bundle"
 	})
+	// What a terminal on another computer sent for a prompt; the conversation
+	// may come back to it for a while.
+	remove(config.ReceivedDir(), receivedAge, func(e fs.DirEntry) bool { return e.IsDir() })
 	// The names of the logs are their times, and ReadDir sorts.
 	debug := filepath.Join(home, "debug")
 	logs, _ := filepath.Glob(filepath.Join(debug, "*.log"))

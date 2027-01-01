@@ -540,6 +540,7 @@ func (e *EngineImpl) unjudged(ctx context.Context, cfg *Config, class permClass,
 	why := truncateRunes(visibleCommand(strings.Join(strings.Fields(err.Error()), " ")), 300)
 	no := func(because string) *toolResult {
 		r := errorResult("Auto mode could not check this action, so it was not run: %s. It needs the user's approval, and %s. This says nothing about the action itself: wait a moment and try once more, go on with what only reads, or tell the user.", why, because)
+		r.why("auto_mode_unchecked", "reason", why, "approval", because)
 		return &r
 	}
 	if r, done := e.permissionHook(ctx, cfg, false, ""); done {
@@ -606,12 +607,13 @@ const aboutProgram = "A program started this turn with this text; a coding agent
 func judgeFacts(cfg *Config, tool, detail, text string) string {
 	j := cfg.Judge
 	j.files.Do(func() {
+		im := instructionImports(cfg)
 		for _, f := range cfg.MemoryFiles {
-			text, _, err := f.Read()
+			text, own, err := im.ReadFile(f)
 			if err != nil || strings.TrimSpace(text) == "" {
 				continue
 			}
-			if f.Scope == "User" {
+			if own {
 				j.own += text + "\n"
 			} else {
 				j.repo += text + "\n"

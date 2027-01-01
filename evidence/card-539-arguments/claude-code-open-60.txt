@@ -1,0 +1,12 @@
+
+∷ Auto now compacts near 400k tokens · /autocompact
+  1m to opt out
+
+    low         Quick, straightforward implementation with
+                minimal overhead
+    medium      Balanced approach with standard
+                implementation and testing
+────────────────────────────────────────────────────────────
+❯ /effort  [low|medium|high|xhigh|max|auto|ultracode [on|of…
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

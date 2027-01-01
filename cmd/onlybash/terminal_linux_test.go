@@ -1,10 +1,11 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -36,6 +37,47 @@ func pseudoTerminal(t *testing.T) (person, tty *os.File) {
 	return person, tty
 }
 
+// screen is what a person has seen so far.
+type screen struct {
+	mu   sync.Mutex
+	seen []byte
+}
+
+func watch(t *testing.T, person *os.File) *screen {
+	t.Helper()
+	s := &screen{}
+	go func() {
+		buf := make([]byte, 4096)
+		for {
+			n, err := person.Read(buf)
+			s.mu.Lock()
+			s.seen = append(s.seen, buf[:n]...)
+			s.mu.Unlock()
+			if err != nil {
+				return
+			}
+		}
+	}()
+	return s
+}
+
+func (s *screen) text() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return string(s.seen)
+}
+
+func (s *screen) has(text string) bool { return strings.Contains(s.text(), text) }
+
+func (s *screen) wait(text string) bool {
+	for start := time.Now(); time.Since(start) < 10*time.Second; time.Sleep(5 * time.Millisecond) {
+		if s.has(text) {
+			return true
+		}
+	}
+	return false
+}
+
 // The program hands its commands a wrapped terminal (main.go). The question
 // about an untrusted repository must appear on it, and a no must stop.
 func TestAskOnWrappedTerminal(t *testing.T) {
@@ -49,9 +91,11 @@ func TestAskOnWrappedTerminal(t *testing.T) {
 			stdin := os.Stdin
 			os.Stdin = tty
 			t.Cleanup(func() { os.Stdin = stdin })
-			if _, err := person.WriteString("n\n"); err != nil {
-				t.Fatal(err)
-			}
+			screen := watch(t, person)
+			go func() {
+				screen.wait("[y/n]")
+				_, _ = person.WriteString("n\n")
+			}()
 			out := termtext.Terminal(tty)
 			if _, wrapped := out.(*termtext.Writer); !wrapped {
 				t.Fatal("the terminal is not wrapped")
@@ -62,17 +106,8 @@ func TestAskOnWrappedTerminal(t *testing.T) {
 				t.Error("started in an untrusted repository after a no")
 			}
 			fmt.Fprintln(tty, "END")
-			var seen []byte
-			buf := make([]byte, 4096)
-			for start := time.Now(); !bytes.Contains(seen, []byte("END")) && time.Since(start) < 10*time.Second; {
-				n, err := person.Read(buf)
-				if err != nil {
-					break
-				}
-				seen = append(seen, buf[:n]...)
-			}
-			if !bytes.Contains(seen, []byte("Do you trust this ")) {
-				t.Errorf("no question on the terminal: %q", seen)
+			if !screen.wait("END") || !screen.has("Do you trust this ") {
+				t.Errorf("no question on the terminal: %q", screen.text())
 			}
 		})
 	}

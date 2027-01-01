@@ -194,7 +194,8 @@ type Settings struct {
 	// word for word when a conversation is compacted (default 0).
 	CompactKeepTokens *int `json:"compactKeepTokens,omitempty"`
 	// EffortLevel is the reasoning effort of models with no level of their
-	// own in ModelSettings, which /effort writes: low, medium, high or xhigh.
+	// own in ModelSettings, which /effort writes: low, medium, high, xhigh or a word of the
+	// provider's own.
 	EffortLevel string `json:"effortLevel,omitempty"`
 	// MaxEffortLevel is the highest that is sent; the lowest of all files
 	// counts (EffortCap).
@@ -657,13 +658,23 @@ func Home() string {
 // daemon to take.
 func PastedImagesDir() string { return filepath.Join(Home(), "pasted") }
 
+// SentImagesDir is where the server puts those that a terminal on another
+// computer has sent to it.
+func SentImagesDir() string { return filepath.Join(PastedImagesDir(), "sent") }
+
+// ReceivedDir has the files that terminals on other computers sent for a
+// prompt to a conversation here, each in a folder of its own.
+func ReceivedDir() string { return filepath.Join(Home(), "received") }
+
 // SweepPastedImages deletes the pictures nobody took within a day: those of a
 // cancelled prompt or of a crash.
 func SweepPastedImages() {
-	entries, _ := os.ReadDir(PastedImagesDir())
-	for _, e := range entries {
-		if fi, err := e.Info(); err == nil && time.Since(fi.ModTime()) > 24*time.Hour {
-			_ = os.Remove(filepath.Join(PastedImagesDir(), e.Name()))
+	for _, dir := range []string{SentImagesDir(), PastedImagesDir()} {
+		entries, _ := os.ReadDir(dir)
+		for _, e := range entries {
+			if fi, err := e.Info(); err == nil && time.Since(fi.ModTime()) > 24*time.Hour {
+				_ = os.Remove(filepath.Join(dir, e.Name()))
+			}
 		}
 	}
 }
@@ -1212,7 +1223,9 @@ func (s *Settings) merge(o *Settings) {
 		if s.SkillOverrides == nil {
 			s.SkillOverrides = map[string]string{}
 		}
-		s.SkillOverrides[k] = v
+		if knownOverride(v) {
+			s.SkillOverrides[k] = v
+		}
 	}
 	for k, v := range o.MCPServers {
 		if s.MCPServers == nil {
@@ -1255,6 +1268,7 @@ func (s *Settings) merge(o *Settings) {
 		str(&cur.APIKey, p.APIKey)
 		str(&cur.APIKeyHelper, p.APIKeyHelper)
 		str(&cur.AuthHeader, p.AuthHeader)
+		str(&cur.PromptCache, p.PromptCache)
 		str(&cur.Model, p.Model)
 		if r := p.Reasoning; r != nil {
 			next := ReasoningSettings{}
@@ -1412,6 +1426,9 @@ func readKnown(path string) (*Settings, error) {
 	var s Settings
 	data, repairs := readable(path, data)
 	if err := decodeKnown(data, &s); err != nil {
+		return nil, errs.Errorf("settings %s: %w", path, err)
+	}
+	if err := s.wrongLimit(path); err != nil {
 		return nil, errs.Errorf("settings %s: %w", path, err)
 	}
 	s.repairs = repairs
@@ -1699,7 +1716,11 @@ func CheckSettings(data []byte) error {
 // value of the managed file that counts as another is no error.
 func CheckSettingsFile(path string, data []byte) error {
 	data, _ = readable(path, data)
-	return CheckSettings(data)
+	var s Settings
+	if err := decodeSettings(data, &s); err != nil {
+		return err
+	}
+	return s.wrongLimit(path)
 }
 
 // ParseSettingsArg reads Claude Code's --settings value: a JSON string or

@@ -7,12 +7,11 @@ import (
 	"os"
 	"strings"
 
-	"github.com/charmbracelet/x/term"
-
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/plugins"
 	"github.com/jymchng/onlybash/internal/startedby"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // urlList is --plugin-url: several addresses may stand in one value.
@@ -87,12 +86,7 @@ func approveURL(ctx context.Context, g *plugins.FromURL, p *person, w io.Writer)
 	for _, l := range text {
 		fmt.Fprintln(w, l)
 	}
-	say(w, "\nUse this plugin? It works with your rights. You are asked again when its content changes. [y/N] ")
-	if f, ok := p.tty.(term.File); ok { // what was typed during the download is no answer
-		_, _ = p.Discard(p.Buffered())
-		dropTyped(f.Fd())
-	}
-	line, _ := p.ReadString('\n')
+	line, _ := p.ask(w, termtext.Fold(w, "\nUse this plugin? It works with your rights. You are asked again when its content changes. [y/N] "))
 	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "y", "yes":
 		return true, g.Approve(ctx, false)

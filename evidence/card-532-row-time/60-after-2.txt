@@ -1,0 +1,26 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.952
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/walk/repo
+
+❯ NAME main @@[{"calls": [{"name": "task", "args":
+  {"agent_id": "builder", "description": "build it",
+  "input": "NAME builder @@[{\"calls\": [{\"name\":
+  \"bash\", \"args\": {\"command\": \"sleep 16\"}}]},
+  {\"text\": \"builder is done\"}]"}}]}, {"text": "At
+  work."}]
+
+● Agent(build it)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+Thought for 0s, ran 1 agent
+
+● At work.
+
+✻ Brewed for 0s · done 04:52 · 200 tokens · $0.02
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents · ↓ to manage
+  ● main
+  ◯ builder  Bash(sleep 16)                              8s
+

@@ -52,5 +52,6 @@ func (e *EngineImpl) askPerson(ctx context.Context, cfg *Config, tool, detail st
 // deniedAnswer is the answer for a call that a deny rule names.
 func (r *PermissionRules) deniedAnswer(tool, rule string) *toolResult {
 	res := errorResult("Permission to use %s has been denied by the rule %q in %s. Do not try to get the same effect another way; tell the user what you needed.", tool, rule, r.source(rule))
+	res.byRule(r, rule)
 	return &res
 }

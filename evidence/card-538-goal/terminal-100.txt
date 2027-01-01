@@ -1,0 +1,16 @@
+$ onlybash -p '/goal the file GOALWORD exists'
+◎ Goal not met yet: nothing shows it yet, try 1
+◎ Goal not met yet: nothing shows it yet, try 2
+✔ Goal achieved (0s · 3 turns)
+Hello from the stand-in. You said: t yet, try 2 Keep working toward it and stop when it is met.
+$
+
+
+
+
+
+
+
+
+
+

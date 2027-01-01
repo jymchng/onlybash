@@ -131,7 +131,7 @@ the file is used and OnlyBash tells you the other's id.
 | `disallowedTools` | tools or rules such as `Bash(git push *)` to refuse, or a glob for tool names (`Web*`, `mcp__*`); `BashUnsandboxed` for commands outside the sandbox only |
 | `permissionMode` | a limit, never a grant: the stricter of this and the parent's mode |
 | `model` | see below |
-| `effort` | `low`, `medium`, `high`, `xhigh`, `max`; see [below](#effort) |
+| `effort` | `low`, `medium`, `high`, `xhigh`, `max` or [a level of your own](configuration.md#a-level-of-your-own); see [below](#effort) |
 | `isolation` | `worktree` or `none`, when the call does not say |
 | `maxTurns` | the agent stops after so many turns. Its answer is then marked as partial and has its last words; a message lets it go on, with the same limit again. Not a number above 0: the file is invalid |
 | `autoCompactWindow` | a number of tokens from 100000: the agent is [compacted](configuration.md#context-output-cap-prompt-caching-compaction) in this window when it is smaller than the one it would have. Another value has no effect and is named |
@@ -297,6 +297,9 @@ worktree, which is made again if it was removed because nothing had changed. The
 conversation like the first one, and what it costs counts in the budget of the turn that wrote.
 
 A message that reaches a subagent while it gives its answer is answered, too: the conversation gets both answers.
+
+A subagent that is written to again keeps its place: one that could start no more agents, since it was three deep,
+still cannot.
 
 If several subagents have the same name, a message to that name is refused, and the model is told the
 session of each to choose from.

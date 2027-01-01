@@ -339,7 +339,7 @@ func (m *model) applyViewGoalCheck(msg goalCheckedMsg) tea.Cmd {
 		return nil
 	}
 	g.tokens += msg.res.Tokens
-	if msg.res.Met {
+	if msg.res.Met || msg.res.Impossible {
 		m.goalViewNote(m.goalEnded(g, msg.res))
 		m.viewDrive = nil
 		return nil

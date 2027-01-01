@@ -118,6 +118,8 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 			say(stderr, "⚠ %s\n", tui.HookMissed(ev.Data))
 		case "model.effort_off":
 			fmt.Fprintf(stderr, "⚠ %s\n", tui.EffortOff(ev.Data))
+		case "model.effort_limited":
+			say(stderr, "⚠ %s\n", tui.EffortLimited(ev.Data))
 		case "model.learned":
 			say(stderr, "⚠ %s\n", tui.Learned(ev.Data))
 		case "budget.unpriced":

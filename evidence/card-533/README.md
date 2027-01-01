@@ -8,3 +8,5 @@ Pictures of the page tests at 390x844 and 1280x800, made with the stand-in serve
   the folder, and what of it reaches the model.
 * `commands/`: what `/` offers, a side question and a recap beside the conversation, a command that is for the terminal, and
   what fills the context (`TestCommandsOnThePage`; `TestCommands` and `TestAsideAndCompact` in `internal/web` ask the real daemon).
+* `list/`: pinning and archiving behind ⋯, the list after it, and the model and effort before the first message
+  (`TestArrangeAndBeginOnThePage`; `TestArrange` and `TestBeginWithModelAndEffort` in `internal/web`).

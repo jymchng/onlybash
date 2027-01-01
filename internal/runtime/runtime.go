@@ -110,6 +110,8 @@ type Config struct {
 	// to the plan, and then it is true.
 	batch *atomic.Bool
 	said  *Transcript // of this run
+	// loaded are the skills that the prompt of this run has in it.
+	loaded []carried
 	// effort replaces the task's for this run (/code-review high).
 	effort string
 	// Crashes keeps the stack of a tool that panicked. Optional.

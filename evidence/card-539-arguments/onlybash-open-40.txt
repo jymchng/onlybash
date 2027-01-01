@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴
+OnlyBash v0.1.0-dev
+standin-1
+/tmp/ob-539-40/proj
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    low         Quick, straightforward
+                implementation with m…
+    medium      Balanced approach with
+                standard implementati…
+                         auto · /effort
+────────────────────────────────────────
+❯ /effort  [low|medium|high|xhigh|max|a…
+────────────────────────────────────────
+  ⏵⏵ auto mode on · ← for agents
+

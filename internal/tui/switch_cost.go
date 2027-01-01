@@ -118,7 +118,7 @@ func (m *model) effortSwitchCost(level string, session bool) string {
 	}
 	next := m.opts
 	switch {
-	case effortAbout[level] != "":
+	case isEffort(level):
 		next.Effort, next.EffortPicked = level, true
 	case effortReset(level):
 		next.Effort, next.EffortPicked = "", false

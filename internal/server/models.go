@@ -491,7 +491,13 @@ func (s *Server) pricedCall(ctx context.Context, p model.Provider, provider, mod
 		conversation = s.executor.conversation(ctx, last, &core.Session{ID: sessionID})
 	}
 	spent, counted := s.spentBy(last, nil, provider, conversation, sessionID), s.outside(sessionID, last)
+	var sources []string
+	if last != nil {
+		sources = ruleSources(last)
+	}
+	most := config.EffortCap(settingsDir(last), sources, taskFlag(last))(modelID)
 	complete = func(ctx context.Context, req model.Request) (*model.Response, error) {
+		config.LimitEffort(&req, most)
 		sentAt := time.Now()
 		count := func(r telemetry.Reply) {
 			r.Model, r.Query, r.USD = modelID, telemetry.MadeFor(ctx), model.UsageCost(r.Usage, price.At(sentAt))

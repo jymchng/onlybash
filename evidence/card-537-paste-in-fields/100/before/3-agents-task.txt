@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.216
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: standin-1 · /data/workspace/wt/tmp-537/run.qizedqtv/proj
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   1 awaiting input
+
+  Your session moved to the background · enter/→ to open · esc to return · ctrl+c twice to exit
+
+  Needs input
+❯ ✻ current session  proj
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ row10    and morerow11    and morerow12    and morerow13    and morerow14    and morerow15    and
+  morerow16    and morerow17    and morerow18    and morerow19    and morerow20    and morerow21
+  and more
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  enter to create · esc twice to clear · ctrl+f to find
+

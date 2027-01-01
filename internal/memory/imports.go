@@ -6,6 +6,7 @@ package memory
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"net/http"
 	"os"
@@ -101,21 +102,52 @@ type loader struct {
 	Imports
 	ctx      context.Context
 	home     string
+	run      *project
 	out      []Loaded
 	seen     []fs.FileInfo // each file is taken once
 	reported map[string]bool
 	count    int
 }
 
+func newLoader(ctx context.Context, files []File, im Imports) *loader {
+	l := &loader{Imports: im, ctx: ctx, reported: map[string]bool{}}
+	l.home, _ = os.UserHomeDir()
+	var settings []string
+	for _, f := range files {
+		if f.Scope == "User" && !sameFolder(f.Root, l.home) {
+			settings = append(settings, f.Root) // OnlyBash's own folder
+		}
+	}
+	slices.Sort(settings)
+	_, dirs := Project(im.Dir)
+	l.run = newProject(l.home, dirs, slices.Compact(settings)...)
+	return l
+}
+
+// rights say what a file may import without a question.
+type rights struct {
+	own bool   // from anywhere: it is the person's own
+	dir string // else from this folder
+}
+
+// rightsOf are those of a file at path, without links, that the person's own
+// file led to. Another repository has its own limits, as the project has.
+func (l *loader) rightsOf(path string) rights {
+	if dir := l.run.limit(path); dir != "" {
+		return rights{dir: dir}
+	}
+	return rights{own: true}
+}
+
 // Load reads files and what they import. Imports follow the file that names
 // them; a file that is there twice, or empty, is not repeated.
 func Load(ctx context.Context, files []File, im Imports) []Loaded {
-	l := &loader{Imports: im, ctx: ctx, reported: map[string]bool{}}
-	l.home, _ = os.UserHomeDir()
+	l := newLoader(ctx, files, im)
 	type base struct {
 		file    Loaded
 		real    string
 		imports []string
+		may     rights
 	}
 	var bases []base
 	for _, f := range files { // first, so that none of them counts as an import
@@ -135,10 +167,24 @@ func Load(ctx context.Context, files []File, im Imports) []Loaded {
 				continue
 			}
 		}
-		text, info, truncated, err := readFile(f.Root, f.Name)
+		var text string
+		var info fs.FileInfo
+		var truncated, linked, theirs bool
+		var err error
+		if f.Scope == "User" {
+			var at place
+			text, at, truncated, err = l.readOwn(f)
+			info, linked, theirs = at.info, at.linked, at.theirs
+		} else {
+			text, info, truncated, err = readFile(f.Root, f.Name)
+		}
 		if err != nil {
 			if _, there := os.Lstat(f.Path()); there == nil {
-				bases = append(bases, base{file: Loaded{File: f, Why: unread(err)}})
+				out := Loaded{File: f, Why: unread(err)}
+				if errors.Is(err, errLinkLarge) {
+					out.Size = info.Size()
+				}
+				bases = append(bases, base{file: out})
 			}
 			continue
 		}
@@ -156,16 +202,21 @@ func Load(ctx context.Context, files []File, im Imports) []Loaded {
 				continue
 			}
 		}
-		b := base{file: Loaded{File: f, Truncated: truncated, Size: info.Size()}, real: f.Path()}
+		b := base{file: Loaded{File: f, Truncated: truncated, Size: info.Size()}, real: f.Path(), may: rights{own: f.Scope != "Project", dir: l.Dir}}
 		if p, err := filepath.EvalSymlinks(b.real); err == nil {
 			b.real = p
+		}
+		if linked {
+			if b.may = l.rightsOf(b.real); theirs && b.may.own {
+				b.may = rights{dir: l.Dir}
+			}
 		}
 		b.file.Text, b.imports = parse(text, truncated)
 		bases = append(bases, b)
 	}
 	for _, b := range bases {
 		l.out = append(l.out, b.file)
-		l.follow(b.imports, b.real, b.file.File.Scope, b.file.File.Scope != "Project", 1)
+		l.follow(b.imports, b.real, b.file.File.Scope, b.may, 1)
 	}
 	return l.out
 }
@@ -191,9 +242,8 @@ func (l *loader) known(info fs.FileInfo) bool {
 	return slices.ContainsFunc(l.seen, func(s fs.FileInfo) bool { return os.SameFile(s, info) })
 }
 
-// follow loads the imports named in the file from. own means that the file
-// is the person's own, which may import from anywhere.
-func (l *loader) follow(named []string, from, scope string, own bool, hop int) {
+// follow loads the imports named in the file from, which has these rights.
+func (l *loader) follow(named []string, from, scope string, may rights, hop int) {
 	for _, name := range named {
 		if l.ctx.Err() != nil {
 			return
@@ -218,16 +268,16 @@ func (l *loader) follow(named []string, from, scope string, own bool, hop int) {
 				continue
 			default:
 				in.File.Root, in.File.Name = filepath.Dir(real), filepath.Base(real)
-				in.Why = l.refusal(path, real, info, own, hop)
+				in.Why = l.refusal(path, real, info, may, hop)
 			}
 		}
 		var imports []string
 		if in.Why == "" {
 			dir, file := in.File.Root, in.File.Name
-			if !own && Within(l.Dir, real) {
-				// Opened from the start directory, so that a link put there
-				// since the check cannot lead out of it.
-				dir = l.Dir
+			if !may.own && Within(may.dir, real) {
+				// Opened from that folder, so that a link put there since the
+				// check cannot lead out of it.
+				dir = may.dir
 				file, _ = filepath.Rel(dir, real)
 			}
 			text, got, truncated, err := readFile(dir, file)
@@ -251,13 +301,17 @@ func (l *loader) follow(named []string, from, scope string, own bool, hop int) {
 			l.reported[in.File.Path()] = true
 		}
 		l.out = append(l.out, in)
-		// What a file of the project names is the project's word, whoever
-		// imported that file.
-		l.follow(imports, real, scope, own && !Within(l.Dir, real), hop+1)
+		// What a file of a project names is that project's word, whoever
+		// imported the file.
+		next := may
+		if may.own && len(imports) > 0 {
+			next = l.rightsOf(real)
+		}
+		l.follow(imports, real, scope, next, hop+1)
 	}
 }
 
-func (l *loader) refusal(path, real string, info fs.FileInfo, own bool, hop int) string {
+func (l *loader) refusal(path, real string, info fs.FileInfo, may rights, hop int) string {
 	if l.Refuse != nil {
 		for _, p := range []string{path, real} {
 			if why := l.Refuse(p); why != "" {
@@ -266,9 +320,9 @@ func (l *loader) refusal(path, real string, info fs.FileInfo, own bool, hop int)
 		}
 	}
 	switch {
-	case !info.Mode().IsRegular():
+	case !info.Mode().IsRegular(), ofSystem(real) && !ofSystem(l.Dir):
 		return importNotFile
-	case !own && !l.Outside && !Within(l.Dir, real):
+	case !may.own && !l.Outside && !Within(may.dir, real):
 		if l.Declined {
 			return ImportDeclined
 		}

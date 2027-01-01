@@ -280,7 +280,7 @@ func statusInterval(seconds float64) time.Duration {
 func (m *model) statusChanged(was *model) tea.Cmd {
 	if m.opts.StatusLine.Command == "" || m.opts.Permission == was.opts.Permission && m.ctxUsed == was.ctxUsed && m.statusRequests == was.statusRequests &&
 		m.sessTurns == was.sessTurns && m.sessCost == was.sessCost && m.sessionID == was.sessionID && m.opts.SessionTitle == was.opts.SessionTitle && m.opts.Model == was.opts.Model &&
-		m.opts.Effort == was.opts.Effort && m.opts.NoThinking == was.opts.NoThinking && m.width == was.width {
+		m.opts.Effort == was.opts.Effort && m.opts.SavedEffort == was.opts.SavedEffort && m.opts.NoThinking == was.opts.NoThinking && m.width == was.width {
 		return nil
 	}
 	return m.statusLineSoon()
@@ -291,10 +291,12 @@ func (m *model) statusMessage(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case statusDueMsg:
 		if msg.change == m.status.change {
+			m.readLimits()
 			return m.refreshStatusLine()
 		}
 	case statusTimerMsg:
 		if msg.timer == m.status.timer {
+			m.readLimits()
 			return tea.Batch(m.refreshStatusLine(), m.statusTimer())
 		}
 	case surroundingsMsg:

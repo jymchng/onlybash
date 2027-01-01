@@ -347,7 +347,10 @@ type Session struct {
 	ID         string `json:"session_id"`
 	AgentID    string `json:"agent_id"`
 	Background bool   `json:"background,omitempty"` // kept in the agents hub between turns
-	Pinned     bool   `json:"pinned,omitempty"`     // on top of the hub, and never deleted for its age
+	// KeepsFlags is set for good once it was in the background: opened again, it
+	// goes on with the flags that it was started with, also after a stop.
+	KeepsFlags bool `json:"keeps_flags,omitempty"`
+	Pinned     bool `json:"pinned,omitempty"` // on top of the hub, and never deleted for its age
 	// Title names the session in the hub (ctrl+r renames it); empty uses
 	// the agent's name.
 	Title string `json:"title,omitempty"`
@@ -652,6 +655,8 @@ type AutoBlock struct {
 	Detail string    `json:"detail"`
 	Reason string    `json:"reason"`
 	At     time.Time `json:"at"`
+	// Refusal is Reason in parts, as in tool.end, for what auto mode blocked.
+	Refusal map[string]any `json:"refusal,omitempty"`
 	// Agent is the subagent that wanted it, "" for the conversation's own; Dir
 	// is the only folder where an approval holds then.
 	Agent string `json:"agent,omitempty"`
@@ -767,3 +772,12 @@ const (
 	ApprovalDenied   = "denied"
 	ApprovalExpired  = "expired"
 )
+
+// SetBackground puts s in the background, or takes it out.
+func (s *Session) SetBackground(on bool) {
+	s.KeepsFlags = s.HasFlags() || on
+	s.Background = on
+}
+
+// HasFlags says whether s goes on with the flags that it was started with.
+func (s *Session) HasFlags() bool { return s.Background || s.KeepsFlags }
