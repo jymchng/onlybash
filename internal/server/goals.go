@@ -44,7 +44,9 @@ var goalWaits = []time.Duration{30 * time.Second, 2 * time.Minute, 5 * time.Minu
 
 const (
 	// goalClaim is how long a check of another server is believed to go on.
-	goalClaim    = 3 * time.Minute
+	goalClaim = 3 * time.Minute
+	// goalSettle lets the prompt arrive that /goal sends after the goal itself.
+	goalSettle   = 2 * time.Second
 	goalCutShort = "The provider failed and cut the last turn short."
 	// wakeGoal marks a turn that goes on with the goal.
 	wakeGoal = "goal"
@@ -137,7 +139,7 @@ func (k *goalKeeper) waits(sessionID string) bool {
 
 func (k *goalKeeper) handedOver(sessionID string) {
 	k.told(sessionID)
-	k.after(sessionID, 0, false)
+	k.after(sessionID, goalSettle, false)
 }
 
 // change stores what f makes of the goal, if this server drives it. f returns

@@ -91,7 +91,7 @@ func (w *wakeHarness) goalCall(method, sid, driver string, handOver bool) int {
 // due runs what the keeper has set for now.
 func (w *wakeHarness) due(sid string) {
 	w.t.Helper()
-	w.clock.Advance(0)
+	w.clock.Advance(goalSettle)
 	eventually(w.t, "the keeper has looked", func() bool {
 		w.srv.goals.mu.Lock()
 		defer w.srv.goals.mu.Unlock()
@@ -147,12 +147,31 @@ func TestGoalHandedOverDuringATurn(t *testing.T) {
 	eventually(t, "the turn asks the model", func() bool { n, _ := g.counts(); return n == 2 })
 	w.goalCall("PUT", sid, "tui_a", false)
 	w.goalCall("PATCH", sid, "tui_a", true)
-	w.clock.Advance(0)
+	w.clock.Advance(goalSettle)
 	close(g.hold)
 	waitTask(t, w.srv, id)
 	w.due(sid)
 	if turns, checks := g.counts(); turns != 3 || checks != 2 || len(w.tasks(sid)) != 2 || w.goal(sid) != nil {
 		t.Errorf("%d turns, %d checks, %d tasks, goal %+v", turns, checks, len(w.tasks(sid)), w.goal(sid))
+	}
+}
+
+// The prompt that follows a new goal is its first turn: nothing is checked
+// before it ends.
+func TestGoalWaitsForItsPrompt(t *testing.T) {
+	g := &goalScript{verdicts: []string{goalMet}}
+	w := newWakeHarness(t, g.fn)
+	sid := w.session(interactive)
+	w.background(sid, true)
+	w.goalCall("PUT", sid, "", true)
+	w.clock.Advance(goalSettle / 2)
+	if _, checks := g.counts(); checks != 0 {
+		t.Fatal("checked before the prompt came")
+	}
+	waitTask(t, w.srv, w.mustSubmit(sid, "the goal's prompt", interactive))
+	w.due(sid)
+	if turns, checks := g.counts(); turns != 2 || checks != 1 || w.goal(sid) != nil {
+		t.Errorf("%d turns, %d checks, goal %+v", turns, checks, w.goal(sid))
 	}
 }
 
@@ -216,7 +235,7 @@ func TestGoalSurvivesTheDaemon(t *testing.T) {
 	g.hold = make(chan struct{})
 	g.mu.Unlock()
 	w.goalCall("PUT", sid, "", true)
-	w.clock.Advance(0)
+	w.clock.Advance(goalSettle)
 	eventually(t, "the next turn asks the model", func() bool { n, _ := g.counts(); return n == 2 })
 	if err := w.srv.Close(); err != nil {
 		t.Fatal(err)
@@ -247,7 +266,7 @@ func TestKeptGoalThatGoes(t *testing.T) {
 			w.background(sid, true)
 			g.hold = make(chan struct{})
 			w.goalCall("PUT", sid, "", true)
-			w.clock.Advance(0)
+			w.clock.Advance(goalSettle)
 			eventually(t, "the next turn asks the model", func() bool { n, _ := g.counts(); return n == 2 })
 			act(w, sid)
 			close(g.hold)

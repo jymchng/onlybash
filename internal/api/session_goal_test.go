@@ -77,3 +77,34 @@ func TestSessionGoalPutGetDelete(t *testing.T) {
 		t.Fatalf("patch after clear: %d", rec.Code)
 	}
 }
+
+// A goal is handed to the server by its driver only, and nobody can name the
+// server as the driver without that.
+func TestGoalHandOver(t *testing.T) {
+	srv, _ := newTestAPI(t)
+	h := srv.Handler()
+	agent := createTestAgent(t, h, "goal")
+	var sess core.Session
+	decodeBody(t, doReq(t, h, "POST", "/v1/agents/"+agent.ID+"/sessions", map[string]any{}, nil), &sess)
+	path := "/v1/sessions/" + sess.ID + "/goal"
+	over := map[string]any{"condition": "x", "driver": "tui_a", "hand_over": true}
+	if rec := doReq(t, h, "PUT", path, over, nil); rec.Code < 400 {
+		t.Errorf("a server that drives no goals took it: %d", rec.Code)
+	}
+	var told []string
+	srv.GoalKept = func(id string) { told = append(told, id) }
+	if rec := doReq(t, h, "PUT", path, map[string]any{"condition": "x", "driver": core.GoalKept}, nil); rec.Code != http.StatusBadRequest {
+		t.Errorf("driver server: %d %s", rec.Code, rec.Body)
+	}
+	doReq(t, h, "PUT", path, map[string]any{"condition": "x", "driver": "tui_b"}, nil)
+	if rec := doReq(t, h, "PATCH", path, over, nil); rec.Code != http.StatusConflict || len(told) != 0 {
+		t.Errorf("another driver's goal: %d, told %v", rec.Code, told)
+	}
+	over["driver"] = "tui_b"
+	if rec := doReq(t, h, "PATCH", path, over, nil); rec.Code != http.StatusOK || len(told) != 1 {
+		t.Errorf("handed over: %d %s, told %v", rec.Code, rec.Body, told)
+	}
+	if rec := doReq(t, h, "PATCH", path, map[string]any{"condition": "x", "driver": "tui_b"}, nil); rec.Code != http.StatusConflict {
+		t.Errorf("its old driver: %d", rec.Code)
+	}
+}
