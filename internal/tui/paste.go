@@ -214,7 +214,7 @@ func (m *model) pasteIDs() map[int]bool {
 // expandPastes swaps each paste token for its text: what is sent. A token
 // typed by hand, with no paste behind it, stays as typed.
 func (m *model) expandPastes(s string) string {
-	return expandTokens(s, m.pastes)
+	return expandTokens(s, m.unmarkedPastes())
 }
 
 // pasteTokenKey makes a paste or image token act as one character, as in Claude
@@ -227,6 +227,9 @@ func (m *model) pasteTokenKey(key string) bool {
 	rs := []rune(v)
 	cur := min(m.input.Position(), len(rs))
 	before, after := string(rs[:cur]), string(rs[cur:])
+	if m.fileMarkKey(key, v, len(before)) {
+		return true
+	}
 	locs := imageTokenRE.FindAllStringSubmatchIndex(v, -1)
 	images := len(locs)
 	for i, loc := range append(locs, pasteTokenRE.FindAllStringSubmatchIndex(v, -1)...) {

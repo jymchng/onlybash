@@ -49,6 +49,7 @@ func (m *model) keepTyped(text string) {
 	for _, id := range m.picturesIn(text) {
 		e.Display = strings.ReplaceAll(e.Display, imageToken(id), "")
 	}
+	e.Display = m.withPaths(e.Display)
 	if strings.TrimSpace(e.Display) != "" {
 		t.unsaved = append(t.unsaved, e)
 	}

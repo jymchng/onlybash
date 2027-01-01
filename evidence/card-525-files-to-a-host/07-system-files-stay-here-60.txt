@@ -1,0 +1,40 @@
+Thought for 0s
+
+● Hello from the stand-in. You said:
+  2f51097c575e763c9fe76fde0a/plan (new).txt' what does it
+  say?
+
+✻ Pondered for 0s · done 06:27 · 120 tokens
+
+❯ run: cat
+  /tmp/x/there/.onlybash/received/*/pl
+  an*
+
+● Bash(cat /tmp/x/there/.onlybash/re…)
+  ⎿  The plan is to ship on Friday.
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":109,"exit_code":0,"ok":true,"output_truncat
+  ed":false,"stderr":"","stdout":"The plan is to ship on
+  Friday.\n","timed_out":false}
+
+✻ Noodled for 0s · done 06:27 · 240 tokens
+
+⚠ Goes to gpu with this prompt:
+  /tmp/x/proj/notes.txt (a link to
+  /tmp/x/proj/plan (new).txt)
+
+✗ /tmp/x/proj/secrets/db.txt was not
+  sent: it is on this computer, and the agent looks for this
+  path on gpu. The rule Read(./secrets/**) denies reading
+  it.
+
+✗ /proc/self/environ was not sent: it is on this computer,
+  and the agent looks for this path on gpu. Files below
+  /proc, /sys and /dev are not sent.
+───────────────────────────────────────────────── gpu:demo ─
+❯ /proc/self/environ
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

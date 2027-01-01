@@ -1,0 +1,270 @@
+=== en · the provider refuses the key
+❯ status 401
+
+✗ standin got no API key (HTTP 401). Store one: onlybash
+  auth login standin · or, if a variable holds it, run from
+  that shell: onlybash restart · standin says: invalid api
+  key
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+=== en · the provider is overloaded
+❯ status 401
+
+✗ standin got no API key (HTTP 401). Store one: onlybash
+  auth login standin · or, if a variable holds it, run from
+  that shell: onlybash restart · standin says: invalid api
+  key
+
+❯ status 503
+
+✗ standin has a problem of its own (HTTP 503). Send it again
+  later, or pick another model with /model. standin says:
+  overloaded
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+=== en · an answer breaks off
+❯ status 401
+
+✗ standin got no API key (HTTP 401). Store one: onlybash
+  auth login standin · or, if a variable holds it, run from
+  that shell: onlybash restart · standin says: invalid api
+  key
+
+❯ status 503
+
+✗ standin has a problem of its own (HTTP 503). Send it again
+  later, or pick another model with /model. standin says:
+  overloaded
+
+❯ half
+
+● The first half of an answer,
+
+✗ The provider's answer broke off: the server ended it
+  before it was whole. Check the network, or pick another
+  model with /model. The answer above may be incomplete:
+  send “continue” to go on.
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+=== en · the credit is used up
+❯ status 401
+
+✗ standin got no API key (HTTP 401). Store one: onlybash
+  auth login standin · or, if a variable holds it, run from
+  that shell: onlybash restart · standin says: invalid api
+  key
+
+❯ status 503
+
+✗ standin has a problem of its own (HTTP 503). Send it again
+  later, or pick another model with /model. standin says:
+  overloaded
+
+❯ half
+
+● The first half of an answer,
+
+✗ The provider's answer broke off: the server ended it
+  before it was whole. Check the network, or pick another
+  model with /model. The answer above may be incomplete:
+  send “continue” to go on.
+
+❯ status 402
+
+✗ standin has no credit left for this key (HTTP 402). Add
+  credit in your account there, or pick another provider
+  with /model. standin says: credit used up
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+=== en · the budget of the conversation is used up
+● The first half of an answer,
+
+✗ The provider's answer broke off: the server ended it
+  before it was whole. Check the network, or pick another
+  model with /model. The answer above may be incomplete:
+  send “continue” to go on.
+
+❯ status 402
+
+✗ standin has no credit left for this key (HTTP 402). Add
+  credit in your account there, or pick another provider
+  with /model. standin says: credit used up
+
+❯ run: echo one
+
+● Bash(echo one)
+  ⎿  one
+Thought for 0s, ran 1 shell command
+
+● Done.
+
+✻ Marinating for 0s · done 12:23 · 2.0k tokens · $0.02
+
+❯ run: echo two
+
+✗ budget exceeded: this conversation cost $0.0303 of its
+  $0.03 (setting defaultSessionBudgetUsd). To go on, raise
+  it with “onlybash config set defaultSessionBudgetUsd
+  AMOUNT”, or start a new conversation
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+=== de · the provider refuses the key
+❯ status 401
+
+✗ Der Anbieter hat die Anmeldung oder den Schlüssel nicht
+  angenommen.
+  Im Wortlaut: standin got no API key (HTTP 401). Store one:
+  onlybash auth login standin · or, if a variable holds it,
+  run from that shell: onlybash restart · standin says:
+  invalid api key
+
+────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────
+  ⏵⏵ Auto-Modus an (shift+tab wechselt) · ← für Agenten
+
+=== de · the provider is overloaded
+❯ status 401
+
+✗ Der Anbieter hat die Anmeldung oder den Schlüssel nicht
+  angenommen.
+  Im Wortlaut: standin got no API key (HTTP 401). Store one:
+  onlybash auth login standin · or, if a variable holds it,
+  run from that shell: onlybash restart · standin says:
+  invalid api key
+
+❯ status 503
+
+✗ Der Anbieter hat eine Störung oder ist überlastet. Sende
+  deine Nachricht noch einmal, oder wähle mit /model ein
+  anderes Modell.
+  Im Wortlaut: standin has a problem of its own (HTTP 503).
+  Send it again later, or pick another model with /model.
+  standin says: overloaded
+
+────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────
+  ⏵⏵ Auto-Modus an (shift+tab wechselt) · ← für Agenten
+
+=== de · an answer breaks off
+❯ status 401
+
+✗ Der Anbieter hat die Anmeldung oder den Schlüssel nicht
+  angenommen.
+  Im Wortlaut: standin got no API key (HTTP 401). Store one:
+  onlybash auth login standin · or, if a variable holds it,
+  run from that shell: onlybash restart · standin says:
+  invalid api key
+
+❯ status 503
+
+✗ Der Anbieter hat eine Störung oder ist überlastet. Sende
+  deine Nachricht noch einmal, oder wähle mit /model ein
+  anderes Modell.
+  Im Wortlaut: standin has a problem of its own (HTTP 503).
+  Send it again later, or pick another model with /model.
+  standin says: overloaded
+
+❯ half
+
+● The first half of an answer,
+
+✗ Die Antwort des Anbieters ist abgebrochen. Die Antwort
+  oben ist vielleicht unvollständig: Sende „continue“, um
+  weiterzumachen.
+  Im Wortlaut: The provider's answer broke off: the server
+  ended it before it was whole. Check the network, or pick
+  another model with /model. The answer above may be
+  incomplete: send “continue” to go on.
+────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────
+  ⏵⏵ Auto-Modus an (shift+tab wechselt) · ← für Agenten
+
+=== de · the credit is used up
+❯ status 503
+
+✗ Der Anbieter hat eine Störung oder ist überlastet. Sende
+  deine Nachricht noch einmal, oder wähle mit /model ein
+  anderes Modell.
+  Im Wortlaut: standin has a problem of its own (HTTP 503).
+  Send it again later, or pick another model with /model.
+  standin says: overloaded
+
+❯ half
+
+● The first half of an answer,
+
+✗ Die Antwort des Anbieters ist abgebrochen. Die Antwort
+  oben ist vielleicht unvollständig: Sende „continue“, um
+  weiterzumachen.
+  Im Wortlaut: The provider's answer broke off: the server
+  ended it before it was whole. Check the network, or pick
+  another model with /model. The answer above may be
+  incomplete: send “continue” to go on.
+
+❯ status 402
+
+✗ Der Anbieter hat wegen der Bezahlung abgelehnt, etwa weil
+  das Guthaben aufgebraucht ist.
+  Im Wortlaut: standin has no credit left for this key (HTTP
+  402). Add credit in your account there, or pick another
+  provider with /model. standin says: credit used up
+────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────
+  ⏵⏵ Auto-Modus an (shift+tab wechselt) · ← für Agenten
+
+=== de · the budget of the conversation is used up
+  ended it before it was whole. Check the network, or pick
+  another model with /model. The answer above may be
+  incomplete: send “continue” to go on.
+
+❯ status 402
+
+✗ Der Anbieter hat wegen der Bezahlung abgelehnt, etwa weil
+  das Guthaben aufgebraucht ist.
+  Im Wortlaut: standin has no credit left for this key (HTTP
+  402). Add credit in your account there, or pick another
+  provider with /model. standin says: credit used up
+
+❯ run: echo one
+
+● Bash(echo one)
+  ⎿  one
+Nachgedacht: 0s, 1 Befehl ausgeführt
+
+● Done.
+
+✻ Mariniere · 0s · fertig um 12:24 · 2,0k Token · 0,02 $
+
+❯ run: echo two
+
+✗ Diese Unterhaltung hat 0,0303 $ von ihren 0,03 $ gekostet
+  (Einstellung defaultSessionBudgetUsd). Um weiterzumachen,
+  erhöhe das Budget mit „onlybash config set
+  defaultSessionBudgetUsd BETRAG“, oder beginne eine neue
+  Unterhaltung.
+────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────
+  ⏵⏵ Auto-Modus an (shift+tab wechselt) · ← für Agenten

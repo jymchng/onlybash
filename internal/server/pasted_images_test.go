@@ -96,6 +96,10 @@ func TestPastedPictureGoesWithThePrompt(t *testing.T) {
 		take(w.srv.ext, k)
 	}
 	take(&extensions{}, "")
+	put(filepath.Join(config.SentImagesDir(), name), pic.Bytes()) // sent to it, not left in its folder
+	if refs, lost := (&extensions{}).pastedImages(&core.Task{Metadata: map[string]string{core.MetaPastedImages: name}}, t.TempDir()); len(refs) != 1 || lost != 0 {
+		t.Errorf("a shared server does not take a picture that was sent to it: %d lost", lost)
+	}
 
 	old := time.Now().Add(-25 * time.Hour)
 	if err := os.Chtimes(filepath.Join(dir, name), old, old); err != nil {

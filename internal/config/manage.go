@@ -129,6 +129,9 @@ func CheckFiles() (read []string, problems []FileProblems) {
 			continue
 		}
 		found := s.Check()
+		if err := s.wrongLimit(p); err != nil {
+			found = append(found, err)
+		}
 		for _, r := range repairs {
 			found = append(found, errs.Errorf("%s: the value cannot be read", r.key))
 		}

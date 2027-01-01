@@ -125,6 +125,9 @@ func defaultLoop(cfg *Config, dir string) string {
 // invokedLoop reports whether the prompt is /loop, with the name it was typed
 // by and its arguments.
 func invokedLoop(cfg *Config) (name, args string, ok bool) {
-	sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt)
-	return sk.Name, args, ok && sk.Scope == skills.ScopeBundled && (sk.Name == skills.Loop || sk.Name == skills.Proactive)
+	list, args := cfg.typedSkills()
+	if len(list) == 0 || list[0].Scope != skills.ScopeBundled || list[0].Name != skills.Loop && list[0].Name != skills.Proactive {
+		return "", "", false
+	}
+	return list[0].Name, args, true
 }

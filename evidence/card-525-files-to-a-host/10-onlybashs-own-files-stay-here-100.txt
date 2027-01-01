@@ -1,0 +1,40 @@
+
+✻ Noodled for 0s · done 04:48 · 240 tokens
+
+⚠ Goes to gpu with this prompt: /tmp/x/proj/notes.txt (a link to
+  /tmp/x/proj/plan (new).txt)
+
+✗ /tmp/x/proj/secrets/db.txt was not sent: it is on this computer, and the
+  agent looks for this path on gpu. The rule Read(./secrets/**) denies reading it.
+
+✗ /proc/self/environ was not sent: it is on this computer, and the agent looks for this path on gpu.
+  Files below /proc, /sys and /dev are not sent.
+
+❯ [File plan (new).txt → gpu] and now?
+
+⚠ /tmp/x/proj/plan (new).txt was not sent: it is on this computer, and the
+  agent looks for this path on gpu. It has changed since it was put into the prompt. Drop it there
+  again.
+
+Thought for 0s
+
+● Hello from the stand-in. You said: '/tmp/x/proj/plan (new).txt' and now?
+
+✻ Brewed for 0s · done 04:49 · 120 tokens
+
+❯ read /tmp/x/proj/notes.txt
+
+Thought for 0s
+
+● Hello from the stand-in. You said: read /tmp/x/proj/notes.txt
+
+✻ Marinating for 0s · done 04:49 · 120 tokens
+
+✗ /tmp/x/home/.onlybash/settings.json was not sent: it is on this computer,
+  and the agent looks for this path on gpu. OnlyBash keeps it for itself: keys and your earlier
+  prompts can be in it.
+───────────────────────────────────────────────────────────────────────────────────────── gpu:demo ─
+❯ /tmp/x/home/.onlybash/settings.json
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

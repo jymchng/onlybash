@@ -147,6 +147,9 @@ type Skill struct {
 	Remote *Remote `json:"-"`
 
 	source pluginSource
+	// linkedOut: a link leads out of the project to it. What lies beside its
+	// SKILL.md there is not listed.
+	linkedOut bool
 }
 
 // Root is one directory searched for skills, or for commands.
@@ -300,7 +303,7 @@ func load(dir, top string) (*Skill, error) {
 	if err != nil {
 		return nil, err
 	}
-	sk.Dir = dir
+	sk.Dir, sk.linkedOut = dir, top != "" && !inside(top, dir)
 	if sk.Name == "" {
 		sk.Name = filepath.Base(dir)
 	}
@@ -525,18 +528,30 @@ func (s Skill) Files() []string {
 	if s.File != "" {
 		return nil // a command is one file; its neighbours are other commands
 	}
+	if s.linkedOut {
+		return nil
+	}
+	// The folder can be a link, which WalkDir does not follow; links in it
+	// are named and not followed.
+	dir, err := filepath.EvalSymlinks(s.Dir)
+	if err != nil {
+		return nil
+	}
 	var out []string
-	_ = filepath.WalkDir(s.Dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || len(out) >= maxFiles {
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if len(out) >= maxFiles {
+			return filepath.SkipAll
+		}
+		if err != nil {
 			return filepath.SkipDir
 		}
 		if d.IsDir() {
-			if strings.HasPrefix(d.Name(), ".") && p != s.Dir {
+			if strings.HasPrefix(d.Name(), ".") && p != dir {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		rel, _ := filepath.Rel(s.Dir, p)
+		rel, _ := filepath.Rel(dir, p)
 		if rel != FileName {
 			out = append(out, filepath.ToSlash(rel))
 		}

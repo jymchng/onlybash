@@ -1,0 +1,12 @@
+
+∷ Auto now compacts near 400k tokens · /autocompact
+  1m to opt out
+
+    medium   Balanced approach with standard
+             implementation and testing
+    max      Maximum capability with deepest reasoning.
+             May use excessive tokens resulting in long r…
+────────────────────────────────────────────────────────────
+❯ /effort m
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

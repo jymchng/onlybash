@@ -169,7 +169,7 @@ func (c *Codex) completeStream(ctx context.Context, req Request, h StreamHandler
 		body["tools"] = tools
 	}
 	payload, err := json.Marshal(body)
-	payload = withExtraBody(payload)
+	payload = withExtraBody(payload, req.EffortCap)
 	if err != nil {
 		return nil, errs.Errorf("chatgpt: encode request: %w", err)
 	}

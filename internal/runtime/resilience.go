@@ -32,6 +32,7 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 		}
 		sentAt = e.now(cfg)
 		req.HasFallback = st.fallbackLeft()
+		e.tellExtraEffort(cfg, st.turn, req)
 		resp, err = completeCapped(e.countLost(ctx, cfg, st, req.Model, "", sentAt), cfg.Provider, req, deltas)
 		if err == nil {
 			if first != nil {
