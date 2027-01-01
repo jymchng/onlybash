@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -29,9 +30,12 @@ func TestWhatTightens(t *testing.T) {
 // its own one from the settings file or from its --settings.
 func TestWhatTightensOfASandbox(t *testing.T) {
 	_, paths := settledFiles(t)
+	disk := filepath.ToSlash(filepath.VolumeName(t.TempDir())) // on Windows "/own" alone is no absolute path
+	onDisk := func(s string) string { return strings.ReplaceAll(s, `"/`, `"`+disk+`/`) }
 	// with is the sandbox of a prompt with a program's part in a conversation.
 	with := func(file, flag, program string) (s *SandboxSettings, left string) {
 		t.Helper()
+		file, flag, program = onDisk(file), onDisk(flag), onDisk(program)
 		save(t, paths[SourceUser], `{"sandbox":`+file+`}`)
 		out, names, err := WhatTightens(`{"sandbox":` + program + `}`)
 		if err != nil {
@@ -108,7 +112,7 @@ func TestWhatTightensOfASandbox(t *testing.T) {
 		`{"protectGit":"all"}`:       func(s *SandboxSettings) bool { return s.ProtectGit == "all" },
 		`{"failIfUnavailable":true}`: func(s *SandboxSettings) bool { return s.FailIfUnavailable != nil && *s.FailIfUnavailable },
 		`{"filesystem":{"denyRead":["/new"]}}`: func(s *SandboxSettings) bool {
-			return reflect.DeepEqual(toSet(s.Filesystem.DenyRead), toSet([]string{"/own", "/new"}))
+			return reflect.DeepEqual(toSet(s.Filesystem.DenyRead), toSet([]string{disk + "/own", disk + "/new"}))
 		},
 		`{"filesystem":{"denyWrite":["/new"]}}`:                   func(s *SandboxSettings) bool { return len(s.Filesystem.DenyWrite) == 1 },
 		`{"network":{"deniedDomains":["a.test"]}}`:                func(s *SandboxSettings) bool { return len(s.Network.DeniedDomains) == 1 },
@@ -143,7 +147,7 @@ func TestWhatTightensOfASandbox(t *testing.T) {
 func toSet(list []string) map[string]bool {
 	out := map[string]bool{}
 	for _, v := range list {
-		out[v] = true
+		out[filepath.ToSlash(v)] = true
 	}
 	return out
 }
