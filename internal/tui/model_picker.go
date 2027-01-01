@@ -340,7 +340,7 @@ func (m *model) handlePickerKey(msg tea.KeyMsg) tea.Cmd {
 		p.sel = 0
 		return nil
 	case tea.KeyRunes:
-		p.filter += string(msg.Runes)
+		p.filter += typedLine(msg.Runes)
 		p.sel = 0
 		return nil
 	case tea.KeyEnter:
