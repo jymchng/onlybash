@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -78,5 +80,32 @@ func TestGoalAsThePromptOfPrint(t *testing.T) {
 	}
 	if code, _, errOut := on(nil, "-p", "/goal "+strings.Repeat("x", 8001)); code == exitOK || !strings.Contains(errOut, "8000 characters") {
 		t.Errorf("%d %q", code, errOut)
+	}
+}
+
+// A goal may name a skill: the model loads it, and the check reads the goal as typed.
+func TestGoalThatNamesASkill(t *testing.T) {
+	fake := model.NewFake([]model.FakeTurn{
+		{ToolCalls: []model.ToolCall{{ID: "c1", Name: "skill", Arguments: `{"name":"board","args":"BOARD.md"}`}}},
+		{Text: "stage one is done"}, {Text: `{"met":true,"reason":"done"}`},
+	})
+	_, url, _ := goalFlowServer(t, fake)
+	dir := filepath.Join(os.Getenv("HOME"), ".onlybash", "skills", "board")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: board\ndescription: Works on a board\n---\nStage one: count the cards of $ARGUMENTS.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := run("--server", url, "--provider", "fake", "--model", "fake-1", "-p", "/goal /board BOARD.md")
+	if code != exitOK || out != "stage one is done\n" {
+		t.Fatalf("%d %q %q", code, out, errOut)
+	}
+	last := func(i int) string { m := fake.Requests()[i].Messages; return m[len(m)-1].Content }
+	if got := last(1); !strings.Contains(got, "Stage one: count the cards of BOARD.md.") {
+		t.Errorf("the model read %q", got)
+	}
+	if got := last(2); !strings.Contains(got, "Goal: /board BOARD.md\n") {
+		t.Errorf("the check read %q", got)
 	}
 }

@@ -252,6 +252,7 @@ checks count in its cost.
 
 The exit code is 0 also when the goal was not reached; stderr then says `Goal ended by its own stop rule`, `Goal cannot be met` or `Goal not met`, with the reason. It is 1 when the check
 cannot be made: the provider fails, or the model gave no verdict three times in a row. Give the goal a limit: without one a goal that is never met goes on until a budget ends it.
+The check waits until background agents and commands have ended. A goal may name a skill, as in `onlybash -p "/goal /board BOARD.md"`: the model loads it.
 The goal is not shown in other terminals, and `/goal` as text from standard input is a text like any other.
 
 ## Goal-max (`/goal-max`)
