@@ -1405,6 +1405,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
 				m.leaveShellMode()
+				if e := m.openedSession(); e != nil {
+					m.viewReply("!"+command, notHereText("!", e.SessionID), true)
+					return m, nil
+				}
 				return m, m.startShell(command)
 			}
 			// A command typed with arguments ("/compact focus on X") closes
@@ -3494,6 +3498,9 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		if viewed != nil {
 			title = viewed.Brief
+		}
+		if e := m.openedSession(); e != nil && e.Title != "" {
+			title = e.Title
 		}
 		title = termtext.Printable(title)
 		if m.showHelp {

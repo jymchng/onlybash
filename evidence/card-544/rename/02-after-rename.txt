@@ -1,0 +1,30 @@
+› Session ses_myd0grp64e962f1555e46baf
+
+❯ hello other talk
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello other talk
+
+✻ Brewed for 0s · done 13:10 · 120 tokens
+
+❯ /rename NEW-NAME
+  ⎿  Session renamed to: NEW-NAME
+
+
+
+
+
+
+
+
+
+
+
+
+
+───────────────────────────────────────────────────────────────────────────────────────── NEW-NAME ─
+❯ Message @OTHER-TWO…
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent
+
