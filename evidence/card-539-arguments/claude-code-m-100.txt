@@ -1,0 +1,8 @@
+
+    medium   Balanced approach with standard implementation and testing
+    max      Maximum capability with deepest reasoning. May use excessive tokens resulting in long
+             response times or overthinking. Use sparingly for the hardest tasks.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /effort m
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

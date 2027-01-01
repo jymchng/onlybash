@@ -1080,6 +1080,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if cmd, ok := m.handleShellKey(key); ok {
 			return m, cmd
 		}
+		if m.argumentKey(key) {
+			return m, nil
+		}
 		if systemClipboard.pasteKey(key) {
 			return m, m.pasteClipboard()
 		}
@@ -1142,6 +1145,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 						val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
 						m.editRow(val, caret)
 						m.menuOpen = false
+						m.openArguments()
 					}
 					return m, nil
 				}
@@ -1405,6 +1409,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
 				m.leaveShellMode()
+				if e := m.openedSession(); e != nil {
+					m.viewReply("!"+command, notHereText("!", e.SessionID), true)
+					return m, nil
+				}
 				return m, m.startShell(command)
 			}
 			// A command typed with arguments ("/compact focus on X") closes
@@ -2455,10 +2463,12 @@ func (m *model) syncMenus() {
 		opened := !m.menuOpen
 		m.menuOpen = true
 		m.markTop(opened)
-	} else {
+	} else if m.mentionOpen {
 		m.menuOpen = false
+	} else {
+		m.openArguments()
 	}
-	if m.menuOpen { // the list may be shorter than it was
+	if m.menuOpen && !m.argumentsOpen() { // the list may be shorter than it was
 		m.menuSel = min(m.menuSel, max(0, len(filterSlash(m.menuFilter(), m.skillCmds...))-1))
 	}
 }
@@ -3305,7 +3315,9 @@ func (m *model) layout() (string, []footerSpan) {
 	}
 	bottom.WriteString(m.shellPathMenu(width))
 	// The command menu renders above the upper rule, as in the reference.
-	if m.menuOpen {
+	if m.argumentsOpen() {
+		bottom.WriteString(m.drawArguments(width))
+	} else if m.menuOpen {
 		if menu := slashMenu(m.menuFilter(), m.menuSel, width, m.styles, m.currentModelName(), m.skillCmds...); menu != "" {
 			bottom.WriteString(menu)
 		} else {
@@ -3494,6 +3506,9 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		if viewed != nil {
 			title = viewed.Brief
+		}
+		if e := m.openedSession(); e != nil && e.Title != "" {
+			title = e.Title
 		}
 		title = termtext.Printable(title)
 		if m.showHelp {

@@ -72,6 +72,9 @@ func (m *model) applyViewPermission(msg viewPermissionMsg) {
 	if msg.sessionID == m.sessionID {
 		m.titled(msg.title, msg.auto)
 	}
+	if e := m.openedSession(); e != nil && e.SessionID == msg.sessionID && msg.gen == m.permGen && msg.title != "" {
+		e.Title = msg.title
+	}
 	if f := msg.flags; f != nil && f.session == m.permissionSession() {
 		if note := KeptNote(f.flags, m.ownFlags()); note != "" && (m.opts.kept().viewed == nil || m.opts.kept().viewed.session != f.session) {
 			m.toast, m.toastUntil = note, time.Now().Add(8*time.Second)
