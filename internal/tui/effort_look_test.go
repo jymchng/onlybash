@@ -161,16 +161,16 @@ func TestEffortAtTheStart(t *testing.T) {
 	wantIn(t, stripANSI(RenderHeader(&m.opts, 100)), "with low effort")
 }
 
-// A notice goes when its time is over, with nobody typing: the program asks to
+// The notice goes when its time is over, with nobody typing: the program asks to
 // be woken then, at the start and after each change.
-func TestNoticeEnds(t *testing.T) {
+func TestEffortNoticeEnds(t *testing.T) {
 	m := lookModel(t, "")
-	if m.noticeEnds() != nil {
+	if m.effortShownEnds() != nil {
 		t.Error("woken for no notice")
 	}
 	m.sayEffortAtStart()
 	m.toastUntil = time.Now().Add(20 * time.Millisecond)
-	wake := m.noticeEnds()
+	wake := m.effortShownEnds()
 	if wake == nil || m.notice() == "" {
 		t.Fatalf("%q would stay", m.notice())
 	}
@@ -179,7 +179,11 @@ func TestNoticeEnds(t *testing.T) {
 	if got := now.notice(); got != "" {
 		t.Errorf("still %q", got)
 	}
-	if again != nil && now.noticeEnds() != nil {
+	now.say("another notice")
+	if now.effortShownEnds() != nil {
+		t.Error("woken for another notice")
+	}
+	if again != nil && now.effortShownEnds() != nil {
 		t.Error("woken again")
 	}
 }

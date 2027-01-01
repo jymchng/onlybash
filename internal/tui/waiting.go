@@ -92,16 +92,6 @@ func (m *model) notice() string {
 	return ""
 }
 
-// noticeEnds draws the screen again when the time of the notice is over: with
-// nobody typing nothing else would take it away.
-func (m *model) noticeEnds() tea.Cmd {
-	left := time.Until(m.toastUntil)
-	if m.toast == "" || left <= 0 {
-		return nil
-	}
-	return tea.Tick(left, func(time.Time) tea.Msg { return exitDisarmMsg{} })
-}
-
 // retryHint ends the hint line of a panel that could not be read.
 var retryHint = i18n.Mark("ctrl+r to try again · esc to close")
 
