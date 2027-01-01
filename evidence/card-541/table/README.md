@@ -24,3 +24,17 @@ run each where nothing else is said.
 | changed while the program runs | `/thanks-note …` | yes | typed | yes, the new text |
 | a rule for every answer and for a file's format | `/pelican-house`, then 19 prompts | yes | typed | 19 of 19 answers read (one more was already in the summary), the file exact: through 13 prompts, an automatic compaction, `--continue` and a change to gpt-5.6-luna |
 | `context: fork` | `/risk-view …` | yes | typed or by the model | see the pull request of its own |
+
+## Sixty skills
+
+60 skills with descriptions of about 900 characters, named `draft-…`, `check-…` and `translate-…` for 20 kinds of text.
+Before, the model saw the first 17 or so by name and no others.
+
+| Prompt | Right skill | Before | After |
+| --- | --- | --- | --- |
+| Our warranty text has to be in French … | `translate-warranty` | `check-warranty` | `draft-warranty` |
+| Put the roster into Spanish … | `translate-roster` | `check-roster` | right |
+| Write a menu for Friday … | `draft-menu` | `check-menu` | right |
+| Is this tender complete … | `check-tender` | not tried | right |
+
+- `01-skills-panel-with-60-skills`, `02-the-same-at-60`: `/skills` says that descriptions are shortened
