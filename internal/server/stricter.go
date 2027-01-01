@@ -18,7 +18,8 @@ import (
 
 // limitsOf holds a subagent's run to what its conversation may do now: a
 // person can have gone on with it under stricter flags since the subagent was
-// made. A message obeys the flags that its conversation keeps. It is called before anything is read from the task's settings.
+// made. A message obeys the flags that its conversation keeps. It is called
+// before anything is read from the task's settings.
 func (e *Executor) limitsOf(ctx context.Context, task *core.Task, session *core.Session) error {
 	var now map[string]string
 	err, below := error(nil), false
