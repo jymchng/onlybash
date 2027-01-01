@@ -263,7 +263,7 @@ func (m *model) arrive(e *MovedError) {
 		return // another conversation, with a draft of its own
 	}
 	m.queued, m.used, m.startSource, m.pendingTitle = old.queued, old.used, old.startSource, old.pendingTitle
-	m.pastes, m.pasteSeq, m.pictures, m.pictureSeq = old.pastes, old.pasteSeq, old.pictures, old.pictureSeq
+	m.pastes, m.pasteSeq, m.pictures, m.pictureSeq, m.sendMarks = old.pastes, old.pasteSeq, old.pictures, old.pictureSeq, old.sendMarks
 	m.typed = &typedHistory{conv: m.conv, entries: old.typedHere().entries}
 	m.loadPrompts() // with the numbers of these pastes
 	m.pasteHead, m.pasteTail = old.pasteHead, old.pasteTail

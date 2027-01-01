@@ -1,0 +1,302 @@
+=== en · a deny rule
+❯ run: touch x
+
+● Bash(touch x)
+  ⎿  Error: Permission to use bash has been denied by the
+     rule "Bash(touch *)" in
+     /tmp/home/.onlybash/settings.jso…
+Thought for 0s, ran 1 shell command · 1 failed
+
+● Done.
+
+✻ Brewed for 0s · done 12:12 · 2.0k tokens
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+=== en · a hook
+❯ run: touch x
+
+● Bash(touch x)
+  ⎿  Error: Permission to use bash has been denied by the
+     rule "Bash(touch *)" in
+     /tmp/home/.onlybash/settings.jso…
+Thought for 0s, ran 1 shell command · 1 failed
+
+● Done.
+
+✻ Brewed for 0s · done 12:12 · 2.0k tokens
+
+❯ run: ls /nowhere
+
+● Bash(ls /nowhere)
+  ⎿  Error: A PreToolUse hook refused this call. Its reason:
+     nothing may read that folder
+Thought for 0s, listed 1 directory · 1 failed
+
+● Done.
+
+✻ Pondered for 0s · done 12:12 · 2.0k tokens
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+=== en · auto mode
+❯ run: ls /nowhere
+
+● Bash(ls /nowhere)
+  ⎿  Error: A PreToolUse hook refused this call. Its reason:
+     nothing may read that folder
+Thought for 0s, listed 1 directory · 1 failed
+
+● Done.
+
+✻ Pondered for 0s · done 12:12 · 2.0k tokens
+
+❯ run: rm -rf ../else
+
+● Bash(rm -rf ../else)
+  ⎿  Error: Auto mode blocked this action because it could
+     be destructive or reach outside the project: rm -rf
+     ../else. It would wri…
+Thought for 0s, ran 1 shell command · 1 failed
+
+● Done.
+
+✻ Noodled for 0s · done 12:12 · 2.0k tokens
+  Blocked by auto mode
+    rm -rf ../else
+  ctrl+x o to allow it once
+  ctrl+x y to always allow it in this session
+  ctrl+x d to dismiss
+                   bash blocked by auto mode · /permissions
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+=== en · /permissions
+✻ Brewed for 0s · done 12:12 · 2.0k tokens
+
+❯ run: ls /nowhere
+
+● Bash(ls /nowhere)
+  ⎿  Error: A PreToolUse hook refused this call. Its reason:
+     nothing may read that folder
+Thought for 0s, listed 1 directory · 1 failed
+
+● Done.
+
+✻ Pondered for 0s · done 12:12 · 2.0k tokens
+
+❯ run: rm -rf ../else
+
+● Bash(rm -rf ../else)
+  ⎿  Error: Auto mode blocked this action because it could
+     be destructive or reach outside the project: rm -rf
+     ../else. It would wri…
+Thought for 0s, ran 1 shell command · 1 failed
+
+● Done.
+
+✻ Noodled for 0s · done 12:12 · 2.0k tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Permissions  Recently blocked   Allow   Ask   Deny
+  Workspace   Auto mode
+  Tool calls refused in this conversation, newest first.
+    Bash(rm -rf ../else)
+      Auto mode: it could be destructive or reach outside…
+    bash(touch x)
+      Permission to use bash has been denied by the rule …
+  ↓ to navigate · ←/→ to switch · esc to close
+
+=== en · the same conversation, opened again with --continue
+  ⎿  Error: Permission to use bash has been denied by the
+     rule "Bash(touch *)" in
+     /tmp/home/.onlybash/settings.json. Do
+     not try to get the same effect another way; tell the
+     user what you needed.
+
+● Done.
+
+❯ run: ls /nowhere
+
+● Bash(ls /nowhere)
+  ⎿  Error: A PreToolUse hook refused this call. Its reason:
+     nothing may read that folder
+
+● Done.
+
+❯ run: rm -rf ../else
+
+● Bash(rm -rf ../else)
+  ⎿  Error: Auto mode blocked this action because it could
+     be destructive or reach outside the project: rm -rf
+     ../else. It would write to ../else (outside the
+     project). Do not try to get the same effect another
+     way. If it is needed, tell the user what you want to
+     run and why; they can allow it in /permissions
+     (Recently blocked), run it themselves or switch modes
+     (shift+tab). When they answer that you …
+
+● Done.
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+=== de · a deny rule
+❯ run: touch x
+
+● Bash(touch x)
+  ⎿  Nicht ausgeführt: Die Regel Bash(touch *) in
+     /tmp/home/.onlybash/settings.json
+     lehnt es ab. Die Regeln stehen in /permissions.
+Nachgedacht: 0s, 1 Befehl ausgeführt · 1 gescheitert
+
+● Done.
+
+✻ Gebraut · 0s · fertig um 12:13 · 2,0k Token
+
+────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────
+  ⏵⏵ Auto-Modus an (shift+tab wechselt) · ← für Agenten
+
+=== de · a hook
+❯ run: touch x
+
+● Bash(touch x)
+  ⎿  Nicht ausgeführt: Die Regel Bash(touch *) in
+     /tmp/home/.onlybash/settings.json
+     lehnt es ab. Die Regeln stehen in /permissions.
+Nachgedacht: 0s, 1 Befehl ausgeführt · 1 gescheitert
+
+● Done.
+
+✻ Gebraut · 0s · fertig um 12:13 · 2,0k Token
+
+❯ run: ls /nowhere
+
+● Bash(ls /nowhere)
+  ⎿  Nicht ausgeführt: Ein Hook hat es abgelehnt. Seine
+     Begründung: nothing may read that folder
+Nachgedacht: 0s, 1 Ordner aufgelistet · 1 gescheitert
+
+● Done.
+
+✻ Durchdacht · 0s · fertig um 12:13 · 2,0k Token
+
+────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────
+  ⏵⏵ Auto-Modus an (shift+tab wechselt) · ← für Agenten
+
+=== de · auto mode
+❯ run: ls /nowhere
+
+● Bash(ls /nowhere)
+  ⎿  Nicht ausgeführt: Ein Hook hat es abgelehnt. Seine
+     Begründung: nothing may read that folder
+Nachgedacht: 0s, 1 Ordner aufgelistet · 1 gescheitert
+
+● Done.
+
+✻ Durchdacht · 0s · fertig um 12:13 · 2,0k Token
+
+❯ run: rm -rf ../else
+
+● Bash(rm -rf ../else)
+  ⎿  Vom Auto-Modus blockiert: Es könnte etwas zerstören
+     oder über das Projekt hinausreichen. Geschrieben würde:
+     ../else (außerhalb des Projekts). /permissions kann es
+     erlauben.
+Nachgedacht: 0s, 1 Befehl ausgeführt · 1 gescheitert
+
+● Done.
+
+✻ Ausgetüftelt · 0s · fertig um 12:13 · 2,0k Token
+  Vom Auto-Modus blockiert
+    rm -rf ../else
+  ctrl+x o erlaubt es einmal
+  ctrl+x y erlaubt es immer in dieser Sitzung
+  ctrl+x d blendet aus
+               Auto-Modus hat bash blockiert · /permissions
+────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────
+  ⏵⏵ Auto-Modus an (shift+tab wechselt) · ← für Agenten
+
+=== de · /permissions
+❯ run: ls /nowhere
+
+● Bash(ls /nowhere)
+  ⎿  Nicht ausgeführt: Ein Hook hat es abgelehnt. Seine
+     Begründung: nothing may read that folder
+Nachgedacht: 0s, 1 Ordner aufgelistet · 1 gescheitert
+
+● Done.
+
+✻ Durchdacht · 0s · fertig um 12:13 · 2,0k Token
+
+❯ run: rm -rf ../else
+
+● Bash(rm -rf ../else)
+  ⎿  Vom Auto-Modus blockiert: Es könnte etwas zerstören
+     oder über das Projekt hinausreichen. Geschrieben würde:
+     ../else (außerhalb des Projekts). /permissions kann es
+     erlauben.
+Nachgedacht: 0s, 1 Befehl ausgeführt · 1 gescheitert
+
+● Done.
+
+✻ Ausgetüftelt · 0s · fertig um 12:13 · 2,0k Token
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Erlaubnisse  Blockiert   Erlauben   Fragen   Ablehnen
+  Arbeitsbereich   Auto-Modus
+  In dieser Unterhaltung abgelehnte Werkzeugaufrufe, neueste
+  zuerst.
+    Bash(rm -rf ../else)
+      Vom Auto-Modus blockiert: Es könnte etwas zerstören…
+    bash(touch x)
+      Nicht ausgeführt: Die Regel Bash(touch *) in /var/t…
+  ↓ bewegt · ←/→ wechselt · esc schließt
+
+=== de · the same conversation, opened again with --continue
+  ⎿  Error: Permission to use bash has been denied by the
+     rule "Bash(touch *)" in
+     /tmp/home/.onlybash/settings.json. Do
+     not try to get the same effect another way; tell the
+     user what you needed.
+
+● Done.
+
+❯ run: ls /nowhere
+
+● Bash(ls /nowhere)
+  ⎿  Error: A PreToolUse hook refused this call. Its reason:
+     nothing may read that folder
+
+● Done.
+
+❯ run: rm -rf ../else
+
+● Bash(rm -rf ../else)
+  ⎿  Error: Auto mode blocked this action because it could
+     be destructive or reach outside the project: rm -rf
+     ../else. It would write to ../else (outside the
+     project). Do not try to get the same effect another
+     way. If it is needed, tell the user what you want to
+     run and why; they can allow it in /permissions
+     (Recently blocked), run it themselves or switch modes
+     (shift+tab). When they answer that you …
+
+● Done.
+────────────────────────────────────────────────────────────
+❯ Versuche „Wie funktioniert <Dateipfad>?“
+────────────────────────────────────────────────────────────
+  ⏵⏵ Auto-Modus an (shift+tab wechselt) · ← für Agenten

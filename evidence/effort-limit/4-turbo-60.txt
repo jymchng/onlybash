@@ -1,0 +1,45 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo/…
+
+❯ first hello
+
+⚠ The effort max in ONLYBASH_EXTRA_BODY is not sent: the
+  settings allow standin-1 an effort of low at most
+  (maxEffortLevel).
+
+Thought for 0s
+
+● Hello from the stand-in. You said: first hello
+
+✻ Brewed for 0s · done 03:50 · 120 tokens
+
+❯ second hello
+
+Thought for 0s
+
+● Hello from the stand-in. You said: second hello
+
+✻ Pondered for 0s · done 03:50 · 120 tokens
+
+✻ Conversation compacted · 100 → 81 tokens of messages · the
+  next turn starts from the summary
+
+❯ third hello
+
+  The plugins could not be read. settings
+  /tmp/demo/etc/managed.json:
+  maxEffortLevel: "turbo" is not one of low, medium, high,
+  xhigh, max
+
+✗ nothing was run, because the permission rules of a
+  settings file cannot be read: settings
+  /tmp/demo/etc/managed.json:
+  maxEffortLevel: "turbo" is not one of low, medium, high,
+  xhigh, max. Correct the file, then try again; `onlybash
+  config check` in the project's folder shows what is wrong
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

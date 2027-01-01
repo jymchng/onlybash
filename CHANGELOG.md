@@ -11,6 +11,22 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.223] - 2027-01-01
+
+### Added
+
+- **Pictures and files go to a conversation on another computer.** Paste a picture or drop a file in `onlybash attach box:name`: the prompt shows what will be sent, and Enter sends it. Files that your deny rules cover, sign-ins that the sandbox hides, and OnlyBash's own settings and history stay here, and OnlyBash says why. (card #525)
+- **`/effort` and a space list the levels**, each with what it is for, as in Claude Code. The arrow keys mark one, Enter takes it, Tab completes it, and letters narrow the list. (card #539)
+- In German, the terminal also says in German why a call did not run (a rule, a hook, auto mode, plan mode, a folder outside) and why a turn failed (the provider, a limit). What a hook or a provider says itself follows in its own words. `tool.end` has `refusal` and `task.failed` has `limit`, with the reason in parts. (card #534)
+
+### Fixed
+
+- **`/rename` names the session on the screen.** In a session opened from the agents view or from `/tasks`, it gave the name to the conversation the terminal was started with, without a word. Commands that would act on that other conversation, such as `/compact`, `/rewind`, `/background` or a skill, no longer run there: they say how to open the session by itself. (card #544)
+- **The effort limit holds everywhere.** `maxEffortLevel` also holds for an effort in `ONLYBASH_EXTRA_BODY` and for the requests beside a turn, such as `/compact` and the title. Upper and lower case do not matter, and a word that is no level stops the run when it is in the managed settings. (card #525)
+- A skill typed in plan mode stays in force after `/compact` and automatic summaries; before, it was lost. So do each of several skills typed in one message, and the skills an agent file names. (card #541)
+- `--disable-slash-commands` also holds for skills that run in an agent of their own, and for `/loop`. (card #541)
+- `onlybash update` on Windows no longer gives up when another program has `onlybash.exe` open for a moment: it waits up to ten seconds, then says what to do. If the old program cannot get its name back, the message says where it is. (card #543)
+
 ## [0.8.222] - 2027-01-01
 
 ### Added

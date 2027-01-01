@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/x/there/proj
+
+❯ hello from here
+
+● Hello from the stand-in. You said: hello from here
+
+❯ [Image #1]What is in the picture?
+
+Thought for 0s
+
+● Hello from the stand-in. You said: [Image #1]What is in the picture?
+
+✻ Brewed for 0s · done 06:25 · 120 tokens
+
+
+
+
+
+
+
+
+
+
+
+                     Goes to gpu with this prompt: /tmp/x/proj/plan (new).txt
+───────────────────────────────────────────────────────────────────────────────────────── gpu:demo ─
+❯ [File plan (new).txt → gpu]
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

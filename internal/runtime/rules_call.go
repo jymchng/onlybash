@@ -324,6 +324,7 @@ func (e *EngineImpl) permitCall(ctx context.Context, cfg *Config, call model.Too
 	switch {
 	case d == ruleDeny:
 		res := errorResult("Permission to use %s has been denied by the rule %q in %s. Do not try to get the same effect another way; tell the user what you needed.", call.Name, rule, cfg.Rules.source(rule))
+		res.byRule(cfg.Rules, rule)
 		r = &res
 	case d != ruleAsk || asked == "" && effectiveMode(cfg) == core.PermBypass:
 		return ctx, nil

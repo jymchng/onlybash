@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -40,8 +41,9 @@ var modeOrder = []core.AutonomyMode{core.ModeGuided, core.ModeAdaptive, core.Mod
 type (
 	// turnStartedMsg carries the task id returned by submission.
 	turnStartedMsg struct {
-		taskID, program string // see client.TaskRef.TakenForProgram
-		sent            int    // on another computer: 1 + the turn that sent it
+		taskID, program string   // see client.TaskRef.TakenForProgram
+		sent            int      // on another computer: 1 + the turn that sent it
+		told            []string // of the files, see sending
 	}
 	// streamOpenedMsg carries an open SSE stream.
 	streamOpenedMsg struct {
@@ -583,7 +585,7 @@ func (m *model) begin() tea.Cmd {
 	} else if m.isCommand(m.opts.InitialPrompt) {
 		resume = func() tea.Msg { return launchCommand{} }
 	} else if m.opts.InitialPrompt != "" {
-		resume = m.submitWith(m.opts.InitialPrompt, "", strings.Join(m.fileMentions(m.opts.InitialPrompt), "\n"), nil)
+		resume = m.submitWith(m.opts.InitialPrompt, "", strings.Join(m.fileMentions(m.opts.InitialPrompt), "\n"), nil, nil)
 	}
 	if resume == nil && m.opts.GoalFlow == nil {
 		resume = m.lookAtResumed()
@@ -1063,14 +1065,23 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		// text as typed (line breaks kept), long text as one
 		// "[Pasted text #N +K lines]" token; nothing is sent until Enter.
 		m.noteInput(msg, time.Now())
-		if msg.Paste && m.handlePaste(string(msg.Runes)) {
-			return m, nil
+		if msg.Paste {
+			mark := m.markFiles(string(msg.Runes))
+			if m.handlePaste(string(msg.Runes)) {
+				return m, mark
+			}
+			if mark != nil {
+				return m, tea.Batch(m.typeText(msg.Runes), mark)
+			}
 		}
 		if !m.menuOpen && !m.mentionOpen && (m.skipKeyword(key) || m.pasteTokenKey(key) || m.rowKey(key)) {
 			return m, nil
 		}
 		if cmd, ok := m.handleShellKey(key); ok {
 			return m, cmd
+		}
+		if m.argumentKey(key) {
+			return m, nil
 		}
 		if systemClipboard.pasteKey(key) {
 			return m, m.pasteClipboard()
@@ -1134,6 +1145,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 						val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
 						m.editRow(val, caret)
 						m.menuOpen = false
+						m.openArguments()
 					}
 					return m, nil
 				}
@@ -1397,6 +1409,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
 				m.leaveShellMode()
+				if e := m.openedSession(); e != nil {
+					m.viewReply("!"+command, notHereText("!", e.SessionID), true)
+					return m, nil
+				}
 				return m, m.startShell(command)
 			}
 			// A command typed with arguments ("/compact focus on X") closes
@@ -1410,8 +1426,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 			// While an agent is viewed, typed text goes to that agent.
 			if e := m.viewedEntry(); e != nil && text != "" {
-				if len(m.picturesIn(text)) > 0 {
-					m.pictureNotice(i18n.T("A pasted picture goes to the main conversation only; esc returns to it"))
+				if m.brings(text) {
+					m.pictureNotice(i18n.T("A pasted picture or file goes to the main conversation only; esc returns to it"))
 					return m, nil
 				}
 				m.input.Reset()
@@ -1603,6 +1619,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.clearReconnect()
 		m.reconnects, m.aside.wait = 0, nil
 		m.shellAid.sent()
+		m.tellFiles(msg.told)
 		m.takenForProgram(msg.program)
 		m.taskID, m.aside.limits.task = msg.taskID, msg.taskID
 		if m.startedAs = m.startSource; m.startedAs == "" {
@@ -2347,6 +2364,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m, nil
 
+	case fileMarksMsg:
+		m.applyFileMarks(msg)
+		return m, nil
+
 	case clipboardMsg:
 		return m, m.applyClipboard(msg)
 
@@ -2442,10 +2463,12 @@ func (m *model) syncMenus() {
 		opened := !m.menuOpen
 		m.menuOpen = true
 		m.markTop(opened)
-	} else {
+	} else if m.mentionOpen {
 		m.menuOpen = false
+	} else {
+		m.openArguments()
 	}
-	if m.menuOpen { // the list may be shorter than it was
+	if m.menuOpen && !m.argumentsOpen() { // the list may be shorter than it was
 		m.menuSel = min(m.menuSel, max(0, len(filterSlash(m.menuFilter(), m.skillCmds...))-1))
 	}
 }
@@ -2582,18 +2605,18 @@ func (m *model) applyMode() tea.Cmd {
 // submit starts a task with a prompt this client made or was given.
 //
 //go:noinline
-func (m *model) submit(text string) tea.Cmd { return m.submitWith(text, "", "", nil) }
+func (m *model) submit(text string) tea.Cmd { return m.submitWith(text, "", "", nil, nil) }
 
 // submitTyped starts a task with a prompt the person wrote here: view_image
 // may open the pictures it names, and it carries those pasted into it and the
 // files it mentions.
 func (m *model) submitTyped(text string) tea.Cmd {
 	m.aside.limits.runs = 0
-	m.sayFilesHere(text)
-	return m.submitWith(text, m.namedFiles(text), strings.Join(m.fileMentions(text), "\n"), m.picturesIn(text))
+	text, there := m.filesToSend(text)
+	return m.submitWith(text, m.namedFiles(text), strings.Join(m.fileMentions(text), "\n"), m.picturesIn(text), there)
 }
 
-func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.Cmd {
+func (m *model) submitWith(text, named, mentions string, pictureIDs []int, there *sending) tea.Cmd {
 	c := m.opts.Client
 	agentID := m.opts.AgentID
 	execution := m.opts.turnExecution()
@@ -2622,13 +2645,20 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 	m.shellAid.send(metadata)
 	metadata, ending := startMetadata(metadata, m.startSource), m.ending
 	key := m.submitKey()
-	return m.sendToHost(func() tea.Msg {
+	return m.sendToHost(there.freeing(func() tea.Msg {
 		if c == nil {
 			return turnErrMsg{err: errs.Errorf("no API client configured")}
 		}
 		wctx, stop := context.WithTimeout(context.Background(), endWait)
 		waitEnded(wctx, ending)
 		stop()
+		input, told := text, []string(nil)
+		if there != nil {
+			var err error
+			if input, told, err = there.with(c, sessionID, agentID, pictureIDs, pictures, text, metadata); err != nil {
+				return turnErrMsg{err: err}
+			}
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		made := ""
@@ -2645,7 +2675,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 			}
 		}
 		undo := func() {}
-		if len(pictures) > 0 {
+		if len(pictures) > 0 && there == nil {
 			var names string
 			var err error
 			if names, undo, err = handOver(ctx, c, sessionID, agentID, pictureIDs, pictures); err != nil {
@@ -2655,7 +2685,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 			metadata[core.MetaPastedImages] = names
 		}
 		ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{
-			Input:     text,
+			Input:     input,
 			Execution: &execution,
 			// Continuing the session gives the model its transcript, so it
 			// remembers earlier turns.
@@ -2668,8 +2698,8 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 			unmake()
 			return turnErrMsg{err: err}
 		}
-		return turnStartedMsg{taskID: ref.TaskID, program: ref.TakenForProgram()}
-	})
+		return turnStartedMsg{taskID: ref.TaskID, program: ref.TakenForProgram(), told: told}
+	}))
 }
 
 // openStream opens the SSE stream for a task.
@@ -2854,20 +2884,23 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		}
 		isErr, _ := ev.Data["is_error"].(bool)
 		failed := isErr || strings.HasPrefix(summary, "Error")
+		refusal, _ := ev.Data["refusal"].(map[string]any)
+		said := refusalWords(refusal)
 		if i, ok := m.actIndex[callID]; ok && !failed {
 			cmds = append(cmds, m.prAfter(m.toolActs[i].Command))
 		} else if ok {
 			no := summary == runtime.StoppedSummary || summary == runtime.DeclinedSummary
 			m.toolActs[i].Declined, m.toolActs[i].Failed = no, !no
-			if strings.Contains(summary, "Auto mode blocked this action") {
+			if refusal["by"] == "auto_mode" || strings.Contains(summary, "Auto mode blocked this action") {
 				m.turnBlocked = true
 				m.toast, m.toastUntil = i18n.F("%s blocked by auto mode · /permissions", m.toolActs[i].Name)+blockRule(summary), time.Now().Add(8*time.Second)
 			}
-			if isPermBlock(summary) {
+			if refusal["by"] == "rule" || isPermBlock(summary) {
 				a := m.toolActs[i]
-				m.recordPermBlock(a.Name+"("+a.Command+")", summary)
+				m.recordPermBlock(a.Name+"("+a.Command+")", cmp.Or(said, summary))
 			}
 		}
+		summary = cmp.Or(said, summary)
 		if r := m.agentRows[callID]; r != nil {
 			r.Ended, r.Summary = true, summary
 			r.rev++
@@ -3013,6 +3046,8 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		}
 	case "model.effort_off":
 		m.history = append(m.history, m.noticeLine(EffortOff(ev.Data)))
+	case "model.effort_limited":
+		m.history = append(m.history, m.noticeLine(EffortLimited(ev.Data)))
 	case "model.learned":
 		m.history = append(m.history, m.noticeLine(Learned(ev.Data)))
 	case "skill.model":
@@ -3041,7 +3076,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 			msg = i18n.T("The turn failed and gave no reason. Send your message again; onlybash logs may say more.")
 		}
 		m.notify.turnEnd = turnFailed
-		m.history = append(m.history, m.errorLine(msg))
+		m.history = append(m.history, m.errorLine(failureWords(ev, msg)))
 		wait := m.waitForLimit(ev, time.Now())
 		failure, _ := ev.Data["failure"].(string)
 		retry, waits := m.retryGoal(failure, false)
@@ -3280,7 +3315,9 @@ func (m *model) layout() (string, []footerSpan) {
 	}
 	bottom.WriteString(m.shellPathMenu(width))
 	// The command menu renders above the upper rule, as in the reference.
-	if m.menuOpen {
+	if m.argumentsOpen() {
+		bottom.WriteString(m.drawArguments(width))
+	} else if m.menuOpen {
 		if menu := slashMenu(m.menuFilter(), m.menuSel, width, m.styles, m.currentModelName(), m.skillCmds...); menu != "" {
 			bottom.WriteString(menu)
 		} else {
@@ -3469,6 +3506,9 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		if viewed != nil {
 			title = viewed.Brief
+		}
+		if e := m.openedSession(); e != nil && e.Title != "" {
+			title = e.Title
 		}
 		title = termtext.Printable(title)
 		if m.showHelp {
@@ -3888,7 +3928,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 			}
 		case "model.retry":
 			printLimit(os.Stderr, ev)
-		case "budget.unpriced", "budget.warning", "storage.failed", "permission.unsaved", "model.effort_off", "model.learned", "model.fallback":
+		case "budget.unpriced", "budget.warning", "storage.failed", "permission.unsaved", "model.effort_off", "model.effort_limited", "model.learned", "model.fallback":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "skill.model":
 			if said, problem := SkillModel(ev.Data); problem {

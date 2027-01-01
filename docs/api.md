@@ -690,7 +690,7 @@ run. Its tasks also have the metadata `reminder`. No request can set the field.
 | `GET` | `/v1/approvals` | List approvals (`?task_id=&state=`). |
 | `POST` | `/v1/approvals/{approval_id}/decision` | `{"decision":"approved","by":"user"}`. |
 | `POST` | `/v1/approvals/{approval_id}/hold` | Lift the time limit of a question that has `timeout_seconds`; `409` once decided. |
-| `GET` | `/v1/sessions/{session_id}/blocks` | What auto mode blocked, the hosts the sandbox refused (`tool` is `network`, `detail` the host) and the paths that `sandbox.filesystem.ask` closed to a command (`path`; `write`, `session_only` and `why` say how), newest first: `id`, `tool`, `detail`, `reason`, `at`, `approvable`; for one of a subagent that ended also its name (`agent`) and folder (`dir`). `subagent.finished` has their number (`blocked`). |
+| `GET` | `/v1/sessions/{session_id}/blocks` | What auto mode blocked, the hosts the sandbox refused (`tool` is `network`, `detail` the host) and the paths that `sandbox.filesystem.ask` closed to a command (`path`; `write`, `session_only` and `why` say how), newest first: `id`, `tool`, `detail`, `reason`, `refusal` (the reason of auto mode in parts, as in `tool.end`), `at`, `approvable`; for one of a subagent that ended also its name (`agent`) and folder (`dir`). `subagent.finished` has their number (`blocked`). |
 | `POST` | `/v1/sessions/{session_id}/blocks/{block_id}/approve` | Let that exact action run once, or with `{"always":true}` for the session. A host or a path: for the session, or with `always` in the user's settings; `409` when not `approvable`, or for `always` with `session_only`. |
 | `POST` | `/v1/approvals/{approval_id}/answer` | Answer a question: `{"answers":{"<question>":"<answer>"},"by":"user"}`. |
 
@@ -911,7 +911,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `run.waiting`, `run.waited`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `model.learned`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `permission.unsaved`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `run.waiting`, `run.waited`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `model.effort_limited`, `model.learned`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `permission.unsaved`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn), `sandbox.path_closed` (`path`),
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -1073,6 +1073,11 @@ one it took instead (absent: none), `takes` are those its refusal named; once pe
 level was sent though `maxEffortLevel` is set, and the model's default may be above it. With `reason` `limit` nothing was
 refused: `maxEffortLevel` (`limit`) keeps out a level that is not one of the known ones, and the request had `used`.
 
+`model.effort_limited` (`turn`, `model`, `effort`, `limit`) says that
+`ONLYBASH_EXTRA_BODY` has an effort above the model's `maxEffortLevel`, or one
+that is no level, and that it is not sent; once per conversation while the
+daemon runs.
+
 `model.learned` (`turn`, `kind`, `provider`, `model`) says what a refusal of the
 provider said about the model, once a day for each thing: `output_limit` (`limit`
 tokens in one reply), `no_images`, `no_temperature`, `no_output_limit`, `other_api` (`api` names it),
@@ -1195,7 +1200,16 @@ has `"skills": true`: a client reads `GET /v1/skills` again.
 
 When a rule, a mode, a hook or the person did not let a call run, its
 `tool.end` has `refused`: what the model was told. `refused_by_hook` is `true`
-when a `PreToolUse` hook decided it.
+when a `PreToolUse` hook decided it. `refusal`, where there is one, says why in
+parts, for a client that speaks another language: `by` is `rule` (with `rule`
+and its `source`, a settings file, or `from`, which says in words where else it
+stands, and `path` for a file that it keeps closed), `hook` (`reason`, `path` for one about a file), `auto_mode`
+(`reason`, none for the fixed checks; `writes`, a list of `files` that the
+command would write and `why` it may not: `outside`, `protected`,
+`folder_unknown`, `mode`, or `name_unknown` without files),
+`auto_mode_unchecked` (`reason`, and `approval`: why nobody allowed it),
+`outside` (`path`, `setting`) or `plan_mode`. A refusal without it is said by
+`refused` alone.
 
 A call that runs an on-demand MCP tool through the `mcp` tool is reported as the
 tool it runs: `tool` and `name` are `mcp__<server>__<tool>`, `arguments` the
@@ -1347,7 +1361,15 @@ into this prompt. A name is 32 lower-case hex digits, of a file that the client
 wrote to `~/.onlybash/pasted/` (mode 0600). The daemon sends the pictures with
 the prompt, keeps them as `images` of the prompt's transcript entry, and deletes
 the files. A picture that is missing or over the limits becomes
-`[image no longer available]`. Ignored where `named_files` is.
+`[image no longer available]`. A client on another computer sends each picture
+first: `PUT /v1/pictures/{name}` with its bytes as the body (at most 32 MB; 10 and
+64 MB may wait for their prompt), and each file with `PUT /v1/files/{id}?name=`,
+which answers with the `path` that the agent can read (capability `files`; the
+name and the id are 32 lower-case hex digits, and the same one again replaces
+what it named). Both routes refuse a program that an agent started (`403 only_the_person`), here and
+through `/v1/remote/hosts/{host}/`. A picture waits an hour for its prompt, and then as long as
+the prompt waits for its turn, at most a day. The server keeps 2000 files and 1 GB (`507 full`).
+Ignored in a turn that an agent or another program started.
 
 Task metadata `fallback_model` (comma separated) lists models the runtime
 goes on with, in order, when the turn's model is not available: its server
@@ -1404,7 +1426,9 @@ one). `task.failed` has `reason`, one of Claude Code's `terminal_reason` words:
 When the provider gave no answer, `failure` says why: `server_error`, `rate_limit`,
 `connection_failed`, `authentication_failed`, `billing_error`, `model_not_found` or `invalid_request`.
 When a rate limit stopped the turn and the provider said when that ends, `retry_at`
-is the time (RFC 3339, UTC). When the last answer broke off and no retry brought it
+is the time (RFC 3339, UTC). For a turn that ended at a limit, `limit` says which: `kind` is `cost`
+(dollars; `session` is true for the budget of the whole conversation), `tokens`, `time` (seconds) or
+`turns`, `max` the limit and `used` what was used. When the last answer broke off and no retry brought it
 whole, or the output limit or a content filter cut it short, `partial_output` is
 the longest part that came; it is in the transcript too.
 
@@ -1734,7 +1758,7 @@ settings cannot add one.
 
 * `GET /v1/runtime/info` reports `api_version` (1), `machine_id` and
   `capabilities` (`sessions`, `spawn`, `events.stream`, `messages`,
-  `notices`, `bundles`, `messages.back`, `messages.once`, `settings`). A host is usable when `api_version` is 1 and it
+  `notices`, `bundles`, `messages.back`, `messages.once`, `settings`, `files`). A host is usable when `api_version` is 1 and it
   has `sessions` and `events.stream`.
 * `GET /v1/remote/hosts` → `{hosts: [{name, url, ssh?, description,
   status: ready|unreachable|unauthorized|incompatible|misconfigured,

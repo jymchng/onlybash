@@ -33,6 +33,7 @@ func (e *EngineImpl) turnRequest(cfg *Config, st *runState, system string) model
 		Temperature: e.temperature,
 		Cache:       promptCache(cfg),
 		Effort:      taskEffort(cfg),
+		EffortCap:   effortLimit(cfg, agentModel(cfg)),
 		NoThinking:  noThinking(cfg),
 
 		ThinkingSummary: cfg.ThinkingSummary,
