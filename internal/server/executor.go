@@ -616,10 +616,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			workdir = filepath.Join(forked.StateDir, "workspace")
 		}
 	}
-	defer e.lendMode(ctx, task, session, takenUp)()
 	if !takenUp || !e.hasMode(session.ID) {
 		e.adoptTurnMode(ctx, task, session)
 	}
+	defer e.lendMode(ctx, task, session, takenUp)()
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)
 	// The run's model requests carry the main conversation's id: a

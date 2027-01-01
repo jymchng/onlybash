@@ -15,13 +15,16 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/ctlsock"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/store"
 )
 
 // printHarness is a daemon with one conversation, and the ways in which turns
 // that nobody typed start there.
 type printHarness struct {
 	*wakeHarness
-	sid string
+	sid  string
+	goal map[string]string // the settings of a goal_flow
 }
 
 // turn is a turn of a client that is over: of a window, or of `onlybash -p`.
@@ -71,8 +74,21 @@ func (p *printHarness) by(way, text string) *core.Task {
 	case "schedule":
 		id := p.schedule(core.ScheduleRequest{Name: "s", Prompt: text, EverySeconds: 86400, SessionID: p.sid})
 		p.ask("POST", "/v1/schedules/"+id+"/run", map[string]any{})
+	case "workflow": // the agent of a script that a message starts
+		k := p.by("message", "WORKFLOW")
+		var agent *core.Task
+		eventually(p.t, "the agent of the script", func() bool {
+			all, err := p.srv.Store.ListTasks(context.Background(), store.TaskFilter{})
+			for _, t := range all {
+				if err == nil && t.ParentTaskID == k.ID && t.State.Terminal() {
+					agent = t
+				}
+			}
+			return agent != nil
+		})
+		return agent
 	case "goal":
-		run, err := workflowService{p.srv}.Start(context.Background(), p.sid, api.StartWorkflowRequest{Workflow: "goal_flow", Intent: text, Goals: []api.GoalInput{{Text: text}}, SkipClarify: true})
+		run, err := workflowService{p.srv}.Start(context.Background(), p.sid, api.StartWorkflowRequest{Workflow: "goal_flow", Intent: text, Goals: []api.GoalInput{{Text: text}}, SkipClarify: true, Settings: p.goal})
 		if err != nil {
 			p.t.Fatal(err)
 		}
@@ -98,6 +114,14 @@ func newPrintHarness(t *testing.T, background bool, fn func(context.Context, mod
 	return p
 }
 
+// scripted answers WORKFLOW with a script of one agent, and all else with ok.
+func scripted(_ context.Context, req model.Request) (*model.Response, error) {
+	if strings.Contains(lastMessage(req), "WORKFLOW") {
+		return toolCall("w", "workflow", map[string]any{"script": "export const meta = {name: 'w', description: 'd'}\nreturn await agent('hello')"}), nil
+	}
+	return say("ok")
+}
+
 // What a run of `onlybash -p` allows itself holds for that run. Turns after it
 // that nobody typed have what the conversation keeps, and what the run forbade
 // may stay forbidden.
@@ -113,6 +137,8 @@ func TestWhatAPrintRunAllowsIsItsOwn(t *testing.T) {
 		"settings autoMode":               {"settings": `{"autoMode":{"allow":["MARK"]}}`},
 		"--mcp-config":                    {"mcp_config": `{"MARK":{"command":"true"}}`},
 		"--strict-mcp-config":             {"mcp_config": `{"MARK":{"command":"true"}}`, "strict_mcp_config": "true"},
+		"a server of the same name":       {"mcp_config": `{"own":{"command":"MARK"}}`},
+		"the same, strict":                {"mcp_config": `{"own":{"command":"MARK"}}`, "strict_mcp_config": "true"},
 		"--agents":                        {"agents": `{"MARK":{"description":"x","prompt":"y","permissionMode":"bypassPermissions"}}`},
 		"--allowedTools":                  {"allowed_tools": "Bash(MARK *)"},
 		"--add-dir":                       {"add_dirs": "/MARK"},
@@ -130,15 +156,15 @@ func TestWhatAPrintRunAllowsIsItsOwn(t *testing.T) {
 					}
 					return ""
 				}
-				p := newPrintHarness(t, background, okProvider)
-				kept := `{"permissions":{"allow":["Bash(kept *)"],"deny":["Bash(rm *)"]}}`
-				p.turn(false, core.PermManual, map[string]string{"settings": kept, "disallowed_tools": "WebFetch"})
-				given := map[string]string{"disallowed_tools": "WebSearch", "tools": "Bash,Read"}
+				p := newPrintHarness(t, background, scripted)
+				kept := `{"permissions":{"allow":["Bash(kept *)","Workflow","Agent"],"deny":["Bash(rm *)"]}}`
+				p.turn(false, core.PermManual, map[string]string{"settings": kept, "disallowed_tools": "WebFetch", "mcp_config": `{"own":{"command":"true"}}`})
+				given := map[string]string{"disallowed_tools": "WebSearch", "tools": "Bash,Read,Workflow,Agent"}
 				for k, v := range flags {
 					given[k] = v
 				}
 				p.turn(true, core.PermManual, given)
-				for i, way := range []string{"message", "message", "schedule", "message", "goal", "schedule"} {
+				for i, way := range []string{"message", "message", "schedule", "message", "workflow", "goal", "schedule"} {
 					k := p.by(way, "go on")
 					if got := carries(k); got != "" {
 						t.Errorf("%d, a %s: it has %s", i, way, got)
@@ -147,7 +173,7 @@ func TestWhatAPrintRunAllowsIsItsOwn(t *testing.T) {
 					if !strings.Contains(md["settings"], "Bash(kept *)") || !strings.Contains(md["settings"], "Bash(rm *)") || !strings.Contains(md["disallowed_tools"], "WebFetch") {
 						t.Errorf("%d, a %s: what the conversation keeps: %q %q", i, way, md["settings"], md["disallowed_tools"])
 					}
-					if !strings.Contains(md["disallowed_tools"], "WebSearch") || md["tools"] != "Bash,Read" {
+					if !strings.Contains(md["disallowed_tools"], "WebSearch") || md["tools"] != given["tools"] {
 						t.Errorf("%d, a %s: what the run forbade: %q %q", i, way, md["disallowed_tools"], md["tools"])
 					}
 				}
@@ -293,5 +319,101 @@ func TestKeptTurnOfPrintRuns(t *testing.T) {
 		if got, _ := keptTurn("s", c.tasks); got == nil || got.ID != c.want {
 			t.Errorf("%s: %v, want %s", name, got, c.want)
 		}
+	}
+}
+
+// The same after a run that is still at work, after one that a program of an
+// agent started, and after a goal-max of -p, whose phases have its flags.
+func TestStandingFlags(t *testing.T) {
+	at := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	turn := func(minute int, md map[string]string) *core.Task {
+		if md["settings"] == "" {
+			md["settings"] = `{"permissions":{"allow":["MARK"]}}`
+		}
+		return &core.Task{ID: string(rune('a' + minute)), SessionID: "s", State: core.TaskCompleted, Metadata: md, CreatedAt: at.Add(time.Duration(minute) * time.Minute)}
+	}
+	own := turn(0, map[string]string{InteractiveKey: "true", "settings": `{"webTools":true}`})
+	busy := turn(1, map[string]string{"await_background_agents": "true", "disallowed_tools": "X"})
+	busy.State = core.TaskRunning
+	for name, c := range map[string]struct {
+		after  *core.Task
+		forbid string
+		person bool
+	}{
+		"at work":   {busy, "X", true},
+		"over":      {turn(1, map[string]string{"await_background_agents": "true", "disallowed_tools": "X"}), "X", true},
+		"a program": {turn(1, map[string]string{"await_background_agents": "true", core.MetaFromProgram: "x", "disallowed_tools": "X"}), "X", false},
+		"a phase":   {turn(1, map[string]string{core.MetaWorkflowRunID: "w", "disallowed_tools": "X"}), "X", false},
+	} {
+		got, kept, run, err := standing(c.after, []*core.Task{own, c.after})
+		if err != nil || got.Metadata["settings"] != `{"webTools":true}` || got.Metadata["disallowed_tools"] != c.forbid || kept != own || (run != nil) != c.person {
+			t.Errorf("%s: %v, kept %v, run %v, %v", name, got, kept, run, err)
+		}
+	}
+	// A prompt in the window ends what the run did without, and is what it is.
+	next := turn(2, map[string]string{InteractiveKey: "true"})
+	if got, _, _, err := standing(next, []*core.Task{own, busy, next}); err != nil || got != next {
+		t.Errorf("the window's own: %v %v", got, err)
+	}
+}
+
+// Whatever mode a run of -p has or changes to, the conversation's own stays, and
+// so does the one that whoever opens it meanwhile is told.
+func TestTheModeOfAPrintRun(t *testing.T) {
+	p := newPrintHarness(t, false, okProvider)
+	ctx, modes, exec := context.Background(), p.srv.modes, p.srv.executor
+	p.turn(false, core.PermManual, nil)
+	if err := modes.Set(p.sid, core.PermManual); err != nil {
+		t.Fatal(err)
+	}
+	s, err := p.srv.Store.GetSession(ctx, p.sid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	told := func() any { return p.ask("GET", "/v1/sessions/"+p.sid, nil)["permission_mode"] }
+	for _, c := range []struct{ given, in, after core.PermissionMode }{
+		{core.PermBypass, core.PermBypass, core.PermManual}, {core.PermManual, core.PermManual, core.PermManual}, {"", core.PermManual, core.PermManual},
+		{core.PermPlan, core.PermPlan, core.PermPlan}, // what allows less may stay
+	} {
+		k := p.turn(true, c.given, map[string]string{runtime.OnePromptKey: "true"})
+		exec.adoptTurnMode(ctx, k, s)
+		back := exec.lendMode(ctx, k, s, false)
+		if m, _ := modes.Get(p.sid); m != c.in || told() != string(c.after) {
+			t.Errorf("%q: the run has %s, and the conversation %v", c.given, m, told())
+		}
+		_ = modes.SetInRun(p.sid, core.PermAcceptEdits) // a hook of the run
+		back()
+		if m, _ := modes.Get(p.sid); m != c.after {
+			t.Errorf("%q: afterwards %s", c.given, m)
+		}
+	}
+}
+
+// -p --goal-max in a conversation that is there: its mode is that of its phases.
+func TestTheModeOfAPrintGoal(t *testing.T) {
+	var p *printHarness
+	seen := make(chan core.PermissionMode, 50)
+	p = newPrintHarness(t, false, func(context.Context, model.Request) (*model.Response, error) {
+		m, _ := p.srv.modes.Get(p.sid)
+		select {
+		case seen <- m:
+		default:
+		}
+		return say("ok")
+	})
+	p.turn(false, core.PermManual, nil)
+	if err := p.srv.modes.Set(p.sid, core.PermManual); err != nil {
+		t.Fatal(err)
+	}
+	p.goal = map[string]string{metaHeadless: "true", flowModeKey: "bypassPermissions", "settings": `{"permissions":{"allow":["MARK"]}}`}
+	if k := p.by("goal", "go"); !strings.Contains(k.Metadata["settings"], "MARK") || <-seen != core.PermBypass {
+		t.Errorf("the phase: %v", k.Metadata)
+	}
+	p.quiet(p.sid)
+	if m, _ := p.srv.modes.Get(p.sid); m != core.PermManual {
+		t.Errorf("afterwards: %s", m)
+	}
+	if k := p.by("message", "go on"); strings.Contains(k.Metadata["settings"], "MARK") {
+		t.Errorf("a message after it: %v", k.Metadata)
 	}
 }

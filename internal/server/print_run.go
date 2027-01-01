@@ -32,31 +32,40 @@ func withoutPrintRuns(own []*core.Task) []*core.Task {
 }
 
 // standing is t, a turn of a conversation, with the flags that a turn after it
-// goes on with: where the newest turn of a client is a run of -p that is over,
-// those of kept, the turn before it whose flags the conversation keeps, less
-// what the run and t forbid. Otherwise it is t itself, and run is nil. tasks are
-// the conversation's turns.
+// goes on with. After a run of -p, and after a phase of a workflow, whose client
+// may have been one, those are the flags of kept, the turn whose flags the
+// conversation keeps, less what t and that run forbid. Otherwise it is t itself.
+// run is the newest turn of the person when that was a run of -p. tasks are the
+// conversation's turns.
 func standing(t *core.Task, tasks []*core.Task) (out, kept, run *core.Task, err error) {
 	if t == nil || t.ParentTaskID != "" {
 		return t, t, nil, nil
 	}
 	own := ownTurns(t.SessionID, tasks)
-	last := clientTask(own)
-	if last == nil || !printRun(last) || !last.State.Terminal() || last.ID == own[0].ID {
+	if kept, _ = keptTurn(t.SessionID, own); kept == nil {
 		return t, t, nil, nil
 	}
-	kept, _ = keptTurn(t.SessionID, own)
+	if run = clientTask(own); run != nil && (!printRun(run) || run.ID == own[0].ID) {
+		run = nil
+	}
+	since := slices.ContainsFunc(own[1:], func(k *core.Task) bool { return printRun(k) && !k.CreatedAt.Before(kept.CreatedAt) })
+	if !since && run == nil && t.Metadata[core.MetaWorkflowRunID] == "" {
+		return t, t, nil, nil
+	}
 	k := *t
 	k.Execution, k.Metadata = kept.Execution, maps.Clone(kept.Metadata)
 	if k.Metadata == nil {
 		k.Metadata = map[string]string{}
 	}
-	for _, less := range []*core.Task{last, t} {
+	for _, less := range []*core.Task{run, t} {
+		if less == nil || less.ID == kept.ID {
+			continue
+		}
 		if err := forbidToo(k.Metadata, less.Metadata); err != nil {
 			return nil, nil, nil, err
 		}
 	}
-	return &k, kept, last, nil
+	return &k, kept, run, nil
 }
 
 // forbidToo takes from the flags meta what a run did without.
@@ -73,8 +82,8 @@ func forbidToo(meta, run map[string]string) error {
 	for _, k := range []string{runtime.SkipCriticalRmKey, runtime.SkipMountedRmKey} { // it only did not say so
 		now[k] = "true"
 	}
-	if now["strict_mcp_config"] == "true" && meta["strict_mcp_config"] != "true" { // no server that only the run named
-		if now["mcp_config"], err = commonServers(map[string]string{"mcp_config": meta["mcp_config"], "strict_mcp_config": "true"}, now["mcp_config"]); err != nil {
+	if now["strict_mcp_config"] == "true" { // only servers that both name, as the conversation has them
+		if now["mcp_config"], err = commonServers(map[string]string{"mcp_config": now["mcp_config"], "strict_mcp_config": "true"}, meta["mcp_config"]); err != nil {
 			return err
 		}
 	}

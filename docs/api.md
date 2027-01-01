@@ -566,7 +566,8 @@ set the run's attempt budget, per-phase models, goal-list limits and
 whether clarify is skipped; a start's own `skip_clarify` still turns it on.
 A start whose `settings` carry `"goal_flow_headless":"true"` (what
 `onlybash -p --goal-max` sends) offers its phases no `ask_user_question`
-and never parks an approval. With `"no_session_persistence":"true"` a pause
+and never parks an approval. `"goal_flow_mode":"…"` beside it is the
+permission mode of its phases alone: the conversation keeps its own. With `"no_session_persistence":"true"` a pause
 answers `409 workflow_run_not_kept`: the client deletes the session when the
 run stops.
 

@@ -51,7 +51,8 @@ func ownTurns(session string, tasks []*core.Task) []*core.Task {
 
 // keptTurn is the turn whose flags a conversation keeps. One of `onlybash -p`
 // has flags for itself: it counts only where it began the conversation and no
-// other has flags. So does one that a program sent, where there is no other. given is false for one that nobody gave flags, such as a message.
+// other has flags. One that a program sent counts only where there is no other.
+// given is false for one that nobody gave flags, such as a message.
 func keptTurn(session string, tasks []*core.Task) (turn *core.Task, given bool) {
 	own := withoutPrintRuns(ownTurns(session, tasks))
 	if len(own) == 0 {

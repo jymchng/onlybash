@@ -237,9 +237,10 @@ func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
 
 // sessionPermissionMode is the mode a session runs with: the one set with
 // PATCH (shift+tab in a terminal) or by a turn, else the one of a turn that
-// has not started yet; empty when neither is known.
+// has not started yet; empty when neither is known. The mode that a run of
+// `onlybash -p` has for itself is not the session's.
 func (s *Server) sessionPermissionMode(ctx context.Context, id string) core.PermissionMode {
-	if m, ok := s.modes.Get(id); ok && m != "" {
+	if m, ok := s.modes.Own(id); ok && m != "" {
 		return m
 	}
 	if t, err := LastModeTask(ctx, s.deps.Store, id); err == nil && t != nil {

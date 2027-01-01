@@ -60,9 +60,11 @@ func (e *Executor) presentFlags(ctx context.Context, sessionID string) (map[stri
 		return nil, err
 	}
 	last := clientTask(tasks)
-	has, kept, _, err := standing(last, tasks)
-	if err != nil {
-		return nil, err
+	has, kept := last, last
+	if last == nil || !printRun(last) || last.State.Terminal() { // while one runs, its subagents have its flags
+		if has, kept, _, err = standing(last, tasks); err != nil {
+			return nil, err
+		}
 	}
 	var flags map[string]string
 	if has != nil {

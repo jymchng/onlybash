@@ -29,6 +29,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -104,9 +105,14 @@ func (r *Modes) Get(sessionID string) (core.PermissionMode, bool) {
 
 // Lend makes m the mode of the session's run until back is called. It is not
 // stored. A mode that somebody chooses meanwhile is the session's, and ends it.
-func (r *Modes) Lend(sessionID string, m core.PermissionMode) (back func()) {
+// With rules, what is allowed "for this conversation" during the run ends with
+// it too.
+func (r *Modes) Lend(sessionID string, m core.PermissionMode, rules bool) (back func()) {
+	byHooks := r.hookRules(sessionID)
+	allow := byHooks.list("allow")
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	before := maps.Clone(r.rules[sessionID])
 	if r.lent == nil {
 		r.lent = map[string]core.PermissionMode{}
 	}
@@ -117,6 +123,12 @@ func (r *Modes) Lend(sessionID string, m core.PermissionMode) (back func()) {
 		if _, ok := r.lent[sessionID]; ok {
 			delete(r.lent, sessionID)
 			delete(r.beforePlan, sessionID) // that was the run's too
+		}
+		if rules {
+			maps.DeleteFunc(r.rules[sessionID], func(k string, _ bool) bool { return !before[k] })
+			byHooks.change("allow", func(now []string) []string {
+				return slices.DeleteFunc(now, func(rule string) bool { return !slices.Contains(allow, rule) })
+			})
 		}
 	}
 }

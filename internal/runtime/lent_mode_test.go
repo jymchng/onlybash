@@ -24,8 +24,16 @@ func TestLentMode(t *testing.T) {
 	if err := m.Set("s", core.PermManual); err != nil {
 		t.Fatal(err)
 	}
-	back := m.Lend("s", core.PermBypass)
+	m.allow("s", "before")
+	rule := func(r string) func([]string) []string {
+		return func(old []string) []string { return append(old, r) }
+	}
+	m.hookRules("s").change("allow", rule("before"))
+	back := m.Lend("s", core.PermBypass, true)
 	is("lent", core.PermBypass, core.PermManual)
+	m.allow("s", "by the run")
+	m.hookRules("s").change("allow", rule("by the run"))
+	m.hookRules("s").change("deny", rule("by the run"))
 	// The run plans and goes on as before: that stays its own.
 	m.planned("s", core.PermBypass)
 	_ = m.SetInRun("s", core.PermPlan)
@@ -36,6 +44,9 @@ func TestLentMode(t *testing.T) {
 	_ = m.SetInRun("s", core.PermBypass)
 	back()
 	is("given back", core.PermManual, core.PermManual)
+	if !m.allowed("s", "before") || m.allowed("s", "by the run") || len(m.hookRules("s").list("allow")) != 1 || len(m.hookRules("s").list("deny")) != 1 {
+		t.Errorf("rules: %v, by hooks %v", m.rules, m.hookRules("s").lists)
+	}
 	if was := m.wasBeforePlan("s"); was != "" {
 		t.Errorf("the run's plan is left: %s", was)
 	}
@@ -44,7 +55,7 @@ func TestLentMode(t *testing.T) {
 	}
 
 	// What the person chooses meanwhile counts, at once and afterwards.
-	back = m.Lend("s", core.PermBypass)
+	back = m.Lend("s", core.PermBypass, false)
 	_ = m.Set("s", core.PermPlan)
 	is("the person chose", core.PermPlan, core.PermPlan)
 	_ = m.SetInRun("s", core.PermAcceptEdits)
