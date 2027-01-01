@@ -223,7 +223,7 @@ func (m *model) setEffort(c effortChange) {
 // it has the same to say.
 func (m *model) effortText(provider, id, args string) (text string, failed bool) {
 	level, session := parseEffort(args)
-	options := strings.Join(config.EffortLevels, ", ") + ", auto, status, ultracode [on|off]" + i18n.T(", or one word that your provider knows")
+	options := i18n.F("%s, or one word that your provider knows", strings.Join(config.EffortLevels, ", ")+", auto, status, ultracode [on|off]")
 	var said []string
 	say := sayTo(&said)
 	switch {
