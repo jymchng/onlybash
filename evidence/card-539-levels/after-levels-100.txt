@@ -1,0 +1,30 @@
+❯ hello one
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello one
+
+✻ Brewed for 0s · done 11:46 · 120 tokens
+
+❯ /effort minimal
+  ⎿  Set effort level to minimal, saved for standin-1 in new sessions: a level of your own, sent as
+     it is; only your provider knows what it does.
+
+❯ /effort hihg
+  ⎿  Unknown effort level "hihg". Did you mean high? Nothing was changed.
+
+❯ /effort status
+  ⎿  Effort level: minimal (chosen in this session).
+
+❯ hello two
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello two
+
+✻ Pondered for 0s · done 11:46 · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

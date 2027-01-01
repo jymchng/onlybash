@@ -8,11 +8,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
-	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/teamtask"
@@ -184,7 +182,7 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 					"input":       stringSchema("The whole task for the subagent. It does not see your conversation: include the goal, the context and findings it needs, constraints, and the form of answer you want."),
 					"description": stringSchema("Short (3-5 word) label for the subtask, shown to the operator while the child works."),
 					"isolation":   map[string]any{"type": "string", "enum": []string{"worktree", "none"}, "description": "worktree (the default in a git repository): the child works in its own git worktree of the project on its own branch, so parallel agents do not collide; an unchanged worktree is removed, otherwise you are told its path and branch. none: the child works in your folder."},
-					"effort":      enumSchema("The subagent's reasoning effort. Only when the user asked for a level.", "low", "medium", "high", "xhigh", "max"),
+					"effort":      stringSchema("The subagent's reasoning effort: low, medium, high, xhigh, max, or the word the user gave. Only when the user asked for a level."),
 					"model":       stringSchema("The model it runs on: haiku, sonnet, opus or fable, or the id of a model. Leave it out, and it is its agent file's or yours. Name a cheaper one for simple work; one that costs more than yours only when the user asked for it."),
 				},
 				"required": []string{"agent_id", "input"},
@@ -218,8 +216,12 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 			if args.Isolation != "" && args.Isolation != "worktree" && args.Isolation != "none" {
 				return errorResult("isolation must be \"worktree\" or \"none\"")
 			}
-			if args.Effort != "" && !slices.Contains(config.EffortLevels, args.Effort) {
-				return errorResult("effort must be low, medium, high, xhigh or max")
+			if args.Effort != "" {
+				level, _ := model.ReadEffort(args.Effort)
+				if level == "" {
+					return errorResult("effort %q: %s", args.Effort, model.EffortProblem(args.Effort))
+				}
+				args.Effort = level
 			}
 			opts := DelegationOptions{Model: args.Model, Effort: args.Effort, TurnEffort: cfg.effort, Description: args.Description, Background: !wait, ToolCallID: toolCallIDFrom(ctx), Isolation: args.Isolation}
 			if leads && args.Isolation == "" {

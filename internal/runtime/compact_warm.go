@@ -202,6 +202,7 @@ func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger Compa
 		Instructions:      focus,
 		KeepTokens:        cfg.CompactKeepTokens,
 		AutoCompactTokens: cfg.AutoCompactTokens,
+		FixedTokens:       max(0, st.contextTokens-EstimateTokens(st.tr.Size()+st.tr.ImageBytes())),
 		Memory:            st.memory,
 		Running:           running,
 		Folder:            cfg.Workspace,

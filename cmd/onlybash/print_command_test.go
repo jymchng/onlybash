@@ -34,7 +34,7 @@ func TestCommandsAsThePromptOfPrint(t *testing.T) {
 	for prompt, want := range map[string]string{
 		"/theme":                "/theme is a command of the terminal",
 		"/clear":                "/clear is a command of the terminal",
-		"/effort huge":          `Unknown effort level "huge"`,
+		"/effort hihg":          "Unknown option: hihg. Did you mean high?",
 		"/effort max":           "--effort max",
 		"/config permissions=1": "settings of its own",
 		"/mcp approve x":        "takes no argument",

@@ -105,6 +105,7 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	wd, _ := os.Getwd()
+	issues = append(issues, printSkills(stdout, wd)...)
 	if dead := tui.DeadRules(tui.RuleSources{Dir: wd}); len(dead) > 0 {
 		fmt.Fprintln(stdout, "\nWithout effect")
 		for _, d := range dead {

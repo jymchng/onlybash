@@ -112,8 +112,13 @@ model in use, so new sessions start with it. `/effort LEVEL --session` and
 `/effort max` are for this session only, `/effort auto` removes the saved level,
 `/effort ultracode` has the model plan [workflows](workflows.md#ultracode) in this session,
 `/effort status` says the level and where it comes from, and `/effort` alone opens a slider:
-`←/→` picks a level that the model takes, `Tab` turns ultracode on or off, `Enter` saves,
-`s` is for this session only
+`←/→` picks a level, `Tab` turns ultracode on or off, `Enter` saves,
+`s` is for this session only, as `max` always is. A level that the model does not take is dim, with
+the one it runs as; above `maxEffortLevel` there is none, and a line says so. `Custom…` below (`c`, or `→`
+from `max`) takes [a level of your provider's own](configuration.md#a-level-of-your-own): type it, then `Enter`, or `ctrl+s` for this
+session only; `←` goes back. A new session, and each change, shows the level above the prompt for a few seconds, and the first
+line names it once one is chosen. A `maxEffortLevel` that is set while the program runs is read with the next turn: the first line and the
+[status line](#status-line) then have the level that is really sent. In [screen reader mode](#screen-reader-mode) `/effort` says the level and the choices in words
 ([the order](configuration.md#reasoning-effort)); it may
 [ask first](#a-change-that-costs).
 `/add-dir <path>` adds a working directory (`--add-dir`), and `/copy [n]`
@@ -1511,8 +1516,8 @@ and specification live in `research/claude-code-agent-ux/`.
   spawn's result reads `⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)`.
 * **Panel.** Under the status line: `● main` plus one row per live agent —
   `◯ <name>  <current activity>   <elapsed> · ↓ <tokens> tokens`. `●` marks the
-  agent on screen. Finished agents leave the panel; failed/stopped rows linger
-  30s. More than six agents scroll with the selection (`… +N more`). The
+  agent on screen. The time counts on while the main conversation is idle.
+  Finished agents leave the panel; failed/stopped rows linger 30s. More than six agents scroll with the selection (`… +N more`). The
   footer adds `↓ to manage` while the panel shows.
 * **Agent view.** Enter swaps the transcript for the agent's session under
   `› From main`. It has no renderer of its own: a replay model is fed the
@@ -1934,8 +1939,9 @@ Measured in tmux with Claude Code 2.1.346:
   3 earlier replies have no reasoning to send back · /compact restores it`.
 * A provider that refuses the effort level (`model.effort_off`) is asked again
   without it, and one yellow line says so: `⚠ gw takes no effort level for
-  MODEL, so effort low is left out for now …`. `onlybash run` and `-p` print
-  it on stderr.
+  MODEL, so effort low is left out for now …`. When it refuses only the level, the next
+  lower one runs: `⚠ gw does not take effort max for MODEL. It takes low, medium, high. So it runs at
+  high for now.` `onlybash run` and `-p` print it on stderr.
 * A hook of the administrator that gave no answer (`hook.missed`) is a yellow line: `⚠ Your administrator's
   PreToolUse hook "check" took longer than 5s. The run goes on without it.` Of your own and the project's hooks a
   dim line names a `PreToolUse` hook that failed: `PreToolUse hook failed: ./check.sh`.

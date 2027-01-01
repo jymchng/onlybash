@@ -1,0 +1,30 @@
+
+Settings
+- /data/workspace/wt/tmp-541/w/home/.onlybash/settings.json: OK
+
+Daemon
+- running: pid 1548551, 0.8.220, http://127.0.0.1:40891
+
+Commands
+- Sandbox: off
+- Network: not restricted (local executor)
+
+Proxy and certificates
+- the running daemon makes the requests, with:
+  no proxy, the system's certificate authorities
+
+Disk
+- 2.7 kB in /data/workspace/wt/tmp-541/w/home/.onlybash
+  1.5 kB list of conversations
+  0.3 kB logs: bounded
+  0.9 kB other files
+
+Provider
+- standin (openai API) · model standin-1
+- credentials: not required
+- a refused request: at most 10 attempts (ONLYBASH_MAX_RETRIES) and 5m0s of waiting (ONLYBASH_MAX_RE
+TRY_WAIT_MS)
+- http://127.0.0.1:23508/v1: answered HTTP 200 in 0 ms
+
+No installation issues found.
+

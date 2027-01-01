@@ -597,7 +597,7 @@ func (m *model) begin() tea.Cmd {
 	}
 	return tea.Batch(m.tellOpened(), m.showTitle(), resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.watchTheme(), m.nextBackground(), m.askStatus(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
-		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
+		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.effortShownEnds(), m.openNotes(), // a resumed or attached session's goal
 		m.pollShells(),        // what it left running
 		m.findFlow(nil, true)) // and its goal-max
 }
@@ -803,6 +803,11 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 		cmd = tea.Batch(cmd, list)
 	}
 	m.keepNotice(was)
+	if m.toastUntil != was.toastUntil {
+		if ends := m.effortShownEnds(); ends != nil {
+			cmd = tea.Batch(cmd, ends)
+		}
+	}
 	m.noteAway()
 	m.typedDue()
 	m.keepSelection()
@@ -823,7 +828,7 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 		queuedCmd := m.dispatchQueued()
 		cmd = tea.Batch(cmd, queuedCmd)
 	}
-	if !m.counting && m.question.ticks() {
+	if !m.counting && (m.question.ticks() || m.rowsTick()) {
 		m.counting = true
 		cmd = tea.Batch(cmd, tea.Tick(time.Second, func(time.Time) tea.Msg { return countdownMsg{} }))
 	}
@@ -2448,6 +2453,7 @@ func (m *model) syncMenus() {
 // startTurn resets per-turn counters.
 func (m *model) startTurn() {
 	m.running = true
+	m.readLimits()
 	if b := m.stopped; b != nil && b.Agent != "" {
 		// Offered twice: this turn may be one that nobody typed.
 		if m.offered == b.ID {
@@ -3087,6 +3093,7 @@ func (m *model) readContext(ev *core.Event) {
 		read, _ := ev.Data["cache_read_tokens"].(float64)
 		m.noteCache(int64(read))
 		m.noteAnswer(ev)
+		m.readLimits()
 		m.noteUsage(ev.Data)
 		// Prompt-cache accounting per request, summed for /usage (PRD-044).
 		in, _ := ev.Data["input_tokens"].(float64)
@@ -3682,6 +3689,7 @@ func Run(ctx context.Context, opts Options) error {
 	useLanguage(&opts)
 	m := new(model)
 	m.setUp(&opts)
+	m.sayEffortAtStart()
 	m.keysIn = keysIn
 	if m.tab = newTabTitle(); m.tab != nil {
 		m.tab.known = statusKnown

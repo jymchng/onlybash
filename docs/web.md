@@ -121,7 +121,7 @@ on top. Archived ones are behind a button at its end. On a phone a conversation 
   settings that need your trust and do not have it: a browser is not asked about that. Any other folder has nothing to
   trust, and is offered. It begins in manual mode, or in plan or dontAsk where the settings there say so, never in a wider
   one, and without the flags of the conversation that you had there last; the page names those. The model is that conversation's, and the
-  effort that of your settings, until you choose others under *Model and effort*: of the models that the provider offers and that your settings and the folder's allow, and up to their `maxEffortLevel`. Where they deny that conversation's model, the page names one of the others to begin with. It gets a [title](tui.md#titles) as one that began in the terminal. After that
+  effort that of your settings, until you choose others under *Model and effort*: of the models that the provider offers and that your settings and the folder's allow, and up to their `maxEffortLevel`. A [level of your own](configuration.md#a-level-of-your-own) from the terminal stays to choose in its conversation; with a limit it is refused here. Where they deny that conversation's model, the page names one of the others to begin with. It gets a [title](tui.md#titles) as one that began in the terminal. After that
   it is a conversation as any other, for the terminal too.
 * **⋯**, at the top of a conversation, has its **name** to change; the **model** that its next turn runs on, of those that its provider
   offers and your [settings](configuration.md) allow; the **effort**, which goes with your next message that begins a turn and holds until it is

@@ -1,0 +1,2 @@
+effort=xhigh
+effort=medium

@@ -56,7 +56,7 @@ var slashCommands = []slashCommand{
 	{Name: "/export", Description: i18n.Mark("Save the Conversation to a File or the Clipboard"), Hint: "[--all] [filename]"},
 	{Name: "/background", Description: i18n.Mark("Send This Session to the Background and Free the Terminal (also /bg)"), Hint: "[prompt]", Aliases: []string{"/bg"}},
 	{Name: "/stop", Description: i18n.Mark("Stop This Session's Work and Leave; the Conversation Is Kept")},
-	{Name: "/effort", Description: i18n.Mark("Set the Model's Effort Level"), Hint: "[low|medium|high|xhigh|max|auto|status|ultracode] [--session]"},
+	{Name: "/effort", Description: i18n.Mark("Set the Model's Effort Level"), Hint: "[low|medium|high|xhigh|max|auto|status|ultracode [on|off]] [--session]"},
 	{Name: "/context", Description: i18n.Mark("Show What Fills the Context and What Would Help"), Hint: "[all]"},
 	{Name: "/btw", Description: i18n.Mark("Ask a Side Question Without Adding It to the Conversation"), Hint: "[question]"},
 	{Name: "/recap", Description: i18n.Mark("Recap Where This Conversation Stands")},
