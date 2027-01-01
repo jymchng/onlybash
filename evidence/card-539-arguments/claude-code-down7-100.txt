@@ -1,0 +1,10 @@
+
+    xhigh       Deeper reasoning than high, just below maximum (on supported models)
+    max         Maximum capability with deepest reasoning. May use excessive tokens resulting in
+                long response times or overthinking. Use sparingly for the hardest tasks.
+    auto        Use the default level
+  ❯ ultracode   Dynamic workflows on every task, this session only
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /effort  [low|medium|high|xhigh|max|auto|ultracode [on|off]]
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)
