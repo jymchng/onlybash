@@ -177,3 +177,30 @@ func TestClickOnAnArgument(t *testing.T) {
 		}
 	}
 }
+
+// A command begun behind another one has the command menu, also behind one
+// with a list of its own.
+func TestCommandMenuBehindACommand(t *testing.T) {
+	menus := 0
+	for _, c := range slashCommands {
+		m := newModel(plainOpts())
+		m.width, m.height = 100, 30
+		m = typeText(t, m, c.Name+" /stat")
+		if m.argumentsOpen() {
+			t.Errorf("%s: taken for a list of arguments", c.Name)
+		}
+		if !m.menuOpen {
+			continue
+		}
+		menus++
+		if view := stripANSI(m.View()); !strings.Contains(view, "/status") {
+			t.Errorf("%s: no /status in\n%s", c.Name, view)
+		}
+		if m = pressAll(t, m, "tab"); m.input.Value() != c.Name+" /status" || m.menuOpen {
+			t.Errorf("%s: tab left %q, open %t", c.Name, m.input.Value(), m.menuOpen)
+		}
+	}
+	if menus < 2 {
+		t.Errorf("the menu opened behind %d commands", menus)
+	}
+}

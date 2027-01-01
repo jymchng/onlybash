@@ -32,7 +32,8 @@ var argumentsOf = map[string]func(m *model) arguments{
 }
 
 // argumentTyped is the command in the prompt and the word begun behind it. ok
-// is false when anything else is there.
+// is false when anything else is there: a command without such a list, or a
+// word that the command menu is for ("/goal /st").
 func (m *model) argumentTyped() (name, word string, ok bool) {
 	v := m.input.Value()
 	if m.opts.DisableSlashCommands || m.shellMode || len(m.pasteHead)+len(m.pasteTail) > 0 || m.input.Position() != len([]rune(v)) {
@@ -40,21 +41,21 @@ func (m *model) argumentTyped() (name, word string, ok bool) {
 	}
 	typed, rest, ok := strings.Cut(v, " ")
 	rest = strings.TrimLeft(rest, " ")
-	if !ok || !strings.HasPrefix(typed, "/") || strings.ContainsAny(rest, " \t\n") || hasCommand(m.skillCmds, typed) {
+	if !ok || !strings.HasPrefix(typed, "/") || strings.HasPrefix(rest, "/") || strings.ContainsAny(rest, " \t\n") || hasCommand(m.skillCmds, typed) {
 		return "", "", false
 	}
-	return fullCommandName(typed), rest, true
+	name = fullCommandName(typed)
+	return name, rest, argumentsOf[name] != nil
 }
 
 // argumentList is the list for what is typed, with the rows that go on from
 // it: empty once a word is there in full.
 func (m *model) argumentList() (out arguments) {
 	name, word, ok := m.argumentTyped()
-	of := argumentsOf[name]
-	if !ok || of == nil {
+	if !ok {
 		return out
 	}
-	all, word := of(m), strings.ToLower(word)
+	all, word := argumentsOf[name](m), strings.ToLower(word)
 	for _, r := range all.rows {
 		if r.word == word {
 			return arguments{}
