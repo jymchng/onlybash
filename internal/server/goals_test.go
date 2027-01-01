@@ -277,3 +277,75 @@ func TestKeptGoalThatGoes(t *testing.T) {
 		})
 	}
 }
+
+// A turn that goes on with the goal, in a new turn and within one, may do what
+// the person's own could: the flags kept from it hold, and the mode is the one
+// the session has now, not the one that turn began in.
+func TestGoalTurnsKeepModeAndFlags(t *testing.T) {
+	commands := []string{"touch by-flag", "touch by-settings", "touch free"}
+	byFlag, bySettings := `own rules (--disallowedTools)`, `in --settings`
+	for name, c := range map[string]struct {
+		mode core.PermissionMode // chosen after the person's turn
+		free string              // what the ordinary command hears
+	}{
+		"bypass": {core.PermBypass, `"exit_code"`},
+		"plan":   {core.PermPlan, "Plan mode is on"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := &goalScript{verdicts: []string{goalMissing, goalMissing, goalMet}}
+			var mu sync.Mutex
+			var heard [][]string // by turn, what each command said
+			w := newWakeHarness(t, func(ctx context.Context, req model.Request) (*model.Response, error) {
+				last := req.Messages[len(req.Messages)-1]
+				mu.Lock()
+				defer mu.Unlock()
+				switch {
+				case len(req.Tools) == 0 || len(heard) == 0 && !strings.Contains(last.Content, "Goal check"):
+					return g.fn(ctx, req) // a check, or the person's turn
+				case last.Role == model.RoleTool:
+					heard[len(heard)-1] = append(heard[len(heard)-1], last.Content)
+				default:
+					heard = append(heard, nil)
+				}
+				n := len(heard[len(heard)-1])
+				if n == len(commands) {
+					return say("tried")
+				}
+				return toolCall(fmt.Sprintf("c%d_%d", len(heard), n), "bash", map[string]any{"command": commands[n]}), nil
+			})
+			body, _ := json.Marshal(map[string]any{"input": "hello", "execution": map[string]any{"permission_mode": core.PermBypass}, "metadata": map[string]string{
+				InteractiveKey: "true", "disallowed_tools": "Bash(touch by-flag)", "settings": `{"permissions":{"deny":["Bash(touch by-settings)"]}}`}})
+			rec := httptest.NewRecorder()
+			w.h.ServeHTTP(rec, httptest.NewRequest("POST", "/v1/agents/"+w.agent.ID+"/tasks", strings.NewReader(string(body))))
+			var sent struct {
+				TaskID string `json:"task_id"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &sent); err != nil || sent.TaskID == "" {
+				t.Fatal(rec.Code, rec.Body)
+			}
+			sid := waitTask(t, w.srv, sent.TaskID).SessionID
+			w.quiet(sid)
+			w.background(sid, true)
+			rec = httptest.NewRecorder()
+			w.h.ServeHTTP(rec, httptest.NewRequest("PATCH", "/v1/sessions/"+sid, strings.NewReader(`{"permission_mode":"`+string(c.mode)+`"}`)))
+			if rec.Code != http.StatusOK {
+				t.Fatal(rec.Code, rec.Body)
+			}
+			w.goalCall("PUT", sid, "", true)
+			w.due(sid)
+			if len(heard) != 2 || w.goal(sid) != nil {
+				t.Fatalf("%d turns for the goal, now %+v", len(heard), w.goal(sid))
+			}
+			for turn, said := range heard {
+				for i, want := range []string{byFlag, bySettings, c.free} {
+					if i >= len(said) || !strings.Contains(said[i], want) {
+						t.Errorf("turn %d, %s: no %q in %.200q", turn+1, commands[i], want, said)
+					}
+				}
+			}
+			if s, err := w.srv.Store.GetSession(context.Background(), sid); err != nil || s.PermissionMode != c.mode {
+				t.Errorf("the session's mode is %v (%v), want %s", s.PermissionMode, err, c.mode)
+			}
+		})
+	}
+}
