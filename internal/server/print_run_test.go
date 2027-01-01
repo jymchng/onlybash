@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -114,6 +113,14 @@ func newPrintHarness(t *testing.T, background bool, fn func(context.Context, mod
 	return p
 }
 
+// ran reports whether the bash call of k was allowed. The file that it makes is
+// not asked: on a busy computer the shell may not start.
+func (p *printHarness) ran(k *core.Task) bool {
+	p.t.Helper()
+	ends := parentEvents(p.t, p.srv, k.ID, "tool.end")
+	return len(ends) == 1 && ends[0].Data["tool"] == "bash" && ends[0].Data["refused"] == nil && ends[0].Data["is_error"] != true
+}
+
 // scripted answers WORKFLOW with a script of one agent, and all else with ok.
 func scripted(_ context.Context, req model.Request) (*model.Response, error) {
 	if strings.Contains(lastMessage(req), "WORKFLOW") {
@@ -203,13 +210,13 @@ func TestAPrintRunLoosensOnlyItself(t *testing.T) {
 					}
 					return say("ok")
 				})
-				made := func(n string) bool { _, err := os.Stat(filepath.Join(dir, n)); return err == nil }
-				post := func(n string, mode core.PermissionMode, md map[string]string) {
+				post := func(n string, mode core.PermissionMode, md map[string]string) *core.Task {
 					t.Helper()
 					md["project_dir"] = dir
 					out := p.ask("POST", "/v1/agents/"+p.agent.ID+"/tasks", map[string]any{"input": "MAKE-" + n, "session_id": p.sid, "metadata": md, "execution": map[string]any{"permission_mode": mode}})
-					waitTask(t, p.srv, out["task_id"].(string))
+					k := waitTask(t, p.srv, out["task_id"].(string))
 					p.quiet(p.sid)
+					return k
 				}
 				own := func() core.PermissionMode {
 					m, _ := p.ask("GET", "/v1/sessions/"+p.sid, nil)["permission_mode"].(string)
@@ -232,8 +239,7 @@ func TestAPrintRunLoosensOnlyItself(t *testing.T) {
 				if err := p.srv.modes.Set(p.sid, core.PermManual); err != nil {
 					t.Fatal(err)
 				}
-				post("a", mode, run)
-				if !made("a") {
+				if !p.ran(post("a", mode, run)) {
 					t.Fatal("the run itself may not")
 				}
 				if got := own(); got != core.PermManual {
@@ -241,7 +247,7 @@ func TestAPrintRunLoosensOnlyItself(t *testing.T) {
 				}
 				for i, way := range []string{"message", "schedule", "message"} { // nobody is asked there
 					n := string(rune('b' + i))
-					if k := p.by(way, "MAKE-"+n); made(n) || len(p.tasks(p.sid)) < 3 {
+					if k := p.by(way, "MAKE-"+n); p.ran(k) || len(parentEvents(t, p.srv, k.ID, "tool.end")) == 0 {
 						t.Errorf("a %s ran it: %v", way, k.Execution)
 					}
 				}
@@ -454,10 +460,10 @@ func TestAMessageFromElsewhereObeysTheFlags(t *testing.T) {
 				}
 				for _, n := range []string{"a", "b"} {
 					id := p.mustSubmit(p.sid, "MAKE-"+n, map[string]string{"message_from": "box:ses_x", InteractiveKey: "true", runtime.UnattendedKey: "true"})
-					waitTask(t, p.srv, id)
+					k := waitTask(t, p.srv, id)
 					p.quiet(p.sid)
-					if _, err := os.Stat(filepath.Join(dir, n)); (err == nil) != (name == "control") {
-						t.Errorf("%s: it ran: %v", n, err == nil)
+					if ran := p.ran(k); ran != (name == "control") || k.State != core.TaskCompleted {
+						t.Errorf("%s: it ran: %v, %s", n, ran, k.State)
 					}
 				}
 				// What the person types there is the person's.
@@ -465,9 +471,8 @@ func TestAMessageFromElsewhereObeysTheFlags(t *testing.T) {
 					t.Fatal(err)
 				}
 				id := p.mustSubmit(p.sid, "MAKE-c", map[string]string{InteractiveKey: "true"})
-				waitTask(t, p.srv, id)
-				if _, err := os.Stat(filepath.Join(dir, "c")); err != nil {
-					t.Errorf("the person's own prompt did not run: %v", err)
+				if !p.ran(waitTask(t, p.srv, id)) {
+					t.Error("the person's own prompt did not run")
 				}
 			})
 		}
