@@ -51,6 +51,21 @@ func TestACommandWaitsForRoom(t *testing.T) {
 	}
 }
 
+// A command that is let in can start programs of its own: one that is not let
+// start any says "Cannot fork" and has done half of its work, or none (card #541).
+func TestACommandThatIsLetInCanStartPrograms(t *testing.T) {
+	t.Parallel()
+	for _, n := range []int{200, 1000, 1500, 4096, processesPlenty - 1} {
+		used := 0
+		for !(room{used: used, limit: n, each: processesEach, free: processesFree(n)}).full(0) {
+			used++
+		}
+		if most := commandProcesses(n); used-1+processesEach > most {
+			t.Errorf("limit %d: let in with %d in use, and may have %d", n, used-1, most)
+		}
+	}
+}
+
 func TestTheTightestGroupCounts(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
