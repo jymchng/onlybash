@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"strconv"
+	"time"
 )
 
 // ErrNotRegular says that a path leads to a folder, a device or a pipe.
@@ -21,7 +22,7 @@ func OpenRegular(path string) (*os.File, error) {
 		return nil, &fs.PathError{Op: "read", Path: path, Err: ErrNotRegular}
 	}
 	var f *os.File
-	err := patiently(isShut, func() (err error) {
+	err := patiently(time.Second, isShut, func() (err error) {
 		f, err = os.OpenFile(path, os.O_RDONLY|nonblock, 0)
 		return err
 	})
