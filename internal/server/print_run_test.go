@@ -430,6 +430,7 @@ func TestAMessageFromElsewhereObeysTheFlags(t *testing.T) {
 		"--disallowed-tools": {"disallowed_tools": "Bash(touch *)"},
 		"--settings deny":    {"settings": `{"permissions":{"deny":["Bash(touch *)"]}}`},
 		"--tools":            {"tools": "Read"},
+		"dontAsk and deny":   {"settings": `{"permissions":{"deny":["Bash(touch *)"],` + allow + `}}`},
 	} {
 		for _, kind := range []string{"terminal", "background", "spawned"} {
 			t.Run(name+" "+kind, func(t *testing.T) {
@@ -443,8 +444,12 @@ func TestAMessageFromElsewhereObeysTheFlags(t *testing.T) {
 				if kind == "spawned" {
 					p.turn(false, core.PermBypass, map[string]string{InteractiveKey: "false", SpawnedBySessionKey: "box:ses_x"})
 				}
-				p.turn(false, core.PermBypass, flags)
-				if err := p.srv.modes.Set(p.sid, core.PermBypass); err != nil {
+				mode := core.PermBypass
+				if name == "dontAsk and deny" {
+					mode = core.PermDontAsk
+				}
+				p.turn(false, mode, flags)
+				if err := p.srv.modes.Set(p.sid, mode); err != nil {
 					t.Fatal(err)
 				}
 				for _, n := range []string{"a", "b"} {
@@ -456,6 +461,9 @@ func TestAMessageFromElsewhereObeysTheFlags(t *testing.T) {
 					}
 				}
 				// What the person types there is the person's.
+				if err := p.srv.modes.Set(p.sid, core.PermBypass); err != nil {
+					t.Fatal(err)
+				}
 				id := p.mustSubmit(p.sid, "MAKE-c", map[string]string{InteractiveKey: "true"})
 				waitTask(t, p.srv, id)
 				if _, err := os.Stat(filepath.Join(dir, "c")); err != nil {
@@ -463,5 +471,23 @@ func TestAMessageFromElsewhereObeysTheFlags(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// The sandbox of a conversation holds for such a message too.
+func TestAMessageFromElsewhereIsInTheSandbox(t *testing.T) {
+	p := newPrintHarness(t, false, okProvider)
+	p.turn(false, core.PermManual, map[string]string{"settings": `{"sandbox":{"mode":"read-only"}}`})
+	s, err := p.srv.Store.GetSession(context.Background(), p.sid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := &core.Task{ID: "tsk_x", SessionID: p.sid, Metadata: map[string]string{"message_from": "box:ses_x"}, CreatedAt: core.Now()}
+	if err := p.srv.executor.limitsOf(context.Background(), k, s); err != nil || !strings.Contains(k.Metadata["settings"], "read-only") {
+		t.Errorf("%v %v", k.Metadata, err)
+	}
+	typed := &core.Task{ID: "tsk_y", SessionID: p.sid, Metadata: map[string]string{InteractiveKey: "true"}, CreatedAt: core.Now()}
+	if err := p.srv.executor.limitsOf(context.Background(), typed, s); err != nil || typed.Metadata["settings"] != "" {
+		t.Errorf("the person's own: %v %v", typed.Metadata, err)
 	}
 }

@@ -29,8 +29,9 @@ func (e *Executor) limitsOf(ctx context.Context, task *core.Task, session *core.
 		below = true
 	case task.Metadata[core.MetaAsideOf] != "" && task.Metadata[core.MetaBrowser] != "":
 		now, err = e.asideFlags(ctx, task.Metadata[core.MetaAsideOf])
-	case (session.HasFlags() || task.Metadata["message_from"] != "") && !typedByPerson(task):
-		// A message from another computer comes without any flags.
+	case !typedByPerson(task) && (session.HasFlags() || task.Metadata["message_from"] != "" || task.Metadata[core.MetaFromProgram] != ""):
+		// A message from another computer comes without any flags. A phase of a
+		// workflow has those of its start, which can be newer than a prompt.
 		now, err = e.flagsKept(ctx, session, task.ID)
 	case session.Opened != nil && (!typedByPerson(task) || task.Metadata[core.MetaBrowser] != ""):
 		now, err = e.openedFlags(ctx, session, task.ID)
