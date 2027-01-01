@@ -460,8 +460,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			return e.answerAlone(st, said)
 		}
 		prompt = cfg.loads(name, "", skills.CommandMarks(name, strings.TrimSpace(args))+text) + hookAdd
-	} else if sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt); ok && forksSkill(st.tools, sk) {
-		said, err := e.typedFork(runCtx, &cfg, st, sk, args)
+	} else if list, args := cfg.typedSkills(); len(list) > 0 && forksSkill(st.tools, list[0]) {
+		said, err := e.typedFork(runCtx, &cfg, st, list[0], args)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
