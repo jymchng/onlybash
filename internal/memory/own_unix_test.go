@@ -54,3 +54,17 @@ func TestOwnLinkWhereOthersMayWrite(t *testing.T) {
 		check(t, ownLoaded(t, home, root, Imports{}), no)
 	}
 }
+
+// A link outside the home folder that leads back into it is still one that
+// others may have made.
+func TestOwnLinkBackByAPlaceOfOthers(t *testing.T) {
+	home, other, root := homeDir(t), realDir(t), realDir(t)
+	writeFiles(t, home, map[string]string{"notes/a.md": "text"})
+	link(t, home, filepath.Join(other, "open/back"))
+	link(t, filepath.Join(other, "open/back/notes/a.md"), filepath.Join(home, ".claude/CLAUDE.md"))
+	check(t, ownLoaded(t, home, root, Imports{}), "User text")
+	if err := os.Chmod(filepath.Join(other, "open"), 0o777); err != nil {
+		t.Fatal(err)
+	}
+	check(t, ownLoaded(t, home, root, Imports{}), ".claude/CLAUDE.md: not loaded: "+errLinkForeign.Error())
+}

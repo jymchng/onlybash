@@ -186,14 +186,26 @@ func inFolder(dir fs.FileInfo, path string) bool {
 // foreign reports whether somebody else can change what is at path. In the
 // person's own folders only the owner counts, as for files that are no links.
 func (o ownFiles) foreign(path string, info fs.FileInfo) bool {
-	if Within(o.root, path) || Within(o.home, path) {
-		home, err := os.Stat(o.home)
-		return err != nil || !ownedLike(info, home)
+	link := info.Mode()&fs.ModeSymlink != 0
+	at := path
+	if link {
+		at = filepath.Dir(path) // where it is, not where it leads
+	}
+	home, err := os.Stat(o.home)
+	if err != nil {
+		return true
+	}
+	root, err := os.Stat(o.root)
+	if err != nil {
+		return true
+	}
+	if inFolder(home, at) || inFolder(root, at) {
+		return !ownedLike(info, home)
 	}
 	switch {
-	case info.Mode()&fs.ModeSymlink != 0: // the mode of a link says nothing
+	case link: // its mode says nothing
 		return !ownedLike(info, nil)
-	case info.IsDir() && (Within(path, o.root) || Within(path, o.home)):
+	case info.IsDir() && (inFolder(info, o.home) || inFolder(info, o.root)):
 		return false // all that is the person's is in it
 	case info.IsDir() && info.Mode()&fs.ModeSticky != 0:
 		return !ownedLike(info, nil) // as /tmp: others cannot replace what is the person's
