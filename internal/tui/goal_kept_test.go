@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 )
 
@@ -66,10 +67,17 @@ func TestGoalOfAnAttachedSession(t *testing.T) {
 	}
 	m.handleEvent(checkedEvent(""))
 	m.handleEvent(checkedEvent("idle"))
+	m.showGoalLast()
 	if h := strings.Join(m.history, ""); !strings.Contains(h, "Goal not met yet: two.txt is missing.") || !strings.Contains(h, "Goal paused: the last answers used no tool") || !strings.Contains(m.goalIndicator(), "paused") {
 		t.Errorf("%q\n%s", m.goalIndicator(), h)
 	}
+	m.answer = "All done here."
+	m.taskID = "tsk_1"
 	m.handleEvent(checkedEvent("met"))
+	m = update(t, m, resultMsg{final: &core.Event{Type: "task.completed", TaskID: "tsk_1", Data: map[string]any{}}, res: &client.TaskResult{Output: "All done here."}})
+	if h := strings.Join(m.history, ""); strings.Count(h, "All done here.") != 1 || strings.Index(h, "All done here.") > strings.Index(h, "Goal achieved") {
+		t.Errorf("the last answer is not once, before the verdict:\n%s", h)
+	}
 	if h := strings.Join(m.history, ""); !strings.Contains(h, "✔ Goal achieved (1m 1s · 3 turns") || m.goalIndicator() != "" {
 		t.Errorf("%q\n%s", m.goalIndicator(), h)
 	}

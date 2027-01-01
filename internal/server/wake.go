@@ -521,7 +521,6 @@ func (t *turnGates) Submit(ctx context.Context, task *core.Task, create func() (
 			t.gate(task.SessionID).wakes = 0 // a person is there again
 			t.mu.Unlock()
 			t.srv.teams.personWrote(task.SessionID)
-			t.srv.goals.personWrote(task.SessionID)
 		}
 		return existing, err
 	}

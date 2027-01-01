@@ -1,0 +1,30 @@
+
+● Hello from the stand-in. You said: hello main talk
+
+❯ slow 6 please
+
+● Slept 6
+
+❯ Goal check: «two.txt exists» is not met yet: two.txt is
+  missing. Keep working toward it and stop when it is met.
+
+● Hello from the stand-in. You said: is missing. Keep
+  working toward it and stop when it is met.
+
+❯ Goal check: «two.txt exists» is not met yet: two.txt is
+  missing. Keep working toward it and stop when it is met.
+
+● Hello from the stand-in. You said: is missing. Keep
+  working toward it and stop when it is met.
+
+❯ /goal a second goal slow 2
+  ⎿  Goal set: a second goal slow 2
+
+✻ Herding…
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+                                        ◎ /goal active (1s)
+────────────────────────────────────────── hello main talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · esc to interrupt · ← for agents
+

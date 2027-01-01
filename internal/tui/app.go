@@ -2058,6 +2058,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		ended := m.taskID
 		m.finishTurn(msg.final, msg.res, msg.err)
+		m.showGoalLast()
 		var offer tea.Cmd
 		if (m.turnBlocked || m.agentBlocked) && msg.err == nil {
 			offer = m.loadAutoBlocks(true)

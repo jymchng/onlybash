@@ -30,6 +30,7 @@ type goalKeeper struct {
 	next   map[string]goalTry
 	fails  map[string]int    // tries in a row that the provider failed, by session
 	broke  map[string]string // the kind of failure that ended a turn, by task
+	kept   map[string]bool   // sessions with a goal to drive, so that the turns of others ask the store nothing
 	busy   int
 	closed bool
 	work   sync.WaitGroup
@@ -56,7 +57,7 @@ func newGoalKeeper(s *Server, c clock) *goalKeeper {
 	if c == nil {
 		c = realClock{}
 	}
-	return &goalKeeper{srv: s, clock: c, next: map[string]goalTry{}, fails: map[string]int{}, broke: map[string]string{}}
+	return &goalKeeper{srv: s, clock: c, next: map[string]goalTry{}, fails: map[string]int{}, broke: map[string]string{}, kept: map[string]bool{}}
 }
 
 // start goes on with the goals that the daemon before this one drove.
@@ -67,10 +68,13 @@ func (k *goalKeeper) start() {
 		return
 	}
 	for _, s := range list {
-		if s.Goal == nil || s.Goal.Driver != core.GoalKept || s.Goal.Status == core.GoalPaused || s.Remote != nil || s.MachineID != k.srv.Config.MachineID {
+		if s.Goal == nil || s.Goal.Driver != core.GoalKept || s.Remote != nil || s.MachineID != k.srv.Config.MachineID {
 			continue
 		}
-		k.after(s.ID, 0, false)
+		k.keep(s.ID, true)
+		if s.Goal.Status != core.GoalPaused {
+			k.after(s.ID, 0, false)
+		}
 	}
 }
 
@@ -129,15 +133,33 @@ func (k *goalKeeper) after(sessionID string, d time.Duration, cut bool) {
 	})}
 }
 
-// waits reports whether a look at the session is due later.
+// waits reports whether the next try after a failure is due later.
 func (k *goalKeeper) waits(sessionID string) bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	_, ok := k.next[sessionID]
-	return ok
+	return ok && k.fails[sessionID] > 0
+}
+
+// keep notes whether the session has a goal to drive.
+func (k *goalKeeper) keep(sessionID string, yes bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if yes {
+		k.kept[sessionID] = true
+	} else {
+		delete(k.kept, sessionID)
+	}
+}
+
+func (k *goalKeeper) has(sessionID string) bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.kept[sessionID]
 }
 
 func (k *goalKeeper) handedOver(sessionID string) {
+	k.keep(sessionID, true)
 	k.told(sessionID)
 	k.after(sessionID, goalSettle, false)
 }
@@ -149,7 +171,12 @@ func (k *goalKeeper) change(ctx context.Context, sessionID string, f func(*core.
 	ctx = context.WithoutCancel(ctx)
 	for attempt := 0; ; attempt++ {
 		s, err := k.srv.Store.GetSession(ctx, sessionID)
-		if err != nil || s.Goal == nil || s.Goal.Driver != core.GoalKept {
+		if err != nil {
+			return nil
+		}
+		ours := s.Goal != nil && s.Goal.Driver == core.GoalKept
+		k.keep(sessionID, ours)
+		if !ours {
 			return nil
 		}
 		g := *s.Goal
@@ -241,7 +268,7 @@ func (k *goalKeeper) turnEnded(sessionID, taskID string) {
 	delete(k.broke, taskID)
 	closed := k.closed
 	k.mu.Unlock()
-	if closed || k.srv.executor.stopping() {
+	if closed || !k.has(sessionID) || k.srv.executor.stopping() {
 		return // the next daemon goes on
 	}
 	ctx := context.Background()
@@ -278,7 +305,8 @@ func (k *goalKeeper) goOn(sessionID string, cut bool) {
 		k.after(sessionID, wakeSpacing, cut)
 		return
 	}
-	if !idle {
+	if !idle { // its end leads here, unless another server runs it
+		k.after(sessionID, goalClaim, cut)
 		return
 	}
 	// Like the person's last turn at a terminal: one of onlybash -p had flags
@@ -396,15 +424,29 @@ type keptGoal struct {
 }
 
 // of is the goal of a turn that a person may answer; the others end by
-// themselves.
-func (k *goalKeeper) of(task *core.Task, sessionID string) runtime.KeptGoal {
-	if k == nil || task.ParentTaskID != "" || task.Metadata[InteractiveKey] != "true" || task.Metadata[core.MetaWorkflowRunID] != "" {
+// themselves. A person's turn takes up a paused goal, as in a terminal.
+func (k *goalKeeper) of(task *core.Task, sess *core.Session) runtime.KeptGoal {
+	if k == nil || task.ParentTaskID != "" || task.Metadata[core.MetaWorkflowRunID] != "" {
 		return nil
 	}
-	return keptGoal{k, sessionID, task.ID}
+	if sess.Goal != nil && sess.Goal.Driver == core.GoalKept {
+		k.keep(sess.ID, true)
+		if !daemonTurn(task) {
+			k.personWrote(sess.ID)
+		}
+	}
+	if task.Metadata[InteractiveKey] != "true" {
+		return nil
+	}
+	return keptGoal{k, sess.ID, task.ID}
 }
 
-func (g keptGoal) Now(ctx context.Context) *core.SessionGoal { return g.k.active(ctx, g.session) }
+func (g keptGoal) Now(ctx context.Context) *core.SessionGoal {
+	if !g.k.has(g.session) {
+		return nil
+	}
+	return g.k.active(ctx, g.session)
+}
 
 func (g keptGoal) Checked(ctx context.Context, was *core.SessionGoal, res *runtime.GoalCheck, idle bool, err error) {
 	g.k.checked(ctx, g.session, was, res, idle, err)

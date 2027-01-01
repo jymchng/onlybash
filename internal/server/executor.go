@@ -775,7 +775,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	s.schedules.watching(ctx, task, &cfg)
 	if depth == 0 && forked == nil {
-		if g := s.goals.of(task, session.ID); g != nil {
+		if g := s.goals.of(task, session); g != nil {
 			cfg.KeptGoal = g
 		}
 	}

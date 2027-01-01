@@ -114,20 +114,29 @@ func (m *model) goalCheckedEvent(ev *core.Event) {
 	} else {
 		r = nil
 	}
-	m.flushAnswer()
+	// The last check comes below the answer, which the end of the turn writes.
 	switch {
 	case is("met") || is("impossible"):
-		m.history = append(m.history, m.goalEnded(g, &client.GoalCheck{Met: is("met"), Limit: is("limit"), Impossible: is("impossible"), Reason: reason}))
+		m.aside.goalLast = m.goalEnded(g, &client.GoalCheck{Met: is("met"), Limit: is("limit"), Impossible: is("impossible"), Reason: reason})
 		if r != nil {
 			m.mainRemote = nil
 		}
 		return
 	case is("idle"):
-		m.history = append(m.history, m.styles.dim.Render(wrapPrompt("◎ "+i18n.T("Goal paused: the last answers used no tool · send a message to go on · ")+reason, flowWidth))+"\n\n")
+		m.aside.goalLast = m.styles.dim.Render(wrapPrompt("◎ "+i18n.T("Goal paused: the last answers used no tool · send a message to go on · ")+reason, flowWidth)) + "\n\n"
 		if r != nil {
 			r.Status = core.GoalPaused
 		}
 		return
 	}
+	m.flushAnswer()
 	m.history = append(m.history, m.styles.dim.Render(wrapPrompt("◎ "+i18n.T("Goal not met yet: ")+reason, flowWidth))+"\n\n")
+}
+
+// showGoalLast writes what the last check of the turn that ended said.
+func (m *model) showGoalLast() {
+	if m.aside.goalLast != "" {
+		m.history = append(m.history, m.aside.goalLast)
+		m.aside.goalLast = ""
+	}
 }
