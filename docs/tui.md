@@ -1734,7 +1734,8 @@ screen, and so do `/rename`, `/model`, `/goal`, `/stop`, `/status` and `shift+ta
 These do not run there, and say so, since they would act on the other conversation:
 `/compact`, `/rewind`, `/background`, `/branch`, `/fork`, `/subtask`, `/init`, `/add-dir`,
 `/btw`, `/recap`, `/export`, `/copy`, `/context`, `/diff`, `/goal-max`, `/resume`, `/clear`,
-`/cd`, `/restart`, `/plan` with a prompt, and skills. To use them, open the session by itself:
+`/cd`, `/restart`, `/debug`, `/statusline`, `/plan` with a prompt, `/permissions` with a rule (and its panel, when
+the session is in another folder), and skills. To use them, open the session by itself:
 `onlybash attach <id>`. A line with `!` runs no command there: it is a message like any other.
 
 A command that waits in the queue runs in the conversation in which you typed it.
