@@ -11,6 +11,25 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.220] - 2026-12-31
+
+### Added
+
+- **Browser UI: a conversation can be pinned or archived**, and a new one can begin with a model and an effort of your choice, within what the settings allow. A model that the settings deny is neither offered nor taken. (card #533)
+
+### Changed
+
+- A subagent that is written to again keeps its nesting depth: one that could start no more agents still cannot. (card #532)
+- German: one word for one thing, on every screen. (card #534)
+
+### Fixed
+
+- **Long text shows at once.** A paste of about 250 characters to 16 KB stayed invisible until the next key since v0.8.217. A letter such as ä or an emoji in the middle of a long text is no longer lost. (card #537)
+- **What you type while OnlyBash starts is not left lying.** A prompt sent with Enter during the start is now sent, in the normal window and in screen reader mode. It stayed in the input line with an empty second line. A line that begins with `!` or `/` runs as if typed later. Several lines stay a draft until you press Enter, and an early Enter never answers a question. The screen reader mode no longer says "deleted" when a new line begins. (card #537)
+- Search in the conversation (ctrl+f) takes spaces, and the search in `/permissions` takes a slash. (card #528)
+- The detailed transcript (ctrl+o) of a long conversation needs about 9 MB less while it is open. (card #528)
+- `ps` says what the small shell is for that waits beside each open terminal. (card #528)
+
 ## [0.8.219] - 2026-12-31
 
 ### Security

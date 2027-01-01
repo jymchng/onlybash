@@ -642,6 +642,9 @@ func (o *reader) questionKey(m *model, msg tea.KeyMsg) (tea.Cmd, bool) {
 		}
 		return nil, false
 	}
+	if msg.Paste {
+		return nil, false // no answer: it goes to the prompt line, as in the window
+	}
 	row := -1
 	yes, no := s.yesNo()
 	switch strings.ToLower(o.typed) {
@@ -665,7 +668,7 @@ func (o *reader) questionKey(m *model, msg tea.KeyMsg) (tea.Cmd, bool) {
 	}
 	switch msg.Type {
 	case tea.KeyRunes:
-		if !msg.Paste && len(o.typed)+len(msg.Runes) <= 4 {
+		if len(o.typed)+len(msg.Runes) <= 4 {
 			o.typed += string(msg.Runes)
 		}
 	case tea.KeySpace, tea.KeyUp, tea.KeyDown:
