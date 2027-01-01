@@ -2343,8 +2343,8 @@ In your conversations such a program decides nothing for you. It cannot answer a
 blocked action, loosen the permission mode, choose the model, set a goal, start a workflow, rewind or rewrite the conversation, and what it sends there runs
 in your mode or a stricter one: a program speaks for the conversation whose command started it. `onlybash -p --resume` and `onlybash msg`
 from an agent in `dontAsk` mode start a turn in no looser mode than that, as [`send_message`](control-socket.md#protocol) does, and add nothing to a
-turn that runs in a looser one (`403 looser_mode`). The limit also holds for turns that follow by themselves, as when a background
-command ends, until you write there; the notice of a command that such a turn left running comes in your own mode after that.
+turn that runs in a looser one (`403 looser_mode`). The limit also holds for a turn that follows because a background
+command ended, until you write there; the notice of a command that such a turn left running comes in your own mode after that.
 A conversation that an agent begins (`onlybash -p`, also with `--bg` or `--fork-session`, or `spawn_session`) runs in the mode it was given, but
 speaks to your other conversations in no looser mode than the agent's, through any number of steps, until you send a prompt in it yourself: in a terminal or browser that has it open, or with `onlybash -p --resume`. An `onlybash msg` of yours does not count. When the daemon cannot see for which conversation it speaks (it cut itself loose from the
 command, an MCP server started it, or the daemon runs on macOS or Windows), `plan` counts. It cannot save a schedule or start one either. What only programs wrote in it can steer as a client does, but not approve for later conversations.
