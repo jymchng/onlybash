@@ -40,8 +40,9 @@ var modeOrder = []core.AutonomyMode{core.ModeGuided, core.ModeAdaptive, core.Mod
 type (
 	// turnStartedMsg carries the task id returned by submission.
 	turnStartedMsg struct {
-		taskID, program string // see client.TaskRef.TakenForProgram
-		sent            int    // on another computer: 1 + the turn that sent it
+		taskID, program string   // see client.TaskRef.TakenForProgram
+		sent            int      // on another computer: 1 + the turn that sent it
+		told            []string // of the files, see sending
 	}
 	// streamOpenedMsg carries an open SSE stream.
 	streamOpenedMsg struct {
@@ -583,7 +584,7 @@ func (m *model) begin() tea.Cmd {
 	} else if m.isCommand(m.opts.InitialPrompt) {
 		resume = func() tea.Msg { return launchCommand{} }
 	} else if m.opts.InitialPrompt != "" {
-		resume = m.submitWith(m.opts.InitialPrompt, "", strings.Join(m.fileMentions(m.opts.InitialPrompt), "\n"), nil)
+		resume = m.submitWith(m.opts.InitialPrompt, "", strings.Join(m.fileMentions(m.opts.InitialPrompt), "\n"), nil, nil)
 	}
 	if resume == nil && m.opts.GoalFlow == nil {
 		resume = m.lookAtResumed()
@@ -1063,8 +1064,14 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		// text as typed (line breaks kept), long text as one
 		// "[Pasted text #N +K lines]" token; nothing is sent until Enter.
 		m.noteInput(msg, time.Now())
-		if msg.Paste && m.handlePaste(string(msg.Runes)) {
-			return m, nil
+		if msg.Paste {
+			mark := m.markFiles(string(msg.Runes))
+			if m.handlePaste(string(msg.Runes)) {
+				return m, mark
+			}
+			if mark != nil {
+				return m, tea.Batch(m.typeText(msg.Runes), mark)
+			}
 		}
 		if !m.menuOpen && !m.mentionOpen && (m.skipKeyword(key) || m.pasteTokenKey(key) || m.rowKey(key)) {
 			return m, nil
@@ -1410,8 +1417,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 			// While an agent is viewed, typed text goes to that agent.
 			if e := m.viewedEntry(); e != nil && text != "" {
-				if len(m.picturesIn(text)) > 0 {
-					m.pictureNotice(i18n.T("A pasted picture goes to the main conversation only; esc returns to it"))
+				if m.brings(text) {
+					m.pictureNotice(i18n.T("A pasted picture or file goes to the main conversation only; esc returns to it"))
 					return m, nil
 				}
 				m.input.Reset()
@@ -1603,6 +1610,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.clearReconnect()
 		m.reconnects, m.aside.wait = 0, nil
 		m.shellAid.sent()
+		m.tellFiles(msg.told)
 		m.takenForProgram(msg.program)
 		m.taskID, m.aside.limits.task = msg.taskID, msg.taskID
 		if m.startedAs = m.startSource; m.startedAs == "" {
@@ -2347,6 +2355,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m, nil
 
+	case fileMarksMsg:
+		m.applyFileMarks(msg)
+		return m, nil
+
 	case clipboardMsg:
 		return m, m.applyClipboard(msg)
 
@@ -2582,18 +2594,18 @@ func (m *model) applyMode() tea.Cmd {
 // submit starts a task with a prompt this client made or was given.
 //
 //go:noinline
-func (m *model) submit(text string) tea.Cmd { return m.submitWith(text, "", "", nil) }
+func (m *model) submit(text string) tea.Cmd { return m.submitWith(text, "", "", nil, nil) }
 
 // submitTyped starts a task with a prompt the person wrote here: view_image
 // may open the pictures it names, and it carries those pasted into it and the
 // files it mentions.
 func (m *model) submitTyped(text string) tea.Cmd {
 	m.aside.limits.runs = 0
-	m.sayFilesHere(text)
-	return m.submitWith(text, m.namedFiles(text), strings.Join(m.fileMentions(text), "\n"), m.picturesIn(text))
+	text, there := m.filesToSend(text)
+	return m.submitWith(text, m.namedFiles(text), strings.Join(m.fileMentions(text), "\n"), m.picturesIn(text), there)
 }
 
-func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.Cmd {
+func (m *model) submitWith(text, named, mentions string, pictureIDs []int, there *sending) tea.Cmd {
 	c := m.opts.Client
 	agentID := m.opts.AgentID
 	execution := m.opts.turnExecution()
@@ -2622,13 +2634,20 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 	m.shellAid.send(metadata)
 	metadata, ending := startMetadata(metadata, m.startSource), m.ending
 	key := m.submitKey()
-	return m.sendToHost(func() tea.Msg {
+	return m.sendToHost(there.freeing(func() tea.Msg {
 		if c == nil {
 			return turnErrMsg{err: errs.Errorf("no API client configured")}
 		}
 		wctx, stop := context.WithTimeout(context.Background(), endWait)
 		waitEnded(wctx, ending)
 		stop()
+		input, told := text, []string(nil)
+		if there != nil {
+			var err error
+			if input, told, err = there.with(c, sessionID, agentID, pictureIDs, pictures, text, metadata); err != nil {
+				return turnErrMsg{err: err}
+			}
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		made := ""
@@ -2645,7 +2664,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 			}
 		}
 		undo := func() {}
-		if len(pictures) > 0 {
+		if len(pictures) > 0 && there == nil {
 			var names string
 			var err error
 			if names, undo, err = handOver(ctx, c, sessionID, agentID, pictureIDs, pictures); err != nil {
@@ -2655,7 +2674,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 			metadata[core.MetaPastedImages] = names
 		}
 		ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{
-			Input:     text,
+			Input:     input,
 			Execution: &execution,
 			// Continuing the session gives the model its transcript, so it
 			// remembers earlier turns.
@@ -2668,8 +2687,8 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 			unmake()
 			return turnErrMsg{err: err}
 		}
-		return turnStartedMsg{taskID: ref.TaskID, program: ref.TakenForProgram()}
-	})
+		return turnStartedMsg{taskID: ref.TaskID, program: ref.TakenForProgram(), told: told}
+	}))
 }
 
 // openStream opens the SSE stream for a task.

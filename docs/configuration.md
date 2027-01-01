@@ -1201,6 +1201,60 @@ reported at once. Connecting over SSH may take two minutes on a slow line and
 goes on between requests. A changed host key is refused: the message gives
 the new fingerprint and the way to accept it.
 
+### Pictures and files for a conversation on a host
+
+In a conversation on another computer (`onlybash attach box:demo`) a picture
+that you paste and a file that you drop on the terminal are sent there with the
+prompt. Before Enter the prompt shows what will go: `[Image #1]` for a picture
+and `[File plan.pdf → box]` for a file, whose full path stands above the prompt.
+Backspace behind such a mark takes it out as one character, and then nothing is
+sent. After Enter the conversation shows the mark and, for each file, its path
+and that it was sent.
+
+A terminal writes a dropped file as its path, so a path that you paste by itself
+gets the mark too, if there is such a file on this computer. A path without a
+mark is text: one that you type or paste among other words, or one that you send
+before the mark appears, is a path on the other computer. In some Windows
+terminals a dropped file arrives as single keys and stays text; copy its path and
+press Ctrl+V there.
+
+What goes is what you saw. If the file has changed since its mark appeared, or a link
+leads to another file, it stays here; drop it again. The mark of a link names the file it leads to:
+`[File notes.txt (a link to id_rsa) → box]`. The other computer cannot ask for a
+file: nothing in its answers makes a mark or sends anything.
+
+These stay on this computer, and OnlyBash says why. For a link, both its name and the
+file it leads to count:
+
+* a file that a `Read` rule in `permissions.deny` (or `--disallowedTools`) covers, by the
+  settings of the folder that you are in. All files stay if those settings cannot be read.
+  An `ask` rule does not stop a file: the mark is the question, and Enter the answer;
+* a file that the sandbox, if it is on, hides from commands: by `denyRead` or `credentials.files`,
+  or as one of the usual places of keys and sign-ins (`~/.ssh`, `~/.aws` and the others of
+  `credentials.preset`). `allowRead` opens one, and public keys (`~/.ssh/*.pub`) go;
+* what OnlyBash keeps in its own folder: settings, keys, the history of your prompts, the daemon's files,
+  logs and transcripts. Skills, agents, commands, rules, themes, workflows, received files, what an agent made and
+  the `.md` files there go;
+* folders, pipes and devices, files below `/proc`, `/sys` and `/dev`, and others whose size is not what they hold.
+
+`permissions.blockReadsOutsideWorkingDirectories` does not count here: it limits the agent, and
+this file you drop yourself.
+
+The rules go by the file's name and place. A copy of the file elsewhere, or a second
+hard link to it, is another file to them.
+
+The picture is kept with the conversation, as here. The file goes to
+`~/.onlybash/received/` on that computer, the prompt names it there, and it is
+deleted after 30 days. With one prompt go at most 10, each up to 32 MB, together
+64 MB. That computer keeps at most 2000 such files and 1 GB. Every conversation on it can read
+the folder without a question: on a shared server, those of the others too.
+
+Only you can send a file: a command that an agent runs is refused.
+
+An OnlyBash there that is older, or that shares a database with other servers,
+does not take them: a picture is then refused when you paste it, and a file stays
+a path while the prompt goes out. OnlyBash says so each time.
+
 ## Cluster fabric
 
 Servers that share one Postgres (`ONLYBASH_DB_URL`) and one NATS
@@ -2949,7 +3003,7 @@ cannot write it:
 * `settings.json`, `settings.local.json`, `settings.example.json`, `keybindings.json`, and
   every `*.md` and `*.sh`;
 * the folders `agents`, `bin`, `ca`, `commands`, `crashes`, `debug`, `hooks`, `output-styles`,
-  `pasted`, `projects`, `rules`, `scripts`, `sessions`, `skills`, `tasks`, `themes`, `workflows`
+  `pasted`, `projects`, `received`, `rules`, `scripts`, `sessions`, `skills`, `tasks`, `themes`, `workflows`
   and `worktrees`, and `plugins` without the saved secret options;
 * what `onlybash doctor` and `onlybash config` read: `hook-approvals.json`, `mcp-approvals.json`,
   `folder-trust.json`, `last-version.json`, `daemon.lock` and `daemon.log`;

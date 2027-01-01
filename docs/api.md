@@ -1347,7 +1347,15 @@ into this prompt. A name is 32 lower-case hex digits, of a file that the client
 wrote to `~/.onlybash/pasted/` (mode 0600). The daemon sends the pictures with
 the prompt, keeps them as `images` of the prompt's transcript entry, and deletes
 the files. A picture that is missing or over the limits becomes
-`[image no longer available]`. Ignored where `named_files` is.
+`[image no longer available]`. A client on another computer sends each picture
+first: `PUT /v1/pictures/{name}` with its bytes as the body (at most 32 MB; 10 and
+64 MB may wait for their prompt), and each file with `PUT /v1/files/{id}?name=`,
+which answers with the `path` that the agent can read (capability `files`; the
+name and the id are 32 lower-case hex digits, and the same one again replaces
+what it named). Both routes refuse a program that an agent started (`403 only_the_person`), here and
+through `/v1/remote/hosts/{host}/`. A picture waits an hour for its prompt, and then as long as
+the prompt waits for its turn, at most a day. The server keeps 2000 files and 1 GB (`507 full`).
+Ignored in a turn that an agent or another program started.
 
 Task metadata `fallback_model` (comma separated) lists models the runtime
 goes on with, in order, when the turn's model is not available: its server
@@ -1734,7 +1742,7 @@ settings cannot add one.
 
 * `GET /v1/runtime/info` reports `api_version` (1), `machine_id` and
   `capabilities` (`sessions`, `spawn`, `events.stream`, `messages`,
-  `notices`, `bundles`, `messages.back`, `messages.once`, `settings`). A host is usable when `api_version` is 1 and it
+  `notices`, `bundles`, `messages.back`, `messages.once`, `settings`, `files`). A host is usable when `api_version` is 1 and it
   has `sessions` and `events.stream`.
 * `GET /v1/remote/hosts` → `{hosts: [{name, url, ssh?, description,
   status: ready|unreachable|unauthorized|incompatible|misconfigured,

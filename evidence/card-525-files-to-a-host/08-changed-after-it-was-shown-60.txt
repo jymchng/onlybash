@@ -1,0 +1,40 @@
+  ed":false,"stderr":"","stdout":"The plan is to ship on
+  Friday.\n","timed_out":false}
+
+✻ Noodled for 0s · done 06:27 · 240 tokens
+
+⚠ Goes to gpu with this prompt:
+  /tmp/x/proj/notes.txt (a link to
+  /tmp/x/proj/plan (new).txt)
+
+✗ /tmp/x/proj/secrets/db.txt was not
+  sent: it is on this computer, and the agent looks for this
+  path on gpu. The rule Read(./secrets/**) denies reading
+  it.
+
+✗ /proc/self/environ was not sent: it is on this computer,
+  and the agent looks for this path on gpu. Files below
+  /proc, /sys and /dev are not sent.
+
+⚠ Goes to gpu with this prompt:
+  /tmp/x/proj/plan (new).txt
+
+❯ [File plan (new).txt → gpu] and now?
+
+⚠ /tmp/x/proj/plan (new).txt was not
+  sent: it is on this computer, and the agent looks for this
+  path on gpu. It has changed since it was put into the
+  prompt. Drop it there again.
+
+Thought for 0s
+
+● Hello from the stand-in. You said:
+  '/tmp/x/proj/plan (new).txt' and
+  now?
+
+✻ Brewed for 0s · done 06:28 · 120 tokens
+───────────────────────────────────────────────── gpu:demo ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
