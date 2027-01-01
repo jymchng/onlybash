@@ -225,6 +225,33 @@ func TestForkedSkillASecondTime(t *testing.T) {
 	}
 }
 
+// The subagent has the skill's text. When it asks for the skill all the same, it
+// is told so, and no further subagent starts.
+func TestForkedSkillAsksForItself(t *testing.T) {
+	w, _ := forkSkillHarness(t, "background: false", nil)
+	fn := w.provider.fn
+	var mu sync.Mutex
+	var told []string
+	w.provider.fn = func(ctx context.Context, req model.Request) (*model.Response, error) {
+		if !strings.Contains(req.Messages[0].Content, "Count every loop.") {
+			return fn(ctx, req)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if len(req.Messages) > 1 {
+			told = append(told, lastMessage(req))
+			return say("Found 3 of them.")
+		}
+		return &model.Response{Message: model.Message{Role: model.RoleAssistant, ToolCalls: []model.ToolCall{{ID: "c1", Name: "skill", Arguments: `{"name":"probe","args":"loop"}`}}}}, nil
+	}
+	turn := waitTask(t, w.srv, w.mustSubmit("", "/probe loop", interactive))
+	mu.Lock()
+	defer mu.Unlock()
+	if turn.Result != "Found 3 of them." || len(told) != 1 || !strings.Contains(told[0], "its instructions are in your first message") {
+		t.Errorf("result %q %s, told %q", turn.Result, turn.Error, told)
+	}
+}
+
 func TestForkedSkillWaits(t *testing.T) {
 	w, _ := forkSkillHarness(t, "background: false", nil)
 	turn := waitTask(t, w.srv, w.mustSubmit("", "/probe loop", interactive))
