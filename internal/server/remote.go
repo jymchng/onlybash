@@ -294,7 +294,15 @@ func (h *remoteHub) AcceptSpawn(ctx context.Context, raw []byte, key string) (an
 	if strings.TrimSpace(body.Prompt) == "" {
 		return nil, api.NewError(http.StatusBadRequest, "invalid_request", "prompt is required")
 	}
-	if body.Origin.Host == "" || body.Origin.SessionID == "" {
+	if of, program := api.ProgramOf(ctx); program { // for its own conversation, whatever it says
+		o := &body.Origin
+		o.SessionID, o.TaskID, o.ReadsMessages = of, "", false
+		if of != "" {
+			o.Host = "" // here
+		} else if o.Host == "" {
+			o.Host = "program"
+		}
+	} else if body.Origin.Host == "" || body.Origin.SessionID == "" {
 		return nil, api.NewError(http.StatusBadRequest, "invalid_request", "origin.host and origin.session_id are required")
 	}
 	sp := &spawner{exec: h.srv.executor, task: &core.Task{Metadata: map[string]string{}}, session: &core.Session{}}
@@ -340,7 +348,7 @@ func (h *remoteHub) findAccepted(ctx context.Context, o core.SpawnOrigin) *runti
 		return nil
 	}
 	for _, s := range sessions {
-		if s.SpawnedBy == nil || s.SpawnedBy.Host != o.Host || s.SpawnedBy.ToolCallID != o.ToolCallID {
+		if s.SpawnedBy == nil || s.SpawnedBy.SessionID != o.SessionID || s.SpawnedBy.Host != o.Host || s.SpawnedBy.ToolCallID != o.ToolCallID {
 			continue
 		}
 		res := &runtime.SpawnResult{SessionID: s.ID, Name: s.Title, Host: "local", ProjectDir: s.Workspace, Status: "started", Existing: true}

@@ -2230,7 +2230,7 @@ concerns a tunnel of your own to the daemon's port. On Linux, forward to the dae
 by themselves when both sides have this version. A server for others (`onlybash server`) has no such socket and does not tell such senders apart.
 
 In your conversations such a program decides nothing for you. It cannot answer a question of the agent or a permission prompt, approve a
-blocked action, loosen the permission mode, set a goal, start a workflow, rewind or rewrite the conversation, and what it sends there runs
+blocked action, loosen the permission mode, choose the model, set a goal, start a workflow, rewind or rewrite the conversation, and what it sends there runs
 in your mode or a stricter one: a program speaks for the conversation whose command started it. `onlybash -p --resume` and `onlybash msg`
 from an agent in `dontAsk` mode start a turn in no looser mode than that, as [`send_message`](control-socket.md#protocol) does, and add nothing to a
 turn that runs in a looser one (`403 looser_mode`). The limit also holds for turns that follow by themselves, as when a background
@@ -2241,8 +2241,12 @@ command, an MCP server started it, or the daemon runs on macOS or Windows), `pla
 
 With its prompt such a program can give any flags to a conversation that the same agent's commands began (`onlybash -p`, the SDK). In another one, yours
 or that of another agent, only those count that take something away or change neither rights nor rules: `--disallowedTools`, `--tools`, `--strict-mcp-config`, `--effort`, `--json-schema`, and of
-`--settings` the rules under `deny` and `ask`, a [sandbox](#command-sandbox) and keys such as `language`. `--allowedTools`, `--add-dir`, `--mcp-config`, `--plugin-dir`,
-`--permission-prompt-tool`, `--setting-sources`, `--bare`, `--agents` and the rest of `--settings` are left out. The turn works in the folder of that conversation and without what its last
+`--settings` the rules under `deny` and `ask`, and of a [sandbox](#command-sandbox) what makes it stricter: `mode` (not `off`), `allowUnsandboxed` and `autoAllow` `false`, `protectGit` `all`,
+`failIfUnavailable` `true`, `denyRead`, `denyWrite`, `deniedDomains`, `strictAllowlist`, `credentials.files` with `deny` and the preset `standard`. A sandbox that it turns on lets no command run
+without the question that would come otherwise. `--allowedTools`, `--add-dir`, `--mcp-config`, `--plugin-dir`, `--permission-prompt-tool`, `--agents`, `--system-prompt`, `--append-system-prompt`,
+`--append-subagent-system-prompt` and the rest of `--settings`, as `language` or `outputStyle`, are left out. With `--restricted`, `--bare`, `--safe-mode` or `--setting-sources` the prompt is refused,
+unless the conversation has the same itself: without them the turn would run with more than was asked for. A skill or command that the turn uses loads, but its `allowed-tools` allow nothing, and a `!` command
+in it that only they or a question would allow is left to the agent, which asks. The turn works in the folder of that conversation and without what its last
 prompt did without. `onlybash -p` names on stderr what it left out, the API in `left_out`. Conversations that were begun with an older version count as another agent's.
 
 What goes along with a message is the mode: the deny rules of the one that sends it do not, neither with `onlybash msg` nor with `send_message`. Those of the conversation that gets it hold there.

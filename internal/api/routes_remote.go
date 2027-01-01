@@ -109,7 +109,11 @@ func (s *Server) mountRemoteRoutes(r chi.Router) {
 			respondError(w, r, err)
 			return
 		}
-		out, err := s.remote.AcceptSpawn(context.WithValue(r.Context(), spokenKey{}, mode), body, r.Header.Get("Idempotency-Key"))
+		ctx := context.WithValue(r.Context(), spokenKey{}, mode)
+		if s.fromProgram(r) {
+			ctx = context.WithValue(ctx, programKey{}, s.conversationOf(r))
+		}
+		out, err := s.remote.AcceptSpawn(ctx, body, r.Header.Get("Idempotency-Key"))
 		if err != nil {
 			respondError(w, r, err)
 			return

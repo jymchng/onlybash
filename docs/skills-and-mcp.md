@@ -120,6 +120,8 @@ allow rules as in `permissions.allow`, with these limits:
   programs that git runs.
 - Where [only the administrator's rules](configuration.md#only-the-administrators-rules)
   count, only the skills that come with OnlyBash keep theirs. A skill of an MCP server has none.
+- In a turn that [a program of an agent](configuration.md#programs-of-the-agent) asked for in a
+  conversation that it did not begin, no skill allows anything.
 
 **Variables.** In the text, in its [commands](#commands-in-a-skill) and in the rules of
 `allowed-tools`:

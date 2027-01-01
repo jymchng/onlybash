@@ -875,7 +875,8 @@ interactive client it is an approval with that action when the task has a queue.
 
 `403 only_the_person` answers a request that decides for the person and comes
 from [a program of the agent](configuration.md#programs-of-the-agent): on an
-approval, a blocked action, a looser `permission_mode`, a goal, a workflow, a
+approval, a blocked action, a looser `permission_mode`, the `model`, `provider` or `copy_of`
+of a conversation, the model of its agent, a goal, a workflow, a
 rewind, the transcript or the output of a `!` command in a conversation that is
 not the program's own, and on creating, resuming or running a schedule.
 
@@ -891,6 +892,8 @@ stricter mode than it does, except a turn, after which it speaks in that mode.
 Of the `metadata` of a prompt that such a program sends to a conversation that its own one did not begin, only
 [what allows nothing](configuration.md#programs-of-the-agent) counts. The answer to the request names the rest in `left_out`, by flag
 or else by key, as `["--allowedTools", "--settings permissions.allow"]`, and so does the task's metadata, a line each.
+`restricted`, `bare`, `safe_mode` and `setting_sources` are refused there (`422`) unless the conversation has the same.
+Who asked for a turn and who gets its answer (`message_from`, `spawned_by_…`, `amp_…`) such a program cannot say in any conversation.
 
 ## Artifacts
 
@@ -1768,7 +1771,8 @@ settings cannot add one.
 * `POST /v1/remote/spawn` (on the host, `Idempotency-Key` header) takes
   `{prompt, name?, model?, effort?, permission_mode?, workspace?, notify?,
   origin: {machine, session_id, task_id, tool_call_id}}` and answers `201`
-  with the spawn result. The host records `spawned_by.host` = the origin's
+  with the spawn result. For [a program of an agent](configuration.md#programs-of-the-agent) the
+  origin is the conversation that it works for, whatever it names. The host records `spawned_by.host` = the origin's
   machine and never notifies over the network (the origin follows it). A
   retry of the same origin tool call returns the same session. Refused
   (`403 remote_spawn_refused`) when settings `acceptRemoteSpawn` is `false`

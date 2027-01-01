@@ -59,7 +59,8 @@ r=json.loads(s.makefile().readline()); print(r.get("output", "") if r["ok"] else
 The model's `send_message` tool takes `to="uds:/path.sock"` (a session of
 another daemon, or a `reply_to` address a message gave). The sending
 session's own socket goes along as `reply_to`, so the recipient can answer
-with `send_message` too.
+with `send_message` too. From [a program of an agent](configuration.md#programs-of-the-agent)
+only a socket's address counts there.
 
 ## Protocol
 

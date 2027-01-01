@@ -512,6 +512,11 @@ func wakeTask(last *core.Task, kind string) (*core.Task, error) {
 func (t *turnGates) Submit(ctx context.Context, task *core.Task, create func() (*core.Task, error)) (*core.Task, error) {
 	delete(task.Metadata, core.MetaWake)
 	delete(task.Metadata, core.MetaSchedule)
+	if task.Metadata[core.MetaFromProgram] != "" {
+		for _, k := range askersKeys {
+			delete(task.Metadata, k)
+		}
+	}
 	if task.SessionID == "" {
 		return create()
 	}
