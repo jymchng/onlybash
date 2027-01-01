@@ -3,7 +3,6 @@ package main
 // onlybash schedule (PRD-063): prompts that start at a time or repeatedly.
 
 import (
-	"bufio"
 	"flag"
 	"fmt"
 	"io"
@@ -105,8 +104,8 @@ func scheduleAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
-	fmt.Fprintf(stderr, "%s\n%s\n\nSave this schedule? (y/n) ", schedule.Card(v), schedule.Reboot)
-	line, _ := bufio.NewReader(stdin).ReadString('\n')
+	fmt.Fprintf(stderr, "%s\n%s\n\n", schedule.Card(v), schedule.Reboot)
+	line, _ := answersFrom(stdin).ask(stderr, "Save this schedule? (y/n) ")
 	if a := strings.ToLower(strings.TrimSpace(line)); a != "y" && a != "yes" {
 		fmt.Fprintln(stderr, "Not saved.")
 		return exitError

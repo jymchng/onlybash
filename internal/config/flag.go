@@ -78,6 +78,9 @@ var ownFlag atomic.Pointer[Settings]
 // UseFlag makes s the --settings layer of this process.
 func UseFlag(s *Settings) { ownFlag.Store(s.underManagedEnv()) }
 
+// FlagInUse is the --settings layer of this process, nil for none.
+func FlagInUse() *Settings { return ownFlag.Load() }
+
 //go:noinline
 func flagLayer(flag []*Settings) *Settings {
 	if len(flag) > 0 && flag[0] != nil {

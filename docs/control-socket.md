@@ -51,7 +51,7 @@ socket path directly. For example, from Claude Code's Bash tool:
 python3 -c 'import socket,json,sys
 s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1])
 s.sendall((json.dumps({"op":"send","from":"claude code","message":sys.argv[2],"wait":True})+"\n").encode())
-print(json.loads(s.makefile().readline())["output"])' /run/user/1000/onlybash/ses_….sock "What are you working on?"
+r=json.loads(s.makefile().readline()); print(r.get("output", "") if r["ok"] else sys.exit(r["error"]))' /run/user/1000/onlybash/ses_….sock "What are you working on?"
 ```
 
 ### From another OnlyBash session

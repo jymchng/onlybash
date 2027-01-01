@@ -130,10 +130,14 @@ type Request struct {
 	Stop []string
 	// Cache controls prompt caching for this request (see PromptCache).
 	Cache PromptCache
-	// Effort is the reasoning effort: low, medium, high, xhigh or max; ""
+	// Effort is the reasoning effort: one of EffortLevels or a word of the provider's; ""
 	// leaves the provider's default. A model with fewer levels gets the
 	// nearest below (TakenEffort).
 	Effort string
+	// EffortCap is the highest level that may go out (maxEffortLevel), "" for
+	// no limit. Effort is within it already; it is for what ONLYBASH_EXTRA_BODY
+	// adds.
+	EffortCap string
 	// Search offers the provider's own web search. Only Anthropic's API is
 	// asked for it.
 	Search *Search
@@ -148,6 +152,8 @@ type Request struct {
 	// HasFallback says that another model takes over when this one is not
 	// available: a silent provider is then not asked again.
 	HasFallback bool
+	// oldMax sends MaxTokens by its older name (withoutRefusedMax).
+	oldMax bool
 }
 
 // Search limits a provider's web search. Allowed and Blocked are domains; the
@@ -180,7 +186,15 @@ type Response struct {
 }
 
 // EffortRefusal is an effort a provider does not take for a model.
-type EffortRefusal struct{ Provider, Model, Effort string }
+type EffortRefusal struct {
+	Provider, Model, Effort string
+	// Used is the level the request was taken with, "" for none.
+	Used string
+	// Level says that the provider refused this level and not the field, and
+	// Takes which ones it named.
+	Level bool
+	Takes []string
+}
 
 // Provider is implemented by model backends (Anthropic, OpenAI-compatible,
 // scripted fake).

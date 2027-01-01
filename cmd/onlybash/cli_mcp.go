@@ -14,7 +14,6 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
-	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -476,6 +475,10 @@ func mcpAdd(wd string, args []string, fromJSON bool, stdout, stderr io.Writer) i
 }
 
 func addServer(wd string, scope mcp.Scope, name string, cfg *mcp.ServerConfig, stdout, stderr io.Writer) int {
+	if _, there := config.MCPServerIn(scope, wd, name); there {
+		fmt.Fprintf(stderr, "onlybash mcp: nothing was added: the %s scope has a server %q already. To replace it, remove it first: onlybash mcp remove -s %s %s\n", scope, name, scope, name)
+		return exitError
+	}
 	added := []mcp.Entry{{Name: name, Scope: scope, Config: *cfg}}
 	if config.BlockMCP(wd, added); added[0].Blocked != "" {
 		fmt.Fprintln(stderr, "onlybash mcp: nothing was added:", mcp.ErrBlocked(name, added[0].Blocked))
@@ -519,6 +522,19 @@ func mcpRemove(wd string, args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "onlybash mcp: no server named %q\n", rest[0])
 			return exitError
 		}
+		var in []string
+		for _, s := range []mcp.Scope{mcp.ScopeLocal, mcp.ScopeUser, mcp.ScopeProject} {
+			if _, there := config.MCPServerIn(s, wd, rest[0]); there {
+				in = append(in, "-s "+string(s))
+			}
+		}
+		if len(in) > 1 { // another person's or project's may be meant
+			fmt.Fprintf(stderr, "onlybash mcp: nothing was removed: %q is in several scopes. Say which one: %s\n", rest[0], strings.Join(in, ", "))
+			return exitError
+		}
+	} else if _, there := config.MCPServerIn(f.scope, wd, rest[0]); !there {
+		fmt.Fprintf(stderr, "onlybash mcp: no server named %q in the %s scope\n", rest[0], f.scope)
+		return exitError
 	}
 	removed, known := config.MCPServerIn(scopes[0], wd, rest[0])
 	if err := config.SetMCPServer(scopes[0], wd, rest[0], nil); err != nil {
@@ -585,7 +601,7 @@ func runSkills(args []string, stdout, stderr io.Writer) int {
 			return exitUsage
 		}
 	}
-	found, problems := skills.Discover(roots)
+	found, problems := skillsHere(wd)
 	on, bad := config.Plugins(wd)
 	found, problems = append(found, config.PluginSkills(on)...), append(problems, bad...)
 	for _, p := range problems {

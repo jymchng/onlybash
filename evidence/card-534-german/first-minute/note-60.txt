@@ -1,0 +1,8 @@
+=== no language set, LANG=de_DE.UTF-8
+  OnlyBash gibt es auch auf Deutsch: /config
+  interfaceLanguage=de
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

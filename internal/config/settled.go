@@ -112,7 +112,11 @@ func settledLayer(path string, tries int) (*Settings, error) {
 	out := &Settings{}
 	err := readSettled(path, tries, func(data []byte) error {
 		var now Settings
+		data, _ = readable(path, data)
 		if err := decodeKnown(data, &now); err != nil {
+			return err
+		}
+		if err := now.wrongLimit(path); err != nil {
 			return err
 		}
 		s, err := readKnownLayer(path) // reads it again, to say whose it is

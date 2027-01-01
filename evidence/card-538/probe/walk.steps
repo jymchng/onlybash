@@ -1,0 +1,16 @@
+wait_for "trust this folder"; sleep 1; t send-keys Down; sleep .5; t send-keys Enter; wait_for "❯"; sleep 2
+type_(){ t send-keys -l -- "$1"; sleep .6; }
+t send-keys -l "/é"; sleep .8; see "menu with an accent"; t send-keys C-u; sleep .3
+type_ "typed words "; t send-keys -l $'\e[200~pasted text here\e[201~'; sleep .5; t send-keys C-_; sleep .5; see "undo after a paste"; t send-keys C-u; sleep .3
+type_ "!echo stashed"; t send-keys C-s; sleep .5; see "a stashed shell line"; type_ "hello one"; t send-keys Enter; wait_for "You said"; sleep 1; see "after the next message"; t send-keys C-u; sleep .3
+type_ "half written"; t send-keys Up; sleep .3; t send-keys Up; sleep .5; see "up from a draft"; t send-keys C-o; sleep 1; t send-keys C-o; sleep .7; t send-keys Down; sleep .3; t send-keys Down; sleep .5; see "the draft after ctrl+o"; t send-keys C-u; t send-keys C-u; sleep .5
+type_ "slowly please"; t send-keys Enter; sleep 1; type_ "/clear"; t send-keys Enter; sleep .5; type_ "message after clear"; t send-keys Enter; sleep 9; see "a message after clear while it works"
+type_ "!sleep 4; echo shell-done"; t send-keys Enter; sleep 1; type_ "queued one"; t send-keys Enter; sleep .3; type_ "queued two"; t send-keys Enter; sleep 6; see "two messages typed during a shell command"
+t send-keys Escape; sleep .15; t send-keys Escape; sleep 1; see "rewind"; type_ "typed over it"; see "typed over rewind"; t send-keys Escape; sleep .5; t send-keys C-u; sleep .3
+type_ 'calls: [["ask_user_question",{"questions":[{"question":"Which color?","header":"Color","multiSelect":false,"options":[{"label":"Red","description":"r"},{"label":"Blue","description":"b"}]}]}]]'; t send-keys Enter; wait_for "Which color?" ; sleep 1; see "question"; t send-keys Down; t send-keys Down; sleep .3; t send-keys -l $'\e[200~line A\nline B\nline C\e[201~'; sleep .7; see "three pasted lines in the answer"; t send-keys Enter; sleep 3; see "answered"
+type_ "run: sleep 20"; t send-keys Enter; sleep 2; t send-keys Enter; sleep 2; t send-keys Escape; sleep 2; see "stopped a running command"; type_ "and now"; t send-keys Enter; sleep 3; see "after the stop"
+type_ "/plugin"; t send-keys Enter Enter Enter Enter; sleep 2; see "enter held after plugin"; t send-keys Escape; sleep .5; t send-keys Escape; sleep .5
+type_ "see http://localhost:3000日本語 and"; t send-keys Enter; sleep 3; see "link before Japanese"
+python3 -Ic 'import json,sys
+for l in open(sys.argv[1]):
+  r=json.loads(l); print("REQ",[(m["role"],(m["content"] if isinstance(m["content"],str) else json.dumps(m["content"]))[-160:]) for m in r["messages"][1:]][-4:])' $D/req.jsonl > $D/../reqs.txt

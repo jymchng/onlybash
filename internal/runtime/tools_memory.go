@@ -93,6 +93,36 @@ func (r *PermissionRules) RefusesRead(path, root string) bool {
 // refusesRead says why the rules keep path out of a prompt, or "". Nobody
 // can be asked there, so an ask rule refuses too.
 func (r *PermissionRules) refusesRead(path, root string) string {
+	switch d, rule := r.readRule(path, root); d {
+	case ruleDeny:
+		return fmt.Sprintf("denied by the rule %q", rule)
+	case ruleAsk:
+		return fmt.Sprintf("the rule %q asks before it is read", rule)
+	}
+	return ""
+}
+
+// DeniesRead is the deny rule that keeps the file path from being read in a
+// conversation of the project root, or "".
+func (r *PermissionRules) DeniesRead(path, root string) string {
+	if r == nil {
+		return ""
+	}
+	if d, rule := r.readRule(path, root); d == ruleDeny {
+		return rule
+	}
+	return ""
+}
+
+// IsOwnKeyFile reports whether path is one of the files with OnlyBash's own
+// keys, under any name.
+func IsOwnKeyFile(path string) bool {
+	k := findOwnKeys()
+	return k.is(path)
+}
+
+// readRule is the deny rule for reading path, else the ask rule.
+func (r *PermissionRules) readRule(path, root string) (found ruleDecision, by string) {
 	// path may have its links resolved where a rule's folder has not: a
 	// project or home folder behind a link is tried under both names.
 	paths := []string{path}
@@ -106,18 +136,17 @@ func (r *PermissionRules) refusesRead(path, root string) string {
 	if real, err := filepath.EvalSymlinks(root); err == nil && real != root {
 		roots = append(roots, real)
 	}
-	why := ""
 	for _, p := range paths {
 		for _, dir := range roots {
 			switch d, rule := r.decide("read", p, dir); {
 			case d == ruleDeny:
-				return fmt.Sprintf("denied by the rule %q", rule)
+				return d, rule
 			case d == ruleAsk:
-				why = fmt.Sprintf("the rule %q asks before it is read", rule)
+				found, by = d, rule
 			}
 		}
 	}
-	return why
+	return found, by
 }
 
 // memoryInstructions fits the most specific files first so they survive the

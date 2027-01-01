@@ -1,0 +1,40 @@
+     in long response times or overthinking. Use sparingly
+     for the hardest tasks.) · from: chosen in this session
+
+❯ /effort auto
+  ⎿  Effort level set to auto
+
+❯ /effort status
+  ⎿  Effort level: auto (the provider's default)
+
+❯ /effort
+  ⎿  Ultracode on (this session only): dynamic workflows on
+     every task. Effort stays auto.
+
+❯ /effort
+  ⎿  Set effort level to low (saved as your default for
+     standin-1 in new sessions): Quick, straightforward
+     implementation with minimal overhead · Ultracode off
+
+❯ /effort ultracode
+  ⎿  Ultracode on (this session only): dynamic workflows on
+     every task. Effort stays low.
+
+❯ /effort status
+  ⎿  Current effort level: low (Quick, straightforward
+     implementation with minimal overhead) · from: chosen in
+     this session · Ultracode on
+
+❯ /effort ultracode off
+  ⎿  Ultracode off. Effort stays low.
+
+❯ /effort
+  ⎿  Set effort level to turbo (saved as your default for
+     standin-1 in new sessions): A level of your own, sent
+     as it is; only your provider knows what it does
+                                            turbo · /effort
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

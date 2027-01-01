@@ -55,6 +55,9 @@ func (m *model) leaveFor(e *MovedError) {
 	e.Title, e.TitleAuto = firstNonEmptyStr(o.SessionTitle, m.pendingTitle), m.titleAuto
 	e.Permission, e.Effort, e.AddDirs = o.Permission, o.Effort, o.AddDirs
 	e.AllowedTools, e.Denied, e.DebugLog = o.AllowedTools, o.DisallowedTools, o.DebugLog
+	if own := o.kept().Own; own != nil {
+		e.Kept, e.Own = o.Flags(), own
+	}
 	m.moved = e
 }
 

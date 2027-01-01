@@ -434,7 +434,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if focus, ok := invokedCompact(&cfg); ok {
 		return e.typedCompact(runCtx, st, focus)
 	}
-	cfg.said = tr
+	cfg.said, cfg.loaded = tr, nil
 	if state, _ := cfg.batchState(); state == batchPlan {
 		cfg.holdAgents()
 	}
@@ -448,7 +448,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if !st.tools.has("reminder") {
 			return e.answerAlone(st, "/"+name+" does not work here. It needs a conversation that stays open, and the tool reminder, which ONLYBASH_DISABLE_CRON or a deny rule takes away.")
 		}
-		prompt = skills.CommandMarks(name, strings.TrimSpace(args)) + loopPrompt(&cfg, ws.Workspace, args) + hookAdd
+		prompt = cfg.loads(name, "", skills.CommandMarks(name, strings.TrimSpace(args))+loopPrompt(&cfg, ws.Workspace, args)) + hookAdd
 	} else if name, args, ok := invokedBundled(&cfg); ok {
 		text, said, err := e.bundledPrompt(runCtx, &cfg, ws.Workspace, name, args)
 		if berr := e.interruption(runCtx, st); berr != nil {
@@ -461,9 +461,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if said != "" {
 			return e.answerAlone(st, said)
 		}
-		prompt = skills.CommandMarks(name, strings.TrimSpace(args)) + text + hookAdd
-	} else if sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt); ok && forksSkill(st.tools, sk) {
-		said, err := e.typedFork(runCtx, &cfg, st, sk, args)
+		prompt = cfg.loads(name, "", skills.CommandMarks(name, strings.TrimSpace(args))+text) + hookAdd
+	} else if list, args := cfg.typedSkills(); len(list) > 0 && forksSkill(st.tools, list[0]) {
+		said, err := e.typedFork(runCtx, &cfg, st, list[0], args)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
@@ -525,7 +525,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			prompt += fmt.Sprintf("\n[Pasted image %d is %s]", i+1, ref)
 		}
 	}
-	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: append(slices.Clip(cfg.Images), pictures...), Timestamp: now(), TaskID: taskID, Style: st.styleMark}
+	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: append(slices.Clip(cfg.Images), pictures...), Timestamp: now(), TaskID: taskID, Style: st.styleMark, Loaded: loadedIn(prompt, cfg.loaded)}
 	if shown.Files = files; prompt != shown.Text {
 		entry.Shown = &shown
 	}
@@ -757,12 +757,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			st.reasoningOff = true
 			e.emit(&cfg, "model.reasoning_off", map[string]any{"turn": st.turn, "missing": resp.ReasoningOff})
 		}
-		if r := resp.EffortRefused; r != nil {
-			// Once for a provider's model while this process runs.
-			if _, told := effortTold.LoadOrStore(r.Provider+"\x00"+r.Model, true); !told {
-				e.emit(&cfg, "model.effort_off", map[string]any{"turn": st.turn, "provider": r.Provider, "model": r.Model, "effort": r.Effort})
-			}
-		}
+		e.tellEffort(&cfg, st.turn, replied, resp.EffortRefused)
 
 		err = e.charge(&cfg, st, req.Model, sentAt, resp, "")
 		st.land()
@@ -795,7 +790,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			"model":    replied,
 			"effort":   taskEffort(&cfg),
 		}
-		if resp.EffortRefused != nil {
+		if r := resp.EffortRefused; r != nil && r.Used != "" {
+			usage["effort_used"] = r.Used
+		} else if r != nil {
 			usage["effort_refused"] = true
 		}
 		if st.tools.onDemand != nil {
@@ -1457,6 +1454,14 @@ func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
 	data := endPayload(st, "error", err.Error())
 	data["reason"] = failReason(st, err)
+	switch data["reason"] {
+	case "budget_exhausted":
+		if limit := st.meter.limitOver(e.now(st.cfg)); limit != nil {
+			data["limit"] = limit
+		}
+	case "max_turns":
+		data["limit"] = map[string]any{"kind": "turns", "max": st.meter.exec.MaxTurns}
+	}
 	if kind := model.Failure(err); kind != "" {
 		data["failure"] = kind
 	}
@@ -2196,6 +2201,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		if byHook {
 			endData["refused_by_hook"] = true
 		}
+		if out.refusal != nil {
+			endData["refusal"] = out.refusal
+		}
 	}
 	if out.Data["unsandboxed"] == true {
 		endData["unsandboxed"] = true
@@ -2290,9 +2298,6 @@ func (e *EngineImpl) startParallel(ctx context.Context, cfg *Config, st *runStat
 	return out
 }
 
-// effortTold are the providers' models a person was told take no effort.
-var effortTold sync.Map
-
 // taskEffort is the reasoning effort of the run's next request.
 func taskEffort(cfg *Config) string {
 	want := wantedEffort(cfg)
@@ -2311,11 +2316,8 @@ func wantedEffort(cfg *Config) string {
 	if cfg.Task == nil {
 		return ""
 	}
-	switch e := cfg.Task.Metadata["effort"]; e {
-	case "low", "medium", "high", "xhigh", "max":
-		return e
-	}
-	return ""
+	level, _ := model.ReadEffort(cfg.Task.Metadata["effort"])
+	return level
 }
 
 // awaitsAgents reports whether a run waits for its background agents before

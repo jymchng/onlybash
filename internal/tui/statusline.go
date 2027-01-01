@@ -106,12 +106,13 @@ func (m *model) statusInput(cwd string) map[string]any {
 		window["current_usage"] = map[string]any{"input_tokens": l["input_tokens"], "output_tokens": l["output_tokens"],
 			"cache_read_input_tokens": l["cache_read_tokens"], "cache_creation_input_tokens": l["cache_write_tokens"]}
 	}
+	cost, _ := conversationCost(m)
 	session := map[string]any{
 		"session_id": m.sessionID,
 		"cwd":        cwd,
 		"model":      map[string]any{"id": m.opts.Model, "display_name": m.opts.Model},
 		"version":    m.opts.Version,
-		"cost": map[string]any{"total_cost_usd": m.sessCost + agentsCost(m), "total_duration_ms": time.Since(m.launched).Milliseconds(),
+		"cost": map[string]any{"total_cost_usd": cost, "total_duration_ms": time.Since(m.launched).Milliseconds(),
 			"total_api_duration_ms": m.sessAPI.Milliseconds()},
 		"context_window":      window,
 		"exceeds_200k_tokens": in+l["output_tokens"] > 200_000,
@@ -278,8 +279,8 @@ func statusInterval(seconds float64) time.Duration {
 // statusChanged looks after each update whether the status line is due.
 func (m *model) statusChanged(was *model) tea.Cmd {
 	if m.opts.StatusLine.Command == "" || m.opts.Permission == was.opts.Permission && m.ctxUsed == was.ctxUsed && m.statusRequests == was.statusRequests &&
-		m.sessTurns == was.sessTurns && m.sessionID == was.sessionID && m.opts.SessionTitle == was.opts.SessionTitle && m.opts.Model == was.opts.Model &&
-		m.opts.Effort == was.opts.Effort && m.opts.NoThinking == was.opts.NoThinking && m.width == was.width {
+		m.sessTurns == was.sessTurns && m.sessCost == was.sessCost && m.sessionID == was.sessionID && m.opts.SessionTitle == was.opts.SessionTitle && m.opts.Model == was.opts.Model &&
+		m.opts.Effort == was.opts.Effort && m.opts.SavedEffort == was.opts.SavedEffort && m.opts.NoThinking == was.opts.NoThinking && m.width == was.width {
 		return nil
 	}
 	return m.statusLineSoon()
@@ -290,10 +291,12 @@ func (m *model) statusMessage(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case statusDueMsg:
 		if msg.change == m.status.change {
+			m.readLimits()
 			return m.refreshStatusLine()
 		}
 	case statusTimerMsg:
 		if msg.timer == m.status.timer {
+			m.readLimits()
 			return tea.Batch(m.refreshStatusLine(), m.statusTimer())
 		}
 	case surroundingsMsg:

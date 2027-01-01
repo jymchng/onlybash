@@ -29,6 +29,8 @@ type Plain bool
 type Options struct {
 	Execution     core.ExecutionConfig
 	InitialPrompt string
+	// Keep is for a conversation that keeps the flags it was started with.
+	Keep *Keeping
 	// GoalFlow starts a goal-max run once the TUI is up (onlybash
 	// --goal-max, PRD-026).
 	GoalFlow *GoalFlowStart
@@ -189,6 +191,7 @@ type Options struct {
 	TitleAuto              bool // SessionTitle is not a name the person gave
 	AgentHub               bool
 	FromClaudeCode         bool // a first start beside Claude Code: names /import
+	LanguageNote           bool // say that the interface has the locale's language
 	JustUpdated            bool
 }
 
@@ -316,7 +319,7 @@ func RenderHeader(o *Options, width int) string {
 		product = "OnlyBash " + versionLabel(o.Version)
 	}
 	// The header names the model only; the mode lives in the footer.
-	meta := o.Model
+	meta := withEffort(o)
 	if o.MainAgent != "" {
 		meta += " · @" + o.MainAgent
 	}
@@ -1144,7 +1147,7 @@ func RenderEvent(o *Options, ev *core.Event) string {
 	case "context.compacted":
 		before, _ := ev.Data["tokens_before"].(float64)
 		after, _ := ev.Data["tokens_after"].(float64)
-		return st.dim.Render(i18n.F("✻ Conversation compacted · %s → %s tokens",
+		return st.dim.Render(i18n.F("✻ Conversation compacted · %s → %s tokens of messages",
 			humanTokens(int64(before)), humanTokens(int64(after)))) + "\n"
 	case "model.reasoning_off":
 		n, _ := ev.Data["missing"].(float64)
@@ -1162,6 +1165,8 @@ func RenderEvent(o *Options, ev *core.Event) string {
 		return st.yellow.Render("⚠ "+HookMissed(ev.Data)) + "\n"
 	case "model.effort_off":
 		return st.yellow.Render("⚠ "+EffortOff(ev.Data)) + "\n"
+	case "model.effort_limited":
+		return st.yellow.Render("⚠ "+EffortLimited(ev.Data)) + "\n"
 	case "model.learned":
 		return st.yellow.Render("⚠ "+Learned(ev.Data)) + "\n"
 	case "budget.unpriced":
@@ -1295,7 +1300,19 @@ func EffortOff(data map[string]any) string {
 	name, _ := data["provider"].(string)
 	id, _ := data["model"].(string)
 	effort, _ := data["effort"].(string)
-	return i18n.F("%s takes no effort level for %s, so effort %s is left out for now. To never send one: onlybash config set providers.%s.reasoning.efforts '[]'", name, id, effort, name)
+	if text := effortOther(data, name, id, effort); text != "" {
+		return text
+	}
+	return i18n.F("%s takes no effort level for %s, so effort %s is left out for now. To never send one: onlybash config set providers.%s.reasoning.efforts '[]'", name, id, effort, name) + overTheLimit(data)
+}
+
+// EffortLimited words the model.effort_limited event: a level of the extra
+// body is above the limit.
+func EffortLimited(data map[string]any) string {
+	id, _ := data["model"].(string)
+	effort, _ := data["effort"].(string)
+	limit, _ := data["limit"].(string)
+	return i18n.F("The effort %s in ONLYBASH_EXTRA_BODY is not sent: the settings allow %s an effort of %s at most (maxEffortLevel).", termtext.Printable(effort), termtext.Printable(id), limit)
 }
 
 // UnpricedBudget words the budget.unpriced event: a dollar budget that cannot

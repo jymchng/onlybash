@@ -106,6 +106,12 @@ func testConversationSpending(t *testing.T, st Store) {
 			t.Errorf("since %q in %q: %+v %v, want %+v", c.since, c.project, got, err, c.want)
 		}
 	}
+	for session, want := range map[string]core.Spending{"ses_b": b, "ses_none": {}, "": {}} {
+		want.Session, want.Project = "", ""
+		if got, err := st.ConversationSpending(ctx, session); err != nil || got != want {
+			t.Errorf("of %q: %+v %v, want %+v", session, got, err, want)
+		}
+	}
 }
 
 func TestMemorySpending(t *testing.T) {

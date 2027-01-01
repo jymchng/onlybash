@@ -220,7 +220,9 @@ func (e *EngineImpl) preToolUse(ctx context.Context, cfg *Config, st *runState, 
 		}
 		if out.Decision == hooks.Block {
 			decidedBy(ctx, "hook")
-			r := errorResult("A PreToolUse hook refused this call. Its reason: %s", hookText(st.ws, out.Reason))
+			reason := hookText(st.ws, out.Reason)
+			r := errorResult("A PreToolUse hook refused this call. Its reason: %s", reason)
+			r.byHook(reason, "")
 			r.refused = true
 			if out.Stop {
 				r.stop, r.hookStop = true, "Stopped by a PreToolUse hook: "+truncateRunes(out.Reason, hookTextMax)

@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/mentions"
 )
 
 func (b *browser) names(session, query string, isNew bool) (int, []string) {
@@ -43,6 +45,17 @@ func TestFilesAfterAt(t *testing.T) {
 	if _, got := b.names(k.SessionID, "atx", false); len(got) != 1 || got[0] != "notes/a.txt" {
 		t.Errorf("%q", got)
 	}
+	if runtime.GOOS != "windows" {
+		l.write(filepath.Join(l.dir, "notes", "zebra\nplain.txt"), "x")
+		l.write(filepath.Join(l.dir, "notes", "zebra.txt"), "x")
+		l.until("the new file", func() bool {
+			_, got := b.names(k.SessionID, "zebra", false)
+			return slices.Contains(got, "notes/zebra.txt")
+		})
+		if _, got := b.names(k.SessionID, "zebra", false); len(got) != 1 {
+			t.Errorf("a name with a line break is offered: %q", got)
+		}
+	}
 	if st, _ := b.names(k.SessionID, strings.Repeat("a", 301), false); st != 400 {
 		t.Error(st)
 	}
@@ -55,14 +68,14 @@ func TestFilesAfterAt(t *testing.T) {
 	}
 
 	outside := filepath.Join(filepath.Dir(l.dir), "outside.txt")
-	text := "Read @notes/a.txt, @keys/d.txt @../outside.txt @" + filepath.ToSlash(outside) + " @~/x @srv:x://y and @README"
+	text := "Read @notes/a.txt, @keys/d.txt @../outside.txt @" + filepath.ToSlash(outside) + " @~/x @srv:x://y and @README and " + mentions.Written(`say "hi" .txt`)
 	st, body := b.do("POST", "/web/sessions/"+k.SessionID+"/send", map[string]any{"id": "files-0001", "text": text,
-		"mentions": []string{"notes/a.txt", "keys/d.txt", "../outside.txt", filepath.ToSlash(outside), "~/x", "srv:x://y", "not/in/the/text"}}, nil)
+		"mentions": []string{"notes/a.txt", "keys/d.txt", "../outside.txt", filepath.ToSlash(outside), "~/x", "srv:x://y", "not/in/the/text", `say "hi" .txt`}}, nil)
 	var out sent
 	if st != 202 || json.Unmarshal([]byte(body), &out) != nil {
 		t.Fatalf("%d %s", st, body)
 	}
-	if got := l.over(out.TaskID).Metadata[core.MetaFileMentions]; got != "notes/a.txt\nkeys/d.txt" {
+	if got := l.over(out.TaskID).Metadata[core.MetaFileMentions]; got != "notes/a.txt\nkeys/d.txt\nsay \"hi\" .txt" {
 		t.Errorf("%q", got)
 	}
 	var said strings.Builder

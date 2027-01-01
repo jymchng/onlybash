@@ -212,7 +212,7 @@ func claudeKey(text string) (string, error) {
 // disables the key. Missing file: none.
 func readKeybindings() (keyFile, error) {
 	f := keyFile{keys: map[string]string{}}
-	data, err := os.ReadFile(keybindingsPath())
+	data, err := disk.ReadFile(keybindingsPath())
 	if errors.Is(err, os.ErrNotExist) {
 		return f, nil
 	}
@@ -389,7 +389,7 @@ func (m *model) panelContexts() (names string, field bool) {
 	case m.skillsPanel != nil:
 		return "Settings Select Global", m.skillsPanel.searching
 	case m.info != nil && (m.info.effort != nil || m.info.speed != nil):
-		return "EffortSlider Select Global", false
+		return "EffortSlider Select Global", m.info.effort.typing()
 	case m.info != nil && m.info.help:
 		return "Help Tabs Select Global", false
 	case m.info != nil:

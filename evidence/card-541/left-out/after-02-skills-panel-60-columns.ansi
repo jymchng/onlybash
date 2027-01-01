@@ -1,0 +1,30 @@
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-541/w/proj
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSkills[0m
+  [38;5;245m2 skills[39m
+
+  [38;5;245m⌕ Search skills…[39m
+
+  [38;5;37m❯[39m [38;5;42m✔[39m [38;5;37mnotes-only   [39m   [38;5;245muser · < 20 tokens[39m
+    [38;5;42m✔[39m release-notes   [38;5;245muser · < 20 tokens[39m
+    19 bundled skills[38;5;245m · → to open[39m
+
+  [38;5;245mfrom ~/.claude/skills/notes-only/SKILL.md[39m
+  [38;5;214m⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/gone:[39m
+  [38;5;214ma link to ../nowhere, which is not there. Correct or[39m
+  [38;5;214mremove the link[39m
+  [38;5;214m⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/loop:[39m
+  [38;5;214ma link that leads back to itself (by way of loop).[39m
+  [38;5;214mCorrect or remove the link[39m
+  [38;5;214m⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/[39m
+  [38;5;214mlower: skill.md must be called SKILL.md, in these[39m
+  [38;5;214mletters. Rename it[39m
+  [38;5;214m⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/[39m
+  [38;5;214mnofile: no SKILL.md in this folder, so it is no skill.[39m
+  [38;5;214mWrite one, or remove the folder[39m
+  [38;5;214mand 2 more: onlybash skills[39m
+
+  [38;5;245m↑/↓ to navigate · space to change · / to search · t to[39m
+  [38;5;245msort · esc to close[39m
+

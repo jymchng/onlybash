@@ -63,7 +63,7 @@ func askAboutImports(dir string, again bool, in *person, w, stderr io.Writer) bo
 		return false
 	case folderLater:
 		if !quiet {
-			fmt.Fprintln(w, "Not decided. They are left out for now.")
+			fmt.Fprintln(w, in.words().f("Not decided. They are left out for now."))
 		}
 		return true
 	}
@@ -78,9 +78,9 @@ func askAboutImports(dir string, again bool, in *person, w, stderr io.Writer) bo
 	switch {
 	case quiet:
 	case answer == folderYes:
-		fmt.Fprintln(w, "They are loaded from the next task on.")
+		fmt.Fprintln(w, in.words().f("They are loaded from the next task on."))
 	default:
-		fmt.Fprintln(w, "They are left out. To change that: onlybash trust")
+		fmt.Fprintln(w, in.words().f("They are left out. To change that: onlybash trust"))
 	}
 	return true
 }
@@ -89,26 +89,27 @@ func askAboutImports(dir string, again bool, in *person, w, stderr io.Writer) bo
 const importsMean = "Yes sends them to the model with every task here, with what they import and whatever such files the project names later. No leaves them out. You are asked once."
 
 // importsFound says what the question is about.
-func importsFound(outside []memory.Loaded) string {
+func importsFound(outside []memory.Loaded, w words) string {
 	if slices.ContainsFunc(outside, func(f memory.Loaded) bool { return f.File.Above }) {
-		return "Instructions from outside the folder, as imports of this project's files or as rules of a folder above it"
+		return w.f("Instructions from outside the folder, as imports of this project's files or as rules of a folder above it.")
 	}
-	return "Instruction files of this project import files from outside the folder"
+	return w.f("Instruction files of this project import files from outside the folder.")
 }
 
 // importsDialog is the question as a dialog. The paths are the project's:
 // they stand behind a bar.
 func importsDialog(dir string, outside []memory.Loaded, r *lipgloss.Renderer) *trustDialog {
+	w := wordsFor(trustTexts)
 	d := (&trustDialog{
-		title: "Load files from outside this folder?", about: dir,
-		text: importsFound(outside) + ". " + importsMean,
-		yes:  "Yes, load them", no: "No, leave them out", esc: "decide later",
+		title: w.f("Load files from outside this folder?"), about: dir,
+		text: importsFound(outside, w) + " " + w.f(importsMean),
+		yes:  w.f("Yes, load them"), no: w.f("No, leave them out"), esc: w.f("decide later"), words: w,
 	}).styled(r)
 	d.details = func(width int) (out []string) {
 		for _, f := range outside {
-			from := "from @" + f.Named + " in " + f.From
+			from := w.f("from @%s in %s", f.Named, f.From)
 			if f.File.Above {
-				from = "a rule of " + f.From
+				from = w.f("a rule of %s", f.From)
 			}
 			for i, text := range []string{f.File.Path(), from} {
 				for _, l := range hardLines(termtext.Printable(text), width-6-2*i) {
@@ -123,32 +124,24 @@ func importsDialog(dir string, outside []memory.Loaded, r *lipgloss.Renderer) *t
 
 // askImportsOnLine is the question where no dialog can be shown.
 func askImportsOnLine(outside []memory.Loaded, in *person, w io.Writer) folderAnswer {
-	say(w, "\n%s:\n", importsFound(outside))
+	words := in.words()
+	say(w, "\n%s\n", importsFound(outside, words))
 	for _, f := range outside[:min(len(outside), importsShown)] {
 		fmt.Fprintf(w, "  %s\n", termtext.Printable(f.File.Path()))
 		if f.File.Above {
-			fmt.Fprintf(w, "    a rule of %s\n", termtext.Printable(f.From))
+			fmt.Fprintf(w, "    %s\n", words.f("a rule of %s", termtext.Printable(f.From)))
 			continue
 		}
-		from, in := "    from @"+termtext.Printable(f.Named)+" in", termtext.Printable(f.From)
-		if wide := termtext.Width(w); wide > 0 && ansi.StringWidth(from+" "+in) > wide {
-			in = "\n      " + in // whole, on a row of its own
-		} else {
-			in = " " + in
+		file := termtext.Printable(f.From)
+		from := "    " + words.f("from @%s in %s", termtext.Printable(f.Named), file)
+		if wide := termtext.Width(w); wide > 0 && ansi.StringWidth(from) > wide {
+			from = strings.TrimSuffix(from, " "+file) + "\n      " + file // whole, on a row of its own
 		}
-		fmt.Fprintln(w, from+in)
+		fmt.Fprintln(w, from)
 	}
 	if n := len(outside) - importsShown; n > 0 {
-		fmt.Fprintf(w, "  and %d more\n", n)
+		fmt.Fprintf(w, "  %s\n", words.f("and %d more", n))
 	}
-	say(w, "\n%s\nLoad files from outside this folder? [y/n] ", importsMean)
-	line, _ := in.ReadString('\n')
-	switch strings.ToLower(strings.TrimSpace(line)) {
-	case "y", "yes":
-		return folderYes
-	case "n", "no":
-		return folderNo
-	}
-	fmt.Fprintln(w)
-	return folderLater
+	say(w, "\n%s\n", words.f(importsMean))
+	return in.yesNo(words, w, "Load files from outside this folder? [y/n]")
 }

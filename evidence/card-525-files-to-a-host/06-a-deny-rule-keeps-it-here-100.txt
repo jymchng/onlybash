@@ -1,0 +1,40 @@
+❯ [Image #1]What is in the picture?
+
+Thought for 0s
+
+● Hello from the stand-in. You said: [Image #1]What is in the picture?
+
+✻ Brewed for 0s · done 06:25 · 120 tokens
+
+❯ [File plan (new).txt → gpu] what does it say?
+
+⚠ /tmp/x/proj/plan (new).txt was sent to gpu.
+
+Thought for 0s
+
+● Hello from the stand-in. You said: 09a10ec25fdd2fc5481926f8c4/plan (new).txt' what does it say?
+
+✻ Pondered for 0s · done 06:25 · 120 tokens
+
+❯ run: cat /tmp/x/there/.onlybash/received/*/plan*
+
+● Bash(cat /tmp/x/there/.onlybash/received/*/plan*)
+  ⎿  The plan is to ship on Friday.
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"The plan
+  is to ship on Friday.\n","timed_out":false}
+
+✻ Noodled for 0s · done 06:26 · 240 tokens
+
+⚠ Goes to gpu with this prompt: /tmp/x/proj/notes.txt (a link to
+  /tmp/x/proj/plan (new).txt)
+
+✗ /tmp/x/proj/secrets/db.txt was not sent: it is on this computer, and the
+  agent looks for this path on gpu. The rule Read(./secrets/**) denies reading it.
+───────────────────────────────────────────────────────────────────────────────────────── gpu:demo ─
+❯ /tmp/x/proj/secrets/db.txt
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

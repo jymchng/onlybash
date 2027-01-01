@@ -250,7 +250,7 @@ func (m *model) startFlow(command string, req client.StartWorkflowRequest) tea.C
 				return flowStartedMsg{err: err}
 			}
 			sid = sess.ID
-			carryModel(ctx, c, modelFrom, sid)
+			c.CarryModel(ctx, modelFrom, sid)
 		}
 		if permission != "" {
 			if err := c.SetPermissionMode(ctx, sid, string(permission)); err != nil {

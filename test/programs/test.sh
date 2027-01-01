@@ -30,6 +30,7 @@ try() { # NAME PROGRAM...
 		echo "ok   $name"
 	else
 		echo "FAIL $name (exit code $rc)"; cat "$work/out" "$work/err"; ls; bad=1
+		echo "end of the daemon's log:"; tail -c 3000 "$ONLYBASH_HOME/daemon.log" || true
 	fi
 }
 try ask.py python3 "$root/examples/programs/ask.py"

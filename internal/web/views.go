@@ -46,11 +46,14 @@ type task struct {
 	StartedAt  *time.Time         `json:"started_at,omitempty"`
 	FinishedAt *time.Time         `json:"finished_at,omitempty"`
 	Spent      *core.TaskSpending `json:"spent,omitempty"`
+	// Aside: a side question in a copy that is deleted, and no conversation.
+	Aside bool `json:"aside,omitempty"`
 }
 
 func viewTask(t *core.Task) task {
 	v := task{ID: t.ID, SessionID: t.SessionID, ParentID: t.ParentTaskID, State: t.State, Input: t.Input, Result: t.Result, Error: t.Error,
-		CreatedAt: t.CreatedAt, StartedAt: t.StartedAt, FinishedAt: t.FinishedAt, Spent: t.Spent}
+		CreatedAt: t.CreatedAt, StartedAt: t.StartedAt, FinishedAt: t.FinishedAt, Spent: t.Spent,
+		Aside: t.Metadata["no_session_persistence"] == "true" && t.Metadata["tools"] == "none"}
 	if dir := t.Metadata["project_dir"]; dir != "" {
 		v.Metadata = map[string]string{"project_dir": dir}
 	}

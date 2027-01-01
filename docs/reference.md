@@ -35,7 +35,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash trust [--hash HASH\|--revoke] [FOLDER]` | Say whether you trust a git repository, or outside git a folder's own `settings.local.json`, and whether its instruction files may import files from outside | [configuration.md](configuration.md#trusting-a-folder) |
 | `onlybash auto-mode defaults\|config\|critique\|reset` | The rules that auto mode goes by, as JSON: the built-in ones, or those that count with yours (`--label PREFIX`: only those that begin so). `critique` asks the model what is wrong with yours, `reset` removes them (`--yes`: without a question) | [configuration.md](configuration.md#auto-mode) |
 | `onlybash hooks list\|approve\|deny\|revoke` | Command hooks of this folder and your decision about them | [configuration.md](configuration.md#hooks) |
-| `onlybash skills`, `skills path` | Skills and where they are found | [skills-and-mcp.md](skills-and-mcp.md) |
+| `onlybash skills`, `skills path` | Skills, [what is wrong with one](skills-and-mcp.md#a-skill-that-does-not-show-up), and where they are found | [skills-and-mcp.md](skills-and-mcp.md) |
 | `onlybash schedule add\|list\|show\|pause\|resume\|run\|rm` | Prompts that start at a time (`--at`) or repeatedly (`--every 2h`, `--daily 09:00`, `--weekly "mon,wed 09:00"`), in a new session of a folder or in `--session ID`. `add` shows the schedule and asks to confirm, so it needs a terminal. Nobody is there to answer: what needs approval is refused, and `bypassPermissions` applies only when `--permission-mode` names it. Missed slots become one run, three failures in a row pause it (not those of a provider that is down or limits the rate), and repeating schedules expire after 30 days unless `--expires DATE\|never`. **After a reboot or `onlybash stop`, nothing runs until OnlyBash is next used** | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash cleanup --dry-run [--json]` | List the old conversations that `cleanupPeriodDays` will delete; it deletes nothing itself | [configuration.md](configuration.md#deleting-old-conversations) |
 | `onlybash purge [PATH\|--all] [--dry-run] [-y\|--yes] [-i\|--interactive] [--json]` | Delete what OnlyBash keeps about one project on this computer, or with `--all` about every one; without a folder you pick one; lists it and asks first | [configuration.md](configuration.md#deleting-what-is-kept-about-a-project) |
@@ -51,7 +51,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash stop [ID]` | Stop a session's work, or the daemon with no id | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash respawn ID\|--all` | Restart a session, running or stopped, from its saved conversation; `--all`: every one that is working | [tui.md](tui.md#standalone-agent-hub) |
 | `onlybash kill ID` | Stop a session and keep its conversation | [OPERATIONS.md](OPERATIONS.md) |
-| `onlybash doctor` | Check the installation: version, settings files (each parsed), daemon, [browser UI](web.md) (whether it runs and from where it can be reached), the provider in use (asks it for its models with your key, so a wrong key, address, proxy or certificate shows; credit and limits do not), variables of MCP servers that are not set or held back; exits 1 when it finds issues | — |
+| `onlybash doctor` | Check the installation: version, settings files (each parsed), agent files and [skills](skills-and-mcp.md#a-skill-that-does-not-show-up) that cannot be used, daemon, [browser UI](web.md) (whether it runs and from where it can be reached), the provider in use (asks it for its models with your key, so a wrong key, address, proxy or certificate shows; credit and limits do not), variables of MCP servers that are not set or held back; exits 1 when it finds issues | — |
 | `onlybash rm ID\|NAME` | Take a finished background session off the `agents` list; the conversation is kept for `--resume`. A session still working is refused | — |
 | `onlybash logs [ID\|NAME]` | A session's recent conversation (by id or part of its name), or the daemon log with no session | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash update [--check] [--force]` | Install the latest release; `--force` also when you have it | [README](../README.md) |
@@ -80,7 +80,9 @@ decide goals. A prompt argument beside `--goal-max` is a usage error.
   `ask_user_question` and record their assumptions; a give-up question is
   answered "Stop", so the run fails. Text output prints progress lines on
   stderr and the summary on stdout; `--output-format json` prints one
-  `{"type":"result","subtype":"goal_flow","is_error","workflow_run_id","session_id","state","reason","summary","files_affected","goals":[{"goal_id","text","status","attempts"}],"usage","duration_ms"}`;
+  `{"type":"result","subtype":"goal_flow","is_error","workflow_run_id","session_id","state","reason","summary","files_affected","goals":[{"goal_id","text","status","attempts"}],"usage","duration_ms"}`
+  (the tokens in `usage` are those of the phases' own replies; `cost_usd` has their
+  subagents too, and is `null` when a phase's model has no price);
   background shells still running are reported as with plain `-p`
   (`background_shells`, or one line on stderr);
   `stream-json` prints every run event as `{"type":"system","subtype":"workflow","event":…}`
@@ -195,7 +197,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--require-hooks` | Fail before the first model call if a configured hook would not run |
 | `--disable-slash-commands` | No command menu or slash commands (text starting with `/` goes to the model) and no skills |
 | `--ax-screen-reader` | Plain, labelled lines of text for a screen reader instead of the full-screen view ([Accessibility](tui.md#accessibility)); nothing changes for `-p` |
-| `--effort LEVEL` | Reasoning effort for each turn: `low`, `medium`, `high`, `xhigh`, `max`. Anthropic gets `output_config.effort`; OpenAI-compatible `reasoning_effort` and ChatGPT `reasoning.effort` get low/medium/high (xhigh and max send high, unless the provider's `reasoning.efforts` lists them: DeepSeek takes max). A provider that refuses it is asked again without; `reasoning.efforts` `[]` never sends one. For this run only; without it the saved level applies ([order](configuration.md#reasoning-effort)) |
+| `--effort LEVEL` | Reasoning effort for each turn: `low`, `medium`, `high`, `xhigh`, `max`. Anthropic gets `output_config.effort`; OpenAI-compatible `reasoning_effort` and ChatGPT `reasoning.effort`. [Another word](configuration.md#a-level-of-your-own) is sent as it is. A provider that refuses a level gets the next lower one; `reasoning.efforts` says what it takes, and `[]` never sends one. For this run only; without it the saved level applies ([order](configuration.md#reasoning-effort)) |
 | `--tools LIST` | Built-in tools to offer: `""` for none, `default` for all, or names (`Bash,Edit,Read`); MCP tools stay. A name that is no tool is said on stderr |
 | `--include-partial-messages` | With `-p --output-format stream-json`: also print text as `stream_event` objects (`message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_stop`) |
 | `--forward-subagent-text` | With `-p --output-format stream-json`: also print what subagents say, and those at every depth, as `assistant` and `user` lines whose `parent_tool_use_id` is the call that started the subagent. Without it these lines have the task and the tool calls of the agent's own subagents. `ONLYBASH_FORWARD_SUBAGENT_TEXT=1` does the same |
@@ -215,6 +217,8 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--agent NAME` | Run the conversation as an [agent file](agents.md#a-whole-conversation-as-an-agent) or as an agent of the server (id or name); goes before the setting `agent`, and `""` turns that off |
 | `--json` | Machine-readable output |
 
+With `--continue` and `--resume` give the flags again: only a conversation in the background keeps those it was started with ([the table](tui.md#flags-when-you-open-a-conversation-again)). `--restricted` always stays.
+
 ### What a script reads from `-p`
 
 What may change in which version, exit codes and two example programs: [programs.md](programs.md).
@@ -227,14 +231,15 @@ last of them. The names are those of Claude Code's Agent SDK. Each line has a
 | --- | --- |
 | `system`/`init`, the first one | `cwd`, `model`, `permissionMode`; `tools` (names); `mcp_servers` (`name`, `status`: `connected`, `failed`, `needs-auth`, `pending` while it waits for your approval, `disabled`, also when the settings block it); `mcp_server_errors` (`--mcp-config` entries that name no server: `name`, `type`, `message`); `slash_commands` (what a prompt can start with: skills, commands, and OnlyBash's own that [work with `-p`](#slash-commands), such as `model`); `skills`; `agents`; `output_style`; `onlybash_version`; `capabilities` with stream-json input (`interrupt`, and `can_use_tool` when [questions](#questions-to-the-program-and-interrupts) come to you); `plugins` (`name`, `path`); `plugin_errors` (`plugin`, `type`, `message`, and `path` for a `--plugin-dir`). The two error lists are absent when there is nothing to say |
 | `system`/`api_retry` | A model request waits to be sent again: `attempt`, `max_retries`, `retry_delay_ms`, `error_status` (`null` without an answer), `error` (`rate_limit`, `overloaded`, `server_error`, `authentication_failed`, `unknown`); `no_response` (`waited_ms`, `retry_wait_ms`) when the provider did not begin to answer in time |
-| `system`/`compact_boundary` | The conversation was summarised: `compact_metadata` with `trigger` (`manual`, or `auto`, also for a request that was too long), `pre_tokens` and `post_tokens` |
+| `system`/`compact_boundary` | The conversation was summarised: `compact_metadata` with `trigger` (`manual`, or `auto`, also for a request that was too long), `pre_tokens` and `post_tokens`: an estimate for the messages alone, without the system prompt and the tools, which stay |
 | `system`/`permission_denied` | A call was refused: `tool_name`, `tool_use_id`, `message` (what the model was told), and `agent_id` when it was a subagent's. Not for a refusal by a `PreToolUse` hook, and never with `--permission-prompt-tool` |
 | `system`/`hook_started`, `system`/`hook_response` | A hook began or ended: `hook_id`, `hook_name` (`Setup:init`, `PreToolUse:Bash`), `hook_event`; the second also `stdout`, `stderr`, `output` (both), `exit_code` and `outcome` (`success`, `error`, `cancelled`) |
 | `result`, the last one | `subtype`, `is_error`, `result`, `num_turns`, `duration_ms`, `duration_api_ms`, `stop_reason` (why the model's last reply ended; `tool_deferred` when a hook put a call off, which `deferred_tool_use` names), `terminal_reason` (why the run ended), `usage`, `modelUsage`, `total_cost_usd`, `permission_denials` (`tool_name`, `tool_use_id`, `tool_input`; every refused call, by a hook and of a subagent too); after a success also `ttft_ms` (how long the first reply took) and [`earlier_results`](#answers-before-the-last-one); after a failure `errors`, a list with the text that is in `result` too, and `api_error_status` when the provider answered with an HTTP error |
 
 `usage` counts the conversation's own requests, with
 `cache_read_input_tokens` and `cache_creation_input_tokens`. `modelUsage` and
-`total_cost_usd` count subagents and goal checks too, as in Claude Code.
+`total_cost_usd` count subagents, workflows and goal checks too, as in Claude Code.
+`webSearchRequests` are the searches that the provider made and charged, which are in the cost.
 
 **`total_cost_usd` is `null` when the price of a model is not known**, also when
 only one of several has none; that model's `costUSD` in `modelUsage` is `null`.
@@ -467,7 +472,7 @@ one and say its id. A value that is wrong, and a command that only the terminal 
 | `/ship [level] [pr] [+bot]`, `/ship stop`, `/ship terms` | Commit, push and open a pull request, review it, and look after it until you merge it: [`/ship` and `/steward`](skills-and-mcp.md#bundled-ship-and-steward) |
 | `/steward [pr] [+bot]`, `/steward stop` | Look after the open pull request of this branch, without a review ([skills-and-mcp.md](skills-and-mcp.md#bundled-ship-and-steward)) |
 | `/schedule`, `/schedule add …` | List the scheduled prompts, or add one with the arguments of `onlybash schedule add`; it is saved only after `y` |
-| `/effort [LEVEL] [--session]` | Set the reasoning effort for the next turns and save it for the model in use: low, medium, high, xhigh. `max`, and any level with `--session`, is for this session only. `auto` removes the saved level; without a level, or with `status`, it says the level and where it comes from |
+| `/effort [LEVEL] [--session]` | Set the reasoning effort for the next turns and save it for the model in use: low, medium, high, xhigh, or [a word that your provider knows](configuration.md#a-level-of-your-own). `max`, and any level with `--session`, is for this session only. `auto` removes the saved level; without a level it opens the slider, which has a place for your own word too; `status` says the level and where it comes from |
 | `/add-dir <path>` | Let the file tools use another folder from the next turn, with its skills, commands and agents, as `--add-dir` does |
 | `/cd <path>` | Go on with the conversation in another folder, with its settings and rules ([Cd rules](configuration.md#where-cd-may-go)) |
 | `/sandbox [auto-allow\|regular\|off]` | Run this project's commands in the [command sandbox](configuration.md#command-sandbox), or not |

@@ -11,11 +11,24 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // Card P32, end to end: maxEffortLevel holds for --effort, for a skill's
-// effort and for a subagent's.
+// effort and for a subagent's, wherever that comes from. Without a limit each
+// of them arrives, so the test sees what it is about.
 func TestMaxEffortLevelHolds(t *testing.T) {
+	for name, level := range map[string][2]string{"known": {"max", "high"}, "their own": {"turbo", "warp"}} {
+		t.Run(name, func(t *testing.T) {
+			maxEffortLevelHolds(t, `{"maxEffortLevel":"low"}`, level[0], level[1], "low low low low low")
+		})
+		t.Run(name+", no limit", func(t *testing.T) {
+			maxEffortLevelHolds(t, `{}`, level[0], level[1], strings.Join([]string{level[0], level[1], level[1], level[0], level[0]}, " "))
+		})
+	}
+}
+
+func maxEffortLevelHolds(t *testing.T, settings, chosen, inFiles, want string) {
 	var asked []string
 	w := newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
 		if len(req.Tools) == 0 { // the title's
@@ -24,30 +37,40 @@ func TestMaxEffortLevelHolds(t *testing.T) {
 		asked = append(asked, req.Effort)
 		return answer("ok"), nil
 	})
-	writeSettings(t, config.Home(), `{"maxEffortLevel":"low"}`)
+	writeSettings(t, config.Home(), settings)
 	dir := filepath.Join(config.Home(), "skills", "probe")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\ndescription: d\neffort: high\n---\nDo it"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\ndescription: d\neffort: "+inFiles+"\n---\nDo it"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	project := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(project, ".claude", "agents"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(project, ".claude", "agents", "scout.md"), []byte("---\nname: scout\ndescription: d\neffort: high\n---\nLook."), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(project, ".claude", "agents", "scout.md"), []byte("---\nname: scout\ndescription: d\neffort: "+inFiles+"\n---\nLook."), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	md := map[string]string{ProjectDirKey: project, "effort": "max"}
+	md := map[string]string{ProjectDirKey: project, "effort": chosen}
 	parent := waitTask(t, w.srv, w.mustSubmit("", "hello", md))
 	waitTask(t, w.srv, w.mustSubmit(parent.SessionID, "/probe", md))
 	d := &delegator{exec: w.srv.executor, parent: parent}
 	if _, err := d.Delegate(t.Context(), "scout", "work"); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(asked, " "); got != "low low low" {
-		t.Errorf("effort of the requests: %q", got)
+	// The variable for subagents, and what the call says.
+	if err := os.WriteFile(filepath.Join(project, ".claude", "agents", "plain.md"), []byte("---\nname: plain\ndescription: d\n---\nLook."), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ONLYBASH_SUBAGENT_EFFORT", chosen)
+	for _, opts := range []runtime.DelegationOptions{{}, {Effort: chosen}} {
+		if _, err := d.Delegate(runtime.WithDelegationOptions(t.Context(), opts), "plain", "work"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := strings.Join(asked, " "); got != want {
+		t.Errorf("effort of the requests: %q, want %q", got, want)
 	}
 }
 

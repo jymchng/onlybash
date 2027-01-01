@@ -113,7 +113,7 @@ func unreadSettings() []string {
 			continue
 		}
 		if err == nil {
-			err = config.CheckSettings(data)
+			err = config.CheckSettingsFile(p, data)
 		}
 		if err != nil {
 			out = append(out, i18n.F("Rules in %s are not shown, the file cannot be read: %s. Correct it (onlybash config check), then ctrl+r.", p, rootCause(err)))
@@ -168,10 +168,10 @@ func (m *model) permRules(list string) []config.PermissionRule {
 	switch list {
 	case "allow":
 		if !config.ManagedOnly().AllowManagedPermissionRulesOnly {
-			flags = m.opts.AllowedTools
+			flags = m.flagRules("allowed_tools", m.opts.AllowedTools)
 		}
 	case "deny":
-		flags = m.opts.DisallowedTools
+		flags = m.flagRules("disallowed_tools", m.opts.DisallowedTools)
 	}
 	for _, f := range flags {
 		if !seen[f] {
@@ -290,7 +290,7 @@ func (m *model) handlePermissionsKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	case "/":
-		if s.tab != permTabBlocked && s.tab != permTabWorkspace {
+		if s.tab != permTabBlocked && s.tab != permTabWorkspace && (s.focus || s.search == "") { // else it is part of what is searched
 			s.focus = false
 			return nil
 		}
@@ -304,7 +304,7 @@ func (m *model) handlePermissionsKey(msg tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	if msg.Type == tea.KeyRunes || msg.Type == tea.KeySpace {
-		s.search += string(msg.Runes)
+		s.search += typedLine(msg.Runes)
 		if msg.Type == tea.KeySpace && len(msg.Runes) == 0 {
 			s.search += " "
 		}
@@ -409,7 +409,7 @@ func (m *model) permFormKey(msg tea.KeyMsg) {
 		}
 	default:
 		if msg.Type == tea.KeyRunes {
-			f.input += string(msg.Runes)
+			f.input += typedLine(msg.Runes)
 		} else if msg.Type == tea.KeySpace {
 			f.input += " "
 		}

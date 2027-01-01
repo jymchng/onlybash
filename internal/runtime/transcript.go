@@ -58,6 +58,8 @@ type TranscriptEntry struct {
 	// Carried says where a summary has the parts that stay after it word for
 	// word (compact_carry.go).
 	Carried []CarriedPart `json:"carried,omitempty"`
+	// Loaded says where a prompt has the instructions of skills.
+	Loaded []CarriedPart `json:"loaded,omitempty"`
 	// MentionBytes is how much at the end of Content was added for mentioned
 	// files, CommandBytes how much at its start names a command. Only read:
 	// entries written before there was Shown may have them.
@@ -147,7 +149,7 @@ func (t *Transcript) Load() error {
 	defer func() { t.loadedLocked(info, kept) }()
 	data, err := kept, error(nil)
 	if !ok {
-		data, err = os.ReadFile(t.path)
+		data, err = disk.ReadFile(t.path)
 	}
 	if errors.Is(err, os.ErrNotExist) {
 		t.resetCacheLocked(nil)

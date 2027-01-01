@@ -63,7 +63,7 @@ func (m *model) forkCommand(args string) tea.Cmd {
 			out.err = errGitSlow // not the daemon, which nobody has asked yet
 			return out
 		}
-		if out.id, out.err = copySession(ctx, c, agentID, ws, from); out.err != nil {
+		if out.id, out.err = c.CopyConversation(ctx, agentID, ws, from); out.err != nil {
 			return out
 		}
 		if out.err = c.SetPermissionMode(ctx, out.id, string(execution.PermissionMode)); out.err != nil {
@@ -74,6 +74,9 @@ func (m *model) forkCommand(args string) tea.Cmd {
 		}
 		_ = c.MarkCopy(ctx, out.id, from) // for /tasks; an older daemon has no such field
 		if prompt == "" {
+			if Limits(meta) { // its first prompt keeps them
+				out.err = c.Opened(ctx, out.id, meta)
+			}
 			return out
 		}
 		_, out.err = c.SubmitTask(ctx, agentID, client.TaskSubmit{Input: prompt, SessionID: out.id, Execution: &execution, Metadata: meta}, "")

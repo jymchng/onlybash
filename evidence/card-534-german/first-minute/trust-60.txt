@@ -1,0 +1,216 @@
+=== en · the question
+  Do you trust this folder?
+
+  /tmp/work/shapes
+
+  It is a git repository you have not trusted yet.
+  OnlyBash works with its files and runs git there, and a
+  repository's own git configuration can start programs.
+
+  Settings files that count after a yes:
+    .onlybash/settings.json
+    .onlybash/settings.local.json
+      ⚠ can run commands: apiKeyHelper, env
+    .mcp.json   ⚠ cannot be read
+  Hooks, plugins and the repository's MCP servers are
+  asked about again before they run.
+
+  Its local settings turn on, unless git tracks the file:
+  │ /tmp/work/shapes/.onlybash/settings.
+  │ local.json: apiKeyHelper = "./key.sh"
+  │ /tmp/work/shapes/.onlybash/settings.
+  │ local.json: env.GIT_PAGER = "less"
+
+  ❯ No, exit
+    Yes, I trust this folder
+
+  ↑/↓ to choose · enter to confirm · esc to leave
+
+=== en · text is typed
+  Do you trust this folder?
+
+  /tmp/work/shapes
+
+  It is a git repository you have not trusted yet.
+  OnlyBash works with its files and runs git there, and a
+  repository's own git configuration can start programs.
+
+  Settings files that count after a yes:
+    .onlybash/settings.json
+    .onlybash/settings.local.json
+      ⚠ can run commands: apiKeyHelper, env
+    .mcp.json   ⚠ cannot be read
+  Hooks, plugins and the repository's MCP servers are
+  asked about again before they run.
+
+  Its local settings turn on, unless git tracks the file:
+  │ /tmp/work/shapes/.onlybash/settings.
+  │ local.json: apiKeyHelper = "./key.sh"
+  │ /tmp/work/shapes/.onlybash/settings.
+  │ local.json: env.GIT_PAGER = "less"
+
+  ❯ No, exit
+    Yes, I trust this folder
+
+  Text is no answer: ↑/↓ to choose, then enter · esc to
+  leave
+
+=== en · down: the yes
+  Do you trust this folder?
+
+  /tmp/work/shapes
+
+  It is a git repository you have not trusted yet.
+  OnlyBash works with its files and runs git there, and a
+  repository's own git configuration can start programs.
+
+  Settings files that count after a yes:
+    .onlybash/settings.json
+    .onlybash/settings.local.json
+      ⚠ can run commands: apiKeyHelper, env
+    .mcp.json   ⚠ cannot be read
+  Hooks, plugins and the repository's MCP servers are
+  asked about again before they run.
+
+  Its local settings turn on, unless git tracks the file:
+  │ /tmp/work/shapes/.onlybash/settings.
+  │ local.json: apiKeyHelper = "./key.sh"
+  │ /tmp/work/shapes/.onlybash/settings.
+  │ local.json: env.GIT_PAGER = "less"
+
+    No, exit
+  ❯ Yes, I trust this folder
+
+  ↑/↓ to choose · enter to confirm · esc to leave
+
+=== en · then: files from outside the folder
+  Load files from outside this folder?
+
+  /tmp/work/shapes
+
+  Instruction files of this project import files from
+  outside the folder. Yes sends them to the model with
+  every task here, with what they import and whatever such
+  files the project names later. No leaves them out. You
+  are asked once.
+
+  │ /tmp/home/notes.md
+  │   from @~/notes.md in /tmp/work/shap
+  │   es/AGENTS.md
+
+  ❯ No, leave them out
+    Yes, load them
+
+  ↑/↓ to choose · enter to confirm · esc to decide later
+
+=== de · the question
+  Vertraust du diesem Ordner?
+
+  /tmp/work/shapes
+
+  Er ist ein git-Repository, dem du noch nicht vertraut
+  hast. OnlyBash arbeitet mit seinen Dateien und führt
+  dort git aus, und die eigene git-Konfiguration eines
+  Repositorys kann Programme starten.
+
+  Einstellungsdateien, die nach einem Ja gelten:
+    .onlybash/settings.json
+    .onlybash/settings.local.json
+      ⚠ kann Befehle ausführen: apiKeyHelper, env
+    .mcp.json   ⚠ nicht lesbar
+  Bevor Hooks, Plugins und die MCP-Server des Repositorys
+  laufen, wirst du noch einmal gefragt.
+
+  Seine lokalen Einstellungen schalten ein, sofern git die
+  Datei nicht verfolgt:
+  │ /tmp/work/shapes/.onlybash/settings.
+  │ local.json: apiKeyHelper = "./key.sh"
+  │ /tmp/work/shapes/.onlybash/settings.
+  │ local.json: env.GIT_PAGER = "less"
+
+  ❯ Nein, beenden
+    Ja, ich vertraue diesem Ordner
+
+  ↑/↓ bewegt · enter wählt · esc: beenden
+
+=== de · text is typed
+  Vertraust du diesem Ordner?
+
+  /tmp/work/shapes
+
+  Er ist ein git-Repository, dem du noch nicht vertraut
+  hast. OnlyBash arbeitet mit seinen Dateien und führt
+  dort git aus, und die eigene git-Konfiguration eines
+  Repositorys kann Programme starten.
+
+  Einstellungsdateien, die nach einem Ja gelten:
+    .onlybash/settings.json
+    .onlybash/settings.local.json
+      ⚠ kann Befehle ausführen: apiKeyHelper, env
+    .mcp.json   ⚠ nicht lesbar
+  Bevor Hooks, Plugins und die MCP-Server des Repositorys
+  laufen, wirst du noch einmal gefragt.
+
+  Seine lokalen Einstellungen schalten ein, sofern git die
+  Datei nicht verfolgt:
+  │ /tmp/work/shapes/.onlybash/settings.
+  │ local.json: apiKeyHelper = "./key.sh"
+  │ /tmp/work/shapes/.onlybash/settings.
+  │ local.json: env.GIT_PAGER = "less"
+
+  ❯ Nein, beenden
+    Ja, ich vertraue diesem Ordner
+
+  Text ist keine Antwort: erst ↑/↓, dann enter · esc:
+  beenden
+
+=== de · down: the yes
+  Vertraust du diesem Ordner?
+
+  /tmp/work/shapes
+
+  Er ist ein git-Repository, dem du noch nicht vertraut
+  hast. OnlyBash arbeitet mit seinen Dateien und führt
+  dort git aus, und die eigene git-Konfiguration eines
+  Repositorys kann Programme starten.
+
+  Einstellungsdateien, die nach einem Ja gelten:
+    .onlybash/settings.json
+    .onlybash/settings.local.json
+      ⚠ kann Befehle ausführen: apiKeyHelper, env
+    .mcp.json   ⚠ nicht lesbar
+  Bevor Hooks, Plugins und die MCP-Server des Repositorys
+  laufen, wirst du noch einmal gefragt.
+
+  Seine lokalen Einstellungen schalten ein, sofern git die
+  Datei nicht verfolgt:
+  │ /tmp/work/shapes/.onlybash/settings.
+  │ local.json: apiKeyHelper = "./key.sh"
+  │ /tmp/work/shapes/.onlybash/settings.
+  │ local.json: env.GIT_PAGER = "less"
+
+    Nein, beenden
+  ❯ Ja, ich vertraue diesem Ordner
+
+  ↑/↓ bewegt · enter wählt · esc: beenden
+
+=== de · then: files from outside the folder
+  Dateien von außerhalb dieses Ordners laden?
+
+  /tmp/work/shapes
+
+  Anweisungsdateien dieses Projekts importieren Dateien
+  von außerhalb des Ordners. Mit Ja gehen sie bei jeder
+  Aufgabe hier an das Modell, mitsamt dem, was sie
+  importieren, und solchen Dateien, die das Projekt später
+  nennt. Mit Nein bleiben sie weg. Du wirst nur einmal
+  gefragt.
+
+  │ /tmp/home/notes.md
+  │   aus @~/notes.md in /tmp/work/shape
+  │   s/AGENTS.md
+
+  ❯ Nein, weglassen
+    Ja, laden
+
+  ↑/↓ bewegt · enter wählt · esc: später entscheiden

@@ -142,7 +142,7 @@ func Save(path, source string, project, overwrite bool) error {
 			return errs.Errorf("%s is a symbolic link; nothing was saved", p)
 		}
 	}
-	old, err := os.ReadFile(path)
+	old, err := disk.ReadFile(path)
 	switch {
 	case err == nil && string(old) == source:
 		return nil

@@ -67,7 +67,7 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 			issues = append(issues, fmt.Sprintf("%s can't be read: %v", p, err))
 			fmt.Fprintf(stdout, "- %s: unreadable\n", p)
 		default:
-			if perr := config.CheckSettings(data); perr != nil {
+			if perr := config.CheckSettingsFile(p, data); perr != nil {
 				issues = append(issues, fmt.Sprintf("%s: %v", p, perr))
 				fmt.Fprintf(stdout, "- %s: invalid (%v)\n", p, perr)
 			} else {
@@ -105,6 +105,7 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	wd, _ := os.Getwd()
+	issues = append(issues, printSkills(stdout, wd)...)
 	if dead := tui.DeadRules(tui.RuleSources{Dir: wd}); len(dead) > 0 {
 		fmt.Fprintln(stdout, "\nWithout effect")
 		for _, d := range dead {

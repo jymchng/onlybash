@@ -7,7 +7,6 @@ package tui
 
 import (
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"slices"
 	"time"
@@ -66,7 +65,7 @@ func (m *model) startTips() {
 	t.list, t.shown = list, make([]int, len(list))
 	if t.log == nil {
 		t.log = &tipLog{}
-		if data, err := os.ReadFile(m.tipFile()); err == nil {
+		if data, err := disk.ReadFile(m.tipFile()); err == nil {
 			_ = json.Unmarshal(data, t.log)
 		}
 		if t.log.Shown == nil {

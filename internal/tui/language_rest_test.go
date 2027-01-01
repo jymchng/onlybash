@@ -19,7 +19,7 @@ func TestGermanModels(t *testing.T) {
 		m.width = width
 		fitsAsEnglish(t, "/model", width, func() string { return m.renderModelPicker(width, 40) })
 	}
-	if v := stripANSI(m.renderModelPicker(100, 40)); !strings.Contains(v, "Modell wählen") || !strings.Contains(v, "Gilt: als Vorgabe für neue Sitzungen") {
+	if v := stripANSI(m.renderModelPicker(100, 40)); !strings.Contains(v, "Modell wählen") || !strings.Contains(v, "Gilt: als Standard für neue Sitzungen") {
 		t.Errorf("%s", v)
 	}
 	m.picker.sessionOnly = true
@@ -102,10 +102,10 @@ func TestEffortInGerman(t *testing.T) {
 	t.Setenv("ONLYBASH_HOME", t.TempDir())
 	inGerman(t)
 	m := newModel(plainOpts())
-	if said, failed := m.effortText("p", "x", "high --session"); failed || !strings.HasPrefix(said, "Effort-Stufe high, nur für diese Sitzung: sorgfältige Arbeit an schwierigeren Problemen.") {
+	if said, failed := m.effortText("p", "x", "high --session"); failed || !strings.HasPrefix(said, "Effort-Stufe high (nur für diese Sitzung): Umfassende Umsetzung mit gründlichen Tests") {
 		t.Errorf("%q", said)
 	}
-	if said, failed := m.effortText("p", "x", "much"); !failed || !strings.Contains(said, "Unbekannte Effort-Stufe \"much\". Aufruf: /effort STUFE") {
+	if said, failed := m.effortText("p", "x", "so viel"); !failed || !strings.Contains(said, "Unbekannte Option: so viel. Möglich sind: low, medium") {
 		t.Errorf("%q", said)
 	}
 }

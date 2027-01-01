@@ -28,6 +28,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/daemon"
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 var (
@@ -98,7 +99,8 @@ func (w *walk) install(from string) {
 	w.t.Helper()
 	w.installed++
 	if w.installed > 1 {
-		if err := os.Rename(w.exe, fmt.Sprintf("%s.old%d", w.exe, w.installed)); err != nil {
+		// Not at once: a program that has just ended may still be looked at.
+		if err := disk.Rename(w.exe, fmt.Sprintf("%s.old%d", w.exe, w.installed)); err != nil {
 			w.t.Fatal(err)
 		}
 	}
@@ -150,8 +152,7 @@ func (w *walk) wait(what string, ok func() bool) {
 	w.t.Helper()
 	for end := time.Now().Add(time.Minute); !ok(); time.Sleep(200 * time.Millisecond) {
 		if time.Now().After(end) {
-			log, _ := os.ReadFile(w.m.LogPath())
-			w.t.Fatalf("after a minute still not: %s\ndaemon log:\n%s", what, log)
+			w.t.Fatalf("after a minute still not: %s", what) // the log follows
 		}
 	}
 }
@@ -194,6 +195,10 @@ func newWalk(t *testing.T, provider string) *walk {
 	}
 
 	t.Cleanup(func() {
+		if t.Failed() {
+			log, err := os.ReadFile(w.m.LogPath())
+			t.Logf("end of the daemon's log (%v):\n%s", err, log[max(0, len(log)-6000):])
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		if _, err := w.m.Stop(ctx); err != nil {

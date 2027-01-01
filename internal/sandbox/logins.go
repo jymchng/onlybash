@@ -88,17 +88,26 @@ func (b *planner) openPublic(dir string) {
 	}
 	keys := 0
 	for _, e := range entries {
-		public := strings.HasSuffix(e.Name(), ".pub")
-		if !e.Type().IsRegular() || !public && e.Name() != "known_hosts" && e.Name() != "allowed_signers" {
+		if !e.Type().IsRegular() || !publicName(e.Name()) {
 			continue
 		}
-		if public {
+		if strings.HasSuffix(e.Name(), ".pub") {
 			if keys++; keys > maxPublicKeys {
 				continue
 			}
 		}
 		b.open(filepath.Join(dir, e.Name()))
 	}
+}
+
+func publicName(name string) bool {
+	return strings.HasSuffix(name, ".pub") || name == "known_hosts" || name == "allowed_signers"
+}
+
+// PublicLogin reports whether the file name, directly in the folder login of
+// Logins, stays readable.
+func PublicLogin(login, name string) bool {
+	return filepath.Base(login) == ".ssh" && publicName(name)
 }
 
 // shownIn are the paths of rules that stay visible directly inside the

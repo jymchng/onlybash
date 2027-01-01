@@ -168,6 +168,26 @@ onlybash config check     # in the project's folder: every file, and what is wro
 [SECURITY.md](../SECURITY.md#settings-that-cannot-be-read) lists what every
 other setting does then.
 
+### Managed values that cannot be read
+
+In the managed settings a value that OnlyBash cannot read, `"yes"` where `true` belongs for example,
+does not leave a restriction out. It counts as below until the administrator corrects it, as in
+Claude Code ([its page](https://code.claude.com/docs/en/managed-settings#keys-that-fail-closed)). The start,
+`onlybash config check` and `onlybash doctor` name the key. `null` takes a key away.
+
+| Key | An unreadable value counts as |
+| --- | --- |
+| `disableAutoMode`, `permissions.disableAutoMode`, `permissions.disableBypassPermissionsMode` | `"disable"` |
+| `permissions.defaultMode` | `default`, which is manual |
+| `allowManagedHooksOnly`, `allowManagedMcpServersOnly`, `allowManagedPermissionRulesOnly`, `disableBundledSkills`, `disableSkillShellExecution`, `disableWebUI`, `disableWorkflows`, `permissions.blockReadsOutsideWorkingDirectories`, `permissions.blockWritesOutsideWorkingDirectories`, `permissions.denyInsteadOfPrompting`, `autoMode.classifyAllShell` | `true`; `"true"` and `"false"` in quotes count without them |
+| `strictPluginOnlyCustomization` | `true`, which locks all four; a name in the list that is unknown locks nothing |
+| `allowedMcpServers`, `allowedChannelPlugins`, `strictKnownMarketplaces`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | an empty list, which allows nothing; of a list, the entries that can be read |
+| `disableAllHooks` | not there: `true` would turn the managed hooks off too |
+| `requiredMinimumVersion` with a text that is no version | not there |
+
+Any other value of the wrong type stops every turn, as in your own files: `permissions.deny` and
+`permissions.ask` too, where Claude Code goes on without the list. So does a `maxEffortLevel` that is no level.
+
 ### What a committed file may set
 
 Anyone who can push to a repository can write its `.onlybash/settings.json`,
@@ -208,7 +228,11 @@ settings, and what the local ones set (`PgUp` and `PgDn` move through a long lis
   paste into it, is dropped, and so is the Enter behind it.
 * In a window that is too small to show the question, only no is possible.
 * In screen reader mode (`axScreenReader` in your own settings, or the variable) and with `TERM=dumb`
-  it is a line in the shell instead: `y` or `n`, then Enter.
+  it is a line in the shell instead: `y` or `n`, then Enter. Any other word asks again; an
+  empty line leaves it open. Here too, and at every other question that OnlyBash asks on a line
+  (`onlybash purge`, `hooks approve`, `plugin install`, …), only what you type after the
+  question answers it. What you typed before is dropped; on Linux and macOS a line says so. Answers that a
+  script sends through a pipe count as before.
 
 **In a git checkout** the question comes once per repository, before the terminal
 client opens or `--bg` starts a session, and before git runs there: the
@@ -304,7 +328,7 @@ onlybash trust --revoke             # forget the answer
   "autoCompactTokens": 400000,        // the window for it: starts 33,000 tokens earlier
   "compactMethod": "text",            // text | warm: warm reuses the provider's prompt cache (see Compaction)
   "compactKeepTokens": 0,             // keep about this many tokens of the newest messages word for word
-  "effortLevel": "medium",            // reasoning effort: low | medium | high | xhigh (see Reasoning effort)
+  "effortLevel": "medium",            // reasoning effort: low | medium | high | xhigh | a word of your provider's (see Reasoning effort)
   "modelSettings": {"gpt-6-luna": {"effortLevel": "high"}}, // the effort of one model; /effort writes it
   "alwaysThinkingEnabled": true,      // false: answers without thinking, where the model can (see Without thinking)
   "showThinkingSummaries": false,     // true: Ctrl+O shows a summary of what Claude thought (see What Claude thinks)
@@ -675,7 +699,7 @@ request. OnlyBash knows it of the built-in ones; for others a provider's
 | Field | Meaning |
 | --- | --- |
 | `replay` | Unset: as the provider's documentation asks (below). `none`: nothing. For `api` `openai`: `reasoning_content` or `reasoning`, every assistant message carries its reasoning in the field of this name; `reasoning_details` (OpenRouter) and `parts` (Mistral: the content as the list it came as) go back unchanged, to the same model only. `thinking` (`api` `anthropic`): the reply's content blocks go back unchanged, to the same model only, and without any thinking when the entry was edited. Works with servers that do not sign their thinking, such as llama.cpp. |
-| `efforts` | Effort levels sent unchanged (`low`, `medium`, `high`, `xhigh`, `max`). `low`, `medium` and `high` always are; any other falls to the nearest level below it. Only for `api` `openai`: for Anthropic the model decides (see "Reasoning effort"). Empty (`[]`), for every `api`: no effort is ever sent. |
+| `efforts` | The effort levels the provider takes besides `low`, `medium` and `high`: `xhigh`, `max` or [a word of its own](#a-level-of-your-own). With a list, a level that is not in it falls to the nearest one below, and a word that is not in it is not sent. Without one, every level is tried as you chose it. Not for `api` `anthropic`: there the model decides (see "Reasoning effort"). Empty (`[]`), for every `api`: no effort is ever sent. |
 | `off` | Request fields that turn thinking off. `Alt+T` sends them (`api` `openai`; a Claude that can do without thinking needs none). With `reasoning_content`, a conversation holding replies without reasoning (from an older version or another provider) is sent with these fields, and without an effort, until those replies leave it (`/compact`, `/clear`). Empty: what reasoning there is goes back, and nothing else changes. |
 
 The built-in `deepseek` provider has the block above. `moonshot`, `together` and
@@ -687,8 +711,9 @@ field; `"off": {}` clears a lower layer's value.
 
 **A gateway that takes no effort level** answers HTTP 400 and names the field
 (`output_config` on `api` `anthropic`, `reasoning_effort` on `api` `openai`).
-OnlyBash then sends the request again once without it, says so once, and sends
-that provider and model none until the daemon starts again. To never send one:
+OnlyBash then sends the request again without it, says so once, and sends that
+provider and model none for an hour. When the provider refuses only the level, the
+[next lower one](#reasoning-effort) is tried instead. To never send one:
 
 ```sh
 onlybash config set providers.my-gateway.reasoning.efforts '[]'
@@ -723,6 +748,22 @@ the hidden instructions). Other vendors' models are not asked about.
 {"effortLevel": "medium", "modelSettings": {"claude-opus-4-8": {"effortLevel": "xhigh"}}}
 ```
 
+`low`, `medium`, `high`, `xhigh` and `max` go to every model that takes a level. What a
+provider takes is known for Claude models and where `reasoning.efforts` lists it;
+elsewhere your level is sent as you chose it. If the provider refuses it, the next
+lower one that it takes is tried, never a higher one. One line in each conversation says so, and it counts for that
+provider, address and model for an hour.
+
+#### A level of your own
+
+Some providers have levels with other names. `/effort minimal` sends `minimal`, word for
+word, and saves it for the model as it does `xhigh`. The slider of `/effort` has a place for it, `Custom…`. So do `--effort`,
+`ONLYBASH_EFFORT_LEVEL`, `ONLYBASH_SUBAGENT_EFFORT`, `effortLevel`, `modelSettings.MODEL.effortLevel`
+and the `effort` of a skill or an agent. It is one word of letters, digits, `.`, `_` and `-`, at most 64, and
+does not begin with `-`. A word that is nearly a known level (`hihg`, `med`, `x-high`) is not sent: you are asked whether
+you meant that one. If the provider refuses it, OnlyBash says which levels the refusal names and
+goes on without one. With a [limit](#a-limit-for-the-effort) it is not sent.
+
 #### Without thinking
 
 `"alwaysThinkingEnabled": false` (**Thinking mode** in `/config`) has the model
@@ -755,9 +796,42 @@ stands in its place (`max`: no limit). Of several files the lowest counts, a
 repository's too, so in the managed settings it holds for everyone. `/effort` and
 `/status` say what a level runs as. When nobody asks for a level, the limit itself is
 sent if the model's default may be above it: for a Claude model from `high` down, for
-others from `medium` down.
+others from `medium` down. When the provider refuses the limit too and there is no lower level it takes, none is
+sent: the model runs at its own default, which may be above the limit, and a line in the conversation says so.
 
-The settings take `low`, `medium`, `high` and `xhigh`. `max` lasts for one
+[A level of your own](#a-level-of-your-own) has no place in that order, so with a limit it
+is never sent, whoever asks for it: the limit itself is sent in its place.
+`/effort`, `/status` and a line in the conversation say so. `max` is no limit here either: it
+lets such a level through, unless another file has a lower one.
+
+Upper and lower case do not matter: `LOW` is `low`. A limit is one of the known levels. Another word
+stops every turn when it is in the managed settings; in another file it limits nothing, and the start,
+`onlybash config check` and `onlybash doctor` say so.
+
+The limit covers:
+
+* the turns of a conversation and of its subagents, with the fallback models too, each with
+  its own limit;
+* the requests beside them: a summary (`/compact`), the answer about a fetched page, the title, a goal
+  check, `/insights`. They ask for no level, so they get the limit itself when it is `low` or
+  `medium`, where the model takes a level;
+* `ONLYBASH_EXTRA_BODY`: `reasoning_effort`, `reasoning.effort` and `output_config.effort` are left
+  out of it when they are above the limit or a level of your own. The rest is sent as it is, and the conversation
+  says it once.
+
+It does not cover:
+
+* the provider's own default, where no level is sent: under a limit of `xhigh`, under `high` for a model that is
+  no Claude and for the requests beside the turns, and when the model or its provider takes no level;
+* other fields of `ONLYBASH_EXTRA_BODY` or of a provider's `reasoning.off` that a server may read as an
+  effort, such as a number of thinking tokens;
+* a turn that runs already: a changed limit counts from the next one;
+* what other programs send, a hook's or a tool's.
+
+`--bare` and `--setting-sources` can leave out the limit of your own and the project's files, never the
+managed one.
+
+The settings take `low`, `medium`, `high`, `xhigh` and a level of your own. `max` lasts for one
 session: choose it with `/effort max`, `--effort max` or the variable. All
 spellings of one Claude model (with a date, `[1m]` or a provider's prefix) share
 an entry; other models are matched by their full name. As in Claude Code,
@@ -773,7 +847,7 @@ New sessions, `-p`, `--bg` and `onlybash agents` follow this order; they read th
 settings of the folder they start in, once, at the start. What does not:
 
 * **schedules** and sessions an agent starts (`spawn_session`) run at their own
-  `--effort` or `effort`, else at the provider's default;
+  `--effort` or `effort`, else at the provider's default; a schedule takes only the known levels;
 * **subagents** run at the `effort` of their [definition](agents.md), else at the
   provider's default. A message you send to one carries the variable's level,
   or the one from `/effort` or `--effort`, never a saved one.
@@ -826,7 +900,10 @@ ahead, and says once that its spend is not measured.
 A run's cost counts every model call made for it: its turns, compactions and
 `web_fetch` answers, each at the price of the model that wrote the reply (a
 `--fallback-model` has its own). `/compact` and goal checks run between
-turns; the TUI adds them to the session's cost.
+turns. The cost of a conversation in `/usage` and in the [status line](tui.md#status-line)
+counts those too, and its subagents, workflows, title, `/btw` and `/recap`: it is
+what the server has added up for the conversation since its first prompt, also
+before you resumed it.
 
 #### What was spent
 
@@ -846,14 +923,15 @@ days, or months, by cost. `--json` prints the same figures.
   the model and its provider, the conversation's id, tokens and cost, in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the
   tables `spending`, `spending_sessions` and `spending_providers`); no title and no text. To start again, stop the daemon and delete the file: it then starts from the
   conversations still stored.
+- `onlybash session get ID` says what one conversation has used and cost, all of it.
 - What was spent is written about four times a second, so a crash can lose the
   last moment. Each task also keeps what it cost (`spent` in `GET /v1/tasks/{id}`).
-- A conversation counts with its subagents, `/compact`, title and goal checks. One
+- A conversation counts with its subagents, `/compact`, title, goal checks, `/btw` and `/recap`. One
   without a title is listed by its first words. What was spent before the version that keeps
   the id is in the sums, but not in the list.
 - A model at two providers is two lines, `MODEL · PROVIDER`. What was spent before
   the version that keeps the provider has a line without one.
-- A model without a price is `price unknown`, never 0. The price is the one in effect
+- A model without a price is `price unknown`, never 0, and a sum with such a model in it says how many tokens it leaves out. OnlyBash has no list of prices of its own that could grow old. The price is the one in effect
   when the request was sent: setting `modelPricing` later changes nothing before.
 - Days before you upgraded come from the finished runs still stored. They have no
   cached tokens, and are listed under the model their conversation uses now.
@@ -1130,8 +1208,11 @@ fill the memory here. Over the limit OnlyBash stops reading and says so.
 | Sign-in (ChatGPT, MCP, account) | one answer | 1 MB, 64 KB for the account |
 | A hook over HTTP | its answer | 1 MB |
 
-A repository of a marketplace is fetched to a temporary folder first. That
-download has no limit in size, only one of two minutes.
+A repository of a marketplace or a plugin is fetched to a temporary folder
+first. That download ends at 512 MB on disk or two minutes, whichever comes
+first, and what came of it is deleted.
+A clone that another computer asks this one for (`spawn_session` with a git
+address) has ten minutes and no limit in size; one that fails is deleted too.
 
 `onlybash doctor` asks all hosts at once, for 10 seconds at most, and says of
 each whether it answers, its version and what to do. A host that is switched
@@ -1144,6 +1225,60 @@ have arrived and where to look. A host that cannot be reached at all is
 reported at once. Connecting over SSH may take two minutes on a slow line and
 goes on between requests. A changed host key is refused: the message gives
 the new fingerprint and the way to accept it.
+
+### Pictures and files for a conversation on a host
+
+In a conversation on another computer (`onlybash attach box:demo`) a picture
+that you paste and a file that you drop on the terminal are sent there with the
+prompt. Before Enter the prompt shows what will go: `[Image #1]` for a picture
+and `[File plan.pdf → box]` for a file, whose full path stands above the prompt.
+Backspace behind such a mark takes it out as one character, and then nothing is
+sent. After Enter the conversation shows the mark and, for each file, its path
+and that it was sent.
+
+A terminal writes a dropped file as its path, so a path that you paste by itself
+gets the mark too, if there is such a file on this computer. A path without a
+mark is text: one that you type or paste among other words, or one that you send
+before the mark appears, is a path on the other computer. In some Windows
+terminals a dropped file arrives as single keys and stays text; copy its path and
+press Ctrl+V there.
+
+What goes is what you saw. If the file has changed since its mark appeared, or a link
+leads to another file, it stays here; drop it again. The mark of a link names the file it leads to:
+`[File notes.txt (a link to id_rsa) → box]`. The other computer cannot ask for a
+file: nothing in its answers makes a mark or sends anything.
+
+These stay on this computer, and OnlyBash says why. For a link, both its name and the
+file it leads to count:
+
+* a file that a `Read` rule in `permissions.deny` (or `--disallowedTools`) covers, by the
+  settings of the folder that you are in. All files stay if those settings cannot be read.
+  An `ask` rule does not stop a file: the mark is the question, and Enter the answer;
+* a file that the sandbox, if it is on, hides from commands: by `denyRead` or `credentials.files`,
+  or as one of the usual places of keys and sign-ins (`~/.ssh`, `~/.aws` and the others of
+  `credentials.preset`). `allowRead` opens one, and public keys (`~/.ssh/*.pub`) go;
+* what OnlyBash keeps in its own folder: settings, keys, the history of your prompts, the daemon's files,
+  logs and transcripts. Skills, agents, commands, rules, themes, workflows, received files, what an agent made and
+  the `.md` files there go;
+* folders, pipes and devices, files below `/proc`, `/sys` and `/dev`, and others whose size is not what they hold.
+
+`permissions.blockReadsOutsideWorkingDirectories` does not count here: it limits the agent, and
+this file you drop yourself.
+
+The rules go by the file's name and place. A copy of the file elsewhere, or a second
+hard link to it, is another file to them.
+
+The picture is kept with the conversation, as here. The file goes to
+`~/.onlybash/received/` on that computer, the prompt names it there, and it is
+deleted after 30 days. With one prompt go at most 10, each up to 32 MB, together
+64 MB. That computer keeps at most 2000 such files and 1 GB. Every conversation on it can read
+the folder without a question: on a shared server, those of the others too.
+
+Only you can send a file: a command that an agent runs is refused.
+
+An OnlyBash there that is older, or that shares a database with other servers,
+does not take them: a picture is then refused when you paste it, and a file stays
+a path while the prompt goes out. OnlyBash says so each time.
 
 ## Cluster fabric
 
@@ -1292,7 +1427,9 @@ leaves the program you had. It may take as long as it needs over a slow line, an
 stops when nothing has come for a minute. A link to the program is followed. On
 Windows the old program is moved aside as `onlybash.exe.old` (`.old2`, … while
 older ones still run); the next update deletes it. If `onlybash.exe` is missing
-after a kill, rename the newest of them back.
+after a kill, rename the newest of them back. When another program has the file
+open, such as a virus scanner, the update waits up to ten seconds, then says so and
+leaves the program you had.
 
 `onlybash update` prints the titles of what changed, at most 40 lines. The
 first start of the terminal app after an update, by whatever way, says it once
@@ -1817,9 +1954,9 @@ After the summary these stand word for word, and go on through later summaries:
 
 * the plan you approved last, with its first 20,000 characters;
 * the instructions of the skills and commands that were used, the newest text
-  of each, 20,000 characters of one at most. Together with the plan they take at
-  most 100,000, and a quarter of the conversation that was summarised; the skills
-  used longest ago are left out first;
+  of each: 20,000 characters (about 5,000 tokens) of one and 100,000 of all with the plan,
+  as in Claude Code, the newest first. A skill that is cut or has no room is named with its
+  folder, and the model is told to load it again before it goes on with its work;
 * the names of the five files that changed last, of those that commands in the
   conversation named: what is in them has to be read again;
 * a line for each background command, agent and workflow that still runs, so
@@ -1836,8 +1973,12 @@ than your own. The summary is made by the model that refused, from the
 conversation as text, half of it if that is too long as well. When the
 request is still too long, the turn ends and says the limit.
 
+An automatic summary has to make room, so there the plan and the skills also take at most half of the
+conversation, and half of what `autoCompactTokens` has beside the instructions and tools; a quarter of the
+conversation when the provider refused it as too long. The skill used last is then cut and not dropped.
+
 A summary that would not make the conversation smaller is refused and the
-conversation stays as it is. When the context is full again within two requests
+conversation stays as it is, such as one that is little more than the skill just loaded. When the context is full again within two requests
 of a summary, three times in a row, the turn ends and says what takes the room:
 each round costs a summary, and none would help. After a failed automatic compaction the run tries
 again once the context has grown by a tenth of `autoCompactTokens`.
@@ -1889,7 +2030,7 @@ when these work on after it; a turn that the daemon starts because one of them h
 ended has the budget again. With several messages on stdin (`--input-format
 stream-json`) `--max-budget-usd` is for all of them together. The default is for the
 whole conversation: all its
-turns, also failed ones, with their subagents, workflows, `/compact` and goal checks. With
+turns, also failed ones, with their subagents, workflows, `/compact`, goal checks, `/btw` and `/recap`. With
 `--max-budget-usd` and an agent's budget the CLI sends the lower one. A session
 that an agent started with `spawn_session` is a conversation of its own.
 
@@ -1900,7 +2041,8 @@ turn's budget again, and a conversation at its limit goes on when you raise the 
 The check follows each reply, so the last one can go beyond the limit. With many agents
 at work, only as many ask the model at once near the end as still fit: a request counts
 with what the dearest of the last replies cost. The rest wait for a
-reply, and one always goes. Subagents of
+reply, and one always goes. When none has come or begun for two minutes, as with a provider that is
+silent, one more goes. Subagents of
 the turn, in the background too, stop at once, also in the middle of a command or a
 reply, and no new one asks the model. The agents of a workflow stop at their next
 reply. A model
@@ -2130,13 +2272,16 @@ The `permissions` block is Claude Code's:
   Subagents of a conversation in plan mode follow the same table. What a command changed all the same,
   `/rewind` puts back, as in every mode. Set in a repository, `useAutoModeDuringPlan` can only be `false`.
 * **`defaultMode`** is the mode the TUI starts in (`--permission-mode`
-  overrides it) and the mode of tasks that name none.
+  overrides it) and the mode of tasks that name none. A mode that does not exist
+  counts as manual, or as the mode of an earlier file when that is stricter; the start names it.
 * **`dontAsk`** refuses, instead of asking, whatever manual mode would ask
   about; allow rules still permit.
 * **`disableBypassPermissionsMode: "disable"`** refuses
   `--dangerously-skip-permissions` and bypass mode;
   **`disableAutoMode: "disable"`** runs auto as manual, and shift+tab leaves it out. Put them in managed
-  settings to enforce them. The answer `Yes, and switch to auto mode`
+  settings to enforce them. `disable` is their only value: another word locks nothing in your
+  own file, takes back no lock of another file, and is named at the start. In the managed settings
+  [it locks](#managed-values-that-cannot-be-read). The answer `Yes, and switch to auto mode`
   ([Permission prompt](tui.md)) is then missing too.
 * **`denyInsteadOfPrompting: true`** refuses whatever would wait for your
   answer, and the turn goes on; the agent also has no `ask_user_question` and
@@ -2482,8 +2627,9 @@ With the tool `spawn_session` the agent starts a conversation of its own, which 
   asked about. `dontAsk` refuses it. `bypassPermissions` starts it.
 * **Rules:** `"deny": ["spawn_session"]` takes the tool away, `"allow"` with it skips the question (not
   auto mode's judge), `"ask"` always asks. `spawnSessions: false` takes `session_status` away as well.
-* **What `--disallowedTools`, `--tools`, `--settings` and the like took away** stays away in it. A session on another
-  host is refused then, as that host does not know of it.
+* **What `--disallowedTools`, `--tools`, `--settings` and the like took away** stays away in it, also when you open it
+  and go on yourself ([flags](tui.md#flags-when-you-open-a-conversation-again)). A session on another host is refused
+  then, as that host does not know of it.
 * Its prompt is not your word: auto mode's judge takes it for no permission.
 * **Messages** (`send_message`) work the same: the turn that one starts in another session is never in a looser
   mode than the sender's, and a session at work in a looser mode refuses it. On another host such a session
@@ -2861,7 +3007,7 @@ does not trust, such as a test harness:
   with `HEAD`, `objects`, `refs` and a `config` is a repository to git under any name: if you run git below
   such a folder afterwards, set `safe.bareRepository` to `explicit`.
 * Only the managed settings and `--settings` count, except for what the server needs to reach
-  the model: provider, address and key. Skills, commands, plugins, agents of files, instruction files, notes,
+  the model: provider, address and key. `customHeadersHelper` runs for such a conversation too. Skills, commands, plugins, agents of files, instruction files, notes,
   schedules, workflows and language servers are left out, and no messages of other agents come or go.
 * **The servers of `--mcp-config`, the hooks of `--settings` and the managed hooks do run, outside the
   sandbox:** you gave them. They are not held back by any of this.
@@ -2872,7 +3018,8 @@ does not trust, such as a test harness:
   what you can**, except for logins and what `denyRead` names.
 
 The conversation stays restricted: when it is resumed, also without the flag, in its copies
-and in its subagents. A server that is older than this flag is refused. An older OnlyBash that opens
+and in its subagents. Of the other flags, such as `--disallowedTools`, that holds only in the
+background ([the table](tui.md#flags-when-you-open-a-conversation-again)). A server that is older than this flag is refused. An older OnlyBash that opens
 the conversation later does not know of it.
 
 ### OnlyBash's own folder
@@ -2883,7 +3030,7 @@ cannot write it:
 * `settings.json`, `settings.local.json`, `settings.example.json`, `keybindings.json`, and
   every `*.md` and `*.sh`;
 * the folders `agents`, `bin`, `ca`, `commands`, `crashes`, `debug`, `hooks`, `output-styles`,
-  `pasted`, `projects`, `rules`, `scripts`, `sessions`, `skills`, `tasks`, `themes`, `workflows`
+  `pasted`, `projects`, `received`, `rules`, `scripts`, `sessions`, `skills`, `tasks`, `themes`, `workflows`
   and `worktrees`, and `plugins` without the saved secret options;
 * what `onlybash doctor` and `onlybash config` read: `hook-approvals.json`, `mcp-approvals.json`,
   `folder-trust.json`, `last-version.json`, `daemon.lock` and `daemon.log`;
@@ -3121,7 +3268,12 @@ on stderr), by `onlybash config check` and by `onlybash doctor`, each with its f
 | a name in `strictPluginOnlyCustomization` that is none of `skills`, `agents`, `hooks`, `mcp` | correct it: it locks nothing |
 | a key for the managed settings in another file | the managed file |
 | an entry of `allowedMcpServers` or `deniedMcpServers` that does not have exactly one of `serverName`, `serverCommand`, `serverUrl` | correct it: it matches nothing |
-| a `maxEffortLevel` that is no level | `low`, `medium`, `high`, `xhigh` or `max` |
+| a `maxEffortLevel` that is no level (in the managed settings it stops every turn) | `low`, `medium`, `high`, `xhigh` or `max` |
+| `disableAutoMode` or `disableBypassPermissionsMode` with another value than `"disable"` | `"disable"` |
+| a `defaultMode` that does not exist | `auto`, `default`, `acceptEdits`, `plan`, `dontAsk` or `bypassPermissions` |
+| a value of `skillOverrides` that is empty or does not exist | `on`, `name-only`, `user-invocable-only` or `off` |
+| `remoteHosts.NAME.maxSessions` below 0 | the number of sessions that you allow |
+| a managed `requiredMinimumVersion` that is no version | a version such as `1.2.3` |
 | a `PreToolUse` hook on `Edit` or `Write` that must see every change | a `deny` rule such as `Edit(.env)`; [such hooks](#hooks-on-edit-and-write) hear only of files that a command names |
 
 

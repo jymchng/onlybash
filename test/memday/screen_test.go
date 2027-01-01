@@ -147,6 +147,13 @@ func longDay(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case strings.Contains(last, "stream-please"):
 		words = 100
+	case strings.Contains(last, "twenty-please"):
+		var calls []any
+		for i := range 20 {
+			a, _ := json.Marshal(map[string]string{"agent_id": fmt.Sprintf("helper %d", i), "input": fmt.Sprintf("stream-please, number %d", i)})
+			calls = append(calls, map[string]any{"index": i, "id": fmt.Sprintf("call_helper_%d", i), "type": "function", "function": map[string]any{"name": "task", "arguments": string(a)}})
+		}
+		msg = map[string]any{"role": "assistant", "content": "", "tool_calls": calls}
 	case strings.Contains(last, "background-please"):
 		msg = call("bash", map[string]any{"command": "while sleep 5; do date; done", "description": "Watch", "run_in_background": true})
 	case len(in.Tools) == 0 || strings.Contains(last, "detailed summary of the conversation") || after >= 4:
@@ -241,6 +248,9 @@ func (c *client) rest(state, what string, long time.Duration) {
 }
 
 func (c *client) size(rows, cols uint16) {
+	c.mu.Lock()
+	c.screen = nil // it keeps its size
+	c.mu.Unlock()
 	_ = unix.IoctlSetWinsize(int(c.tty.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: rows, Col: cols})
 }
 

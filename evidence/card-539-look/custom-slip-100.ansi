@@ -1,0 +1,40 @@
+
+[38;5;205m[48;5;236m❯ [39m/effort status [49m
+[38;5;245m  ⎿  Current effort level: max (Maximum capability with deepest reasoning. May use excessive tokens[39m
+     [38;5;245mresulting in long response times or overthinking. Use sparingly for the hardest tasks.) · from:
+[39m     [38;5;245mchosen in this session[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort auto [49m
+[38;5;245m  ⎿  Effort level set to auto[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort status [49m
+[38;5;245m  ⎿  Effort level: auto (the provider's default)[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort [49m
+[38;5;245m  ⎿  Ultracode on (this session only): dynamic workflows on every task. Effort stays auto.[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort [49m
+[38;5;245m  ⎿  Set effort level to low (saved as your default for standin-1 in new sessions): Quick,[39m
+     [38;5;245mstraightforward implementation with minimal overhead · Ultracode off[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort ultracode [49m
+[38;5;245m  ⎿  Ultracode on (this session only): dynamic workflows on every task. Effort stays low.[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort status [49m
+[38;5;245m  ⎿  Current effort level: low (Quick, straightforward implementation with minimal overhead) · from:
+[39m     [38;5;245mchosen in this session · Ultracode on[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort ultracode off [49m
+[38;5;245m  ⎿  Ultracode off. Effort stays low.[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mEffort[0m
+
+                   Faster                             Smarter
+                   [38;5;245m──────────────────────────────────────────[39m      [1mUltracode[0m  [38;5;245moff[39m
+                   [38;5;245mlow[39m     [38;5;245mmedium[39m     [38;5;245mhigh[39m     [38;5;245mxhigh[39m      [38;5;245mmax[39m      [38;5;245mtab to toggle[39m
+
+                   [1mCustom:[0m hihg█
+                   [38;5;214mDid you mean high? It has a place above: ←[39m
+
+  [38;5;245menter to save · ctrl+s to use this session only · ← to go back · esc to cancel[39m
+

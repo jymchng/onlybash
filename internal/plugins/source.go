@@ -15,9 +15,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/netenv"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 // Source says where a plugin or marketplace comes from.
@@ -232,7 +234,7 @@ func (g git) command(ctx context.Context, args ...string) *exec.Cmd {
 	}
 	cmd := exec.CommandContext(ctx, "git", append(base, args...)...)
 	cmd.Dir = g.dir
-	cmd.WaitDelay = 2 * time.Second
+	sandbox.KillAll(cmd) // what git started would go on writing
 	// The caller's GIT_* could point git at another repository or widen the
 	// allowed transports; only its TLS and SSH choices are kept.
 	ssh := "ssh"
@@ -281,7 +283,8 @@ func (g git) run(ctx context.Context, args ...string) (string, error) {
 	return strings.TrimSpace(out.String()), nil
 }
 
-const gitTimeout = 2 * time.Minute
+// scratchPrefix begins the name of a download's folder.
+const scratchPrefix = "git-"
 
 // fetchGit downloads one commit into a scratch repository and writes its
 // files from the object store. Nothing is checked out.
@@ -297,16 +300,16 @@ func fetchGit(ctx context.Context, s Source, dst string, only []string) (string,
 	if s.SHA != "" && !shaRE.MatchString(s.SHA) {
 		return "", nil, errs.Errorf("invalid commit %q (want the full id)", Clean(s.SHA))
 	}
-	scratch, err := os.MkdirTemp(filepath.Dir(dst), "git-")
+	scratch, err := os.MkdirTemp(filepath.Dir(dst), scratchPrefix)
 	if err != nil {
 		return "", nil, err
 	}
-	defer os.RemoveAll(scratch)
+	defer func() { _ = disk.RemoveAll(scratch) }() // git may have been ended a moment ago
 	ctx, cancel := context.WithTimeoutCause(ctx, gitTimeout, errs.Errorf("timed out after %s", gitTimeout))
 	defer cancel()
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
-	go limitDir(ctx, scratch, stop)
+	go limitDir(ctx, scratch, maxFetchBytes, stop)
 
 	g := git{dir: scratch, local: filepath.IsAbs(s.Location)}
 	if _, err := g.run(ctx, "init", "--quiet", "--bare", "--template=", "."); err != nil {
@@ -356,8 +359,8 @@ func fetchGit(ctx context.Context, s Source, dst string, only []string) (string,
 }
 
 // limitDir cancels a download that fills the disk.
-func limitDir(ctx context.Context, dir string, stop context.CancelCauseFunc) {
-	t := time.NewTicker(300 * time.Millisecond)
+func limitDir(ctx context.Context, dir string, most int64, stop context.CancelCauseFunc) {
+	t := time.NewTicker(50 * time.Millisecond) // a quick line brings many MB in a moment
 	defer t.Stop()
 	for {
 		select {
@@ -366,16 +369,18 @@ func limitDir(ctx context.Context, dir string, stop context.CancelCauseFunc) {
 		case <-t.C:
 		}
 		var n int64
-		_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 			if err == nil && d.Type().IsRegular() {
-				if st, err := d.Info(); err == nil {
+				// Not d.Info: on Windows a folder lists a file that is being
+				// written with the size it had when it was opened.
+				if st, err := os.Lstat(p); err == nil {
 					n += st.Size()
 				}
 			}
 			return nil
 		})
-		if n > maxFetchBytes {
-			stop(errs.Errorf("the repository is larger than %d MiB", maxFetchBytes>>20))
+		if n > most {
+			stop(errs.Errorf("the repository is larger than %d MiB", most>>20))
 			return
 		}
 	}

@@ -100,7 +100,7 @@ type authFile struct {
 
 func (s *authStore) read() (authFile, error) {
 	var f authFile
-	data, err := os.ReadFile(s.path)
+	data, err := disk.ReadFile(s.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return authFile{Servers: map[string]OAuthToken{}}, nil
 	}

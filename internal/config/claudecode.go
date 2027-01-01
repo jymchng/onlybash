@@ -100,7 +100,7 @@ func decodeAnew(data []byte, s *Settings) error {
 		return err
 	}
 	unknown := takeMisspelledHooks(raw)
-	noAuto := string(raw["disableAutoMode"]) == `"disable"` // the key of permissions, at the top
+	noAuto := raw["disableAutoMode"] // the key of permissions, at the top
 	delete(raw, "disableAutoMode")
 	hooks, err := takeHookSettings(raw)
 	if err != nil {
@@ -140,6 +140,7 @@ func decodeAnew(data []byte, s *Settings) error {
 		}
 		return err
 	}
+	s.lowerLimits()
 	s.unknown = append(unknown, unknownKeys(clean, reflect.TypeFor[Settings](), "")...)
 	if theirs && s.Sandbox != nil {
 		s.Sandbox.implied = implied
@@ -153,11 +154,13 @@ func decodeAnew(data []byte, s *Settings) error {
 		})
 	}
 	limits = append(limits, s.misread()...)
-	if noAuto {
+	if noAuto != nil && string(noAuto) != "null" && string(noAuto) != `"`+lockWord+`"` {
+		limits = append(limits, "disableAutoMode")
+	} else if string(noAuto) == `"`+lockWord+`"` {
 		if s.Permissions == nil {
 			s.Permissions = &PermissionSettings{}
 		}
-		s.Permissions.DisableAutoMode = "disable"
+		s.Permissions.DisableAutoMode = lockWord
 	}
 	if s.AutoMode != nil {
 		if s.Permissions == nil {
