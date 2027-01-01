@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  claude-opus-4-6
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-539-60/proj
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Effort
+
+         Faster                             Smarter
+         ──────────────────────────────▲───────────
+         low     medium     high     xhigh      max
+
+    xhigh runs as high on this model.
+
+                       Ultracode  off
+                       tab to toggle
+
+         Custom…  c to type a level of your provider's
+
+  ←/→ to adjust · s to use this session only · enter to
+  save · esc to cancel
+

@@ -136,7 +136,7 @@ func TestEffortInRequests(t *testing.T) {
 	}
 	o := &OpenAI{cfg: ProviderConfig{}}
 	raw, _ = json.Marshal(o.buildRequest(Request{Messages: conversation(), Effort: "max"}))
-	if !strings.Contains(string(raw), `"reasoning_effort":"high"`) {
+	if !strings.Contains(string(raw), `"reasoning_effort":"max"`) {
 		t.Fatalf("openai: %s", raw)
 	}
 	raw, _ = json.Marshal(o.buildRequest(Request{Messages: conversation(), Effort: "low"}))

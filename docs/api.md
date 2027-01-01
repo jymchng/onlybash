@@ -671,7 +671,7 @@ Prompts the per-user daemon starts by itself (PRD-063); 404
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/v1/schedules` | `{"schedules":[…]}`, this machine's, oldest first |
-| `POST` | `/v1/schedules` | `prompt`; one of `at` (RFC 3339, or local `2026-12-24 09:00`), `every_seconds` (at least 60), `daily` (`09:00`), `weekly` (`mon,wed 09:00`); `project_dir` or `session_id`; optional `name`, `model`, `effort`, `permission_mode`, `isolation`, `max_turns`, `max_runtime` (seconds), `max_budget` (USD), `expires` (a date or `never`; 30 days by default). 201 with the schedule and its `next_times`; 422 when invalid or when 50 have not ended. `?dry_run=true` answers the same and saves nothing |
+| `POST` | `/v1/schedules` | `prompt`; one of `at` (RFC 3339, or local `2026-12-24 09:00`), `every_seconds` (at least 60), `daily` (`09:00`), `weekly` (`mon,wed 09:00`); `project_dir` or `session_id`; optional `name`, `model`, `effort` (`low`, `medium`, `high`, `xhigh` or `max`; no other word), `permission_mode`, `isolation`, `max_turns`, `max_runtime` (seconds), `max_budget` (USD), `expires` (a date or `never`; 30 days by default). 201 with the schedule and its `next_times`; 422 when invalid or when 50 have not ended. `?dry_run=true` answers the same and saves nothing |
 | `GET` | `/v1/schedules/{id}` | `status` (`active`, `paused`, `ended`), `status_reason`, `next_at`, `expires_at` and the newest 20 `runs`: `slot`, `missed`, `session_id`, `task_id`, `outcome` (`claimed`, `running`, `completed`, `failed`, `cancelled`, `interrupted`), `reason`, `shells` left running |
 | `DELETE` | `/v1/schedules/{id}` | 204; the sessions it made stay |
 | `POST` | `/v1/schedules/{id}/pause`, `/resume`, `/run` | `resume` goes on from the next slot to come; `run` starts one now and leaves `next_at` alone. 409 when the schedule has ended, or its run or session is busy |
@@ -1013,7 +1013,8 @@ written to it), `output_tokens` its answer and `context_window` the model's wind
 absent when the provider does not say; the TUI's `/usage` sums them into the share read from cache.
 `provider` (the agent's, may be empty), `model` (the one that answered) and
 `effort` (the level asked for, may be empty) say whose cache that is; `mcp_on_demand` is `true` when MCP tools were sent by name;
-`effort_refused` is `true` when the provider takes no level for the model.
+`effort_refused` is `true` when the provider takes no level for the model, and `effort_used` is
+the lower level that it took instead of a refused one.
 
 `context.compacting` (`trigger`, `context_tokens`) says that a summary is being made;
 `context.compact_failed` (`trigger`, `error`) that it did not work and the conversation
@@ -1067,7 +1068,10 @@ the conversation's.
 
 `model.effort_off` (`turn`, `provider`, `model`, `effort`) says the provider
 refused the request because of its effort level and was asked again without
-one; once per provider and model while the daemon runs.
+one; once per provider and model while the daemon runs. With `reason` `level` it refused only this level: `used` is the
+one it took instead (absent: none), `takes` are those its refusal named; once per conversation. With `limit` in either, no
+level was sent though `maxEffortLevel` is set, and the model's default may be above it. With `reason` `limit` nothing was
+refused: `maxEffortLevel` (`limit`) keeps out a level that is not one of the known ones, and the request had `used`.
 
 `model.learned` (`turn`, `kind`, `provider`, `model`) says what a refusal of the
 provider said about the model, once a day for each thing: `output_limit` (`limit`
@@ -1290,7 +1294,7 @@ and `exit_plan_mode` then work without turning plan mode on, and the permission 
 Task metadata `thinking` = `off` asks for replies without thinking, where the model
 and the provider's `reasoning.off` allow it; `on` asks for them with it. Without either
 `alwaysThinkingEnabled` of the settings counts. A subagent has its parent's.
-Task metadata `effort` (`low`…`max`) sets the reasoning effort of every
+Task metadata `effort` (`low`…`max`, or one word of the provider's own) sets the reasoning effort of every
 model call in the task. The `effort` of a skill goes before it from
 where the skill is used to the end of the task, unless `effort_fixed` is `"true"`. The server does not read `effortLevel` or
 `modelSettings`: the client that starts a conversation does, and sends the level.

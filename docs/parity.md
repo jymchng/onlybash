@@ -72,7 +72,7 @@ Cards and names such as P19 are explained under
 | `/debug` | same | the prompt has the end of the logs, with keys and headers hidden, instead of the file's name (`internal/tui/debug_cmd.go`, `internal/tui/small_cmds_test.go`) |
 | `/diff` | same | the panel beside the conversation from 110 columns, else the dialog: files with counts, one turn, three comparison bases, repositories, `ask`. A turn also shows what its commands changed ([The changes](tui.md#the-changes-diff), `internal/tui/diff_side_test.go`) |
 | `/doctor` | yes | `/doctor` checks without a model; `/doctor fix` has the agent repair, with a question for each change; `/doctor prompt-audit [path]` as in Claude Code, and it asks which edits to make. No alias `/checkup` |
-| `/effort` | same | `status`, `auto` and `ultracode` too; ultracode works with every model and lifts the [limit of subagents at once](agents.md#how-many-at-once) (`internal/tui/effort.go`, `internal/tui/switch_cost_test.go`, `internal/tui/ultracode_test.go`) |
+| `/effort` | same | looks as there ([what was seen](../research/claude-code-agent-ux/effort.md)), but its colours stand still; beyond it `Custom…`, for a level of the provider's own; saves for the model in use; `status`, `auto` and `ultracode` too; ultracode works with every model and lifts the [limit of subagents at once](agents.md#how-many-at-once) (`internal/tui/effort.go`, `internal/tui/switch_cost_test.go`, `internal/tui/ultracode_test.go`, `internal/tui/effort_look_test.go`) |
 | `/exit`, `/quit` | same | asks only for what really stops: a turn, shells and subagents go on in the daemon ([Leaving](tui.md#leaving-a-conversation), `internal/tui/leave.go`, `internal/tui/leave_test.go`) |
 | `/export` | same | also Markdown and `--all`; names what was cut (`internal/export/left_out_test.go`); keeps a file that exists ([Exporting](tui.md#exporting-a-conversation)) (`internal/tui/export_panel_test.go`) |
 | `/fast` | not for OnlyBash | a mode of Anthropic's models |
@@ -160,7 +160,7 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--bg`, `--background` | partly | without `--exec`: a background job here is a conversation, and there is no view of a command without one |
 | `--debug`, `--debug-file` | same | (run) |
 | `--disable-slash-commands` | same | `internal/runtime/loop_test.go` |
-| `--effort` | same | an unknown level is refused (run); `ultracode` too |
+| `--effort` | same | `ultracode` too; beyond Claude Code it takes [a word of the provider's own](configuration.md#a-level-of-your-own), so a slip gets a question and not a refusal (`internal/model/effort_level_test.go`) |
 | `--fallback-model` | same | [When the model is not available](configuration.md#when-the-model-is-not-available-fallbackmodel) (`internal/server/fallback_test.go`) |
 | `--forward-subagent-text` | partly | no thinking blocks; without the flag the task and the tool calls, as there (`internal/tui/print_forward_test.go`) |
 | `--include-hook-events` | partly | no `hook_progress`; hooks of subagents are not in it; `Notification` and `SessionEnd`, which have no `hook_started` in Claude Code either, are missing altogether (`internal/server/run_flags_test.go`) |
@@ -383,7 +383,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `wheelScrollAccelerationEnabled` | same | also off by default in Terminal.app, Ghostty and Rex; how much a fast turn adds (up to three times as far) is our own choice, since Claude Code's pages do not say it ([Scroll speed](tui.md#scroll-speed), `internal/tui/scroll_fast_test.go`) |
 | `worktree` | on purpose | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. `symlinkDirectories` and `sparsePaths` are the same, but only folders that git ignores are linked (`internal/worktree/folders_test.go`). `bgIsolation: "none"` holds for copies made with `/fork` (`internal/server/own_tree_test.go`); a session of `--bg` works in the folder it is started in. `location` is missing: by the documentation it places the worktrees of the desktop app's sessions over SSH, and there is no such app |
 | `.worktreeinclude` | same | `internal/worktree/base_test.go` |
-| `ultracode`, `workflowKeywordTriggerEnabled`, `workflowSizeGuideline` | same | a repository may only switch the first two off; [workflows.md](workflows.md#ultracode) (`internal/tui/ultracode_test.go`) |
+| `ultracode`, `workflowKeywordTriggerEnabled`, `workflowSizeGuideline` | same | a repository may only switch the first two off; [workflows.md](workflows.md#ultracode) (`internal/tui/ultracode_test.go`, `internal/tui/effort_look_test.go`) |
 | `enableWorkflows` | same | on when unset, for everyone; a repository can only turn workflows off (`internal/server/thinking_test.go`) |
 | `teammateMode` | on purpose | teammates run in the one window, as with `in-process`; see agent teams under [Subagents](#subagents) |
 | account, claude.ai, desktop, Chrome, artifacts, AWS and Google keys, `otelHeadersHelper` | not for OnlyBash | [settings-keys.txt](../research/claude-code-settings/settings-keys.txt) lists the keys |

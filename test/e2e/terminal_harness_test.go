@@ -284,6 +284,10 @@ func (p *terminal) wait(texts ...string) {
 	})
 }
 
+// passing ends the notice of the effort level, which leaves by itself after six
+// seconds: two screens are compared once it has gone.
+const passing = " · /effort"
+
 // waitGone waits until the screen no longer shows text.
 func (p *terminal) waitGone(text string) {
 	p.t.Helper()

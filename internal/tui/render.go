@@ -318,7 +318,7 @@ func RenderHeader(o *Options, width int) string {
 		product = "OnlyBash " + versionLabel(o.Version)
 	}
 	// The header names the model only; the mode lives in the footer.
-	meta := o.Model
+	meta := withEffort(o)
 	if o.MainAgent != "" {
 		meta += " · @" + o.MainAgent
 	}
@@ -1297,7 +1297,10 @@ func EffortOff(data map[string]any) string {
 	name, _ := data["provider"].(string)
 	id, _ := data["model"].(string)
 	effort, _ := data["effort"].(string)
-	return i18n.F("%s takes no effort level for %s, so effort %s is left out for now. To never send one: onlybash config set providers.%s.reasoning.efforts '[]'", name, id, effort, name)
+	if text := effortOther(data, name, id, effort); text != "" {
+		return text
+	}
+	return i18n.F("%s takes no effort level for %s, so effort %s is left out for now. To never send one: onlybash config set providers.%s.reasoning.efforts '[]'", name, id, effort, name) + overTheLimit(data)
 }
 
 // UnpricedBudget words the budget.unpriced event: a dollar budget that cannot

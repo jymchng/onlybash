@@ -27,6 +27,7 @@ import (
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/plugins"
 	"github.com/jymchng/onlybash/internal/rulecheck"
 )
@@ -429,12 +430,10 @@ func define(name string, meta map[string]string, body string) (def Definition, e
 	}
 	warn := func(format string, args ...any) { def.Warnings = append(def.Warnings, fmt.Sprintf(format, args...)) }
 	def.Model = meta["model"]
-	switch e := strings.ToLower(meta["effort"]); e {
-	case "":
-	case "low", "medium", "high", "xhigh", "max":
-		def.Effort = e
-	default:
-		warn("effort %q is not low, medium, high, xhigh or max; ignored", e)
+	if e := meta["effort"]; e != "" {
+		if def.Effort, _ = model.ReadEffort(e); def.Effort == "" {
+			warn("effort %q is ignored: %s", e, model.EffortProblem(e))
+		}
 	}
 	switch i := strings.ToLower(meta["isolation"]); i {
 	case "", "worktree", "none":
