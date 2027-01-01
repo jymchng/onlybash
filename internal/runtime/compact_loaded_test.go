@@ -2,6 +2,7 @@ package runtime_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -63,7 +64,7 @@ func TestASkillInThePromptStays(t *testing.T) {
 			}
 			got := tr.Entries()[0].Content
 			for _, sk := range c.stay {
-				if strings.Count(got, "END OF "+sk.Name) != 1 || !strings.Contains(got, `<used-skill name="`+sk.Name+`" folder="`+sk.Dir+`">`) {
+				if strings.Count(got, "END OF "+sk.Name) != 1 || !strings.Contains(got, fmt.Sprintf("<used-skill name=%q folder=%q>", sk.Name, sk.Dir)) {
 					t.Errorf("%s: the skill %s is gone or not whole", name, sk.Name)
 				}
 			}
