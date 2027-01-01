@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: standin-1 · /data/workspace/wt/tmp-537/run.7w5j1ru8/proj
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   1 awaiting input
+
+  Your session moved to the background · enter/→ to open · esc to return · ctrl+c twice to exit
+
+  Needs input
+❯ ✻ current session  proj
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ row10    and more
+row11    and more
+row12    and more
+row13    and more
+row14    and more
+row15    and more
+row16    and more
+row17    and more
+row18    and more
+row19    and more
+row20    and more
+row21    and more
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  enter to create · esc twice to clear · ctrl+f to find
+

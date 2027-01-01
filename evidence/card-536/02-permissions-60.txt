@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-536/tmhom…
+
+❯ tidy the parser
+
+● Hello from the stand-in. You said: tidy the parser
+
+⚠ This conversation keeps the flags it was started with:
+  --disallowedTools, --settings
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Permissions  Recently blocked   Allow   Ask   Deny
+  Workspace   Auto mode
+  OnlyBash will always reject requests to use denied
+  tools.
+  ⌕ type to search
+  ❯ Add a new rule…
+    WebFetch
+    Bash(git push *)
+  ↓ to navigate · ←/→ to switch · / to search · esc to close
+

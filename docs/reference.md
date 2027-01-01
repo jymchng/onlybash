@@ -217,6 +217,8 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--agent NAME` | Run the conversation as an [agent file](agents.md#a-whole-conversation-as-an-agent) or as an agent of the server (id or name); goes before the setting `agent`, and `""` turns that off |
 | `--json` | Machine-readable output |
 
+With `--continue` and `--resume` give the flags again: only a conversation in the background keeps those it was started with ([the table](tui.md#flags-when-you-open-a-conversation-again)). `--restricted` always stays.
+
 ### What a script reads from `-p`
 
 What may change in which version, exit codes and two example programs: [programs.md](programs.md).

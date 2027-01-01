@@ -115,7 +115,16 @@ func (s *questionSheet) commentLines(st *styles, width int, say tongue) []string
 	} else {
 		text += "█"
 	}
-	lines := strings.Split(ansi.Wrap(shownText(text), max(10, width-9), ""), "\n")
+	return fieldLines(text, max(10, width-9))
+}
+
+// fieldLines draws the text of a field, with its cursor in it: the end of a long
+// one, so that the question stays in view.
+func fieldLines(text string, width int) []string {
+	var lines []string
+	for line := range strings.SplitSeq(text, "\n") {
+		lines = append(lines, strings.Split(ansi.Wrap(shownText(line), width, ""), "\n")...)
+	}
 	if cut := len(lines) - commentRows; cut > 0 {
 		// Keep the cursor in view: vim mode can move it up.
 		at := 0

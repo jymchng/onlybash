@@ -93,6 +93,12 @@ func normalizePaste(s string) string {
 	return strings.ReplaceAll(s, "\r", "\n")
 }
 
+// typedLine is typed or pasted text for a field of one line: the ends of its lines
+// and other control characters, which would break the screen, are spaces.
+func typedLine(runes []rune) string {
+	return vimOneLine(strings.TrimRight(normalizePaste(string(runes)), "\n"))
+}
+
 // handlePaste puts a bracketed paste into the prompt as Claude Code does. It
 // reports false for a short single-line paste, which the text input inserts
 // itself.
@@ -355,4 +361,13 @@ func (m *model) rowKey(key string) bool {
 func (m *model) setCursor0() bool {
 	m.input.SetCursor(0)
 	return true
+}
+
+// shownLines is shownText for a text of several lines.
+func shownLines(text string) string {
+	lines := strings.Split(text, "\n")
+	for i := range lines {
+		lines[i] = shownText(lines[i])
+	}
+	return strings.Join(lines, "\n")
 }

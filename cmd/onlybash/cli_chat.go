@@ -150,7 +150,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		}
 		fs.BoolVar(&allowBypass, "allow-dangerously-skip-permissions", false, "offer bypass mode without selecting it (now the default; kept for Claude Code compatibility)")
 		fs.Float64Var(&maxCost, "max-budget-usd", 0, "maximum cost of a print-mode task")
-		fs.BoolVar(&latest, "continue", false, "continue the most recent conversation")
+		fs.BoolVar(&latest, "continue", false, "continue the most recent conversation; give flags such as --disallowed-tools again, only one in the background keeps its own")
 		fs.BoolVar(&latest, "c", false, "continue the most recent conversation")
 		fs.BoolVar(&resume, "resume", false, "resume a conversation")
 		fs.BoolVar(&resume, "r", false, "resume a conversation")
@@ -659,15 +659,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	if flagSettings != nil {
 		env = flagSettings.Env
 	}
-	var sources []string // the names were checked above; "," is none of them
-	for _, s := range strings.Split(settingSources, ",") {
-		if s = strings.TrimSpace(s); s != "" {
-			sources = append(sources, s)
-		}
-	}
-	if len(sources) == 0 && settingSources != "" {
-		sources = []string{"none"}
-	}
+	sources := sourceNames(settingSources) // checked above
 	loadHooks := func(dir string) *hooks.Runner { return worktreeHooks(hooks.Load(dir, sources, flagSettings), dir, env) }
 	var entered *core.SessionWorktree // by the conversation that is resumed
 	hooked := false                   // a hook made the worktree, so it can be any folder
@@ -751,6 +743,46 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	moved := func(e *tui.MovedError) []string {
 		return movedArgs(fs, e, movedFlags{startDir: startDir, settings: settingsArg, mcpConfig: mcpConfig, agents: agents,
 			systemPrompt: systemPrompt, appendSystemPrompt: appendSystemPrompt, pluginDirs: pluginDirs})
+	}
+	// startOptions are the flags of this start; goOnWith changes them.
+	startOptions := func() *tui.Options {
+		return &tui.Options{Settings: flagTask, SettingSources: settingSources, Bare: bare, RequireHooks: requireHooks, AllowedTools: allowedTools,
+			DisallowedTools: disallowedTools, Tools: toolsFlag.metadata(), DisableSlashCommands: noSlash, MCPConfig: mcpConfig, StrictMCPConfig: strictMCP,
+			AddDirs: addDirs, PluginDirs: pluginDirs, FallbackModel: fallbackModel, SystemPrompt: systemPrompt, AppendSystemPrompt: appendSystemPrompt,
+			Agents: agents, SafeMode: given.safe, Restricted: given.restricted}
+	}
+	var own *tui.OwnFlags
+	var limits map[string]string
+	goOnWith := func(o *tui.Options, kept map[string]string) error {
+		o.SetFlags(kept)
+		if o.Settings != flagTask {
+			extra, err := config.ParseTaskFlag(o.Settings, false)
+			if err != nil {
+				return err
+			}
+			config.UseFlag(extra)
+			flagTask, settingsArg, flagSettings, env = o.Settings, o.Settings, extra, nil
+			if extra != nil {
+				env = extra.Env
+			}
+			fromSettings()
+		}
+		settingSources, bare, requireHooks, allowedTools, disallowedTools = o.SettingSources, o.Bare, o.RequireHooks, o.AllowedTools, o.DisallowedTools
+		toolsFlag, noSlash, mcpConfig, strictMCP = optionalString{set: o.Tools != "", value: o.Tools}, o.DisableSlashCommands, o.MCPConfig, o.StrictMCPConfig
+		addDirs, pluginDirs, fallbackModel = o.AddDirs, o.PluginDirs, o.FallbackModel
+		systemPrompt, appendSystemPrompt, agents = o.SystemPrompt, o.AppendSystemPrompt, o.Agents
+		given.safe, given.restricted = o.SafeMode, o.Restricted
+		sources = sourceNames(settingSources)
+		if given.safe || given.restricted {
+			statusLine, suggestFiles = managedStatusLine(), config.ManagedOnly().FileSuggestion
+		}
+		if noBypass = noBypass || given.restricted; noBypass {
+			if *skipPerms = false; perm == core.PermBypass {
+				perm = core.PermManual
+			}
+		}
+		limits = kept
+		return nil
 	}
 	if latest || resume {
 		var selected, session *core.Session
@@ -874,6 +906,42 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				activeTask = t.ID
 			}
 		}
+		// As in Claude Code, a conversation in the background keeps its flags; an
+		// ordinary one, and a run with -p, has those that it is given.
+		back := mv.from != nil && !mv.from.Resumed
+		if !printResult && (command == "attach" || background || selected.HasFlags() || back && mv.from.Attached) {
+			kept, err := keptFlags(selected, tasks, elsewhere(cf, c))
+			if err != nil {
+				return fail(stderr, err)
+			}
+			o := startOptions()
+			given := o.Flags()
+			own = &tui.OwnFlags{Flags: given, Settings: config.FlagInUse(), AllowBypass: !noBypass, NoAuto: noAuto}
+			if back {
+				delete(kept, "allowed_tools") // the client before this one had them
+				delete(kept, "add_dirs")
+			}
+			if mv.from != nil && mv.from.Resumed { // its flags were for another conversation
+				kept, err = narrowed(kept, given)
+			} else {
+				kept = withKept(fs, given, kept)
+			}
+			if err == nil {
+				err = goOnWith(o, kept)
+			}
+			if err != nil {
+				return fail(stderr, err)
+			}
+			if note := tui.KeptNote(kept, given); note == "" {
+				if own = nil; back {
+					own = mv.from.Own
+				}
+			} else if background {
+				say(stderr, "%s\n", note)
+			} else {
+				warning = strings.TrimPrefix(warning+"\n\n⚠ "+note, "\n\n⚠ ")
+			}
+		}
 		if !background && activeTask != "" && (cf.json || printResult) {
 			return fail(stderr, errs.Errorf("session %s is still working. Wait for it, stop it with onlybash stop %s, or go on in a copy with --fork-session", sessionID, sessionID))
 		}
@@ -967,7 +1035,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			effectiveModel = firstNonEmptyStr(sess.Model, effectiveModel)
 			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
 			if !flagVisited(fs, "permission-mode") && !*skipPerms && (mv.from == nil || mv.from.Resumed) {
-				live := command == "attach" || resumedBackground || activeTask != "" && !background && !forkSession
+				live := command == "attach" || (resumedBackground && !printResult || activeTask != "" && !background) && !forkSession
 				picked := mv.from != nil && !mv.from.Named || resume && resumeID != sessionID && (resumeID == "" || !strings.EqualFold(resumeID, sess.Title))
 				was, launch := sess.PermissionMode, perm
 				perm = resumedMode(was, launch, live, picked || printResult, noBypass)
@@ -1134,6 +1202,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			run.SystemPrompt, run.AppendSystemPrompt, run.Agents = systemPrompt, appendSystemPrompt, agents
 			run.MainAgent = mainAgent
 			run.SafeMode, run.Restricted = given.safe, given.restricted
+			run.SetLimits(limits)
 			run.Screen = screen
 			run.NoThinking, _ = screen.ThinkingNow()
 			md := tui.TaskMetadata(run)
@@ -1151,6 +1220,11 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				if perm != "" {
 					if err := c.SetPermissionMode(ctx, sessionID, string(perm)); err != nil {
 						return fail(stderr, errs.Errorf("set permission mode: %w", err))
+					}
+				}
+				if tui.Limits(md) { // no prompt has them yet
+					if err := c.Opened(ctx, sessionID, md); err != nil {
+						return fail(stderr, errs.Errorf("the flags of %s could not be saved: %w", sessionID, err))
 					}
 				}
 				run, err := c.StartWorkflow(ctx, sessionID, startRequest(goalStart, startedFrom(md, startSource)))
@@ -1173,6 +1247,10 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 					return fail(stderr, errs.Errorf("submit to %s: %w", sessionID, err))
 				}
 				taskID = ref.TaskID
+			} else if tui.Limits(md) { // no prompt has them yet
+				if err := c.Opened(ctx, sessionID, md); err != nil {
+					return fail(stderr, errs.Errorf("the flags of %s could not be saved: %w", sessionID, err))
+				}
 			}
 			if cf.json {
 				result := map[string]string{"session_id": sessionID}
@@ -1314,6 +1392,8 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		opts.Out = f
 	}
 	mv.fill(&opts)
+	opts.Keep = &tui.Keeping{Read: readKept(elsewhere(cf, c)), Own: own}
+	opts.SetLimits(limits)
 	if screen != nil && !cf.json && mv.from == nil {
 		opts.LanguageNote = languageNote(screen.InterfaceLanguage, os.Getenv)
 	}

@@ -2517,8 +2517,9 @@ With the tool `spawn_session` the agent starts a conversation of its own, which 
   asked about. `dontAsk` refuses it. `bypassPermissions` starts it.
 * **Rules:** `"deny": ["spawn_session"]` takes the tool away, `"allow"` with it skips the question (not
   auto mode's judge), `"ask"` always asks. `spawnSessions: false` takes `session_status` away as well.
-* **What `--disallowedTools`, `--tools`, `--settings` and the like took away** stays away in it. A session on another
-  host is refused then, as that host does not know of it.
+* **What `--disallowedTools`, `--tools`, `--settings` and the like took away** stays away in it, also when you open it
+  and go on yourself ([flags](tui.md#flags-when-you-open-a-conversation-again)). A session on another host is refused
+  then, as that host does not know of it.
 * Its prompt is not your word: auto mode's judge takes it for no permission.
 * **Messages** (`send_message`) work the same: the turn that one starts in another session is never in a looser
   mode than the sender's, and a session at work in a looser mode refuses it. On another host such a session
@@ -2907,7 +2908,8 @@ does not trust, such as a test harness:
   what you can**, except for logins and what `denyRead` names.
 
 The conversation stays restricted: when it is resumed, also without the flag, in its copies
-and in its subagents. A server that is older than this flag is refused. An older OnlyBash that opens
+and in its subagents. Of the other flags, such as `--disallowedTools`, that holds only in the
+background ([the table](tui.md#flags-when-you-open-a-conversation-again)). A server that is older than this flag is refused. An older OnlyBash that opens
 the conversation later does not know of it.
 
 ### OnlyBash's own folder

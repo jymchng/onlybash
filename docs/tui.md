@@ -521,7 +521,8 @@ the prompt box, as Claude Code's AskUserQuestion: a tab bar (`Ask  Library ✔
  Features   Submit`, or `Ask · Name` for one question), the question, numbered
 options with dim descriptions (`[ ]` / `[✔]` boxes when several may be
 chosen, then `Next`), and a last row, `Type something else`, that takes the
-user's own words (the `█` cursor shows on it as soon as it is selected). `↑/↓`
+user's own words (the `█` cursor shows on it as soon as it is selected; a pasted
+text keeps its lines, and of a long one the last six rows show). `↑/↓`
 move, `←/→` switch questions, `space` toggles, Enter picks; a number key picks
 its numbered row — an option is selected as with Enter, while the free-text
 row's number only moves the cursor there so typing starts (digits typed there
@@ -1583,8 +1584,9 @@ conversation's last one, so the provider's prompt cache covers it. Its cost
 counts here, and a `defaultSessionBudgetUsd` ends it too. A rule that denies
 `Agent(fork)` refuses it.
 
-A copy that waits for its first prompt keeps the model and the permission mode;
-`--add-dir` and other flags of this start are only sent with a prompt.
+A copy that waits for its first prompt keeps the model, the permission mode and the
+flags that leave something out, such as `--disallowedTools`; `--add-dir` and
+`--allowedTools` are only sent with a prompt.
 
 **Where they work.** A subtask works in the project folder itself, beside you. A
 copy starts there too, but makes a [worktree](reference.md#worktrees) of its own
@@ -2050,12 +2052,30 @@ A resumed conversation keeps its permission mode, as in Claude Code, unless `--p
 
 | How | Mode it continues in |
 | --- | --- |
-| `--continue`, `--resume <id or title>` | Its own. `bypassPermissions` is not taken up again: it starts in the mode of a new conversation, and says so |
-| Picked from the `--resume` list, or `-p --resume` / `-p --continue` | That of a new conversation, or its own when that allows less |
+| `--continue`, `--resume <id or title>` | Its own. `bypassPermissions` is not taken up again: it starts in the mode of a new conversation, and says so. So does a copy with `--fork-session`, also of a conversation in the background |
+| Picked from the `--resume` list, or `-p --resume` / `-p --continue` | That of a new conversation, or its own when that allows less. With `-p` also for a conversation in the background |
 | `/resume` | That of this terminal, or its own when that allows less |
 | `attach`, or a conversation whose turn is running | Its own, `bypassPermissions` too |
 
 A conversation that a version before this rule ran last in `bypassPermissions` continues in manual mode, once: that version did not store a later change.
+
+#### Flags when you open a conversation again
+
+As in Claude Code, a conversation in the background keeps the flags it was started with, and an ordinary one does not:
+
+| How | Its flags |
+| --- | --- |
+| `--continue`, `--resume`, the picker or `/resume` on an ordinary conversation | Not kept. Give them again, as in `onlybash --continue --disallowed-tools "Bash(git push *)"`. `--restricted` stays in any case |
+| The same on a conversation that is or was in the background, also after `onlybash stop`, `--bg --resume`, `attach` (any conversation), and what you write to a session in the hub | Kept |
+| `-p --resume` / `-p --continue`, any conversation | Not kept: give them again. A `-p` run changes nothing in what the conversation itself keeps |
+| `/clear` in a conversation that keeps its flags | The new conversation has them too |
+| The browser | A conversation that goes on keeps them, a new one begins without them and says which |
+
+This is about `--allowedTools`, `--disallowedTools`, `--tools`, `--settings`, `--setting-sources`, `--add-dir`, `--bare`, `--safe-mode`, `--mcp-config`, `--strict-mcp-config`, `--plugin-dir`, `--disable-slash-commands`, `--require-hooks`, `--fallback-model`, `--agents` and the system prompt flags. They are those of the last prompt that a person sent to it, including the `/background` that sent it there. A line names them when the conversation opens, and `/permissions` shows their rules.
+
+* A flag that you give when you open it replaces the kept one, and the others stay: `onlybash --resume ID --tools default`.
+* With `/resume` and in the hub this terminal has flags of its own. What either leaves out stays out. When you go on to an ordinary conversation, the terminal's own flags apply again.
+* When the flags cannot be used any more, because the folder of a `--plugin-dir` is gone or the settings cannot be read, the conversation is not opened and a sentence says why. `--settings FILE` is kept as it was read at the start, so the file may change or go. A folder of `--add-dir` that is gone is left out.
 
 Launch a named background session with `onlybash --bg --name "release review"`. Omit the prompt to start it idle, or supply a prompt to submit a task and return to the shell. The command prints a session ID. Resume that ID with `--bg --resume ID` to continue it. When a task is already running, the CLI copies its conversation into a separate session before submitting more work.
 
