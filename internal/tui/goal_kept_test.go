@@ -82,6 +82,16 @@ func TestGoalOfAnAttachedSession(t *testing.T) {
 	}
 	d.goals["ses_a"] = &core.SessionGoal{Condition: "two.txt exists", Status: core.GoalActive, Driver: core.GoalKept}
 
+	// What the server stores is seen here, a goal of this terminal's own stays.
+	m.applyViewPermission(viewPermissionMsg{sessionID: "ses_a", goal: &core.SessionGoal{Condition: "two.txt exists", Status: core.GoalActive, Driver: core.GoalKept}})
+	if m.running = false; !m.needsPolling() {
+		t.Error("the terminal stops listening while the server works on the goal")
+	}
+	m.applyViewPermission(viewPermissionMsg{sessionID: "ses_a", goal: &core.SessionGoal{Condition: "two.txt exists", Status: core.GoalPaused, Driver: core.GoalKept}})
+	if !strings.Contains(m.goalIndicator(), "paused") || m.needsPolling() {
+		t.Errorf("after a pause: %q", m.goalIndicator())
+	}
+
 	// Who opens it later leaves the goal to the server.
 	m.mainRemote = d.goal("ses_a")
 	if m.offerGoal() != nil {
