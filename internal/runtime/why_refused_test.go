@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
@@ -53,6 +55,34 @@ func TestRefusalInParts(t *testing.T) {
 	}
 	if got := refusal(settings, "cp a .git/config"); fmt.Sprint(got["writes"]) != "[map[files:.git/config why:protected]]" {
 		t.Errorf("a protected file: %v", got)
+	}
+}
+
+// A long reason of a hook says that it is cut, and where the rest is.
+func TestHookReasonInPartsIsWhole(t *testing.T) {
+	t.Parallel()
+	_, run := blockRun(t, runtime.NewModes(), func(c *runtime.Config) {
+		c.Hooks = &fakeHooks{on: map[string]func(hooks.Request) hooks.Outcome{"PreToolUse": says(hooks.Outcome{Decision: hooks.Block, Reason: strings.Repeat("x", 10_100)})}}
+	}, "ls")
+	end := lastOf(run, "tool.end")
+	parts, _ := end["refusal"].(map[string]any)
+	reason := fmt.Sprint(parts["reason"])
+	if parts["by"] != "hook" || !strings.Contains(reason, "[cut") || !strings.HasSuffix(fmt.Sprint(end["refused"]), reason) {
+		t.Errorf("by %v, the end of the reason: %q", parts["by"], reason[max(0, len(reason)-80):])
+	}
+}
+
+// A file that a rule closes is named: the rule can be a pattern.
+func TestRefusedReadNamesTheFile(t *testing.T) {
+	t.Parallel()
+	run := newTestRun(t, toolTurn(call("r", "read", map[string]any{"path": "secret.env"})), done())
+	run.cfg.Rules = &runtime.PermissionRules{Deny: []string{"Read(*.env)"}}
+	if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
+		t.Fatal(err)
+	}
+	parts, _ := lastOf(run, "tool.end")["refusal"].(map[string]any)
+	if parts["by"] != "rule" || filepath.Base(fmt.Sprint(parts["path"])) != "secret.env" {
+		t.Errorf("%v", lastOf(run, "tool.end"))
 	}
 }
 

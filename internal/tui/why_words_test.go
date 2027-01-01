@@ -24,7 +24,8 @@ func TestRefusalInGerman(t *testing.T) {
 		{map[string]any{"by": "rule", "rule": "Bash(rm *)", "from": "the skill tidy"}, "Nicht ausgeführt: Die Regel Bash(rm *) lehnt es ab. Woher sie kommt, im Wortlaut: the skill tidy"},
 		{map[string]any{"by": "auto_mode", "writes": []any{map[string]any{"files": "/etc/hosts", "why": "outside"}, map[string]any{"files": ".git/config", "why": "protected"}, map[string]any{"why": "name_unknown"}}},
 			"Vom Auto-Modus blockiert: Es könnte etwas zerstören oder über das Projekt hinausreichen. Geschrieben würde: /etc/hosts (außerhalb des Projekts) und .git/config (eine geschützte Datei) und eine Datei, deren Name erst bekannt ist, wenn er läuft. /permissions kann es erlauben."},
-		{map[string]any{"by": "auto_mode", "writes": []any{map[string]any{"files": "x", "why": "a new code"}}}, "Vom Auto-Modus blockiert: Es könnte etwas zerstören oder über das Projekt hinausreichen. Geschrieben würde: x. /permissions kann es erlauben."},
+		{map[string]any{"by": "auto_mode", "writes": []any{map[string]any{"files": "x", "why": "a new code"}}}, ""}, // the daemon's own words have the reason
+		{map[string]any{"by": "rule", "rule": "Read(.env)", "source": "/s.json", "path": "/p/.env"}, "Nicht ausgeführt: Die Regel Read(.env) in /s.json lehnt es ab. Die Regeln stehen in /permissions. Es geht um /p/.env."},
 		{map[string]any{"by": "auto_mode_unchecked", "reason": "no answer", "approval": "nobody can be asked here"}, "Nicht ausgeführt: Der Auto-Modus konnte es nicht prüfen: no answer\nEs brauchte deine Erlaubnis. Im Wortlaut: nobody can be asked here"},
 		{map[string]any{"by": "outside", "path": "/etc", "setting": "permissions.blockReadsOutsideWorkingDirectories"}, "Nicht ausgeführt: /etc liegt außerhalb der Arbeitsordner, und die Einstellung permissions.blockReadsOutsideWorkingDirectories hält OnlyBash in ihnen. /add-dir fügt einen hinzu."},
 		{map[string]any{"by": "somebody new"}, ""},
@@ -88,7 +89,7 @@ func TestFailureInGerman(t *testing.T) {
 		t.Errorf("a limit below a cent: %q", got)
 	}
 	// What no code explains stays as the daemon said it.
-	for _, data := range []map[string]any{{}, {"reason": "api_error"}, {"reason": "hook_stopped"}, {"reason": "budget_exhausted"}, {"limit": map[string]any{"kind": "new"}}} {
+	for _, data := range []map[string]any{{}, {"reason": "api_error"}, {"reason": "hook_stopped"}, {"reason": "budget_exhausted"}, {"limit": map[string]any{"kind": "new"}}, {"limit": map[string]any{"kind": "tokens"}}} {
 		if got := failureWords(failed(data), said); got != said {
 			t.Errorf("%v: %q", data, got)
 		}
