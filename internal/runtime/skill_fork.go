@@ -86,7 +86,7 @@ func (e *EngineImpl) runForked(ctx context.Context, cfg *Config, ws *Workspace, 
 		answer, err = e.delegator.Delegate(ctx, agent, input)
 		return cmp.Or(answer, "(no answer)"), err
 	}
-	cfg.Shells.InBackground(ctx, cfg.Session.ID, opts.Description, agent, func(bg context.Context) (string, error) {
+	cfg.Shells.skillInBackground(ctx, cfg.Session.ID, opts.Description, agent, func(bg context.Context) (string, error) {
 		defer cfg.Shells.skillEnds(cfg.Session.ID, sk.Name)
 		answer, err := e.delegator.Delegate(bg, agent, input)
 		failed <- err
@@ -101,6 +101,24 @@ func (e *EngineImpl) runForked(ctx context.Context, cfg *Config, ws *Workspace, 
 		}
 		return "", err
 	}
+}
+
+// skillInBackground is InBackground for a skill. Its notice says that the skill
+// has run: one that only names an agent "/skill …" reads like a command still to
+// be done, and the skill ran a second time.
+func (r *Shells) skillInBackground(ctx context.Context, sessionID, call, agent string, run func(context.Context) (string, error)) {
+	ended := r.named(sessionID, call, agent)
+	r.inBackground(ctx, sessionID, func(ctx context.Context) (string, error) {
+		defer ended()
+		return run(ctx)
+	}, func(answer string, err error) {
+		notice := agentNotice(call, agent, answer, err)
+		if err == nil {
+			capped, _ := agentReport(answer)
+			notice = fmt.Sprintf("The skill %q has run, in a subagent of its own (%s): do not run it again for this. Its answer, which the user has not seen yet:\n%s", call, agent, capped)
+		}
+		r.agentEnded(sessionID, notice, agentRow(call, agent, err))
+	})
 }
 
 // skillBegins reports whether no subagent of the session works on the skill

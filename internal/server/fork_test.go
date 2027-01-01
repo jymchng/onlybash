@@ -195,6 +195,9 @@ func TestForkedSkillTyped(t *testing.T) {
 			t.Error("the skill's disallowed tool is offered")
 		}
 	}
+	if told := lastMessage(ours[len(ours)-1]); !strings.Contains(told, `The skill "/probe loop" has run`) || !strings.Contains(told, "do not run it again") {
+		t.Errorf("told %q", told)
+	}
 	if len(ours) != len(before)+1 || !strings.Contains(lastMessage(ours[len(ours)-1]), "Found 3 of them.") || ours[len(ours)-1].Effort == "low" {
 		t.Errorf("the conversation was asked %d times, last %q", len(ours)-len(before), lastMessage(ours[len(ours)-1]))
 	}
