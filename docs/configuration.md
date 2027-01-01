@@ -1873,9 +1873,9 @@ After the summary these stand word for word, and go on through later summaries:
 
 * the plan you approved last, with its first 20,000 characters;
 * the instructions of the skills and commands that were used, the newest text
-  of each, 20,000 characters of one at most. Together with the plan they take at
-  most 100,000, and a quarter of the conversation that was summarised; the skills
-  used longest ago are left out first;
+  of each: 20,000 characters (about 5,000 tokens) of one and 100,000 of all with the plan,
+  as in Claude Code, the newest first. A skill that is cut or has no room is named with its
+  folder, and the model is told to load it again before it goes on with its work;
 * the names of the five files that changed last, of those that commands in the
   conversation named: what is in them has to be read again;
 * a line for each background command, agent and workflow that still runs, so
@@ -1892,8 +1892,12 @@ than your own. The summary is made by the model that refused, from the
 conversation as text, half of it if that is too long as well. When the
 request is still too long, the turn ends and says the limit.
 
+An automatic summary has to make room, so there the plan and the skills also take at most half of the
+conversation, and half of what `autoCompactTokens` has beside the instructions and tools; a quarter of the
+conversation when the provider refused it as too long. The skill used last is then cut and not dropped.
+
 A summary that would not make the conversation smaller is refused and the
-conversation stays as it is. When the context is full again within two requests
+conversation stays as it is, such as one that is little more than the skill just loaded. When the context is full again within two requests
 of a summary, three times in a row, the turn ends and says what takes the room:
 each round costs a summary, and none would help. After a failed automatic compaction the run tries
 again once the context has grown by a tenth of `autoCompactTokens`.

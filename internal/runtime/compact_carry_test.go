@@ -48,7 +48,7 @@ func TestWhatStaysAfterASummary(t *testing.T) {
 		runtime.CompactOptions{Trigger: runtime.CompactAuto}, summaryReply); err != nil || !strings.Contains(again.Entries()[0].Content, "<approved-plan>\nTHE PLAN OF BEFORE\n</approved-plan>") {
 		t.Errorf("the plan a conversation began with: %v", err)
 	}
-	// Room for all: a quarter of the conversation.
+	// Room for all: half of the conversation.
 	entries[0].Content = strings.Repeat("long question ", 12_000)
 	running := []string{"command sh_1: python3 tick.py", "agent floors: Count rooms"}
 	tr, asked, err := compactWith(t, entries, runtime.CompactOptions{Trigger: runtime.CompactAuto, Running: running}, summaryReply)
@@ -61,7 +61,7 @@ func TestWhatStaysAfterASummary(t *testing.T) {
 	check := func(which string, tr *runtime.Transcript) {
 		t.Helper()
 		got := tr.Entries()[0].Content
-		for _, want := range []string{"<approved-plan>\nTHE SECOND PLAN\n- step one\n</approved-plan>", "<used-skill name=\"style\">\nSTYLE RULES\n</used-skill>", "DEPLOY RULES", "[cut here]"} {
+		for _, want := range []string{"<approved-plan>\nTHE SECOND PLAN\n- step one\n</approved-plan>", "<used-skill name=\"style\">\nSTYLE RULES\n</used-skill>", "DEPLOY RULES", "[cut here. Load \"deploy\" again"} {
 			if strings.Count(got, want) != 1 {
 				t.Errorf("%s: %q is there %d times", which, want, strings.Count(got, want))
 			}
