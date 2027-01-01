@@ -197,5 +197,5 @@ func (e *EngineImpl) serverPrompt(ctx context.Context, cfg *Config, l *mcp.Live,
 	if err != nil {
 		return "", errs.Errorf("/%s: %w", name, err)
 	}
-	return skills.CommandMarks(name, args) + fmt.Sprintf("The user ran the prompt %q of the MCP server %q. Its text:\n\n", p.Name, l.Name) + text, nil
+	return cfg.loads(name, "", skills.CommandMarks(name, args)+fmt.Sprintf("The user ran the prompt %q of the MCP server %q. Its text:\n\n", p.Name, l.Name)+text), nil
 }

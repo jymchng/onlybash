@@ -432,7 +432,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if focus, ok := invokedCompact(&cfg); ok {
 		return e.typedCompact(runCtx, st, focus)
 	}
-	cfg.said = tr
+	cfg.said, cfg.loaded = tr, nil
 	if state, _ := cfg.batchState(); state == batchPlan {
 		cfg.holdAgents()
 	}
@@ -446,7 +446,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if !st.tools.has("reminder") {
 			return e.answerAlone(st, "/"+name+" does not work here. It needs a conversation that stays open, and the tool reminder, which ONLYBASH_DISABLE_CRON or a deny rule takes away.")
 		}
-		prompt = skills.CommandMarks(name, strings.TrimSpace(args)) + loopPrompt(&cfg, ws.Workspace, args) + hookAdd
+		prompt = cfg.loads(name, "", skills.CommandMarks(name, strings.TrimSpace(args))+loopPrompt(&cfg, ws.Workspace, args)) + hookAdd
 	} else if name, args, ok := invokedBundled(&cfg); ok {
 		text, said, err := e.bundledPrompt(runCtx, &cfg, ws.Workspace, name, args)
 		if berr := e.interruption(runCtx, st); berr != nil {
@@ -459,7 +459,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if said != "" {
 			return e.answerAlone(st, said)
 		}
-		prompt = skills.CommandMarks(name, strings.TrimSpace(args)) + text + hookAdd
+		prompt = cfg.loads(name, "", skills.CommandMarks(name, strings.TrimSpace(args))+text) + hookAdd
 	} else if sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt); ok && forksSkill(st.tools, sk) {
 		said, err := e.typedFork(runCtx, &cfg, st, sk, args)
 		if berr := e.interruption(runCtx, st); berr != nil {
@@ -523,7 +523,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			prompt += fmt.Sprintf("\n[Pasted image %d is %s]", i+1, ref)
 		}
 	}
-	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: append(slices.Clip(cfg.Images), pictures...), Timestamp: now(), TaskID: taskID, Style: st.styleMark}
+	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: append(slices.Clip(cfg.Images), pictures...), Timestamp: now(), TaskID: taskID, Style: st.styleMark, Loaded: loadedIn(prompt, cfg.loaded)}
 	if shown.Files = files; prompt != shown.Text {
 		entry.Shown = &shown
 	}
