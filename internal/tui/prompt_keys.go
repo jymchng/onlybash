@@ -200,7 +200,6 @@ func (m *model) escAgain(both bool) tea.Cmd {
 		m.escAt = time.Now()
 		if draft {
 			m.toast, m.toastUntil = i18n.T("esc again to clear"), m.escAt.Add(escTwiceWait)
-			return tea.Tick(escTwiceWait, func(time.Time) tea.Msg { return exitDisarmMsg{} })
 		}
 		return nil
 	}
