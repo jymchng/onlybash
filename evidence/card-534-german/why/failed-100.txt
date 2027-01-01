@@ -118,7 +118,7 @@ Thought for 0s, ran 1 shell command
 
 ● Done.
 
-✻ Marinating for 0s · done 18:54 · 2.0k tokens · $0.02
+✻ Marinating for 0s · done 12:22 · 2.0k tokens · $0.02
 
 ❯ run: echo two
 
@@ -261,13 +261,13 @@ Nachgedacht: 0s, 1 Befehl ausgeführt
 
 ● Done.
 
-✻ Mariniere · 0s · fertig um 18:55 · 2,0k Token · 0,02 $
+✻ Mariniere · 0s · fertig um 12:23 · 2,0k Token · 0,02 $
 
 ❯ run: echo two
 
 ✗ Diese Unterhaltung hat 0,0303 $ von ihren 0,03 $ gekostet (Einstellung defaultSessionBudgetUsd).
-  Um weiterzumachen, erhöhe sie mit „onlybash config set defaultSessionBudgetUsd BETRAG“, oder
-  beginne eine neue Unterhaltung.
+  Um weiterzumachen, erhöhe das Budget mit „onlybash config set defaultSessionBudgetUsd BETRAG“,
+  oder beginne eine neue Unterhaltung.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ Versuche „Wie funktioniert <Dateipfad>?“
 ────────────────────────────────────────────────────────────────────────────────────────────────────
