@@ -149,7 +149,7 @@ func (m *model) openOther(o *bgOther) tea.Cmd {
 		return m.goalCommand("")
 	case bgCopy:
 		m.bg = nil
-		return m.viewAgent(*o.open)
+		return m.openSession(o.id)
 	}
 	m.bg.other, m.bg.ask = o, false
 	return nil

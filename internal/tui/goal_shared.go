@@ -361,7 +361,7 @@ func pauseGoalsOnExit(ctx context.Context, fm *model) {
 	if c == nil {
 		return
 	}
-	id, stays := fm.sessionID, fm.opts.Attached
+	id, stays := fm.sessionID, fm.opts.Attached || fm.moved != nil && fm.moved.Open
 	if b := fm.backgrounded; b != nil {
 		id, stays = b.SessionID, !b.Stopped
 	}

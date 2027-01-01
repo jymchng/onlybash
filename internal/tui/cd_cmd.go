@@ -47,6 +47,12 @@ type MovedError struct {
 	Named        bool   // the person named it, and did not pick it from the list
 	Prompt       string // to send there
 	Restart      bool   // by /restart, in the same folder
+	Verbose      bool
+	Visits       *Visits // of a terminal that opened sessions (switch.go)
+	Open         bool    // To is opened, and SessionID is left
+	To           *Place
+	Attach       bool // onlybash attach went to the session's folder
+	Fresh        bool // what is left had no message yet: it is in this terminal only
 
 	from *model
 }
@@ -244,6 +250,10 @@ func (m *model) applyCd(msg *cdAnswerMsg) tea.Cmd {
 // arrive takes over from the client that ran before /cd what is not in the
 // conversation: what was typed and not sent, and how it is to end.
 func (m *model) arrive(e *MovedError) {
+	if e.Open {
+		m.arriveOpened(e)
+		return
+	}
 	text := i18n.F("Now in %s. The settings, rules, hooks, MCP servers, instructions and skills of this folder apply.", termtext.Printable(e.Dir))
 	if e.Problem != "" {
 		text = i18n.T("Not moved: ") + e.Problem

@@ -957,6 +957,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			return m, cmd
 		}
 		key := msg.String()
+		if v := m.visits(); key == "ctrl+z" && m.opts.Attached && v != nil && v.Home != nil && m.overlay == nil {
+			return m, m.openAgentHub()
+		}
 		if key == "ctrl+z" && m.opts.Attached {
 			m.closeStream()
 			return m, tea.Quit
@@ -1479,6 +1482,12 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case goalSyncedMsg:
 		m.applyGoalSynced(msg)
 		return m, nil
+	case openReadyMsg:
+		return m, m.applyOpenReady(msg)
+	case openAnswerMsg:
+		return m, m.applyOpenAnswer(msg)
+	case openLeftMsg:
+		return m, m.applyOpenLeft(msg)
 	case goalKeptMsg:
 		return m, m.applyGoalKept(msg)
 	case goalRemoteMsg:
@@ -3791,7 +3800,11 @@ func Run(ctx context.Context, opts Options) error {
 		if fm.notes != nil {
 			fm.notes.Close() // else the next client reads that another terminal shows this too
 		}
-		fm.moved.from = fm
+		if fm.moved.Open {
+			fm.keepUnsent(fm.moved.Visits)
+		} else {
+			fm.moved.from = fm
+		}
 		return fm.moved
 	}
 	if hungUp.Load() {
