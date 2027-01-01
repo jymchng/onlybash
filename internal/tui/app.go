@@ -148,7 +148,7 @@ type model struct {
 	exitArmed   time.Time // first ctrl+c on an idle prompt; see exitWindow
 	// viewPermSaved is the main conversation's permission mode while a
 	// hub session (with its own mode) is on screen; see view_permission.go.
-	viewPermSaved core.PermissionMode
+	viewPermSaved *core.PermissionMode
 	// permOut are the mode changes the server has not confirmed (the first is
 	// on its way); permGen counts the changes seen here, so that an answer
 	// from before one is not shown after it (view_permission.go).
@@ -382,7 +382,6 @@ type model struct {
 	plain             bool
 	running           bool
 	used              bool
-	viewPermSet       bool
 	notesOff          bool
 	notePending       bool
 	notePerm          bool // the mode of the session on screen may have changed
@@ -2246,6 +2245,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			return m, nil
 		}
 		ended := m.endConversation("resume")
+		note, had := KeptNote(msg.flags, m.ownFlags()), m.opts.kept().Own != nil
+		m.takeFlags(msg.flags)
 		m.startSource = "resume"
 		m.leaveConversation()
 		m.previous, m.modelFrom, m.pendingTitle = "", "", ""
@@ -2261,12 +2262,21 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		m.focusResumed(msg.entries)
 		m.startEarlier(msg.entries, msg.earlier)
-		m.sessionReply(msg.command, i18n.F("Resumed %q (%s).", firstNonEmptyStr(msg.title, i18n.T("conversation")), msg.id), false)
+		text := i18n.F("Resumed %q (%s).", firstNonEmptyStr(msg.title, i18n.T("conversation")), msg.id)
+		if note != "" {
+			text += "\n" + note
+		} else if had && msg.flags == nil {
+			text += "\n" + i18n.T("The flags of this terminal apply again.")
+		}
+		m.sessionReply(msg.command, text, false)
 		// It continues in this terminal's mode, as in Claude Code, or in its
 		// own when that one allows less (plan stays plan).
 		mode := m.opts.Permission
 		if msg.mode != "" {
 			mode = core.NarrowPermissionMode(mode, msg.mode)
+		}
+		if had || msg.flags != nil {
+			back = tea.Batch(back, m.loadSkills(false))
 		}
 		return m, tea.Batch(back, m.choosePermission(mode), m.maybeLoadEarlier(), m.lookAtResumed(), ended)
 	case resumeOldMsg:

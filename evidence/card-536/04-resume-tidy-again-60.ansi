@@ -1,0 +1,40 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-536/tmhom…
+
+[38;5;205m[48;5;236m❯ [39mtidy the parser [49m
+
+[38;5;205m● [39mHello from the stand-in. You said: tidy the parser
+
+[38;5;205m[48;5;236m❯ [39m/resume tidy [49m
+[38;5;245m  ⎿  Resumed "tidy" (ses_myby29v07df140275fdda4de).[39m
+     [38;5;245mThis conversation keeps the flags it was started with:[39m
+     [38;5;245m--disallowedTools, --settings[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[38;5;245m───────────────────────────────────────────────────── tidy ─
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

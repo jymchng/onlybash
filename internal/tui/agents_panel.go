@@ -715,9 +715,17 @@ func (m *model) sendToAgent(e subagentEntry, text string) tea.Cmd {
 		execution := o.turnExecution()
 		submit.Execution = &execution
 	}
+	hub, own := m.findEntry(e.TaskID) < 0, m.ownFlags()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
+		if hub {
+			flags, err := keptBy(ctx, &o, c, e.SessionID, own)
+			if err != nil {
+				return agentActionMsg{key: e.TaskID, what: "send", err: err}
+			}
+			putFlags(meta, flags)
+		}
 		ref, err := c.SubmitTask(ctx, e.AgentID, submit, "")
 		if err != nil {
 			return agentActionMsg{key: e.TaskID, what: "send", err: err}

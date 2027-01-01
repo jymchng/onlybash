@@ -29,6 +29,8 @@ type Plain bool
 type Options struct {
 	Execution     core.ExecutionConfig
 	InitialPrompt string
+	// Keep is for a conversation that keeps the flags it was started with.
+	Keep *Keeping
 	// GoalFlow starts a goal-max run once the TUI is up (onlybash
 	// --goal-max, PRD-026).
 	GoalFlow *GoalFlowStart
