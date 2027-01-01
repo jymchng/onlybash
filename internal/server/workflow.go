@@ -74,16 +74,30 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 	if err != nil {
 		return errs.Errorf("load agent %s: %w", sess.AgentID, err)
 	}
-	newest, last := newestTopLevelTask(ctx, s.Store, sessionID), lastOfClient(ctx, s.Store, sessionID)
+	tasks, err := s.Store.ListTasks(ctx, store.TaskFilter{SessionID: sessionID, Roots: true})
+	if err != nil {
+		return errs.Errorf("read the turns of session %s: %w", sessionID, err)
+	}
+	newest := newestTopLevelTask(ctx, s.Store, sessionID)
+	last, kept, printed, err := standing(clientTask(tasks), tasks)
+	if err != nil {
+		return err
+	}
 	exec := ag.Execution
 	md := map[string]string{}
 	run, runErr := s.workflows.Get(meta[core.MetaWorkflowRunID])
-	// The start is the person's newest word until they type a prompt.
-	started := runErr == nil && startedSince(run, last)
+	// The start is the person's newest word until they type a prompt; a run of
+	// -p since then only takes away.
+	started := runErr == nil && startedSince(run, kept)
 	if started {
 		for _, k := range carriedKeys {
 			if v := run.Settings[k]; v != "" {
 				md[k] = v
+			}
+		}
+		if printed != nil && !startedSince(run, printed) {
+			if err := forbidToo(md, printed.Metadata); err != nil {
+				return err
 			}
 		}
 	}

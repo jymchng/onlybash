@@ -21,10 +21,11 @@ import (
 // made. It is called before anything is read from the task's settings.
 func (e *Executor) limitsOf(ctx context.Context, task *core.Task, session *core.Session) error {
 	var now map[string]string
-	err := error(nil)
+	err, below := error(nil), false
 	switch main := e.conversation(ctx, task, session); {
 	case main != session.ID:
 		now, err = e.presentFlags(ctx, main)
+		below = true
 	case task.Metadata[core.MetaAsideOf] != "" && task.Metadata[core.MetaBrowser] != "":
 		now, err = e.asideFlags(ctx, task.Metadata[core.MetaAsideOf])
 	case session.HasFlags() && !typedByPerson(task):
@@ -38,6 +39,11 @@ func (e *Executor) limitsOf(ctx context.Context, task *core.Task, session *core.
 	meta := maps.Clone(task.Metadata)
 	if meta == nil {
 		meta = map[string]string{}
+	}
+	if below {
+		if err := e.afterItsRun(ctx, task, meta, now); err != nil {
+			return errs.Errorf("nothing was run: %w", err)
+		}
 	}
 	if err := stricter(meta, now); err != nil {
 		return errs.Errorf("nothing was run: %w", err)
@@ -54,13 +60,17 @@ func (e *Executor) presentFlags(ctx context.Context, sessionID string) (map[stri
 		return nil, err
 	}
 	last := clientTask(tasks)
+	has, kept, _, err := standing(last, tasks)
+	if err != nil {
+		return nil, err
+	}
 	var flags map[string]string
-	if last != nil {
-		flags = last.Metadata
+	if has != nil {
+		flags = has.Metadata
 	}
 	if e.srv.workflows != nil {
 		for _, run := range e.srv.workflows.List(sessionID) {
-			if !run.State.Terminal() && startedSince(run, last) {
+			if !run.State.Terminal() && startedSince(run, kept) {
 				flags = run.Settings
 				break
 			}

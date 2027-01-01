@@ -410,6 +410,9 @@ func (a *attempt) startIn(ctx context.Context) error {
 	if r.last == nil && len(tasks) > 0 {
 		r.last = tasks[len(tasks)-1]
 	}
+	if r.last, _, _, err = standing(r.last, tasks); err != nil {
+		return err
+	}
 	_, err = srv.executor.startTurnWith(ctx, r, a.prompt(), a.s.ID, turnStart{
 		taskID: a.run.TaskID,
 		extra:  a.meta(),

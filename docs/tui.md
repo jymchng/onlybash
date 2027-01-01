@@ -2061,7 +2061,7 @@ A resumed conversation keeps its permission mode, as in Claude Code, unless `--p
 | How | Mode it continues in |
 | --- | --- |
 | `--continue`, `--resume <id or title>` | Its own. `bypassPermissions` is not taken up again: it starts in the mode of a new conversation, and says so. So does a copy with `--fork-session`, also of a conversation in the background |
-| Picked from the `--resume` list, or `-p --resume` / `-p --continue` | That of a new conversation, or its own when that allows less. With `-p` also for a conversation in the background |
+| Picked from the `--resume` list, or `-p --resume` / `-p --continue` | That of a new conversation, or its own when that allows less. With `-p` also for a conversation in the background. A mode that you give a `-p` run and that allows more than the conversation's own holds [for that run only](#flags-when-you-open-a-conversation-again) |
 | `/resume` | That of this terminal, or its own when that allows less |
 | `attach`, or a conversation whose turn is running | Its own, `bypassPermissions` too |
 
@@ -2075,13 +2075,14 @@ As in Claude Code, a conversation in the background keeps the flags it was start
 | --- | --- |
 | `--continue`, `--resume`, the picker or `/resume` on an ordinary conversation | Not kept. Give them again, as in `onlybash --continue --disallowed-tools "Bash(git push *)"`. `--restricted` stays in any case |
 | The same on a conversation that is or was in the background, also after `onlybash stop`, `--bg --resume`, `attach` (any conversation), and what you write to a session in the hub | Kept |
-| `-p --resume` / `-p --continue`, any conversation | Not kept: give them again. A `-p` run changes nothing in what the conversation itself keeps |
+| `-p --resume` / `-p --continue`, any conversation | Not kept: give them again. What you give a `-p` run holds for that run only |
 | `/clear` in a conversation that keeps its flags | The new conversation has them too |
 | The browser | A conversation that goes on keeps them, a new one begins without them and says which |
 
 This is about `--allowedTools`, `--disallowedTools`, `--tools`, `--settings`, `--setting-sources`, `--add-dir`, `--bare`, `--safe-mode`, `--mcp-config`, `--strict-mcp-config`, `--plugin-dir`, `--disable-slash-commands`, `--require-hooks`, `--fallback-model`, `--agents` and the system prompt flags. They are those of the last prompt that a person sent to it, including the `/background` that sent it there. A line names them when the conversation opens, and `/permissions` shows their rules.
 
 * A flag that you give when you open it replaces the kept one, and the others stay: `onlybash --resume ID --tools default`.
+* What a `-p` run in an existing conversation is allowed, by its permission mode or by any flag, holds for that run only, and for the subagents that it starts while it runs. Messages, schedules, workflows, the browser and whoever opens the conversation later go on with the conversation's own mode and flags. What the run had to do without (`--disallowedTools`, `--tools`, rules under `deny` and `ask`, a stricter mode) can go on for turns that nobody types, until you send a prompt from a window. A conversation that a `-p` run began has the mode and the flags of that first run.
 * With `/resume` and in the hub this terminal has flags of its own. What either leaves out stays out. When you go on to an ordinary conversation, the terminal's own flags apply again.
 * When the flags cannot be used any more, because the folder of a `--plugin-dir` is gone or the settings cannot be read, the conversation is not opened and a sentence says why. `--settings FILE` is kept as it was read at the start, so the file may change or go. A folder of `--add-dir` that is gone is left out.
 

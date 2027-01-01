@@ -206,7 +206,7 @@ func (e *Executor) SessionHook(ctx context.Context, sessionID string, in api.Ses
 	if err != nil {
 		return nil, err
 	}
-	run, req, err := e.sessionHooks(ctx, session, newestTopLevelTask(ctx, e.srv.Store, sessionID))
+	run, req, err := e.sessionHooks(ctx, session, e.newestStanding(ctx, sessionID))
 	if err != nil || run == nil {
 		return &api.SessionHookResult{}, err
 	}

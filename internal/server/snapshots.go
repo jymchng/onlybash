@@ -224,7 +224,7 @@ func (r *rewinder) filesOff(ctx context.Context, session *core.Session, turns *s
 		return "the session runs on another machine"
 	}
 	dir := turns.Project()
-	flag := taskFlag(newestTopLevelTask(ctx, r.srv.Store, session.ID))
+	flag := taskFlag(r.srv.executor.newestStanding(ctx, session.ID))
 	if dir == "" {
 		tasks, err := r.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: session.ID, Descending: true, Limit: 1})
 		if err == nil && len(tasks) > 0 {

@@ -250,7 +250,8 @@ func (s *Server) sessionPermissionMode(ctx context.Context, id string) core.Perm
 
 // LastModeTask is the session's latest task that names a permission mode, a
 // subagent's own only when no other does; nil when none does. A workflow
-// phase's mode is the phase's, not the session's.
+// phase's mode is the phase's, not the session's, and that of a run of
+// `onlybash -p` the run's, unless it began the conversation.
 func LastModeTask(ctx context.Context, st store.Store, sessionID string) (*core.Task, error) {
 	tasks, err := st.ListTasks(ctx, store.TaskFilter{SessionID: sessionID})
 	if err != nil {
@@ -263,6 +264,9 @@ func LastModeTask(ctx context.Context, st store.Store, sessionID string) (*core.
 			continue
 		}
 		if t.ParentTaskID == "" {
+			if first := slices.IndexFunc(tasks, func(t *core.Task) bool { return t.ParentTaskID == "" }); t.Metadata["await_background_agents"] == "true" && t.Metadata[core.MetaSchedule] == "" && i != first {
+				continue
+			}
 			return t, nil
 		}
 		if sub == nil {

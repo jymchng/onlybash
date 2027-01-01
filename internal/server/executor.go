@@ -616,6 +616,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			workdir = filepath.Join(forked.StateDir, "workspace")
 		}
 	}
+	defer e.lendMode(ctx, task, session, takenUp)()
 	if !takenUp || !e.hasMode(session.ID) {
 		e.adoptTurnMode(ctx, task, session)
 	}
@@ -1587,7 +1588,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		}
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
-	last, err := e.asOpened(ctx, session, newestTopLevelTask(ctx, s.Store, session.ID))
+	last, err := e.asOpened(ctx, session, e.newestStanding(ctx, session.ID))
 	if err != nil {
 		return nil, err
 	}

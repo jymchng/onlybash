@@ -124,11 +124,36 @@ func (e *Executor) hasMode(sessionID string) bool {
 	return ok
 }
 
+// looserRun reports a run of -p in a conversation that is there already, in a
+// mode that allows more than the conversation's own. That mode is the run's.
+func (e *Executor) looserRun(ctx context.Context, task *core.Task, session *core.Session) bool {
+	m := task.Execution.PermissionMode
+	if m == "" || !printRun(task) {
+		return false
+	}
+	if own, set := e.srv.modes.Own(session.ID); set && core.NarrowPermissionMode(own, m) == m {
+		return false
+	}
+	tasks, err := e.srv.Store.ListTasks(context.WithoutCancel(ctx), store.TaskFilter{SessionID: session.ID, Roots: true, NoTexts: true})
+	own := ownTurns(session.ID, tasks)
+	return err != nil || len(own) > 0 && own[0].ID != task.ID
+}
+
+// lendMode gives such a run its mode until back is called. One that is taken up
+// after a restart has it again, unless the person chose one since.
+func (e *Executor) lendMode(ctx context.Context, task *core.Task, session *core.Session, takenUp bool) (back func()) {
+	if takenUp && session.PermissionModeAt.After(task.CreatedAt) || !e.looserRun(ctx, task, session) {
+		return func() {}
+	}
+	return e.srv.modes.Lend(session.ID, task.Execution.PermissionMode)
+}
+
 // adoptTurnMode makes the mode a client sent with a turn the session's. A
-// workflow phase names a fallback, not a choice.
+// workflow phase names a fallback, not a choice, and a run of -p that allows
+// more has its mode for itself (lendMode).
 func (e *Executor) adoptTurnMode(ctx context.Context, task *core.Task, session *core.Session) {
 	m := task.Execution.PermissionMode
-	if m == "" || task.Metadata[core.MetaWorkflowRunID] != "" {
+	if m == "" || task.Metadata[core.MetaWorkflowRunID] != "" || e.looserRun(ctx, task, session) {
 		return
 	}
 	if err := e.srv.modes.Adopt(session.ID, m); err != nil {

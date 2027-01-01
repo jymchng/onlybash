@@ -62,6 +62,9 @@ func (e *Executor) Subtask(ctx context.Context, sessionID, input, description st
 		}
 		tasks = append(tasks, last)
 	}
+	if last, _, _, err = standing(last, tasks); err != nil {
+		return nil, err
+	}
 	// The newest turn is the parent; what the person's own last prompt was
 	// sent with holds for it, as for a wake.
 	parent := *tasks[len(tasks)-1]
