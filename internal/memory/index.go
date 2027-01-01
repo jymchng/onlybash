@@ -253,7 +253,7 @@ func scanIndex(ctx context.Context, dirs []string, tree *folders) (Index, error)
 	sortEntries(index.Entries)
 	if home, err := os.UserHomeDir(); err == nil && !slices.ContainsFunc(dirs, func(dir string) bool { return sameFolder(home, dir) }) {
 		var own []Entry
-		if files, err := newOwnFiles(home, dirs[0]); err == nil {
+		if files, err := newOwnFiles(home, newProject(home, dirs)); err == nil {
 			own = ruleIndex(ctx, home, home, []string{userRules}, &files)
 		}
 		for i := range own {

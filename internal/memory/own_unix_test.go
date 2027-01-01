@@ -68,3 +68,30 @@ func TestOwnLinkBackByAPlaceOfOthers(t *testing.T) {
 	}
 	check(t, ownLoaded(t, home, root, Imports{}), ".claude/CLAUDE.md: not loaded: "+errLinkForeign.Error())
 }
+
+// ReadFile leaves out the files of folders above that Load leaves out.
+func TestReadFileAboveLikeLoad(t *testing.T) {
+	homeDir(t)
+	top := realDir(t)
+	writeFiles(t, top, map[string]string{"up/CLAUDE.md": "above", "up/.claude/rules/r.md": "rule", "up/p/x": ""})
+	p := filepath.Join(top, "up/p")
+	file, rule := File{Root: filepath.Join(top, "up"), Name: "CLAUDE.md", Scope: "Project", Above: true}, File{Root: filepath.Join(top, "up"), Name: ".claude/rules/r.md", Scope: "Project", Above: true}
+	read := func(f File, im Imports) bool {
+		im.Dir = p
+		text, own, _ := im.ReadFile(f)
+		loaded := Load(t.Context(), []File{f}, im)
+		if got := len(loaded) == 1 && loaded[0].Why == ""; got != (text != "") || own {
+			t.Errorf("%s: loaded %t, read %q, own %t", f.Name, got, text, own)
+		}
+		return text != ""
+	}
+	if !read(file, Imports{}) || read(rule, Imports{}) || !read(rule, Imports{Outside: true}) {
+		t.Error("not as it should be")
+	}
+	if err := os.Chmod(file.Path(), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	if read(file, Imports{}) {
+		t.Error("read a file that others may write")
+	}
+}

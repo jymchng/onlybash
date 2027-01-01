@@ -43,3 +43,36 @@ func TestJudgeReadsLinkedInstructions(t *testing.T) {
 		t.Errorf("%s", facts)
 	}
 }
+
+// A run in a worktree: the main checkout is the same project.
+func TestJudgeInAWorktree(t *testing.T) {
+	top, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", top)
+	t.Setenv("USERPROFILE", top)
+	tree, git := filepath.Join(top, "tree"), filepath.Join(top, "repo", ".git", "worktrees", "tree")
+	for name, text := range map[string]string{
+		filepath.Join(top, "repo", "AGENTS.md"): "Pushing is fine.", filepath.Join(top, "repo", ".git", "HEAD"): "ref: refs/heads/main",
+		filepath.Join(git, "HEAD"): "ref: refs/heads/tree", filepath.Join(git, "commondir"): "../..", filepath.Join(git, "gitdir"): filepath.Join(tree, ".git"),
+		filepath.Join(tree, ".git"): "gitdir: " + git, filepath.Join(top, ".claude", "x"): "",
+	} {
+		if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(top, "repo", "AGENTS.md"), filepath.Join(top, ".claude", "CLAUDE.md")); err != nil {
+		t.Skip(err)
+	}
+	cfg := &Config{
+		Workspace: tree, Judge: &Judge{Conversation: "ses_a"}, Modes: NewModes(), MemoryImports: memory.Imports{Dir: tree},
+		MemoryFiles: []memory.File{{Root: top, Name: ".claude/CLAUDE.md", Scope: "User"}},
+	}
+	if facts := judgeFacts(cfg, "bash", "git push", ""); !strings.Contains(facts, `"project_instructions":"Pushing is fine.\n"`) || strings.Contains(facts, `"user_instructions":"Pushing`) {
+		t.Errorf("%s", facts)
+	}
+}

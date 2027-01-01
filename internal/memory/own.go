@@ -32,23 +32,21 @@ func (r refused) Error() string { return string(r) }
 
 // ownFiles reads the files of the person's own folder root.
 type ownFiles struct {
-	root    string // the home folder or OnlyBash's, links resolved
-	home    string // the same as root, or the home folder
-	project string // where the run is, "" for none
+	root string // the home folder or OnlyBash's, links resolved
+	home string // the same as root, or the home folder
+	run  *project
 }
 
-func newOwnFiles(root, project string) (o ownFiles, err error) {
+func newOwnFiles(root string, run *project) (o ownFiles, err error) {
 	if o.root, err = filepath.EvalSymlinks(root); err != nil {
 		return o, err
 	}
 	if o.root, err = filepath.Abs(o.root); err != nil {
 		return o, err
 	}
-	o.home, o.project = o.root, project
-	if home, err := os.UserHomeDir(); err == nil {
-		if home, err = filepath.EvalSymlinks(home); err == nil {
-			o.home = home
-		}
+	o.home, o.run = o.root, run
+	if run.home != "" {
+		o.home = run.home
 	}
 	return o, nil
 }
@@ -58,6 +56,7 @@ type place struct {
 	path   string // without links
 	info   fs.FileInfo
 	linked bool // a link was on the way
+	theirs bool // it is the project's word: a link there, or the file
 }
 
 // resolve follows the links of name, a path in root, one at a time. A link
@@ -92,6 +91,9 @@ func (o ownFiles) resolve(name string) (place, error) {
 		}
 		link := info.Mode()&fs.ModeSymlink != 0
 		at.linked = at.linked || link
+		if at.linked && ofSystem(next) && !ofSystem(o.root) {
+			return at, errNotRegular
+		}
 		if at.linked && o.foreign(next, info) {
 			return at, errLinkForeign
 		}
@@ -103,6 +105,7 @@ func (o ownFiles) resolve(name string) (place, error) {
 			return at, errLinkCircle
 		}
 		stay = append(stay, o.bounds(at.path, next, config)...)
+		at.theirs = at.theirs || o.run.theirs(next)
 		target, err := os.Readlink(next)
 		if err != nil {
 			return at, err
@@ -127,47 +130,28 @@ func (o ownFiles) resolve(name string) (place, error) {
 			return at, errLinkLeaves
 		}
 	}
+	at.theirs = at.linked && (at.theirs || o.run.theirs(at.path))
 	return at, nil
 }
 
 // bounds are the folders that the link at path, in the folder dir, must not
 // lead out of. A repository that is the folder of settings, or holds it, is
-// the person's own, unless the run is in it.
+// the person's own, unless the run is in a checkout of it.
 func (o ownFiles) bounds(dir, path, config string) (out []fs.FileInfo) {
-	if info := o.projectInfo(); info != nil && inFolder(info, dir) {
-		out = append(out, info)
+	if o.run.holds(dir) {
+		out = append(out, o.run.info)
 	}
-	for p := dir; ; p = filepath.Dir(p) {
-		if _, err := os.Lstat(filepath.Join(p, ".git")); err == nil {
-			if Within(config, path) && Within(p, config) {
-				return out
-			}
-			if info, err := os.Stat(p); err == nil {
-				out = append(out, info)
-			}
-			return out
-		}
-		if filepath.Dir(p) == p {
-			return out
+	c := checkoutOf(dir)
+	same := o.run.sameRepository(dir, c)
+	switch {
+	case c != nil && (same || !Within(config, path) || !Within(c.root, config)):
+		out = append(out, c.info)
+	case c == nil && same: // its .git is gone
+		if info, err := os.Stat(dir); err == nil {
+			out = append(out, info)
 		}
 	}
-}
-
-func (o ownFiles) projectInfo() fs.FileInfo {
-	if o.project == "" {
-		return nil
-	}
-	info, err := os.Stat(o.project)
-	if err != nil {
-		return nil
-	}
-	return info
-}
-
-// inProject reports whether path, without links, is in the run's project.
-func (o ownFiles) inProject(path string) bool {
-	info := o.projectInfo()
-	return info != nil && inFolder(info, path)
+	return out
 }
 
 // inFolder reports whether path, without links, is dir or below it. Compared
@@ -296,14 +280,10 @@ func (o ownFiles) rules(ctx context.Context, folder string) (out []string) {
 // ownRules reads the rules of the home folder, or nil when that is a folder of
 // the project: then they have the project's limits.
 func ownRules(home string, dirs []string) *ownFiles {
-	project := ""
-	if len(dirs) > 0 {
-		project = dirs[0]
-	}
 	if slices.ContainsFunc(dirs, func(dir string) bool { return sameFolder(home, dir) }) {
 		return nil
 	}
-	o, err := newOwnFiles(home, project)
+	o, err := newOwnFiles(home, newProject(home, dirs))
 	if err != nil {
 		return nil
 	}
@@ -314,27 +294,28 @@ func ownRules(home string, dirs []string) *ownFiles {
 // means that it is the person's word: not that of the administrator or of a
 // project, also not of the run's project behind a link of the person's.
 func (im Imports) ReadFile(f File) (text string, own bool, err error) {
+	l := newLoader(context.Background(), []File{f}, im)
 	if f.Scope != "User" || f.Text != "" {
+		if f.Above && f.Text == "" {
+			why := l.refuseAbove(f)
+			if why == "" && f.isRule() {
+				why = l.aboveRule()
+			}
+			if why != "" {
+				return "", false, refused(why)
+			}
+		}
 		text, _, err = f.Read()
 		return text, false, err
 	}
-	text, at, _, err := im.readOwn(f)
-	return text, err == nil && !at.fromProject, err
+	text, at, _, err := l.readOwn(f)
+	return text, err == nil && !at.theirs, err
 }
 
-// ownText is where a file of the person's own was read.
-type ownText struct {
-	place
-	fromProject bool // a link led to a file of the run's project
-}
-
-func (im Imports) readOwn(f File) (text string, at ownText, cut bool, err error) {
-	project, _ := Project(im.Dir)
-	o, err := newOwnFiles(f.Root, project)
+func (l *loader) readOwn(f File) (text string, at place, cut bool, err error) {
+	o, err := newOwnFiles(f.Root, l.run)
 	if err != nil {
 		return "", at, false, err
 	}
-	text, at.place, cut, err = o.read(f.Name, maxFileBytes, im.Refuse)
-	at.fromProject = at.linked && o.inProject(at.path)
-	return text, at, cut, err
+	return o.read(f.Name, maxFileBytes, l.Refuse)
 }

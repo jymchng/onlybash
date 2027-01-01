@@ -1574,11 +1574,22 @@ for example from `~/.claude/CLAUDE.md` to `/data/AGENTS.md`. It is not followed,
   counts as yours while you work elsewhere.
 * Outside your home folder another user may write to the file, a link or a folder on the way,
   or owns it. On Windows that is every place outside your home folder.
-* It leads nowhere, in a circle, to something that is no regular file, or to a file larger
+* It leads nowhere, in a circle, to something that is no regular file or is in `/proc`, `/sys` or `/dev`, or to a file larger
   than 200 kB, or a `Read` rule or the sandbox keeps the file out.
 
-What such a link leads to in the project you work in has that project's limits for
-[imports](#importing-files). A link that a project itself has as an instruction file may not have a full path or lead out of
+What such a link leads to in the project you work in is that project's word, not yours: auto
+mode's check takes it so, and it has the project's limits for [imports](#importing-files). All
+worktrees of a repository and its main checkout are one project. Without Git, an instruction
+file of a folder above the one you started in counts as the project's too, except in your home
+folder and above it.
+
+A file of yours in another Git repository, reached by a link or an import, stays your word, but
+it imports files from outside that repository only after the same question as the project: who
+changes the repository cannot pull in your other files. `/memory` lists them. This does not
+apply to a repository that holds `~/.claude`, `~/.codex` or `~/.onlybash`, also where that
+folder is a link into it. If only `CLAUDE.md` is a link, to `~/dotfiles/CLAUDE.md` for example,
+it applies, for OnlyBash cannot tell your repository from a cloned one. Without an import out of
+the repository nothing changes. A link that a project itself has as an instruction file may not have a full path or lead out of
 the folder.
 
 A file that is there twice, as a link or a hard link, is loaded once. HTML
@@ -1639,7 +1650,8 @@ project adds later. Without an answer, and after a no, they are left out; `-p` a
 the daemon never ask, and `-p` says on stderr what it left out. `onlybash trust` asks
 again after a no, `onlybash trust --revoke` forgets the answer. Your own files
 (`~/.claude`, `~/.onlybash`, `~/.codex`) import from anywhere without a question,
-except that a file of the project they import has the project's limits.
+except that a file of the project, or of another Git repository, that they import has that
+project's limits ([Links](#project-memory)).
 
 Some files are never imported, whatever the answer: those that a `Read(…)` deny rule
 covers, by the path or by the file a link leads to; those an ask rule covers; those the command sandbox hides; and in OnlyBash's own folder everything
