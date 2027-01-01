@@ -28,6 +28,7 @@ func (cfg *Config) serverSkillRefused(sk *skills.Skill) *toolResult {
 		return nil
 	}
 	r := errorResult("Permission to use the skill %s has been denied by the rule %q in %s. Do not try to get the same effect another way; tell the user what you needed.", sk.Name, rule, cfg.Rules.source(rule))
+	r.byRule(cfg.Rules, rule)
 	return &r
 }
 

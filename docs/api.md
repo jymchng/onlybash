@@ -690,7 +690,7 @@ run. Its tasks also have the metadata `reminder`. No request can set the field.
 | `GET` | `/v1/approvals` | List approvals (`?task_id=&state=`). |
 | `POST` | `/v1/approvals/{approval_id}/decision` | `{"decision":"approved","by":"user"}`. |
 | `POST` | `/v1/approvals/{approval_id}/hold` | Lift the time limit of a question that has `timeout_seconds`; `409` once decided. |
-| `GET` | `/v1/sessions/{session_id}/blocks` | What auto mode blocked, the hosts the sandbox refused (`tool` is `network`, `detail` the host) and the paths that `sandbox.filesystem.ask` closed to a command (`path`; `write`, `session_only` and `why` say how), newest first: `id`, `tool`, `detail`, `reason`, `at`, `approvable`; for one of a subagent that ended also its name (`agent`) and folder (`dir`). `subagent.finished` has their number (`blocked`). |
+| `GET` | `/v1/sessions/{session_id}/blocks` | What auto mode blocked, the hosts the sandbox refused (`tool` is `network`, `detail` the host) and the paths that `sandbox.filesystem.ask` closed to a command (`path`; `write`, `session_only` and `why` say how), newest first: `id`, `tool`, `detail`, `reason`, `refusal` (the reason of auto mode in parts, as in `tool.end`), `at`, `approvable`; for one of a subagent that ended also its name (`agent`) and folder (`dir`). `subagent.finished` has their number (`blocked`). |
 | `POST` | `/v1/sessions/{session_id}/blocks/{block_id}/approve` | Let that exact action run once, or with `{"always":true}` for the session. A host or a path: for the session, or with `always` in the user's settings; `409` when not `approvable`, or for `always` with `session_only`. |
 | `POST` | `/v1/approvals/{approval_id}/answer` | Answer a question: `{"answers":{"<question>":"<answer>"},"by":"user"}`. |
 
@@ -1200,7 +1200,16 @@ has `"skills": true`: a client reads `GET /v1/skills` again.
 
 When a rule, a mode, a hook or the person did not let a call run, its
 `tool.end` has `refused`: what the model was told. `refused_by_hook` is `true`
-when a `PreToolUse` hook decided it.
+when a `PreToolUse` hook decided it. `refusal`, where there is one, says why in
+parts, for a client that speaks another language: `by` is `rule` (with `rule`
+and its `source`, a settings file, or `from`, which says in words where else it
+stands, and `path` for a file that it keeps closed), `hook` (`reason`, `path` for one about a file), `auto_mode`
+(`reason`, none for the fixed checks; `writes`, a list of `files` that the
+command would write and `why` it may not: `outside`, `protected`,
+`folder_unknown`, `mode`, or `name_unknown` without files),
+`auto_mode_unchecked` (`reason`, and `approval`: why nobody allowed it),
+`outside` (`path`, `setting`) or `plan_mode`. A refusal without it is said by
+`refused` alone.
 
 A call that runs an on-demand MCP tool through the `mcp` tool is reported as the
 tool it runs: `tool` and `name` are `mcp__<server>__<tool>`, `arguments` the
@@ -1417,7 +1426,9 @@ one). `task.failed` has `reason`, one of Claude Code's `terminal_reason` words:
 When the provider gave no answer, `failure` says why: `server_error`, `rate_limit`,
 `connection_failed`, `authentication_failed`, `billing_error`, `model_not_found` or `invalid_request`.
 When a rate limit stopped the turn and the provider said when that ends, `retry_at`
-is the time (RFC 3339, UTC). When the last answer broke off and no retry brought it
+is the time (RFC 3339, UTC). For a turn that ended at a limit, `limit` says which: `kind` is `cost`
+(dollars; `session` is true for the budget of the whole conversation), `tokens`, `time` (seconds) or
+`turns`, `max` the limit and `used` what was used. When the last answer broke off and no retry brought it
 whole, or the output limit or a content filter cut it short, `partial_output` is
 the longest part that came; it is in the transcript too.
 
