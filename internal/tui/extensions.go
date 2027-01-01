@@ -89,8 +89,8 @@ func taskMetadata(o *Options) map[string]string {
 	if o.MainAgent != "" {
 		md[core.MetaMainAgent] = o.MainAgent
 	}
-	if o.goal != "" {
-		md[core.MetaGoal] = o.goal
+	if goal := o.message().goal; goal != "" {
+		md[core.MetaGoal] = goal
 	}
 	if o.JSONSchema != "" {
 		md["json_schema"] = o.JSONSchema
