@@ -1579,7 +1579,9 @@ for example from `~/.claude/CLAUDE.md` to `/data/AGENTS.md`. It is not followed,
 
 What such a link leads to in the project you work in is that project's word, not yours: auto
 mode's check takes it so, and it has the project's limits for [imports](#importing-files). All
-worktrees of a repository and its main checkout are one project. Without Git, an instruction
+worktrees of a repository and its main checkout are one project, with its submodules and the
+repositories that lie in it. A link into another repository that lists more than 500 worktrees is
+not followed, because it is not known then whether you are in one of them. Without Git, an instruction
 file of a folder above the one you started in counts as the project's too, except in your home
 folder and above it.
 
