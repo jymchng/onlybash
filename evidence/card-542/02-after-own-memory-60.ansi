@@ -1,0 +1,36 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/tmp/ob-542/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mhello there [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello there
+
+[38;5;245m✻ Brewed for 0s · done 11:33 · 120 tokens[39m
+
+
+
+
+
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mMemory[0m
+
+    Auto-memory  on
+
+  [38;5;205m❯ [39mUser · CLAUDE.md
+    [38;5;245m/tmp/ob-542/home/.claude/CLAUDE.md[39m
+    User · one.md
+    [38;5;245m/tmp/ob-542/home/.claude/rules/shared/one.md[39m
+    User · style.md
+    [38;5;245m/tmp/ob-542/home/.claude/rules/style.md[39m
+    User · AGENTS.md
+    [38;5;245m/tmp/ob-542/home/.codex/AGENTS.md[39m
+    User · ONLYBASH.md
+    [38;5;245m/tmp/ob-542/home/.onlybash/ONLYBASH.md[39m
+    Project · ONLYBASH.md
+    [38;5;245m/tmp/ob-542/proj/ONLYBASH.md[39m
+
+  [38;5;245m↑/↓ choose file · enter open · tab auto-memory · esc close
+

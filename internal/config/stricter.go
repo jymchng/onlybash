@@ -65,6 +65,8 @@ func StricterTaskFlag(own, now string) (string, error) {
 	}
 	if b.Sandbox != nil {
 		out["sandbox"] = a.Sandbox.tightened(b.Sandbox)
+	} else if a.Sandbox != nil { // what is in now does not count
+		out["sandbox"] = mine["sandbox"]
 	}
 	if _, ok := theirs["permissions"]; ok {
 		out["permissions"] = stricterPermissions(mine["permissions"], theirs["permissions"])

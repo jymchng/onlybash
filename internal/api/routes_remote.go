@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"path"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -80,13 +82,22 @@ func (s *Server) mountRemoteRoutes(r chi.Router) {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"hosts": s.remote.Hosts(r.Context(), r.URL.Query().Get("check") != "false")})
 	})
+	s.mountReceived(r)
 	r.HandleFunc("/remote/hosts/{host}/*", func(w http.ResponseWriter, r *http.Request) {
 		if s.remote == nil {
 			respondError(w, r, errNotFound("remote host"))
 			return
 		}
 		if s.fromProgram(r) { // that computer cannot see who sent it
-			calls.SetHeader(r.Header, core.ProgramHeader, "1")
+			if forPerson(strings.TrimPrefix(path.Clean("/"+chi.URLParam(r, "*")), "/v1/")) {
+				respondError(w, r, s.onlyThePerson(r))
+				return
+			}
+			said := "1"
+			if mode, err := s.speaksAtMost(r); err == nil && mode != "" {
+				said = string(mode)
+			}
+			calls.SetHeader(r.Header, core.ProgramHeader, said)
 		}
 		s.remote.Proxy(w, r, chi.URLParam(r, "host"), "/"+chi.URLParam(r, "*"))
 	})
@@ -100,7 +111,16 @@ func (s *Server) mountRemoteRoutes(r chi.Router) {
 			respondError(w, r, errBadRequest("read body: "+err.Error()))
 			return
 		}
-		out, err := s.remote.AcceptSpawn(r.Context(), body, r.Header.Get("Idempotency-Key"))
+		mode, err := s.speaksAtMost(r)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		ctx := context.WithValue(r.Context(), spokenKey{}, mode)
+		if s.fromProgram(r) {
+			ctx = context.WithValue(ctx, programKey{}, s.conversationOf(r))
+		}
+		out, err := s.remote.AcceptSpawn(ctx, body, r.Header.Get("Idempotency-Key"))
 		if err != nil {
 			respondError(w, r, err)
 			return

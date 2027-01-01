@@ -1,0 +1,10 @@
+
+  [38;5;248m  high        Comprehensive implementation with extensive testing and documentation[39m
+  [38;5;248m  xhigh       Deeper reasoning than high, just below maximum (on supported models)[39m
+  [38;5;153m❯ max         Maximum capability with deepest reasoning. May use excessive tokens resulting in[39m
+                [38;5;153mlong response times or overthinking. Use sparingly for the hardest tasks.[39m
+  [38;5;248m  auto        Use the default level[39m
+[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [38;5;153m/effort[39m [7m [0m[38;5;248m[low|medium|high|xhigh|max|auto|ultracode [on|off]][39m
+[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;220m⏵⏵ auto mode on[38;5;248m (shift+tab to cycle)[39m

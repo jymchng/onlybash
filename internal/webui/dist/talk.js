@@ -155,7 +155,8 @@ export class Talk {
       if (err.offline) setTimeout(() => { if (!this.gone && turn === this.turn) this.load(); }, 3000);
       const gone = err.status === 404;
       this.talk.replaceChildren(el('div', { class: 'note live' }, el('h2', {}, gone ? 'This conversation is not here any more' : 'The conversation could not be read'),
-        el('p', {}, err.message), gone ? inPage('/', {}, 'All conversations') : button('Try again', () => this.load())));
+        el('p', {}, err.message), gone ? inPage('/', {}, 'All conversations') : button('Try again', () => this.load())), ...[...this.unread.values()].map((u) => u.node));
+      this.now = null;
       return;
     }
     if (this.gone || turn !== this.turn) return;
@@ -194,6 +195,7 @@ export class Talk {
     this.drawAsks();
     this.plan.read();
     this.toEnd();
+    this.sendEarly();
   }
 
   nameEarlier() {
@@ -355,8 +357,10 @@ export class Talk {
     this.follow(bottom);
   }
 
-  // room is the part that still grows. A full one is left as it is.
+  // room is the part that still grows. A full one is left as it is. There is
+  // none before the conversation is read.
   room() {
+    if (!this.now) return this.talk;
     if (this.now.childElementCount >= 100) {
       this.now.classList.remove('now');
       this.now.style.setProperty('--tall', this.now.offsetHeight + 'px');
@@ -387,7 +391,7 @@ export class Talk {
   heardOf(task) {
     if (task.session_id !== this.id || this.gone) return;
     if (this.sending) { this.later = task; return; }
-    if (!this.calls || this.running?.task_id === task.task_id || this.ended.has(task.task_id)) return;
+    if (!this.now || this.running?.task_id === task.task_id || this.ended.has(task.task_id)) return;
     if (working(task.state)) this.attach(task, this.seen === task.task_id);
     else if (this.seen !== task.task_id && !this.running) this.load(); // it began and ended meanwhile
   }
@@ -399,7 +403,7 @@ export class Talk {
     this.began = Date.parse(task.started_at || task.created_at) || Date.now();
     this.closeGroup();
     // An answer that the transcript has already is not to come once more.
-    this.wrote = drawn && !!this.now.lastElementChild?.classList.contains('answer');
+    this.wrote = drawn && !!this.now?.lastElementChild?.classList.contains('answer');
     if (!drawn && task.input) this.append(this.you(task.input));
     this.plan.turn();
     this.status('Working');
@@ -626,7 +630,7 @@ export class Talk {
     if (pictures.length) u.node.append(thumbs(pictures));
     u.node.append(u.fate);
     this.unread.set(id, u);
-    this.talk.querySelector('.wait')?.remove();
+    if (this.now) this.talk.querySelector('.wait')?.remove();
     this.room().append(u.node);
     this.toEnd();
     this.deliver(id, u);
@@ -634,6 +638,11 @@ export class Talk {
 
   async deliver(id, u) {
     u.node.classList.remove('lost');
+    if (!this.now) { // load sends it
+      u.waits = u.early = true;
+      u.fate.replaceChildren(el('span', {}, words.whenRead), this.takeBack(id, u));
+      return;
+    }
     u.waits = (u.pictures.length > 0 || u.command) && !!this.running && !u.tried;
     if (u.waits) {
       u.fate.replaceChildren(el('span', {}, words.afterTurn), this.takeBack(id, u));
@@ -664,7 +673,7 @@ export class Talk {
         if (!this.running) setTimeout(() => this.sendWaiting(), 2000);
         return;
       }
-      if (err.code === 'effort_fixed') effortSent(this.id, effort);
+      if (err.code === 'effort_fixed' || err.code === 'effort_denied') effortSent(this.id, effort);
       if (err.code === 'picture_gone') sendAnew(u.pictures);
       u.tried = true;
       u.node.classList.add('lost');
@@ -684,6 +693,15 @@ export class Talk {
     if (this.gone || this.running) return;
     const [id, u] = [...this.unread].find(([, x]) => x.waits) || [];
     if (u) this.deliver(id, u);
+  }
+
+  // sendEarly sends what was written before the conversation was read.
+  async sendEarly() {
+    for (const [id, u] of [...this.unread]) {
+      if (!u.early || !this.now || this.gone || !this.unread.has(id)) continue;
+      u.early = false;
+      await this.deliver(id, u);
+    }
   }
 
   takeBack(id, u) {

@@ -300,8 +300,8 @@ func (o *OpenAI) giveBack(msg *openAIMessage, m Message, model string) {
 // openAIError is an answer's error: an object, whose code is a word or a
 // number, or only a text.
 type openAIError struct {
-	message, kind string
-	code          any
+	message, kind, param string
+	code                 any
 }
 
 func (e *openAIError) UnmarshalJSON(b []byte) error {
@@ -309,6 +309,7 @@ func (e *openAIError) UnmarshalJSON(b []byte) error {
 		Message string `json:"message"`
 		Type    any    `json:"type"`
 		Code    any    `json:"code"`
+		Param   any    `json:"param"`
 	}
 	if json.Unmarshal(b, &e.message) == nil {
 		return nil
@@ -319,6 +320,7 @@ func (e *openAIError) UnmarshalJSON(b []byte) error {
 	}
 	e.message, e.code = in.Message, in.Code
 	e.kind, _ = in.Type.(string)
+	e.param, _ = in.Param.(string)
 	if e.message == "" {
 		e.message = firstNonEmpty(e.kind, string(b))
 	}
@@ -350,10 +352,11 @@ func (e *openAIError) inAnswer(cfg ProviderConfig, model string) error {
 	case passingError(e.message, e.code, e.kind):
 		return errs.Errorf("%s: %s: %w", cfg.displayName(), truncateStr(e.message, 400), errDown)
 	case status != 0:
-		raw, _ := json.Marshal(map[string]any{"error": map[string]any{"message": e.message, "type": e.kind, "code": e.code}})
+		raw, _ := json.Marshal(map[string]any{"error": map[string]any{"message": e.message, "type": e.kind, "code": e.code, "param": e.param}})
 		return statusProblem(cfg, model, cfg.openaiURL("chat/completions"), status, raw)
 	}
-	return errs.Errorf("%s: %s: %w", cfg.displayName(), truncateStr(e.message, 400), ErrInvalidRequest)
+	code, _ := e.code.(string)
+	return &fieldError{errs.Errorf("%s: %s: %w", cfg.displayName(), truncateStr(e.message, 400), ErrInvalidRequest), errorField{e.param, code, e.message}}
 }
 
 // broke reports a finish reason that says that the server failed in the

@@ -1,0 +1,36 @@
+  /tmp/ob-542/home/.claude/rules/open.md: not loaded: a link
+  to or through a place where another user may write
+  /tmp/ob-542/proj/CLAUDE.md: not loaded: a link with a full
+  path, or one that leads out of the folder
+  /memory lists them all.
+Thought for 0s
+
+● Hello from the stand-in. You said: hello there
+
+✻ Brewed for 0s · done 11:36 · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Memory
+
+    Auto-memory  on
+
+  ❯ User · by-project.md
+    not loaded: a link in a project that leads out of it
+    /tmp/ob-542/home/.claude/rules/by-project.md
+    User · circle.md
+    not loaded: a link that leads in a circle
+    /tmp/ob-542/home/.claude/rules/circle.md
+    User · device.md
+    not loaded: not a regular file
+    /tmp/ob-542/home/.claude/rules/device.md
+    User · gone.md
+    not loaded: a link that leads nowhere
+    /tmp/ob-542/home/.claude/rules/gone.md
+    User · open.md
+    not loaded: a link to or through a place where another
+    user may write
+    /tmp/ob-542/home/.claude/rules/open.md
+    User · ONLYBASH.md
+    /tmp/ob-542/home/.onlybash/ONLYBASH.md
+
+  ↑/↓ choose file · enter open · tab auto-memory · esc close
+

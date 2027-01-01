@@ -52,8 +52,22 @@ func rememberOrigin(ctx context.Context, conn net.Conn) context.Context {
 	if c, ok := conn.(*net.UnixConn); ok {
 		// At once: the process that connected is still there now, and its
 		// number is not another one's.
-		why := socketOrigin(c, os.Getpid())
-		at.Store(&why)
+		who := speakerOf(c, os.Getpid())
+		at.Store(&who.why)
+		ctx = context.WithValue(ctx, speakerKey{}, who)
 	}
 	return context.WithValue(ctx, connOrigin{}, at)
+}
+
+// programSession is the session for which the daemon started the command whose
+// program sent the request, "" when that cannot be seen.
+func programSession(r *http.Request) string {
+	if who, ok := r.Context().Value(speakerKey{}).(speaker); ok {
+		return who.session
+	}
+	addr, _ := r.Context().Value(http.LocalAddrContextKey).(interface{ String() string })
+	if addr == nil {
+		return ""
+	}
+	return peerSession(r.RemoteAddr, addr.String(), os.Getpid())
 }

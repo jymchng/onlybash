@@ -1,0 +1,20 @@
+
+● Agent(helper-2)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(helper-1)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+Thought for 0s, ran 3 agents
+
+● The command is done.
+
+✻ Brewed for 0s · done 12:18 · 240 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ↑/↓ to select
+❯ ● main
+  ◯ helper-3  slow 600                                   1s
+  ◯ helper-2  slow 600                                   1s
+  ◯ helper-1  slow 600                                   1s
+

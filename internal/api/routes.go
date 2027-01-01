@@ -91,6 +91,9 @@ func (s *Server) handleRuntimeInfo(w http.ResponseWriter, r *http.Request) {
 	if s.turns != nil {
 		capabilities = append(append([]string(nil), capabilities...), CapabilitySessionWake)
 	}
+	if s.deps.Config == nil || s.deps.Config.DBURL == "" { // else another server may run the turn
+		capabilities = append(append([]string(nil), capabilities...), CapabilityFiles)
+	}
 	if s.daemon != nil {
 		capabilities = append(append([]string(nil), capabilities...), CapabilityHandover)
 	}

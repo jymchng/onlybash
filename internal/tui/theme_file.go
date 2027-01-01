@@ -187,10 +187,10 @@ func (m *model) followTheme() tea.Cmd {
 
 // nextBackground waits for an answer.
 func (m *model) nextBackground() tea.Cmd {
-	c := m.background
-	if c == nil {
+	if m.keysIn == nil {
 		return nil
 	}
+	c := m.keysIn.background
 	return func() tea.Msg { return backgroundMsg{<-c} }
 }
 

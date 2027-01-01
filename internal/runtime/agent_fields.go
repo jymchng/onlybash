@@ -42,7 +42,7 @@ func (e *EngineImpl) preloaded(ctx context.Context, cfg *Config, ws *Workspace, 
 		}
 		cfg.useSkill(sk)
 		text, _ = truncateOutput(text, e.toolOutputBudget(cfg), "instructions")
-		fmt.Fprintf(&b, "The skill %q (directory: %s) is loaded. Its instructions:\n\n%s\n\n", sk.Name, sk.Dir, strings.TrimSpace(text))
+		b.WriteString(cfg.loads(sk.Name, sk.Dir, fmt.Sprintf("The skill %q (directory: %s) is loaded. Its instructions:\n\n%s", sk.Name, sk.Dir, strings.TrimSpace(text))) + "\n\n")
 	}
 	if b.Len() == 0 {
 		return ""

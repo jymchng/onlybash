@@ -593,7 +593,11 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 			o.sel = 0
 			return nil
 		case msg.Type == tea.KeyRunes && !msg.Alt || key == " ":
-			o.query += key
+			if key == " " {
+				o.query += key
+			} else {
+				o.query += typedLine(msg.Runes) // key has brackets around a paste
+			}
 			o.sel = 0
 			return nil
 		}
@@ -771,7 +775,7 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		e := subagentEntry{
-			Directory: h.Directory, HubSession: true, TaskID: h.TaskID, AgentID: h.AgentID, Name: hubDisplayName(h), SessionID: h.SessionID,
+			Directory: h.Directory, HubSession: true, TaskID: h.TaskID, AgentID: h.AgentID, Name: hubDisplayName(h), Title: h.Title, SessionID: h.SessionID,
 			Model: h.Model, Provider: h.Provider,
 			Brief: h.Brief, State: h.State, Started: h.Started, Finished: h.Finished, Error: h.Error,
 		}
@@ -782,7 +786,7 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 	default:
 		switch {
 		case msg.Type == tea.KeyRunes:
-			o.input += string(msg.Runes)
+			o.input += normalizePaste(string(msg.Runes))
 		case msg.Type == tea.KeySpace:
 			o.input += " " // a space key may or may not carry its rune
 		}
@@ -1031,9 +1035,9 @@ func (m *model) renderAgentHub(width, height int) string {
 		}
 		bottom.WriteString(st.dim.Render("❯ ") + cursor + st.dim.Render(placeholder[n:]) + "\n")
 	} else if inputBlurred {
-		bottom.WriteString(st.dim.Render("❯ ") + o.input + "\n")
+		bottom.WriteString(st.dim.Render("❯ ") + shownLines(o.input) + "\n")
 	} else {
-		bottom.WriteString(selStyle.Render("❯ ") + o.input + lipgloss.NewStyle().Reverse(!st.plain).Render(" ") + "\n")
+		bottom.WriteString(selStyle.Render("❯ ") + shownLines(o.input) + lipgloss.NewStyle().Reverse(!st.plain).Render(" ") + "\n")
 	}
 	bottom.WriteString(rule + "\n")
 	if !m.exitArmed.IsZero() {
@@ -1173,7 +1177,7 @@ func (m *model) handleHubRename(msg tea.KeyMsg, flat []int) tea.Cmd {
 	default:
 		switch msg.Type {
 		case tea.KeyRunes:
-			o.renameText += string(msg.Runes)
+			o.renameText += typedLine(msg.Runes)
 		case tea.KeySpace:
 			o.renameText += " "
 		}
@@ -1223,7 +1227,7 @@ func (m *model) handleHubReply(msg tea.KeyMsg, flat []int) (tea.Cmd, bool) {
 		return nil, true
 	}
 	if msg.Type == tea.KeyRunes {
-		o.replyText += string(msg.Runes)
+		o.replyText += normalizePaste(string(msg.Runes))
 		return nil, true
 	}
 	return nil, false
@@ -1262,10 +1266,15 @@ func (m *model) replyToSession(h hubSession, text string) tea.Cmd {
 	if h.Model != "" {
 		o.Model = h.Model
 	}
-	execution, meta := o.turnExecution(), taskMetadata(&o)
+	execution, meta, own := o.turnExecution(), taskMetadata(&o), m.ownFlags()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+		flags, err := keptBy(ctx, &o, c, h.SessionID, own)
+		if err != nil {
+			return agentActionMsg{key: h.SessionID, what: "reply", err: err}
+		}
+		putFlags(meta, flags)
 		if _, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{
 			Input: text, SessionID: h.SessionID, Execution: &execution, Metadata: meta,
 		}, ""); err != nil {
@@ -1304,7 +1313,7 @@ func (m *model) renderHubReply(h hubSession, width int, now time.Time) string {
 	if o := m.overlay; o.replyText == "" {
 		b.WriteString(line(st.dim.Render("❯ " + i18n.T("reply"))))
 	} else {
-		b.WriteString(line("❯ " + o.replyText + "█"))
+		b.WriteString(line("❯ " + vimOneLine(o.replyText) + "█"))
 	}
 	b.WriteString(st.dim.Render("╰"+strings.Repeat("─", inner+2)+"╯") + "\n")
 	return b.String()

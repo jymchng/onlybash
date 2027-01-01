@@ -35,7 +35,7 @@ func TestGermanAnswers(t *testing.T) {
 		"/permissions":    func(m *model) { m.permissionsCommand("grant X") },
 		"/copy":           func(m *model) { m.answers = []string{"a"}; m.copyCommand("3") },
 		"unknown":         func(m *model) { m.reportUnknownCommand("/contxt") },
-		"/effort":         func(m *model) { m.setUltracode("perhaps") },
+		"/effort":         func(m *model) { m.setUltracode("/effort ultracode perhaps", "perhaps") },
 	} {
 		for _, width := range []int{60, 100} {
 			fitsAsEnglish(t, name, width, func() string {

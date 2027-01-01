@@ -168,6 +168,8 @@ A picture elsewhere, such as a screenshot on the desktop, opens when you write i
 - text you type, or a paste that is nothing but the path. A path inside other pasted text, a command's output, a web page or a file does not count, and neither does one in a subagent's, a schedule's or another session's prompt;
 - the file itself. If it is a link to another file, name that file.
 
+In a conversation on another computer (`onlybash attach box:demo`) a picture that you paste and a file that you drop go there when you press Enter, and the prompt shows them before: `[Image #1]`, `[File plan.pdf → box]`. A path that you type is one on that computer. A file that a deny rule keeps from the agent here stays here. See [Pictures and files for a conversation on a host](../configuration.md#pictures-and-files-for-a-conversation-on-a-host).
+
 Deny rules and the sandbox still apply. In every other case (`onlybash -p`, `onlybash run`, the prompt given on the command line when you start OnlyBash, a message sent into a turn that is running), start with `--add-dir DIR`, add the folder to `permissions.additionalDirectories`, or have the file copied into the project.
 
 A picture may have 3,750,000 bytes and 8,000 pixels a side. A PNG or JPEG picture above that, such as a phone photo or a screenshot of a large display, is made smaller first: at most 2,576 pixels a side and upright; the model is told what it was. Your file stays as it is. Refused are a GIF or WebP picture over the limits, a file of more than 32 MB, and one that would take more than about 200 MB of memory (50 megapixels of PNG, 70 of a usual photo, 14 of a progressive JPEG); the agent can then make a smaller copy. If the provider still refuses a picture for its size, it is taken out of the conversation and the turn goes on. The model you use must be able to see: with one that turns out not to, the turn goes on and the model is told that it cannot see the image. Nothing has to be set, also when you change the model in the middle of a conversation. The image is sent to the model provider, as every file the agent reads is. A copy stays with the conversation until it is deleted.
@@ -180,7 +182,7 @@ It sends the queued prompts into the running turn without cancelling it. The pro
 
 Type `/` after a space anywhere in the prompt — `/goal /st` or `hi /st` — and the command menu opens on that token, filtering as you type. `Tab`, or `Enter` when the name is not there in full, replaces only that token, so `hi /st` becomes `hi /status` and `/goal /st` becomes `/goal /status`. A slash inside a path or URL (`src/agt/tui`) never opens the menu.
 
-After a completed command name and a space, its argument hint shows dim after the prompt (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`, or a skill's `argument-hint` frontmatter, e.g. `/deploy  [env]`), and clears as soon as you type an argument.
+After a completed command name and a space, its argument hint shows dim after the prompt (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto|status|ultracode [on|off]] [--session]`, or a skill's `argument-hint` frontmatter, e.g. `/deploy  [env]`), and clears as soon as you type an argument. Behind `/effort` the levels are listed too: `↑/↓` and `Enter` take one.
 
 ## Can a skill or a custom command run shell commands before the model reads it?
 
@@ -546,3 +548,10 @@ sessions and more there once you set `ONLYBASH_ENABLE_TELEMETRY=1`,
 `OTEL_METRICS_EXPORTER=otlp` and the address. It sends nothing before that, and
 nothing to anybody else. `OTEL_LOGS_EXPORTER=otlp` adds an event for each prompt,
 request and tool call, without texts unless you ask for them. See [Monitoring](../monitoring.md).
+
+## My `~/.claude/CLAUDE.md` is a link to another file. Is it loaded?
+
+Yes, wherever the link leads, and so are linked rules in `~/.claude/rules`. If it is not,
+`onlybash config check` and `/memory` name the file and the reason. The usual ones: the link
+leads through a repository and out of it again, or to a place where other users may write. See
+[Project memory](../configuration.md#project-memory).

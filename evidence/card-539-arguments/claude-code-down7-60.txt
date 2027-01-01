@@ -1,0 +1,13 @@
+
+∷ Auto now compacts near 400k tokens · /autocompact
+  1m to opt out
+
+    max         Maximum capability with deepest reasoning.
+                May use excessive tokens resulting in lon…
+    auto        Use the default level
+  ❯ ultracode   Dynamic workflows on every task, this
+                session only
+────────────────────────────────────────────────────────────
+❯ /effort  [low|medium|high|xhigh|max|auto|ultracode [on|of…
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

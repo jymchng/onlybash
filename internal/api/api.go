@@ -42,9 +42,10 @@ type Server struct {
 	began time.Time // see countedBefore
 	// Exec runs a submitted task; injected by wiring so the API does not
 	// depend on runtime internals.
-	Exec    TaskExecutor
-	starts  sync.WaitGroup // the submitted tasks that Exec starts now
-	backlog backlog
+	Exec     TaskExecutor
+	received received       // received.go
+	starts   sync.WaitGroup // the submitted tasks that Exec starts now
+	backlog  backlog
 	// shellOutput has the outputs that clients leave behind written one by one.
 	shellOutput sync.Mutex
 	// CancelTask stops an in-flight task. Optional.
@@ -69,6 +70,10 @@ type Server struct {
 	// defaultModel picks a model for agents created without one. Optional.
 	defaultModel func(ctx context.Context, provider string) (string, error)
 	notAPerson   func(*http.Request) string // see SetPersonCheck
+	programLimit ProgramLimit               // see SetProgramLimit
+	programOf    func(*http.Request) string // see SetProgramFlags
+	programFlags func(context.Context, *core.Task, string) ([]string, error)
+	ceilingKey   string
 	unread       unread
 	programs     programsSessions
 	// compact serves POST /v1/sessions/{id}/compact. Optional.

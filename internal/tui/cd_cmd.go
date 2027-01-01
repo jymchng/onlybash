@@ -37,7 +37,9 @@ type MovedError struct {
 	Effort       string
 	AddDirs      []string // --add-dir and /add-dir, not those of the settings
 	AllowedTools []string
-	Denied       []string // --disallowedTools
+	Denied       []string          // --disallowedTools
+	Kept         map[string]string // all flags, of a conversation that keeps its own
+	Own          *OwnFlags         // the terminal's then
 	DebugLog     string
 	Done         func() // ends a trust that is for one session
 	Problem      string // why it did not start in Dir: this is the way back
@@ -228,6 +230,9 @@ func (m *model) applyCd(msg *cdAnswerMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if msg.resume != "" {
+		m.takeFlags(nil)
+	}
 	m.leaveFor(&MovedError{Dir: msg.dir, Done: msg.done})
 	if msg.resume != "" {
 		e := m.moved
@@ -258,7 +263,7 @@ func (m *model) arrive(e *MovedError) {
 		return // another conversation, with a draft of its own
 	}
 	m.queued, m.used, m.startSource, m.pendingTitle = old.queued, old.used, old.startSource, old.pendingTitle
-	m.pastes, m.pasteSeq, m.pictures, m.pictureSeq = old.pastes, old.pasteSeq, old.pictures, old.pictureSeq
+	m.pastes, m.pasteSeq, m.pictures, m.pictureSeq, m.sendMarks = old.pastes, old.pasteSeq, old.pictures, old.pictureSeq, old.sendMarks
 	m.typed = &typedHistory{conv: m.conv, entries: old.typedHere().entries}
 	m.loadPrompts() // with the numbers of these pastes
 	m.pasteHead, m.pasteTail = old.pasteHead, old.pasteTail

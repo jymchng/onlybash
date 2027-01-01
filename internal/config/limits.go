@@ -10,6 +10,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // Restrictions of a settings file written for Claude Code (card #393). One
@@ -28,6 +29,7 @@ const (
 	managedExcludeKey = "sandbox.allowManagedExcludedCommandsOnly"
 	defaultModeKey    = "permissions.defaultMode"
 	minimumKey        = "requiredMinimumVersion"
+	overrideKey       = "skillOverrides."
 )
 
 // misread are the restrictions that do nothing because of how they are
@@ -63,6 +65,16 @@ func (s *Settings) misread() (keys []string) {
 	_, unknown := locked(s.StrictPluginOnlyCustomization)
 	for _, name := range unknown {
 		keys = append(keys, "strictPluginOnlyCustomization "+name)
+	}
+	for name, mode := range s.SkillOverrides {
+		if !knownOverride(mode) {
+			keys = append(keys, overrideKey+name)
+		}
+	}
+	for name, h := range s.RemoteHosts {
+		if h.MaxSessions < 0 {
+			keys = append(keys, "remoteHosts."+name+".maxSessions")
+		}
 	}
 	for name, m := range s.ModelSettings {
 		level("modelSettings."+name+".maxEffortLevel", m.MaxEffortLevel)
@@ -249,6 +261,10 @@ func Limits(files bool, sources []string) (out []string) {
 				continue
 			case strings.HasSuffix(k, "disableAutoMode"), strings.HasSuffix(k, "disableBypassPermissionsMode"):
 				advice = `Its only value is the text "` + lockWord + `"`
+			case strings.HasPrefix(k, overrideKey):
+				advice = "It is one of on, " + strings.Join(skills.Modes[1:], ", ")
+			case strings.HasPrefix(k, "remoteHosts."):
+				advice = "It is a number of 1 or more"
 			case k == minimumKey && source == "":
 				advice = "It is a version such as 1.2.3"
 			case k == strictHostsKey:

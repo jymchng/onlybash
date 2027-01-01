@@ -65,8 +65,8 @@ func TestSessionBackgroundBetweenTurns(t *testing.T) {
 		rec = doReq(t, h, "GET", path, nil, nil)
 		var got core.Session
 		decodeBody(t, rec, &got)
-		if got.Title != step.title || got.Background != step.background || got.CopyOf != "ses_from" {
-			t.Fatalf("PATCH %v: got title %q and background %t", step.patch, got.Title, got.Background)
+		if got.Title != step.title || got.Background != step.background || !got.KeepsFlags || got.CopyOf != "ses_from" {
+			t.Fatalf("PATCH %v: got title %q and background %t, keeps its flags %t", step.patch, got.Title, got.Background, got.KeepsFlags)
 		}
 	}
 }

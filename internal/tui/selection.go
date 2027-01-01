@@ -520,7 +520,7 @@ func (m *model) copySelected() tea.Cmd {
 		via := copyToClipboard(text)
 		return bgMsg(func(m *model) tea.Cmd {
 			m.say(i18n.N(utf8.RuneCountInString(text), "Copied %d character%s%s", "Copied %d characters%s%s", via, how))
-			return tea.Tick(time.Until(m.toastUntil), func(time.Time) tea.Msg { return exitDisarmMsg{} })
+			return nil
 		})
 	}
 }
@@ -618,8 +618,9 @@ func (m *model) selectionKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	return nil, true
 }
 
-// mouseOptions is how much of the mouse the program asks the terminal for.
-func mouseOptions(long *longPastes) []tea.ProgramOption {
+// mouseOptions is how much of the mouse the program asks the terminal for. Bubble
+// Tea has one filter, the last one: this one does what the one in Run does too.
+func mouseOptions(keysIn *escapeReader) []tea.ProgramOption {
 	if envvar.Truthy(envvar.DisableMouse) {
 		return nil
 	}
@@ -630,6 +631,6 @@ func mouseOptions(long *longPastes) []tea.ProgramOption {
 				return nil
 			}
 		}
-		return long.whole(msg)
+		return keysIn.typed(t, msg)
 	})}
 }

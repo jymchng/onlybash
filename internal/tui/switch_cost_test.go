@@ -191,6 +191,23 @@ func TestEffortSwitchAsks(t *testing.T) {
 	}
 	wantIn(t, stripANSI(strings.Join(no.history, "")), "Not changed. Effort level: auto")
 
+	// From the slider the same question; ultracode, moved with it, waits too.
+	slid := m
+	slid.switchAsk = nil
+	slid.effortCommand("")
+	pressInfo(&slid, "end", "tab", "enter")
+	if slid.info != nil || slid.switchAsk == nil || slid.opts.ultracodeOn() {
+		t.Fatal("the slider did not ask")
+	}
+	wantIn(t, shownNow(&slid), "Change the effort to max?")
+	if kept, _ := key(t, slid, tea.KeyEsc); kept.opts.ultracodeOn() || kept.opts.EffortPicked {
+		t.Error("esc changed something")
+	}
+	slid.switchAsk.pauseEnds = time.Time{}
+	if done, _ := key(t, slid, tea.KeyEnter); !done.opts.ultracodeOn() || taskMetadata(&done.opts)["effort"] != "max" {
+		t.Error("Enter does not change both")
+	}
+
 	m.switchAsk.pauseEnds = time.Time{}
 	yes, _ := key(t, m, tea.KeyEnter)
 	if yes.switchAsk != nil || taskMetadata(&yes.opts)["effort"] != "high" {
@@ -217,7 +234,9 @@ func TestEffortSwitchDoesNotAsk(t *testing.T) {
 
 		{"same level", "", "openai", "gpt-5.6", "high", "high", nil, false},
 		{"same as saved", saved, "openai", "gpt-5.6", "high", "auto --session", nil, false},
-		{"runs as the same", "", "openai", "gpt-5.6", "high", "max", nil, false},
+		{"runs as the same", "", "anthropic", "claude-opus-4-6", "high", "xhigh", nil, false},
+		{"max", "", "openai", "gpt-5.6", "high", "max", nil, true},
+		{"a level of one's own", "", "openai", "gpt-5.6", "high", "turbo", nil, true},
 		{"the default by name", "", "anthropic", "claude-opus-5-6", "", "medium", nil, false},
 		{"the older default by name", "", "anthropic", "claude-opus-4-8", "high", "auto", nil, false},
 		{"takes no level", "", "anthropic", "claude-haiku-4-5", "", "high", nil, false},
@@ -226,7 +245,7 @@ func TestEffortSwitchDoesNotAsk(t *testing.T) {
 		{"another model answered", "", "openai", "gpt-5.6", "low", "high", map[string]any{"model": "gpt-6-luna"}, false},
 		{"no cache", "", "openai", "gpt-5.6", "low", "high", map[string]any{"cache_read_tokens": 0.0}, false},
 		{"only shows it", "", "openai", "gpt-5.6", "low", "status", nil, false},
-		{"unknown level", "", "openai", "gpt-5.6", "low", "huge", nil, false},
+		{"unknown level", "", "openai", "gpt-5.6", "low", "hihg", nil, false},
 	} {
 		m := effortModel(t, c.settings)
 		m.provider, m.opts.Model = c.provider, c.model

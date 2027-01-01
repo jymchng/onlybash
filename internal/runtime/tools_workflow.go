@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/workflow/saved"
 	"github.com/jymchng/onlybash/internal/workflow/script"
 )
@@ -95,7 +96,7 @@ func (e *EngineImpl) workflowTool(cfg *Config, ws *Workspace) tool {
 		b.WriteString("\n\nSaved workflows:\n")
 	}
 	for i, w := range listed {
-		if b.Len() > maxSkillListing {
+		if b.Len() > skills.MaxListing {
 			fmt.Fprintf(&b, "- … %d more\n", len(listed)-i)
 			break
 		}

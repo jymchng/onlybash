@@ -114,6 +114,8 @@ type toolResult struct {
 	// refused marks a call that a rule, the person or a hook did not let
 	// run, so no hook hears that it failed.
 	refused bool
+	// refusal says why in parts, for a client (why_refused.go).
+	refusal map[string]any
 	// deferred marks a call that a hook put off (defer.go): no client hears
 	// that it began or ended.
 	deferred bool

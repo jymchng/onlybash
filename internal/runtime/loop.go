@@ -30,6 +30,7 @@ import (
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -167,6 +168,8 @@ type runState struct {
 	// first has it (moved_sections.go).
 	moved bool
 	first string
+	// goal is the goal of an onlybash -p run (goal_run.go).
+	goal runGoal
 	// endedByTool names the turn tool whose success ended the run.
 	endedByTool string
 	// stopReason is why the model's last reply ended.
@@ -337,6 +340,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	st.meter.tell = func(kind string, data map[string]any) { e.emit(&cfg, kind, data) }
 	st.meter.unpriced = func(modelName string) { e.unpriced(&cfg, st, modelName) }
 	runCtx = withBudget(runCtx, st.meter)
+	if cfg.Session != nil {
+		runCtx = sandbox.For(runCtx, cfg.Session.ID)
+	}
 	var instructions []memory.Loaded
 	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		instructions = loadInstructions(runCtx, &cfg)
@@ -432,7 +438,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if focus, ok := invokedCompact(&cfg); ok {
 		return e.typedCompact(runCtx, st, focus)
 	}
-	cfg.said = tr
+	cfg.said, cfg.loaded = tr, nil
 	if state, _ := cfg.batchState(); state == batchPlan {
 		cfg.holdAgents()
 	}
@@ -446,7 +452,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if !st.tools.has("reminder") {
 			return e.answerAlone(st, "/"+name+" does not work here. It needs a conversation that stays open, and the tool reminder, which ONLYBASH_DISABLE_CRON or a deny rule takes away.")
 		}
-		prompt = skills.CommandMarks(name, strings.TrimSpace(args)) + loopPrompt(&cfg, ws.Workspace, args) + hookAdd
+		prompt = cfg.loads(name, "", skills.CommandMarks(name, strings.TrimSpace(args))+loopPrompt(&cfg, ws.Workspace, args)) + hookAdd
 	} else if name, args, ok := invokedBundled(&cfg); ok {
 		text, said, err := e.bundledPrompt(runCtx, &cfg, ws.Workspace, name, args)
 		if berr := e.interruption(runCtx, st); berr != nil {
@@ -459,9 +465,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if said != "" {
 			return e.answerAlone(st, said)
 		}
-		prompt = skills.CommandMarks(name, strings.TrimSpace(args)) + text + hookAdd
-	} else if sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt); ok && forksSkill(st.tools, sk) {
-		said, err := e.typedFork(runCtx, &cfg, st, sk, args)
+		prompt = cfg.loads(name, "", skills.CommandMarks(name, strings.TrimSpace(args))+text) + hookAdd
+	} else if list, args := cfg.typedSkills(); len(list) > 0 && forksSkill(&cfg, st.tools, list[0]) {
+		said, err := e.typedFork(runCtx, &cfg, st, list[0], args)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
@@ -479,7 +485,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			e.failRun(st, err, "failed")
 			return &Result{Elapsed: watch()}, err
 		}
-		prompt = e.preloaded(runCtx, &cfg, ws, st.tools) + text + hookAdd
+		prompt = e.preloaded(runCtx, &cfg, ws, st.tools) + cfg.forkedPrompt(text) + hookAdd
 	}
 	if permissionMode(&cfg) == core.PermPlan && cfg.ModeCeiling != core.PermPlan {
 		// A plan ceiling (a read-only workflow phase) states its own task:
@@ -523,7 +529,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			prompt += fmt.Sprintf("\n[Pasted image %d is %s]", i+1, ref)
 		}
 	}
-	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: append(slices.Clip(cfg.Images), pictures...), Timestamp: now(), TaskID: taskID, Style: st.styleMark}
+	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: append(slices.Clip(cfg.Images), pictures...), Timestamp: now(), TaskID: taskID, Style: st.styleMark, Loaded: loadedIn(prompt, cfg.loaded)}
 	if shown.Files = files; prompt != shown.Text {
 		entry.Shown = &shown
 	}
@@ -755,12 +761,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			st.reasoningOff = true
 			e.emit(&cfg, "model.reasoning_off", map[string]any{"turn": st.turn, "missing": resp.ReasoningOff})
 		}
-		if r := resp.EffortRefused; r != nil {
-			// Once for a provider's model while this process runs.
-			if _, told := effortTold.LoadOrStore(r.Provider+"\x00"+r.Model, true); !told {
-				e.emit(&cfg, "model.effort_off", map[string]any{"turn": st.turn, "provider": r.Provider, "model": r.Model, "effort": r.Effort})
-			}
-		}
+		e.tellEffort(&cfg, st.turn, replied, resp.EffortRefused)
 
 		err = e.charge(&cfg, st, req.Model, sentAt, resp, "")
 		st.land()
@@ -793,7 +794,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			"model":    replied,
 			"effort":   taskEffort(&cfg),
 		}
-		if resp.EffortRefused != nil {
+		if r := resp.EffortRefused; r != nil && r.Used != "" {
+			usage["effort_used"] = r.Used
+		} else if r != nil {
 			usage["effort_refused"] = true
 		}
 		if st.tools.onDemand != nil {
@@ -869,8 +872,13 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				Content: "Deliver the result by calling the " + structuredToolName + " tool with it as the parameters; a plain-text answer is not accepted."})
 			continue
 		}
-		if len(resp.Message.ToolCalls) == 0 && cfg.Hooks != nil {
-			if more := e.stopHook(runCtx, &cfg, st, text); more != "" {
+		if len(resp.Message.ToolCalls) == 0 {
+			more, err := e.notDone(runCtx, &cfg, st, text)
+			if err != nil {
+				e.failRun(st, err, "failed")
+				return finalize(err)
+			}
+			if more != "" {
 				tr.Append(TranscriptEntry{Role: model.RoleUser, Content: more, Timestamp: now()})
 				continue
 			}
@@ -1065,11 +1073,16 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 		}
 		if doneAt != 0 {
-			st.stopRow = 0 // it worked before it said it was done
+			st.stopRow, st.goal.idle = 0, 0 // it worked before it said it was done
 		}
-		if doneAt >= 0 && !stopTurn && cfg.Hooks != nil {
-			// The model says it is done; a Stop hook may disagree.
-			if more := e.stopHook(runCtx, &cfg, st, result.Output); more != "" {
+		if doneAt >= 0 && !stopTurn {
+			// The model says it is done; a Stop hook or its goal may disagree.
+			more, err := e.notDone(runCtx, &cfg, st, result.Output)
+			if err != nil {
+				e.failRun(st, err, "failed")
+				return finalize(err)
+			}
+			if more != "" {
 				for _, call := range resp.Message.ToolCalls[doneAt+1:] {
 					if parallel[call.ID] == nil {
 						tr.Append(TranscriptEntry{Role: model.RoleTool, Content: notRunResult(resp.Message.ToolCalls[doneAt].Name), ToolCallID: call.ID, Name: call.Name, Timestamp: now()})
@@ -1445,6 +1458,14 @@ func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
 	data := endPayload(st, "error", err.Error())
 	data["reason"] = failReason(st, err)
+	switch data["reason"] {
+	case "budget_exhausted":
+		if limit := st.meter.limitOver(e.now(st.cfg)); limit != nil {
+			data["limit"] = limit
+		}
+	case "max_turns":
+		data["limit"] = map[string]any{"kind": "turns", "max": st.meter.exec.MaxTurns}
+	}
 	if kind := model.Failure(err); kind != "" {
 		data["failure"] = kind
 	}
@@ -2184,6 +2205,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		if byHook {
 			endData["refused_by_hook"] = true
 		}
+		if out.refusal != nil {
+			endData["refusal"] = out.refusal
+		}
 	}
 	if out.Data["unsandboxed"] == true {
 		endData["unsandboxed"] = true
@@ -2278,9 +2302,6 @@ func (e *EngineImpl) startParallel(ctx context.Context, cfg *Config, st *runStat
 	return out
 }
 
-// effortTold are the providers' models a person was told take no effort.
-var effortTold sync.Map
-
 // taskEffort is the reasoning effort of the run's next request.
 func taskEffort(cfg *Config) string {
 	want := wantedEffort(cfg)
@@ -2299,11 +2320,8 @@ func wantedEffort(cfg *Config) string {
 	if cfg.Task == nil {
 		return ""
 	}
-	switch e := cfg.Task.Metadata["effort"]; e {
-	case "low", "medium", "high", "xhigh", "max":
-		return e
-	}
-	return ""
+	level, _ := model.ReadEffort(cfg.Task.Metadata["effort"])
+	return level
 }
 
 // awaitsAgents reports whether a run waits for its background agents before

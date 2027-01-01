@@ -75,13 +75,13 @@ func TestModelNamedInPrint(t *testing.T) {
 func TestEffortInPrint(t *testing.T) {
 	t.Setenv("ONLYBASH_HOME", t.TempDir())
 	o := &Options{Model: "m-1", Provider: "a"}
-	if said, err := printEffort(o, "high"); err != nil || !strings.HasPrefix(said, "Set effort level to high, saved for m-1") {
+	if said, err := printEffort(o, "high"); err != nil || !strings.HasPrefix(said, "Set effort level to high (saved as your default for m-1") {
 		t.Errorf("%q %v", said, err)
 	}
 	if saved, err := config.LoadEffort(nil); err != nil || saved.For("m-1").Level != "high" {
 		t.Errorf("%+v %v", saved.For("m-1"), err)
 	}
-	for _, args := range []string{"max", "low --session", "ultracode", "none"} {
+	for _, args := range []string{"max", "low --session", "ultracode", "hihg"} {
 		if said, err := printEffort(o, args); err == nil {
 			t.Errorf("%s: %q", args, said)
 		}

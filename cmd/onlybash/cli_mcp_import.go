@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -99,8 +98,7 @@ func mcpImport(wd string, args []string, in io.Reader, stdout, stderr io.Writer)
 		}
 		fmt.Fprintf(stdout, "  %d  %s  %s\n", i+1, name, termtext.Printable(what))
 	}
-	fmt.Fprint(stdout, "Which ones? [all, none, or numbers such as 1,3] ")
-	line, _ := bufio.NewReader(in).ReadString('\n')
+	line, _ := answersFrom(in).ask(stdout, "Which ones? [all, none, or numbers such as 1,3] ")
 	chosen, err := chosenNames(names, line)
 	if err != nil {
 		return fail(stderr, err)

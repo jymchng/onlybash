@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -91,6 +92,7 @@ type walk struct {
 	project string
 	env     []string
 	panes   int
+	gone    []string        // terminals that may be closed by now
 	said    bool            // a failure has told the screen and the log
 	known   map[string]bool // words no line may break in two
 }
@@ -282,6 +284,10 @@ func (p *terminal) wait(texts ...string) {
 	})
 }
 
+// passing ends the notice of the effort level, which leaves by itself after six
+// seconds: two screens are compared once it has gone.
+const passing = " · /effort"
+
 // waitGone waits until the screen no longer shows text.
 func (p *terminal) waitGone(text string) {
 	p.t.Helper()
@@ -424,9 +430,12 @@ const prose = "The lighthouse keeper counted seventeen fishing boats before brea
 	"Afterwards she repaired the enormous lantern, photographed several extraordinary clouds, " +
 	"and telephoned her granddaughter about Wednesday's celebration."
 
+var reminder = regexp.MustCompile(`(?s)<system-reminder>.*?</system-reminder>`)
+
 // standIn is a model that speaks OpenAI's chat completions. The prompt picks
 // the answer: "run: COMMAND" calls bash, "ask: QUESTION" asks whether red or
-// blue and says the answer back, "count to N" answers in N lines,
+// blue and says the answer back, "count to N" answers in N lines, "plan: LINE" asks about a plan of 40 lines,
+// "agents N" starts N subagents that take a minute each,
 // "look at this" says how many pictures came with it, "tell a story" with prose, "slow N" with a word each tenth of a second;
 // anything else is said back.
 func standIn(rw http.ResponseWriter, r *http.Request) {
@@ -462,6 +471,7 @@ func standIn(rw http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	text = reminder.ReplaceAllString(text, "") // plan mode's stands before the prompt
 	text, _, _ = strings.Cut(text, "<system-reminder>")
 	text = strings.TrimSpace(text)
 
@@ -474,10 +484,13 @@ func standIn(rw http.ResponseWriter, r *http.Request) {
 		message["tool_calls"] = []any{map[string]any{"index": 0, "id": "call_" + strconv.Itoa(len(req.Messages)), "type": "function",
 			"function": map[string]string{"name": tool, "arguments": string(data)}}}
 	}
-	var lines int
+	var lines, agents int
+	_, _ = fmt.Sscanf(text, "agents %d", &agents)
 	switch _, _ = fmt.Sscanf(text, "count to %d", &lines); {
 	case strings.Contains(text, `"call_to_judge"`): // auto mode's judge
 		message["content"] = `{"decision":"allow"}`
+	case strings.Contains(text, "<task-notification>"):
+		message["content"] = "An agent is done."
 	case last.Role == "tool" && strings.Contains(text, "User has answered"):
 		message["content"] = "You chose red."
 		if strings.Contains(text, "Blue") {
@@ -490,6 +503,17 @@ func standIn(rw http.ResponseWriter, r *http.Request) {
 	case isQuestion && len(req.Tools) > 0:
 		call("ask_user_question", map[string]any{"questions": []any{map[string]any{"question": question, "header": "Color", "multiSelect": false,
 			"options": []any{map[string]string{"label": "Red", "description": "warm"}, map[string]string{"label": "Blue", "description": "cool"}}}}})
+	case agents > 0 && len(req.Tools) > 0:
+		finish = "tool_calls"
+		var calls []any
+		for i := range agents {
+			data, _ := json.Marshal(map[string]string{"agent_id": fmt.Sprintf("helper-%d", i+1), "input": "slow 600"})
+			calls = append(calls, map[string]any{"index": i, "id": fmt.Sprintf("call_%d_%d", len(req.Messages), i), "type": "function",
+				"function": map[string]string{"name": "task", "arguments": string(data)}})
+		}
+		message["tool_calls"] = calls
+	case strings.HasPrefix(text, "plan: ") && len(req.Tools) > 0:
+		call("exit_plan_mode", map[string]string{"plan": "# Plan\n\n" + strings.Repeat("- "+strings.TrimPrefix(text, "plan: ")+"\n", 40)})
 	case lines > 0:
 		var b strings.Builder
 		for i := range lines {

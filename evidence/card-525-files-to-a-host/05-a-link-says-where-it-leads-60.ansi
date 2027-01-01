@@ -1,0 +1,40 @@
+
+[38;5;214m⚠ Goes to gpu with this prompt:[39m
+[38;5;214m  /tmp/x/proj/plan (new).txt[39m
+
+[38;5;205m[48;5;236m❯ [39m[File plan (new).txt → gpu] what does it say? [49m
+
+[38;5;214m⚠ /tmp/x/proj/plan (new).txt was sent[39m
+[38;5;214m  to gpu.[39m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said:
+  2f51097c575e763c9fe76fde0a/plan (new).txt' what does it
+  say?
+
+[38;5;245m✻ Pondered for 0s · done 06:27 · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: cat
+  /tmp/x/there/.onlybash/received/*/pl
+  an*
+
+[38;5;205m[49m● [39mBash[38;5;245m(cat /tmp/x/there/.onlybash/re…)
+[39m  [38;5;245m⎿ [39m [38;5;245mThe plan is to ship on Friday.[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":109,"exit_code":0,"ok":true,"output_truncat
+  ed":false,"stderr":"","stdout":"The plan is to ship on
+  Friday.\n","timed_out":false}
+
+[38;5;245m✻ Noodled for 0s · done 06:27 · 240 tokens[39m
+
+[38;5;214m⚠ Goes to gpu with this prompt:[39m
+[38;5;214m  /tmp/x/proj/notes.txt (a link to[39m
+[38;5;214m  /tmp/x/proj/plan (new).txt)[39m
+[38;5;245m───────────────────────────────────────────────── gpu:demo ─
+[39m❯ [File notes.txt (a link to plan (new).txt) → gpu][7m [0m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

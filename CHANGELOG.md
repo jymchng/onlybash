@@ -11,6 +11,97 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.223] - 2027-01-01
+
+### Added
+
+- **Pictures and files go to a conversation on another computer.** Paste a picture or drop a file in `onlybash attach box:name`: the prompt shows what will be sent, and Enter sends it. Files that your deny rules cover, sign-ins that the sandbox hides, and OnlyBash's own settings and history stay here, and OnlyBash says why. (card #525)
+- **`/effort` and a space list the levels**, each with what it is for, as in Claude Code. The arrow keys mark one, Enter takes it, Tab completes it, and letters narrow the list. (card #539)
+- In German, the terminal also says in German why a call did not run (a rule, a hook, auto mode, plan mode, a folder outside) and why a turn failed (the provider, a limit). What a hook or a provider says itself follows in its own words. `tool.end` has `refusal` and `task.failed` has `limit`, with the reason in parts. (card #534)
+
+### Fixed
+
+- **`/rename` names the session on the screen.** In a session opened from the agents view or from `/tasks`, it gave the name to the conversation the terminal was started with, without a word. Commands that would act on that other conversation, such as `/compact`, `/rewind`, `/background` or a skill, no longer run there: they say how to open the session by itself. (card #544)
+- **The effort limit holds everywhere.** `maxEffortLevel` also holds for an effort in `ONLYBASH_EXTRA_BODY` and for the requests beside a turn, such as `/compact` and the title. Upper and lower case do not matter, and a word that is no level stops the run when it is in the managed settings. (card #525)
+- A skill typed in plan mode stays in force after `/compact` and automatic summaries; before, it was lost. So do each of several skills typed in one message, and the skills an agent file names. (card #541)
+- `--disable-slash-commands` also holds for skills that run in an agent of their own, and for `/loop`. (card #541)
+- `onlybash update` on Windows no longer gives up when another program has `onlybash.exe` open for a moment: it waits up to ten seconds, then says what to do. If the old program cannot get its name back, the message says where it is. (card #543)
+
+## [0.8.222] - 2027-01-01
+
+### Added
+
+- **Every effort level for every model, and one of your own.** `/effort` offers low, medium, high, xhigh and max for every model that takes a level, and sends what you chose. If the provider refuses a level, OnlyBash tries the next lower one, says so once in the conversation, and the turn goes on. You can also name a level only your provider knows, such as `/effort minimal`; it is sent word for word. `maxEffortLevel` still holds: with a limit, the limit is sent in place of a level of your own. (card #539)
+- **Skills that do not show up now say why.** `/skills`, `onlybash skills`, `onlybash config check` and `onlybash doctor` name each folder that gives no skill, such as a link to nothing, a folder without `SKILL.md`, or a file called `skill.md`, and say what to do. They also name a skill that is only partly read, and skills of subfolders that wait until you trust the repository. `onlybash doctor` counts a skill problem as an issue. (card #541)
+
+### Changed
+
+- **`/effort` looks as in Claude Code.** The slider runs from Faster to Smarter, with the levels in colour, the Ultracode switch beside it and a warning on max. `Custom…` takes a level only your provider knows. A level the model does not take is dim and says what it runs as. The first line names the level you chose, and a short notice above the prompt shows it at the start and after each change. When `maxEffortLevel` is changed while OnlyBash runs, the first line and the status line show the level that is really sent from the next turn on. (card #539)
+
+### Fixed
+
+- **A skill stays in force after `/compact`.** In a short conversation its instructions could be gone, and the model no longer followed them. Each used skill now keeps its first 5,000 tokens, all together 25,000, the newest first, as in Claude Code; one that is cut or left out is named, and the model loads it again when it needs the rest. The folder of a skill stays known too. (card #541)
+- The model is told of the files of a skill whose folder is a link. (card #541)
+- `/compact` in a conversation that is little more than a skill says that there is nothing to gain, without a request to the model. (card #541)
+- The time in a subagent's row counts on while the main conversation is idle. It stood still until the next key. (card #532)
+
+## [0.8.221] - 2027-01-01
+
+### Security
+
+- **A conversation in the background keeps the flags it was started with**, such as `--disallowedTools`, `--tools`, `--settings`, `--setting-sources` and `--bare`, when you open it again with `attach`, `--continue`, `--resume`, `/resume` or in the hub, also after `onlybash stop`. A line names them, `/permissions` shows their rules, and a flag you give replaces the kept one. `-p --resume` and `-p --continue` on such a conversation, and a copy of it with `--fork-session`, no longer go on in `bypassPermissions`. Conversations that were stopped with an older version need their flags again with `--continue` and `--resume`. (card #536)
+
+### Fixed
+
+- A paste of several lines no longer runs over the screen in the free-text row of a question, in the filters of `/model`, `/skills` and `/permissions`, in a new permission rule and in the agents view. Fields of one line get spaces, the others keep the lines. (card #537)
+- `ctrl+f` in the agents view finds a pasted word. It was searched with brackets around it. (card #537)
+- Screen reader mode: a paste while a question is open becomes the draft and answers nothing. It was dropped without a word. (card #537)
+- A long answer of your own leaves the question in view. (card #537)
+
+## [0.8.220] - 2026-12-31
+
+### Added
+
+- **Browser UI: a conversation can be pinned or archived**, and a new one can begin with a model and an effort of your choice, within what the settings allow. A model that the settings deny is neither offered nor taken. (card #533)
+
+### Changed
+
+- A subagent that is written to again keeps its nesting depth: one that could start no more agents still cannot. (card #532)
+- German: one word for one thing, on every screen. (card #534)
+
+### Fixed
+
+- **Long text shows at once.** A paste of about 250 characters to 16 KB stayed invisible until the next key since v0.8.217. A letter such as ä or an emoji in the middle of a long text is no longer lost. (card #537)
+- **What you type while OnlyBash starts is not left lying.** A prompt sent with Enter during the start is now sent, in the normal window and in screen reader mode. It stayed in the input line with an empty second line. A line that begins with `!` or `/` runs as if typed later. Several lines stay a draft until you press Enter, and an early Enter never answers a question. The screen reader mode no longer says "deleted" when a new line begins. (card #537)
+- Search in the conversation (ctrl+f) takes spaces, and the search in `/permissions` takes a slash. (card #528)
+- The detailed transcript (ctrl+o) of a long conversation needs about 9 MB less while it is open. (card #528)
+- `ps` says what the small shell is for that waits beside each open terminal. (card #528)
+
+## [0.8.219] - 2026-12-31
+
+### Security
+
+- **Questions wait for your answer.** A question that OnlyBash asks on a plain line, such as whether you trust a folder, whether hooks may run or whether to delete conversations, is answered only by what you type and send with Enter after it appears. What you typed earlier is dropped, and on Linux and macOS a line says so. After another word, the question about a folder is asked again. Answers that a script sends through a pipe work as before. (card #537)
+
+### Changed
+
+- **`onlybash mcp add` and `mcp add-json` refuse a name that the scope already has**, as in Claude Code, and name the command that removes the old server. A script that adds the same server again now gets exit code 1. `mcp remove NAME` removes nothing when several scopes have the name and asks for `-s`. (card #538)
+- A draft put away with Ctrl+S is back as soon as you have sent something else, as in Claude Code. A `!` line or `/` command waits for another Ctrl+S. (card #538)
+- A plugin's command file whose name does not end in `.md` is no longer loaded, and `onlybash plugin validate` names it. (card #538)
+
+### Fixed
+
+- **Picking a command or file in front of text keeps the text.** Typing `/con` in front of a prompt and choosing `/config` replaced the first word of what you had written. `@` files, emoji and `/cd` folders can also be completed in the middle of a prompt. (card #537)
+- **Providers that refuse `max_completion_tokens` or `max_tokens` work**: the other name is tried, then none, and a line in the conversation says so once. Every turn failed there. (card #539)
+- Screen reader mode: a message typed as soon as the first line appears is sent. Its Enter could be taken as a new line. (card #535)
+- Browser UI: a message sent before the conversation is read waits for it and then goes. It was lost. (card #535)
+- Browser UI and terminal: a side question (`/btw`) that fails says why. (card #536)
+- Windows: files that OnlyBash replaces are read a moment later instead of failing with "used by another process". (card #535)
+- The Python example for the control socket in the documentation prints the error of an answer. (card #535)
+- The setting `providers.NAME.promptCache` takes effect; nothing read it before. (card #531)
+- A mistyped, empty or `null` `skillOverrides` no longer turns a skill on that another settings file turns off. (card #531)
+- `onlybash config check` names, and `config set` refuses, unknown words and negative numbers in 20 more settings, among them `theme`, `editorMode` and `autoCompactTokens`. (card #531)
+
 ## [0.8.218] - 2026-12-31
 
 ### Security

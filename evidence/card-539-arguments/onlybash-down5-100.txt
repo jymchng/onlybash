@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/ob-539-100/proj
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    high        Comprehensive implementation with extensive testing and documentation
+    xhigh       Deeper reasoning than high, just below maximum (on supported models)
+  ❯ max         Maximum capability with deepest reasoning. May use excessive tokens resulting in
+                long response times or overthinking. Use sparingly for the hardest tasks.
+    auto        Use the default level
+                                                                                     auto · /effort
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /effort  [low|medium|high|xhigh|max|auto|status|ultracode [on|off]] [--session]
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

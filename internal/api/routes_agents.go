@@ -224,7 +224,7 @@ func (s *Server) updateAgent(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	if in.Execution != nil || in.Sandbox != nil || in.SystemPrompt != nil || in.Capabilities != nil {
+	if in.Execution != nil || in.Sandbox != nil || in.SystemPrompt != nil || in.Capabilities != nil || in.Model != nil || in.Provider != nil {
 		if err := s.decidesForAgent(r, agent.ID); err != nil {
 			respondError(w, r, err)
 			return

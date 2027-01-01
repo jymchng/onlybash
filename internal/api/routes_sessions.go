@@ -125,7 +125,7 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 	}
 	sess.Endpoint = core.Endpoint{Transport: transport, Subject: core.SubjectFor(sess.ID)}
 	if s.fromProgram(r) {
-		s.programs.add(sess.ID)
+		s.programs.add(sess.ID, s.conversationOf(r))
 	}
 	if err := s.deps.Store.CreateSession(r.Context(), sess); err != nil {
 		respondError(w, r, err)
@@ -316,7 +316,7 @@ func (s *Server) closeSession(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, errConflict("session is already closed"))
 		return
 	}
-	sess.Background = false
+	sess.SetBackground(false)
 	sess.Status = core.SessionStopped
 	sess.UpdatedAt = core.Now()
 	if err := s.deps.Store.UpdateSession(r.Context(), sess, sess.Version); err != nil {
@@ -879,6 +879,12 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if in.Model != nil || in.Provider != nil || in.CopyOf != "" {
+		if err := s.decidesFor(r, id); err != nil {
+			respondError(w, r, err)
+			return
+		}
+	}
 	if in.PermissionMode != nil {
 		m, ok := core.ParsePermissionMode(string(*in.PermissionMode))
 		if !ok || m == "" {
@@ -946,7 +952,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			sess.Title, sess.TitleAuto = *in.Title, false
 		}
 		if in.Background != nil {
-			sess.Background = *in.Background
+			sess.SetBackground(*in.Background)
 		}
 		if in.CopyOf != "" {
 			sess.CopyOf, sess.Branched = in.CopyOf, in.Background == nil

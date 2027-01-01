@@ -14,7 +14,6 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
-	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -602,7 +601,7 @@ func runSkills(args []string, stdout, stderr io.Writer) int {
 			return exitUsage
 		}
 	}
-	found, problems := skills.Discover(roots)
+	found, problems := skillsHere(wd)
 	on, bad := config.Plugins(wd)
 	found, problems = append(found, config.PluginSkills(on)...), append(problems, bad...)
 	for _, p := range problems {

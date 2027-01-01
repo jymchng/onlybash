@@ -169,7 +169,7 @@ func (e *EngineImpl) spawnSessionTool(cfg *Config) tool {
 				"name":            stringSchema("A short name for the session, shown in the agents hub and used by `onlybash attach <name>`."),
 				"project_dir":     stringSchema("The folder the session works in: absolute, ~/…, or relative to this project. It must exist. Default: this project."),
 				"model":           stringSchema("Model for the session (\"model\" or \"provider/model\"). Default: the daemon's default model."),
-				"effort":          enumSchema("Reasoning effort for the session.", "low", "medium", "high", "xhigh", "max"),
+				"effort":          stringSchema("Reasoning effort for the session: low, medium, high, xhigh, max, or the word the user gave."),
 				"permission_mode": enumSchema("The session's permission mode, at most as loose as yours. Default: the project's default mode, as for any new session.", "auto", "manual", "acceptEdits", "plan", "dontAsk", "bypassPermissions"),
 				"isolation":       enumSchema("worktree: the session works in its own git worktree of project_dir. Default: none.", "none", "worktree"),
 				"notify":          typeSchema("boolean", "Get a notice when one of the session's turns ends (default true)."),

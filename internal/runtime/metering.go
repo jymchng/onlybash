@@ -1,10 +1,12 @@
 package runtime
 
 import (
+	"cmp"
 	"context"
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/telemetry"
 )
@@ -79,8 +81,8 @@ func (e *EngineImpl) charge(cfg *Config, st *runState, modelName string, sentAt 
 	effort, text := "", ""
 	if query == "" {
 		text = resp.Message.Content
-		if resp.EffortRefused == nil {
-			effort = taskEffort(cfg)
+		if effort = taskEffort(cfg); resp.EffortRefused != nil {
+			effort = resp.EffortRefused.Used
 		}
 	}
 	return e.count(cfg, st, sentAt, telemetry.Reply{Model: modelName, Effort: effort, Usage: resp.Usage, Query: query, Text: text, Took: e.now(cfg).Sub(sentAt)})
@@ -143,6 +145,7 @@ func (e *EngineImpl) countLost(ctx context.Context, cfg *Config, st *runState, m
 // exceeds is not an error here: the reply is paid for, and the loop ends the
 // run before its next request (budgetBreach).
 func (e *EngineImpl) meteredComplete(ctx context.Context, cfg *Config, st *runState, req model.Request) (*model.Response, error) {
+	config.LimitEffort(&req, effortLimit(cfg, cmp.Or(req.Model, agentModel(cfg))))
 	defer e.admitAside(ctx, cfg, st, &req)()
 	sentAt := e.now(cfg)
 	resp, err := cfg.Provider.Complete(e.countLost(ctx, cfg, st, req.Model, telemetry.MadeFor(ctx), sentAt), req)

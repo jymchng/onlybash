@@ -24,7 +24,7 @@ import (
 var shownToCommands = []string{
 	"*.md", "*.sh", config.SettingsFile, config.LocalSettingsFile, "settings.example.json", "keybindings.json",
 	hooks.StoreFile, config.MCPApprovalsFile, config.FolderTrustFile, "last-version.json", "daemon.lock", "daemon.log",
-	"agents", "bin", "ca", "commands", "crashes", "debug", "hooks", "output-styles", "pasted", "projects", "rules", "scripts",
+	"agents", "bin", "ca", "commands", "crashes", "debug", "hooks", "output-styles", "pasted", "projects", "received", "rules", "scripts",
 	"sessions", "skills", "tasks", "themes", "workflows", "worktrees",
 	"plugins/installed.json", "plugins/marketplaces", "plugins/cache", "plugins/data", "plugins/staging", "plugins/urls",
 }

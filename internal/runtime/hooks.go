@@ -220,7 +220,9 @@ func (e *EngineImpl) preToolUse(ctx context.Context, cfg *Config, st *runState, 
 		}
 		if out.Decision == hooks.Block {
 			decidedBy(ctx, "hook")
-			r := errorResult("A PreToolUse hook refused this call. Its reason: %s", hookText(st.ws, out.Reason))
+			reason := hookText(st.ws, out.Reason)
+			r := errorResult("A PreToolUse hook refused this call. Its reason: %s", reason)
+			r.byHook(reason, "")
 			r.refused = true
 			if out.Stop {
 				r.stop, r.hookStop = true, "Stopped by a PreToolUse hook: "+truncateRunes(out.Reason, hookTextMax)
@@ -670,8 +672,8 @@ func (e *EngineImpl) promptHook(ctx context.Context, cfg *Config, st *runState, 
 
 // stopHook runs the Stop (SubagentStop) hooks when the model is about to
 // finish with answer last. It returns the message that keeps the run going,
-// or "" to finish, as with "continue": false of any hook. The caps end a hook that is never satisfied.
-func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, last string) string {
+// or "" to finish; ended: a hook said "continue": false. The caps end a hook that is never satisfied.
+func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, last string) (more string, ended bool) {
 	event := hooks.Stop
 	if isSubagent(cfg) {
 		event = hooks.SubagentStop
@@ -680,13 +682,10 @@ func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, la
 	if event == hooks.SubagentStop {
 		kind = agentType(cfg)
 	}
-	if cfg.Hooks == nil {
-		return ""
-	}
 	lead := "A %s hook the user configured says the work is not finished:\n%s"
 	why, idle := e.openTasksHook(ctx, cfg, st)
 	if idle || ctx.Err() != nil {
-		return ""
+		return "", false
 	}
 	if why != "" {
 		event = hooks.TaskCompleted
@@ -699,7 +698,7 @@ func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, la
 			out := e.runHooks(ctx, cfg, req)
 			if out.Stop {
 				e.hookSays(cfg, st, event, out.StopReason)
-				return ""
+				return "", true
 			}
 			if out.Decision == hooks.Block {
 				why = strings.Join(append([]string{out.Reason}, out.Context...), "\n")
@@ -711,16 +710,16 @@ func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, la
 			why, event = e.idleHook(ctx, cfg, st), hooks.TeammateIdle
 		}
 		if why == "" || ctx.Err() != nil {
-			return ""
+			return "", false
 		}
 	}
 	if st.stopRow >= stopHookRow() || st.stopTotal >= stopHookMax {
 		e.emit(cfg, "hook.finished", map[string]any{"event": event, "outcome": "cap_reached"})
-		return ""
+		return "", false
 	}
 	st.stopRow++
 	st.stopTotal++
-	return fmt.Sprintf(lead, event, hookText(st.ws, why))
+	return fmt.Sprintf(lead, event, hookText(st.ws, why)), false
 }
 
 // stopFailureHook runs the StopFailure hooks, in place of Stop's, when a turn

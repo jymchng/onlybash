@@ -201,7 +201,7 @@ GET /v1/skills?project_dir=/home/me/app
         "scope":"project","source":"/home/me/app/.claude/skills","argument_hint":"[version]",
         "when_to_use":"Asked to ship.","arguments":["version"],"model":"small-model","effort":"high","paths":"docs/**","unused_fields":["license"],
         "user_invocable":true,"model_invocable":false,"mode":"user-invocable-only"}],
-       "problems":["…/bad/SKILL.md: unterminated YAML frontmatter"]}
+       "problems":["…/bad/SKILL.md: unterminated YAML frontmatter. Write a line --- below the last field"]}
 
 GET /v1/mcp?project_dir=/home/me/app
 → 200 {"servers":[
@@ -264,7 +264,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`, `auth_success`, `auth_storage_failure`, `elicitation_dialog`, `elicitation_url_dialog`, `quota_auto_resume_fired`, `quota_auto_resume_stale`, `quota_auto_resume_disabled`) or `{"event":"DirectoryAdded","kind":"slash_command","message":"/full/path"}`. The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones and `terminal_sequence` of `Notification` hooks, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
 | `GET` | `/v1/sessions/{session_id}/diff` | What the session, or one turn, changed, as a git patch. See [Rewind](#rewind) |
-| `POST` | `/v1/sessions/{session_id}/opened` | Say with which flags a terminal opened the conversation: body `{"metadata": {…}}` as for a prompt. Those that take something away (rules, tools, settings, `--restricted` and the like) hold, beside its own, for every turn that starts there without that terminal, until the person sends a prompt. `204`; not for programs of the agent |
+| `POST` | `/v1/sessions/{session_id}/opened` | Say with which flags a terminal opened the conversation: body `{"metadata": {…}}` as for a prompt. Those that take something away (rules, tools, settings, `--restricted` and the like) hold, beside its own, for every turn that starts there without that terminal, until the person sends a prompt. `204`; not for programs of the agent. `keeps_flags` in a session says that it is or was in the background: whoever opens it again goes on with the flags of its last prompt from a person |
 | `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/heartbeat` | Extend the session lease. |
 | `POST` | `/v1/sessions/{session_id}/pause` | Pause between turns. |
@@ -498,7 +498,9 @@ recapped already). Another `kind` is `400`.
 asks the session agent's model, given the tail of the session transcript,
 whether the condition is met: `200 {"met":false,"reason":"No test run is
 shown.","tokens":812,"cost_usd":0.0031}` (`cost_usd` is absent when the
-model has no known price). The transcript is only read. The TUI calls it after
+model has no known price). `"limit":true` beside `met` says that only a limit in the
+condition's own words ended it, `"impossible":true` that nothing the agent can do would
+meet it. The transcript is only read. The TUI calls it after
 each turn while a `/goal` is set and starts the next turn with the reason
 until it is met. `502 provider_away` says that the model's provider failed in a way
 that ends by itself: the check is worth sending again later.
@@ -671,7 +673,7 @@ Prompts the per-user daemon starts by itself (PRD-063); 404
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/v1/schedules` | `{"schedules":[…]}`, this machine's, oldest first |
-| `POST` | `/v1/schedules` | `prompt`; one of `at` (RFC 3339, or local `2026-12-24 09:00`), `every_seconds` (at least 60), `daily` (`09:00`), `weekly` (`mon,wed 09:00`); `project_dir` or `session_id`; optional `name`, `model`, `effort`, `permission_mode`, `isolation`, `max_turns`, `max_runtime` (seconds), `max_budget` (USD), `expires` (a date or `never`; 30 days by default). 201 with the schedule and its `next_times`; 422 when invalid or when 50 have not ended. `?dry_run=true` answers the same and saves nothing |
+| `POST` | `/v1/schedules` | `prompt`; one of `at` (RFC 3339, or local `2026-12-24 09:00`), `every_seconds` (at least 60), `daily` (`09:00`), `weekly` (`mon,wed 09:00`); `project_dir` or `session_id`; optional `name`, `model`, `effort` (`low`, `medium`, `high`, `xhigh` or `max`; no other word), `permission_mode`, `isolation`, `max_turns`, `max_runtime` (seconds), `max_budget` (USD), `expires` (a date or `never`; 30 days by default). 201 with the schedule and its `next_times`; 422 when invalid or when 50 have not ended. `?dry_run=true` answers the same and saves nothing |
 | `GET` | `/v1/schedules/{id}` | `status` (`active`, `paused`, `ended`), `status_reason`, `next_at`, `expires_at` and the newest 20 `runs`: `slot`, `missed`, `session_id`, `task_id`, `outcome` (`claimed`, `running`, `completed`, `failed`, `cancelled`, `interrupted`), `reason`, `shells` left running |
 | `DELETE` | `/v1/schedules/{id}` | 204; the sessions it made stay |
 | `POST` | `/v1/schedules/{id}/pause`, `/resume`, `/run` | `resume` goes on from the next slot to come; `run` starts one now and leaves `next_at` alone. 409 when the schedule has ended, or its run or session is busy |
@@ -690,7 +692,7 @@ run. Its tasks also have the metadata `reminder`. No request can set the field.
 | `GET` | `/v1/approvals` | List approvals (`?task_id=&state=`). |
 | `POST` | `/v1/approvals/{approval_id}/decision` | `{"decision":"approved","by":"user"}`. |
 | `POST` | `/v1/approvals/{approval_id}/hold` | Lift the time limit of a question that has `timeout_seconds`; `409` once decided. |
-| `GET` | `/v1/sessions/{session_id}/blocks` | What auto mode blocked, the hosts the sandbox refused (`tool` is `network`, `detail` the host) and the paths that `sandbox.filesystem.ask` closed to a command (`path`; `write`, `session_only` and `why` say how), newest first: `id`, `tool`, `detail`, `reason`, `at`, `approvable`; for one of a subagent that ended also its name (`agent`) and folder (`dir`). `subagent.finished` has their number (`blocked`). |
+| `GET` | `/v1/sessions/{session_id}/blocks` | What auto mode blocked, the hosts the sandbox refused (`tool` is `network`, `detail` the host) and the paths that `sandbox.filesystem.ask` closed to a command (`path`; `write`, `session_only` and `why` say how), newest first: `id`, `tool`, `detail`, `reason`, `refusal` (the reason of auto mode in parts, as in `tool.end`), `at`, `approvable`; for one of a subagent that ended also its name (`agent`) and folder (`dir`). `subagent.finished` has their number (`blocked`). |
 | `POST` | `/v1/sessions/{session_id}/blocks/{block_id}/approve` | Let that exact action run once, or with `{"always":true}` for the session. A host or a path: for the session, or with `always` in the user's settings; `409` when not `approvable`, or for `always` with `session_only`. |
 | `POST` | `/v1/approvals/{approval_id}/answer` | Answer a question: `{"answers":{"<question>":"<answer>"},"by":"user"}`. |
 
@@ -875,9 +877,25 @@ interactive client it is an approval with that action when the task has a queue.
 
 `403 only_the_person` answers a request that decides for the person and comes
 from [a program of the agent](configuration.md#programs-of-the-agent): on an
-approval, a blocked action, a looser `permission_mode`, a goal, a workflow, a
+approval, a blocked action, a looser `permission_mode`, the `model`, `provider` or `copy_of`
+of a conversation, the model of its agent, a goal, a workflow, a
 rewind, the transcript or the output of a `!` command in a conversation that is
 not the program's own, and on creating, resuming or running a schedule.
+
+`403 looser_mode` answers what such a program sends to a turn that runs in a
+looser mode than the conversation it works for, and a subtask that it asks for
+in a conversation in a looser mode. A turn that it starts in the person's
+conversation is in no looser mode than its own one, nor is a turn that follows because
+a background command ended, until the person writes, nor is the turn for its `task.submit` or
+the conversation for its `task.delegation.request` on the fabric. A conversation
+that programs began takes nothing (`403 looser_mode`) from one that speaks in a
+stricter mode than it does, except a turn, after which it speaks in that mode.
+
+Of the `metadata` of a prompt that such a program sends to a conversation that its own one did not begin, only
+[what allows nothing](configuration.md#programs-of-the-agent) counts. The answer to the request names the rest in `left_out`, by flag
+or else by key, as `["--allowedTools", "--settings permissions.allow"]`, and so does the task's metadata, a line each.
+`restricted`, `bare`, `safe_mode` and `setting_sources` are refused there (`422`) unless the conversation has the same.
+Who asked for a turn and who gets its answer (`message_from`, `spawned_by_…`, `amp_…`) such a program cannot say in any conversation.
 
 ## Artifacts
 
@@ -891,7 +909,7 @@ not the program's own, and on creating, resuming or running a schedule.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/v1/fabric/sessions` | Live registry view (local + cluster). Each session carries its `machine_id` and `consuming`: whether this server consumes its inbox (PRD-014). Mirrors of sessions on other hosts are not endpoints and are not listed. |
-| `POST` | `/v1/fabric/messages` | Send an AMP message (location-transparent). The server signs it for the caller it authenticated: any `auth` the client sent is dropped, `source.machine_id` becomes this server's machine and `source.principal` becomes `api-token` (or `local` without a token), and the envelope is signed with `ONLYBASH_FABRIC_KEYS` when set. A destination with only `machine_id` goes to that machine's inbox. Answers 202 `{message_id}`. See `docs/protocol.md`, "Inbox consumers". |
+| `POST` | `/v1/fabric/messages` | Send an AMP message (location-transparent). The server signs it for the caller it authenticated: any `auth` the client sent is dropped, `source.machine_id` becomes this server's machine and `source.principal` becomes `api-token` (or `local` without a token), and the envelope is signed with `ONLYBASH_FABRIC_KEYS` when set. A destination with only `machine_id` goes to that machine's inbox. Answers 202 `{message_id}`. [A program of the agent](configuration.md#programs-of-the-agent) can send only what asks for something: `health.ping`, `task.submit`, `task.cancel`, `session.close`, `task.delegation.request` and `task.delegation.cancel`; `403 not_sent` answers everything else. Its `source.session_id` and `payload.origin.session_id` become the conversation it works for. See `docs/protocol.md`, "Inbox consumers". |
 
 ## System
 
@@ -911,7 +929,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `run.waiting`, `run.waited`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `model.learned`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `permission.unsaved`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `run.waiting`, `run.waited`, `goal.checked`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `model.effort_limited`, `model.learned`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `permission.unsaved`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn), `sandbox.path_closed` (`path`),
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -1013,7 +1031,8 @@ written to it), `output_tokens` its answer and `context_window` the model's wind
 absent when the provider does not say; the TUI's `/usage` sums them into the share read from cache.
 `provider` (the agent's, may be empty), `model` (the one that answered) and
 `effort` (the level asked for, may be empty) say whose cache that is; `mcp_on_demand` is `true` when MCP tools were sent by name;
-`effort_refused` is `true` when the provider takes no level for the model.
+`effort_refused` is `true` when the provider takes no level for the model, and `effort_used` is
+the lower level that it took instead of a refused one.
 
 `context.compacting` (`trigger`, `context_tokens`) says that a summary is being made;
 `context.compact_failed` (`trigger`, `error`) that it did not work and the conversation
@@ -1026,6 +1045,10 @@ kept word for word) and what it used: `input_tokens` (uncached),
 warm attempt that failed is included in those three. After `overflow` the
 request is sent again; when it is still too long, the task fails with the
 provider's words, which name the limit, and with what was tried.
+
+`goal.checked` (`goal`, `met`, `limit`, `impossible`, `idle`, `reason`, `turns`, `elapsed_ms`) is a check within
+a run: a task with the metadata `goal` does not end before one says that its goal is met or cannot be,
+and goes on with the reason after each other; `idle` says that it ended because the last answers used no tool (`onlybash -p "/goal …"`). A subagent does not get it.
 
 `run.waiting` (`count`) says that a run which has answered has waited five seconds
 for its background agents and workflows; only for a turn with
@@ -1067,7 +1090,15 @@ the conversation's.
 
 `model.effort_off` (`turn`, `provider`, `model`, `effort`) says the provider
 refused the request because of its effort level and was asked again without
-one; once per provider and model while the daemon runs.
+one; once per provider and model while the daemon runs. With `reason` `level` it refused only this level: `used` is the
+one it took instead (absent: none), `takes` are those its refusal named; once per conversation. With `limit` in either, no
+level was sent though `maxEffortLevel` is set, and the model's default may be above it. With `reason` `limit` nothing was
+refused: `maxEffortLevel` (`limit`) keeps out a level that is not one of the known ones, and the request had `used`.
+
+`model.effort_limited` (`turn`, `model`, `effort`, `limit`) says that
+`ONLYBASH_EXTRA_BODY` has an effort above the model's `maxEffortLevel`, or one
+that is no level, and that it is not sent; once per conversation while the
+daemon runs.
 
 `model.learned` (`turn`, `kind`, `provider`, `model`) says what a refusal of the
 provider said about the model, once a day for each thing: `output_limit` (`limit`
@@ -1191,7 +1222,16 @@ has `"skills": true`: a client reads `GET /v1/skills` again.
 
 When a rule, a mode, a hook or the person did not let a call run, its
 `tool.end` has `refused`: what the model was told. `refused_by_hook` is `true`
-when a `PreToolUse` hook decided it.
+when a `PreToolUse` hook decided it. `refusal`, where there is one, says why in
+parts, for a client that speaks another language: `by` is `rule` (with `rule`
+and its `source`, a settings file, or `from`, which says in words where else it
+stands, and `path` for a file that it keeps closed), `hook` (`reason`, `path` for one about a file), `auto_mode`
+(`reason`, none for the fixed checks; `writes`, a list of `files` that the
+command would write and `why` it may not: `outside`, `protected`,
+`folder_unknown`, `mode`, or `name_unknown` without files),
+`auto_mode_unchecked` (`reason`, and `approval`: why nobody allowed it),
+`outside` (`path`, `setting`) or `plan_mode`. A refusal without it is said by
+`refused` alone.
 
 A call that runs an on-demand MCP tool through the `mcp` tool is reported as the
 tool it runs: `tool` and `name` are `mcp__<server>__<tool>`, `arguments` the
@@ -1290,7 +1330,7 @@ and `exit_plan_mode` then work without turning plan mode on, and the permission 
 Task metadata `thinking` = `off` asks for replies without thinking, where the model
 and the provider's `reasoning.off` allow it; `on` asks for them with it. Without either
 `alwaysThinkingEnabled` of the settings counts. A subagent has its parent's.
-Task metadata `effort` (`low`…`max`) sets the reasoning effort of every
+Task metadata `effort` (`low`…`max`, or one word of the provider's own) sets the reasoning effort of every
 model call in the task. The `effort` of a skill goes before it from
 where the skill is used to the end of the task, unless `effort_fixed` is `"true"`. The server does not read `effortLevel` or
 `modelSettings`: the client that starts a conversation does, and sends the level.
@@ -1343,7 +1383,15 @@ into this prompt. A name is 32 lower-case hex digits, of a file that the client
 wrote to `~/.onlybash/pasted/` (mode 0600). The daemon sends the pictures with
 the prompt, keeps them as `images` of the prompt's transcript entry, and deletes
 the files. A picture that is missing or over the limits becomes
-`[image no longer available]`. Ignored where `named_files` is.
+`[image no longer available]`. A client on another computer sends each picture
+first: `PUT /v1/pictures/{name}` with its bytes as the body (at most 32 MB; 10 and
+64 MB may wait for their prompt), and each file with `PUT /v1/files/{id}?name=`,
+which answers with the `path` that the agent can read (capability `files`; the
+name and the id are 32 lower-case hex digits, and the same one again replaces
+what it named). Both routes refuse a program that an agent started (`403 only_the_person`), here and
+through `/v1/remote/hosts/{host}/`. A picture waits an hour for its prompt, and then as long as
+the prompt waits for its turn, at most a day. The server keeps 2000 files and 1 GB (`507 full`).
+Ignored in a turn that an agent or another program started.
 
 Task metadata `fallback_model` (comma separated) lists models the runtime
 goes on with, in order, when the turn's model is not available: its server
@@ -1400,7 +1448,9 @@ one). `task.failed` has `reason`, one of Claude Code's `terminal_reason` words:
 When the provider gave no answer, `failure` says why: `server_error`, `rate_limit`,
 `connection_failed`, `authentication_failed`, `billing_error`, `model_not_found` or `invalid_request`.
 When a rate limit stopped the turn and the provider said when that ends, `retry_at`
-is the time (RFC 3339, UTC). When the last answer broke off and no retry brought it
+is the time (RFC 3339, UTC). For a turn that ended at a limit, `limit` says which: `kind` is `cost`
+(dollars; `session` is true for the budget of the whole conversation), `tokens`, `time` (seconds) or
+`turns`, `max` the limit and `used` what was used. When the last answer broke off and no retry brought it
 whole, or the output limit or a content filter cut it short, `partial_output` is
 the longest part that came; it is in the transcript too.
 
@@ -1734,7 +1784,7 @@ settings cannot add one.
 
 * `GET /v1/runtime/info` reports `api_version` (1), `machine_id` and
   `capabilities` (`sessions`, `spawn`, `events.stream`, `messages`,
-  `notices`, `bundles`, `messages.back`, `messages.once`, `settings`). A host is usable when `api_version` is 1 and it
+  `notices`, `bundles`, `messages.back`, `messages.once`, `settings`, `files`). A host is usable when `api_version` is 1 and it
   has `sessions` and `events.stream`.
 * `GET /v1/remote/hosts` → `{hosts: [{name, url, ssh?, description,
   status: ready|unreachable|unauthorized|incompatible|misconfigured,
@@ -1759,7 +1809,8 @@ settings cannot add one.
 * `POST /v1/remote/spawn` (on the host, `Idempotency-Key` header) takes
   `{prompt, name?, model?, effort?, permission_mode?, workspace?, notify?,
   origin: {machine, session_id, task_id, tool_call_id}}` and answers `201`
-  with the spawn result. The host records `spawned_by.host` = the origin's
+  with the spawn result. For [a program of an agent](configuration.md#programs-of-the-agent) the
+  origin is the conversation that it works for, whatever it names. The host records `spawned_by.host` = the origin's
   machine and never notifies over the network (the origin follows it). A
   retry of the same origin tool call returns the same session. Refused
   (`403 remote_spawn_refused`) when settings `acceptRemoteSpawn` is `false`

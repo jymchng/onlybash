@@ -208,8 +208,9 @@ jobs:
             make -s build BIN=/dev/null
           done
 
-  # Merging waits for this name, and so does the release. It runs even when a
-  # part failed: a skipped job would not count as a failure.
+  # Merging waits for this name; the release waits for the two Windows jobs
+  # below as well. It runs even when a part failed: a skipped job would not
+  # count as a failure.
   verify:
     name: Verify (go 1.26.x)
     needs: [checks, test, cross]
@@ -280,7 +281,7 @@ jobs:
         run: ONLYBASH_RELEASED=$(scripts/newest-release.sh "$(cygpath -m "$RUNNER_TEMP")/released") go test -count=1 -v -tags e2e ./test/handover
 
   # The built program in a pseudo console, as a person meets it (card #516). It
-  # runs beside the other jobs, and nothing waits for it.
+  # runs beside the other jobs, and only the release waits for it.
   windows:
     name: Walk (windows-latest)
     runs-on: windows-latest
@@ -326,7 +327,10 @@ jobs:
 
   release:
     name: Tag and publish
-    needs: [verify]
+    # Every job that tests. When one fails, is cancelled or is skipped, there is
+    # no tag: run the failed job again, and the release goes on. A new job that
+    # tests, and is no part of verify, goes in here.
+    needs: [verify, platforms, windows]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
