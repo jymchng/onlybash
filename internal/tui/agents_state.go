@@ -57,6 +57,7 @@ type subagentEntry struct {
 	ParentTaskID string
 	AgentID      string
 	Name         string
+	Title        string // of a HubSession, "" without one
 	Teammate     string // the name of one that stays (card #416)
 	SessionID    string
 	// Model and Provider are the session's stored model and provider (its

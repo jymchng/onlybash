@@ -1,0 +1,30 @@
+› Session ses_myd0mixq866db73bb342a5ff
+
+❯ hello other talk
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello other talk
+
+✻ Brewed for 0s · done 13:15 · 120 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────────────────── OTHER-TWO ─
+❯ Message @OTHER-TWO…
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent
+
