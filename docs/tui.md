@@ -1721,7 +1721,7 @@ others are described [at the top](#starting-a-conversation).
 | `/ship [level] [pr] [+bot]`, `/steward [pr] [+bot]` | Open a pull request for your change, review it and look after it until you merge it; `/steward` only looks after it. `stop` ends the watch. See [skills-and-mcp.md](skills-and-mcp.md#bundled-ship-and-steward). The footer says `watch 10:21`: when it looks again. `Esc` on an empty prompt ends the watch too. |
 | `/schedule`, `/schedule add …` | List the scheduled prompts (PRD-063), or add one: the same arguments as `onlybash schedule add`, with this project as the default folder. It shows the schedule, its expiry and next three times, then asks `Save this schedule? (y/n)`. |
 | `/restart` | Start this terminal's OnlyBash again on the same conversation, also `/update`. Settings, hooks, MCP servers, instructions and skills are read anew. When `onlybash update` or an installer put a new version in place, it is the new version that goes on; the line above the prompt offers that after a turn. During a turn it waits for the end. What runs in the background goes on. It downloads nothing itself. With a new version it does not leave messages that wait or a stashed text behind: it says so and stays. |
-| `/notifications` | What waits for you (a new version, MCP servers that need a sign-in or an approval, the warnings of the start), then the last 50 lines that showed above the prompt for a moment, newest first. |
+| `/notifications` | What waits for you (a new version, MCP servers that need a sign-in or an approval, the warnings of the start), then the last 50 lines that showed above the prompt for a moment, newest first. Such a line goes by itself when its few seconds are over, also while nothing is typed. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
 | `/exit`, `/quit` | [Leave](#leaving-a-conversation). |
 
@@ -1734,7 +1734,8 @@ screen, and so do `/rename`, `/model`, `/goal`, `/stop`, `/status` and `shift+ta
 These do not run there, and say so, since they would act on the other conversation:
 `/compact`, `/rewind`, `/background`, `/branch`, `/fork`, `/subtask`, `/init`, `/add-dir`,
 `/btw`, `/recap`, `/export`, `/copy`, `/context`, `/diff`, `/goal-max`, `/resume`, `/clear`,
-`/cd`, `/restart`, `/plan` with a prompt, and skills. To use them, open the session by itself:
+`/cd`, `/restart`, `/debug`, `/statusline`, `/plan` with a prompt, `/permissions` with a rule (and its panel, when
+the session is in another folder), and skills. To use them, open the session by itself:
 `onlybash attach <id>`. A line with `!` runs no command there: it is a message like any other.
 
 A command that waits in the queue runs in the conversation in which you typed it.

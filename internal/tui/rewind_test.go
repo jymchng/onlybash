@@ -103,7 +103,7 @@ func do(t *testing.T, m model, cmd tea.Cmd) model {
 	if cmd == nil {
 		return m
 	}
-	next, _ := m.Update(cmd())
+	next, _ := m.Update(answerOf(cmd))
 	return next.(model)
 }
 

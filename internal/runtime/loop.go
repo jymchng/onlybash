@@ -30,6 +30,7 @@ import (
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -339,6 +340,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	st.meter.tell = func(kind string, data map[string]any) { e.emit(&cfg, kind, data) }
 	st.meter.unpriced = func(modelName string) { e.unpriced(&cfg, st, modelName) }
 	runCtx = withBudget(runCtx, st.meter)
+	if cfg.Session != nil {
+		runCtx = sandbox.For(runCtx, cfg.Session.ID)
+	}
 	var instructions []memory.Loaded
 	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		instructions = loadInstructions(runCtx, &cfg)
@@ -462,7 +466,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			return e.answerAlone(st, said)
 		}
 		prompt = cfg.loads(name, "", skills.CommandMarks(name, strings.TrimSpace(args))+text) + hookAdd
-	} else if list, args := cfg.typedSkills(); len(list) > 0 && forksSkill(st.tools, list[0]) {
+	} else if list, args := cfg.typedSkills(); len(list) > 0 && forksSkill(&cfg, st.tools, list[0]) {
 		said, err := e.typedFork(runCtx, &cfg, st, list[0], args)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
@@ -481,7 +485,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			e.failRun(st, err, "failed")
 			return &Result{Elapsed: watch()}, err
 		}
-		prompt = e.preloaded(runCtx, &cfg, ws, st.tools) + text + hookAdd
+		prompt = e.preloaded(runCtx, &cfg, ws, st.tools) + cfg.forkedPrompt(text) + hookAdd
 	}
 	if permissionMode(&cfg) == core.PermPlan && cfg.ModeCeiling != core.PermPlan {
 		// A plan ceiling (a read-only workflow phase) states its own task:

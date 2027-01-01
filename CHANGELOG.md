@@ -11,6 +11,24 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.224] - 2027-01-01
+
+### Security
+
+- **What a command of an agent sends to a conversation that it did not begin can only make that turn stricter.** `onlybash msg`, `onlybash -p --resume` and the API now go by the conversation whose command started them. Of a sandbox only the keys that tighten count, skills allow nothing there, the model, system prompt, language and output style stay, and `--restricted`, `--bare`, `--safe-mode` and `--setting-sources` are refused. Such a command can no longer name another conversation as the one that asked. What you start yourself has no such limit. (card #532)
+
+### Added
+
+- **`/goal` works with `-p`.** `onlybash -p "/goal go test ./... passes, or stop after 10 turns"` works until a check says that the goal is met, as in Claude Code. stderr says when it was not reached. In the terminal, too, a goal that nothing can meet now ends with the reason. (card #538)
+- **Your own instruction files load through links**, as in Claude Code: a `~/.claude/CLAUDE.md` that leads to `~/AGENTS.md` by its full path, linked rules and linked folders of rules. `onlybash config check` names instruction files that are not loaded, with the reason. A project's own files still cannot lead out of it. (card #542)
+
+### Fixed
+
+- A short notice above the prompt goes away when its time is over. On an idle screen it stayed until the next key. (card #539)
+- **A skill with `context: fork` runs once.** Its agent could start the same skill again, three agents deep, and the conversation could run it a second time when the answer arrived. The skill also stays in force in its agent after a summary. (card #541)
+- **The model sees the names of all your skills**, however many there are. Before, a long list was cut off and the model never learned of the rest. When the descriptions do not fit, the longest are shortened, and `/skills` and `/skill-doctor` say so. (card #541)
+- In a session opened from the agents view, `/permissions` with a rule, `/debug` and `/statusline` no longer act on the conversation the terminal was started with: they say how to open the session by itself. (card #544)
+
 ## [0.8.223] - 2027-01-01
 
 ### Added

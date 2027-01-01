@@ -16,9 +16,37 @@ import (
 // forkSkillAgent runs a skill with context: fork that names no agent.
 const forkSkillAgent = "general-purpose"
 
+// ForkedSkillKey is task metadata: the skill with context: fork that a subagent
+// runs.
+const ForkedSkillKey = "skill"
+
+// forkedIntro stands before the skill's text in the subagent's prompt.
+const forkedIntro = "Do what the %q skill says (directory: %s). " + loadedNote + "Your last message is the result. Its instructions:\n\n"
+
 // forksSkill reports whether a subagent gets the skill. A run that may start
-// none (a deny rule, an agent's list of tools) reads it itself.
-func forksSkill(tools *toolRegistry, sk skills.Skill) bool { return sk.Fork && tools.has("task") }
+// none (a deny rule, an agent's list of tools) reads it itself, and so does the
+// subagent that was started for it: else it would hand the work on for ever.
+func forksSkill(cfg *Config, tools *toolRegistry, sk skills.Skill) bool {
+	return sk.Fork && tools.has("task") && ownSkill(cfg) != sk.Name
+}
+
+// ownSkill is the skill with context: fork that this subagent runs, or "".
+func ownSkill(cfg *Config) string {
+	if cfg.Task == nil {
+		return ""
+	}
+	return cfg.Task.Metadata[ForkedSkillKey]
+}
+
+// forkedPrompt notes that the subagent's prompt has its skill, so that it stays
+// after a summary. Later messages to the subagent do not have it.
+func (cfg *Config) forkedPrompt(prompt string) string {
+	sk, ok := skills.Find(cfg.Skills, ownSkill(cfg))
+	if ok && strings.HasPrefix(prompt, fmt.Sprintf(forkedIntro, sk.Name, sk.Dir)) {
+		cfg.loads(sk.Name, sk.Dir, prompt)
+	}
+	return prompt
+}
 
 // runForked gives a skill's text to a subagent, which sees nothing of the
 // conversation. The answer is "" for one that works in the background: it
@@ -38,7 +66,7 @@ func (e *EngineImpl) runForked(ctx context.Context, cfg *Config, ws *Workspace, 
 	if cfg.SkillUsed != nil {
 		cfg.SkillUsed(sk.Name)
 	}
-	input := skillPrompt(sk, "Do what the %q skill says (directory: %s). Your last message is the result. Its instructions:\n\n", text)
+	input := skillPrompt(sk, forkedIntro, text)
 	sk.AllowedTools = cfg.skillAllows(&sk) // for the subagent's calls
 	agent := cmp.Or(sk.Agent, forkSkillAgent)
 	started, failed := make(chan struct{}, 1), make(chan error, 1)
@@ -58,7 +86,7 @@ func (e *EngineImpl) runForked(ctx context.Context, cfg *Config, ws *Workspace, 
 		answer, err = e.delegator.Delegate(ctx, agent, input)
 		return cmp.Or(answer, "(no answer)"), err
 	}
-	cfg.Shells.InBackground(ctx, cfg.Session.ID, opts.Description, agent, func(bg context.Context) (string, error) {
+	cfg.Shells.skillInBackground(ctx, cfg.Session.ID, opts.Description, agent, func(bg context.Context) (string, error) {
 		defer cfg.Shells.skillEnds(cfg.Session.ID, sk.Name)
 		answer, err := e.delegator.Delegate(bg, agent, input)
 		failed <- err
@@ -73,6 +101,24 @@ func (e *EngineImpl) runForked(ctx context.Context, cfg *Config, ws *Workspace, 
 		}
 		return "", err
 	}
+}
+
+// skillInBackground is InBackground for a skill. Its notice says that the skill
+// has run: one that only names an agent "/skill …" reads like a command still to
+// be done, and the skill ran a second time.
+func (r *Shells) skillInBackground(ctx context.Context, sessionID, call, agent string, run func(context.Context) (string, error)) {
+	ended := r.named(sessionID, call, agent)
+	r.inBackground(ctx, sessionID, func(ctx context.Context) (string, error) {
+		defer ended()
+		return run(ctx)
+	}, func(answer string, err error) {
+		notice := agentNotice(call, agent, answer, err)
+		if err == nil {
+			capped, _ := agentReport(answer)
+			notice = fmt.Sprintf("The skill %q has run, in a subagent of its own (%s): do not run it again for this. Its answer, which the user has not seen yet:\n%s", call, agent, capped)
+		}
+		r.agentEnded(sessionID, notice, agentRow(call, agent, err))
+	})
 }
 
 // skillBegins reports whether no subagent of the session works on the skill
