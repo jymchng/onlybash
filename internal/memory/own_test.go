@@ -47,7 +47,9 @@ func TestOwnInstructionsThroughLinks(t *testing.T) {
 	link(t, filepath.Join(home, "AGENTS.md"), filepath.Join(home, ".codex/AGENTS.md"))  // the same file
 	link(t, filepath.Join(home, "more"), filepath.Join(home, ".claude/rules/folder"))
 	link(t, ".", filepath.Join(home, ".claude/rules/self"))
-	check(t, ownLoaded(t, home, root, Imports{}), "User at home", "User in a linked folder", "User plain")
+	writeFiles(t, home, map[string]string{"up/a.md": "by way of the folder above", "up/down/x": ""})
+	link(t, "../../up/down/..", filepath.Join(home, ".claude/rules/up"))
+	check(t, ownLoaded(t, home, root, Imports{}), "User at home", "User in a linked folder", "User plain", "User by way of the folder above")
 
 	if runtime.GOOS == "windows" {
 		return // outside the home folder everybody may write there
@@ -61,7 +63,7 @@ func TestOwnInstructionsThroughLinks(t *testing.T) {
 	link(t, filepath.Join(other, "rule.md"), filepath.Join(home, ".claude/rules/rule.md"))
 	link(t, filepath.Join(other, "go.md"), filepath.Join(home, ".claude/rules/go.md"))
 	check(t, ownLoaded(t, home, root, Imports{}),
-		"User at home", "User in a linked folder", "User plain", "User a rule elsewhere", "User elsewhere @x.md", "User imported")
+		"User at home", "User in a linked folder", "User plain", "User a rule elsewhere", "User by way of the folder above", "User elsewhere @x.md", "User imported")
 	expect(t, indexOf(t, root), filepath.ToSlash(home)+"/.claude/rules/go.md | **/*.go | For Go")
 	index := indexOf(t, root)
 	scoped := index.For(t.Context(), filepath.Join(root, "main.go"), "")

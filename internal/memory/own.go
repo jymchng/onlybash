@@ -78,6 +78,11 @@ func (o ownFiles) resolve(name string) (place, error) {
 		todo = todo[1:]
 		if part == ".." {
 			at.path = filepath.Dir(at.path)
+			info, err := os.Lstat(at.path)
+			if err != nil {
+				return at, err
+			}
+			at.info = info
 			continue
 		}
 		next := filepath.Join(at.path, part)
