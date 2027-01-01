@@ -781,6 +781,7 @@ func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, tool, path str
 	case ruleDeny:
 		r := errorResult("Reading %s has been denied by the rule %q in %s.", path, rule, cfg.Rules.source(rule))
 		r.byRule(cfg.Rules, rule)
+		r.refusal["path"] = visibleCommand(path)
 		r.refused = true
 		return &r
 	case ruleAsk:

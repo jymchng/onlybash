@@ -1203,7 +1203,7 @@ When a rule, a mode, a hook or the person did not let a call run, its
 when a `PreToolUse` hook decided it. `refusal`, where there is one, says why in
 parts, for a client that speaks another language: `by` is `rule` (with `rule`
 and its `source`, a settings file, or `from`, which says in words where else it
-stands), `hook` (`reason`, `path` for one about a file), `auto_mode`
+stands, and `path` for a file that it keeps closed), `hook` (`reason`, `path` for one about a file), `auto_mode`
 (`reason`, none for the fixed checks; `writes`, a list of `files` that the
 command would write and `why` it may not: `outside`, `protected`,
 `folder_unknown`, `mode`, or `name_unknown` without files),

@@ -40,13 +40,16 @@ func refusalWords(refusal map[string]any) string {
 	return sentences(func(say func(string, ...any) string) string {
 		switch part("by") {
 		case "rule":
+			text := say(i18n.Mark("Not run: the rule %s in %s denies it. /permissions has the rules."), part("rule"), part("source"))
 			if from := part("from"); from != "" {
-				return say(i18n.Mark("Not run: the rule %s denies it. Where it is from, in its own words: %s"), part("rule"), from)
+				text = say(i18n.Mark("Not run: the rule %s denies it. Where it is from, in its own words: %s"), part("rule"), from)
+			} else if part("source") == "" {
+				text = say(i18n.Mark("Not run: the rule %s denies it. /permissions has the rules."), part("rule"))
 			}
-			if part("source") == "" {
-				return say(i18n.Mark("Not run: the rule %s denies it. /permissions has the rules."), part("rule"))
+			if path := part("path"); path != "" { // the rule can be a pattern
+				text += " " + say(i18n.Mark("It is about %s."), path)
 			}
-			return say(i18n.Mark("Not run: the rule %s in %s denies it. /permissions has the rules."), part("rule"), part("source"))
+			return text
 		case "hook":
 			if file := part("path"); file != "" {
 				return say(i18n.Mark("Not run: a hook refused it for the file %s. Its reason: %s"), file, part("reason"))
@@ -57,7 +60,11 @@ func refusalWords(refusal map[string]any) string {
 			if why := part("reason"); why != "" {
 				text = say(i18n.Mark("Blocked by auto mode after a model checked it: %s"), why)
 			}
-			if writes := writesWords(refusal["writes"], say); writes != "" {
+			writes, known := writesWords(refusal["writes"], say)
+			if !known {
+				return ""
+			}
+			if writes != "" {
 				text += " " + say(i18n.Mark("It would write to %s."), writes)
 			}
 			return text + " " + say(i18n.Mark("/permissions can allow it."))
@@ -77,8 +84,8 @@ func refusalWords(refusal map[string]any) string {
 }
 
 // writesWords is the list of the files that a command would write, each with
-// why it may not. A code that is not known shows the files alone.
-func writesWords(writes any, say func(string, ...any) string) string {
+// why it may not, and whether every code is known: a reason is not left out.
+func writesWords(writes any, say func(string, ...any) string) (string, bool) {
 	list, _ := writes.([]any)
 	var out []string
 	for _, w := range list {
@@ -96,6 +103,8 @@ func writesWords(writes any, say func(string, ...any) string) string {
 			why = say(writesWhy[3])
 		case "name_unknown":
 			files = say(writesUnknown)
+		default:
+			return "", false
 		}
 		if why != "" {
 			files += " (" + why + ")"
@@ -104,7 +113,7 @@ func writesWords(writes any, say func(string, ...any) string) string {
 			out = append(out, files)
 		}
 	}
-	return strings.Join(out, i18n.T(" and "))
+	return strings.Join(out, i18n.T(" and ")), true
 }
 
 // failureWords says why a turn failed, from the codes of its task.failed. The
@@ -155,8 +164,11 @@ func failureWords(ev *core.Event, msg string) string {
 }
 
 func limitWords(limit map[string]any) string {
-	used, _ := limit["used"].(float64)
-	most, _ := limit["max"].(float64)
+	used, spent := limit["used"].(float64)
+	most, capped := limit["max"].(float64)
+	if kind := limit["kind"]; !capped || !spent && (kind == "cost" || kind == "tokens") {
+		return ""
+	}
 	return sentences(func(say func(string, ...any) string) string {
 		again := " " + say(i18n.Mark("“continue” starts a turn with the whole limit."))
 		switch limit["kind"] {

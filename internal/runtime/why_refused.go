@@ -20,6 +20,15 @@ func (r *toolResult) why(by string, pairs ...string) {
 	}
 }
 
+// byHook is why for a hook: text is its reason as the model is told it, which
+// says whether it is cut and where the rest is.
+func (r *toolResult) byHook(text, path string) {
+	r.why("hook", "path", path)
+	if text != "" {
+		r.refusal["reason"] = text
+	}
+}
+
 // byRule is why for a deny rule: source is its settings file, or from says in
 // words where else it stands, such as an agent file or a skill.
 func (r *toolResult) byRule(rules *PermissionRules, rule string) {
