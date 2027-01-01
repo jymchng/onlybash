@@ -116,7 +116,9 @@ model in use, so new sessions start with it. `/effort LEVEL --session` and
 `s` is for this session only, as `max` always is. A level that the model does not take is dim, with
 the one it runs as; above `maxEffortLevel` there is none, and a line says so. `Custom…` below (`c`, or `→`
 from `max`) takes [a level of your provider's own](configuration.md#a-level-of-your-own): type it, then `Enter`, or `ctrl+s` for this
-session only; `←` goes back. A new session, and each change, shows the level above the prompt for a few seconds, and the first
+session only; `←` goes back. `/effort` and a space list the levels above the prompt, each with what it is for, and with `auto`
+and `ultracode`: `↑/↓` mark one, `Enter` takes the marked one, `Tab` completes it, `Esc` closes the list. Letters narrow it.
+While none is marked `Enter` sends what is typed, so a level of your provider's own can still be typed there. A new session, and each change, shows the level above the prompt for a few seconds, and the first
 line names it once one is chosen. A `maxEffortLevel` that is set while the program runs is read with the next turn: the first line and the
 [status line](#status-line) then have the level that is really sent. In [screen reader mode](#screen-reader-mode) `/effort` says the level and the choices in words
 ([the order](configuration.md#reasoning-effort)); it may
@@ -999,7 +1001,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `Ctrl+B` | While a foreground Bash call runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
 | `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model; `Tab` completes earlier lines and paths. |
-| `/<skill> [$ARGUMENTS]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits. Once a command name or skill is complete and a space is typed, its argument hint shows dim after the prompt — a skill's `argument-hint` frontmatter (`/deploy  [env]`) or a builtin's syntax (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`) — and disappears as soon as an argument is typed. |
+| `/<skill> [$ARGUMENTS]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits; behind `/effort` it opens the list of its levels. Once a command name or skill is complete and a space is typed, its argument hint shows dim after the prompt — a skill's `argument-hint` frontmatter (`/deploy  [env]`) or a builtin's syntax (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`) — and disappears as soon as an argument is typed. |
 | `?` | Toggle the shortcut guide below the composer. A low window shows its first rows; `/help` has all of them. Typing closes it and keeps the text as your draft. |
 
 ### Transcript view
