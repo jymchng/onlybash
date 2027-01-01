@@ -61,7 +61,7 @@ func TestBeginWithModelAndEffort(t *testing.T) {
 	begin := func(id, model, effort string) (int, string) {
 		return b.do("POST", "/web/conversations", map[string]string{"like": k.SessionID, "id": id, "text": "a new one", "model": model, "effort": effort}, nil)
 	}
-	for id, c := range map[string][2]string{"begin-m-1": {"somebody-elses", ""}, "begin-m-2": {"", "enormous"}} {
+	for id, c := range map[string][2]string{"begin-m-1": {"somebody-elses", ""}, "begin-m-2": {"", "very enormous"}} {
 		if st, body := begin(id, c[0], c[1]); st != 403 && st != 400 {
 			t.Errorf("%v: %d %s", c, st, body)
 		}

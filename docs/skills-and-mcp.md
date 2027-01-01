@@ -62,7 +62,7 @@ the turn starts is not bound by it; use a deny rule in the settings for that.
   a model that `/model` does not list, or that `availableModels` leaves out, the turn uses the
   conversation's and says so. Another model reads the whole conversation again
   without the provider's cache.
-- `effort` is `low`, `medium`, `high`, `xhigh` or `max`, for the rest of the turn.
+- `effort` is `low`, `medium`, `high`, `xhigh`, `max` or [a level of your own](configuration.md#a-level-of-your-own), for the rest of the turn.
   `ONLYBASH_EFFORT_LEVEL` goes before it.
 - `paths` keeps the skill out of the list that the model has from the start. It hears of
   the skill with the result of the first command that names a file they match. They are
@@ -180,10 +180,31 @@ commands in all these folders; there is no question about each of them, and
 `-p` does not ask. If your home folder is itself a git repository, a project in
 it gets only the folder you start in.
 
-A file that cannot be used hides no other: `/skills` and `onlybash skills` name
-it and say why. That is a header that does not end, an empty file, a name with
-other characters than letters, digits, `.`, `_` and `-`, or a link that leads out of the project to a file
-without a `description`.
+#### A skill that does not show up
+
+`/skills`, `onlybash skills`, `onlybash config check` and `onlybash doctor` name each folder
+that gives no skill, with the reason and what to do. It hides no other. The reasons:
+
+| Said | Do |
+| --- | --- |
+| `a link to …, which is not there`, or `that leads back to itself` | Correct or remove the link |
+| `no SKILL.md in this folder` | Write one, or remove the folder |
+| `skill.md must be called SKILL.md` | Rename it. Claude Code on Linux does not load it either, and does not say so |
+| `permission denied` | Give yourself the right to read the file and its folder |
+| `… KiB long, and at most 1024 KiB are read` | Move details into files beside it |
+| `unterminated YAML frontmatter` | Write a line `---` below the last field |
+| `nothing in it` | Write the instructions |
+| `invalid skill name` | Use letters, digits, `.`, `_` and `-` |
+| `description is required` | The file is a link out of the project: give it a `description` |
+| `not offered, as you have not trusted this repository` | [Skills of folders below](#skills-of-folders-below) wait for `onlybash trust`; `doctor` does not count this as an issue |
+
+A skill is loaded all the same, and named, when there are no instructions below its header, when
+they are longer than 256 KiB (the rest is left out), when no field of the header can be read, or
+when something stands before the first `---`, so that the header counts as text.
+
+Not named, because they are no skills by design: hidden folders, those whose name starts with `_`,
+`synced` (where Claude Code keeps the skills of a claude.ai account), files that lie directly in `skills/`,
+and folders that hold only folders, or skills of their own, such as a copy of a repository.
 
 #### From the administrator
 

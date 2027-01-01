@@ -35,6 +35,7 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/frontmatter"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -136,6 +137,9 @@ type Skill struct {
 	// understood. They restrict all the same.
 	Misread []string `json:"-"`
 
+	// Faults are what else is wrong with the file. They restrict nothing.
+	Faults []string `json:"-"`
+
 	// Workflow says that /<name> starts a saved workflow script (PRD-081).
 	Workflow bool `json:"workflow,omitempty"`
 
@@ -217,7 +221,7 @@ func Discover(roots []Root) (found []Skill, problems []error) {
 			})
 		}
 		for _, sk := range list {
-			for _, m := range sk.Misread {
+			for _, m := range slices.Concat(sk.Misread, sk.Faults) {
 				problems = append(problems, errs.Errorf("%s: %s", sk.ID(), m))
 			}
 			if !seen[sk.Name] {
@@ -265,7 +269,12 @@ func (r Root) skills() (found []Skill, problems []error) {
 	}
 	for _, e := range entries {
 		dir := filepath.Join(r.Dir, e.Name())
-		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		if st, err := os.Stat(dir); err != nil {
+			if e.Type()&fs.ModeSymlink != 0 && !noSkillByDesign(e.Name()) {
+				problems = append(problems, cannotRead(dir, err))
+			}
+			continue
+		} else if !st.IsDir() {
 			continue
 		}
 		switch sk, err := load(dir, r.Top); {
@@ -273,6 +282,10 @@ func (r Root) skills() (found []Skill, problems []error) {
 			found = append(found, *sk)
 		case !errors.Is(err, fs.ErrNotExist):
 			problems = append(problems, err)
+		default:
+			if err := noDocument(dir); err != nil {
+				problems = append(problems, err)
+			}
 		}
 	}
 	return found, problems
@@ -305,26 +318,32 @@ func load(dir, top string) (*Skill, error) {
 // not end is an error, as what it forbids would be lost.
 func readSkill(path, top string) (*Skill, error) {
 	fi, err := os.Stat(path)
-	if err != nil {
-		return nil, err
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, err // the caller knows more
+	} else if err != nil {
+		return nil, cannotRead(path, err)
 	}
-	if !fi.Mode().IsRegular() || fi.Size() > maxDocument {
-		return nil, errs.Errorf("%s: not a file of at most %d KiB", path, maxDocument>>10)
+	if !fi.Mode().IsRegular() {
+		return nil, errs.Errorf("%s: not a file", path)
+	}
+	if fi.Size() > maxDocument {
+		return nil, errs.Errorf("%s: %d KiB long, and at most %d KiB are read. Move details into files beside it", path, (fi.Size()+1023)>>10, maxDocument>>10)
 	}
 	data, err := disk.ReadRegular(path, maxDocument)
 	if err != nil {
-		return nil, err
+		return nil, cannotRead(path, err)
 	}
-	sk, meta, _, err := parse(string(data))
+	sk, meta, body, err := parse(string(data))
 	if err != nil && !errors.Is(err, frontmatter.ErrMissing) {
-		return nil, errs.Errorf("%s: %w", path, err)
+		return nil, errs.Errorf("%s: %w. Write a line --- below the last field", path, err)
 	}
 	if sk.Description == "" {
-		return nil, errs.Errorf("%s: nothing in it", path)
+		return nil, errs.Errorf("%s: nothing in it. Write there what to do", path)
 	}
 	if meta["description"] == "" && top != "" && !inside(top, path) {
 		return nil, errs.Errorf("%s: description is required, as this is a link out of the project", path)
 	}
+	sk.Faults = faults(string(data), meta, body, err)
 	return &sk, nil
 }
 
@@ -406,8 +425,7 @@ func parse(doc string) (sk Skill, meta map[string]string, body string, err error
 			}
 			continue
 		case "effort":
-			if e := strings.ToLower(strings.TrimSpace(v)); slices.Contains(efforts, e) {
-				sk.Effort = e
+			if sk.Effort, _ = model.ReadEffort(v); sk.Effort != "" {
 				continue
 			}
 			key += ": " + v
@@ -421,9 +439,6 @@ func parse(doc string) (sk Skill, meta map[string]string, body string, err error
 	}
 	return sk, meta, body, err
 }
-
-// efforts are the values of the effort field.
-var efforts = []string{"low", "medium", "high", "xhigh", "max"}
 
 // oneLine is at most most characters of s, fit for a line of a terminal.
 func oneLine(s string, most int) string {

@@ -44,7 +44,7 @@ func TestNoThinking(t *testing.T) {
 		{must(NewAnthropic(ProviderConfig{BaseURL: srv.URL, APIKey: "k"})), "claude-opus-5-5", false, `"effort":"max"`},
 		{must(NewAnthropic(ProviderConfig{BaseURL: srv.URL, APIKey: "k"})), "claude-fable-5", false, `"effort":"max"`},
 		{mustO(NewOpenAI(ProviderConfig{BaseURL: srv.URL, APIKey: "k", Reasoning: ReasoningConfig{Off: off}})), "m", true, ""},
-		{mustO(NewOpenAI(ProviderConfig{BaseURL: srv.URL, APIKey: "k"})), "m", false, `"reasoning_effort":"high"`},
+		{mustO(NewOpenAI(ProviderConfig{BaseURL: srv.URL, APIKey: "k"})), "m", false, `"reasoning_effort":"max"`},
 	} {
 		if _, err := c.p.Complete(context.Background(), Request{Model: c.model, Messages: []Message{{Role: RoleUser, Content: "x"}}, Effort: "max", NoThinking: true}); err != nil {
 			t.Fatal(err)

@@ -194,7 +194,8 @@ type Settings struct {
 	// word for word when a conversation is compacted (default 0).
 	CompactKeepTokens *int `json:"compactKeepTokens,omitempty"`
 	// EffortLevel is the reasoning effort of models with no level of their
-	// own in ModelSettings, which /effort writes: low, medium, high or xhigh.
+	// own in ModelSettings, which /effort writes: low, medium, high, xhigh or a word of the
+	// provider's own.
 	EffortLevel string `json:"effortLevel,omitempty"`
 	// MaxEffortLevel is the highest that is sent; the lowest of all files
 	// counts (EffortCap).

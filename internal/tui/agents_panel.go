@@ -5,6 +5,7 @@ package tui
 import (
 	"cmp"
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -243,6 +244,15 @@ func (m *model) panelHint() string {
 	return i18n.T("enter to view · x to dismiss")
 }
 
+// rowsTick says that only a clock moves the time in the rows: an agent is at
+// work, and nothing else draws the screen again. A screen reader is not told.
+func (m *model) rowsTick() bool {
+	return m.opts.ScreenReader == "" && !m.animationVisible() && slices.ContainsFunc(m.panelRows(), func(r panelRow) bool {
+		e := m.rowEntry(r)
+		return e != nil && e.live()
+	})
+}
+
 // renderAgentPanel renders the panel rows and their clickable spans (line
 // numbers relative to the first panel row).
 func (m *model) renderAgentPanel(width int) (string, []footerSpan) {
@@ -371,7 +381,11 @@ var agentColours = map[string][5]string{
 
 // agentColour is the colour of name in the active theme, "" for none.
 func agentColour(name string) string {
-	c, theme := agentColours[name], themeName()
+	return ofTheme(agentColours[name])
+}
+
+func ofTheme(c [5]string) string {
+	theme := themeName()
 	switch {
 	case strings.HasSuffix(theme, "-ansi"):
 		return c[2]
@@ -715,9 +729,17 @@ func (m *model) sendToAgent(e subagentEntry, text string) tea.Cmd {
 		execution := o.turnExecution()
 		submit.Execution = &execution
 	}
+	hub, own := m.findEntry(e.TaskID) < 0, m.ownFlags()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
+		if hub {
+			flags, err := keptBy(ctx, &o, c, e.SessionID, own)
+			if err != nil {
+				return agentActionMsg{key: e.TaskID, what: "send", err: err}
+			}
+			putFlags(meta, flags)
+		}
 		ref, err := c.SubmitTask(ctx, e.AgentID, submit, "")
 		if err != nil {
 			return agentActionMsg{key: e.TaskID, what: "send", err: err}

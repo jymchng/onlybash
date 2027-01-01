@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴
+OnlyBash v0.1.0-dev
+standin-1
+/tmp/ob-539-40/proj
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Effort
+
+                 ‹ max
+
+  Kann sehr viele Token brauchen,
+  lange dauern oder zu viel
+  nachdenken. Sparsam benutzen, für
+  die schwersten Aufgaben.
+
+             Ultracode  aus
+            tab schaltet um
+
+  Eigene…  c: eine Stufe deines
+  Anbieters eintippen
+
+  ←/→ ändert · enter nur diese Sitzung
+  · esc bricht ab
+

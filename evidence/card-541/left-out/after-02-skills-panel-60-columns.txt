@@ -1,0 +1,30 @@
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-541/w/proj
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Skills
+  2 skills
+
+  ⌕ Search skills…
+
+  ❯ ✔ notes-only      user · < 20 tokens
+    ✔ release-notes   user · < 20 tokens
+    19 bundled skills · → to open
+
+  from ~/.claude/skills/notes-only/SKILL.md
+  ⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/gone:
+  a link to ../nowhere, which is not there. Correct or
+  remove the link
+  ⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/loop:
+  a link that leads back to itself (by way of loop).
+  Correct or remove the link
+  ⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/
+  lower: skill.md must be called SKILL.md, in these
+  letters. Rename it
+  ⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/
+  nofile: no SKILL.md in this folder, so it is no skill.
+  Write one, or remove the folder
+  and 2 more: onlybash skills
+
+  ↑/↓ to navigate · space to change · / to search · t to
+  sort · esc to close
+

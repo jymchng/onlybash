@@ -17,6 +17,7 @@ Claude Code's subagent and agent-management experience in EVRA.
 | [architecture-comparison.md](architecture-comparison.md) | EVRA architecture map and the feature-parity matrix (P0-P3) |
 | [comparison-report.md](comparison-report.md) | Live side-by-side tmux comparison and the remaining discrepancies |
 | [first-start.md](first-start.md) | The first five minutes: what a person sees at each step, compared with the documented first start |
+| [effort.md](effort.md) | `/effort`: the slider, its colours, the replies, the hint at the start |
 | [final-report.md](final-report.md) | Deliverables, implementation status, tests and limitations |
 | [screenshots/](screenshots/) | Raw `tmux capture-pane` text (`*.txt`) and ANSI (`*.ansi`) captures |
 

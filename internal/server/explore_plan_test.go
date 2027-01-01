@@ -68,7 +68,8 @@ func TestSubagentEffort(t *testing.T) {
 		"the call goes before a file":  {parent: meta{"effort": "high"}, agent: "low-file", call: "max", want: "max", own: "true"},
 		"a skill's, for the turn":      {parent: meta{"effort": "high"}, agent: "plain", turn: "medium", env: "low", want: "medium", own: "true"},
 		"the default for subagents":    {parent: meta{"effort": "high"}, agent: "other-model", env: "Low", want: "low"},
-		"a default that is no level":   {parent: meta{"effort": "high"}, agent: "plain", env: "huge", want: "high"},
+		"a default that is no level":   {parent: meta{"effort": "high"}, agent: "plain", env: "hihg", want: "high"},
+		"a default of one's own":       {parent: meta{"effort": "high"}, agent: "plain", env: "Turbo", want: "Turbo"},
 		"the variable goes before all": {parent: meta{"effort": "xhigh", runtime.EffortFixedKey: "true"}, agent: "low-file", call: "max", env: "low", want: "xhigh"},
 		"Explore":                      {parent: meta{"effort": "high"}, agent: "Explore", want: "high"},
 	} {

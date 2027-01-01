@@ -96,6 +96,9 @@ func (s *Server) about(w http.ResponseWriter, r *http.Request) error {
 	_, out.CannotSend = maySend(sess, tasks)
 	agent, _, meta, _ := server.BrowserTurn(tasks)
 	out.Effort, out.EffortFixed = meta[effortKey], meta[runtime.EffortFixedKey] == "true"
+	if e := out.Effort; e != "" && !model.KnownEffort(e) && isEffort(e) {
+		out.Efforts = append(slices.Clone(out.Efforts), e) // a level of the person's own stays choosable
+	}
 	out.Provider, out.Model, out.Models, err = s.models(r.Context(), sess.ID, agent, meta)
 	if err != nil {
 		out.NoModels = "The models could not be read."
@@ -296,8 +299,8 @@ func withEffort(meta map[string]string, effort string, name func() string) error
 	switch {
 	case effort == "":
 		return nil
-	case effort != "auto" && !slices.Contains(model.EffortLevels, effort):
-		return refuse(http.StatusBadRequest, "invalid_request", "The effort is "+strings.Join(model.EffortLevels, ", ")+" or auto.")
+	case effort != "auto" && !isEffort(effort):
+		return refuse(http.StatusBadRequest, "invalid_request", "The effort: "+model.EffortProblem(effort)+", or auto.")
 	case meta[runtime.EffortFixedKey] == "true":
 		return refuse(http.StatusConflict, "effort_fixed", "The effort of this conversation is set by a variable of its terminal.")
 	}
@@ -306,7 +309,8 @@ func withEffort(meta map[string]string, effort string, name func() string) error
 		if err != nil {
 			return refuse(http.StatusConflict, "settings", "The effort cannot be chosen: "+visible(err.Error())+".")
 		}
-		if most := limits.Effort(name()); most != "" && slices.Index(model.EffortLevels, effort) > slices.Index(model.EffortLevels, most) {
+		// A level of one's own has no rank, so no limit lets it through.
+		if most := limits.Effort(name()); most != "" && (!model.KnownEffort(effort) || slices.Index(model.EffortLevels, effort) > slices.Index(model.EffortLevels, most)) {
 			return refuse(http.StatusForbidden, "effort_denied", "The settings allow this model an effort of "+most+" at most (maxEffortLevel).")
 		}
 	}
@@ -316,4 +320,9 @@ func withEffort(meta map[string]string, effort string, name func() string) error
 		meta[effortKey] = effort
 	}
 	return nil
+}
+
+func isEffort(word string) bool {
+	level, _ := model.ReadEffort(word)
+	return level == word
 }

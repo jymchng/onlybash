@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -60,8 +61,10 @@ func TestChoicesWithinTheSettings(t *testing.T) {
 	if st, out := b.do("POST", at+"/model", map[string]any{"model": "fake-3", "confirmed": true}, nil); st != 403 || !strings.Contains(out, "not_offered") {
 		t.Errorf("%d %s", st, out)
 	}
-	if st, out := b.do("POST", at+"/send", map[string]any{"text": "x", "id": "limits-4", "effort": "xhigh"}, nil); st != 403 || !strings.Contains(out, "effort_denied") {
-		t.Errorf("%d %s", st, out)
+	for id, effort := range map[string]string{"limits-4": "xhigh", "limits-8": "turbo"} {
+		if st, out := b.do("POST", at+"/send", map[string]any{"text": "x", "id": id, "effort": effort}, nil); st != 403 || !strings.Contains(out, "effort_denied") {
+			t.Errorf("%s: %d %s", effort, st, out)
+		}
 	}
 	if all, err := l.api.ListSessions(context.Background(), nil); err != nil || len(all) != 1 {
 		t.Errorf("%d conversations, %v", len(all), err)
@@ -87,6 +90,32 @@ func TestChoicesWithinTheSettings(t *testing.T) {
 	}
 	if all, err := l.api.ListSessions(context.Background(), nil); err != nil || len(all) != 2 {
 		t.Errorf("%d conversations, %v", len(all), err)
+	}
+}
+
+// A level of one's own has no rank, so a browser gets it only where there is no
+// limit (card #539).
+func TestLevelOfOnesOwnWithinTheSettings(t *testing.T) {
+	l := newLab(t, nil)
+	b := l.browser()
+	l.allowNew("true")
+	k := l.over(l.turn("hello", core.PermManual, nil).ID)
+	begin := func(id string) (int, string) {
+		return b.do("POST", "/web/conversations", map[string]string{"like": k.SessionID, "id": id, "text": "a new one", "effort": "turbo"}, nil)
+	}
+	st, out := begin("own-level-1")
+	var in sent
+	if st != 202 || json.Unmarshal([]byte(out), &in) != nil {
+		t.Fatalf("without a limit: %d %s", st, out)
+	}
+	if got := l.over(in.TaskID); got.Metadata[effortKey] != "turbo" {
+		t.Errorf("%v", got.Metadata)
+	}
+	for i, most := range []string{"low", "xhigh"} {
+		l.write(filepath.Join(l.dir, ".onlybash", "settings.json"), `{"maxEffortLevel":"`+most+`"}`)
+		if st, out := begin("own-level-" + strconv.Itoa(i+2)); st != 403 || !strings.Contains(out, "effort_denied") {
+			t.Errorf("limit %s: %d %s", most, st, out)
+		}
 	}
 }
 

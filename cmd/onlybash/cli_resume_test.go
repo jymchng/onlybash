@@ -219,11 +219,16 @@ func TestBackgroundTaskCarriesEffort(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	for want, args := range map[string][]string{"low": nil, "high": {"--effort", "high"}, "medium": {"--settings", `{"effortLevel":"medium"}`}} {
+	for want, args := range map[string][]string{"low": nil, "high": {"--effort", "high"}, "medium": {"--settings", `{"effortLevel":"medium"}`},
+		"max": {"--effort", "max"}, "turbo": {"--effort", "turbo"}, "warp": {"--settings", `{"effortLevel":"warp"}`}} {
 		got = ""
 		if code, out, errOut := run(append([]string{"--server", srv.URL, "--bg", "--json"}, append(args, "a task")...)...); code != 0 || got != want {
 			t.Errorf("%v: effort %q, want %q (exit %d, %s %s)", args, got, want, code, out, errOut)
 		}
+	}
+	t.Setenv("ONLYBASH_EFFORT_LEVEL", "minimal")
+	if code, _, errOut := run("--server", srv.URL, "--bg", "--effort", "high", "a task"); code != 0 || got != "minimal" {
+		t.Errorf("the variable: effort %q (exit %d, %s)", got, code, errOut)
 	}
 	t.Setenv("ONLYBASH_EFFORT_LEVEL", "hihg")
 	if code, _, errOut := run("--server", srv.URL, "--bg", "a task"); code != exitUsage || !strings.Contains(errOut, "ONLYBASH_EFFORT_LEVEL") {

@@ -11,6 +11,19 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.221] - 2027-01-01
+
+### Security
+
+- **A conversation in the background keeps the flags it was started with**, such as `--disallowedTools`, `--tools`, `--settings`, `--setting-sources` and `--bare`, when you open it again with `attach`, `--continue`, `--resume`, `/resume` or in the hub, also after `onlybash stop`. A line names them, `/permissions` shows their rules, and a flag you give replaces the kept one. `-p --resume` and `-p --continue` on such a conversation, and a copy of it with `--fork-session`, no longer go on in `bypassPermissions`. Conversations that were stopped with an older version need their flags again with `--continue` and `--resume`. (card #536)
+
+### Fixed
+
+- A paste of several lines no longer runs over the screen in the free-text row of a question, in the filters of `/model`, `/skills` and `/permissions`, in a new permission rule and in the agents view. Fields of one line get spaces, the others keep the lines. (card #537)
+- `ctrl+f` in the agents view finds a pasted word. It was searched with brackets around it. (card #537)
+- Screen reader mode: a paste while a question is open becomes the draft and answers nothing. It was dropped without a word. (card #537)
+- A long answer of your own leaves the question in view. (card #537)
+
 ## [0.8.220] - 2026-12-31
 
 ### Added

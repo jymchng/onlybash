@@ -1,0 +1,40 @@
+[Screen Reader Mode: on via env]
+OnlyBash v0.1.0-dev, standin-1, in /tmp/ob-539-100/proj
+you: /effort
+  Effort level: auto (the provider's default) · Options: low, medium, high, xhigh, max, auto, status
+, ultracode [on|off], or one word that your provider knows
+you: /effort turbo
+  Set effort level to turbo (saved as your default for standin-1 in new sessions): A level of your o
+wn, sent as it is; only your provider knows what it does
+you: /effort hihg
+  Unknown option: hihg. Did you mean high? Options: low, medium, high, xhigh, max, auto, status, ult
+racode [on|off], or one word that your provider knows
+you: /effort status
+  Current effort level: turbo (A level of your own, sent as it is; only your provider knows what it
+does) · from: chosen in this session
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
