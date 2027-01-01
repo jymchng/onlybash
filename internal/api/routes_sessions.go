@@ -125,7 +125,7 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 	}
 	sess.Endpoint = core.Endpoint{Transport: transport, Subject: core.SubjectFor(sess.ID)}
 	if s.fromProgram(r) {
-		s.programs.add(sess.ID)
+		s.programs.add(sess.ID, s.conversationOf(r))
 	}
 	if err := s.deps.Store.CreateSession(r.Context(), sess); err != nil {
 		respondError(w, r, err)

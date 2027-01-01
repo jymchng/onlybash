@@ -70,6 +70,8 @@ type Server struct {
 	defaultModel func(ctx context.Context, provider string) (string, error)
 	notAPerson   func(*http.Request) string // see SetPersonCheck
 	programLimit ProgramLimit               // see SetProgramLimit
+	programOf    func(*http.Request) string // see SetProgramFlags
+	programFlags func(context.Context, *core.Task, string) ([]string, error)
 	ceilingKey   string
 	unread       unread
 	programs     programsSessions

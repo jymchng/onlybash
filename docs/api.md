@@ -888,6 +888,10 @@ the conversation for its `task.delegation.request` on the fabric. A conversation
 that programs began takes nothing (`403 looser_mode`) from one that speaks in a
 stricter mode than it does, except a turn, after which it speaks in that mode.
 
+Of the `metadata` of a prompt that such a program sends to a conversation that its own one did not begin, only
+[what allows nothing](configuration.md#programs-of-the-agent) counts. The answer to the request names the rest in `left_out`, by flag
+or else by key, as `["--allowedTools", "--settings permissions.allow"]`, and so does the task's metadata, a line each.
+
 ## Artifacts
 
 | Method | Path | Description |
@@ -900,7 +904,7 @@ stricter mode than it does, except a turn, after which it speaks in that mode.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/v1/fabric/sessions` | Live registry view (local + cluster). Each session carries its `machine_id` and `consuming`: whether this server consumes its inbox (PRD-014). Mirrors of sessions on other hosts are not endpoints and are not listed. |
-| `POST` | `/v1/fabric/messages` | Send an AMP message (location-transparent). The server signs it for the caller it authenticated: any `auth` the client sent is dropped, `source.machine_id` becomes this server's machine and `source.principal` becomes `api-token` (or `local` without a token), and the envelope is signed with `ONLYBASH_FABRIC_KEYS` when set. A destination with only `machine_id` goes to that machine's inbox. Answers 202 `{message_id}`. See `docs/protocol.md`, "Inbox consumers". |
+| `POST` | `/v1/fabric/messages` | Send an AMP message (location-transparent). The server signs it for the caller it authenticated: any `auth` the client sent is dropped, `source.machine_id` becomes this server's machine and `source.principal` becomes `api-token` (or `local` without a token), and the envelope is signed with `ONLYBASH_FABRIC_KEYS` when set. A destination with only `machine_id` goes to that machine's inbox. Answers 202 `{message_id}`. [A program of the agent](configuration.md#programs-of-the-agent) can send only what asks for something: `health.ping`, `task.submit`, `task.cancel`, `session.close`, `task.delegation.request` and `task.delegation.cancel`; `403 not_sent` answers everything else. Its `source.session_id` and `payload.origin.session_id` become the conversation it works for. See `docs/protocol.md`, "Inbox consumers". |
 
 ## System
 

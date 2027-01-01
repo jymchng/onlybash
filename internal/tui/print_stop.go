@@ -41,6 +41,9 @@ func submitPrinted(ctx context.Context, o *Options, t client.TaskSubmit) (*clien
 		if text := ref.TakenForProgram(); text != "" {
 			fmt.Fprintln(errOut(o), "onlybash: "+text)
 		}
+		if text := ref.WithoutFlags(); text != "" {
+			fmt.Fprintln(errOut(o), "onlybash: "+text)
+		}
 	}
 	return ref, err
 }

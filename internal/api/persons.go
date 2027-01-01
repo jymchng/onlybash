@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -29,22 +30,28 @@ func (s *Server) onlyThePerson(r *http.Request) error {
 // nobody has sent a prompt yet.
 type programsSessions struct {
 	mu  sync.Mutex
-	ids map[string]bool
+	ids map[string]string // and of which conversation
 }
 
-func (p *programsSessions) add(id string) {
+func (p *programsSessions) add(id, of string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.ids == nil {
-		p.ids = map[string]bool{}
+		p.ids = map[string]string{}
 	}
-	p.ids[id] = true
+	p.ids[id] = of
 }
 
 func (p *programsSessions) has(id string) bool {
+	_, ok := p.of(id)
+	return ok
+}
+
+func (p *programsSessions) of(id string) (of string, ok bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.ids[id]
+	of, ok = p.ids[id]
+	return of, ok
 }
 
 // persons reports whether a conversation is the person's: anything but one in
@@ -180,6 +187,40 @@ type ProgramLimit func(r *http.Request, sessionID string, joins, persons bool) (
 // ceiling.
 func (s *Server) SetProgramLimit(fn ProgramLimit, ceilingKey string) {
 	s.programLimit, s.ceilingKey = fn, ceilingKey
+}
+
+// SetProgramFlags installs of, the conversation whose command started the
+// program that sent a request ("" when it is not known), and flags, which takes
+// from a program's prompt what would allow more than the conversation does, and
+// says what that was.
+func (s *Server) SetProgramFlags(of func(*http.Request) string, flags func(ctx context.Context, t *core.Task, sessionID string) ([]string, error)) {
+	s.programOf, s.programFlags = of, flags
+}
+
+func (s *Server) conversationOf(r *http.Request) string {
+	if s.programOf == nil {
+		return ""
+	}
+	return s.programOf(r)
+}
+
+// madeBy reports whether programs of the conversation of began the conversation
+// id, and nobody but programs wrote in it.
+func (s *Server) madeBy(ctx context.Context, id, of string) (bool, error) {
+	if is, err := s.persons(ctx, id); is || err != nil {
+		return false, err
+	}
+	tasks, err := s.deps.Store.ListTasks(ctx, store.TaskFilter{SessionID: id})
+	if err != nil {
+		return false, err
+	}
+	if len(tasks) == 0 {
+		by, ok := s.programs.of(id)
+		return ok && by == of, nil
+	}
+	first := slices.MinFunc(tasks, func(a, b *core.Task) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	by, ok := first.Metadata[core.MetaProgramOf]
+	return ok && by == of && first.ParentTaskID == "", nil
 }
 
 // limitOf is the mode that limits what the sender of a request may have done in

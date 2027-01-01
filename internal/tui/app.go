@@ -2652,7 +2652,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 			unmake()
 			return turnErrMsg{err: err}
 		}
-		return turnStartedMsg{taskID: ref.TaskID, program: ref.TakenForProgram()}
+		return turnStartedMsg{taskID: ref.TaskID, program: strings.TrimSpace(ref.TakenForProgram() + "\n" + ref.WithoutFlags())}
 	})
 }
 

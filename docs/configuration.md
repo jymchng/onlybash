@@ -2236,9 +2236,17 @@ from an agent in `dontAsk` mode start a turn in no looser mode than that, as [`s
 turn that runs in a looser one (`403 looser_mode`). The limit also holds for turns that follow by themselves, as when a background
 command ends, until you write there; the notice of a command that such a turn left running comes in your own mode after that.
 A conversation that an agent begins (`onlybash -p`, also with `--bg` or `--fork-session`, or `spawn_session`) runs in the mode it was given, but
-speaks to your other conversations in no looser mode than the agent's, through any number of steps, until you send a prompt in it. When the daemon cannot see for which conversation it speaks (it cut itself loose from the
-command, an MCP server started it, or the daemon runs on macOS or Windows), `plan` counts. It cannot save a schedule or start one either. Its own conversations, those that only such programs wrote in,
-it can steer as a client does (`onlybash -p` with any flags, the SDK), but not approve for later ones.
+speaks to your other conversations in no looser mode than the agent's, through any number of steps, until you send a prompt in it yourself: in a terminal or browser that has it open, or with `onlybash -p --resume`. An `onlybash msg` of yours does not count. When the daemon cannot see for which conversation it speaks (it cut itself loose from the
+command, an MCP server started it, or the daemon runs on macOS or Windows), `plan` counts. It cannot save a schedule or start one either. What only programs wrote in it can steer as a client does, but not approve for later conversations.
+
+With its prompt such a program can give any flags to a conversation that the same agent's commands began (`onlybash -p`, the SDK). In another one, yours
+or that of another agent, only those count that take something away or change neither rights nor rules: `--disallowedTools`, `--tools`, `--strict-mcp-config`, `--effort`, `--json-schema`, and of
+`--settings` the rules under `deny` and `ask`, a [sandbox](#command-sandbox) and keys such as `language`. `--allowedTools`, `--add-dir`, `--mcp-config`, `--plugin-dir`,
+`--permission-prompt-tool`, `--setting-sources`, `--bare`, `--agents` and the rest of `--settings` are left out. The turn works in the folder of that conversation and without what its last
+prompt did without. `onlybash -p` names on stderr what it left out, the API in `left_out`. Conversations that were begun with an older version count as another agent's.
+
+What goes along with a message is the mode: the deny rules of the one that sends it do not, neither with `onlybash msg` nor with `send_message`. Those of the conversation that gets it hold there.
+
 Of a `!` command the judge reads the command, not its output; of `/goal` your goal, not what a check says is missing; of `/debug` what you
 say is wrong, not the logs. Text that you paste is your word. In `-p` with text from standard input the judge is told that you may not have
 written that part.

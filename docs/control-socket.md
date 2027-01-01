@@ -86,11 +86,12 @@ Delivery follows `send_message`:
 * With `permission_mode`, the sender's own, that turn is in no looser mode, and a
   busy session in a looser one refuses the message. `send_message` gives it. Turns
   that follow by themselves, as when a background command ends, have the same limit
-  until the person writes.
+  until the person writes. The mode is all that goes along: the sender's deny rules do not,
+  neither with `send_message` nor with `onlybash msg`.
 * A program that an agent's command or a hook started, `onlybash msg` too, speaks for the conversation of that
   command, with the limits of `send_message` there: that conversation's mode counts, not the `permission_mode`
   that the program gives, or the stricter mode of the agent that began that conversation, until a person sends a
-  prompt in it. When the daemon cannot see which conversation it is (the program cut itself loose from
+  prompt in it (`onlybash msg` from the person does not count). When the daemon cannot see which conversation it is (the program cut itself loose from
   the command, or an MCP server started it), `plan` counts. On Linux and Windows the daemon looks which process
   connected, on Windows without the conversation; elsewhere it goes by `from_program`, which `onlybash msg` sets
   itself. What you start in a terminal of your own has no such limit.

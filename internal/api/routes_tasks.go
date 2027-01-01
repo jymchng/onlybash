@@ -38,6 +38,9 @@ type taskRef struct {
 	SessionID string         `json:"session_id,omitempty"`
 	// FromProgram says that the prompt does not count as the person's.
 	FromProgram bool `json:"from_program,omitempty"`
+	// LeftOut names the flags that a program gave and that do not count, since it
+	// did not begin the conversation.
+	LeftOut []string `json:"left_out,omitempty"`
 }
 
 func (s *Server) mountTaskRoutes(r chi.Router) {
@@ -167,6 +170,8 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 	}
 	delete(task.Metadata, core.MetaFromProgram)
 	delete(task.Metadata, core.MetaSpeaksAtMost)
+	delete(task.Metadata, core.MetaProgramOf)
+	delete(task.Metadata, core.MetaLeftOut)
 	if s.fromProgram(r) {
 		if task.Metadata == nil {
 			task.Metadata = map[string]string{}
@@ -179,6 +184,7 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		}
 		task.Metadata[core.MetaSpeaksAtMost] = string(speaks)
 		// In the person's conversation it runs in no looser mode than they gave it.
+		of := s.conversationOf(r)
 		if in.SessionID != "" {
 			is, err := s.persons(r.Context(), in.SessionID)
 			if err != nil {
@@ -204,7 +210,25 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 					task.Metadata[s.ceilingKey] = string(most)
 				}
 			}
+			if in.Metadata["new_session_id"] != "true" && s.programFlags != nil {
+				own, err := s.madeBy(r.Context(), in.SessionID, of)
+				if err != nil {
+					respondError(w, r, err)
+					return
+				}
+				if !own {
+					left, err := s.programFlags(r.Context(), task, in.SessionID)
+					if err != nil {
+						respondError(w, r, errUnprocessable("nothing was started: "+err.Error()))
+						return
+					}
+					if len(left) > 0 {
+						task.Metadata[core.MetaLeftOut] = strings.Join(left, "\n")
+					}
+				}
+			}
 		}
+		task.Metadata[core.MetaProgramOf] = of
 	}
 	archived := false
 	// Continuing a session preserves the conversation transcript; validate it

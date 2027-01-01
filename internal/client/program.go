@@ -3,6 +3,7 @@ package client
 import (
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
@@ -28,4 +29,12 @@ func (r *TaskRef) TakenForProgram() string {
 		return ""
 	}
 	return "OnlyBash takes this program for one that the agent started: what is typed here does not count as your word in auto mode and decides nothing in your other conversations, where it runs in plan mode only. If you started it yourself, run `onlybash restart` in this terminal and start again."
+}
+
+// WithoutFlags says which flags of a program's prompt were left out, "" for none.
+func (r *TaskRef) WithoutFlags() string {
+	if len(r.LeftOut) == 0 {
+		return ""
+	}
+	return "left out, because a program that an agent started may not allow itself more in a conversation that it did not begin: " + strings.Join(r.LeftOut, ", ")
 }

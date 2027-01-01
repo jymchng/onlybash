@@ -13,6 +13,14 @@ const (
 	// person wrote speaks to others in no looser one. The server sets it.
 	MetaSpeaksAtMost = "speaks_at_most"
 
+	// MetaProgramOf goes with MetaFromProgram: the conversation whose command
+	// started the program, "" when that is not known. The server sets it.
+	MetaProgramOf = "program_of"
+
+	// MetaLeftOut are the flags, a line each, that such a prompt came with and
+	// that were left out (client.TaskRef.LeftOut). The server sets it.
+	MetaLeftOut = "left_out"
+
 	// MetaSpawnedBy and MetaSpawnedByHost mark the first turn of a session that
 	// an agent started, here or on another computer.
 	MetaSpawnedBy     = "spawned_by_session"
