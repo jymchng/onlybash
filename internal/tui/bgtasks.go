@@ -90,7 +90,7 @@ func fetchCopies(ctx context.Context, c *client.Client, session string) ([]bgOth
 			return nil, err
 		}
 		o := bgOther{kind: bgCopy, id: s.ID, name: firstNonEmptyStr(s.Title, s.ID), about: i18n.T("waits for its first prompt"),
-			open: &subagentEntry{HubSession: true, SessionID: s.ID, AgentID: s.AgentID, Directory: s.Workspace, Model: s.Model, Provider: s.Provider, Started: s.CreatedAt}}
+			open: &subagentEntry{HubSession: true, Title: s.Title, SessionID: s.ID, AgentID: s.AgentID, Directory: s.Workspace, Model: s.Model, Provider: s.Provider, Started: s.CreatedAt}}
 		o.open.Name = o.name
 		if len(tasks) > 0 {
 			t := tasks[len(tasks)-1]

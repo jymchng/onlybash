@@ -464,8 +464,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			return e.answerAlone(st, said)
 		}
 		prompt = cfg.loads(name, "", skills.CommandMarks(name, strings.TrimSpace(args))+text) + hookAdd
-	} else if sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt); ok && forksSkill(st.tools, sk) {
-		said, err := e.typedFork(runCtx, &cfg, st, sk, args)
+	} else if list, args := cfg.typedSkills(); len(list) > 0 && forksSkill(st.tools, list[0]) {
+		said, err := e.typedFork(runCtx, &cfg, st, list[0], args)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
@@ -1446,6 +1446,14 @@ func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
 	data := endPayload(st, "error", err.Error())
 	data["reason"] = failReason(st, err)
+	switch data["reason"] {
+	case "budget_exhausted":
+		if limit := st.meter.limitOver(e.now(st.cfg)); limit != nil {
+			data["limit"] = limit
+		}
+	case "max_turns":
+		data["limit"] = map[string]any{"kind": "turns", "max": st.meter.exec.MaxTurns}
+	}
 	if kind := model.Failure(err); kind != "" {
 		data["failure"] = kind
 	}
@@ -2184,6 +2192,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		endData["refused"], _ = out.Data["error"].(string)
 		if byHook {
 			endData["refused_by_hook"] = true
+		}
+		if out.refusal != nil {
+			endData["refusal"] = out.refusal
 		}
 	}
 	if out.Data["unsandboxed"] == true {

@@ -130,6 +130,7 @@ func outsideResult(p string, write bool) *toolResult {
 		what, key = "Writing", "blockWritesOutsideWorkingDirectories"
 	}
 	r := errorResult("%s %s is refused: the setting permissions.%s keeps you in the working folders. Do not try to get the same effect another way; the user can add a folder with /add-dir.", what, visibleCommand(p), key)
+	r.why("outside", "path", visibleCommand(p), "setting", "permissions."+key)
 	r.refused = true
 	return &r
 }

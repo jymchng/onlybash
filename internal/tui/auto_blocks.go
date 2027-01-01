@@ -12,6 +12,7 @@ package tui
 //     ctrl+x d (take the note away, see stopped_note.go).
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -331,7 +332,7 @@ func (m *model) blockRows() []blockRow {
 	var rows []blockRow
 	for i := range m.permPanel.blocks {
 		b := &m.permPanel.blocks[i]
-		rows = append(rows, blockRow{label: toolDisplayName(b.Tool) + "(" + oneLine(b.Detail) + ")", reason: b.Reason, at: b.At, auto: b})
+		rows = append(rows, blockRow{label: toolDisplayName(b.Tool) + "(" + oneLine(b.Detail) + ")", reason: cmp.Or(refusalWords(b.Refusal), b.Reason), at: b.At, auto: b})
 	}
 	for _, b := range m.permBlocks {
 		rows = append(rows, blockRow{label: b.label, reason: b.reason, at: b.at})

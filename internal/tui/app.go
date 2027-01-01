@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -1079,6 +1080,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if cmd, ok := m.handleShellKey(key); ok {
 			return m, cmd
 		}
+		if m.argumentKey(key) {
+			return m, nil
+		}
 		if systemClipboard.pasteKey(key) {
 			return m, m.pasteClipboard()
 		}
@@ -1141,6 +1145,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 						val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
 						m.editRow(val, caret)
 						m.menuOpen = false
+						m.openArguments()
 					}
 					return m, nil
 				}
@@ -1404,6 +1409,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
 				m.leaveShellMode()
+				if e := m.openedSession(); e != nil {
+					m.viewReply("!"+command, notHereText("!", e.SessionID), true)
+					return m, nil
+				}
 				return m, m.startShell(command)
 			}
 			// A command typed with arguments ("/compact focus on X") closes
@@ -2454,10 +2463,12 @@ func (m *model) syncMenus() {
 		opened := !m.menuOpen
 		m.menuOpen = true
 		m.markTop(opened)
-	} else {
+	} else if m.mentionOpen {
 		m.menuOpen = false
+	} else {
+		m.openArguments()
 	}
-	if m.menuOpen { // the list may be shorter than it was
+	if m.menuOpen && !m.argumentsOpen() { // the list may be shorter than it was
 		m.menuSel = min(m.menuSel, max(0, len(filterSlash(m.menuFilter(), m.skillCmds...))-1))
 	}
 }
@@ -2873,20 +2884,23 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		}
 		isErr, _ := ev.Data["is_error"].(bool)
 		failed := isErr || strings.HasPrefix(summary, "Error")
+		refusal, _ := ev.Data["refusal"].(map[string]any)
+		said := refusalWords(refusal)
 		if i, ok := m.actIndex[callID]; ok && !failed {
 			cmds = append(cmds, m.prAfter(m.toolActs[i].Command))
 		} else if ok {
 			no := summary == runtime.StoppedSummary || summary == runtime.DeclinedSummary
 			m.toolActs[i].Declined, m.toolActs[i].Failed = no, !no
-			if strings.Contains(summary, "Auto mode blocked this action") {
+			if refusal["by"] == "auto_mode" || strings.Contains(summary, "Auto mode blocked this action") {
 				m.turnBlocked = true
 				m.toast, m.toastUntil = i18n.F("%s blocked by auto mode · /permissions", m.toolActs[i].Name)+blockRule(summary), time.Now().Add(8*time.Second)
 			}
-			if isPermBlock(summary) {
+			if refusal["by"] == "rule" || isPermBlock(summary) {
 				a := m.toolActs[i]
-				m.recordPermBlock(a.Name+"("+a.Command+")", summary)
+				m.recordPermBlock(a.Name+"("+a.Command+")", cmp.Or(said, summary))
 			}
 		}
+		summary = cmp.Or(said, summary)
 		if r := m.agentRows[callID]; r != nil {
 			r.Ended, r.Summary = true, summary
 			r.rev++
@@ -3062,7 +3076,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 			msg = i18n.T("The turn failed and gave no reason. Send your message again; onlybash logs may say more.")
 		}
 		m.notify.turnEnd = turnFailed
-		m.history = append(m.history, m.errorLine(msg))
+		m.history = append(m.history, m.errorLine(failureWords(ev, msg)))
 		wait := m.waitForLimit(ev, time.Now())
 		failure, _ := ev.Data["failure"].(string)
 		retry, waits := m.retryGoal(failure, false)
@@ -3301,7 +3315,9 @@ func (m *model) layout() (string, []footerSpan) {
 	}
 	bottom.WriteString(m.shellPathMenu(width))
 	// The command menu renders above the upper rule, as in the reference.
-	if m.menuOpen {
+	if m.argumentsOpen() {
+		bottom.WriteString(m.drawArguments(width))
+	} else if m.menuOpen {
 		if menu := slashMenu(m.menuFilter(), m.menuSel, width, m.styles, m.currentModelName(), m.skillCmds...); menu != "" {
 			bottom.WriteString(menu)
 		} else {
@@ -3490,6 +3506,9 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		if viewed != nil {
 			title = viewed.Brief
+		}
+		if e := m.openedSession(); e != nil && e.Title != "" {
+			title = e.Title
 		}
 		title = termtext.Printable(title)
 		if m.showHelp {

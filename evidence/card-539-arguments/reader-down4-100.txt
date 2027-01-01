@@ -1,0 +1,40 @@
+[Screen Reader Mode: on via env]
+OnlyBash v0.1.0-dev, standin-1, in /tmp/ob-539-100/proj
+selected: low, Quick, straightforward implementation with minimal overhead
+selected: medium, Balanced approach with standard implementation and testing
+selected: high, Comprehensive implementation with extensive testing and documentation
+selected: xhigh, Deeper reasoning than high, just below maximum (on supported models)
+> /effort
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
