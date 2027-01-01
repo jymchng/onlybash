@@ -192,6 +192,8 @@ func (o ownFiles) foreign(path string, info fs.FileInfo) bool {
 		return false // all that is the person's is in it
 	case info.IsDir() && info.Mode()&fs.ModeSticky != 0:
 		return !ownedLike(info, nil) // as /tmp: others cannot replace what is the person's
+	case !info.IsDir() && !info.Mode().IsRegular():
+		return false // a device, a pipe: never read
 	}
 	return othersWrite(info)
 }

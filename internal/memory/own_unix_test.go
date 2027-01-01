@@ -5,7 +5,6 @@ package memory
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 	"testing"
 )
@@ -41,7 +40,7 @@ func TestOwnLinkWhereOthersMayWrite(t *testing.T) {
 		at := filepath.Join(home, ".claude/CLAUDE.md")
 		_ = os.Remove(at)
 		link(t, target, at)
-		if got := ownLoaded(t, home, root, Imports{}); len(got) != 1 || !strings.HasPrefix(got[0], ".claude/CLAUDE.md: not loaded: ") {
+		if got := ownLoaded(t, home, root, Imports{}); len(got) != 1 || got[0] != ".claude/CLAUDE.md: not loaded: "+importNotFile {
 			t.Errorf("%s: %q", target, got)
 		}
 	}
