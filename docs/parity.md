@@ -78,7 +78,7 @@ Cards and names such as P19 are explained under
 | `/fast` | not for OnlyBash | a mode of Anthropic's models |
 | `/fewer-permission-prompts` | partly | rules for exactly what ran, in `settings.local.json`, because a repository's own rules allow nothing here ([Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/fork` | partly | the copy makes a worktree of its own before it changes files, from the current commit unless `baseRef` is set; it commits there, but does not push unasked; the name in the confirmation cannot be clicked ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
-| `/goal` | same | [Working with a goal](tui.md#working-with-a-goal): 8,000 characters, and a goal that its own limit ended is told from one that is met; `/goal-max` is OnlyBash's own (`internal/tui/goal_shared_test.go`) |
+| `/goal` | same | [Working with a goal](tui.md#working-with-a-goal): 8,000 characters, and a goal that its own limit ended is told from one that is met; with `-p` too, as one run ([Without the terminal](tui.md#without-the-terminal), `cmd/onlybash/print_goal_test.go`); `/goal-max` is OnlyBash's own (`internal/tui/goal_shared_test.go`) |
 | `/help` | same | (run) |
 | `/hooks` | partly | also approves; shows what does not run as unsupported (run) |
 | `/ide` | not for OnlyBash | it speaks to Claude Code's own extension in the editor (P23) |
@@ -582,7 +582,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | `text` | same | (run) |
-| commands as the prompt | same | `/model`, `/effort`, `/rename`, `/mcp`, `/config`, `/output-style`, `/compact`; `/color` is refused, as nothing shows it; `/effort` is saved ([Slash commands](reference.md#slash-commands), `cmd/onlybash/print_command_test.go`) |
+| commands as the prompt | same | `/goal`, `/model`, `/effort`, `/rename`, `/mcp`, `/config`, `/output-style`, `/compact`; `/color` is refused, as nothing shows it; `/effort` is saved ([Slash commands](reference.md#slash-commands), `cmd/onlybash/print_command_test.go`) |
 | `system/init` | partly | `tools`, `mcp_servers`, `plugins` and the others for a script (run); `slash_commands` has the commands that work with `-p`, no others; `onlybash_version` in place of `claude_code_version`; no `apiKeySource`; [What a script reads](reference.md#what-a-script-reads-from--p) |
 | `assistant` and `user` lines | partly | a `tool_result` has one line about the answer, not the answer; a subagent's task and tool calls, its text only with `--forward-subagent-text`, without its thinking |
 | `result` | partly | with `permission_denials`, `modelUsage`, cache tokens and the reason it ended (run); `contextWindow` when it is known, `maxOutputTokens`; `api_error_status`; the message of an error is in `errors`, and in `result` too (`internal/tui/print_lines_test.go`) |

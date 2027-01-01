@@ -234,9 +234,28 @@ Enter a condition you can verify. The confirmation appears immediately below the
 
 The footer shows `◎ /goal active` while the turn runs. After a successful turn, OnlyBash checks the condition against the conversation. If more work is needed, the next turn receives the checker's reason. When the check succeeds, the transcript shows `✔ Goal achieved` and the indicator disappears.
 
-A condition has at most 8,000 characters and may name a limit of its own: `/goal all tests pass, or stop after 20 turns`. The checker is told how many turns and how much time went by. When only the limit was reached, the transcript shows `◎ Goal ended by its own stop rule` with what is still missing.
+A condition has at most 8,000 characters and may name a limit of its own: `/goal all tests pass, or stop after 20 turns`. The checker is told how many turns and how much time went by. When only the limit was reached, the transcript shows `◎ Goal ended by its own stop rule` with what is still missing. When the checker is certain that nothing can meet the condition, the goal ends with `✘ Goal cannot be met` and the reason.
 
 The goal belongs to the session, not to the terminal: it is stored on the session (`PUT /v1/sessions/{id}/goal`), so another terminal showing it (`onlybash agents` → the session, `onlybash attach`, `--resume`) shows `◎ /goal active` and the `/goal` sheet ("driven by another terminal"), and `/goal clear` there stops the loop in the terminal that set it at its next check (`◎ Goal cleared from another terminal`). `/goal <condition>` in a session opened from `onlybash agents` sets that session's goal, and that terminal runs its loop: when the session's turn ends it checks the goal and sends the next `Goal check: …` turn; its notes appear under the session's transcript. Leaving the session pauses that goal until a message is sent there. `/goal`, `/goal clear` and `/goal <condition>` act at once during a turn. Quitting a terminal that drives a goal marks it `paused`. The terminal that opens the conversation next (`--continue`, `--resume`), while no other has it open, takes the goal over, also after the first one was killed: it says so, and goes on with your next message; turns and time count anew. Open `/goal` during a turn to inspect the condition. Esc closes that sheet. In the main conversation, Esc interrupts the turn and pauses the goal. When the provider fails or cannot be reached, the goal stays active and tries again by itself after 30 seconds, 2 and 5 minutes (`◎ /goal waits · tries again at …`; Esc pauses it); then it pauses. After a temporary provider rate limit, the transcript explains the pause and the composer reads `Resend your message to try again`. Quota exhaustion (`usage_limit_reached` or `insufficient_quota`) instead tells you to check provider limits, wait for the reset, or use `/model`; resending immediately does not restore quota. Send a message to resume, or use `/goal clear` (`stop`, `off`, `reset`, `none` and `cancel` too) to discard the condition. Clearing a goal ends its automatic continuation and leaves the conversation available.
+
+### Without the terminal
+
+`/goal` works as the prompt of `-p`, for a script or a CI job:
+
+```sh
+onlybash -p "/goal go test ./... passes, or stop after 10 turns" --permission-mode auto --max-budget-usd 5
+```
+
+The command ends when the check says that the condition holds, that a limit in it was reached, or that it can never hold; also after eight
+continuations in a row without a tool call, as with a [Stop hook](configuration.md#hooks) (`ONLYBASH_STOP_HOOK_BLOCK_CAP`). It then prints the last
+answer, once. `--verbose` shows each check on stderr, as a terminal does by itself. With `--output-format stream-json` the reason of a check that found something missing is a
+`user` line that begins with `Stop hook feedback:`. All of it is one run: `--max-turns`, `--max-budget-usd` and `Ctrl+C` end it, and the
+checks count in its cost.
+
+The exit code is 0 also when the goal was not reached; stderr then says `Goal ended by its own stop rule`, `Goal cannot be met` or `Goal not met`, with the reason. It is 1 when the check
+cannot be made: the provider fails, or the model gave no verdict three times in a row. Give the goal a limit: without one a goal that is never met goes on until a budget ends it.
+The check waits until background agents and commands have ended. A goal may name a skill, as in `onlybash -p "/goal /board BOARD.md"`: the model loads it.
+The goal is not shown in other terminals, and `/goal` as text from standard input is a text like any other.
 
 ## Goal-max (`/goal-max`)
 

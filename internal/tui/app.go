@@ -3899,6 +3899,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 		}
 		withheld.see(opts, ev)
 		waiting.see(opts, ev)
+		sayGoal(opts, ev)
 		given.see(ev)
 		live.See(ev)
 		if sessionID == "" {
