@@ -359,13 +359,3 @@ func (m *model) showEffort() {
 	}
 	m.toast, m.toastUntil = text+effortShown, time.Now().Add(6*time.Second)
 }
-
-// effortShownEnds draws the screen again when the time of showEffort's notice
-// is over: with nobody typing nothing else would take it away.
-func (m *model) effortShownEnds() tea.Cmd {
-	left := time.Until(m.toastUntil)
-	if left <= 0 || !strings.HasSuffix(m.toast, effortShown) {
-		return nil
-	}
-	return tea.Tick(left, func(time.Time) tea.Msg { return exitDisarmMsg{} })
-}

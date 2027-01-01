@@ -64,13 +64,14 @@ type Cost struct {
 	Tokens int  // of its line in every request, 0 when it has none
 	Uses   int  // -1: not known
 	Waste  bool // it has a line, and never ran
+	Cut    bool // its description is shortened in the line
 }
 
 // Costs are the person's own skills, those that cost something and never ran
 // first, and of these the dearest. As in Claude Code the bundled ones and the
 // administrator's are not in it. uses is nil where nobody counts.
 func Costs(list []Skill, uses *Uses) []Cost {
-	out := []Cost{}
+	out, most := []Cost{}, listedLength(Listed(list))
 	for i := range list {
 		s := &list[i]
 		if s.Scope == ScopeBundled || s.Scope == ScopeManaged || s.Workflow {
@@ -78,7 +79,8 @@ func Costs(list []Skill, uses *Uses) []Cost {
 		}
 		c := Cost{Skill: *s, Uses: -1}
 		if s.ListedToModel() && s.Paths == "" && s.Folder == "" {
-			c.Tokens = (len(s.ListingLine()) + 3) / 4
+			line := s.lineWithin(most)
+			c.Tokens, c.Cut = (len(line)+3)/4, line != s.ListingLine()
 		}
 		if uses != nil {
 			c.Uses = uses.Count[s.Name]
@@ -124,14 +126,20 @@ func (c *Cost) Used() string {
 
 // CostSummary is the report's first lines.
 func CostSummary(costs []Cost, uses *Uses) string {
-	tokens, waste := 0, 0
+	tokens, waste, cut := 0, 0, 0
 	for i := range costs {
 		tokens += costs[i].Tokens
 		if costs[i].Waste {
 			waste++
 		}
+		if costs[i].Cut {
+			cut++
+		}
 	}
 	text := fmt.Sprintf("Skills: %d. Their lines in every request: %s.", len(costs), TokensLabel(tokens))
+	if cut > 0 {
+		text += "\n" + cutNote(cut)
+	}
 	switch {
 	case uses == nil:
 		return text + "\nHow often they ran is not counted here."

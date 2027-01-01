@@ -1,0 +1,45 @@
+[38;5;205m● [39mSkill[38;5;245m(risk-view)[39m
+  [38;5;245m⎿ [39m [38;5;245mSuccessfully loaded skill[39m
+[38;5;245mThought for 4s, used 1 tool[39m
+
+[38;5;205m● [39mThe risk-view skill is running. I’ll share its formatted
+  answer when it returns.
+
+[38;5;245m✻ Cogitating for 4s · done 16:33 · 2.1k tokens[39m
+
+[38;5;42m●[39m Agent "/risk-view we change the bank account on payday"
+  finished[38;5;245m · 1s
+
+Thought for 1s[39m
+
+[38;5;205m● [39mSummary: Changing the bank account on payday risks
+  delaying or misdirecting the deposit.
+  Team: Risk
+  Filed under: RV-294
+
+[38;5;245m✻ Brewed for 1s · done 16:33 · 157 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mAnd of this plan, in our format: we close the office for a
+  month.
+
+[38;5;205m[49m● [39mSkill[38;5;245m(risk-view)[39m
+  [38;5;245m⎿ [39m [38;5;245mSuccessfully loaded skill[39m
+
+[38;5;42m●[39m Agent "/risk-view we close the office for a month"
+  finished[38;5;245m · 1s
+
+[38;5;205m● [39mThe risk-view skill is running. I’ll share its formatted
+  answer when it returns.
+[38;5;245mThought for 7s, used 1 tool[39m
+
+[38;5;205m● [39mSummary: Closing the office for a month may disrupt
+  operations and productivity.
+  Team: Risk
+  Filed under: RV-294
+
+[38;5;245m✻ Pondered for 7s · done 16:33 · 2.3k tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

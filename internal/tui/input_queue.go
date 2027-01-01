@@ -174,7 +174,7 @@ func (m *model) dispatchQueued() tea.Cmd {
 	m.queued = m.queued[1:]
 	m.queuePlaceholder()
 	if name, args, ok := m.slashLine(text); ok {
-		cmd := m.execCommandArgs(name, args)
+		cmd := m.inMain(func() tea.Cmd { return m.execCommandArgs(name, args) })
 		if !m.canDrainQueue() {
 			return cmd
 		}
@@ -182,6 +182,16 @@ func (m *model) dispatchQueued() tea.Cmd {
 	}
 	if m.unknownCommand(text) {
 		cmd := m.lookUpCommand(text)
+		if look := cmd; look != nil {
+			cmd = func() tea.Msg {
+				msg := look()
+				if found, ok := msg.(commandLookedUpMsg); ok {
+					found.main = true
+					return found
+				}
+				return msg
+			}
+		}
 		if !m.canDrainQueue() {
 			return cmd
 		}

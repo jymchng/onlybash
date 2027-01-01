@@ -26,6 +26,7 @@ type commandLookedUpMsg struct {
 	text string
 	list *client.SkillList
 	err  error
+	main bool // it waited in the queue of the terminal's own conversation
 }
 
 // unknownCommand reports whether text is written as a command and names none
@@ -89,6 +90,9 @@ func (m *model) applyLookedUp(msg commandLookedUpMsg) tea.Cmd {
 		m.queued = append(m.queued, msg.text)
 		m.queuePlaceholder()
 		return nil
+	}
+	if msg.main {
+		return m.inMain(func() tea.Cmd { return m.execCommandArgs(name, args) })
 	}
 	return m.execCommandArgs(name, args)
 }

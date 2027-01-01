@@ -1,0 +1,30 @@
+› Session ses_myd0mixq866db73bb342a5ff
+
+❯ hello other talk
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello other talk
+
+✻ Brewed for 0s · done 13:15 · 120 tokens
+
+❯ /rename NEW-NAME
+  ⎿  Session renamed to: NEW-NAME
+
+❯ /compact
+  ⎿  /compact did not run: it would act on another
+     conversation, not on this session. To use it here, open
+     the session by itself: onlybash attach
+     ses_myd0mixq866db73bb342a5ff
+
+
+
+
+
+
+
+───────────────────────────────────────────────── NEW-NAME ─
+❯ Message @NEW-NAME…
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent
+

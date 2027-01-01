@@ -50,6 +50,9 @@ func (m *model) sessionReply(command, text string, failed bool) {
 func (m *model) renameCommand(args string) tea.Cmd {
 	command := strings.TrimSpace("/rename " + args)
 	name := cleanTitle(args)
+	if e := m.openedSession(); e != nil {
+		return m.renameOpened(e, command, name)
+	}
 	if name == "" {
 		name = titleFromPrompt(m.firstPrompt())
 	}
@@ -59,6 +62,9 @@ func (m *model) renameCommand(args string) tea.Cmd {
 	}
 	m.opts.SessionTitle, m.titleAuto = name, false
 	m.sessionReply(command, i18n.T("Session renamed to: ")+name, false)
+	if m.viewKey != "" { // a subagent is on the screen: as in Claude Code, main is meant
+		m.viewReply(command, i18n.T("Session renamed to: ")+name, false)
+	}
 	if m.sessionID == "" || m.opts.Client == nil {
 		m.pendingTitle = name // applied once the session exists
 		return nil

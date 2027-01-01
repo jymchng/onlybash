@@ -116,7 +116,9 @@ model in use, so new sessions start with it. `/effort LEVEL --session` and
 `s` is for this session only, as `max` always is. A level that the model does not take is dim, with
 the one it runs as; above `maxEffortLevel` there is none, and a line says so. `Custom…` below (`c`, or `→`
 from `max`) takes [a level of your provider's own](configuration.md#a-level-of-your-own): type it, then `Enter`, or `ctrl+s` for this
-session only; `←` goes back. A new session, and each change, shows the level above the prompt for a few seconds, and the first
+session only; `←` goes back. `/effort` and a space list the levels above the prompt, each with what it is for, and with `auto`
+and `ultracode`: `↑/↓` mark one, `Enter` takes the marked one, `Tab` completes it, `Esc` closes the list. Letters narrow it.
+While none is marked `Enter` sends what is typed, so a level of your provider's own can still be typed there. A new session, and each change, shows the level above the prompt for a few seconds, and the first
 line names it once one is chosen. A `maxEffortLevel` that is set while the program runs is read with the next turn: the first line and the
 [status line](#status-line) then have the level that is really sent. In [screen reader mode](#screen-reader-mode) `/effort` says the level and the choices in words
 ([the order](configuration.md#reasoning-effort)); it may
@@ -232,9 +234,28 @@ Enter a condition you can verify. The confirmation appears immediately below the
 
 The footer shows `◎ /goal active` while the turn runs. After a successful turn, OnlyBash checks the condition against the conversation. If more work is needed, the next turn receives the checker's reason. When the check succeeds, the transcript shows `✔ Goal achieved` and the indicator disappears.
 
-A condition has at most 8,000 characters and may name a limit of its own: `/goal all tests pass, or stop after 20 turns`. The checker is told how many turns and how much time went by. When only the limit was reached, the transcript shows `◎ Goal ended by its own stop rule` with what is still missing.
+A condition has at most 8,000 characters and may name a limit of its own: `/goal all tests pass, or stop after 20 turns`. The checker is told how many turns and how much time went by. When only the limit was reached, the transcript shows `◎ Goal ended by its own stop rule` with what is still missing. When the checker is certain that nothing can meet the condition, the goal ends with `✘ Goal cannot be met` and the reason.
 
 The goal belongs to the session, not to the terminal: it is stored on the session (`PUT /v1/sessions/{id}/goal`), so another terminal showing it (`onlybash agents` → the session, `onlybash attach`, `--resume`) shows `◎ /goal active` and the `/goal` sheet ("driven by another terminal"), and `/goal clear` there stops the loop in the terminal that set it at its next check (`◎ Goal cleared from another terminal`). `/goal <condition>` in a session opened from `onlybash agents` sets that session's goal, and that terminal runs its loop: when the session's turn ends it checks the goal and sends the next `Goal check: …` turn; its notes appear under the session's transcript. Leaving the session pauses that goal until a message is sent there. `/goal`, `/goal clear` and `/goal <condition>` act at once during a turn. Quitting a terminal that drives a goal marks it `paused`. The terminal that opens the conversation next (`--continue`, `--resume`), while no other has it open, takes the goal over, also after the first one was killed: it says so, and goes on with your next message; turns and time count anew. Open `/goal` during a turn to inspect the condition. Esc closes that sheet. In the main conversation, Esc interrupts the turn and pauses the goal. When the provider fails or cannot be reached, the goal stays active and tries again by itself after 30 seconds, 2 and 5 minutes (`◎ /goal waits · tries again at …`; Esc pauses it); then it pauses. After a temporary provider rate limit, the transcript explains the pause and the composer reads `Resend your message to try again`. Quota exhaustion (`usage_limit_reached` or `insufficient_quota`) instead tells you to check provider limits, wait for the reset, or use `/model`; resending immediately does not restore quota. Send a message to resume, or use `/goal clear` (`stop`, `off`, `reset`, `none` and `cancel` too) to discard the condition. Clearing a goal ends its automatic continuation and leaves the conversation available.
+
+### Without the terminal
+
+`/goal` works as the prompt of `-p`, for a script or a CI job:
+
+```sh
+onlybash -p "/goal go test ./... passes, or stop after 10 turns" --permission-mode auto --max-budget-usd 5
+```
+
+The command ends when the check says that the condition holds, that a limit in it was reached, or that it can never hold; also after eight
+continuations in a row without a tool call, as with a [Stop hook](configuration.md#hooks) (`ONLYBASH_STOP_HOOK_BLOCK_CAP`). It then prints the last
+answer, once. `--verbose` shows each check on stderr, as a terminal does by itself. With `--output-format stream-json` the reason of a check that found something missing is a
+`user` line that begins with `Stop hook feedback:`. All of it is one run: `--max-turns`, `--max-budget-usd` and `Ctrl+C` end it, and the
+checks count in its cost.
+
+The exit code is 0 also when the goal was not reached; stderr then says `Goal ended by its own stop rule`, `Goal cannot be met` or `Goal not met`, with the reason. It is 1 when the check
+cannot be made: the provider fails, or the model gave no verdict three times in a row. Give the goal a limit: without one a goal that is never met goes on until a budget ends it.
+The check waits until background agents and commands have ended. A goal may name a skill, as in `onlybash -p "/goal /board BOARD.md"`: the model loads it.
+The goal is not shown in other terminals, and `/goal` as text from standard input is a text like any other.
 
 ## Goal-max (`/goal-max`)
 
@@ -999,7 +1020,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `Ctrl+B` | While a foreground Bash call runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
 | `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model; `Tab` completes earlier lines and paths. |
-| `/<skill> [$ARGUMENTS]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits. Once a command name or skill is complete and a space is typed, its argument hint shows dim after the prompt — a skill's `argument-hint` frontmatter (`/deploy  [env]`) or a builtin's syntax (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`) — and disappears as soon as an argument is typed. |
+| `/<skill> [$ARGUMENTS]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits; behind `/effort` it opens the list of its levels. Once a command name or skill is complete and a space is typed, its argument hint shows dim after the prompt — a skill's `argument-hint` frontmatter (`/deploy  [env]`) or a builtin's syntax (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`) — and disappears as soon as an argument is typed. |
 | `?` | Toggle the shortcut guide below the composer. A low window shows its first rows; `/help` has all of them. Typing closes it and keeps the text as your draft. |
 
 ### Transcript view
@@ -1685,7 +1706,7 @@ others are described [at the top](#starting-a-conversation).
 | `/code-review`, `/review`, `/security-review` | Review a change and report the findings; see [skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review). A line `✻ Reviewing <what> · N files` says what is looked at; `⚠ The diff is too large…` names the files left out of the prompt. As with every command, the first Enter in the menu fills the name in and the second runs it. |
 | `/clear [name]` (also `/reset`, `/new`) | Start a new conversation with an empty context; the one before stays in `/resume`. See [Starting a new conversation](#starting-a-new-conversation). |
 | `/search [text]` | Search the conversation, as `ctrl+f`: the query can be given at once, and the prompt stays open for editing. |
-| `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the [terminal title](#titles). Without a name, one is made from the first prompt. |
+| `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the [terminal title](#titles). Without a name, one is made from the first prompt. In a [session opened from the hub](#commands-in-a-session-opened-from-the-hub) it names that one; while a subagent is on the screen, its main conversation, as in Claude Code. |
 | `/export [--all] [file]` | Save the conversation to a file, or without a name choose the clipboard or a file. See [Exporting a conversation](#exporting-a-conversation). |
 | `/background [prompt]` (`/bg`) | Keep the session in the agents hub and free the terminal; its work goes on. Reopen it with `onlybash attach <id>`. With a prompt that is given to it first: to the turn that runs, or as the next one when no turn runs or a "no" to a question ends it. |
 | `/stop` | Stop this session's work, take it off the background list and leave; its conversation is kept (`onlybash --resume <id>`). In a session opened from the agents hub it returns to the hub. As a reply in the hub (`Space`) it stops that session. `/exit` leaves without stopping. |
@@ -1700,9 +1721,23 @@ others are described [at the top](#starting-a-conversation).
 | `/ship [level] [pr] [+bot]`, `/steward [pr] [+bot]` | Open a pull request for your change, review it and look after it until you merge it; `/steward` only looks after it. `stop` ends the watch. See [skills-and-mcp.md](skills-and-mcp.md#bundled-ship-and-steward). The footer says `watch 10:21`: when it looks again. `Esc` on an empty prompt ends the watch too. |
 | `/schedule`, `/schedule add …` | List the scheduled prompts (PRD-063), or add one: the same arguments as `onlybash schedule add`, with this project as the default folder. It shows the schedule, its expiry and next three times, then asks `Save this schedule? (y/n)`. |
 | `/restart` | Start this terminal's OnlyBash again on the same conversation, also `/update`. Settings, hooks, MCP servers, instructions and skills are read anew. When `onlybash update` or an installer put a new version in place, it is the new version that goes on; the line above the prompt offers that after a turn. During a turn it waits for the end. What runs in the background goes on. It downloads nothing itself. With a new version it does not leave messages that wait or a stashed text behind: it says so and stays. |
-| `/notifications` | What waits for you (a new version, MCP servers that need a sign-in or an approval, the warnings of the start), then the last 50 lines that showed above the prompt for a moment, newest first. |
+| `/notifications` | What waits for you (a new version, MCP servers that need a sign-in or an approval, the warnings of the start), then the last 50 lines that showed above the prompt for a moment, newest first. Such a line goes by itself when its few seconds are over, also while nothing is typed. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
 | `/exit`, `/quit` | [Leave](#leaving-a-conversation). |
+
+### Commands in a session opened from the hub
+
+A session that you open in the agents hub (`←`) or in `/tasks` is shown over the
+conversation this terminal was started with. What you type goes to the session on the
+screen, and so do `/rename`, `/model`, `/goal`, `/stop`, `/status` and `shift+tab`.
+
+These do not run there, and say so, since they would act on the other conversation:
+`/compact`, `/rewind`, `/background`, `/branch`, `/fork`, `/subtask`, `/init`, `/add-dir`,
+`/btw`, `/recap`, `/export`, `/copy`, `/context`, `/diff`, `/goal-max`, `/resume`, `/clear`,
+`/cd`, `/restart`, `/plan` with a prompt, and skills. To use them, open the session by itself:
+`onlybash attach <id>`. A line with `!` runs no command there: it is a message like any other.
+
+A command that waits in the queue runs in the conversation in which you typed it.
 
 ### Repeating a prompt
 

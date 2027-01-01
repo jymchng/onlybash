@@ -78,7 +78,7 @@ Cards and names such as P19 are explained under
 | `/fast` | not for OnlyBash | a mode of Anthropic's models |
 | `/fewer-permission-prompts` | partly | rules for exactly what ran, in `settings.local.json`, because a repository's own rules allow nothing here ([Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/fork` | partly | the copy makes a worktree of its own before it changes files, from the current commit unless `baseRef` is set; it commits there, but does not push unasked; the name in the confirmation cannot be clicked ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
-| `/goal` | same | [Working with a goal](tui.md#working-with-a-goal): 8,000 characters, and a goal that its own limit ended is told from one that is met; `/goal-max` is OnlyBash's own (`internal/tui/goal_shared_test.go`) |
+| `/goal` | same | [Working with a goal](tui.md#working-with-a-goal): 8,000 characters, and a goal that its own limit ended is told from one that is met; with `-p` too, as one run ([Without the terminal](tui.md#without-the-terminal), `cmd/onlybash/print_goal_test.go`); `/goal-max` is OnlyBash's own (`internal/tui/goal_shared_test.go`) |
 | `/help` | same | (run) |
 | `/hooks` | partly | also approves; shows what does not run as unsupported (run) |
 | `/ide` | not for OnlyBash | it speaks to Claude Code's own extension in the editor (P23) |
@@ -491,6 +491,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `when_to_use`, `arguments`, `model`, `effort` | same | `internal/skills` (`internal/skills/fields_test.go`) |
 | `paths` | same | named with the first command that uses a matching file (`internal/runtime/scoped_test.go`) |
 | `context: fork`, `agent`, `background` | same | [A skill in a subagent](skills-and-mcp.md#a-skill-in-a-subagent) (`internal/server/fork_test.go`) |
+| the list of skills for the model | on purpose | every name, as there. Where descriptions do not fit, the longest are shortened, not those of the least used skills left out: that would change the tools, and lose the cache, in the middle of a conversation. The limit is 16,000 characters, not a share of the window (`internal/skills/listing_test.go`) |
 | `hooks` | partly | after an approval; not of a plugin's skill ([Hooks](configuration.md#hooks)) |
 | `shell` | partly | bash runs the commands, as in Claude Code without its PowerShell tool |
 | `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | same | `internal/skills` (`internal/skills/skills_test.go`) |
@@ -527,6 +528,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | automatic compaction stops when the context is full again right after each summary | same | after three in a row (`internal/runtime/compact_refill.go`) |
 | the section `Compact instructions` of `CLAUDE.md` | same | also of `AGENTS.md` (`internal/runtime/compact_whole_test.go`) |
 | `AGENTS.md` | partly | loaded besides `CLAUDE.md` (run); Claude Code reads it only when there is no `CLAUDE.md`, unless you choose both |
+| your own `CLAUDE.md` and rules as links, also to folders | same | not through a link that a project can change, nor where other users may write ([Project memory](configuration.md#project-memory), `internal/memory/own_test.go`). A project's file that is a link out of it is not read; Claude Code reads its `CLAUDE.md` and asks about its rules (run) |
 | `@path` imports | same | [Importing files](configuration.md#importing-files) (`internal/memory/imports_test.go`) |
 | `.claude/rules` | same | run (`internal/memory/rules_test.go`) |
 | rules with `paths`, also of folders above, `CLAUDE.md` in folders below | same | they load with the first command that names a file they are for; those above after your yes to files from outside ([Scoped instructions](configuration.md#scoped-instructions), `internal/runtime/scoped_test.go`) |
@@ -581,7 +583,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | `text` | same | (run) |
-| commands as the prompt | same | `/model`, `/effort`, `/rename`, `/mcp`, `/config`, `/output-style`, `/compact`; `/color` is refused, as nothing shows it; `/effort` is saved ([Slash commands](reference.md#slash-commands), `cmd/onlybash/print_command_test.go`) |
+| commands as the prompt | same | `/goal`, `/model`, `/effort`, `/rename`, `/mcp`, `/config`, `/output-style`, `/compact`; `/color` is refused, as nothing shows it; `/effort` is saved ([Slash commands](reference.md#slash-commands), `cmd/onlybash/print_command_test.go`) |
 | `system/init` | partly | `tools`, `mcp_servers`, `plugins` and the others for a script (run); `slash_commands` has the commands that work with `-p`, no others; `onlybash_version` in place of `claude_code_version`; no `apiKeySource`; [What a script reads](reference.md#what-a-script-reads-from--p) |
 | `assistant` and `user` lines | partly | a `tool_result` has one line about the answer, not the answer; a subagent's task and tool calls, its text only with `--forward-subagent-text`, without its thinking |
 | `result` | partly | with `permission_denials`, `modelUsage`, cache tokens and the reason it ended (run); `contextWindow` when it is known, `maxOutputTokens`; `api_error_status`; the message of an error is in `errors`, and in `result` too (`internal/tui/print_lines_test.go`) |

@@ -1,0 +1,36 @@
+  /tmp/ob-542/home/.claude/rules/shared: not loaded: a link with a full path, or one that leads out
+  of the folder
+  /tmp/ob-542/home/.claude/rules/style.md: not loaded: a link with a full path, or one that leads
+  out of the folder
+  /tmp/ob-542/home/.codex/AGENTS.md: not loaded: a link with a full path, or one that leads out of
+  the folder
+  /memory lists them all.
+Thought for 0s
+
+● Hello from the stand-in. You said: hello there
+
+✻ Brewed for 0s · done 11:33 · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Memory
+
+    Auto-memory  on
+
+  ❯ User · CLAUDE.md
+    not loaded: a link with a full path, or one that leads out of the folder
+    /tmp/ob-542/home/.claude/CLAUDE.md
+    User · shared
+    not loaded: a link with a full path, or one that leads out of the folder
+    /tmp/ob-542/home/.claude/rules/shared
+    User · style.md
+    not loaded: a link with a full path, or one that leads out of the folder
+    /tmp/ob-542/home/.claude/rules/style.md
+    User · AGENTS.md
+    not loaded: a link with a full path, or one that leads out of the folder
+    /tmp/ob-542/home/.codex/AGENTS.md
+    User · ONLYBASH.md
+    /tmp/ob-542/home/.onlybash/ONLYBASH.md
+    Project · ONLYBASH.md
+    /tmp/ob-542/proj/ONLYBASH.md
+
+  ↑/↓ choose file · enter open · tab auto-memory · esc close
+

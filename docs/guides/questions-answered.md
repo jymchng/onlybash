@@ -182,7 +182,7 @@ It sends the queued prompts into the running turn without cancelling it. The pro
 
 Type `/` after a space anywhere in the prompt — `/goal /st` or `hi /st` — and the command menu opens on that token, filtering as you type. `Tab`, or `Enter` when the name is not there in full, replaces only that token, so `hi /st` becomes `hi /status` and `/goal /st` becomes `/goal /status`. A slash inside a path or URL (`src/agt/tui`) never opens the menu.
 
-After a completed command name and a space, its argument hint shows dim after the prompt (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto|status|ultracode [on|off]] [--session]`, or a skill's `argument-hint` frontmatter, e.g. `/deploy  [env]`), and clears as soon as you type an argument.
+After a completed command name and a space, its argument hint shows dim after the prompt (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto|status|ultracode [on|off]] [--session]`, or a skill's `argument-hint` frontmatter, e.g. `/deploy  [env]`), and clears as soon as you type an argument. Behind `/effort` the levels are listed too: `↑/↓` and `Enter` take one.
 
 ## Can a skill or a custom command run shell commands before the model reads it?
 
@@ -548,3 +548,10 @@ sessions and more there once you set `ONLYBASH_ENABLE_TELEMETRY=1`,
 `OTEL_METRICS_EXPORTER=otlp` and the address. It sends nothing before that, and
 nothing to anybody else. `OTEL_LOGS_EXPORTER=otlp` adds an event for each prompt,
 request and tool call, without texts unless you ask for them. See [Monitoring](../monitoring.md).
+
+## My `~/.claude/CLAUDE.md` is a link to another file. Is it loaded?
+
+Yes, wherever the link leads, and so are linked rules in `~/.claude/rules`. If it is not,
+`onlybash config check` and `/memory` name the file and the reason. The usual ones: the link
+leads through a repository and out of it again, or to a place where other users may write. See
+[Project memory](../configuration.md#project-memory).

@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
@@ -159,33 +158,6 @@ func TestEffortAtTheStart(t *testing.T) {
 	}
 	t.Setenv(envvar.EffortLevel, "low")
 	wantIn(t, stripANSI(RenderHeader(&m.opts, 100)), "with low effort")
-}
-
-// The notice goes when its time is over, with nobody typing: the program asks to
-// be woken then, at the start and after each change.
-func TestEffortNoticeEnds(t *testing.T) {
-	m := lookModel(t, "")
-	if m.effortShownEnds() != nil {
-		t.Error("woken for no notice")
-	}
-	m.sayEffortAtStart()
-	m.toastUntil = time.Now().Add(20 * time.Millisecond)
-	wake := m.effortShownEnds()
-	if wake == nil || m.notice() == "" {
-		t.Fatalf("%q would stay", m.notice())
-	}
-	next, again := m.Update(wake())
-	now := next.(model)
-	if got := now.notice(); got != "" {
-		t.Errorf("still %q", got)
-	}
-	now.say("another notice")
-	if now.effortShownEnds() != nil {
-		t.Error("woken for another notice")
-	}
-	if again != nil && now.effortShownEnds() != nil {
-		t.Error("woken again")
-	}
 }
 
 // Every level is readable in every theme, and has no colour in plain output.
