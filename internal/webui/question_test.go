@@ -71,6 +71,7 @@ func TestLongPermissionQuestion(t *testing.T) {
 		s.say("ses_retry", "model.delta", obj{"turn": 2, "text": "Meanwhile.\n"})
 		s.mu.Unlock()
 		p.Until("the news", `document.querySelector('.talk').innerText.includes('Meanwhile.')`)
+		p.Until("the question where it was", in(`document.querySelector('.ask h2')`))
 		if chrome.Eval[bool](p, in(yes)) {
 			t.Errorf("%s: news went to the choices from %v", name, at)
 		}
@@ -84,6 +85,12 @@ func TestLongPermissionQuestion(t *testing.T) {
 		if chrome.Eval[bool](p, in(yes)) {
 			t.Errorf("%s: a reload goes to the choices", name)
 		}
+		s.mu.Lock()
+		s.say("ses_retry", "model.delta", obj{"turn": 2, "text": strings.Repeat("And more of it.\n\n", 40)})
+		s.mu.Unlock()
+		p.Until("more news", `document.querySelector('.talk').innerText.includes('And more of it.')`)
+		time.Sleep(200 * time.Millisecond)
+		p.Until("its beginning under the news", in(`document.querySelector('.ask h2')`))
 		chrome.Eval[any](p, `(document.querySelector('.scroll').scrollTop = 1e6, null)`)
 		p.Until("the choices after a reload", in(yes))
 		// The one that waits behind it comes with its beginning, too.
