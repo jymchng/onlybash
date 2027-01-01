@@ -39,7 +39,6 @@ var configInPrint = []string{
 // returns what to print; with an error nothing was changed, or not all. /init
 // and /goal are prompts of their own, which take the place of the text.
 func printCommand(ctx context.Context, o *Options, prompt *string) (said string, ours bool, err error) {
-	o.goal = ""
 	text := *prompt
 	word, ok := skills.CommandName(text)
 	if !ok || o.DisableSlashCommands || o.PipedInput {
@@ -299,9 +298,9 @@ func printSaid(ctx context.Context, o *Options, said string, failure error) erro
 		if err := o.lineOut().write(ctx, initLine(o, o.SessionID, nil)); err != nil {
 			return err
 		}
-		if o.replay != nil {
+		if raw := o.message().raw; raw != nil {
 			again := map[string]any{"session_id": o.SessionID, "parent_tool_use_id": nil, "isReplay": true, "uuid": lineUUID()}
-			for k, v := range o.replay {
+			for k, v := range raw {
 				again[k] = v
 			}
 			if err := o.lineOut().write(ctx, again); err != nil {

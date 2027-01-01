@@ -21,6 +21,19 @@ const goalUsage = "No goal set. Usage: /goal <condition>"
 // maxGoal is the longest condition, in characters, as in the terminal.
 const maxGoal = 8000
 
+// printMessage is what print mode knows of the message it is answering.
+type printMessage struct {
+	raw  map[string]any // its line of stream-json input
+	goal string         // the condition of its /goal
+}
+
+func (o *Options) message() printMessage {
+	if o.sent == nil {
+		return printMessage{}
+	}
+	return *o.sent
+}
+
 // printGoal makes the run's prompt a goal, or says what a /goal without a
 // condition did.
 func printGoal(ctx context.Context, o *Options, args string, prompt *string) (said string, ours bool, err error) {
@@ -42,7 +55,7 @@ func printGoal(ctx context.Context, o *Options, args string, prompt *string) (sa
 	case utf8.RuneCountInString(args) > maxGoal:
 		return "", true, errs.Errorf("a goal has at most %d characters, this one has %d", maxGoal, utf8.RuneCountInString(args))
 	}
-	o.goal, *prompt = args, goalPrompt(args)
+	o.sent, *prompt = &printMessage{raw: o.message().raw, goal: args}, goalPrompt(args)
 	return "", false, nil
 }
 
