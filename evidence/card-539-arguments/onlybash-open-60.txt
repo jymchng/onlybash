@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-539-60/proj
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    low         Quick, straightforward implementation with
+                minimal overhead
+    medium      Balanced approach with standard
+                implementation and testing
+                                             auto · /effort
+────────────────────────────────────────────────────────────
+❯ /effort  [low|medium|high|xhigh|max|auto|status|ultracode…
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

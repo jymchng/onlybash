@@ -50,14 +50,7 @@ func (m *model) openEffort() bool {
 	saved := m.opts.SavedEffort
 	v := &effortSlider{wasOn: m.opts.ultracodeOn(), withUltracode: !m.opts.workflowsOff(), was: now.level, limit: saved.Cap(id)}
 	v.ultra = v.wasOn
-	for _, l := range config.EffortLevels {
-		if taken := saved.Taken(provider, id, l); taken != "" {
-			v.levels, v.takenAs = append(v.levels, l), append(v.takenAs, taken)
-		}
-		if l == v.limit {
-			break
-		}
-	}
+	v.levels, v.takenAs, _ = m.effortLevels(provider, id)
 	if len(v.levels) < 2 {
 		return false
 	}
@@ -74,6 +67,27 @@ func (m *model) openEffort() bool {
 	m.info = &infoSheet{tabs: []string{"Effort"}, effort: v}
 	m.menuOpen, m.mentionOpen = false, false
 	return true
+}
+
+// effortLevels are the levels that the model takes, what it runs at for each,
+// and those above maxEffortLevel.
+func (m *model) effortLevels(provider, id string) (levels, takenAs, above []string) {
+	saved := m.opts.SavedEffort
+	limit := saved.Cap(id)
+	for i, l := range config.EffortLevels {
+		if taken := saved.Taken(provider, id, l); taken != "" {
+			levels, takenAs = append(levels, l), append(takenAs, taken)
+		}
+		if l == limit {
+			above = config.EffortLevels[i+1:]
+			break
+		}
+	}
+	return levels, takenAs, above
+}
+
+func aboveLimit(limit string) string {
+	return i18n.F("Nothing above %s: maxEffortLevel in the settings.", limit)
 }
 
 func (m *model) handleEffortKey(msg tea.KeyMsg) {
@@ -246,7 +260,7 @@ func (v *effortSlider) note() string {
 		notes = append(notes, i18n.T("May use excessive tokens resulting in long response times or overthinking. Use sparingly for the hardest tasks."))
 	}
 	if v.limit != "" {
-		notes = append(notes, i18n.F("Nothing above %s: maxEffortLevel in the settings.", v.limit))
+		notes = append(notes, aboveLimit(v.limit))
 	}
 	return strings.Join(notes, " ")
 }

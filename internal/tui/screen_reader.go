@@ -340,7 +340,9 @@ func (o *reader) newExtras(m *model, byKey bool) []string {
 		if m.panelFocus || m.bgFocus {
 			t[5], _ = m.renderAgentPanel(readerWidth)
 		}
-		if o.moved && m.menuOpen {
+		if o.moved && m.argumentsOpen() {
+			t[6] = m.drawArguments(readerWidth)
+		} else if o.moved && m.menuOpen {
 			t[6] = slashMenu(m.menuFilter(), m.menuSel, readerWidth, m.styles, m.currentModelName(), m.skillCmds...)
 		}
 		if o.moved && m.mentionOpen {
