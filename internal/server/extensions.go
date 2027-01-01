@@ -430,6 +430,11 @@ func (x *extensions) Skills(ctx context.Context, rawDir, session string, more ap
 			}
 		}
 	}
+	if sourceCounts(more.Sources, config.SourceProject) {
+		if err := config.SkillsWaiting(ctx, dir); err != nil {
+			problems = append(problems, err)
+		}
+	}
 	out := api.SkillList{Skills: found, Locked: config.PluginOnly(config.LockSkills), Uses: x.skillUses()}
 	if out.Skills == nil {
 		out.Skills = []skills.Skill{}

@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.220
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-541/w/proj
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Skills
+  2 skills
+
+  ⌕ Search skills…
+
+  ❯ ✔ notes-only      user · < 20 tokens
+    ✔ release-notes   user · < 20 tokens
+    19 bundled skills · → to open
+
+  from ~/.claude/skills/notes-only/SKILL.md
+  ⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/open/
+  SKILL.md: unterminated YAML frontmatter
+
+  ↑/↓ to navigate · space to change · / to search · t to
+  sort · esc to close
+

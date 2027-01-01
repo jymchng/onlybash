@@ -21,7 +21,6 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
-	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 )
@@ -465,7 +464,7 @@ func configCheck(stdout, stderr io.Writer) int {
 	for _, d := range tui.DeadRules(tui.RuleSources{Dir: wd}) {
 		fmt.Fprintf(stdout, "⚠ %s\n", d.Text)
 	}
-	_, unread := skills.Discover(config.SkillRoots(wd))
+	_, unread := skillsHere(wd)
 	for _, p := range agentdefs.Discover(config.AgentRoots(wd)).Problems {
 		unread = append(unread, errors.New(p.String()))
 	}
