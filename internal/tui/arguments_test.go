@@ -165,3 +165,15 @@ func TestEffortArgumentsOfAModel(t *testing.T) {
 		t.Errorf("a level the model does not take:\n%s", got)
 	}
 }
+
+func TestClickOnAnArgument(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	for _, width := range []int{100, 60} {
+		u := newMouser(t, width)
+		u.typed("/effort ")
+		u.press("medium  ", 1)
+		if u.m.opts.Effort != "medium" || u.m.input.Value() != "" {
+			t.Errorf("%d columns: effort %q, left %q", width, u.m.opts.Effort, u.m.input.Value())
+		}
+	}
+}
