@@ -182,7 +182,7 @@ It sends the queued prompts into the running turn without cancelling it. The pro
 
 Type `/` after a space anywhere in the prompt — `/goal /st` or `hi /st` — and the command menu opens on that token, filtering as you type. `Tab`, or `Enter` when the name is not there in full, replaces only that token, so `hi /st` becomes `hi /status` and `/goal /st` becomes `/goal /status`. A slash inside a path or URL (`src/agt/tui`) never opens the menu.
 
-After a completed command name and a space, its argument hint shows dim after the prompt (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto|status|ultracode [on|off]] [--session]`, or a skill's `argument-hint` frontmatter, e.g. `/deploy  [env]`), and clears as soon as you type an argument.
+After a completed command name and a space, its argument hint shows dim after the prompt (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto|status|ultracode [on|off]] [--session]`, or a skill's `argument-hint` frontmatter, e.g. `/deploy  [env]`), and clears as soon as you type an argument. Behind `/effort` the levels are listed too: `↑/↓` and `Enter` take one.
 
 ## Can a skill or a custom command run shell commands before the model reads it?
 
