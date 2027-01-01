@@ -2,6 +2,7 @@ package server
 
 import (
 	"slices"
+	"sort"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -46,7 +47,7 @@ func StricterFlags(flags, also map[string]string) (map[string]string, error) {
 // is no other. given is false for one that nobody gave flags, such as a message.
 func keptTurn(session string, tasks []*core.Task) (turn *core.Task, given bool) {
 	own := slices.DeleteFunc(slices.Clone(tasks), func(t *core.Task) bool { return t.SessionID != session || t.ParentTaskID != "" })
-	slices.SortStableFunc(own, func(a, b *core.Task) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	sort.SliceStable(own, func(i, j int) bool { return own[i].CreatedAt.Before(own[j].CreatedAt) })
 	if len(own) == 0 {
 		return nil, false
 	}
