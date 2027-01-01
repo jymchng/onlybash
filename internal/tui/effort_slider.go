@@ -46,7 +46,9 @@ func (m *model) openEffort() bool {
 	if len(v.levels) < 2 {
 		return false
 	}
-	v.sel = max(0, slices.Index(v.levels, firstNonEmptyStr(now.taken, "medium")))
+	if v.sel = slices.Index(v.levels, firstNonEmptyStr(now.taken, "medium")); v.sel < 0 {
+		v.sel = max(0, slices.Index(v.levels, "medium"))
+	}
 	m.info = &infoSheet{tabs: []string{"Effort"}, effort: v}
 	m.menuOpen, m.mentionOpen = false, false
 	return true

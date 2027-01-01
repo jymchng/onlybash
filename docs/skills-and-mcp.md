@@ -62,7 +62,7 @@ the turn starts is not bound by it; use a deny rule in the settings for that.
   a model that `/model` does not list, or that `availableModels` leaves out, the turn uses the
   conversation's and says so. Another model reads the whole conversation again
   without the provider's cache.
-- `effort` is `low`, `medium`, `high`, `xhigh` or `max`, for the rest of the turn.
+- `effort` is `low`, `medium`, `high`, `xhigh`, `max` or [a level of your own](configuration.md#a-level-of-your-own), for the rest of the turn.
   `ONLYBASH_EFFORT_LEVEL` goes before it.
 - `paths` keeps the skill out of the list that the model has from the start. It hears of
   the skill with the result of the first command that names a file they match. They are

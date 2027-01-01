@@ -21,8 +21,8 @@ func TestEffortAddDirCopyCommands(t *testing.T) {
 	if m.opts.Effort != "high" || taskMetadata(&m.opts)["effort"] != "high" {
 		t.Fatalf("effort %q", m.opts.Effort)
 	}
-	m.effortCommand("huge")
-	if m.opts.Effort != "high" || !strings.Contains(stripANSI(strings.Join(m.history, "")), `Unknown effort level "huge"`) {
+	m.effortCommand("hihg")
+	if m.opts.Effort != "high" || !strings.Contains(stripANSI(strings.Join(m.history, "")), `Unknown effort level "hihg"`) {
 		t.Fatal("bad level changed effort or said nothing")
 	}
 	dir := t.TempDir()

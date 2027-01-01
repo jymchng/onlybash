@@ -26,6 +26,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -147,11 +148,9 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 		}
 		mode = m
 	}
-	effort := strings.ToLower(strings.TrimSpace(req.Effort))
-	switch effort {
-	case "", "low", "medium", "high", "xhigh", "max":
-	default:
-		return nil, errs.Errorf("effort %q: use low, medium, high, xhigh or max", req.Effort)
+	effort, _ := model.ReadEffort(req.Effort)
+	if effort == "" && strings.TrimSpace(req.Effort) != "" {
+		return nil, errs.Errorf("effort %q: %s", req.Effort, model.EffortProblem(req.Effort))
 	}
 	isolation := strings.ToLower(strings.TrimSpace(req.Isolation))
 	if isolation != "" && isolation != "none" && isolation != "worktree" {

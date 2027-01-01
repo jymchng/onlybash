@@ -160,7 +160,7 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--bg`, `--background` | partly | without `--exec`: a background job here is a conversation, and there is no view of a command without one |
 | `--debug`, `--debug-file` | same | (run) |
 | `--disable-slash-commands` | same | `internal/runtime/loop_test.go` |
-| `--effort` | same | an unknown level is refused (run); `ultracode` too |
+| `--effort` | same | `ultracode` too; beyond Claude Code it takes [a word of the provider's own](configuration.md#a-level-of-your-own), so a slip gets a question and not a refusal (`internal/model/effort_level_test.go`) |
 | `--fallback-model` | same | [When the model is not available](configuration.md#when-the-model-is-not-available-fallbackmodel) (`internal/server/fallback_test.go`) |
 | `--forward-subagent-text` | partly | no thinking blocks; without the flag the task and the tool calls, as there (`internal/tui/print_forward_test.go`) |
 | `--include-hook-events` | partly | no `hook_progress`; hooks of subagents are not in it; `Notification` and `SessionEnd`, which have no `hook_started` in Claude Code either, are missing altogether (`internal/server/run_flags_test.go`) |

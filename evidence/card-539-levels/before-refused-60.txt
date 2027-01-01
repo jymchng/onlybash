@@ -1,0 +1,30 @@
+
+● Hello from the stand-in. You said: hello one
+
+✻ Brewed for 0s · done 06:08 · 120 tokens
+
+❯ hello two
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello two
+
+✻ Pondered for 0s · done 06:08 · 120 tokens
+
+❯ /effort turbo
+  ⎿  Unknown effort level "turbo". Usage: /effort LEVEL
+     [--session]. LEVEL is low, medium, high, xhigh, max
+     auto, or ultracode [on|off].
+
+❯ hello three
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello three
+
+✻ Noodled for 0s · done 06:08 · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

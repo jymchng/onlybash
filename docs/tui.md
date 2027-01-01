@@ -1934,8 +1934,9 @@ Measured in tmux with Claude Code 2.1.346:
   3 earlier replies have no reasoning to send back · /compact restores it`.
 * A provider that refuses the effort level (`model.effort_off`) is asked again
   without it, and one yellow line says so: `⚠ gw takes no effort level for
-  MODEL, so effort low is left out for now …`. `onlybash run` and `-p` print
-  it on stderr.
+  MODEL, so effort low is left out for now …`. When it refuses only the level, the next
+  lower one runs: `⚠ gw does not take effort max for MODEL. It takes low, medium, high. So it runs at
+  high for now.` `onlybash run` and `-p` print it on stderr.
 * A hook of the administrator that gave no answer (`hook.missed`) is a yellow line: `⚠ Your administrator's
   PreToolUse hook "check" took longer than 5s. The run goes on without it.` Of your own and the project's hooks a
   dim line names a `PreToolUse` hook that failed: `PreToolUse hook failed: ./check.sh`.

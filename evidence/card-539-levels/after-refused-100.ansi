@@ -1,0 +1,30 @@
+
+[38;5;245m✻ Brewed for 0s · done 11:46 · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mhello two [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello two
+
+[38;5;245m✻ Pondered for 0s · done 11:46 · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort turbo [49m
+[38;5;245m  ⎿  Set effort level to turbo, saved for standin-1 in new sessions: a level of your own, sent as it
+[39m     [38;5;245mis; only your provider knows what it does.[39m
+
+[38;5;205m[48;5;236m❯ [39mhello three [49m
+
+[38;5;214m⚠ standin does not take effort turbo for standin-1. It takes low, medium, high. So none is sent for[39m
+[38;5;214m  now.[39m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello three
+
+[38;5;245m✻ Noodled for 0s · done 11:46 · 120 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

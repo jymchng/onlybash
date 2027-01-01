@@ -3,12 +3,10 @@ package server
 import (
 	"context"
 	"log/slog"
-	"slices"
-	"strings"
 
-	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -43,12 +41,12 @@ func (d *delegator) setEffort(ctx context.Context, meta map[string]string, opts 
 		meta[effortOwnKey] = "true"
 		return
 	}
-	if level := strings.ToLower(envvar.Get(envvar.SubagentEffort)); level != "" && opts.Skill == nil && opts.Teammate == "" {
-		if slices.Contains(config.EffortLevels, level) {
+	if said := envvar.Get(envvar.SubagentEffort); said != "" && opts.Skill == nil && opts.Teammate == "" {
+		if level, _ := model.ReadEffort(said); level != "" {
 			put(level)
 			return
 		}
-		slog.Warn("no such effort level", "variable", envvar.SubagentEffort, "value", level)
+		slog.Warn("no such effort level", "variable", envvar.SubagentEffort, "value", said, "problem", model.EffortProblem(said))
 	}
 	if d.onParentsModel(ctx, firstNonEmpty(meta[metaPhaseModel], child.Model), child.Provider) {
 		put(parent["effort"])
@@ -56,7 +54,7 @@ func (d *delegator) setEffort(ctx context.Context, meta map[string]string, opts 
 }
 
 // onParentsModel reports whether model of provider is what the parent runs on.
-func (d *delegator) onParentsModel(ctx context.Context, model, provider string) bool {
+func (d *delegator) onParentsModel(ctx context.Context, name, provider string) bool {
 	agent, err := d.exec.srv.Store.GetAgent(ctx, d.parent.AgentID)
 	if err != nil {
 		return false
@@ -66,5 +64,5 @@ func (d *delegator) onParentsModel(ctx context.Context, model, provider string) 
 		session, _ = d.exec.srv.Store.GetSession(ctx, d.parent.SessionID)
 	}
 	m, p := effectiveModel(session, agent)
-	return firstNonEmpty(d.parent.Metadata[metaPhaseModel], m) == model && p == provider
+	return firstNonEmpty(d.parent.Metadata[metaPhaseModel], m) == name && p == provider
 }

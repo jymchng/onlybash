@@ -1,0 +1,30 @@
+
+❯ /effort turbo
+  ⎿  Set effort level to turbo, saved for standin-1 in new
+     sessions: a level of your own, sent as it is; only your
+     provider knows what it does. In force now: turbo
+     (chosen in this session), which runs as medium:
+     maxEffortLevel is set, and no level of your own passes
+     a limit.
+
+❯ /effort status
+  ⎿  Effort level: turbo (chosen in this session), which
+     runs as medium: maxEffortLevel is set, and no level of
+     your own passes a limit.
+
+❯ hello two
+
+⚠ effort turbo is not sent: maxEffortLevel is medium, and no
+  level of your own passes a limit. The model runs at
+  medium.
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello two
+
+✻ Pondered for 0s · done 11:47 · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -81,7 +81,7 @@ func TestEffortInPrint(t *testing.T) {
 	if saved, err := config.LoadEffort(nil); err != nil || saved.For("m-1").Level != "high" {
 		t.Errorf("%+v %v", saved.For("m-1"), err)
 	}
-	for _, args := range []string{"max", "low --session", "ultracode", "none"} {
+	for _, args := range []string{"max", "low --session", "ultracode", "hihg"} {
 		if said, err := printEffort(o, args); err == nil {
 			t.Errorf("%s: %q", args, said)
 		}

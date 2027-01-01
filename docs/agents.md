@@ -131,7 +131,7 @@ the file is used and OnlyBash tells you the other's id.
 | `disallowedTools` | tools or rules such as `Bash(git push *)` to refuse, or a glob for tool names (`Web*`, `mcp__*`); `BashUnsandboxed` for commands outside the sandbox only |
 | `permissionMode` | a limit, never a grant: the stricter of this and the parent's mode |
 | `model` | see below |
-| `effort` | `low`, `medium`, `high`, `xhigh`, `max`; see [below](#effort) |
+| `effort` | `low`, `medium`, `high`, `xhigh`, `max` or [a level of your own](configuration.md#a-level-of-your-own); see [below](#effort) |
 | `isolation` | `worktree` or `none`, when the call does not say |
 | `maxTurns` | the agent stops after so many turns. Its answer is then marked as partial and has its last words; a message lets it go on, with the same limit again. Not a number above 0: the file is invalid |
 | `autoCompactWindow` | a number of tokens from 100000: the agent is [compacted](configuration.md#context-output-cap-prompt-caching-compaction) in this window when it is smaller than the one it would have. Another value has no effect and is named |

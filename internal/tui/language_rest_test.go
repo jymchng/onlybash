@@ -105,7 +105,7 @@ func TestEffortInGerman(t *testing.T) {
 	if said, failed := m.effortText("p", "x", "high --session"); failed || !strings.HasPrefix(said, "Effort-Stufe high, nur für diese Sitzung: sorgfältige Arbeit an schwierigeren Problemen.") {
 		t.Errorf("%q", said)
 	}
-	if said, failed := m.effortText("p", "x", "much"); !failed || !strings.Contains(said, "Unbekannte Effort-Stufe \"much\". Aufruf: /effort STUFE") {
+	if said, failed := m.effortText("p", "x", "so viel"); !failed || !strings.Contains(said, "Unbekannte Effort-Stufe \"so viel\". Aufruf: /effort STUFE") {
 		t.Errorf("%q", said)
 	}
 }

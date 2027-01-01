@@ -241,6 +241,9 @@ func (m *model) stepEffort(by int) {
 		return
 	}
 	at := slices.Index(config.EffortLevels, firstNonEmptyStr(now.taken, "medium"))
+	if at < 0 { // a level of one's own is above or below none
+		at = slices.Index(config.EffortLevels, "medium")
+	}
 	next := ""
 	for i := at + by; i >= 0 && i < len(config.EffortLevels) && next == ""; i += by {
 		if l := config.EffortLevels[i]; m.opts.SavedEffort.Taken(m.provider, id, l) == l {

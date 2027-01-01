@@ -100,7 +100,7 @@ func TestEffortOrder(t *testing.T) {
 	check("medium", "--effort")
 	effortSaid(&m, "xhigh --session")
 	check("xhigh", "chosen in this session")
-	wantIn(t, effortSaid(&m, "status"), "runs as high on this model")
+	wantIn(t, effortSaid(&m, "status"), "Effort level: xhigh (chosen in this session)")
 	t.Setenv("ONLYBASH_EFFORT_LEVEL", "max")
 	check("max", "ONLYBASH_EFFORT_LEVEL")
 	wantIn(t, effortSaid(&m, "low --session"), "In force now: max (ONLYBASH_EFFORT_LEVEL)")
