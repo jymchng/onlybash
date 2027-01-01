@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/jymchng/onlybash/internal/core"
 )
 
@@ -85,5 +87,31 @@ func TestAgentWarnings(t *testing.T) {
 	}
 	if got := stripANSI(strings.Join(m.history, "")); strings.Count(got, "⚠ one: it works in your folder") != 1 {
 		t.Errorf("%q", got)
+	}
+}
+
+// The time in the row of a subagent at work counts on while the main
+// conversation is idle, and no clock runs when none is at work.
+func TestASubagentsTimeCountsWhileMainIsIdle(t *testing.T) {
+	m := newModel(plainOpts())
+	m = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 30})
+	if m.counting {
+		t.Fatal("a clock without a subagent")
+	}
+	m.subagents = []subagentEntry{{TaskID: "t1", State: core.TaskRunning, Brief: "Look", Created: time.Now()}}
+	m = update(t, m, notifyDebounceMsg{})
+	for range 2 {
+		if m.running || !m.counting {
+			t.Fatalf("running %v, a clock %v", m.running, m.counting)
+		}
+		m = update(t, m, countdownMsg{})
+	}
+	m.subagents[0].Created = time.Now().Add(-9 * time.Second)
+	if panel, _ := m.renderAgentPanel(100); !strings.Contains(panel, "9s") {
+		t.Errorf("%q", panel)
+	}
+	m.subagents[0].State, m.subagents[0].Finished = core.TaskCompleted, time.Now()
+	if m = update(t, m, countdownMsg{}); m.counting {
+		t.Error("the clock goes on after the last one ended")
 	}
 }

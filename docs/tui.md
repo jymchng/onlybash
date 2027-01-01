@@ -1511,8 +1511,8 @@ and specification live in `research/claude-code-agent-ux/`.
   spawn's result reads `⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)`.
 * **Panel.** Under the status line: `● main` plus one row per live agent —
   `◯ <name>  <current activity>   <elapsed> · ↓ <tokens> tokens`. `●` marks the
-  agent on screen. Finished agents leave the panel; failed/stopped rows linger
-  30s. More than six agents scroll with the selection (`… +N more`). The
+  agent on screen. The time counts on while the main conversation is idle.
+  Finished agents leave the panel; failed/stopped rows linger 30s. More than six agents scroll with the selection (`… +N more`). The
   footer adds `↓ to manage` while the panel shows.
 * **Agent view.** Enter swaps the transcript for the agent's session under
   `› From main`. It has no renderer of its own: a replay model is fed the

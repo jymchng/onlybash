@@ -5,6 +5,7 @@ package tui
 import (
 	"cmp"
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -241,6 +242,15 @@ func (m *model) panelHint() string {
 		return i18n.T("enter to view · x to stop")
 	}
 	return i18n.T("enter to view · x to dismiss")
+}
+
+// rowsTick says that only a clock moves the time in the rows: an agent is at
+// work, and nothing else draws the screen again. A screen reader is not told.
+func (m *model) rowsTick() bool {
+	return m.opts.ScreenReader == "" && !m.animationVisible() && slices.ContainsFunc(m.panelRows(), func(r panelRow) bool {
+		e := m.rowEntry(r)
+		return e != nil && e.live()
+	})
 }
 
 // renderAgentPanel renders the panel rows and their clickable spans (line

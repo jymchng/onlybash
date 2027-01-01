@@ -823,7 +823,7 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 		queuedCmd := m.dispatchQueued()
 		cmd = tea.Batch(cmd, queuedCmd)
 	}
-	if !m.counting && m.question.ticks() {
+	if !m.counting && (m.question.ticks() || m.rowsTick()) {
 		m.counting = true
 		cmd = tea.Batch(cmd, tea.Tick(time.Second, func(time.Time) tea.Msg { return countdownMsg{} }))
 	}
