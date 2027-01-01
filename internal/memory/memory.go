@@ -117,7 +117,7 @@ func Files(home, userHome string, above, dirs []string) []File {
 	}
 	if userHome != "" {
 		add(userHome, ".claude/CLAUDE.md", "User")
-		for _, name := range wholeRules(userHome, userRules) {
+		for _, name := range wholeRules(userHome, userRules, ownRules(userHome, dirs)) {
 			add(userHome, name, "User")
 		}
 		add(userHome, ".codex/AGENTS.md", "User")

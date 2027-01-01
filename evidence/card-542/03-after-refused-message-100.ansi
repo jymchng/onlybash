@@ -1,0 +1,36 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/tmp/ob-542/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mhello there [49m
+
+[38;5;214m⚠ The model does not get all instructions:[39m
+[38;5;214m  /tmp/ob-542/home/.claude/rules/by-project.md: not loaded: a link in a project that leads out of it
+  /tmp/ob-542/home/.claude/rules/circle.md: not loaded: a link that leads in a circle[39m
+[38;5;214m  /tmp/ob-542/home/.claude/rules/device.md: not loaded: not a regular file[39m
+[38;5;214m  /tmp/ob-542/home/.claude/rules/gone.md: not loaded: a link that leads nowhere[39m
+[38;5;214m  /tmp/ob-542/home/.claude/rules/open.md: not loaded: a link to or through a place where another[39m
+  [38;5;214muser may write[39m
+[38;5;214m  /tmp/ob-542/proj/CLAUDE.md: not loaded: a link with a full path, or one that leads out of the[39m
+  [38;5;214mfolder[39m
+[38;5;214m  /memory lists them all.[39m
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello there
+
+[38;5;245m✻ Brewed for 0s · done 11:36 · 120 tokens[39m
+
+                                                                                     [38;5;245mauto · /effort[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

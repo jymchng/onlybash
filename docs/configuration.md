@@ -1643,6 +1643,36 @@ any number of folders) of instruction files, rules and [scoped
 instructions](#scoped-instructions) that are not loaded. A file behind a link is matched
 under both names. The lists of all settings files count together, except a committed one.
 
+**Links.** Your own files may be links, as in Claude Code: the user instructions above, the
+rules in `~/.claude/rules`, folders in it and `~/.claude` itself. The link may lead anywhere,
+for example from `~/.claude/CLAUDE.md` to `/data/AGENTS.md`. It is not followed, and
+`/memory`, the first message, `-p` and `onlybash config check` say why, in these cases:
+
+* On the way is a link that a project can bring along or change, and it leads out of that
+  project. This is any link in the project you started in, or in another Git repository. So when
+  your home folder is the project, or part of it, your own links must stay in it too. A
+  repository that *is* `~/.claude`, `~/.codex` or `~/.onlybash`, or your whole home folder,
+  counts as yours while you work elsewhere.
+* Outside your home folder another user may write to the file, a link or a folder on the way,
+  or owns it. On Windows that is every place outside your home folder.
+* It leads nowhere, in a circle, to something that is no regular file or is in `/proc`, `/sys` or `/dev`, or to a file larger
+  than 200 kB, or a `Read` rule or the sandbox keeps the file out.
+
+What such a link leads to in the project you work in is that project's word, not yours: auto
+mode's check takes it so, and it has the project's limits for [imports](#importing-files). All
+worktrees of a repository and its main checkout are one project. Without Git, an instruction
+file of a folder above the one you started in counts as the project's too, except in your home
+folder and above it.
+
+A file of yours in another Git repository, reached by a link or an import, stays your word, but
+it imports files from outside that repository only after the same question as the project: who
+changes the repository cannot pull in your other files. `/memory` lists them. This does not
+apply to a repository that holds `~/.claude`, `~/.codex` or `~/.onlybash`, also where that
+folder is a link into it. If only `CLAUDE.md` is a link, to `~/dotfiles/CLAUDE.md` for example,
+it applies, for OnlyBash cannot tell your repository from a cloned one. Without an import out of
+the repository nothing changes. A link that a project itself has as an instruction file may not have a full path or lead out of
+the folder.
+
 A file that is there twice, as a link or a hard link, is loaded once. HTML
 comments that start a line (`<!-- for maintainers -->`) are left out, unless they
 are in a code block.
@@ -1701,7 +1731,8 @@ project adds later. Without an answer, and after a no, they are left out; `-p` a
 the daemon never ask, and `-p` says on stderr what it left out. `onlybash trust` asks
 again after a no, `onlybash trust --revoke` forgets the answer. Your own files
 (`~/.claude`, `~/.onlybash`, `~/.codex`) import from anywhere without a question,
-except that a file of the project they import has the project's limits.
+except that a file of the project, or of another Git repository, that they import has that
+project's limits ([Links](#project-memory)).
 
 Some files are never imported, whatever the answer: those that a `Read(…)` deny rule
 covers, by the path or by the file a link leads to; those an ask rule covers; those the command sandbox hides; and in OnlyBash's own folder everything
@@ -1738,9 +1769,9 @@ script that opens files by itself is not seen: for that the system prompt lists 
 `*.md` is for files at any depth, `/*.md` for that folder only, `**` stands for any number of
 folders. Braces of one rule may make 1,000 patterns; what goes beyond is taken as it is written.
 A rule without `paths` is loaded at the start, or with the other files of its folder. A rules folder counts four folders
-deep, with at most 200 files. Links to folders, and links with a full path or out
-of the project (for `~/.claude/rules`: out of your home folder), are not followed;
-`/memory` names them.
+deep, with at most 200 files. In a project, links to folders, and links with a full path or out
+of the project, are not followed; `/memory` names them. For those in `~/.claude/rules` see
+[Links](#project-memory).
 
 Folders ignored by Git, those named `vendor`, `node_modules`, `third_party` or with
 a dot in front, and other repositories in the project are left out, and so is what

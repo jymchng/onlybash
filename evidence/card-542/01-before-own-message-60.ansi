@@ -1,0 +1,36 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.8.221[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/tmp/ob-542/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mhello there [49m
+
+[38;5;214m⚠ The model does not get all instructions:[39m
+[38;5;214m  /tmp/ob-542/home/.claude/CLAUDE.md: not loaded: a link[39m
+  [38;5;214mwith a full path, or one that leads out of the folder[39m
+[38;5;214m  /tmp/ob-542/home/.claude/rules/shared: not loaded: a link[39m
+  [38;5;214mwith a full path, or one that leads out of the folder[39m
+[38;5;214m  /tmp/ob-542/home/.claude/rules/style.md: not loaded: a[39m
+  [38;5;214mlink with a full path, or one that leads out of the folder
+  /tmp/ob-542/home/.codex/AGENTS.md: not loaded: a link with
+[39m  [38;5;214ma full path, or one that leads out of the folder[39m
+[38;5;214m  /memory lists them all.[39m
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello there
+
+[38;5;245m✻ Brewed for 0s · done 11:33 · 120 tokens[39m
+
+
+
+
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

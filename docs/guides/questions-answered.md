@@ -548,3 +548,10 @@ sessions and more there once you set `ONLYBASH_ENABLE_TELEMETRY=1`,
 `OTEL_METRICS_EXPORTER=otlp` and the address. It sends nothing before that, and
 nothing to anybody else. `OTEL_LOGS_EXPORTER=otlp` adds an event for each prompt,
 request and tool call, without texts unless you ask for them. See [Monitoring](../monitoring.md).
+
+## My `~/.claude/CLAUDE.md` is a link to another file. Is it loaded?
+
+Yes, wherever the link leads, and so are linked rules in `~/.claude/rules`. If it is not,
+`onlybash config check` and `/memory` name the file and the reason. The usual ones: the link
+leads through a repository and out of it again, or to a place where other users may write. See
+[Project memory](../configuration.md#project-memory).
