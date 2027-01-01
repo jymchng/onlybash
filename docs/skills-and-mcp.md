@@ -289,7 +289,8 @@ folder outside the project.
 [summarised](configuration.md#context-output-cap-prompt-caching-compaction), also with `/compact`, each skill
 that was used keeps its first 5,000 tokens, and all together 25,000, the newest first. So write what matters most at the
 top of `SKILL.md`. A skill that is cut or left out is named, and the model loads it again when it needs the rest;
-you can also type `/<name>` again.
+you can also type `/<name>` again. This holds for a skill you typed, also in plan mode and for each of several in one
+message, for one the model loaded, and for the `skills` of an agent file.
 
 **How you use them.** Type `/<name> [arguments]` in the TUI; every
 user-invocable skill and command is in the `/` menu. The runtime replaces the line with the
