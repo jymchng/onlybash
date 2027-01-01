@@ -11,6 +11,24 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.222] - 2027-01-01
+
+### Added
+
+- **Every effort level for every model, and one of your own.** `/effort` offers low, medium, high, xhigh and max for every model that takes a level, and sends what you chose. If the provider refuses a level, OnlyBash tries the next lower one, says so once in the conversation, and the turn goes on. You can also name a level only your provider knows, such as `/effort minimal`; it is sent word for word. `maxEffortLevel` still holds: with a limit, the limit is sent in place of a level of your own. (card #539)
+- **Skills that do not show up now say why.** `/skills`, `onlybash skills`, `onlybash config check` and `onlybash doctor` name each folder that gives no skill, such as a link to nothing, a folder without `SKILL.md`, or a file called `skill.md`, and say what to do. They also name a skill that is only partly read, and skills of subfolders that wait until you trust the repository. `onlybash doctor` counts a skill problem as an issue. (card #541)
+
+### Changed
+
+- **`/effort` looks as in Claude Code.** The slider runs from Faster to Smarter, with the levels in colour, the Ultracode switch beside it and a warning on max. `Custom…` takes a level only your provider knows. A level the model does not take is dim and says what it runs as. The first line names the level you chose, and a short notice above the prompt shows it at the start and after each change. When `maxEffortLevel` is changed while OnlyBash runs, the first line and the status line show the level that is really sent from the next turn on. (card #539)
+
+### Fixed
+
+- **A skill stays in force after `/compact`.** In a short conversation its instructions could be gone, and the model no longer followed them. Each used skill now keeps its first 5,000 tokens, all together 25,000, the newest first, as in Claude Code; one that is cut or left out is named, and the model loads it again when it needs the rest. The folder of a skill stays known too. (card #541)
+- The model is told of the files of a skill whose folder is a link. (card #541)
+- `/compact` in a conversation that is little more than a skill says that there is nothing to gain, without a request to the model. (card #541)
+- The time in a subagent's row counts on while the main conversation is idle. It stood still until the next key. (card #532)
+
 ## [0.8.221] - 2027-01-01
 
 ### Security
