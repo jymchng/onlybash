@@ -18,7 +18,7 @@ import (
 
 // limitsOf holds a subagent's run to what its conversation may do now: a
 // person can have gone on with it under stricter flags since the subagent was
-// made. It is called before anything is read from the task's settings.
+// made. A message obeys the flags that its conversation keeps. It is called before anything is read from the task's settings.
 func (e *Executor) limitsOf(ctx context.Context, task *core.Task, session *core.Session) error {
 	var now map[string]string
 	err, below := error(nil), false
@@ -28,7 +28,8 @@ func (e *Executor) limitsOf(ctx context.Context, task *core.Task, session *core.
 		below = true
 	case task.Metadata[core.MetaAsideOf] != "" && task.Metadata[core.MetaBrowser] != "":
 		now, err = e.asideFlags(ctx, task.Metadata[core.MetaAsideOf])
-	case session.HasFlags() && !typedByPerson(task):
+	case (session.HasFlags() || task.Metadata["message_from"] != "") && !typedByPerson(task):
+		// A message from another computer comes without any flags.
 		now, err = e.flagsKept(ctx, session, task.ID)
 	case session.Opened != nil && (!typedByPerson(task) || task.Metadata[core.MetaBrowser] != ""):
 		now, err = e.openedFlags(ctx, session, task.ID)
@@ -105,14 +106,24 @@ func (e *Executor) openedFlags(ctx context.Context, session *core.Session, excep
 	return session.Opened.Metadata, nil
 }
 
-// flagsKept are the flags that session keeps in the background: a message or a
-// schedule after a run of -p obeys them too. except is a task that does not count.
+// flagsKept are the flags that session keeps, less what a run of -p since then
+// did without: a message or a schedule obeys them. except is a task that does
+// not count.
 func (e *Executor) flagsKept(ctx context.Context, session *core.Session, except string) (map[string]string, error) {
 	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: session.ID, Roots: true})
 	if err != nil {
 		return nil, err
 	}
-	return KeptFlags(session, slices.DeleteFunc(slices.Clone(tasks), func(t *core.Task) bool { return t.ID == except }))
+	tasks = slices.DeleteFunc(slices.Clone(tasks), func(t *core.Task) bool { return t.ID == except })
+	flags, err := KeptFlags(session, tasks)
+	if err != nil {
+		return nil, err
+	}
+	_, _, run, err := standing(clientTask(tasks), tasks)
+	if err != nil || run == nil {
+		return flags, err
+	}
+	return flags, forbidToo(flags, run.Metadata)
 }
 
 // asideFlags are openedFlags for a question beside a conversation: no terminal

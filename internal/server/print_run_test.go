@@ -420,3 +420,48 @@ func TestTheModeOfAPrintGoal(t *testing.T) {
 		t.Errorf("a message after it: %v", k.Metadata)
 	}
 }
+
+// A message from another computer comes as a task without flags. It obeys those
+// of the conversation that it goes to, however that began.
+func TestAMessageFromElsewhereObeysTheFlags(t *testing.T) {
+	const allow = `"allow":["Bash(touch *)"]`
+	for name, flags := range map[string]map[string]string{
+		"control":            {"settings": `{"permissions":{` + allow + `}}`},
+		"--disallowed-tools": {"disallowed_tools": "Bash(touch *)"},
+		"--settings deny":    {"settings": `{"permissions":{"deny":["Bash(touch *)"]}}`},
+		"--tools":            {"tools": "Read"},
+	} {
+		for _, kind := range []string{"terminal", "background", "spawned"} {
+			t.Run(name+" "+kind, func(t *testing.T) {
+				dir := t.TempDir()
+				p := newPrintHarness(t, kind == "background", func(_ context.Context, req model.Request) (*model.Response, error) {
+					if last := lastMessage(req); strings.Contains(last, "MAKE-") {
+						return bashCall("c", "touch "+filepath.Join(dir, last[strings.Index(last, "MAKE-")+5:]), nil), nil
+					}
+					return say("ok")
+				})
+				if kind == "spawned" {
+					p.turn(false, core.PermBypass, map[string]string{InteractiveKey: "false", SpawnedBySessionKey: "box:ses_x"})
+				}
+				p.turn(false, core.PermBypass, flags)
+				if err := p.srv.modes.Set(p.sid, core.PermBypass); err != nil {
+					t.Fatal(err)
+				}
+				for _, n := range []string{"a", "b"} {
+					id := p.mustSubmit(p.sid, "MAKE-"+n, map[string]string{"message_from": "box:ses_x", InteractiveKey: "true", runtime.UnattendedKey: "true"})
+					waitTask(t, p.srv, id)
+					p.quiet(p.sid)
+					if _, err := os.Stat(filepath.Join(dir, n)); (err == nil) != (name == "control") {
+						t.Errorf("%s: it ran: %v", n, err == nil)
+					}
+				}
+				// What the person types there is the person's.
+				id := p.mustSubmit(p.sid, "MAKE-c", map[string]string{InteractiveKey: "true"})
+				waitTask(t, p.srv, id)
+				if _, err := os.Stat(filepath.Join(dir, "c")); err != nil {
+					t.Errorf("the person's own prompt did not run: %v", err)
+				}
+			})
+		}
+	}
+}
