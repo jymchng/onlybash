@@ -165,6 +165,9 @@ func TestWhatAPrintRunAllowsIsItsOwn(t *testing.T) {
 				}
 				p.turn(true, core.PermManual, given)
 				for i, way := range []string{"message", "message", "schedule", "message", "workflow", "goal", "schedule"} {
+					if way == "workflow" && strings.Contains(flags["settings"], "sandbox") {
+						continue // no sandbox helper here: a turn in one fails before it starts a script
+					}
 					k := p.by(way, "go on")
 					if got := carries(k); got != "" {
 						t.Errorf("%d, a %s: it has %s", i, way, got)
