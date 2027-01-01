@@ -2244,7 +2244,7 @@ or that of another agent, only those count that take something away or change ne
 `--settings` the rules under `deny` and `ask`, and of a [sandbox](#command-sandbox) what makes it stricter: `mode` (not `off`), `allowUnsandboxed` and `autoAllow` `false`, `protectGit` `all`,
 `failIfUnavailable` `true`, `denyRead`, `denyWrite`, `deniedDomains`, `strictAllowlist`, `credentials.files` with `deny` and the preset `standard`. A sandbox that it turns on lets no command run
 without the question that would come otherwise. `--allowedTools`, `--add-dir`, `--mcp-config`, `--plugin-dir`, `--permission-prompt-tool`, `--agents`, `--system-prompt`, `--append-system-prompt`,
-`--append-subagent-system-prompt` and the rest of `--settings`, as `language` or `outputStyle`, are left out. With `--restricted`, `--bare`, `--safe-mode` or `--setting-sources` the prompt is refused,
+`--append-subagent-system-prompt`, `--fallback-model` and the rest of `--settings`, as `language` or `outputStyle`, are left out. With `--restricted`, `--bare`, `--safe-mode` or `--setting-sources` the prompt is refused,
 unless the conversation has the same itself: without them the turn would run with more than was asked for. A skill or command that the turn uses loads, but its `allowed-tools` allow nothing, and a `!` command
 in it that only they or a question would allow is left to the agent, which asks. The turn works in the folder of that conversation and without what its last
 prompt did without. `onlybash -p` names on stderr what it left out, the API in `left_out`. Conversations that were begun with an older version count as another agent's.

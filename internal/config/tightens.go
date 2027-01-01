@@ -11,7 +11,7 @@ import (
 // Keys of a --settings layer that neither allow anything nor take a rule, a hook
 // or an instruction of the person away.
 var neutralKeys = []string{"alwaysThinkingEnabled", "showThinkingSummaries", "workflowSizeGuideline", "autoCompact", "autoCompactTokens", "compactMethod",
-	"compactKeepTokens", "maxOutputTokens", "promptCaching", "promptCacheTTL", "repeatCallNotice", "fallbackModel", "maxEffortLevel", "bashOutputMaxChars", "bashEditDiffEnabled"}
+	"compactKeepTokens", "maxOutputTokens", "promptCaching", "promptCacheTTL", "repeatCallNotice", "maxEffortLevel", "bashOutputMaxChars", "bashEditDiffEnabled"}
 
 // boxTightens are the keys of a sandbox that make it stricter, with the values
 // that do; nil stands for any. All others could open what a conversation's own

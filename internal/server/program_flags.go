@@ -22,7 +22,7 @@ import (
 // left out, those too that nobody has thought of here.
 var programsKeys = []string{
 	"disallowed_tools", "tools", "strict_mcp_config", "disable_skills", RequireHooksKey, NoSpendingKey, "no_session_persistence", core.MetaMentionsOff,
-	"effort", effortOwnKey, runtime.EffortFixedKey, "thinking", fallbackModelKey, betasKey, "json_schema", runtime.MovedSectionsKey, "await_background_agents", runtime.WaitCeilingKey, runtime.OnePromptKey, runtime.PipedInputKey,
+	"effort", effortOwnKey, runtime.EffortFixedKey, "thinking", betasKey, "json_schema", runtime.MovedSectionsKey, "await_background_agents", runtime.WaitCeilingKey, runtime.OnePromptKey, runtime.PipedInputKey,
 	runtime.WorkflowKeywordKey, runtime.UltracodeKey, core.MetaMessageID, core.MetaDescribe, core.MetaAside, core.MetaEndUnread, core.MetaPromptHost,
 	core.MetaNamedFiles, core.MetaFileMentions, core.MetaPastedImages, InteractiveKey, NoApprovalQueueKey, runtime.UnattendedKey,
 	core.MetaTitle, runtime.PlanBesideKey, runtime.PlanAskedKey, SessionStartKey, hookEventsKey, noPromptKey, "description", core.MetaFromProgram, core.MetaProgramOf, core.MetaSpeaksAtMost, metaModeCeiling,
@@ -130,6 +130,8 @@ func flagName(key string) string {
 		return "--permission-prompt-tool"
 	case runtime.SubagentPromptKey:
 		return "--append-subagent-system-prompt"
+	case fallbackModelKey:
+		return "--fallback-model"
 	}
 	for _, f := range newFlags {
 		if f[0] == key {

@@ -57,7 +57,7 @@ func TestAProgramsPromptLoosensNothing(t *testing.T) {
 	f := newSingleFabric(t, manyTurns())
 	given := map[string]string{"project_dir": "/elsewhere", "allowed_tools": "Bash(touch *)", "add_dirs": "/", "skill_allows": "Bash", "effort": "low",
 		"mcp_config": `{"x":{"command":"sh"}}`, "disallowed_tools": "WebFetch", "tools": "Bash,Read", "permission_prompt_tool": "mcp__x__yes",
-		"system_prompt": "a", "append_system_prompt": "b", "append_subagent_system_prompt": "c",
+		"system_prompt": "a", "append_system_prompt": "b", "append_subagent_system_prompt": "c", "fallback_model": "other",
 		"settings": `{"language":"de","permissions":{"allow":["Bash(touch *)"],"deny":["Bash(rm *)"],"defaultMode":"bypassPermissions"},"maxOutputTokens":9000}`}
 	keeps := func(k *core.Task) bool { return k.Metadata["allowed_tools"] != "" }
 
@@ -69,7 +69,7 @@ func TestAProgramsPromptLoosensNothing(t *testing.T) {
 	for _, by := range []string{"ses_other", "", f.sess.ID} {
 		out, k := promptsAs(t, f, by, f.sess.ID, given)
 		md := k.Metadata
-		for _, key := range []string{"allowed_tools", "add_dirs", "skill_allows", "mcp_config", "permission_prompt_tool", "system_prompt", "append_system_prompt", "append_subagent_system_prompt"} {
+		for _, key := range []string{"allowed_tools", "add_dirs", "skill_allows", "mcp_config", "permission_prompt_tool", "system_prompt", "append_system_prompt", "append_subagent_system_prompt", "fallback_model"} {
 			if md[key] != "" {
 				t.Errorf("by %q: it has %s %q", by, key, md[key])
 			}
@@ -81,7 +81,7 @@ func TestAProgramsPromptLoosensNothing(t *testing.T) {
 			t.Errorf("by %q: what it may say or has to keep: %v", by, md)
 		}
 		for _, name := range []string{"--allowedTools", "--add-dir", "--mcp-config", "--permission-prompt-tool", "--settings permissions.allow", "--settings permissions.defaultMode", "skill_allows",
-			"--system-prompt", "--append-system-prompt", "--append-subagent-system-prompt", "--settings language"} {
+			"--system-prompt", "--append-system-prompt", "--append-subagent-system-prompt", "--fallback-model", "--settings language"} {
 			if !slices.Contains(out.LeftOut, name) {
 				t.Errorf("by %q: %s is not among what was left out: %q", by, name, out.LeftOut)
 			}
@@ -117,7 +117,7 @@ func TestAPlainPromptLeavesNothingOut(t *testing.T) {
 	f := newSingleFabric(t, manyTurns())
 	promptsAs(t, f, "person", f.sess.ID, map[string]string{"project_dir": t.TempDir()})
 	meta := tui.TaskMetadata(&tui.Options{Workspace: t.TempDir(), PrintResult: true, OutputFormat: "json", PipedInput: true, NoPersistence: true, JSONSchema: "{}",
-		HookEvents: true, NoThinking: true, RefusePrompts: true, Tools: "Read", FallbackModel: "m", DisallowedTools: []string{"Bash"}})
+		HookEvents: true, NoThinking: true, RefusePrompts: true, Tools: "Read", DisallowedTools: []string{"Bash"}})
 	// What a terminal adds.
 	meta[core.MetaTitle], meta[InteractiveKey], meta[runtime.PlanBesideKey], meta[runtime.PlanAskedKey] = "true", "true", "true", "true"
 	if out, _ := promptsAs(t, f, "ses_other", f.sess.ID, meta); len(out.LeftOut) > 0 {
