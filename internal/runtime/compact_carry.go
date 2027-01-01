@@ -103,7 +103,16 @@ func carriedFrom(entries []TranscriptEntry) []carried {
 			if p, ok := strings.CutPrefix(text, PlanPrompt); ok {
 				plan = strings.TrimSpace(p)
 			}
-			if rest, ok := strings.CutPrefix(e.Content, "<command-name>/"); ok {
+			for _, p := range e.Loaded {
+				if text := e.carriedText(p); text != "" {
+					use(carriedSkill, p.Name, p.Dir, text)
+				}
+			}
+			if len(e.Loaded) > 0 {
+				continue
+			}
+			// An entry of before there was Loaded.
+			if rest, ok := strings.CutPrefix(strings.TrimPrefix(e.Content, planReminder+"\n\n"), "<command-name>/"); ok {
 				if name, text, ok := strings.Cut(rest, "</command-name>\n"); ok && text != "" {
 					use(carriedSkill, name, typedFolder(text), text)
 				}
