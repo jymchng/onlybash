@@ -1,0 +1,29 @@
+$ onlybash -p --verbose --output-format stream-json --max-turns 14 "/goal /kanban-relentless BOARD.md"
+
+Goal check, on stderr:
+◎ Goal not met yet: The agent completed the preflight and stopped as instructed, but did not record the required subagent ledger (including the zero-agent counts).
+✔ Goal achieved (36s · 2 turns)
+
+assistant: Goal set: /kanban-relentless BOARD.md
+  tool skill {"args": "BOARD.md", "name": "kanban-relentless"}
+  tool todo_write ""
+assistant: I’ll inspect `BOARD.md`, the repo guidance, and the required host/repository status before making changes.
+  tool bash "Inspect board and environment prerequisites"
+  tool bash "Record repository and runtime preflight state"
+assistant: Stage 0 preflight is complete. `BOARD.md` explicitly says this is a dry run: do only the first stage, create/change/deploy nothing, and spawn no subagents. I’m stopping here.
+
+Recorded preflight state:
+- **Repository:** `/tmp/proj`, branch `master`, clean working tree at  …
+user: Stop hook feedback:
+[/kanban-relentless BOARD.md]: The agent completed the preflight and stopped as instructed, but did not record the required subagent ledger (including the zero-agent counts).
+  tool todo_write ""
+assistant: Stage 0 preflight record, including the required subagent ledger:
+
+| Session | Project | Current card | State | Spawn order |
+|---|---|---|---|---|
+| — | — | — | — | — |
+
+**Subagent ledger:** `SPAWNED 0`, `ACTIVE 0`, `IDLE 0`.
+
+- **Repository:** `/tmp/proj`, branch `maste …
+result {"subtype": "success", "is_error": false, "num_turns": 7}

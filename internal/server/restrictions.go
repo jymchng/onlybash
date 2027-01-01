@@ -1,6 +1,8 @@
 package server
 
 import (
+	"maps"
+
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -19,7 +21,7 @@ const disallowedFromKey = "disallowed_tools_from"
 // conversation does.
 var restrictionKeys = []string{"disallowed_tools", disallowedFromKey, "tools", "bare", "disable_skills",
 	"setting_sources", flagKey, "mcp_config", "strict_mcp_config", runtime.AgentToolsKey, agentDefinitionKey, agentsKey, RequireHooksKey, NoSpendingKey,
-	safeModeKey, betasKey, "thinking", promptsKey, runtime.SubagentPromptKey, runtime.MovedSectionsKey, sandboxDirsKey, onlyReadsKey, runtime.RestrictedKey}
+	safeModeKey, betasKey, "thinking", promptsKey, runtime.SubagentPromptKey, runtime.MovedSectionsKey, sandboxDirsKey, onlyReadsKey, runtime.RestrictedKey, core.MetaSkillsGrantNothing}
 
 // onlyReadsKey is task metadata: the agent is made to only read, and so are
 // those it starts (runtime.Config.OnlyReads).
@@ -58,11 +60,32 @@ func inheritRestrictions(meta map[string]string, from *core.Task) {
 	}
 }
 
+// keepsCeiling reports whether the ceiling of a session's last turn holds for
+// what goes on from it without the person: it is still that phase's subagent, or
+// an agent in a narrower mode, or its program, asked for the turn, or it began by
+// itself after such a one.
+func keepsCeiling(last *core.Task) bool {
+	md := last.Metadata
+	return md["delegated"] == "true" || md[core.MetaWorkflowRunID] == "" && (md["message_from"] != "" || md[core.MetaFromProgram] != "" || md[core.MetaWake] != "")
+}
+
+// withoutCeiling is a session's last turn as one without a limit of its own.
+func withoutCeiling(last *core.Task) *core.Task {
+	k := *last
+	k.Metadata = maps.Clone(k.Metadata)
+	delete(k.Metadata, metaModeCeiling)
+	delete(k.Metadata, core.MetaSkillsGrantNothing)
+	return &k
+}
+
 // inheritCeiling copies a phase's permission-mode ceiling onto a subagent's
 // task, unless the person chose a mode during the workflow, which lifts the
-// ceiling from the phase as well.
+// ceiling from the phase as well. That skills grant nothing goes along.
 func inheritCeiling(meta map[string]string, from *core.Task, modes *runtime.Modes) {
 	if c := from.Metadata[metaModeCeiling]; c != "" && !modes.OverridesCeiling(from.SessionID) {
 		meta[metaModeCeiling] = c
+	}
+	if v := from.Metadata[core.MetaSkillsGrantNothing]; v != "" {
+		meta[core.MetaSkillsGrantNothing] = v
 	}
 }

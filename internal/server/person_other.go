@@ -11,5 +11,9 @@ func peerOrigin(string, string, int) string { return "" }
 // MarkDescendants does nothing here.
 func MarkDescendants() {}
 
-// socketOrigin is for the daemon's own socket, which only Linux has.
-func socketOrigin(*net.UnixConn, int) string { return fromUnknown }
+// speakerOf cannot tell here either: what the client says of itself counts
+// (ctlsock.Request.FromProgram).
+func speakerOf(*net.UnixConn, int) speaker { return speaker{why: fromUnknown} }
+
+// peerSession cannot tell here.
+func peerSession(string, string, int) string { return "" }

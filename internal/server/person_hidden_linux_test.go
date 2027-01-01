@@ -303,7 +303,7 @@ func TestSocketRemembersWhoConnected(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := socketOrigin(conn.(*net.UnixConn), os.Getpid()); got != want {
+		if got := speakerOf(conn.(*net.UnixConn), os.Getpid()).why; got != want {
 			t.Errorf("who connected has ended %v: %q", ended, got)
 		}
 		_ = conn.Close()

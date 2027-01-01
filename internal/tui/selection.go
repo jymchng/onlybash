@@ -520,7 +520,7 @@ func (m *model) copySelected() tea.Cmd {
 		via := copyToClipboard(text)
 		return bgMsg(func(m *model) tea.Cmd {
 			m.say(i18n.N(utf8.RuneCountInString(text), "Copied %d character%s%s", "Copied %d characters%s%s", via, how))
-			return tea.Tick(time.Until(m.toastUntil), func(time.Time) tea.Msg { return exitDisarmMsg{} })
+			return nil
 		})
 	}
 }

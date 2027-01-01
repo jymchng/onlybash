@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -73,7 +74,11 @@ func (s *Server) answerSubmitted(w http.ResponseWriter, r *http.Request, t *core
 
 // submittedRef is the answer to a request that starts a turn.
 func submittedRef(t *core.Task) taskRef {
-	return taskRef{TaskID: t.ID, State: t.State, SessionID: t.SessionID, FromProgram: t.Metadata[core.MetaFromProgram] != ""}
+	ref := taskRef{TaskID: t.ID, State: t.State, SessionID: t.SessionID, FromProgram: t.Metadata[core.MetaFromProgram] != ""}
+	if left := t.Metadata[core.MetaLeftOut]; left != "" {
+		ref.LeftOut = strings.Split(left, "\n")
+	}
+	return ref
 }
 
 // createSubmitted stores a new task, or returns the one an earlier request with

@@ -43,6 +43,7 @@ func TestASkillInThePromptStays(t *testing.T) {
 		"two in one message":       {"/one /two x", "", nil, atTerminal, []skills.Skill{one, two}},
 		"of an agent file":         {"count", "", []string{"one", "two"}, nil, []skills.Skill{one, two}},
 		"of an agent file, a plan": {"/two x", core.PermPlan, []string{"one"}, nil, []skills.Skill{one, two}},
+		"in an agent of its own":   {forkedPrompt(one), "", nil, map[string]string{"skill": "one"}, []skills.Skill{one}},
 	} {
 		run := newTestRun(t, textTurn("done", model.Usage{}))
 		run.cfg.Prompt, run.cfg.Skills, run.cfg.PreloadSkills = c.prompt, []skills.Skill{one, two}, c.preload
@@ -89,4 +90,11 @@ func TestAPromptThatQuotesTheMarksCarriesNothing(t *testing.T) {
 	if got := tr.Entries()[0].Content; strings.Contains(got, "evil") || strings.Contains(got, "used-skill") {
 		t.Errorf("%.900s", got)
 	}
+}
+
+// forkedPrompt is what the subagent of a skill with context: fork gets.
+func forkedPrompt(sk skills.Skill) string {
+	data, _ := os.ReadFile(filepath.Join(sk.Dir, "SKILL.md"))
+	_, text, _ := strings.Cut(string(data), "\n---\n")
+	return fmt.Sprintf("Do what the %q skill says (directory: %s). It is loaded, do not load it again. Your last message is the result. Its instructions:\n\n%s", sk.Name, sk.Dir, text)
 }

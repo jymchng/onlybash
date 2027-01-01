@@ -414,7 +414,7 @@ func (r *Shells) start(sessionID, taskID, callID, description string, ex sandbox
 func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex sandbox.Executor, req sandbox.ExecRequest, background bool, notify *regexp.Regexp, spillDir string, spillAt int) *shell {
 	no := r.seq.Add(1)
 	id := fmt.Sprintf("sh_%d_%d", time.Now().Unix()%100000, no)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(sandbox.For(context.Background(), sessionID))
 	log := &shellLog{}
 	if spillDir != "" && spillAt > 0 {
 		log.spill = &spillFile{path: filepath.Join(spillDir, id+".log"), threshold: spillAt, limit: spillLimit()}

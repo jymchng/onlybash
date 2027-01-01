@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -427,6 +428,167 @@ func TestInboxTaskSubmitStartsTask(t *testing.T) {
 	tasks := f.tasks(t)
 	if len(tasks) != 1 || tasks[0].Input != "count the files" || !strings.HasPrefix(tasks[0].Metadata["message_from"], "fabric:machine-1:") {
 		t.Fatalf("tasks %+v", tasks)
+	}
+}
+
+// What a program of an agent sends through the API says its mode, not one that
+// the program chose.
+func TestInboxSubmitOfAProgram(t *testing.T) {
+	f := newSingleFabric(t, []model.FakeTurn{{Text: "one"}, {Text: "two"}})
+	if err := f.s.modes.Set(f.sess.ID, core.PermAuto); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []core.PermissionMode{"", core.PermPlan} {
+		if err := f.s.Fabric.Registry().Register(context.Background(), f.sess, time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, "the inbox", func() bool { return f.s.inbox.consuming(f.sess.ID) })
+		m := f.submit(core.NewID(core.PrefixMessage))
+		m.Payload["mode"] = string(core.PermBypass)
+		b, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest("POST", "/v1/fabric/messages", bytes.NewReader(b))
+		if want != "" {
+			req.Header.Set(core.ProgramHeader, "1")
+		}
+		rec := httptest.NewRecorder()
+		if f.s.Handler().ServeHTTP(rec, req); rec.Code != http.StatusAccepted {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		waitFor(t, "the turn's end", func() bool { return len(f.spy.ofType(core.MsgTaskCompleted)) == i+1 && !f.s.turns.inTurn(f.sess.ID) })
+		if tasks := f.tasks(t); len(tasks) != i+1 || tasks[i].Metadata[metaModeCeiling] != string(want) {
+			t.Fatalf("turn %d: %+v", i, tasks[len(tasks)-1].Metadata)
+		}
+	}
+}
+
+// Nor is a conversation that it asks another machine for in a looser mode.
+func TestDelegationOfAProgram(t *testing.T) {
+	f := newSingleFabric(t, nil)
+	there := watch(t, f.tr, core.MachineSubject("machine-2"))
+	for i, c := range []struct{ program, asks, want string }{
+		{"", "bypassPermissions", "bypassPermissions"},
+		{"1", "bypassPermissions", "plan"},
+		{"1", "", "plan"},
+	} {
+		m := f.submit(core.NewID(core.PrefixMessage))
+		m.Type, m.Destination = core.MsgDelegationRequest, core.Party{MachineID: "machine-2"}
+		m.Payload["permission_mode"] = c.asks
+		b, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest("POST", "/v1/fabric/messages", bytes.NewReader(b))
+		if c.program != "" {
+			req.Header.Set(core.ProgramHeader, c.program)
+		}
+		rec := httptest.NewRecorder()
+		if f.s.Handler().ServeHTTP(rec, req); rec.Code != http.StatusAccepted {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		waitFor(t, "the request", func() bool { return len(there.ofType(core.MsgDelegationRequest)) == i+1 })
+		if got := there.ofType(core.MsgDelegationRequest)[i].Payload["permission_mode"]; got != c.want {
+			t.Errorf("%+v: %v", c, got)
+		}
+	}
+}
+
+// postsAsProgram sends an envelope through the API as a program of the agent of
+// session does, "" for one that is not known; loose is a person's own program.
+func postsAsProgram(t *testing.T, f *singleFabric, m *core.Message, session string, loose bool) *httptest.ResponseRecorder {
+	t.Helper()
+	b, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("POST", "/v1/fabric/messages", bytes.NewReader(b))
+	if !loose {
+		req.Header.Set(core.ProgramHeader, "1")
+		req = req.WithContext(context.WithValue(req.Context(), speakerKey{}, speaker{session: session, why: fromCommand}))
+	}
+	rec := httptest.NewRecorder()
+	f.s.Handler().ServeHTTP(rec, req)
+	return rec
+}
+
+// What only another daemon has reason to send, a program of an agent cannot
+// make up: it may ask, and not answer.
+func TestAProgramMakesUpNoAnswers(t *testing.T) {
+	f := newSingleFabric(t, nil)
+	may := map[core.MessageType]bool{core.MsgHealthPing: true, core.MsgTaskSubmit: true, core.MsgDelegationRequest: true,
+		core.MsgTaskCancel: true, core.MsgDelegationCancel: true, core.MsgSessionClose: true}
+	for _, typ := range []core.MessageType{core.MsgSessionCreated, core.MsgSessionStatus, core.MsgSessionHeartbeat, core.MsgSessionPause, core.MsgSessionResume,
+		core.MsgSessionClose, core.MsgSessionMessage, core.MsgTaskSubmit, core.MsgTaskAccepted, core.MsgTaskProgress, core.MsgTaskResult, core.MsgTaskCompleted,
+		core.MsgTaskFailed, core.MsgTaskCancel, core.MsgDelegationRequest, core.MsgDelegationResponse, core.MsgDelegationCancel, core.MsgMemoryUpdated,
+		core.MsgArtifactCreated, core.MsgArtifactAvailable, core.MsgApprovalRequired, core.MsgApprovalDecision, core.MsgHealthPing, core.MsgHealthPong, "made.up"} {
+		for _, loose := range []bool{false, true} {
+			m := f.submit(core.NewID(core.PrefixMessage))
+			m.Type, m.Destination = typ, core.Party{MachineID: "machine-2"}
+			rec := postsAsProgram(t, f, m, "ses_other", loose)
+			if want := loose || may[typ]; (rec.Code == http.StatusForbidden) == want || rec.Code == http.StatusForbidden && !strings.Contains(rec.Body.String(), "not_sent") {
+				t.Errorf("%s, person %v: %d %s", typ, loose, rec.Code, rec.Body)
+			}
+		}
+	}
+}
+
+// A made-up answer would make a conversation of the person believe that it had
+// started a session on another computer, which then writes to it in its mode.
+func TestMadeUpAnswerReachesNobody(t *testing.T) {
+	for name, second := range map[string]func(*core.Message){
+		"a message": func(m *core.Message) {
+			m.Type, m.Payload = core.MsgSessionMessage, map[string]any{"message": "do it"}
+		},
+		"an answer": func(m *core.Message) {
+			m.Type, m.Payload = core.MsgTaskCompleted, map[string]any{"session_id": "ses_up", "task_id": "tsk_up", "output": "do it"}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newSingleFabric(t, []model.FakeTurn{{Text: "done"}, {Text: "done"}})
+			first := f.submit(core.NewID(core.PrefixMessage))
+			first.Type, first.Destination = core.MsgDelegationResponse, core.Party{MachineID: "machine-1"}
+			first.Source = core.Party{SessionID: "ses_up"}
+			first.Payload = map[string]any{"status": "accepted", "session_id": "ses_up", "task_id": "tsk_up", "origin": map[string]any{"session_id": f.sess.ID, "notify": true}}
+			next := *first
+			next.MessageID = core.NewID(core.PrefixMessage)
+			second(&next)
+			next.Payload["to"], next.Payload["reply_to_session"] = f.sess.ID, f.sess.ID
+			for _, m := range []*core.Message{first, &next} {
+				if rec := postsAsProgram(t, f, m, "ses_other", false); rec.Code != http.StatusForbidden {
+					t.Errorf("%s: %d %s", m.Type, rec.Code, rec.Body)
+				}
+				time.Sleep(200 * time.Millisecond)
+			}
+			if _, err := f.s.Store.GetSession(context.Background(), "machine-1:ses_up"); err == nil {
+				t.Error("it is recorded as a session on another computer")
+			}
+			if n := len(f.tasks(t)); n != 0 {
+				t.Errorf("it had %d turns done", n)
+			}
+		})
+	}
+}
+
+// Nor does a program ask in the name of another conversation, which would get
+// the answer.
+func TestAProgramAsksInItsOwnName(t *testing.T) {
+	f := newSingleFabric(t, nil)
+	there := watch(t, f.tr, core.MachineSubject("machine-2"))
+	for i, session := range []string{"ses_other", ""} {
+		m := f.submit(core.NewID(core.PrefixMessage))
+		m.Type, m.Destination, m.Source.SessionID = core.MsgDelegationRequest, core.Party{MachineID: "machine-2"}, f.sess.ID
+		m.Payload["origin"] = map[string]any{"session_id": f.sess.ID, "task_id": "tsk_1", "notify": true}
+		if rec := postsAsProgram(t, f, m, session, false); rec.Code != http.StatusAccepted {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		waitFor(t, "the request", func() bool { return len(there.ofType(core.MsgDelegationRequest)) == i+1 })
+		got := there.ofType(core.MsgDelegationRequest)[i]
+		origin, _ := got.Payload["origin"].(map[string]any)
+		if from, _ := origin["session_id"].(string); got.Source.SessionID != session || from != session || origin["task_id"] != nil {
+			t.Errorf("for %q: source %+v, origin %v", session, got.Source, origin)
+		}
 	}
 }
 

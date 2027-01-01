@@ -164,6 +164,8 @@ func (e *EngineImpl) skillCommand(ctx context.Context, cfg *Config, ws *Workspac
 		return refuse("the rule %q in %s denies it", rule, cfg.Rules.source(rule))
 	case critical != "":
 		return refuse("%s", critical)
+	case decision == ruleAsk && cfg.skillsGrantNothing():
+		return false, false, nil // the text loads, and the command's own call asks
 	case decision == ruleAsk:
 		return refuse("the ask rule %q wants a question about it, and nothing is asked while a skill loads", rule)
 	case mode == core.PermBypass:
@@ -195,7 +197,7 @@ func (e *EngineImpl) skillCommand(ctx context.Context, cfg *Config, ws *Workspac
 	}
 	always := mode == core.PermAuto && e.approvalPolicy(cfg) == core.ApprovalAlways
 	theirs := &PermissionRules{}
-	if !cfg.ManagedRulesOnly || sk.Scope == skills.ScopeBundled {
+	if !cfg.skillsGrantNothing() && (!cfg.ManagedRulesOnly || sk.Scope == skills.ScopeBundled) {
 		theirs.Allow = sk.Rules(cfg.skillVars()...)
 	}
 	// What the person approved is theirs to change, not a skill's.
@@ -217,7 +219,7 @@ func (e *EngineImpl) skillCommand(ctx context.Context, cfg *Config, ws *Workspac
 		readsOnly && (mode != core.PermAuto || !sensitive && !always),
 		mode == core.PermAcceptEdits && !touchesApprovals(cmd, cfg.Workspace) && changesOwnFiles(cfg, cmd):
 		return true, false, nil
-	case mode == core.PermAuto:
+	case mode == core.PermAuto, cfg.skillsGrantNothing():
 		return false, false, nil // its own call meets the usual checks
 	}
 	return refuse("no rule allows it, and nothing is asked while a skill loads (%s mode). Allow it in the settings (permissions.allow) or in the skill's allowed-tools, for example: Bash(%s)",

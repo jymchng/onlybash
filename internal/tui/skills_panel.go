@@ -57,6 +57,9 @@ func ownSkills(list []skills.Skill) []skills.Skill {
 
 func (m *model) openSkillsSheet(list []skills.Skill, problems []string) {
 	own := ownSkills(list)
+	if cut := skills.CutNote(list); cut != "" {
+		problems = append([]string{cut}, problems...)
+	}
 	s := &skillsSheet{all: own, bundled: bundledSkills(list), start: map[string]string{}, problems: problems}
 	for _, k := range slices.Concat(s.all, s.bundled) {
 		s.start[k.Name] = k.Mode
