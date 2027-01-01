@@ -2438,6 +2438,7 @@ func (m *model) syncMenus() {
 // startTurn resets per-turn counters.
 func (m *model) startTurn() {
 	m.running = true
+	m.readLimits()
 	if b := m.stopped; b != nil && b.Agent != "" {
 		// Offered twice: this turn may be one that nobody typed.
 		if m.offered == b.ID {
@@ -3077,6 +3078,7 @@ func (m *model) readContext(ev *core.Event) {
 		read, _ := ev.Data["cache_read_tokens"].(float64)
 		m.noteCache(int64(read))
 		m.noteAnswer(ev)
+		m.readLimits()
 		m.noteUsage(ev.Data)
 		// Prompt-cache accounting per request, summed for /usage (PRD-044).
 		in, _ := ev.Data["input_tokens"].(float64)

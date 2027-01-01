@@ -295,6 +295,15 @@ func (m *model) effortStatus(provider, id string) string {
 	return i18n.F("Effort level: %s", e)
 }
 
+// readLimits takes a maxEffortLevel that was set or lifted since, as the next
+// turn does, for the places that show the level.
+func (m *model) readLimits() {
+	now := m.opts.SavedEffort.WithLimits()
+	if id := m.opts.Model; now.Cap(id) != m.opts.SavedEffort.Cap(id) {
+		m.opts.SavedEffort = now
+	}
+}
+
 // runningEffort is the level the model runs at, "" when that is not known.
 func (m *model) runningEffort(provider, id string) string {
 	if e := m.effortFor(provider, id); e.level != "" || e.taken != "" {
