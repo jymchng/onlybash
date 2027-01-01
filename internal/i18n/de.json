@@ -423,6 +423,7 @@
   "%s cannot be restored without asking:": "%s nicht ohne Rückfrage wiederherstellbar:",
   "%s changed": "%s hat sich geändert",
   "%s changed file(s) not committed": "%s geänderte Datei(en) ohne Commit",
+  "%s did not run: it would act on another conversation, not on this session. To use it here, open the session by itself: onlybash attach %s": "%s lief nicht: Es würde auf eine andere Unterhaltung wirken, nicht auf diese Sitzung. Um es hier zu benutzen, öffne die Sitzung für sich allein: onlybash attach %s",
   "%s did not run: the skills could not be read. ": "%s lief nicht: Die Skills waren nicht lesbar. ",
   "%s does not answer (%s). What runs there goes on. ": "%s antwortet nicht (%s). Was dort läuft, läuft weiter. ",
   "%s does not answer%s. %s": "%s antwortet nicht%s. %s",

@@ -1685,7 +1685,7 @@ others are described [at the top](#starting-a-conversation).
 | `/code-review`, `/review`, `/security-review` | Review a change and report the findings; see [skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review). A line `✻ Reviewing <what> · N files` says what is looked at; `⚠ The diff is too large…` names the files left out of the prompt. As with every command, the first Enter in the menu fills the name in and the second runs it. |
 | `/clear [name]` (also `/reset`, `/new`) | Start a new conversation with an empty context; the one before stays in `/resume`. See [Starting a new conversation](#starting-a-new-conversation). |
 | `/search [text]` | Search the conversation, as `ctrl+f`: the query can be given at once, and the prompt stays open for editing. |
-| `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the [terminal title](#titles). Without a name, one is made from the first prompt. |
+| `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the [terminal title](#titles). Without a name, one is made from the first prompt. In a [session opened from the hub](#commands-in-a-session-opened-from-the-hub) it names that one; while a subagent is on the screen, its main conversation, as in Claude Code. |
 | `/export [--all] [file]` | Save the conversation to a file, or without a name choose the clipboard or a file. See [Exporting a conversation](#exporting-a-conversation). |
 | `/background [prompt]` (`/bg`) | Keep the session in the agents hub and free the terminal; its work goes on. Reopen it with `onlybash attach <id>`. With a prompt that is given to it first: to the turn that runs, or as the next one when no turn runs or a "no" to a question ends it. |
 | `/stop` | Stop this session's work, take it off the background list and leave; its conversation is kept (`onlybash --resume <id>`). In a session opened from the agents hub it returns to the hub. As a reply in the hub (`Space`) it stops that session. `/exit` leaves without stopping. |
@@ -1703,6 +1703,20 @@ others are described [at the top](#starting-a-conversation).
 | `/notifications` | What waits for you (a new version, MCP servers that need a sign-in or an approval, the warnings of the start), then the last 50 lines that showed above the prompt for a moment, newest first. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
 | `/exit`, `/quit` | [Leave](#leaving-a-conversation). |
+
+### Commands in a session opened from the hub
+
+A session that you open in the agents hub (`←`) or in `/tasks` is shown over the
+conversation this terminal was started with. What you type goes to the session on the
+screen, and so do `/rename`, `/model`, `/goal`, `/stop`, `/status` and `shift+tab`.
+
+These do not run there, and say so, since they would act on the other conversation:
+`/compact`, `/rewind`, `/background`, `/branch`, `/fork`, `/subtask`, `/init`, `/add-dir`,
+`/btw`, `/recap`, `/export`, `/copy`, `/context`, `/diff`, `/goal-max`, `/resume`, `/clear`,
+`/cd`, `/restart`, `/plan` with a prompt, and skills. To use them, open the session by itself:
+`onlybash attach <id>`. A line with `!` runs no command there: it is a message like any other.
+
+A command that waits in the queue runs in the conversation in which you typed it.
 
 ### Repeating a prompt
 
