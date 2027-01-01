@@ -162,7 +162,7 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 			if files := sk.Files(); len(files) > 0 {
 				res.Data["files"] = files
 			}
-			if len(sk.AllowedTools) > 0 {
+			if len(sk.AllowedTools) > 0 && !cfg.skillsGrantNothing() {
 				res.Data["allowed_tools"] = sk.Rules(cfg.skillVars()...)
 			}
 			if cfg.SkillUsed != nil {

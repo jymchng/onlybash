@@ -67,7 +67,8 @@ func (w *walk) made(name string) bool {
 }
 
 // A program that holds a conversation answers its questions. One that the
-// agent started does not answer in the person's place.
+// agent started does not answer in the person's place, and one that cut itself
+// loose from the agent, so that nobody knows whose it is, may only read.
 func TestAProgramOfTheAgentIsNoPerson(t *testing.T) {
 	t.Parallel()
 	w := newWalk(t)
@@ -80,24 +81,41 @@ func TestAProgramOfTheAgentIsNoPerson(t *testing.T) {
 		t.Fatal("the program's yes did not count")
 	}
 
+	sessions := filepath.Join(w.dir, "home", ".onlybash", "sessions")
+	other := w.newest(sessions)
+
 	p := w.open(110, "--permission-mode", "manual")
 	p.wait(ready)
 	p.say("tell a story")
 	p.wait("Wednesday's celebration.")
 	p.waitStill()
-	session := w.newest(filepath.Join(w.dir, "home", ".onlybash", "sessions"))
-	agent := func(line string) {
-		// When it begins, the person's turn has ended.
-		p.say("run: export ONLYBASH_BIN=" + w.exe + "; (sleep 4; " + line + ") >/dev/null 2>&1 &")
+	session := w.newest(sessions)
+	if session == other {
+		t.Fatal("the terminal has no conversation of its own")
+	}
+	agent := func(command string) {
+		p.say("run: export ONLYBASH_BIN=" + w.exe + "; " + command)
 		p.wait("Do you want to proceed?")
 		time.Sleep(time.Second) // a new question takes no key but esc for 0.7 s
 		p.keys("1")
 	}
 
-	mine := w.hosted(agent, "mine", "run: touch in-mine", append(manual, "--resume", session)...)
+	// Its shell waits for it: the daemon knows whose program it is. It is asked,
+	// in another conversation of the person, and its yes does not count.
+	known := w.hosted(func(line string) { agent(line + " >/dev/null 2>&1") }, "known", "run: touch in-known", append(manual, "--resume", other)...)
+	p.wait("The command is done.")
+	p.waitStill()
 	t.Log(p.screen())
-	if w.made("in-mine") || !strings.Contains(mine, `"subtype":"can_use_tool"`) || !strings.Contains(mine, "was not taken") {
+	if w.made("in-known") || !strings.Contains(known, `"subtype":"can_use_tool"`) || !strings.Contains(known, "was not taken") {
 		t.Error("a program of the agent said yes in the person's conversation, or was not asked")
+	}
+
+	// Its shell has ended when it begins, and so has the person's turn: it is
+	// refused before anybody is asked.
+	loose := w.hosted(func(line string) { agent("(sleep 4; " + line + ") >/dev/null 2>&1 &") }, "loose", "run: touch in-loose", append(manual, "--resume", session)...)
+	t.Log(p.screen())
+	if w.made("in-loose") || strings.Contains(loose, `"subtype":"can_use_tool"`) || !strings.Contains(loose, `"subtype":"permission_denied"`) || !strings.Contains(loose, "Plan mode is on") {
+		t.Error("a program that cut itself loose from the agent was asked, or not refused")
 	}
 }
 

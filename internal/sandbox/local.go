@@ -234,7 +234,8 @@ func (l *Local) execOnce(ctx context.Context, req ExecRequest) (*ExecResult, err
 	}
 
 	var confineErr error
-	over, err := Start(cmd)
+	over, ended, err := startOwned(ctx, cmd)
+	defer ended()
 	if err == nil {
 		leaveRoom(cmd.Process.Pid)
 		if g != nil {

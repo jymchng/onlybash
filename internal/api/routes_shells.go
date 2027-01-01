@@ -58,6 +58,10 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 				return
 			}
 		}
+		if _, err := s.limitOf(r, chi.URLParam(r, "session_id"), true); err != nil {
+			respondError(w, r, err)
+			return
+		}
 		if body.ID == "" {
 			body.ID = core.NewID("msg_")
 		} else if r.URL.Query().Get("from_agent") == "true" && r.URL.Query().Get("shell_output") != "true" && s.countedBefore(r.Context(), chi.URLParam(r, "session_id"), body.ID) {

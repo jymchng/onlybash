@@ -17,7 +17,7 @@ func TestSweepLeavesLiveSockets(t *testing.T) {
 	}
 	defer os.RemoveAll(dir)
 	t.Setenv("ONLYBASH_SOCKET_DIR", dir)
-	l, err := Listen("ses_live", func(context.Context, string, Request) Response { return Response{} })
+	l, err := Listen("ses_live", func(context.Context, string, Request) Response { return Response{} }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

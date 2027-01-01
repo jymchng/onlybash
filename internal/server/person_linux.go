@@ -86,6 +86,58 @@ func socketOrigin(conn *net.UnixConn, self int) string {
 	return why
 }
 
+// speakerOf is who connected to a session's control socket.
+func speakerOf(conn *net.UnixConn, self int) speaker {
+	pid := 0
+	if raw, err := conn.SyscallConn(); err == nil {
+		_ = raw.Control(func(fd uintptr) {
+			if cred, err := unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED); err == nil {
+				pid = int(cred.Pid)
+			}
+		})
+	}
+	// First: socketOrigin sees whether that process is still the one.
+	session := commandOf(pid, self)
+	who := speaker{why: socketOrigin(conn, self)}
+	if who.why == fromCommand {
+		who.session = session
+	}
+	return who
+}
+
+// peerSession is commandOf for the client's end of a loopback connection.
+func peerSession(client, server string, self int) string {
+	link, _ := socketOf(client, server)
+	if link == "" {
+		return ""
+	}
+	pid, fd := holder(link)
+	if pid == 0 {
+		return ""
+	}
+	session := commandOf(pid, self)
+	if at, err := os.Readlink(fd); err != nil || at != link {
+		return ""
+	}
+	return session
+}
+
+// commandOf is the session for which the daemon (self) started the command that
+// pid runs below, "" when a process on the way has ended or cut itself loose.
+func commandOf(pid, self int) string {
+	for at := pid; at > 1 && at != self; {
+		above, ok := parentOf(at)
+		if !ok {
+			return ""
+		}
+		if above == self {
+			return sandbox.Owner(at)
+		}
+		at = above
+	}
+	return ""
+}
+
 // soPeerPIDFD is SO_PEERPIDFD.
 const soPeerPIDFD = 77
 
