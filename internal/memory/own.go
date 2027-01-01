@@ -58,7 +58,7 @@ type place struct {
 	path   string // without links
 	info   fs.FileInfo
 	linked bool // a link was on the way
-	theirs bool // it is the project's word: a link there, or the file
+	theirs bool // it is not the person's word but the project's, or that of a repository
 }
 
 // resolve follows the links of name, a path in root, one at a time. A link
@@ -74,7 +74,13 @@ func (o ownFiles) resolve(name string) (place, error) {
 	}
 	var stay []fs.FileInfo // the file has to be in all of these
 	todo := pathParts(name)
+	var jumps []jump
 	for links := 0; len(todo) > 0; {
+		for i := range jumps {
+			if jumps[i].to == "" && jumps[i].left == len(todo) {
+				jumps[i].to = at.path
+			}
+		}
 		part := todo[0]
 		todo = todo[1:]
 		if part == ".." {
@@ -122,6 +128,7 @@ func (o ownFiles) resolve(name string) (place, error) {
 			}
 			at.path, target = volume+string(filepath.Separator), rest
 		}
+		jumps = append(jumps, jump{from: filepath.Dir(next), left: len(todo)})
 		todo = append(pathParts(target), todo...)
 	}
 	if at.info == nil {
@@ -135,8 +142,27 @@ func (o ownFiles) resolve(name string) (place, error) {
 	if at.linked && o.run.crowded(at.path) {
 		return at, errLinkCrowded
 	}
-	at.theirs = at.linked && (at.theirs || o.run.theirs(at.path))
+	at.theirs = at.linked && (at.theirs || o.run.theirs(at.path)) || !chosen(jumps, o.run.repository(at.path), at.path)
 	return at, nil
+}
+
+// jump is a link on the way: the folder it is in, and where it led, "" for the
+// end of the way. left is how much of the way is behind it.
+type jump struct {
+	from, to string
+	left     int
+}
+
+// chosen reports whether the person named the file at path, or its folder, in
+// the repository root: by a link from outside it. A repository that was only
+// put into a folder of settings speaks for itself. "" is no repository.
+func chosen(jumps []jump, root, path string) bool {
+	return root == "" || slices.ContainsFunc(jumps, func(j jump) bool {
+		if j.to == "" {
+			j.to = path
+		}
+		return !Within(root, j.from) && Within(root, j.to)
+	})
 }
 
 // bounds are the folders that the link at path, in the folder dir, must not

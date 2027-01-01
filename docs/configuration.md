@@ -1672,7 +1672,9 @@ changes the repository cannot pull in your other files. `/memory` lists them. Th
 apply to a repository that holds `~/.claude`, `~/.codex` or `~/.onlybash`, also where that
 folder is a link into it. If only `CLAUDE.md` is a link, to `~/dotfiles/CLAUDE.md` for example,
 it applies, for OnlyBash cannot tell your repository from a cloned one. Without an import out of
-the repository nothing changes. A link that a project itself has as an instruction file may not have a full path or lead out of
+the repository nothing changes. A repository that you put into `~/.claude/rules` or another folder of settings, without a link,
+has the same limits for imports, and auto mode's check does not take its text for your word.
+A link that a project itself has as an instruction file may not have a full path or lead out of
 the folder.
 
 A file that is there twice, as a link or a hard link, is loaded once. HTML
