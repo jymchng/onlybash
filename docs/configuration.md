@@ -1348,7 +1348,9 @@ leaves the program you had. It may take as long as it needs over a slow line, an
 stops when nothing has come for a minute. A link to the program is followed. On
 Windows the old program is moved aside as `onlybash.exe.old` (`.old2`, … while
 older ones still run); the next update deletes it. If `onlybash.exe` is missing
-after a kill, rename the newest of them back.
+after a kill, rename the newest of them back. When another program has the file
+open, such as a virus scanner, the update waits up to ten seconds, then says so and
+leaves the program you had.
 
 `onlybash update` prints the titles of what changed, at most 40 lines. The
 first start of the terminal app after an update, by whatever way, says it once
