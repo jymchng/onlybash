@@ -269,7 +269,7 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 		}
 	}
 	_, line := skills.CutCommand(cfg.Prompt)
-	prompt := skills.CommandMarks(list[0].Name, line)
+	prompt, marks := "", skills.CommandMarks(list[0].Name, line)
 	for i, sk := range list {
 		text, err := e.typedSkill(ctx, cfg, ws, tools, sk, args)
 		if err != nil {
@@ -278,7 +278,8 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 		if i > 0 {
 			prompt += "\n\n"
 		}
-		prompt += text
+		prompt += cfg.loads(sk.Name, sk.Dir, marks+text)
+		marks = ""
 	}
 	return prompt, nil
 }

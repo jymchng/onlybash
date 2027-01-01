@@ -93,3 +93,26 @@ func TestReplaceFailedKeepsTheProgram(t *testing.T) {
 		t.Fatalf("%q %v, files %v", b, err, files)
 	}
 }
+
+// Card #543: when the old program cannot go back to its name either, the error
+// says where it is instead of calling it unchanged.
+func TestReplaceSaysWhereTheProgramIs(t *testing.T) {
+	defer func() { rename = os.Rename }()
+	exe := filepath.Join(t.TempDir(), "onlybash.exe")
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rename = func(from, to string) error {
+		if to == exe {
+			return errors.New("no")
+		}
+		return os.Rename(from, to)
+	}
+	err := replaceAs(exe, []byte("new"), true)
+	if err == nil || strings.Contains(err.Error(), "unchanged") || !strings.Contains(err.Error(), exe+".old: rename it to onlybash.exe") {
+		t.Errorf("%v", err)
+	}
+	if b, err := os.ReadFile(exe + ".old"); err != nil || string(b) != "old" {
+		t.Errorf("%q %v", b, err)
+	}
+}

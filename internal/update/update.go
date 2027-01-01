@@ -279,6 +279,14 @@ var errNoBinary = errors.New("onlybash is not in the archive")
 // rename is os.Rename; tests stop at it.
 var rename = os.Rename
 
+// patience is how long an update waits for a program that has the file open:
+// Windows itself and virus scanners read a program that has just started.
+var patience = 10 * time.Second
+
+func move(from, to string) error {
+	return disk.PatientlyFor(patience, func() error { return rename(from, to) })
+}
+
 // replace swaps exe for bin. The new file is complete and on disk before it
 // takes the name, in one step, so an update that is killed or finds the disk
 // full leaves the old program. Windows cannot replace a running program: it
@@ -324,15 +332,21 @@ func replaceAs(exe string, bin []byte, aside bool) error {
 	old := ""
 	if err == nil && aside {
 		old = asideName(exe)
-		err = rename(exe, old)
+		err = move(exe, old)
 	}
 	if err == nil {
-		if err = rename(tmp.Name(), exe); err != nil && aside {
-			_ = rename(old, exe)
+		if err = move(tmp.Name(), exe); err != nil && aside {
+			if back := move(old, exe); back != nil {
+				_ = os.Remove(tmp.Name())
+				return errs.Errorf("%w; the program is now %s: rename it to %s", errors.Join(err, back), old, filepath.Base(exe))
+			}
 		}
 	}
 	if err != nil {
 		_ = os.Remove(tmp.Name())
+		if disk.IsHeld(err) {
+			return errs.Errorf("another program, perhaps a virus scanner, has a file of OnlyBash open (%w); %s is unchanged. Run onlybash update again in a moment", err, exe)
+		}
 		return errs.Errorf("%w; %s is unchanged", disk.Explain(err), exe)
 	}
 	return nil
