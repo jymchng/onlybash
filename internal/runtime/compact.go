@@ -107,6 +107,8 @@ type CompactOptions struct {
 	// AutoCompactTokens is the automatic threshold, which limits KeepTokens
 	// to half of it; 0 is no limit.
 	AutoCompactTokens int
+	// FixedTokens is what of that window the instructions and the tools take.
+	FixedTokens int
 	// warm, when set, is the request the turn was about to send. The summary
 	// is asked for at its end, so the provider's prompt cache covers it.
 	warm *model.Request
@@ -218,7 +220,10 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	var changed []string
 	if opts.Part == "" {
 		changed = changedFiles(older, opts.Folder)
-		stays = carriedFrom(older)
+		stays = fitCarried(carriedFrom(older), opts.carriedRoom(sizeBefore))
+		if fillsConversation(stays, sizeBefore) {
+			return nil, notSmaller(stays)
+		}
 		prompt += carriedNote(stays)
 	}
 	summary := ""
@@ -242,7 +247,7 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 		content = partPreamble + "The messages themselves are in " + summarizedPath(tr) + ".\n\n"
 	}
 	content += "Summary:\n" + summary
-	content, marks := withCarried(content, stays, changed, opts.Running, min(maxCarried, sizeBefore/4))
+	content, marks := withCarried(content, stays, changed, opts.Running)
 	switch {
 	case unanswered:
 		content += answerDirective
@@ -252,7 +257,7 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	compacted := append(append([]TranscriptEntry{}, entries[:from]...), TranscriptEntry{Role: model.RoleUser, Content: content, Carried: marks, Timestamp: time.Now().UTC()})
 	compacted = append(compacted, kept...)
 	if encodedSize(compacted)+imageBytes(compacted) >= sizeBefore {
-		return nil, errs.Errorf("compact: %w", ErrNotSmaller)
+		return nil, notSmaller(stays)
 	}
 	if err := keepSummarized(tr, &compacted[from], older, opts.Part == ""); err != nil {
 		if opts.Part != "" {

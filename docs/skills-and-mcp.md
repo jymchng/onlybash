@@ -282,7 +282,14 @@ judges a skill relevant it calls `skill {"name": "release-notes"}` and receives
 the instructions (with `$ARGUMENTS`, `$0`, `$1` … filled from `args`; one without an argument stays as it is), the
 skill's directory and the list of files beside `SKILL.md`; `skill {"name": …,
 "file": "template.md"}` reads one of them. Paths cannot leave the skill's
-directory.
+directory. When the skill's folder is a link, its files are listed too, except for a project's link to a
+folder outside the project.
+
+**How long they count.** The instructions stay in the conversation. When it is
+[summarised](configuration.md#context-output-cap-prompt-caching-compaction), also with `/compact`, each skill
+that was used keeps its first 5,000 tokens, and all together 25,000, the newest first. So write what matters most at the
+top of `SKILL.md`. A skill that is cut or left out is named, and the model loads it again when it needs the rest;
+you can also type `/<name>` again.
 
 **How you use them.** Type `/<name> [arguments]` in the TUI; every
 user-invocable skill and command is in the `/` menu. The runtime replaces the line with the

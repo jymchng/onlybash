@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -11,8 +12,9 @@ import (
 )
 
 // What stays after a summary word for word, as Claude Code documents it for a
-// compaction: the approved plan, the skills that were used, and what still
-// runs in the background. The files changed last: compact_changed.go.
+// compaction: the approved plan, the skills that were used (how much
+// of them: compact_fit.go), and what still runs in the background. The files
+// changed last: compact_changed.go.
 
 // The kinds of a CarriedPart.
 const (
@@ -33,6 +35,7 @@ const (
 type CarriedPart struct {
 	Kind  string `json:"kind"`
 	Name  string `json:"name,omitempty"`
+	Dir   string `json:"dir,omitempty"` // a skill's folder
 	At    int    `json:"at"`
 	Bytes int    `json:"bytes"`
 }
@@ -41,16 +44,16 @@ type CarriedPart struct {
 // approved in another one.
 const PlanPrompt = "Implement the following plan:\n\n"
 
-type carried struct{ kind, name, text string }
+type carried struct{ kind, name, dir, text string }
 
 // carriedFrom collects the parts of the entries that a summary replaces: the
 // newest approved plan, and the newest text of each skill, the newest last.
 func carriedFrom(entries []TranscriptEntry) []carried {
 	plan := ""
 	var used []carried
-	use := func(name, text string) {
+	use := func(kind, name, dir, text string) {
 		used = slices.DeleteFunc(used, func(c carried) bool { return c.name == name })
-		used = append(used, carried{carriedSkill, name, text})
+		used = append(used, carried{kind, name, dir, text})
 	}
 	plans := map[string]string{} // by the id of the call
 	for _, e := range entries {
@@ -60,8 +63,8 @@ func carriedFrom(entries []TranscriptEntry) []carried {
 			case text == "":
 			case p.Kind == carriedPlan:
 				plan = text
-			case p.Kind == carriedSkill:
-				use(p.Name, text)
+			case p.Kind == carriedSkill || p.Kind == carriedLeftOut:
+				use(p.Kind, p.Name, cmp.Or(p.Dir, typedFolder(text)), text)
 			}
 		}
 		for _, c := range e.ToolCalls {
@@ -86,10 +89,11 @@ func carriedFrom(entries []TranscriptEntry) []carried {
 		case e.Role == model.RoleTool && e.Name == "skill":
 			var res struct {
 				Name         string `json:"name"`
+				Dir          string `json:"dir"`
 				Instructions string `json:"instructions"`
 			}
 			if json.Unmarshal([]byte(e.Content), &res) == nil && res.Instructions != "" {
-				use(res.Name, res.Instructions)
+				use(carriedSkill, res.Name, res.Dir, res.Instructions)
 			}
 		case e.Role == model.RoleUser:
 			text := e.Content
@@ -101,13 +105,13 @@ func carriedFrom(entries []TranscriptEntry) []carried {
 			}
 			if rest, ok := strings.CutPrefix(e.Content, "<command-name>/"); ok {
 				if name, text, ok := strings.Cut(rest, "</command-name>\n"); ok && text != "" {
-					use(name, text)
+					use(carriedSkill, name, typedFolder(text), text)
 				}
 			}
 		}
 	}
 	if plan != "" {
-		used = append([]carried{{carriedPlan, "", plan}}, used...)
+		used = append([]carried{{kind: carriedPlan, text: plan}}, used...)
 	}
 	return used
 }
@@ -125,48 +129,31 @@ var carriedMark = lazyregexp.New(`(?i)<(\s*/?\s*(?:used-skill|approved-plan)\b)`
 // starting one: only OnlyBash says what the user approved.
 func plainMarks(s string) string { return carriedMark.ReplaceAllString(s, "&lt;$1") }
 
-// withCarried adds the parts to a summary's text, within room bytes: the plan
-// first, then the skills from the newest to the oldest. running are lines about
-// what still runs, changed the files that changed last.
-func withCarried(content string, parts []carried, changed, running []string, room int) (string, []CarriedPart) {
-	var kept []carried
-	for _, p := range slices.Backward(parts) {
-		if p.kind == carriedPlan {
-			room -= min(len(p.text), maxCarriedPart)
-		}
-	}
-	for _, p := range slices.Backward(parts) {
-		p.text = plainMarks(p.text)
-		if len(p.text) > maxCarriedPart {
-			p.text = truncateBytes(p.text, maxCarriedPart) + "\n[cut here]"
-		}
-		if p.kind == carriedSkill {
-			if len(p.text) > room {
-				continue
-			}
-			room -= len(p.text)
-		} else if room < 0 {
-			continue
-		}
-		kept = append(kept, p)
-	}
-	slices.Reverse(kept)
+// withCarried adds what stays to a summary's text. running are lines about what
+// still runs, changed the files that changed last.
+func withCarried(content string, kept []carried, changed, running []string) (string, []CarriedPart) {
 	var b strings.Builder
 	b.WriteString(plainMarks(content))
 	var marks []CarriedPart
 	skills := false
 	for _, p := range kept {
 		switch {
+		case p.kind == carriedLeftOut:
+			continue
 		case p.kind == carriedPlan:
 			b.WriteString("\n\nThe plan that the user approved, word for word. The summary says what of it is done.\n\n<approved-plan>\n")
 		case !skills:
 			skills = true
-			b.WriteString("\n\nThe skills and commands used before the summary. What they say still holds for the work they were used for; do not load them again.")
+			b.WriteString("\n\nThe skills and commands used before the summary. What they say still holds for the work they were used for; do not load them again, unless one is cut.")
 			fallthrough
 		default:
-			fmt.Fprintf(&b, "\n\n<used-skill name=%q>\n", p.name)
+			folder := ""
+			if p.dir != "" {
+				folder = fmt.Sprintf(" folder=%q", p.dir)
+			}
+			fmt.Fprintf(&b, "\n\n<used-skill name=%q%s>\n", p.name, folder)
 		}
-		marks = append(marks, CarriedPart{Kind: p.kind, Name: p.name, At: b.Len(), Bytes: len(p.text)})
+		marks = append(marks, CarriedPart{Kind: p.kind, Name: p.name, Dir: p.dir, At: b.Len(), Bytes: len(p.text)})
 		b.WriteString(p.text)
 		if p.kind == carriedPlan {
 			b.WriteString("\n</approved-plan>")
@@ -174,6 +161,7 @@ func withCarried(content string, parts []carried, changed, running []string, roo
 			b.WriteString("\n</used-skill>")
 		}
 	}
+	marks = append(marks, leftOutLines(&b, kept)...)
 	list := func(kind, head string, lines []string) {
 		if len(lines) == 0 {
 			return
@@ -199,27 +187,12 @@ func withoutCarried(e *TranscriptEntry) string {
 			continue
 		}
 		what := "[stays after the summary]"
-		if p.Kind == carriedRunning || p.Kind == carriedChanged {
+		if p.Kind == carriedRunning || p.Kind == carriedChanged || p.Kind == carriedLeftOut {
 			what = "" // it is said anew
 		}
 		text = text[:p.At] + what + text[p.At+p.Bytes:]
 	}
 	return text
-}
-
-// carriedNote tells the summarizer what stays.
-func carriedNote(parts []carried) string {
-	if len(parts) == 0 {
-		return ""
-	}
-	what := []string{}
-	if parts[0].kind == carriedPlan {
-		what = append(what, "the plan the user approved")
-	}
-	if parts[len(parts)-1].kind == carriedSkill {
-		what = append(what, "the instructions of the skills that were used")
-	}
-	return "\n\nAfter the summary " + strings.Join(what, " and ") + " will stand word for word; do not repeat them, but say what of them is done and what is left."
 }
 
 // StillRunning names what of a session runs in the background, a line for each

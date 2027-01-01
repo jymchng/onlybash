@@ -522,7 +522,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, `~/.claude/CLAUDE.md` | same | from all folders above, too; outside the home folder only what nobody else can write ([Folders above the project](configuration.md#folders-above-the-project), `internal/memory/above_test.go`) |
-| what stays after a compaction: the approved plan, used skills, what runs in the background | same | the skills' texts share 25,000 tokens, or a quarter of the conversation if that is less (`internal/runtime/compact_carry_test.go`) |
+| what stays after a compaction: the approved plan, used skills, what runs in the background | same | 5,000 tokens of each skill and 25,000 of all, the newest first; an automatic summary takes at most half of the conversation for it. What is cut or left out is named (`internal/runtime/compact_skills_test.go`) |
 | after a compaction the paths of the last five files that changed | same | of the files that commands in the conversation named (`internal/runtime/compact_changed_test.go`) |
 | automatic compaction stops when the context is full again right after each summary | same | after three in a row (`internal/runtime/compact_refill.go`) |
 | the section `Compact instructions` of `CLAUDE.md` | same | also of `AGENTS.md` (`internal/runtime/compact_whole_test.go`) |
