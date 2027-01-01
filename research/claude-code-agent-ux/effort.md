@@ -39,10 +39,10 @@ screen was looked at (`capture-pane -p` and `-e -p`). OnlyBash's screens, before
 | `/effort auto` | `Effort level set to auto` | same |
 | `/effort status` | `Current effort level: max (…)`; `Effort level: auto (currently medium)` | the same, and where the level comes from |
 | `/effort ultracode` | `Ultracode on (this session only): dynamic workflows on every task. Effort stays medium.`; `Ultracode off. Effort stays medium.`; from the slider with another level `… · Ultracode on` behind it | same |
-| `/effort ` with a space after it | a list of the levels, each with what it is for | the dim hint `[low\|medium\|…]` only |
+| `/effort ` with a space after it | a list of the levels, each with what it is for, above the same dim hint | the dim hint `[low\|medium\|…]` only |
 | ultracode on | a spark in the logo and `ultracode` in the line above the prompt | `ultracode` in the notice at the start and in the line below the prompt |
 | `/effort turbo` | `Unknown option: turbo. Options: low, medium, high, xhigh, max, auto, ultracode [on\|off]` | taken, as a level of the provider's own; a slip or a sentence gets this answer |
-| a new session | `◐ medium · /effort` at the right above the prompt after about a second, gone after about five; typing leaves it. `○` low, `●` high, `◉` xhigh, `◈` max | same, from the start |
+| a new session | `◐ medium · /effort` at the right above the prompt after about a second, gone after about five; typing leaves it. `○` low, `●` high, `◉` xhigh, `◈` max. The same after each change, with `· ultracode` when that is on | same, from the start; `auto` where the model's own level is not known |
 | the first line | `MODEL with high effort` once a level is set, changed in place; without it after `/effort auto` | same |
 
 `Custom…` in the slider is OnlyBash's own: Claude Code takes no other word. It stands below the rest,

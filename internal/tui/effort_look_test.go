@@ -138,13 +138,20 @@ func TestEffortAtTheStart(t *testing.T) {
 	if head := stripANSI(RenderHeader(&m.opts, 100)); strings.Contains(head, "effort") {
 		t.Errorf("a level nobody chose:\n%s", head)
 	}
-	effortSaid(&m, "max")
-	wantIn(t, stripANSI(RenderHeader(&m.opts, 100)), m.opts.Model+" with max effort")
-	m.toast = ""
-	m.sayEffortAtStart()
-	if m.notice() != "◈ max · /effort" {
-		t.Errorf("hint %q", m.notice())
+	// A change shows it again, a question or a mistake does not.
+	for _, c := range [][2]string{{"max", "◈ max · /effort"}, {"ultracode", "◈ max · ultracode · /effort"}, {"ultracode off", "◈ max · /effort"}, {"low --session", "○ low · /effort"}, {"auto", "auto · /effort"}, {"status", ""}, {"hihg", ""}, {"max", "◈ max · /effort"}} {
+		if c[1] == "" {
+			m.toast = ""
+		}
+		if effortSaid(&m, c[0]); m.toast != c[1] {
+			t.Errorf("after %s: %q, want %q", c[0], m.toast, c[1])
+		}
 	}
+	m.toast = "something else"
+	if effortSaid(&m, "max"); m.toast != "something else" {
+		t.Errorf("it took the place of a notice: %q", m.toast)
+	}
+	wantIn(t, stripANSI(RenderHeader(&m.opts, 100)), m.opts.Model+" with max effort")
 	effortSaid(&m, "auto")
 	if head := stripANSI(RenderHeader(&m.opts, 100)); strings.Contains(head, "effort") {
 		t.Errorf("after auto:\n%s", head)

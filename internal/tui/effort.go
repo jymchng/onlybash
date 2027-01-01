@@ -214,6 +214,9 @@ func (m *model) setEffort(c effortChange) {
 		}
 	}
 	m.sessionReply(c.shown, said, failed)
+	if level, session := parseEffort(c.args); !failed && (level != "" && level != "status" || session) {
+		m.showEffort()
+	}
 }
 
 // effortText does what /effort says and tells it, in Claude Code's words where
@@ -334,8 +337,19 @@ var effortSigns = map[string]string{"low": "○ ", "medium": "◐ ", "high": "�
 // sayEffortAtStart shows the level above the prompt for a few seconds after a
 // new conversation has begun, as Claude Code does.
 func (m *model) sayEffortAtStart() {
+	if len(m.opts.History) == 0 && m.opts.InitialPrompt == "" {
+		m.showEffort()
+	}
+}
+
+// effortShown ends the notice of showEffort.
+const effortShown = " · /effort"
+
+// showEffort shows the level above the prompt for a few seconds, at the start
+// and after each change. Another notice stays.
+func (m *model) showEffort() {
 	o := &m.opts
-	if o.Model == "" || o.ScreenReader != "" || len(o.History) > 0 || o.InitialPrompt != "" || m.toast != "" || o.SavedEffort.Taken(m.provider, o.Model, "low") == "" {
+	if o.Model == "" || o.ScreenReader != "" || m.toast != "" && !strings.HasSuffix(m.toast, effortShown) || o.SavedEffort.Taken(m.provider, o.Model, "low") == "" {
 		return
 	}
 	level := firstNonEmptyStr(m.runningEffort(m.provider, o.Model), "auto")
@@ -343,5 +357,5 @@ func (m *model) sayEffortAtStart() {
 	if o.ultracodeOn() {
 		text += " · " + ultracode
 	}
-	m.toast, m.toastUntil = text+" · /effort", time.Now().Add(6*time.Second)
+	m.toast, m.toastUntil = text+effortShown, time.Now().Add(6*time.Second)
 }

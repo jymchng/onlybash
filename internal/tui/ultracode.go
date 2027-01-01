@@ -101,9 +101,11 @@ func (m *model) setUltracode(command, word string) {
 	case on:
 		m.opts.Ultracode = &on
 		m.sessionReply(command, i18n.F("Ultracode on (this session only): dynamic workflows on every task. Effort stays %s.", m.effortWord()), false)
+		m.showEffort()
 	default:
 		m.opts.Ultracode = &on
 		m.sessionReply(command, i18n.F("Ultracode off. Effort stays %s.", m.effortWord()), false)
+		m.showEffort()
 	}
 }
 
