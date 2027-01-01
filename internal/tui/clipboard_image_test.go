@@ -138,6 +138,9 @@ func pressPaste(t *testing.T, m model, sys clipboardSystem, text string) model {
 // answerOf is the message of the one command in cmd that does something: the
 // others only draw the screen again when a notice is over.
 func answerOf(cmd tea.Cmd) tea.Msg {
+	if cmd == nil {
+		return nil
+	}
 	answer := make(chan tea.Msg, 1)
 	var start func(tea.Cmd)
 	start = func(c tea.Cmd) {

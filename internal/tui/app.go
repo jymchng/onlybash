@@ -805,7 +805,7 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 		cmd = tea.Batch(cmd, list)
 	}
 	m.keepNotice(was)
-	if m.toastUntil != was.toastUntil {
+	if m.toast != was.toast || m.toastUntil != was.toastUntil {
 		if ends := m.noticeEnds(); ends != nil {
 			cmd = tea.Batch(cmd, ends)
 		}
