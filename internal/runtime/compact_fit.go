@@ -184,7 +184,8 @@ func leftOutLines(b *strings.Builder, kept []carried) (marks []CarriedPart) {
 }
 
 // typedIntro is what stands before a typed skill, which was perhaps cut before.
-var typedIntro = lazyregexp.New(`(?m)^The user invoked the "[^"]*" skill \(directory: (.*?)\)\. (?:` + loadedNote + `)?Its instructions:$`)
+// The optional sentence is loadedNote.
+var typedIntro = lazyregexp.New(`(?m)^The user invoked the "[^"]*" skill \(directory: (.*?)\)\. (?:It is loaded, do not load it again\. )?Its instructions:$`)
 
 // typedFolder is the folder that the prompt of a typed skill names.
 func typedFolder(text string) string {

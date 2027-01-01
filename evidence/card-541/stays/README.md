@@ -17,4 +17,5 @@ gpt-6-luna over an Anthropic-shaped address, gpt-6.2-sol over an OpenAI-shaped o
 | Case | Before | After |
 | --- | --- | --- |
 | A 15 KB skill (a manual in stages) typed, its first stage done, a file read, `/compact`, then: which command of the next stage comes first? | one run each, without the file: the skill was not carried. luna loaded it again, sol: "the summary doesn't include Stage 1" | carried whole in 6 of 6, answered from it in 6 of 6 |
+| `/compact` at once after that skill's first stage | compacted, without the skill | luna 3 of 3 compacted with the skill, for no gain in one (5.2k to 5.3k tokens shown); sol 3 of 3 refused, nothing changed |
 | A 20 KB skill with a rule for the last line of every answer and for the format of a file, `/compact`, three more prompts | one run each: luna 3 of 3 answers by the rule, sol 0 of 3 | 18 of 18 answers by the rule, the file exact in 6 of 6 |
