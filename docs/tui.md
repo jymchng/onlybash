@@ -234,9 +234,28 @@ Enter a condition you can verify. The confirmation appears immediately below the
 
 The footer shows `◎ /goal active` while the turn runs. After a successful turn, OnlyBash checks the condition against the conversation. If more work is needed, the next turn receives the checker's reason. When the check succeeds, the transcript shows `✔ Goal achieved` and the indicator disappears.
 
-A condition has at most 8,000 characters and may name a limit of its own: `/goal all tests pass, or stop after 20 turns`. The checker is told how many turns and how much time went by. When only the limit was reached, the transcript shows `◎ Goal ended by its own stop rule` with what is still missing.
+A condition has at most 8,000 characters and may name a limit of its own: `/goal all tests pass, or stop after 20 turns`. The checker is told how many turns and how much time went by. When only the limit was reached, the transcript shows `◎ Goal ended by its own stop rule` with what is still missing. When the checker is certain that nothing can meet the condition, the goal ends with `✘ Goal cannot be met` and the reason.
 
 The goal belongs to the session, not to the terminal: it is stored on the session (`PUT /v1/sessions/{id}/goal`), so another terminal showing it (`onlybash agents` → the session, `onlybash attach`, `--resume`) shows `◎ /goal active` and the `/goal` sheet ("driven by another terminal"), and `/goal clear` there stops the loop in the terminal that set it at its next check (`◎ Goal cleared from another terminal`). `/goal <condition>` in a session opened from `onlybash agents` sets that session's goal, and that terminal runs its loop: when the session's turn ends it checks the goal and sends the next `Goal check: …` turn; its notes appear under the session's transcript. Leaving the session pauses that goal until a message is sent there. `/goal`, `/goal clear` and `/goal <condition>` act at once during a turn. Quitting a terminal that drives a goal marks it `paused`. The terminal that opens the conversation next (`--continue`, `--resume`), while no other has it open, takes the goal over, also after the first one was killed: it says so, and goes on with your next message; turns and time count anew. Open `/goal` during a turn to inspect the condition. Esc closes that sheet. In the main conversation, Esc interrupts the turn and pauses the goal. When the provider fails or cannot be reached, the goal stays active and tries again by itself after 30 seconds, 2 and 5 minutes (`◎ /goal waits · tries again at …`; Esc pauses it); then it pauses. After a temporary provider rate limit, the transcript explains the pause and the composer reads `Resend your message to try again`. Quota exhaustion (`usage_limit_reached` or `insufficient_quota`) instead tells you to check provider limits, wait for the reset, or use `/model`; resending immediately does not restore quota. Send a message to resume, or use `/goal clear` (`stop`, `off`, `reset`, `none` and `cancel` too) to discard the condition. Clearing a goal ends its automatic continuation and leaves the conversation available.
+
+### Without the terminal
+
+`/goal` works as the prompt of `-p`, for a script or a CI job:
+
+```sh
+onlybash -p "/goal go test ./... passes, or stop after 10 turns" --permission-mode auto --max-budget-usd 5
+```
+
+The command ends when the check says that the condition holds, that a limit in it was reached, or that it can never hold; also after eight
+continuations in a row without a tool call, as with a [Stop hook](configuration.md#hooks) (`ONLYBASH_STOP_HOOK_BLOCK_CAP`). It then prints the last
+answer, once. `--verbose` shows each check on stderr, as a terminal does by itself. With `--output-format stream-json` the reason of a check that found something missing is a
+`user` line that begins with `Stop hook feedback:`. All of it is one run: `--max-turns`, `--max-budget-usd` and `Ctrl+C` end it, and the
+checks count in its cost.
+
+The exit code is 0 also when the goal was not reached; stderr then says `Goal ended by its own stop rule`, `Goal cannot be met` or `Goal not met`, with the reason. It is 1 when the check
+cannot be made: the provider fails, or the model gave no verdict three times in a row. Give the goal a limit: without one a goal that is never met goes on until a budget ends it.
+The check waits until background agents and commands have ended. A goal may name a skill, as in `onlybash -p "/goal /board BOARD.md"`: the model loads it.
+The goal is not shown in other terminals, and `/goal` as text from standard input is a text like any other.
 
 ## Goal-max (`/goal-max`)
 
@@ -1702,7 +1721,7 @@ others are described [at the top](#starting-a-conversation).
 | `/ship [level] [pr] [+bot]`, `/steward [pr] [+bot]` | Open a pull request for your change, review it and look after it until you merge it; `/steward` only looks after it. `stop` ends the watch. See [skills-and-mcp.md](skills-and-mcp.md#bundled-ship-and-steward). The footer says `watch 10:21`: when it looks again. `Esc` on an empty prompt ends the watch too. |
 | `/schedule`, `/schedule add …` | List the scheduled prompts (PRD-063), or add one: the same arguments as `onlybash schedule add`, with this project as the default folder. It shows the schedule, its expiry and next three times, then asks `Save this schedule? (y/n)`. |
 | `/restart` | Start this terminal's OnlyBash again on the same conversation, also `/update`. Settings, hooks, MCP servers, instructions and skills are read anew. When `onlybash update` or an installer put a new version in place, it is the new version that goes on; the line above the prompt offers that after a turn. During a turn it waits for the end. What runs in the background goes on. It downloads nothing itself. With a new version it does not leave messages that wait or a stashed text behind: it says so and stays. |
-| `/notifications` | What waits for you (a new version, MCP servers that need a sign-in or an approval, the warnings of the start), then the last 50 lines that showed above the prompt for a moment, newest first. |
+| `/notifications` | What waits for you (a new version, MCP servers that need a sign-in or an approval, the warnings of the start), then the last 50 lines that showed above the prompt for a moment, newest first. Such a line goes by itself when its few seconds are over, also while nothing is typed. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
 | `/exit`, `/quit` | [Leave](#leaving-a-conversation). |
 

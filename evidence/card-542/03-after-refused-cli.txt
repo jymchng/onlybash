@@ -1,0 +1,21 @@
+$ onlybash config check
+✓ /tmp/ob-542/home/.onlybash/settings.json
+⚠ /tmp/ob-542/home/.claude/rules/by-project.md: not loaded: a link in a project that leads out of it
+⚠ /tmp/ob-542/home/.claude/rules/circle.md: not loaded: a link that leads in a circle
+⚠ /tmp/ob-542/home/.claude/rules/device.md: not loaded: not a regular file
+⚠ /tmp/ob-542/home/.claude/rules/gone.md: not loaded: a link that leads nowhere
+⚠ /tmp/ob-542/home/.claude/rules/open.md: not loaded: a link to or through a place where another user may write
+⚠ /tmp/ob-542/proj/CLAUDE.md: not loaded: a link with a full path, or one that leads out of the folder
+✓ provider standin (api openai, http://127.0.0.1:30660/v1) ready
+To test the provider itself: onlybash doctor
+
+$ onlybash -p hello
+⚠ The model does not get all instructions:
+/tmp/ob-542/home/.claude/rules/by-project.md: not loaded: a link in a project that leads out of it
+/tmp/ob-542/home/.claude/rules/circle.md: not loaded: a link that leads in a circle
+/tmp/ob-542/home/.claude/rules/device.md: not loaded: not a regular file
+/tmp/ob-542/home/.claude/rules/gone.md: not loaded: a link that leads nowhere
+/tmp/ob-542/home/.claude/rules/open.md: not loaded: a link to or through a place where another user may write
+/tmp/ob-542/proj/CLAUDE.md: not loaded: a link with a full path, or one that leads out of the folder
+/memory lists them all.
+Hello from the stand-in. You said: hello

@@ -1,0 +1,7 @@
+$ onlybash config check
+✓ /tmp/ob-542/home/.onlybash/settings.json
+✓ provider standin (api openai, http://127.0.0.1:30472/v1) ready
+To test the provider itself: onlybash doctor
+
+$ onlybash -p hello
+Hello from the stand-in. You said: hello

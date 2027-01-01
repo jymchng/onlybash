@@ -93,10 +93,10 @@ type Options struct {
 	ScreenReader string           // screen reader mode, by what it was turned on: flag, env or settings
 	EditorMode   string           // editorMode setting: "vim" for vim keys in the prompt
 	VimRemaps    map[string]string
-	PromptColor  string // /color: the prompt bar's ANSI colour ("" dim)
-	replay       map[string]any
-	lines        *lineWriter // of a run whose output a program reads (lineOut)
-	JSONSchema   string      // with PrintResult: the result's JSON Schema (--json-schema)
+	PromptColor  string        // /color: the prompt bar's ANSI colour ("" dim)
+	sent         *printMessage // print mode's message, nil before the first
+	lines        *lineWriter   // of a run whose output a program reads (lineOut)
+	JSONSchema   string        // with PrintResult: the result's JSON Schema (--json-schema)
 	MaxCost      float64
 	spentUSD     float64 // by the messages that print mode has sent
 	SessionTitle string

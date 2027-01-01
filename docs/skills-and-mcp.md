@@ -98,7 +98,8 @@ Research $ARGUMENTS in this project. Name the files.
 - It works in the project folder, uncommitted changes included, unless the agent file
   says `isolation: worktree`.
 - Rules for `Agent(…)` count, by the name in `agent`. Where a run may start no subagents,
-  it reads the skill itself.
+  it reads the skill itself. So does the subagent that was started for the skill: a skill
+  does not start itself again and again.
 - The skill's own commands run before it starts, under the
   [usual conditions](#commands-in-a-skill).
 

@@ -24,7 +24,7 @@ const forkName = "fork"
 
 // forkedSkillKey is task metadata: the skill with context: fork that a
 // subagent runs.
-const forkedSkillKey = "skill"
+const forkedSkillKey = runtime.ForkedSkillKey
 
 // forkedAllowsKey is task metadata: the rules of that skill's allowed-tools,
 // one a line.

@@ -1,0 +1,36 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.221
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-542/proj
+
+❯ hello there
+
+⚠ The model does not get all instructions:
+  /tmp/ob-542/home/.claude/CLAUDE.md: not loaded: a link
+  with a full path, or one that leads out of the folder
+  /tmp/ob-542/home/.claude/rules/shared: not loaded: a link
+  with a full path, or one that leads out of the folder
+  /tmp/ob-542/home/.claude/rules/style.md: not loaded: a
+  link with a full path, or one that leads out of the folder
+  /tmp/ob-542/home/.codex/AGENTS.md: not loaded: a link with
+  a full path, or one that leads out of the folder
+  /memory lists them all.
+Thought for 0s
+
+● Hello from the stand-in. You said: hello there
+
+✻ Brewed for 0s · done 11:33 · 120 tokens
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

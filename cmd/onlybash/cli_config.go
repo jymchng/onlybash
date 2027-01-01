@@ -19,7 +19,9 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
@@ -470,6 +472,13 @@ func configCheck(stdout, stderr io.Writer) int {
 	}
 	for _, p := range unread {
 		fmt.Fprintf(stdout, "⚠ %s\n", termtext.Printable(p.Error())) // it has file names of the project
+	}
+	// Only the files themselves: what they import is listed by /memory.
+	instructions, _ := runtime.ProjectInstructions(context.Background(), wd, nil, memory.Index{})
+	for _, f := range instructions {
+		if f.Why != "" && f.From == "" {
+			fmt.Fprintf(stdout, "⚠ %s: %s\n", termtext.Printable(f.File.Path()), f.Problem())
+		}
 	}
 	cfg, err := config.Load()
 	if err == nil {

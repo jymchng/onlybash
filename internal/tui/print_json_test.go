@@ -127,7 +127,7 @@ func TestStreamedMessage(t *testing.T) {
 func TestPrintJSONPartialAndReplay(t *testing.T) {
 	var buf bytes.Buffer
 	opts := Options{Out: &buf, OutputFormat: "stream-json", Model: "m", PartialMessages: true,
-		replay: map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": "hi"}}}
+		sent: &printMessage{raw: map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": "hi"}}}}
 	if err := printJSON(context.Background(), &opts, "tsk_1", fakeStream(
 		&core.Event{Type: "model.delta", SessionID: "ses_1", Data: map[string]any{"text": "one", "turn": 1.0}},
 		&core.Event{Type: "model.delta", Data: map[string]any{"text": " two", "turn": 1.0}},

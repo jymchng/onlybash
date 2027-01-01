@@ -154,7 +154,7 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 				}
 				return res
 			}
-			if forksSkill(tools, sk) {
+			if forksSkill(cfg, tools, sk) {
 				return e.skillInFork(ctx, cfg, ws, tools, sk, args.Args)
 			}
 			before := cfg.effort

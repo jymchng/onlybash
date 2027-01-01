@@ -17,6 +17,10 @@ type GoalCheck struct {
 	Reason string `json:"reason"`
 	// Limit: only a limit in the goal's own words ended it.
 	Limit bool `json:"limit,omitempty"`
+	// Impossible: nothing the agent can do would meet it.
+	Impossible bool `json:"impossible,omitempty"`
+	// unread: the reply had no verdict.
+	unread bool
 	// Tokens is what the check itself cost.
 	Tokens int64 `json:"tokens"`
 	// CostUSD is nil when the price is not known.
@@ -32,7 +36,9 @@ Goal: %s
 
 A goal may name a limit of its own, such as "or stop after 20 turns". When only that limit is reached, reply with "met": true and "limit": true, and let the reason say what is still missing.
 
-Reply with a JSON object and nothing else: {"met": true|false, "limit": true|false, "reason": "<one sentence: what shows it is met, or what is still missing>"}`
+Some goals can never be met, whatever the agent does: they contradict themselves, or need something the conversation shows cannot be had here. Only when that is certain, reply with "met": false and "impossible": true, and let the reason say why. Slow progress, a failed attempt or the agent saying that it gives up is not enough.
+
+Reply with a JSON object and nothing else: {"met": true|false, "limit": true|false, "impossible": true|false, "reason": "<one sentence: what shows it is met, or what is still missing>"}`
 
 // CheckGoal asks the model whether the session's transcript shows the goal
 // met. The transcript is read, never changed.
@@ -72,8 +78,9 @@ func parseGoalCheck(text string) *GoalCheck {
 	if i, j := strings.Index(text, "{"), strings.LastIndex(text, "}"); i >= 0 && j > i {
 		if json.Unmarshal([]byte(text[i:j+1]), &out) == nil {
 			out.Reason = strings.TrimSpace(out.Reason)
+			out.Impossible = out.Impossible && !out.Met
 			return &out
 		}
 	}
-	return &GoalCheck{Reason: "the check's reply could not be read: " + firstLine(strings.TrimSpace(text), 120)}
+	return &GoalCheck{unread: true, Reason: "the check's reply could not be read: " + firstLine(strings.TrimSpace(text), 120)}
 }

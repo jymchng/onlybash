@@ -24,6 +24,15 @@ const (
 	GoalTurnRest = "» is not met yet: "
 )
 
+// MetaGoal is the task metadata key with the /goal of an onlybash -p run: the
+// run does not end before a check says that the goal is met, or cannot be.
+const MetaGoal = "goal"
+
+// GoalTurn tells the agent what a check of goal found missing.
+func GoalTurn(goal, reason string) string {
+	return GoalTurnHead + goal + GoalTurnRest + strings.TrimSpace(reason) + " Keep working toward it and stop when it is met."
+}
+
 // PersonsWords is a prompt that a person sent, without what they did not write
 // in it: the output of a "!" command, the logs of /debug, the reason of a goal
 // check. Each is cut at the first mark that ends the person's part, so nothing

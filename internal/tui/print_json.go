@@ -89,15 +89,19 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		}
 		initSent = true
 		emit(initLine(opts, sessionID, about))
+		if goal := opts.message().goal; goal != "" {
+			emit(messageLine(sessionID, "assistant", opts.Model, map[string]any{"type": "text", "text": "Goal set: " + goal}))
+		}
 	}
 	replayed := false
 	sendReplay := func() {
-		if replayed || opts.replay == nil {
+		raw := opts.message().raw
+		if replayed || raw == nil {
 			return
 		}
 		replayed = true
 		line := map[string]any{"session_id": sessionID, "parent_tool_use_id": nil, "isReplay": true}
-		for k, v := range opts.replay {
+		for k, v := range raw {
 			line[k] = v
 		}
 		emit(line)
@@ -206,6 +210,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		}
 		withheld.see(opts, ev)
 		waiting.see(opts, ev)
+		sayGoal(opts, ev)
 		given.see(ev)
 		if ev.Type == "subagent.started" {
 			flush()
@@ -270,6 +275,11 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			call, block := toolUse(ev)
 			calls[call.ID] = &openCall{denial: call}
 			emit(messageLine(sessionID, "assistant", opts.Model, block))
+		case "goal.checked":
+			if line := goalFeedback(sessionID, ev); line != nil {
+				flush() // else task.completed says the answer
+				emit(line)
+			}
 		case "hook.started", "hook.finished":
 			if line := hookLine(ev); line != nil {
 				sendInit()

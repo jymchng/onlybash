@@ -168,6 +168,8 @@ type runState struct {
 	// first has it (moved_sections.go).
 	moved bool
 	first string
+	// goal is the goal of an onlybash -p run (goal_run.go).
+	goal runGoal
 	// endedByTool names the turn tool whose success ended the run.
 	endedByTool string
 	// stopReason is why the model's last reply ended.
@@ -464,7 +466,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			return e.answerAlone(st, said)
 		}
 		prompt = cfg.loads(name, "", skills.CommandMarks(name, strings.TrimSpace(args))+text) + hookAdd
-	} else if list, args := cfg.typedSkills(); len(list) > 0 && forksSkill(st.tools, list[0]) {
+	} else if list, args := cfg.typedSkills(); len(list) > 0 && forksSkill(&cfg, st.tools, list[0]) {
 		said, err := e.typedFork(runCtx, &cfg, st, list[0], args)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
@@ -483,7 +485,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			e.failRun(st, err, "failed")
 			return &Result{Elapsed: watch()}, err
 		}
-		prompt = e.preloaded(runCtx, &cfg, ws, st.tools) + text + hookAdd
+		prompt = e.preloaded(runCtx, &cfg, ws, st.tools) + cfg.forkedPrompt(text) + hookAdd
 	}
 	if permissionMode(&cfg) == core.PermPlan && cfg.ModeCeiling != core.PermPlan {
 		// A plan ceiling (a read-only workflow phase) states its own task:
@@ -870,8 +872,13 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				Content: "Deliver the result by calling the " + structuredToolName + " tool with it as the parameters; a plain-text answer is not accepted."})
 			continue
 		}
-		if len(resp.Message.ToolCalls) == 0 && cfg.Hooks != nil {
-			if more := e.stopHook(runCtx, &cfg, st, text); more != "" {
+		if len(resp.Message.ToolCalls) == 0 {
+			more, err := e.notDone(runCtx, &cfg, st, text)
+			if err != nil {
+				e.failRun(st, err, "failed")
+				return finalize(err)
+			}
+			if more != "" {
 				tr.Append(TranscriptEntry{Role: model.RoleUser, Content: more, Timestamp: now()})
 				continue
 			}
@@ -1066,11 +1073,16 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 		}
 		if doneAt != 0 {
-			st.stopRow = 0 // it worked before it said it was done
+			st.stopRow, st.goal.idle = 0, 0 // it worked before it said it was done
 		}
-		if doneAt >= 0 && !stopTurn && cfg.Hooks != nil {
-			// The model says it is done; a Stop hook may disagree.
-			if more := e.stopHook(runCtx, &cfg, st, result.Output); more != "" {
+		if doneAt >= 0 && !stopTurn {
+			// The model says it is done; a Stop hook or its goal may disagree.
+			more, err := e.notDone(runCtx, &cfg, st, result.Output)
+			if err != nil {
+				e.failRun(st, err, "failed")
+				return finalize(err)
+			}
+			if more != "" {
 				for _, call := range resp.Message.ToolCalls[doneAt+1:] {
 					if parallel[call.ID] == nil {
 						tr.Append(TranscriptEntry{Role: model.RoleTool, Content: notRunResult(resp.Message.ToolCalls[doneAt].Name), ToolCallID: call.ID, Name: call.Name, Timestamp: now()})
