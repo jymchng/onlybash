@@ -93,6 +93,12 @@ func normalizePaste(s string) string {
 	return strings.ReplaceAll(s, "\r", "\n")
 }
 
+// typedLine is typed or pasted text for a field of one line: the ends of its lines
+// and other control characters, which would break the screen, are spaces.
+func typedLine(runes []rune) string {
+	return vimOneLine(strings.TrimRight(normalizePaste(string(runes)), "\n"))
+}
+
 // handlePaste puts a bracketed paste into the prompt as Claude Code does. It
 // reports false for a short single-line paste, which the text input inserts
 // itself.
@@ -208,7 +214,7 @@ func (m *model) pasteIDs() map[int]bool {
 // expandPastes swaps each paste token for its text: what is sent. A token
 // typed by hand, with no paste behind it, stays as typed.
 func (m *model) expandPastes(s string) string {
-	return expandTokens(s, m.pastes)
+	return expandTokens(s, m.unmarkedPastes())
 }
 
 // pasteTokenKey makes a paste or image token act as one character, as in Claude
@@ -221,6 +227,9 @@ func (m *model) pasteTokenKey(key string) bool {
 	rs := []rune(v)
 	cur := min(m.input.Position(), len(rs))
 	before, after := string(rs[:cur]), string(rs[cur:])
+	if m.fileMarkKey(key, v, len(before)) {
+		return true
+	}
 	locs := imageTokenRE.FindAllStringSubmatchIndex(v, -1)
 	images := len(locs)
 	for i, loc := range append(locs, pasteTokenRE.FindAllStringSubmatchIndex(v, -1)...) {
@@ -355,4 +364,13 @@ func (m *model) rowKey(key string) bool {
 func (m *model) setCursor0() bool {
 	m.input.SetCursor(0)
 	return true
+}
+
+// shownLines is shownText for a text of several lines.
+func shownLines(text string) string {
+	lines := strings.Split(text, "\n")
+	for i := range lines {
+		lines[i] = shownText(lines[i])
+	}
+	return strings.Join(lines, "\n")
 }

@@ -28,12 +28,10 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/skills"
-	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 type skillsSheet struct {
@@ -102,7 +100,7 @@ func (m *model) handleSkillsKey(msg tea.KeyMsg) tea.Cmd {
 			}
 		default:
 			if msg.Type == tea.KeyRunes || msg.Type == tea.KeySpace {
-				s.query += string(msg.Runes)
+				s.query += typedLine(msg.Runes)
 				if msg.Type == tea.KeySpace && len(msg.Runes) == 0 {
 					s.query += " "
 				}
@@ -302,10 +300,8 @@ func (m *model) renderSkillsSheet(width int) string {
 			}
 		}
 	}
-	for _, p := range s.problems {
-		for _, l := range strings.Split(ansi.Wrap("⚠ "+termtext.Printable(p), max(10, width-4), "/"), "\n") { // names the file: whole
-			b.WriteString("  " + st.yellow.Render(l) + "\n")
-		}
+	for _, l := range skillProblems(s.problems, width, m.height-strings.Count(b.String(), "\n")-5) { // the hint and the status line
+		b.WriteString("  " + st.yellow.Render(l) + "\n")
 	}
 	hint := i18n.T("↑/↓ to navigate · space to change · / to search · t to sort · esc to close")
 	if s.searching {

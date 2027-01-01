@@ -316,7 +316,7 @@ func (s *Server) closeSession(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, errConflict("session is already closed"))
 		return
 	}
-	sess.Background = false
+	sess.SetBackground(false)
 	sess.Status = core.SessionStopped
 	sess.UpdatedAt = core.Now()
 	if err := s.deps.Store.UpdateSession(r.Context(), sess, sess.Version); err != nil {
@@ -952,7 +952,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			sess.Title, sess.TitleAuto = *in.Title, false
 		}
 		if in.Background != nil {
-			sess.Background = *in.Background
+			sess.SetBackground(*in.Background)
 		}
 		if in.CopyOf != "" {
 			sess.CopyOf, sess.Branched = in.CopyOf, in.Background == nil

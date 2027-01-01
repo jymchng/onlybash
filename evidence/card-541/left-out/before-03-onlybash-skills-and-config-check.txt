@@ -1,0 +1,30 @@
+warning: /data/workspace/wt/tmp-541/w/home/.claude/skills/open/SKILL.md: unterminated YAML frontmatt
+er
+/notes-only     user  Only a header
+/release-notes  user  Write release notes
+
+---- config check
+✓ /data/workspace/wt/tmp-541/w/home/.onlybash/settings.json
+⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/open/SKILL.md: unterminated YAML frontmatter
+✓ provider standin (api openai, http://127.0.0.1:23508/v1) ready
+To test the provider itself: onlybash doctor
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

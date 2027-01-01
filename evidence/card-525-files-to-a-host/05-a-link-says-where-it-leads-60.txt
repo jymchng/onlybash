@@ -1,0 +1,40 @@
+
+⚠ Goes to gpu with this prompt:
+  /tmp/x/proj/plan (new).txt
+
+❯ [File plan (new).txt → gpu] what does it say?
+
+⚠ /tmp/x/proj/plan (new).txt was sent
+  to gpu.
+
+Thought for 0s
+
+● Hello from the stand-in. You said:
+  2f51097c575e763c9fe76fde0a/plan (new).txt' what does it
+  say?
+
+✻ Pondered for 0s · done 06:27 · 120 tokens
+
+❯ run: cat
+  /tmp/x/there/.onlybash/received/*/pl
+  an*
+
+● Bash(cat /tmp/x/there/.onlybash/re…)
+  ⎿  The plan is to ship on Friday.
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":109,"exit_code":0,"ok":true,"output_truncat
+  ed":false,"stderr":"","stdout":"The plan is to ship on
+  Friday.\n","timed_out":false}
+
+✻ Noodled for 0s · done 06:27 · 240 tokens
+
+⚠ Goes to gpu with this prompt:
+  /tmp/x/proj/notes.txt (a link to
+  /tmp/x/proj/plan (new).txt)
+───────────────────────────────────────────────── gpu:demo ─
+❯ [File notes.txt (a link to plan (new).txt) → gpu]
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

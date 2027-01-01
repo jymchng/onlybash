@@ -125,6 +125,7 @@ func (p *terminal) drawnAnew(name string) {
 		})
 		return last
 	}
+	p.waitGone(passing)
 	was := rest()
 	p.keys("C-l")
 	if now := rest(); now != was {

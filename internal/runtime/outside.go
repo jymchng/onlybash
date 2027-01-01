@@ -111,6 +111,9 @@ func (cfg *Config) mayReach(p string, write bool) bool {
 			return true
 		}
 	}
+	if in(config.ReceivedDir()) {
+		return true
+	}
 	for _, home := range []string{config.Home(), expandHome("~/.claude")} {
 		for _, name := range []string{"skills", "plugins", "rules", "agents", "commands", "CLAUDE.md", "AGENTS.md", "ONLYBASH.md"} {
 			if in(filepath.Join(home, name)) {

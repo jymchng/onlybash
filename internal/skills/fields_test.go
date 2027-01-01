@@ -29,11 +29,11 @@ func TestSkillFields(t *testing.T) {
 	}
 
 	long := strings.Repeat("d", 1000)
-	sk, _, _, _ = parse("---\ndescription: " + long + "\nwhen_to_use: " + long + "\nmodel: inherit\neffort: extreme\narguments: a b\n---\n")
+	sk, _, _, _ = parse("---\ndescription: " + long + "\nwhen_to_use: " + long + "\nmodel: inherit\neffort: hihg\narguments: a b\n---\n")
 	if n := len(sk.Description + sk.WhenToUse); n != MaxListed || sk.Model != "" || sk.Effort != "" || len(sk.Arguments) != 2 {
 		t.Errorf("%d %q %q %q", n, sk.Model, sk.Effort, sk.Arguments)
 	}
-	if !slices.Equal(sk.Unused, []string{"effort: extreme"}) {
+	if !slices.Equal(sk.Unused, []string{"effort: hihg"}) {
 		t.Errorf("unused: %q", sk.Unused)
 	}
 }

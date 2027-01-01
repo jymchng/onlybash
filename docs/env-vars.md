@@ -71,7 +71,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_FORWARD_SUBAGENT_TEXT` | `CLAUDE_CODE_FORWARD_SUBAGENT_TEXT` | `1` prints the messages of subagents with `-p --output-format stream-json`, as `--forward-subagent-text` |
 | `ONLYBASH_RESTRICTED` | `CLAUDE_CODE_RESTRICTED` | `1` starts a restricted conversation, as `--restricted`; no value switches the flag off |
 | `ONLYBASH_SAFE_MODE` | `CLAUDE_CODE_SAFE_MODE` | `1` starts in safe mode, as `--safe-mode` (not with `--bg`) |
-| `ONLYBASH_EFFORT_LEVEL` | `CLAUDE_CODE_EFFORT_LEVEL` | reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
+| `ONLYBASH_EFFORT_LEVEL` | `CLAUDE_CODE_EFFORT_LEVEL` | reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh`, `max` or [a level of your own](configuration.md#a-level-of-your-own); `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
 | `MAX_THINKING_TOKENS` | same name | `0`: the model answers without thinking, where it can ([Reasoning effort](configuration.md#reasoning-effort)); a positive number turns thinking on, whatever `alwaysThinkingEnabled` says. The number itself does nothing: the effort level says how much |
 | `MAX_STRUCTURED_OUTPUT_RETRIES` | same name | after how many answers without the form of `--json-schema` a run fails (default 5); also for an agent of a workflow with a `schema` |
 | `ONLYBASH_AUTO_MODE_MODEL` | `CLAUDE_CODE_AUTO_MODE_MODEL` | full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
@@ -103,7 +103,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_TOOL_CONCURRENCY` | (OnlyBash's own) | the older name of ONLYBASH_MAX_TOOL_USE_CONCURRENCY, which wins |
 | `ONLYBASH_TOOL_OUTPUT_SPILL_MAX` | (OnlyBash's own) | largest file, in bytes, kept for a command whose output outgrew its tool result (default 67108864); it ends earlier when the disk has less than 512 MB free |
 | `ONLYBASH_MAX_RETRY_WAIT_MS` | (OnlyBash's own) | most time a model request spends waiting between retries, in ms (default 300000); a provider asking for longer fails at once |
-| `ONLYBASH_EXTRA_BODY` | `CLAUDE_CODE_EXTRA_BODY` | JSON object merged into the top level of every model request body |
+| `ONLYBASH_EXTRA_BODY` | `CLAUDE_CODE_EXTRA_BODY` | JSON object merged into the top level of every model request body; an effort above `maxEffortLevel` is left out |
 | `ONLYBASH_MAX_OUTPUT_TOKENS` | `CLAUDE_CODE_MAX_OUTPUT_TOKENS` | output token cap per reply (default 128000; a model with a lower limit is retried at it) |
 | `ONLYBASH_ENABLE_GATEWAY_MODEL_DISCOVERY` | `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY` | turn on discoverModels for the active provider: /model lists <baseUrl>/models |
 | `ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS` | `CLAUDE_CODE_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS` | timeout of a <baseUrl>/models request in ms (default 4000) |
@@ -164,7 +164,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_EXPERIMENTAL_AGENT_TEAMS` | `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | agent teams: a conversation and its agents share one task list (default off) |
 | `ONLYBASH_SUBAGENT_MODEL` | `CLAUDE_CODE_SUBAGENT_MODEL` | model for subagents when neither the call nor the agent file [names one](agents.md#model) (default: the parent's), except the built-in Explore and Plan |
 | `ONLYBASH_SUBAGENT_MODEL_FORCE` | `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` | `1` runs every subagent, teammate and workflow agent on `ONLYBASH_SUBAGENT_MODEL`, or without it on the conversation's model, whatever the call or the file names |
-| `ONLYBASH_SUBAGENT_EFFORT` | `CLAUDE_CODE_SUBAGENT_EFFORT` | reasoning effort of subagents and workflow agents when nothing else names one: `low`, `medium`, `high`, `xhigh` or `max` (default: the conversation's, on the same model) |
+| `ONLYBASH_SUBAGENT_EFFORT` | `CLAUDE_CODE_SUBAGENT_EFFORT` | reasoning effort of subagents and workflow agents when nothing else names one: `low`, `medium`, `high`, `xhigh`, `max` or [a level of your own](configuration.md#a-level-of-your-own) (default: the conversation's, on the same model) |
 | `ONLYBASH_DISABLE_EXPLORE_PLAN_AGENTS` | `CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS` | set to 1 to remove the built-in [subagents](agents.md#built-in) Explore and Plan |
 | `ONLYBASH_CONFIG_DIR` | `CLAUDE_CONFIG_DIR` | per-user directory (default ~/.onlybash); ONLYBASH_HOME wins |
 | `ONLYBASH_RESUME_HINT_COMMAND` | `CLAUDE_CODE_RESUME_HINT_COMMAND` | for a script that starts OnlyBash: the name to print instead of `onlybash` in `Resume this session with:` (letters, digits, `-` and `_`; not from a settings file) |
@@ -425,7 +425,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_WINDOWS_SHELL_LAUNCHER` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_WORKFLOWS` | ✅ `ONLYBASH_DISABLE_WORKFLOWS`: no workflow scripts (settings disableWorkflows) |
 | `CLAUDE_CODE_DROP_UNAVAILABLE_DEFERRED_TOOL` | — a deferred call whose tool is gone is kept; a prompt drops it |
-| `CLAUDE_CODE_EFFORT_LEVEL` | ✅ `ONLYBASH_EFFORT_LEVEL`: reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
+| `CLAUDE_CODE_EFFORT_LEVEL` | ✅ `ONLYBASH_EFFORT_LEVEL`: reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh`, `max` or [a level of your own](configuration.md#a-level-of-your-own); `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
 | `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS` | — Agent SDK behaviour |
 | `CLAUDE_CODE_EMIT_STARTUP_TIMING` | — Agent SDK behaviour |
 | `CLAUDE_CODE_ENABLE_AUTO_MODE` | — a Claude Code feature OnlyBash does not have |
@@ -447,7 +447,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | ✅ `ONLYBASH_EXPERIMENTAL_AGENT_TEAMS`: agent teams: a conversation and its agents share one task list (default off) |
 | `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` | — a Claude Code experiment |
 | `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS` | — no MCP events |
-| `CLAUDE_CODE_EXTRA_BODY` | ✅ `ONLYBASH_EXTRA_BODY`: JSON object merged into the top level of every model request body |
+| `CLAUDE_CODE_EXTRA_BODY` | ✅ `ONLYBASH_EXTRA_BODY`: JSON object merged into the top level of every model request body; an effort above `maxEffortLevel` is left out |
 | `CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS` | — the read tool is capped by the run's max_tool_output |
 | `CLAUDE_CODE_FORCE_SESSION_PERSISTENCE` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_FORCE_STRIKETHROUGH` | — terminal behaviour of Claude Code's own UI |
@@ -562,7 +562,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_STARTUP_FAILURE_RESULTS` | — Agent SDK behaviour |
 | `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` | ✅ `ONLYBASH_STOP_HOOK_BLOCK_CAP`: how often in a row a Stop hook may keep a run going (default 8; a tool call resets the count, and a run has at most 50) |
 | `CLAUDE_CODE_STRICT_INLINE_SHELL_RM_PROMPT` | — dangerous removals always ask (docs/configuration.md) |
-| `CLAUDE_CODE_SUBAGENT_EFFORT` | ✅ `ONLYBASH_SUBAGENT_EFFORT`: reasoning effort of subagents and workflow agents when nothing else names one: `low`, `medium`, `high`, `xhigh` or `max` (default: the conversation's, on the same model) |
+| `CLAUDE_CODE_SUBAGENT_EFFORT` | ✅ `ONLYBASH_SUBAGENT_EFFORT`: reasoning effort of subagents and workflow agents when nothing else names one: `low`, `medium`, `high`, `xhigh`, `max` or [a level of your own](configuration.md#a-level-of-your-own) (default: the conversation's, on the same model) |
 | `CLAUDE_CODE_SUBAGENT_HISTORY` | — subagent settings OnlyBash does not have (see ONLYBASH_SUBAGENT_MODEL) |
 | `CLAUDE_CODE_SUBAGENT_MODEL` | ✅ `ONLYBASH_SUBAGENT_MODEL`: model for subagents when neither the call nor the agent file [names one](agents.md#model) (default: the parent's), except the built-in Explore and Plan |
 | `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` | ✅ `ONLYBASH_SUBAGENT_MODEL_FORCE`: `1` runs every subagent, teammate and workflow agent on `ONLYBASH_SUBAGENT_MODEL`, or without it on the conversation's model, whatever the call or the file names |

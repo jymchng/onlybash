@@ -69,7 +69,7 @@ func TestOutsideTheWorkingFolders(t *testing.T) {
 // Whoever asks: a skill, the task, or nobody.
 func TestEffortCapHolds(t *testing.T) {
 	cfg := &Config{Agent: &core.Agent{Model: "m"}, EffortCap: func(id string) string { return map[string]string{"m": "low"}[id] }}
-	for _, want := range []string{"max", "low", ""} {
+	for _, want := range []string{"max", "low", "", "turbo", "MAX"} { // a level without a rank passes no limit (card #539)
 		if cfg.effort = want; taskEffort(cfg) != "low" {
 			t.Errorf("%q asked: %q", want, taskEffort(cfg))
 		}
@@ -77,5 +77,8 @@ func TestEffortCapHolds(t *testing.T) {
 	cfg.Agent.Model = "other"
 	if cfg.effort = "max"; taskEffort(cfg) != "max" {
 		t.Error("another model is capped")
+	}
+	if cfg.effort = "turbo"; taskEffort(cfg) != "turbo" {
+		t.Error("a level of one's own without a limit")
 	}
 }

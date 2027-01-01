@@ -24,11 +24,16 @@ type ModelSetting struct {
 // EffortLevels are the reasoning effort levels, lowest first.
 var EffortLevels = model.EffortLevels
 
-// savedEfforts are the levels a settings file may hold; max is for one
+// savedEfforts are the known levels a settings file may hold; max is for one
 // session only.
 var savedEfforts = EffortLevels[:4]
 
-func savesEffort(level string) bool { return slices.Contains(savedEfforts, level) }
+// savesEffort reports whether a settings file may hold level: one of
+// savedEfforts, or a level of the provider's own.
+func savesEffort(level string) bool {
+	read, _ := model.ReadEffort(level)
+	return read != "" && read == level && level != "max"
+}
 
 // EffortSettings is what the settings files say about reasoning effort. A
 // value does not change; Save returns a new one.
@@ -36,6 +41,7 @@ type EffortSettings struct {
 	layers    []effortLayer // lowest first
 	providers *Settings
 	arg       *Settings
+	limits    []effortLayer // read again since (WithLimits), nil: those of layers
 }
 
 type effortLayer struct {
@@ -56,7 +62,7 @@ func (l *effortLayer) cap(id string) string {
 			break
 		}
 	}
-	if !savesEffort(most) { // max, or no level
+	if !slices.Contains(savedEfforts, most) { // max, or no level that has a rank
 		return ""
 	}
 	return most
@@ -67,14 +73,33 @@ func (l *effortLayer) cap(id string) string {
 func (e *EffortSettings) Cap(id string) string {
 	out := ""
 	if e != nil {
-		for i := range e.layers {
-			out = lowerEffort(out, e.layers[i].cap(id))
+		layers := e.layers
+		if e.limits != nil {
+			layers = e.limits
+		}
+		for i := range layers {
+			out = lowerEffort(out, layers[i].cap(id))
 		}
 	}
 	return out
 }
 
-// lowerEffort is the lower of two levels; "" is no level.
+// WithLimits is e with the limits that the files have now: a run reads them
+// each time, while the levels hold from the start of a conversation.
+func (e *EffortSettings) WithLimits() *EffortSettings {
+	if e == nil {
+		return nil
+	}
+	now, err := LoadEffort(e.arg)
+	if err != nil {
+		return e
+	}
+	next := *e
+	next.limits = append([]effortLayer{}, now.layers...)
+	return &next
+}
+
+// lowerEffort is the lower of two levels that have a rank; "" is no level.
 func lowerEffort(a, b string) string {
 	if a == "" || b != "" && slices.Index(EffortLevels, b) < slices.Index(EffortLevels, a) {
 		return b
@@ -83,9 +108,13 @@ func lowerEffort(a, b string) string {
 }
 
 // CappedEffort is the level to ask a model for when level is wanted and most
-// is its Cap. Without a wanted level the provider's default counts, which can
+// is its Cap. A level that has no rank may be above it, so the Cap itself is
+// asked for. Without a wanted level the provider's default counts, which can
 // be above: high for a Claude, medium or nothing known for the others.
 func CappedEffort(id, level, most string) string {
+	if level != "" && most != "" && !model.KnownEffort(level) {
+		return most
+	}
 	if level != "" {
 		return lowerEffort(level, most)
 	}
@@ -243,6 +272,21 @@ func (e *EffortSettings) Taken(provider, id, level string) string {
 		efforts = p.Reasoning.Efforts
 	}
 	return model.TakenEffort(model.Wire(p.API), efforts, id, level)
+}
+
+// TakesOwn reports whether a level that is none of EffortLevels can reach the
+// model: it takes levels, no Cap is in force and reasoning.efforts, if set,
+// has one.
+func (e *EffortSettings) TakesOwn(provider, id string) bool {
+	if e == nil {
+		return true
+	}
+	if e.Cap(id) != "" || e.Taken(provider, id, "low") == "" {
+		return false
+	}
+	_, p, ok := e.providers.LookupProvider(provider)
+	return !ok || model.Wire(p.API) == model.WireAnthropic || p.Reasoning == nil || p.Reasoning.Efforts == nil ||
+		slices.ContainsFunc(p.Reasoning.Efforts, func(l string) bool { return !model.KnownEffort(l) })
 }
 
 // ThinkingStops reports whether requests can turn the model's thinking off.

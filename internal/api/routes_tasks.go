@@ -289,6 +289,7 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		s.answerSubmitted(w, r, existing, agent.ID, &in)
 		return
 	}
+	s.received.taken(task.Metadata[core.MetaPastedImages])
 	if archived {
 		s.unarchive(r.Context(), task.SessionID)
 	}

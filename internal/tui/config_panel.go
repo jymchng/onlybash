@@ -186,7 +186,7 @@ func (m *model) handleConfigKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	switch {
 	case typed && (v.searching || key != " " && key != "q"):
 		if v.searching || key != "/" {
-			v.query += string(msg.Runes)
+			v.query += typedLine(msg.Runes)
 		}
 		v.searching, v.sel = true, 0
 	case key == "backspace" && v.searching:

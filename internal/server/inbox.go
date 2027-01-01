@@ -580,7 +580,7 @@ func (in *inbox) closeSession(ctx context.Context, m *core.Message, hosted strin
 		if err != nil {
 			break
 		}
-		cur.Background = false
+		cur.SetBackground(false)
 		cur.Status = core.SessionStopped
 		cur.UpdatedAt = core.Now()
 		if err = in.srv.Store.UpdateSession(ctx, cur, cur.Version); err == nil || !errors.Is(err, store.ErrConflict) {
