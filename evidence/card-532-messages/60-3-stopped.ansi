@@ -1,0 +1,30 @@
+
+[38;5;245m✻ Pondered for 0s · done 03:48 · 100 tokens · $0.01[39m
+
+[38;5;42m●[39m Agent "read a" finished[38;5;245m · 0s
+
+[38;5;42m●[39m Agent "read a" finished[38;5;245m · 1s
+
+[38;5;205m● [39m"read a" and "read b" were stopped from writing to each
+  other
+  [38;5;245m⎿ [39m [38;5;245m10 messages in a row only answered one another. Each[39m
+     [38;5;245mstill finishes its own task.[39m
+
+[38;5;42m●[39m Agent "read a" finished[38;5;245m · 0s
+
+[38;5;42m●[39m Agent "read b" finished[38;5;245m · 13s[39m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHeard: <task-notification>
+  "read a" and "read b" were stopped from writing to each
+  other: 10 messages in a row only answered one another.
+  Each still finishes its own task.
+  Background agent "read b" (bob) fin
+
+[38;5;245m✻ Noodled for 0s · done 03:49 · 100 tokens · $0.01[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;203m⏵⏵ bypass permissions on[38;5;245m · ← for agents[39m
+

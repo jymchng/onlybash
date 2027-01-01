@@ -60,6 +60,7 @@ type Executor struct {
 	stopsEnd  context.CancelFunc
 	// leased stops each run that holds a task lease, subagents' too.
 	leased map[string]func()
+	lost   sync.Map // the tasks that run here and are not this server's any more (abandoned.go)
 	leases leaseKeeper
 	// children are the subagents' runs, apart from inflight, which counts
 	// the turns that keep the daemon up.
@@ -245,10 +246,7 @@ func (e *Executor) lease(ctx context.Context, taskID string, cancel func()) (rel
 	if !ok {
 		return func() {}, nil, nil
 	}
-	ttl := 30 * time.Second
-	if e.srv.Config != nil && e.srv.Config.LeaseTTL > 0 {
-		ttl = e.srv.Config.LeaseTTL
-	}
+	ttl := e.srv.leaseTTL()
 	owner := core.NewID("run_") // of this run alone: it never releases a later one's
 	if c, ok := st.(store.TaskClaimStore); ok {
 		task, err = c.ClaimedTask(ctx, taskID, owner, ttl)
@@ -264,9 +262,10 @@ func (e *Executor) lease(ctx context.Context, taskID string, cancel func()) (rel
 	e.mu.Lock()
 	e.leased[owner] = cancel
 	e.mu.Unlock()
-	drop := e.leases.keep(st, taskID, owner, ttl)
+	drop := e.leases.keep(st, taskID, owner, ttl, func() { e.lost.Store(taskID, true); cancel() })
 	return func() {
 		drop()
+		defer e.lost.Delete(taskID)
 		e.flushEvents(taskID) // the run's last writes
 		// Its own context: the run's may have been cancelled.
 		rctx, done := context.WithTimeout(context.Background(), 5*time.Second)
@@ -671,9 +670,13 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			ctx = runtime.PaidFrom(ctx, back.within)
 		}
 	}
-	var within *runtime.BudgetMeter
-	if runtime.SpentInScript(ctx) == nil { // a workflow counts its agents itself
-		within = runtime.BudgetOf(ctx)
+	paidBy := conversation
+	if main := e.asideOf(ctx, task); main != "" {
+		of, paidBy = main, main
+	}
+	within, script := runtime.BudgetOf(ctx), (*runtime.BudgetMeter)(nil)
+	if runtime.SpentInScript(ctx) != nil { // a workflow counts its agents itself
+		within, script = nil, within
 	}
 	switch {
 	case within != nil: // it spends from the budget of the turn that started it
@@ -687,7 +690,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 		return
 	}
-	spent := s.spentBy(task, tally, agent.Provider, conversation, of)
+	spent := s.spentBy(task, tally, agent.Provider, paidBy, of)
 	if add := runtime.SpentInScript(ctx); add != nil { // an agent of a workflow, or one of its agents
 		count := spent
 		spent = func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
@@ -709,6 +712,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Spent:          spent,
 		SessionBudget:  budget,
 		Within:         within,
+		Script:         script,
 		Telemetry:      e.telemetry(ctx, task, conversation, depth > 0 || conversation != session.ID),
 		RepeatNotice:   config.RepeatCallNotice(flag),
 		DefaultTimeout: 120 * time.Second,
@@ -918,7 +922,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if depth > 0 {
 		cfg.Roster = talk.roster(ctx)
 	}
-	engine.SetDelegator(e.delegatorFor(task, depth))
+	at := depth
+	if at == 0 && s.teams.of(session.ID) == nil {
+		at = len(below) // written to again, a subagent stands where it did
+	}
+	engine.SetDelegator(e.delegatorFor(task, at))
 	if s.ext != nil && s.ext.localProjects && (depth == 0 || forked != nil) && projectWorkdir(task) != "" && !bare {
 		in := &sessionTrees{e: e, task: task, session: session, agent: agent, cfg: &cfg, engine: engine}
 		defer in.close()
@@ -959,6 +967,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	settle()
 	e.interruptHooks(ctx, task, session, err != nil && ctx.Err() != nil)
 	switch {
+	case e.isLost(task.ID): // what became of it, another server says
+		e.report(out, "", errLost)
 	case err == nil:
 		e.finish(ctx, task, session, result, started, hold.take())
 		e.notifySpawner(ctx, task, session, "completed", result.Output)
@@ -1054,6 +1064,9 @@ func (e *Executor) fail(ctx context.Context, task *core.Task, cause error) {
 
 // failWith is fail with more data for the task.failed event.
 func (e *Executor) failWith(ctx context.Context, task *core.Task, cause error, data map[string]any) {
+	if e.isLost(task.ID) {
+		return
+	}
 	slog.Warn("task failed", "task_id", task.ID, "err", cause)
 	task.Error = cause.Error()
 	now := core.Now()
@@ -1104,6 +1117,9 @@ func (e *Executor) transition(ctx context.Context, task *core.Task, next core.Ta
 	if _, err := task.State.TransitionTo(next); err != nil {
 		return err
 	}
+	if e.isLost(task.ID) {
+		return errLost
+	}
 	prevVersion := task.Version
 	prevState := task.State
 	e.setState(task, next)
@@ -1123,6 +1139,9 @@ func (e *Executor) transition(ctx context.Context, task *core.Task, next core.Ta
 }
 
 func (e *Executor) recordEvent(ctx context.Context, task *core.Task, session *core.Session, ev core.Event) {
+	if e.isLost(task.ID) {
+		return
+	}
 	ev.ID = core.NewID(core.PrefixEvent)
 	ev.TaskID = task.ID
 	// The store numbers the events. The runtime's own number would leave a gap
@@ -1324,7 +1343,7 @@ func (e *Executor) releaseAfter(ctx context.Context, task *core.Task) {
 	if task.SessionID == "" {
 		return
 	}
-	tasks, err := e.srv.Store.ListTasks(context.WithoutCancel(ctx), store.TaskFilter{SessionID: task.SessionID})
+	tasks, err := e.srv.Store.ListTasks(context.WithoutCancel(ctx), store.TaskFilter{SessionID: task.SessionID, NoTexts: true})
 	for _, t := range tasks {
 		if t.ID != task.ID && !t.State.Terminal() {
 			return
@@ -1349,7 +1368,7 @@ func (e *Executor) releaseSession(ctx context.Context, sess *core.Session) {
 // of runs that keep nothing: one that has is a conversation from before this
 // run, never the run's to delete.
 func (e *Executor) onlyTask(ctx context.Context, sessionID, taskID string) bool {
-	tasks, err := e.srv.Store.ListTasks(context.WithoutCancel(ctx), store.TaskFilter{SessionID: sessionID})
+	tasks, err := e.srv.Store.ListTasks(context.WithoutCancel(ctx), store.TaskFilter{SessionID: sessionID, NoTexts: true})
 	if err != nil {
 		slog.Warn("no session persistence: session kept", "session_id", sessionID, "err", err)
 		return false
@@ -1575,7 +1594,10 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		}
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
-	last := newestTopLevelTask(ctx, s.Store, session.ID)
+	last, err := e.asOpened(ctx, session, newestTopLevelTask(ctx, s.Store, session.ID))
+	if err != nil {
+		return nil, err
+	}
 	flag := taskFlag(last)
 	run, req, err := e.sessionHooks(ctx, session, last)
 	if err != nil {

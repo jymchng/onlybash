@@ -36,6 +36,7 @@ import (
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/remote"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -56,6 +57,7 @@ type remoteHub struct {
 	mu        sync.Mutex
 	followers map[string]*follower
 	readTo    map[string]int64 // mirror + remote task → last event read for messages
+	gate      noticeGate       // remote_flood.go
 	ctx       context.Context
 	cancel    context.CancelFunc
 	wg        sync.WaitGroup
@@ -72,6 +74,7 @@ func newRemoteHub(s *Server, reg *remote.Registry) *remoteHub {
 func (h *remoteHub) close() error {
 	h.cancel()
 	h.wg.Wait()
+	h.gate.close()
 	h.reg.Close() // SSH tunnels and shared connections (PRD-013)
 	return nil
 }
@@ -320,7 +323,11 @@ func (h *remoteHub) AcceptSpawn(ctx context.Context, raw []byte, key string) (an
 		Prompt: strings.TrimSpace(body.Prompt), Name: body.Name, Model: body.Model, Effort: body.Effort,
 		PermissionMode: body.PermissionMode, Isolation: body.Isolation, ToolCallID: body.Origin.ToolCallID,
 	}
-	res, err := sp.spawnHere(ctx, req, spawnHow{claimKey: claim, find: find, origin: origin, dir: dir})
+	how := spawnHow{claimKey: claim, find: find, origin: origin, dir: dir}
+	if mode := api.SpeaksAtMost(ctx); mode != "" {
+		how.meta = map[string]string{core.MetaSpeaksAtMost: string(mode)}
+	}
+	res, err := sp.spawnHere(ctx, req, how)
 	if err != nil {
 		return nil, api.NewError(http.StatusBadRequest, "spawn_failed", err.Error())
 	}
@@ -378,7 +385,10 @@ func (h *remoteHub) prepareWorkspace(ctx context.Context, body remoteSpawnBody) 
 		}
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 		defer cancel()
-		if out, err := exec.CommandContext(cctx, "git", "clone", "--quiet", "--", src, dest).CombinedOutput(); err != nil {
+		clone := exec.CommandContext(cctx, "git", "clone", "--quiet", "--", src, dest)
+		sandbox.KillAll(clone)
+		if out, err := clone.CombinedOutput(); err != nil {
+			_ = os.RemoveAll(dest) // a git that is killed leaves what it has
 			return "", errs.Errorf("git clone: %v: %s", err, strings.TrimSpace(string(out)))
 		}
 		if ref := strings.TrimSpace(ws.Git.Ref); ref != "" {

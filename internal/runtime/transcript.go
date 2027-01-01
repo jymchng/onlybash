@@ -147,7 +147,7 @@ func (t *Transcript) Load() error {
 	defer func() { t.loadedLocked(info, kept) }()
 	data, err := kept, error(nil)
 	if !ok {
-		data, err = os.ReadFile(t.path)
+		data, err = disk.ReadFile(t.path)
 	}
 	if errors.Is(err, os.ErrNotExist) {
 		t.resetCacheLocked(nil)

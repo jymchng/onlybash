@@ -1,0 +1,3 @@
+$ onlybash -p spend\ it\ all --max-budget-usd 3 
+onlybash: budget exceeded: this turn cost $4.0010, with its subagents, of its $3.00 (--max-budget-usd, or the max_budget of the agent or task). To go on, send “continue”, which starts a turn with the whole budget, or raise it
+exit 1 after 1 s

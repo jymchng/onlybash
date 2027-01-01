@@ -1,0 +1,158 @@
+
+=== screen -U /onlybash --dangerously-skip-permissions, 100 columns
+❯ tell a story
+
+  word150 and word151 and word152 and word153 and word154 and word155 and word156 and word157 and
+  word158 and word159 and word160 and word161 and word162 and word163 and word164 and word165 and
+  word166 and word167 and word168 and word169 and word170 and word171 and word172 and word173 and
+  word174 and 世界 שלום
+
+  word175 and word176 and word177 and word178 and word179 and word180 and word181 and word182 and
+  word183 and word184 and word185 and word186 and word187 and word188 and word189 and word190 and
+  word191 and word192 and word193 and word194 and word195 and word196 and word197 and word198 and
+  word199 and 世界 שלום
+
+  word200 and word201 and word202 and word203 and word204 and word205 and word206 and word207 and
+  word208 and word209 and word210 and word211 and word212 and word213 and word214 and word215 and
+  word216 and word217 and word218 and word219 and word220 and word221 and word222 and word223 and
+  word224 and 世界 שלום
+
+  word225 and word226 and word227 and word228 and word229 and word230 and word231 and word232 and
+  word233 and word234 and word235 and word236 and word237 and word238 and word239 and word240 and
+  word241 and word242 and word243 and word244 and word245 and word246 and word247 and word248 and
+  word249 and 世界 שלום
+
+  word250 and word251 and word252 and word253 and word254 and word255 and word256 and word257 and
+  word258 and word259 and word260 and word261 and word262 and word263 and word264 and word265 and
+  ↓ 12 more lines below · ctrl+end to follow
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+
+SAME as drawn anew
+
+=== screen -U /onlybash --dangerously-skip-permissions, 60 columns
+❯ tell a story
+  word193 and word194 and word195 and word196 and word197
+  and word198 and word199 and 世界 שלום
+
+  word200 and word201 and word202 and word203 and word204
+  and word205 and word206 and word207 and word208 and
+  word209 and word210 and word211 and word212 and word213
+  and word214 and word215 and word216 and word217 and
+  word218 and word219 and word220 and word221 and word222
+  and word223 and word224 and 世界 שלום
+
+  word225 and word226 and word227 and word228 and word229
+  and word230 and word231 and word232 and word233 and
+  word234 and word235 and word236 and word237 and word238
+  and word239 and word240 and word241 and word242 and
+  word243 and word244 and word245 and word246 and word247
+  and word248 and word249 and 世界 שלום
+
+  word250 and word251 and word252 and word253 and word254
+  and word255 and word256 and word257 and word258 and
+  word259 and word260 and word261 and word262 and word263
+  and word264 and word265 and word266 and word267 and
+  word268 and word269 and word270 and word271 and word272
+  and word273 and word274 and 世界 שלום
+  ↓ 12 more lines below · ctrl+end to follow
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+
+SAME as drawn anew
+
+=== ssh -tt 127.0.0.1 cd p; TERM=xterm-256color LANG=C.UTF-8 exec /onlybash --dangerously-skip-permissions, 100 columns
+❯ tell a story
+
+  word150 and word151 and word152 and word153 and word154 and word155 and word156 and word157 and
+  word158 and word159 and word160 and word161 and word162 and word163 and word164 and word165 and
+  word166 and word167 and word168 and word169 and word170 and word171 and word172 and word173 and
+  word174 and 世界 שלום
+
+  word175 and word176 and word177 and word178 and word179 and word180 and word181 and word182 and
+  word183 and word184 and word185 and word186 and word187 and word188 and word189 and word190 and
+  word191 and word192 and word193 and word194 and word195 and word196 and word197 and word198 and
+  word199 and 世界 שלום
+
+  word200 and word201 and word202 and word203 and word204 and word205 and word206 and word207 and
+  word208 and word209 and word210 and word211 and word212 and word213 and word214 and word215 and
+  word216 and word217 and word218 and word219 and word220 and word221 and word222 and word223 and
+  word224 and 世界 שלום
+
+  word225 and word226 and word227 and word228 and word229 and word230 and word231 and word232 and
+  word233 and word234 and word235 and word236 and word237 and word238 and word239 and word240 and
+  word241 and word242 and word243 and word244 and word245 and word246 and word247 and word248 and
+  word249 and 世界 שלום
+
+  word250 and word251 and word252 and word253 and word254 and word255 and word256 and word257 and
+  word258 and word259 and word260 and word261 and word262 and word263 and word264 and word265 and
+  ↓ 12 more lines below · ctrl+end to follow
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+
+SAME as drawn anew
+after the line was cut: programs 0, shells that waited 0
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents
+Killed
+host:~/p$
+-- onlybash -c:
+  word250 and word251 and word252 and word253 and word254 and word255 and word256 and word257 and
+  word258 and word259 and word260 and word261 and
+* Cogitating… (4s · ↓ 801 tokens)
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents
+
+=== ssh -tt 127.0.0.1 cd p; TERM=xterm-256color LANG=C.UTF-8 exec /onlybash --dangerously-skip-permissions, 60 columns
+❯ tell a story
+  word193 and word194 and word195 and word196 and word197
+  and word198 and word199 and 世界 שלום
+
+  word200 and word201 and word202 and word203 and word204
+  and word205 and word206 and word207 and word208 and
+  word209 and word210 and word211 and word212 and word213
+  and word214 and word215 and word216 and word217 and
+  word218 and word219 and word220 and word221 and word222
+  and word223 and word224 and 世界 שלום
+
+  word225 and word226 and word227 and word228 and word229
+  and word230 and word231 and word232 and word233 and
+  word234 and word235 and word236 and word237 and word238
+  and word239 and word240 and word241 and word242 and
+  word243 and word244 and word245 and word246 and word247
+  and word248 and word249 and 世界 שלום
+
+  word250 and word251 and word252 and word253 and word254
+  and word255 and word256 and word257 and word258 and
+  word259 and word260 and word261 and word262 and word263
+  and word264 and word265 and word266 and word267 and
+  word268 and word269 and word270 and word271 and word272
+  and word273 and word274 and 世界 שלום
+  ↓ 12 more lines below · ctrl+end to follow
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+
+SAME as drawn anew
+after the line was cut: programs 0, shells that waited 0
+  ⏵⏵ bypass permissions on · esc to interrupt · ← for agen…
+Killed
+host:~/p$
+-- onlybash -c:
+  word200 and word201 and word202 and word203 and word204
+  and word205 and word206 and word207 and
+· Noodling… (4s · ↓ 631 tokens)
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · esc to interrupt · ← for agen…

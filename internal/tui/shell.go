@@ -17,6 +17,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"math"
 	"os"
 	"os/exec"
@@ -327,12 +328,28 @@ func shellTurn(input string) (d shellDoneMsg, ok bool) {
 func renderShellTurn(o *Options, input string, width int) string {
 	d, ok := shellTurn(input)
 	if !ok {
+		if n, ok := agentTurn(input); ok {
+			return noticeRow(o, n) + "\n"
+		}
 		if line, ok := debugTurn(input); ok {
 			return RenderUserTurn(o, wrapPrompt(line, flowWidth))
 		}
 		return ""
 	}
 	return RenderShellCommand(o, d.command) + shellBlock(o, d, input, width)
+}
+
+// agentTurn is the row for a turn that another agent's message began
+// (runtime.PeerText): nobody typed it.
+func agentTurn(input string) (core.Notice, bool) {
+	rest, ok := strings.CutPrefix(input, `<agent-message from="`)
+	if !ok {
+		return core.Notice{}, false
+	}
+	from, rest, _ := strings.Cut(rest, `"`)
+	_, rest, _ = strings.Cut(rest, ">\n")
+	text, _, ok := strings.Cut(rest, "\n</agent-message>\n")
+	return core.Notice{Text: "Message from " + html.UnescapeString(from), Detail: text}, ok
 }
 
 // typedPrompt is a turn's input as the person typed it, for lists.

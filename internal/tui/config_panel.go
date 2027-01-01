@@ -135,7 +135,7 @@ func (m *model) configRows() ([]configRow, error) {
 	rows.add("", i18n.Mark("Sandbox"), confined, "/sandbox", nil, false)
 	rows.add("", i18n.Mark("Network"), network, "/sandbox", nil, false)
 	rows.add("transport", i18n.Mark("Transport"), shownOr(s.Transport, "memory"), "", nil, false)
-	rows.add("daemonIdleMinutes", i18n.Mark("Daemon idle minutes"), shownOr(strconv.Itoa(s.DaemonIdleMinutes), "30"), "", nil, false)
+	rows.add("daemonIdleMinutes", i18n.Mark("Daemon idle minutes"), shownOr(strconv.Itoa(s.DaemonIdleMinutes), "60"), "", nil, false)
 	rows.add("logLevel", i18n.Mark("Log level"), shownOr(s.LogLevel, "info"), "", []string{"debug", "info", "warn", "error"}, false)
 	rows.add("", i18n.Mark("MCP servers (user)"), strconv.Itoa(len(s.MCPServers)), "/mcp", nil, false)
 	rows.add("", i18n.Mark("Skill overrides"), strconv.Itoa(len(s.SkillOverrides)), "/skills", nil, false)
@@ -186,7 +186,7 @@ func (m *model) handleConfigKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	switch {
 	case typed && (v.searching || key != " " && key != "q"):
 		if v.searching || key != "/" {
-			v.query += string(msg.Runes)
+			v.query += typedLine(msg.Runes)
 		}
 		v.searching, v.sel = true, 0
 	case key == "backspace" && v.searching:

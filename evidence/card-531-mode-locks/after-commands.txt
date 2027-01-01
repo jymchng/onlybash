@@ -1,0 +1,12 @@
+$ onlybash --dangerously-skip-permissions -p hello
+onlybash: chat: bypassPermissions is disabled by the settings (permissions.disableBypassPermissionsMode)
+
+$ onlybash config check
+✗ /etc/onlybash/managed.json
+    disableAutoMode: the value cannot be read
+    permissions.disableBypassPermissionsMode: the value cannot be read
+Correct the file. For an example with every key: onlybash config init
+✓ ~/.onlybash/settings.json
+⚠ disableAutoMode in /etc/onlybash/managed.json has a value that cannot be read. It counts as "disable"
+⚠ permissions.disableBypassPermissionsMode in /etc/onlybash/managed.json has a value that cannot be read. It counts as "disable"
+✓ provider s (api openai, http://127.0.0.1:18532/v1) ready

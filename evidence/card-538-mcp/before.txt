@@ -1,0 +1,36 @@
+$ onlybash mcp add db -- first
+Added stdio MCP server "db" (local scope)
+[exit 0]
+
+$ onlybash mcp add db -- second
+Added stdio MCP server "db" (local scope)
+[exit 0]
+
+$ onlybash mcp add-json db '{"command":"third"}'
+Added stdio MCP server "db" (local scope)
+[exit 0]
+
+$ onlybash mcp list
+db  local  third  ✘ failed: start third: exec: "third": executable file not found in $PATH
+[exit 0]
+
+$ onlybash mcp add -s user db -- mine
+Added stdio MCP server "db" (user scope)
+[exit 0]
+
+$ onlybash mcp remove db
+Removed MCP server "db" (local scope)
+[exit 0]
+
+$ onlybash mcp remove -s user db
+Removed MCP server "db" (user scope)
+[exit 0]
+
+$ onlybash mcp remove -s user db
+Removed MCP server "db" (user scope)
+[exit 0]
+
+$ onlybash mcp remove db
+onlybash mcp: no server named "db"
+[exit 1]
+

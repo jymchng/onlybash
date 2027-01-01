@@ -1,0 +1,25 @@
+name: measure
+on: {push: {branches: [card-530-measure]}}
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - run: |
+          set +e
+          docker network create n
+          docker run -d --name primary --network n -p 5432:5432 -e POSTGRES_PASSWORD=onlybash postgres:16-alpine -c wal_level=replica
+          until docker exec primary pg_isready -h 127.0.0.1; do sleep 1; done; sleep 2
+          docker exec primary sh -c 'echo "host replication all all trust" >> $PGDATA/pg_hba.conf; psql -U postgres -c "select pg_reload_conf()"'
+          docker run -d --name standby --network n -p 5433:5432 -u postgres --entrypoint sh postgres:16-alpine -c 'pg_basebackup -h primary -U postgres -D /var/lib/postgresql/data -R -X stream && chmod 700 /var/lib/postgresql/data && exec postgres'
+          until docker exec standby pg_isready -h 127.0.0.1; do sleep 1; done
+          docker exec standby psql -U postgres -Atc 'select pg_is_in_recovery()'
+          echo BEGINS
+          ONLYBASH_TEST_DB_URL='postgres://postgres:onlybash@127.0.0.1:5432/postgres?sslmode=disable' go test ./internal/server -v -run TestACopyThat > out.txt 2>&1; code=$?
+          grep -A25 '^ *--- \|_test.go\|# \|taken over\|have the\|copy that' out.txt | cut -c1-330 | head -80
+          docker exec standby psql -U postgres -Atc "select pg_is_in_recovery(), substr(pg_walfile_name(pg_current_wal_lsn()),1,8)"
+          docker logs standby 2>&1 | tail -15
+          echo ENDS $code; exit $code

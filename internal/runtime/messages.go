@@ -12,6 +12,8 @@ import (
 type SessionMessage struct {
 	Text string
 	Row  core.Notice
+	// ID is what its sender calls it, "" for one that is not sent again.
+	ID string
 	// From is who sent it, as the message_from of a turn it starts.
 	From string
 	// Reply is where the answer of the turn that reads it goes, nil for

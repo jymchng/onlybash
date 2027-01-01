@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -152,6 +154,11 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) error {
 		Like string `json:"like"`
 		Text string `json:"text"`
 		ID   string `json:"id"` // of this try, so that it begins once
+		// Mentions are as in send.
+		Mentions []string `json:"mentions"`
+		// Model and Effort are what it begins with, "" for what the folder has.
+		Model  string `json:"model"`
+		Effort string `json:"effort"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return err
@@ -162,8 +169,11 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) error {
 	if utf8.RuneCountInString(in.Text) > maxMessage {
 		return refuse(http.StatusRequestEntityTooLarge, "too_large", "The message is longer than 100,000 characters.")
 	}
+	if len(in.Mentions) > core.MaxFileMentions {
+		return refuse(http.StatusBadRequest, "invalid_request", "At most 100 files can be named in one message.")
+	}
 	device := deviceOf(r)
-	key, about := "web_new_"+device.ID+"_"+in.ID, hashed(in.Like+"\n"+in.Text)
+	key, about := "web_new_"+device.ID+"_"+in.ID, hashed(in.Like+"\n"+in.Text+"\n"+in.Model+"\n"+in.Effort)
 	other := refuse(http.StatusConflict, "conflict", "Something else was sent with this id.")
 	o := s.sending.of(key)
 	o.mu.Lock()
@@ -186,13 +196,33 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) error {
 		if off, _ := envvar.First(envvar.DisableTerminalTitle, envvar.DisableTerminalTitleCC); !envvar.Truthy(off) { // as a terminal asks for it
 			meta[core.MetaTitle] = "true"
 		}
-		o.about = about // before: the daemon may take it and the answer be lost
-		ref, err := s.api.SubmitTask(r.Context(), p.agent, client.TaskSubmit{Input: in.Text, Execution: &exec, Metadata: meta}, key)
+		if files := mentioned(in.Text, in.Mentions); len(files) > 0 {
+			meta[core.MetaFileMentions] = strings.Join(files, "\n")
+		}
+		if err := withEffort(meta, in.Effort, func() string {
+			if in.Model != "" {
+				return in.Model
+			}
+			_, name := s.api.ConversationModel(r.Context(), "", p.agent)
+			return name
+		}); err != nil {
+			return err
+		}
+		session, err := s.sessionWith(r.Context(), p, in.Model, meta)
 		if err != nil {
 			return err
 		}
+		o.about = about // before: the daemon may take it and the answer be lost
+		ref, err := s.api.SubmitTask(r.Context(), p.agent, client.TaskSubmit{SessionID: session, Input: in.Text, Execution: &exec, Metadata: meta}, key)
+		if err != nil {
+			s.unused(r.Context(), session, err)
+			// An earlier try can have begun it, with a session of its own.
+			if ref = s.earlier(r.Context(), session, key, err); ref == nil {
+				return err
+			}
+		}
 		slog.Info("web: a conversation began", "device", device.ID, "name", device.Name, "folder", p.dir, "task_id", ref.TaskID)
-		session, err := s.sessionOf(r.Context(), ref.TaskID, func(t *core.Task) error {
+		begun, err := s.sessionOf(r.Context(), ref.TaskID, func(t *core.Task) error {
 			if t.Input != in.Text { // the key was used before, by a server that has ended
 				return other
 			}
@@ -201,9 +231,59 @@ func (s *Server) begin(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
-		o.out = &sent{TaskID: ref.TaskID, SessionID: session}
+		o.out = &sent{TaskID: ref.TaskID, SessionID: begun}
 	}
 	answer(w, http.StatusAccepted, o.out)
+	return nil
+}
+
+// sessionWith makes the session of a conversation that begins with another model than
+// the folder's, "" for one of its own.
+func (s *Server) sessionWith(ctx context.Context, p *place, name string, meta map[string]string) (string, error) {
+	if name == "" {
+		return "", nil
+	}
+	provider, now, all, err := s.models(ctx, "", p.agent, meta)
+	switch {
+	case err != nil:
+		return "", err
+	case name == now:
+		return "", nil
+	case !slices.Contains(all, name):
+		return "", refuse(http.StatusForbidden, "not_offered", "This model cannot be chosen from here. Begin the conversation in the terminal and choose it with /model.")
+	}
+	sess, err := s.api.CreateSessionOn(ctx, p.agent, p.dir, name, provider)
+	if err != nil {
+		return "", err
+	}
+	return sess.ID, nil
+}
+
+// unused takes away the session of a conversation that the daemon refused to
+// begin. After another error it may have begun.
+func (s *Server) unused(ctx context.Context, session string, err error) {
+	var no *client.APIError
+	if session != "" && errors.As(err, &no) && no.Status < http.StatusInternalServerError {
+		_ = s.api.DeleteSession(context.WithoutCancel(ctx), session)
+	}
+}
+
+// earlier is the turn that a try with the same key began, nil without one. The
+// daemon knows a try again only by the same session, and this one was made anew.
+func (s *Server) earlier(ctx context.Context, session, key string, err error) *client.TaskRef {
+	var no *client.APIError
+	if session == "" || !errors.As(err, &no) || no.Status != http.StatusConflict {
+		return nil
+	}
+	tasks, err := s.api.ListTasks(ctx, map[string]string{"roots": "true", "order": "desc", "limit": "200"})
+	if err != nil {
+		return nil
+	}
+	for _, t := range tasks {
+		if t.IdempotencyKey == key {
+			return &client.TaskRef{TaskID: t.ID}
+		}
+	}
 	return nil
 }
 

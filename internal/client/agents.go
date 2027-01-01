@@ -208,6 +208,9 @@ type TaskRef struct {
 	// FromProgram says that the daemon took the caller for a program that it
 	// started itself, so the prompt does not count as the person's.
 	FromProgram bool `json:"from_program"`
+	// LeftOut names the flags that do not count: a program may not give them in
+	// a conversation that it did not begin.
+	LeftOut []string `json:"left_out"`
 }
 
 // GetTask fetches a task.
@@ -518,6 +521,16 @@ func (c *Client) CreateSession(ctx context.Context, agentID string) (*core.Sessi
 func (c *Client) CreateProjectSession(ctx context.Context, agentID, workspace string) (*core.Session, error) {
 	var out core.Session
 	if err := c.do(ctx, "POST", agentPath(agentID)+"/sessions", map[string]string{"workspace": workspace}, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// CreateSessionOn is CreateProjectSession with the model that the session is to
+// use from its first turn on.
+func (c *Client) CreateSessionOn(ctx context.Context, agentID, workspace, model, provider string) (*core.Session, error) {
+	var out core.Session
+	if err := c.do(ctx, "POST", agentPath(agentID)+"/sessions", map[string]string{"workspace": workspace, "model": model, "provider": provider}, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -1166,4 +1179,10 @@ func (c *Client) AnswerFrom(ctx context.Context, id, by string, answers map[stri
 		in["comment"] = comment
 	}
 	return c.do(ctx, "POST", "/v1/approvals/"+id+"/answer", in, nil)
+}
+
+// Opened tells the server the flags with which a terminal opened a
+// conversation, as the metadata of a prompt.
+func (c *Client) Opened(ctx context.Context, sessionID string, metadata map[string]string) error {
+	return c.do(ctx, "POST", "/v1/sessions/"+url.PathEscape(sessionID)+"/opened", map[string]any{"metadata": metadata}, nil)
 }

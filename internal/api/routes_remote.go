@@ -86,7 +86,11 @@ func (s *Server) mountRemoteRoutes(r chi.Router) {
 			return
 		}
 		if s.fromProgram(r) { // that computer cannot see who sent it
-			calls.SetHeader(r.Header, core.ProgramHeader, "1")
+			said := "1"
+			if mode, err := s.speaksAtMost(r); err == nil && mode != "" {
+				said = string(mode)
+			}
+			calls.SetHeader(r.Header, core.ProgramHeader, said)
 		}
 		s.remote.Proxy(w, r, chi.URLParam(r, "host"), "/"+chi.URLParam(r, "*"))
 	})
@@ -100,7 +104,12 @@ func (s *Server) mountRemoteRoutes(r chi.Router) {
 			respondError(w, r, errBadRequest("read body: "+err.Error()))
 			return
 		}
-		out, err := s.remote.AcceptSpawn(r.Context(), body, r.Header.Get("Idempotency-Key"))
+		mode, err := s.speaksAtMost(r)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		out, err := s.remote.AcceptSpawn(context.WithValue(r.Context(), spokenKey{}, mode), body, r.Header.Get("Idempotency-Key"))
 		if err != nil {
 			respondError(w, r, err)
 			return

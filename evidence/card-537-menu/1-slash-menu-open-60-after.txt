@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-537/run.J…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+❯ /config         Show the Effective Settings, or Save O…
+  /context        Show What Fills the Context and What W…
+  /resume         Resume Another Conversation From This …
+  /update-config  Change the Settings in Your Own Words …
+────────────────────────────────────────────────────────────
+❯ /conexplore this machine
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

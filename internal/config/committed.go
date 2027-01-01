@@ -56,34 +56,38 @@ var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox
 
 // String is the warning for a person. Names come from the repository, so
 // they are quoted when they hold anything unusual.
-func (d Dropped) String() string {
+func (d Dropped) String() string { return d.StringIn(asIs) }
+
+// StringIn is String with each of its formats passed through say, which may
+// translate them.
+func (d Dropped) StringIn(say func(string) string) string {
 	const most = 50
 	if len(d.unknown) > 0 {
-		return fmt.Sprintf("settings %s: not known to this version of OnlyBash, so not used: %s. The rest of the file applies", plain(d.Path), unknownList(d.unknown, most))
+		return fmt.Sprintf(say("settings %s: not known to this version of OnlyBash, so not used: %s. The rest of the file applies"), plain(d.Path), unknownList(d.unknown, most, say))
 	}
 	var keys []string
 	for i, k := range d.Keys {
 		if i == most {
-			keys = append(keys, fmt.Sprintf("and %d more", len(d.Keys)-most))
+			keys = append(keys, fmt.Sprintf(say("and %d more"), len(d.Keys)-most))
 			break
 		}
 		if userOnlyKeys[k] {
-			k += " (user settings only)"
+			k += say(" (user settings only)")
 		} else {
 			k = plain(k)
 		}
 		keys = append(keys, k)
 	}
 	if d.Untrusted() {
-		return fmt.Sprintf("settings %s: not used: %s. Reason: %s. To look at them and use them, run: %s",
-			plain(d.Path), strings.Join(keys, ", "), termtext.Printable(d.why), TrustCommand(folderOf(d.Path)))
+		return fmt.Sprintf(say("settings %s: not used: %s. Reason: %s. To look at them and use them, run: %s"),
+			plain(d.Path), strings.Join(keys, ", "), termtext.Printable(say(d.why)), TrustCommand(folderOf(d.Path)))
 	}
-	where := filepath.Join(ProjectDir, LocalSettingsFile) + " (not committed) or " + SettingsPath()
-	why := "a repository cannot set them"
+	where := fmt.Sprintf(say("%s (not committed) or %s"), filepath.Join(ProjectDir, LocalSettingsFile), SettingsPath())
+	why := say("a repository cannot set them")
 	if d.why != "" {
-		where, why = SettingsPath(), d.why
+		where, why = SettingsPath(), say(d.why)
 	}
-	return fmt.Sprintf("settings %s: not used: %s. Reason: %s. To use them, put them in %s", plain(d.Path), strings.Join(keys, ", "), why, where)
+	return fmt.Sprintf(say("settings %s: not used: %s. Reason: %s. To use them, put them in %s"), plain(d.Path), strings.Join(keys, ", "), why, where)
 }
 
 // plain is s, quoted when it holds a character that could disturb a terminal.

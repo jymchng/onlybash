@@ -29,6 +29,8 @@ type Plain bool
 type Options struct {
 	Execution     core.ExecutionConfig
 	InitialPrompt string
+	// Keep is for a conversation that keeps the flags it was started with.
+	Keep *Keeping
 	// GoalFlow starts a goal-max run once the TUI is up (onlybash
 	// --goal-max, PRD-026).
 	GoalFlow *GoalFlowStart
@@ -188,6 +190,7 @@ type Options struct {
 	TitleAuto              bool // SessionTitle is not a name the person gave
 	AgentHub               bool
 	FromClaudeCode         bool // a first start beside Claude Code: names /import
+	LanguageNote           bool // say that the interface has the locale's language
 	JustUpdated            bool
 }
 
@@ -1143,7 +1146,7 @@ func RenderEvent(o *Options, ev *core.Event) string {
 	case "context.compacted":
 		before, _ := ev.Data["tokens_before"].(float64)
 		after, _ := ev.Data["tokens_after"].(float64)
-		return st.dim.Render(i18n.F("✻ Conversation compacted · %s → %s tokens",
+		return st.dim.Render(i18n.F("✻ Conversation compacted · %s → %s tokens of messages",
 			humanTokens(int64(before)), humanTokens(int64(after)))) + "\n"
 	case "model.reasoning_off":
 		n, _ := ev.Data["missing"].(float64)
@@ -1157,6 +1160,8 @@ func RenderEvent(o *Options, ev *core.Event) string {
 			return st.yellow.Render("⚠ "+said) + "\n"
 		}
 		return st.dim.Render("✻ "+said) + "\n"
+	case "hook.missed":
+		return st.yellow.Render("⚠ "+HookMissed(ev.Data)) + "\n"
 	case "model.effort_off":
 		return st.yellow.Render("⚠ "+EffortOff(ev.Data)) + "\n"
 	case "model.learned":

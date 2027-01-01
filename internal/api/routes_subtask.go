@@ -43,6 +43,15 @@ func (s *Server) postSubtask(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, &apiError{Status: http.StatusServiceUnavailable, Code: "unavailable", Message: "subtasks are not available on this server"})
 		return
 	}
+	most, err := s.limitOf(r, id, AsksSubtask)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	if most != "" { // its answer starts a turn there, in that conversation's own mode
+		respondError(w, r, NewError(http.StatusForbidden, "looser_mode", "nothing started: the answer of a subtask goes to that conversation, which is in a looser mode than the one that this program works for ("+string(most)+")"))
+		return
+	}
 	sub, err := s.Subtask(r.Context(), id, in.Task, in.Description, s.fromProgram(r))
 	if errors.Is(err, ErrNoConversation) {
 		err = errConflict(err.Error())

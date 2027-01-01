@@ -618,8 +618,9 @@ func (m *model) selectionKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	return nil, true
 }
 
-// mouseOptions is how much of the mouse the program asks the terminal for.
-func mouseOptions() []tea.ProgramOption {
+// mouseOptions is how much of the mouse the program asks the terminal for. Bubble
+// Tea has one filter, the last one: this one does what the one in Run does too.
+func mouseOptions(keysIn *escapeReader) []tea.ProgramOption {
 	if envvar.Truthy(envvar.DisableMouse) {
 		return nil
 	}
@@ -630,6 +631,6 @@ func mouseOptions() []tea.ProgramOption {
 				return nil
 			}
 		}
-		return msg
+		return keysIn.typed(t, msg)
 	})}
 }

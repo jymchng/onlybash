@@ -150,8 +150,11 @@ func movedArgs(fs *flag.FlagSet, e *tui.MovedError, v movedFlags) []string {
 	(&goalFlowFlags{}).register(goal)
 	args := []string{"--server="} // the conversation is in the per-user daemon, whatever the folder's settings say
 	add := func(name, value string) { args = addFlag(args, name, value) }
+	if e.Kept != nil {
+		args = movedKept(args, &v, e.Kept)
+	}
 	fs.Visit(func(f *flag.Flag) {
-		if slices.Contains(notMoved, f.Name) {
+		if slices.Contains(notMoved, f.Name) || e.Kept != nil && slices.Contains(keptAsFlag, f.Name) {
 			return
 		}
 		if goal.Lookup(f.Name) == nil || e.Resumed {
@@ -224,7 +227,7 @@ func askToMove(dir string, in io.Reader, w io.Writer) (ok bool, done func(), err
 	p := personAt(in, "No, stay in the folder I am in")
 	if due {
 		if !p.dialog(w) {
-			showFolder(q, w)
+			showFolder(q, p.words(), w)
 		}
 		if askFolder(q, p, w, w) != folderYes {
 			return false, nil, nil

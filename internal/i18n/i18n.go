@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/jymchng/onlybash/internal/errs"
@@ -91,7 +92,7 @@ func Use(code string) bool {
 		if c := current.Load(); c != nil && c.Code == code {
 			return true
 		}
-		texts, err := Load(code)
+		texts, err := loaded(code)
 		if err != nil {
 			current.Store(nil)
 			return false
@@ -114,6 +115,21 @@ func Load(code string) (map[string]Text, error) {
 		return nil, errs.Errorf("i18n: %s.json: %w", code, err)
 	}
 	return texts, nil
+}
+
+// read holds the texts of a language once they were asked for: a question
+// before the interface, its warnings and the interface itself read them.
+var read sync.Map
+
+func loaded(code string) (map[string]Text, error) {
+	if texts, ok := read.Load(code); ok {
+		return texts.(map[string]Text), nil
+	}
+	texts, err := Load(code)
+	if err == nil {
+		read.Store(code, texts)
+	}
+	return texts, err
 }
 
 // Current is the code of the language in use.
@@ -198,6 +214,41 @@ func (c *catalogue) look(text string) string {
 		return t
 	}
 	return text
+}
+
+// Whole is a text of several parts, written by a package that knows no
+// languages: it passes each of its formats through say. With one that has no
+// translation all of the text is in English.
+func Whole(write func(say func(text string) string) string) string {
+	known := true
+	text := write(func(text string) string {
+		known = known && Has(text)
+		return Look(text)
+	})
+	if known {
+		return text
+	}
+	return write(func(text string) string { return text })
+}
+
+// In gives the translations of texts in a language that need not be in use,
+// or nil when one of them has none, or for English. It is for a screen before
+// the interface, which is in one language as a whole.
+func In(code string, texts []string) map[string]string {
+	if code == "en" {
+		return nil
+	}
+	all, err := loaded(code)
+	if err != nil {
+		return nil
+	}
+	out := make(map[string]string, len(texts))
+	for _, text := range texts {
+		if out[text] = all[text].One; out[text] == "" {
+			return nil
+		}
+	}
+	return out
 }
 
 // Has reports whether the interface's language has a text for a literal.

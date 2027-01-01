@@ -58,6 +58,23 @@ ports of all three, with a fixed database password and without an API token.
 * Sessions heartbeat, so crashed machines drop out of the registry after one
   lease TTL.
 
+## Limits for commands
+
+300 turns that run a command in the same moment need up to 4,000 open files, and about 850
+processes in the sandbox when each command is a short pipe; what your commands start comes on top. The daemon
+logs at its start when it may have fewer than 4,096 of either.
+
+* On Linux, where a limit on processes is below 16,000 (`ulimit -u`, or the pids limit of the
+  container or service), the daemon takes its threads at the start and runs only as many commands at once as
+  they suffice for: 41 with a limit of 1,000. The others wait. So a build with many processes makes
+  other commands wait or fail, but does not end the daemon.
+* A command that finds no process or open file waits for up to 30 seconds. Then the model is told that nothing
+  was run, which limit it was, and to try again.
+* Of each command the newest 1 MB of output stays in memory while it runs. Longer output is kept in a file, up
+  to 64 MB (`ONLYBASH_TOOL_OUTPUT_SPILL_MAX`), until the conversation is deleted. The file ends early, and says
+  so, when the disk has less than 512 MB free.
+* With 300 commands that print 5 MB each the daemon used up to 0.85 GB of memory, and 1.5 GB of disk.
+
 ## How much one server carries
 
 Measured on 4 processors that the server, PostgreSQL 16 and the test itself shared,
@@ -77,9 +94,20 @@ no commands (your commands and builds need processors of their own):
 * A turn asks the database about 25 times. When it is in another zone or region,
   raise `ONLYBASH_DB_CONNECTIONS` to 48 and PostgreSQL's `max_connections` with it.
 * The server used about 0.5 GB of memory with 1,000 conversations, and 0.3 GB with 300.
-* When the database is away (a restart, a failover), turns that run wait for it up to
-  5 minutes and then go on; nothing is stored twice. New requests get an error
-  meanwhile. After a longer absence some turns may be left unfinished.
+* When the database is away (a restart, a failover), turns that run wait for it, however
+  long it takes, and then go on; nothing is stored twice. New requests get an error
+  meanwhile.
+* When one server stops or loses its way to the database for 5 minutes, another one on the
+  database (or the same one, started again) ends its turns as failed and says why. A new
+  message goes on with the conversation. A server that comes back later stops such a turn
+  and stores nothing more of it. With only one server, a turn whose server died ends 5
+  minutes after it is started again.
+* When a copy of the database takes over that lacks the last seconds, each server writes
+  again what it wrote in the last minute (up to 32 MB) and the copy lacks, before it does
+  anything else, and logs how many writes that were. What a server wrote that stopped at the
+  same time is lost, and a conversation deleted in that minute through another server may come
+  back. Where that matters, use synchronous replication (`synchronous_standby_names`):
+  then the copy lacks nothing.
 
 ## Hardening checklist
 

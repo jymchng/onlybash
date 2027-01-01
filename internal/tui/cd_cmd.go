@@ -37,7 +37,9 @@ type MovedError struct {
 	Effort       string
 	AddDirs      []string // --add-dir and /add-dir, not those of the settings
 	AllowedTools []string
-	Denied       []string // --disallowedTools
+	Denied       []string          // --disallowedTools
+	Kept         map[string]string // all flags, of a conversation that keeps its own
+	Own          *OwnFlags         // the terminal's then
 	DebugLog     string
 	Done         func() // ends a trust that is for one session
 	Problem      string // why it did not start in Dir: this is the way back
@@ -227,6 +229,9 @@ func (m *model) applyCd(msg *cdAnswerMsg) tea.Cmd {
 			return func() tea.Msg { return advanceQueue{} }
 		}
 		return nil
+	}
+	if msg.resume != "" {
+		m.takeFlags(nil)
 	}
 	m.leaveFor(&MovedError{Dir: msg.dir, Done: msg.done})
 	if msg.resume != "" {

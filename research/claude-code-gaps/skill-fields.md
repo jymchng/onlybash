@@ -51,3 +51,15 @@ Nothing is said about a path with blanks in an injected command.
 - "Claude Code ignores `allowed-tools` in a skill from an MCP server", and with
   `allowManagedPermissionRulesOnly`.
 - "An alias: `Skill(review)`: the bundled `/code-review`, through its `/review` alias."
+
+## Folders that give no skill (2.1.355 on Linux, seen on 2027-01-01, card #541)
+
+`/skills` in a throwaway configuration whose `skills` folder had: a good skill, a folder with
+`skill.md`, one with `Skill.md`, one with only `README.md`, an empty `SKILL.md`, a header that does
+not end, a link to nothing, two links in a circle, `synced/x/inner`, `group/child/SKILL.md` and a loose
+`loose.md`.
+
+- It listed three: the good one, the empty one and the one whose header does not end.
+- All others were missing, and the panel gave no reason. So `skill.md` does not count where the
+  disk tells capitals apart.
+- OnlyBash leaves out the same folders and also the empty file and the open header, and says why.

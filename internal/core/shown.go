@@ -81,6 +81,9 @@ func CallNotice(title string, killed bool, exit *int) Notice {
 // "hook", name its event) goes the same way, and so do two subagents that only
 // answered each other ("agents").
 func SessionNotice(kind, name, outcome, detail string) Notice {
+	if kind == NoticeSeveral {
+		return Notice{Text: fmt.Sprintf("Session %q goes on by itself: %s", name, outcome), Detail: clipNotice(detail)}
+	}
 	if kind == "message" {
 		return Notice{Text: fmt.Sprintf("Message from session %q", name), Detail: clipNotice(detail)}
 	}
@@ -107,6 +110,10 @@ func ChannelNotice(server string, meta map[string]string, text string) Notice {
 	}
 	return Notice{Text: "← " + from + ": " + clipNotice(text), Channel: true}
 }
+
+// NoticeSeveral is the kind of a notice that several were put together in; its
+// outcome counts them.
+const NoticeSeveral = "several"
 
 // NoticeFrom is the row for a notice that is only text: its first line, and
 // the rest under it.

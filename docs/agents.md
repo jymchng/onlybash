@@ -273,7 +273,7 @@ To forbid a model, or be asked before a subagent takes it, write a
 
 At most 64 subagents of one conversation run at the same time, 32 on a computer with 4 GB
 of memory or less. Subagents of subagents count too. Over the limit a new one is refused
-with `Concurrent subagent limit reached`, and the model can start it when another has finished.
+with `Concurrent subagent limit reached`, and the model can start it when another has finished. With [ultracode](workflows.md#ultracode) on there is no limit.
 `ONLYBASH_MAX_CONCURRENT_SUBAGENTS` sets another number; run `onlybash restart` after a change.
 
 When the provider limits the rate, they wait together: one asks again when the wait is over, and the others
@@ -298,6 +298,9 @@ conversation like the first one, and what it costs counts in the budget of the t
 
 A message that reaches a subagent while it gives its answer is answered, too: the conversation gets both answers.
 
+A subagent that is written to again keeps its place: one that could start no more agents, since it was three deep,
+still cannot.
+
 If several subagents have the same name, a message to that name is refused, and the model is told the
 session of each to choose from.
 
@@ -313,14 +316,24 @@ their own way. A subagent of another conversation is not reached, by its name, i
 A message gives no permission. It is marked as the words of another subagent, not yours:
 
 - who reads it keeps its own permission mode, tools and sandbox;
-- a finished subagent that goes on for another one runs in no looser mode than the one that wrote, also when the
-  message came at the end of its turn and starts the next one;
+- one at work in a looser mode than the one that wrote refuses the message, as between two conversations. Only
+  the agent that started it reaches it then;
+- a turn that a message starts, in a finished subagent or in the main conversation, runs in no looser mode than the one
+  that wrote, and so do the turns that follow by themselves until you write, also when the message came at the end of a turn and starts the next one;
+- this holds towards the agent that started the writer, too. What it hears in any case is how its subagents end: that
+  starts a turn in its own mode, if no message has limited it since you wrote last;
 - one that you or its own agent stopped does not go on for another subagent;
 - auto mode's check does not count it as something you asked for.
 
 Two that only answer each other are stopped after 10 messages in a row. Work in between, any other tool, begins the
-count anew, up to 100 messages between subagents. The conversation then says who was stopped and why; both still
-finish their own task. Your next message begins both counts anew.
+count anew, up to 100 messages that led to one another. This holds between subagents and between the main
+conversation and a subagent. The conversation then says who was stopped and why; both still finish their own task.
+Your next message begins both counts anew. The counts are kept in memory: they also begin anew when the daemon
+starts again.
+
+A command of an agent that runs `onlybash msg` has the same limits as `send_message`, see
+[control sockets](control-socket.md#protocol). It is no work in between. `onlybash -p --resume` from such a command
+starts no turn in a subagent, which would not have its tools and limits.
 
 ## Effort
 
@@ -403,7 +416,8 @@ can send 200 messages before you write to the lead again.
 
 The [hooks](configuration.md#hooks) `TaskCreated`, `TaskCompleted` and `TeammateIdle` can keep a teammate working.
 
-Not there yet: split panes (`teammateMode`) and plans that the lead approves. There is no
+Two things are left out on purpose: split panes (`teammateMode`), since every teammate has its own view in the
+one window, and plans of teammates that the lead approves, since a plan is for a person to approve. There is no
 `teams/…/config.json`: `send_message` without a name lists the members. A lead in
 `dontAsk` mode has teammates in `dontAsk` mode, not in Manual.
 

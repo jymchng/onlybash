@@ -201,7 +201,7 @@ GET /v1/skills?project_dir=/home/me/app
         "scope":"project","source":"/home/me/app/.claude/skills","argument_hint":"[version]",
         "when_to_use":"Asked to ship.","arguments":["version"],"model":"small-model","effort":"high","paths":"docs/**","unused_fields":["license"],
         "user_invocable":true,"model_invocable":false,"mode":"user-invocable-only"}],
-       "problems":["…/bad/SKILL.md: unterminated YAML frontmatter"]}
+       "problems":["…/bad/SKILL.md: unterminated YAML frontmatter. Write a line --- below the last field"]}
 
 GET /v1/mcp?project_dir=/home/me/app
 → 200 {"servers":[
@@ -264,6 +264,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`, `auth_success`, `auth_storage_failure`, `elicitation_dialog`, `elicitation_url_dialog`, `quota_auto_resume_fired`, `quota_auto_resume_stale`, `quota_auto_resume_disabled`) or `{"event":"DirectoryAdded","kind":"slash_command","message":"/full/path"}`. The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones and `terminal_sequence` of `Notification` hooks, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
 | `GET` | `/v1/sessions/{session_id}/diff` | What the session, or one turn, changed, as a git patch. See [Rewind](#rewind) |
+| `POST` | `/v1/sessions/{session_id}/opened` | Say with which flags a terminal opened the conversation: body `{"metadata": {…}}` as for a prompt. Those that take something away (rules, tools, settings, `--restricted` and the like) hold, beside its own, for every turn that starts there without that terminal, until the person sends a prompt. `204`; not for programs of the agent. `keeps_flags` in a session says that it is or was in the background: whoever opens it again goes on with the flags of its last prompt from a person |
 | `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/heartbeat` | Extend the session lease. |
 | `POST` | `/v1/sessions/{session_id}/pause` | Pause between turns. |
@@ -653,11 +654,13 @@ gone, `deleted: true`. Each entry has `name`, `tokens`,
 `input_tokens` (uncached), `output_tokens`, `cache_read_tokens`,
 `cache_write_tokens`, `cost_usd` and `unpriced_tokens`: the tokens of replies whose
 model had no known price, which `cost_usd` leaves out. It is `null` when none had
-one.
+one. `GET /v1/spending?conversation=ID` counts one conversation on all days: the answer
+has `conversation` and `total`, and the lists are `null`. (`resources` of a session does not say it: what was used there stays 0.) Task metadata `aside_of` with a
+conversation's id, on a task with `no_session_persistence`, has its cost counted there.
 
 The `task.failed` and `task.cancelled` that a run sends when it ends have `tokens`
 and `cost_usd`, as `task.completed` has: such a turn is paid for too. An ended task has the same figures of its own run in `spent`, without `name`.
-`others_usd` there is what subagents, `/compact` and goal checks of the conversation
+`others_usd` there is what subagents, `/compact`, goal checks, `/btw` and `/recap` of the conversation
 cost since its turn before.
 
 ## Schedules
@@ -876,6 +879,22 @@ approval, a blocked action, a looser `permission_mode`, a goal, a workflow, a
 rewind, the transcript or the output of a `!` command in a conversation that is
 not the program's own, and on creating, resuming or running a schedule.
 
+`403 looser_mode` answers what such a program sends to a turn that runs in a
+looser mode than the conversation it works for, and a subtask that it asks for
+in a conversation in a looser mode. A turn that it starts in the person's
+conversation is in no looser mode than its own one, nor are the turns that follow
+by themselves until the person writes, nor is the turn for its `task.submit` or
+the conversation for its `task.delegation.request` on the fabric. A conversation
+that programs began takes nothing (`403 looser_mode`) from one that speaks in a
+stricter mode than it does, except a turn, after which it speaks in that mode. `403 not_sent`: the
+session is a subagent of another conversation, a turn was asked for in a
+subagent (it would not have its tools and limits: write to it with `onlybash msg`),
+or two agents of one conversation [only answered each other](agents.md#subagents-that-write-to-each-other).
+
+Of the `metadata` of a prompt that such a program sends to a conversation that its own one did not begin, only
+[what allows nothing](configuration.md#programs-of-the-agent) counts. The answer to the request names the rest in `left_out`, by flag
+or else by key, as `["--allowedTools", "--settings permissions.allow"]`, and so does the task's metadata, a line each.
+
 ## Artifacts
 
 | Method | Path | Description |
@@ -888,7 +907,7 @@ not the program's own, and on creating, resuming or running a schedule.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/v1/fabric/sessions` | Live registry view (local + cluster). Each session carries its `machine_id` and `consuming`: whether this server consumes its inbox (PRD-014). Mirrors of sessions on other hosts are not endpoints and are not listed. |
-| `POST` | `/v1/fabric/messages` | Send an AMP message (location-transparent). The server signs it for the caller it authenticated: any `auth` the client sent is dropped, `source.machine_id` becomes this server's machine and `source.principal` becomes `api-token` (or `local` without a token), and the envelope is signed with `ONLYBASH_FABRIC_KEYS` when set. A destination with only `machine_id` goes to that machine's inbox. Answers 202 `{message_id}`. See `docs/protocol.md`, "Inbox consumers". |
+| `POST` | `/v1/fabric/messages` | Send an AMP message (location-transparent). The server signs it for the caller it authenticated: any `auth` the client sent is dropped, `source.machine_id` becomes this server's machine and `source.principal` becomes `api-token` (or `local` without a token), and the envelope is signed with `ONLYBASH_FABRIC_KEYS` when set. A destination with only `machine_id` goes to that machine's inbox. Answers 202 `{message_id}`. [A program of the agent](configuration.md#programs-of-the-agent) can send only what asks for something: `health.ping`, `task.submit`, `task.cancel`, `session.close`, `task.delegation.request` and `task.delegation.cancel`; `403 not_sent` answers everything else. Its `source.session_id` and `payload.origin.session_id` become the conversation it works for. See `docs/protocol.md`, "Inbox consumers". |
 
 ## System
 
@@ -973,7 +992,8 @@ session event's or an http hook failed, with `failed: true` for the latter) and
 too often. `terminal_sequence` is a checked `terminalSequence`, for the terminal that shows the conversation;
 check it again before you write it. The rest of a hook's output is not in the events.
 `hook.missed` (`event`, `source`, `name`, `why`) says that a hook of the managed settings gave no answer that counts, because
-it could not be started, took too long or printed JSON that cannot be used, and that the run goes on without it.
+it could not be started, took too long or printed JSON that cannot be used, and that the run goes on without it. The conversation and `onlybash run`
+show it as a line, `-p` on stderr.
 `hooks.withheld` (`file`, `count`, `reason`: a source `status`) says hooks did
 not run: one per file as a run starts (for a skill's file when it is first used, with `kind`
 and `how`, the command that changes it), and one with `command` when a script
@@ -1048,7 +1068,7 @@ the command `awsAuthRefresh` or `gcpAuthRefresh` prints, the request waits for a
 cloud. `attempt` 0 with `status` 429: the request has not been sent, because the provider limits the rate and
 others wait before it. When no answer began within the request timeout,
 `waited_ms` is that time. `retry_after_ms` is the wait the provider
-asked for (`Retry-After`, or for a 429 its rate-limit reset headers), 0 when it named
+asked for (`Retry-After`, or for a 429 its rate-limit reset headers or the words of the refusal), 0 when it named
 none, and `host` is the server that was asked, empty for a broken stream. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
 `ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that
@@ -1067,7 +1087,7 @@ one; once per provider and model while the daemon runs.
 
 `model.learned` (`turn`, `kind`, `provider`, `model`) says what a refusal of the
 provider said about the model, once a day for each thing: `output_limit` (`limit`
-tokens in one reply), `no_images`, `no_temperature`, `other_api` (`api` names it),
+tokens in one reply), `no_images`, `no_temperature`, `no_output_limit`, `other_api` (`api` names it),
 each with `until`, the time after which it is tried again; and `credit_limit`
 (`limit` tokens are paid for), for this request only.
 
@@ -1602,8 +1622,8 @@ permission mode than the sender's; the result's `permission_mode` names the
 narrower mode, and the session's own mode stays. A busy session in a looser mode
 refuses the message. The session that started the sender with `spawn_session` always gets it.
 
-Between the agents of one conversation (`agent`, `main`) the mode holds only for a turn that the message
-starts: one at work gets it in any mode. A cancelled subagent refuses the message of another one that did not
+Between the agents of one conversation (`agent`, `main`) the same holds: one at work in a looser mode refuses the
+message. An agent's own subagents (`subagent`) always get it. An idle one, `parent` and `main` too, begins a turn in no looser mode than the sender's. A cancelled subagent refuses the message of another one that did not
 start it. The message comes in an `<agent-message from="…" session="…">` tag; tags in its text are made
 harmless. 10 messages in a row that only answer each other, or 100 between subagents with work in between, are
 the most until the person writes again. The answer of a finished subagent that goes on comes back to the one that wrote.
@@ -1627,9 +1647,15 @@ spawner. The message is kept as the event `session.message` (`to`,
 `message`; at most 8 KiB) of the running turn, `status` is `sent`, and the
 origin fetches it, also after a dropped connection. It arrives as a notice
 that says it comes from an agent elsewhere, not from the user, and that it
-gives no permission. A message whose answer is lost on the way is sent again
+gives no permission. Of the turns and messages of one session on another
+machine, ten come through one by one, one more each minute, and one more for
+each message that goes to it. After that they are put together: one notice with
+their number and the newest three in full, first after a minute, then after 2,
+4, 8 and 10 while they go on. Its `session.notice_delivered` has the `kind`
+`several`, the number as `outcome` ("57 turns and 1 message") and the state of
+the last turn as `last_outcome`. A message whose answer is lost on the way is sent again
 under the same id for up to 90 seconds and counts once, also when it joins a
-running turn (capability `messages.once`; an older host gets it once, and the
+running turn or the host's daemon starts again meanwhile (capability `messages.once`; an older host gets it once, and the
 error says that it may have arrived). `onlybash msg <host>:<session>` does the
 same. The sender's API token and keys never go to the
 host; only the host's own token does.

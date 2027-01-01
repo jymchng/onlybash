@@ -314,6 +314,10 @@ the conversations there ever were. The file is written whole again when the
 journal is as long as the file, when a conversation is deleted, and when the
 daemon stops; then the journal is gone. Copy both files, or stop the daemon first.
 
+- From that size on the prompts and answers of finished turns are only in these two files.
+  The daemon reads them there when somebody opens the conversation, and keeps up to 16 MB of
+  those used last in memory. A file that somebody deletes while the daemon runs is written
+  again, with all of it, at the next whole save.
 - `state.json` begins with `"version":2` while there may be a journal, and with
   `"version":1` when it holds everything, as after a stop. A version of OnlyBash
   that knows no journal does not start with a file marked 2: from v0.8.165 on it
@@ -442,6 +446,18 @@ at 450 MB and 2,300 files. Afterwards the control sockets of the newest conversa
 (780 to 950 files in all, which does not grow any more). When 1,000 conversations start in the same moment
 the wait is for the processor: their turns queue, nothing fails.
 
+A daemon that has carried out 2,000 ordinary turns, however long ago, has under 90 MB, and one that
+starts after them 71 MB. After 20,000 turns it is 100 to 250 MB, the most while it writes the state
+file whole, and 440 MB for a moment at its start (card #530, `evidence/card-530-daemon-memory`). About 2.5 kB stay
+in memory for each turn until its conversation is deleted; the prompts and answers do not. CI
+fails when 2,000 turns take the daemon, or the next one's start, above 150 MB.
+
+A daemon that has carried out 2,000 ordinary turns, however long ago, has 70 to 110 MB, and one that
+starts after them about 70 MB. After 20,000 turns it is 100 to 250 MB, the most while it writes the state
+file whole, and 440 MB for a moment at its start (card #530, `evidence/card-530-daemon-memory`). About 2.5 kB stay
+in memory for each turn until its conversation is deleted; the prompts and answers do not. CI
+fails when 2,000 turns take the daemon, or the next one's start, above 150 MB.
+
 The API of an otherwise idle daemon with 1,000 conversations of 100 events each, requests a second
 and p50 / p95 / p99 in ms (`test/load`, the same machine; an empty `net/http` server reached 3,100 /
 3,900 / 6,400 there):
@@ -524,7 +540,7 @@ follows a link, and leaves alone what a person or an agent made.
 | `debug/` (`--debug`) | logs older than 30 days go, but never the newest 20 | |
 | `history.jsonl` | its size; the oldest prompts go | half-written copies go after a day |
 | `pasted/` | a day | |
-| `plugins/` | the installed version of each and the one before | staging goes after a day |
+| `plugins/` | the installed version of each and the one before | a download goes after ten minutes, a copy that waited for your answer after a day |
 | `bundles/`: what another host sent for a session here | a day; it is cloned at once | |
 | `workspaces/`: those clones | nothing: an agent's work is in them. `doctor` names their size | |
 | Worktrees of subagents (`.onlybash/worktrees` in the project) | removed when the subagent ends without changes, else kept for you | the next daemon does the same for those that were cut short |

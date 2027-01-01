@@ -28,6 +28,8 @@ type messenger struct {
 	exec    *Executor
 	task    *core.Task
 	session *core.Session
+	// byCommand says that a command of the run writes, not send_message.
+	byCommand bool
 }
 
 var _ runtime.Messenger = (*messenger)(nil)
@@ -63,7 +65,7 @@ func (m *messenger) Recipients(ctx context.Context) ([]runtime.Recipient, error)
 
 func (m *messenger) recipients(ctx context.Context) ([]*recipient, error) {
 	st := m.exec.srv.Store
-	tasks, err := st.ListTasks(ctx, store.TaskFilter{})
+	tasks, err := st.ListTasks(ctx, store.TaskFilter{NoTexts: true})
 	if err != nil {
 		return nil, err
 	}
@@ -293,19 +295,27 @@ func remoteText(name, from, backTo, message string) string {
 }
 
 func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Delivery, error) {
+	d, _, err := m.deliver(ctx, to, message)
+	return d, err
+}
+
+// deliver is Send with where the message landed, nil when that was not in a
+// session of this daemon, or in a teammate's.
+func (m *messenger) deliver(ctx context.Context, to, message string) (*runtime.Delivery, *landing, error) {
 	if path, ok := ctlsock.ParseAddress(to); ok {
-		return m.sendSocket(ctx, to, path, message)
+		d, err := m.sendSocket(ctx, to, path, message)
+		return d, nil, err
 	}
 	if d, err := m.sendTeam(ctx, to, message); d != nil || err != nil {
-		return d, err
+		return d, nil, err
 	}
 	all, err := m.recipients(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	r, alike := matchRecipient(all, to)
 	if len(alike) > 0 {
-		return nil, errs.Errorf("%d agents are called %q. Write to one by its session id: %s", len(alike), to, strings.Join(alike, ", "))
+		return nil, nil, errs.Errorf("%d agents are called %q. Write to one by its session id: %s", len(alike), to, strings.Join(alike, ", "))
 	}
 	if r == nil {
 		shown, more := listed(all)
@@ -321,50 +331,47 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 			back = ". To the session on another machine that asked for this turn, its final answer goes back by itself"
 		}
 		if len(names) == 0 {
-			return nil, errs.Errorf("no agent called %q: there is no one to message yet%s", to, back)
+			return nil, nil, errs.Errorf("no agent called %q: there is no one to message yet%s", to, back)
 		}
-		return nil, errs.Errorf("no agent called %q; you can message: %s%s", to, strings.Join(names, ", "), back)
+		return nil, nil, errs.Errorf("no agent called %q; you can message: %s%s", to, strings.Join(names, ", "), back)
 	}
 	if r.origin != nil {
-		return m.sendBack(ctx, r, message)
+		d, err := m.sendBack(ctx, r, message)
+		return d, nil, err
 	}
 	if r.mirror != nil && r.mirror.Remote.Via == mirrorViaFabric {
-		return m.sendFabric(ctx, r, message)
+		d, err := m.sendFabric(ctx, r, message)
+		return d, nil, err
 	}
 	if r.mirror != nil {
-		return m.sendRemote(ctx, r, message)
+		d, err := m.sendRemote(ctx, r, message)
+		return d, nil, err
 	}
 	if err := m.exec.noMessages(ctx, r.SessionID); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := m.mayWrite(ctx, r); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	msg := &runtime.SessionMessage{From: m.session.ID, Row: m.row(ctx, r, message)}
-	sender := core.PermissionMode("")
+	sender, _ := m.limit(ctx, r)
 	switch r.Kind {
 	case "subagent":
 		msg.Text = runtime.SubagentText(m.senderName(ctx), m.session.ID, message)
-	case kindAgent, kindMain:
-		sender = m.modeNow(ctx)
-		msg.Text = m.peerText(ctx, r, message)
-	case "parent":
+	case kindAgent, kindMain, "parent":
 		msg.Text = m.peerText(ctx, r, message)
 	default:
 		msg.Text = runtime.MessageText(m.senderName(ctx), m.session.ID, message)
-		if !m.answers(r) {
-			sender = m.modeNow(ctx)
-		}
 	}
 	at, err := m.exec.land(ctx, r, sender, msg)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	d := &runtime.Delivery{To: r.Name, SessionID: r.SessionID, Status: at.status, Mode: at.mode}
 	if at.status == "started" {
 		d.TaskID = at.taskID
 	}
-	return d, nil
+	return d, at, nil
 }
 
 // sendSocket writes to a session's control socket: a session of another
@@ -373,8 +380,7 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 func (m *messenger) sendSocket(ctx context.Context, to, path, message string) (*runtime.Delivery, error) {
 	// An agent of this conversation has one way in, with its limits.
 	if id := m.exec.srv.ctl.session(path); id != "" && id != m.session.ID {
-		theirs, _ := conversationPath(ctx, m.exec.srv.Store, id, nil)
-		if mine, _ := conversationPath(ctx, m.exec.srv.Store, m.session.ID, m.task); mine == theirs {
+		if m.sameConversation(ctx, id) {
 			return m.Send(ctx, id, message)
 		}
 	}
@@ -495,9 +501,7 @@ func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from s
 			}
 		}
 		inheritRestrictions(meta, r.last)
-		// Still that phase's subagent, or a turn that goes on with what an
-		// agent in a narrower mode asked for.
-		if md := r.last.Metadata; md["delegated"] == "true" || md["message_from"] != "" && md[core.MetaWorkflowRunID] == "" {
+		if keepsCeiling(r.last) {
 			inheritCeiling(meta, r.last, e.srv.modes)
 		}
 		if r.last.Execution.Mode != "" {

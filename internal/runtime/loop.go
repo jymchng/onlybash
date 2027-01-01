@@ -30,6 +30,7 @@ import (
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -202,6 +203,8 @@ type runState struct {
 	ws           *Workspace
 	tr           *Transcript
 	meter        *BudgetMeter
+	landed       func()  // for the request under way (budget_gate.go)
+	lastReply    float64 // what the last reply cost
 	tools        *toolRegistry
 	callerCtx    context.Context
 	turn         int
@@ -330,10 +333,14 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 {
 		st.meter.session = b
 	}
-	st.meter.within = cfg.Within
+	st.meter.within, st.meter.script = cfg.Within, cfg.Script
+	defer st.land()
 	st.meter.tell = func(kind string, data map[string]any) { e.emit(&cfg, kind, data) }
 	st.meter.unpriced = func(modelName string) { e.unpriced(&cfg, st, modelName) }
 	runCtx = withBudget(runCtx, st.meter)
+	if cfg.Session != nil {
+		runCtx = sandbox.For(runCtx, cfg.Session.ID)
+	}
 	var instructions []memory.Loaded
 	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		instructions = loadInstructions(runCtx, &cfg)
@@ -762,7 +769,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 		}
 
-		if err := e.charge(&cfg, st, req.Model, sentAt, resp, ""); err != nil {
+		err = e.charge(&cfg, st, req.Model, sentAt, resp, "")
+		st.land()
+		if err != nil {
 			e.failRun(st, err, "budget_exceeded")
 			return finalize(err)
 		}
@@ -1941,17 +1950,10 @@ func outputCap(cfg *Config, fallback int) int {
 
 // OutputLimit is n, or the lower limit that the model reported.
 func OutputLimit(p model.Provider, modelName string, n int) int {
-	if v, ok := outputCaps.Of(context.Background(), capKey(p, modelName)); ok && (n <= 0 || v < n) {
+	if v, ok := outputCaps.Of(context.Background(), model.PlaceKey(p, modelName)); ok && (n <= 0 || v < n) {
 		return v
 	}
 	return n
-}
-
-func capKey(p model.Provider, modelName string) string {
-	if p == nil {
-		return modelName
-	}
-	return p.Name() + "/" + modelName
 }
 
 // completeCapped sends req and, when it is refused for the length of the reply
@@ -1967,10 +1969,10 @@ func completeCapped(ctx context.Context, p model.Provider, req *model.Request, d
 		}
 		return p.Complete(ctx, *req)
 	}
-	key := capKey(p, req.Model)
+	key := model.PlaceKey(p, req.Model)
 	outputCaps.Of(ctx, key) // a summary or the judge may have met it first: tell of it
 	lesson := func(limit model.OutputLimit) *model.Lesson {
-		return &model.Lesson{Kind: limit.Kind, Provider: p.Name(), Model: req.Model, Limit: limit.Tokens}
+		return &model.Lesson{Kind: limit.Kind, Provider: model.DisplayName(p), Model: req.Model, Limit: limit.Tokens}
 	}
 	own := model.OutputLimit{}
 	for try := 1; ; try++ {

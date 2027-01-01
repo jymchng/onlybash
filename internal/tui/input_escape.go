@@ -13,7 +13,9 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // How long to hold an incomplete escape sequence before letting it through.
@@ -38,9 +40,11 @@ type escapeReader struct {
 	status chan bool
 	// pasting: what was read last ended in a paste (plainKeys).
 	pasting bool
+	long    *longPastes
+	early   earlyKeys // what was typed before the program (typed_early.go)
 }
 
-func newEscapeReader(f *os.File) *escapeReader { return &escapeReader{f: f} }
+func newEscapeReader(f *os.File) *escapeReader { return &escapeReader{f: f, long: new(longPastes)} }
 
 func (r *escapeReader) Fd() uintptr                 { return r.f.Fd() }
 func (r *escapeReader) Name() string                { return r.f.Name() }
@@ -51,15 +55,18 @@ func (r *escapeReader) Read(p []byte) (int, error) {
 	if len(p) == 0 {
 		return 0, nil // never consume input for a zero-length read
 	}
-	for len(r.pending) == 0 {
-		buf := make([]byte, max(64, len(p)))
+	if len(r.pending) == 0 {
+		// Less than p holds: Bubble Tea waits for more when p is full, and what
+		// does not fit into p is not asked for before the next key.
+		buf := make([]byte, max(64, len(p)-96))
 		n, err := r.f.Read(buf)
 		if n > 0 {
 			r.pending = append(r.pending, buf[:n]...)
-			r.finishTail()
+			r.finishTail(n + 48)
+			r.takeEarly(n == len(buf))
 			r.takeAnswers("\x1b]11;", r.background, backgroundReply)
 			r.takeAnswers(statusPrefix, r.status, statusReply)
-			r.pending = plainKeys(r.pending, &r.pasting)
+			r.pending = r.long.keep(plainKeys(r.pending, &r.pasting))
 		} else if err != nil {
 			return 0, err
 		}
@@ -98,23 +105,42 @@ func (r *escapeReader) takeAnswers(prefix string, to chan bool, read func(seq []
 	}
 }
 
-// finishTail holds an incomplete sequence at the tail until the rest arrives, for a
-// bounded time so a lone ESC (the Esc key) is never delayed for long.
-func (r *escapeReader) finishTail() {
-	for {
+// finishTail holds an incomplete sequence or letter at the tail until the rest
+// arrives, for a bounded time so a lone ESC (the Esc key) is never delayed for
+// long. It takes no more than that rest, and nothing from limit bytes on, except
+// to finish the mark of a paste.
+func (r *escapeReader) finishTail(limit int) {
+	for one := make([]byte, 1); ; {
 		wait, incomplete := incompleteEscapeTail(r.pending)
-		if !incomplete || !waitReadable(r.f.Fd(), wait) {
-			break
+		if !incomplete && cutLetter(r.pending) {
+			wait, incomplete = loneEscWait, true
 		}
-		buf := make([]byte, 1024)
-		n, err := r.f.Read(buf)
-		if n > 0 {
-			r.pending = append(r.pending, buf[:n]...)
+		if !incomplete || len(r.pending) >= limit && !cutPasteMark(r.pending) || !waitReadable(r.f.Fd(), wait) {
+			return
 		}
+		n, err := r.f.Read(one)
+		r.pending = append(r.pending, one[:n]...)
 		if err != nil {
-			break
+			return
 		}
 	}
+}
+
+// cutLetter reports whether b ends inside a letter of several bytes.
+func cutLetter(b []byte) bool {
+	for i := len(b) - 1; i >= 0 && i >= len(b)-utf8.UTFMax; i-- {
+		if utf8.RuneStart(b[i]) {
+			return !utf8.FullRune(b[i:])
+		}
+	}
+	return false
+}
+
+// cutPasteMark reports whether b ends inside the mark that begins or ends a paste.
+func cutPasteMark(b []byte) bool {
+	i := bytes.LastIndexByte(b, 0x1b)
+	return i >= 0 && len(b)-i < len(pasteEnds) &&
+		(strings.HasPrefix(pasteBegins, string(b[i:])) || strings.HasPrefix(pasteEnds, string(b[i:])))
 }
 
 // incompleteEscapeTail reports whether b ends with an ESC-started escape

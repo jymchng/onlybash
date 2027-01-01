@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/config"
@@ -36,8 +37,9 @@ type Deps struct {
 
 // Server is an http.Handler exposing the Agent API.
 type Server struct {
-	deps Deps
-	mux  http.Handler
+	deps  Deps
+	mux   http.Handler
+	began time.Time // see countedBefore
 	// Exec runs a submitted task; injected by wiring so the API does not
 	// depend on runtime internals.
 	Exec    TaskExecutor
@@ -67,6 +69,10 @@ type Server struct {
 	// defaultModel picks a model for agents created without one. Optional.
 	defaultModel func(ctx context.Context, provider string) (string, error)
 	notAPerson   func(*http.Request) string // see SetPersonCheck
+	programLimit ProgramLimit               // see SetProgramLimit
+	programOf    func(*http.Request) string // see SetProgramFlags
+	programFlags func(context.Context, *core.Task, string) ([]string, error)
+	ceilingKey   string
 	unread       unread
 	programs     programsSessions
 	// compact serves POST /v1/sessions/{id}/compact. Optional.

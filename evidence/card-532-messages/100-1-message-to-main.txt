@@ -1,0 +1,30 @@
+● Agent(look at it)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+
+● Agent(build it)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)
+Thought for 0s, ran 2 agents
+
+● Two are at work.
+
+✻ Brewed for 0s · done 04:55 · 200 tokens · $0.02
+
+● Message from subagent look at it
+  ⎿  the builder is in a looser mode
+
+Thought for 0s
+
+● Heard: <agent-message from="subagent look at it" session="ses_mycirt4lc47661eceb30f066">
+  the builder is in a looser mode
+  </agent-message>
+  This message is from a subagent of this conversation, not from the us
+
+✻ Pondered for 0s · done 04:55 · 100 tokens · $0.01
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents · ↓ to manage
+  ● main
+  ◯ careful  SendMessage(main)                                                    1s · ↓ 300 tokens
+  ◯ builder  Bash(sleep 40)                                                                      1s
+

@@ -84,10 +84,10 @@ func spoil(v reflect.Value) (n int) {
 
 // cloneInto cannot copy what an unexported field points to.
 func TestSettingsHideNothing(t *testing.T) {
-	// decodeKnown copies the first two. A decoded file has no efforts, no envFrom,
+	// decodeKnown copies the first two. A decoded file has no efforts, no envFrom, no repairs,
 	// no tips of a project and no Dropped yet: they come when files are merged.
 	// Nobody changes the error of a rule.
-	known := map[string]bool{"Settings.unknown": true, "Settings.limits": true, "Settings.efforts": true,
+	known := map[string]bool{"Settings.unknown": true, "Settings.limits": true, "Settings.repairs": true, "Settings.efforts": true,
 		"Settings.envFrom": true, "Settings.SpinnerTipsOverride.project": true,
 		"Settings.Dropped.unknown": true, "Settings.AllowedMcpServers.bad": true}
 	seen := map[reflect.Type]bool{}

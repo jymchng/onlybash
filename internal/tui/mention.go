@@ -15,7 +15,9 @@ import (
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/filelist"
 	"github.com/jymchng/onlybash/internal/i18n"
+	"github.com/jymchng/onlybash/internal/mentions"
 )
 
 // mention is one @-addressable target. Agents are the durable identities,
@@ -129,10 +131,6 @@ func (m *model) mentionTargets(filter string) []mention {
 	// Files and folders, ranked by fuzzy match (PRD-050): at most
 	// mentionFileRows of them, best first; with no filter, the listing's
 	// order (folders and shallow paths are cheap to reach by typing).
-	type scored struct {
-		path  string
-		score int
-	}
 	query := strings.TrimPrefix(filter, "@")
 	if m.opts.FileSuggestion != "" {
 		return append(out, m.suggestedMentions(seenToken)...)
@@ -141,30 +139,8 @@ func (m *model) mentionTargets(filter string) []mention {
 		return append(out, c.rows...)
 	}
 	fileStart := len(out)
-	var hits []scored
-	for _, path := range m.files {
-		// Session internals are not things an operator mentions.
-		if strings.HasPrefix(path, "data/") || strings.HasSuffix(path, ".log") || seenToken["@"+path] {
-			continue
-		}
-		if query == "" {
-			if len(hits) < mentionFileRows {
-				hits = append(hits, scored{path: path})
-			}
-			continue
-		}
-		if sc, ok := fuzzyScore(query, path); ok {
-			hits = append(hits, scored{path, sc})
-		}
-	}
-	if query != "" {
-		sort.SliceStable(hits, func(i, j int) bool { return hits[i].score > hits[j].score })
-	}
-	if len(hits) > mentionFileRows {
-		hits = hits[:mentionFileRows]
-	}
-	for _, h := range hits {
-		out = append(out, fileMention(h.path))
+	for _, path := range filelist.Best(m.files, query, mentionFileRows, func(p string) bool { return !seenToken["@"+p] }) {
+		out = append(out, fileMention(path))
 	}
 	if m.mentionCache != nil {
 		c := m.mentionCache
@@ -182,11 +158,7 @@ func fileMention(path string) mention {
 	if strings.HasSuffix(path, "/") {
 		desc = "folder"
 	}
-	token := "@" + path
-	if strings.ContainsAny(path, " \t") {
-		token = `@"` + path + `"` // one word (fileMentions)
-	}
-	return mention{Token: token, Description: desc, Kind: "file"}
+	return mention{Token: mentions.Written(path), Description: desc, Kind: "file"}
 }
 
 // resourceMentions are the resources of MCP servers that fit query, best
@@ -200,8 +172,8 @@ func (m *model) resourceMentions(query string) []mention {
 			word := s.Name + ":" + r.URI
 			score, ok := 0, true
 			if query != "" {
-				score, ok = fuzzyScore(query, word)
-				if n, named := fuzzyScore(query, r.Name); named && (!ok || n > score) {
+				score, ok = filelist.Score(query, word)
+				if n, named := filelist.Score(query, r.Name); named && (!ok || n > score) {
 					score, ok = n, true
 				}
 			}
@@ -318,7 +290,7 @@ func (m *model) loadMentionSources() tea.Cmd {
 	addDirs := slices.Clone(m.opts.AddDirs)
 	return func() tea.Msg {
 		out := agentsLoadedMsg{
-			files:   workspaceFiles(workspace, mentionFileLimit(), ignored),
+			files:   filelist.Mentionable(workspace, filelist.MentionLimit(), ignored),
 			repos:   workspaceRepos(workspace, addDirs, 20),
 			addDirs: len(addDirs),
 		}
@@ -453,8 +425,8 @@ func repoMentionName(root string, roots []string) string {
 	return strings.TrimPrefix(filepath.ToSlash(filepath.Clean(root)), "/")
 }
 
-// activeMention reports whether the input currently ends in an @token being
-// typed, and returns that token.
+// activeMention reports whether input, the text before the caret, ends in an
+// @token being typed, and returns that token.
 func activeMention(input string) (string, bool) {
 	if strings.HasPrefix(input, cdPrefix) {
 		return input, true
@@ -477,8 +449,8 @@ func activeMention(input string) (string, bool) {
 	return token, true
 }
 
-// applyMention replaces the in-progress @token in the input with the chosen
-// token plus a trailing space.
+// applyMention replaces the @token that input ends in with the chosen token
+// plus a trailing space.
 func applyMention(input, chosen string) string {
 	if strings.HasPrefix(input, cdPrefix) {
 		return cdPrefix + chosen
@@ -493,19 +465,9 @@ func applyMention(input, chosen string) string {
 	return input[:i] + chosen + " "
 }
 
-// activeToken returns the in-progress @token, or "" when none is being typed.
-//
-//go:noinline
-func activeToken(input string) string {
-	if tok, ok := activeMention(input); ok {
-		return tok
-	}
-	return ""
-}
-
 // selectedMention returns the token under the mention menu cursor.
 func (m *model) selectedMention() (string, bool) {
-	matches := m.mentionTargets(activeToken(m.input.Value()))
+	matches := m.mentionTargets(m.mentionToken())
 	if m.mentionSel < 0 || m.mentionSel >= len(matches) {
 		return "", false
 	}

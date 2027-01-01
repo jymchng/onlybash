@@ -34,7 +34,7 @@ func (e *Executor) queueMessage(sessionID string, m *runtime.SessionMessage) *ru
 // unread takes what a turn of the session left in its inbox and no client
 // sends again.
 func (e *Executor) unread(sessionID string, m *runtime.UserMessage) {
-	out := &runtime.SessionMessage{Text: m.Text, Row: core.NoticeFrom(m.Text), From: cmp.Or(m.From, "another agent")}
+	out := &runtime.SessionMessage{ID: m.ID, Text: m.Text, Row: core.NoticeFrom(m.Text), From: cmp.Or(m.From, "another agent")}
 	if !m.NotTyped {
 		out.Typed, out.FileMentions, out.NamedFiles = true, m.FileMentions, m.NamedFiles
 	}
@@ -44,7 +44,11 @@ func (e *Executor) unread(sessionID string, m *runtime.UserMessage) {
 // typedTurn makes the turn that m starts the person's own.
 func typedTurn(m *runtime.SessionMessage) func(*core.Task) {
 	if !m.Typed {
-		return nil
+		return func(t *core.Task) {
+			if m.ID != "" {
+				t.Metadata[core.MetaMessageID] = m.ID
+			}
+		}
 	}
 	return func(t *core.Task) {
 		delete(t.Metadata, "message_from")

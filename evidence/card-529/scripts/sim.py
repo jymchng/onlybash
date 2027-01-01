@@ -31,12 +31,12 @@ class H(http.server.BaseHTTPRequestHandler):
         elif user and 'use the skill' in t: call('skill',{"name":"count"})
         elif user and 'run: ' in t: call('bash',{"command":t.split('run: ',1)[1].split('\n')[0]})
         elif user and 'notes over ' in t: call('mcp__%s__read'%re.search(r'notes over (\w+)',t).group(1),{})
-        elif user and 'spend' in t: call('bash',{"command":"echo one"}); used=400000
-        elif last['role']=='tool' and 'spend' in whole: call('bash',{"command":"echo again"}); used=400000
+        elif user and 'spend it all' in t: call('bash',{"command":"echo one"}); used=400000
+        elif last['role']=='tool' and 'spend it all' in whole: call('bash',{"command":"echo again"}); used=400000
         elif last['role']=='tool': msg['content']="It says: "+t[:80]
         elif 'long' in t: msg['content']="That was a long one."; used=250000
         else: msg['content']="Hello from the stand-in."
-        if 'ummar' in t and 'conversation' in t: msg={"role":"assistant","content":"Summary: a long talk about the parser."}
+        if t.startswith('<conversation>') or 'Your task is to create' in t: msg={"role":"assistant","content":"Summary: a long talk about the parser."}
         fin='tool_calls' if 'tool_calls' in msg else 'stop'; u={"prompt_tokens":used,"completion_tokens":20,"total_tokens":used+20}
         if r.get('stream'):
             self.send_response(200); self.send_header('Content-Type','text/event-stream'); self.end_headers()

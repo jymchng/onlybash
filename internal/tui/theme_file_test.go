@@ -113,7 +113,7 @@ func TestAutoTheme(t *testing.T) {
 	lightTerminal.Store(false)
 	SetTheme("auto")
 	m := newModel(colourOpts())
-	m.background = er.background
+	m.keysIn = er
 	if themedStyles() != findTheme("dark") {
 		t.Fatal("not dark at first")
 	}

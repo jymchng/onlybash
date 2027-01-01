@@ -51,7 +51,7 @@ socket path directly. For example, from Claude Code's Bash tool:
 python3 -c 'import socket,json,sys
 s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1])
 s.sendall((json.dumps({"op":"send","from":"claude code","message":sys.argv[2],"wait":True})+"\n").encode())
-print(json.loads(s.makefile().readline())["output"])' /run/user/1000/onlybash/ses_….sock "What are you working on?"
+r=json.loads(s.makefile().readline()); print(r.get("output", "") if r["ok"] else sys.exit(r["error"]))' /run/user/1000/onlybash/ses_….sock "What are you working on?"
 ```
 
 ### From another OnlyBash session
@@ -63,8 +63,8 @@ with `send_message` too.
 
 The subagents of a conversation are its own: an agent of another conversation that writes to a subagent's socket
 is refused, unless that subagent wrote to it first. Within one conversation the address leads to the same place
-as the name, with [the same limits](agents.md#subagents-that-write-to-each-other). You, and programs that send no
-`permission_mode`, reach every session.
+as the name, with [the same limits](agents.md#subagents-that-write-to-each-other). What you start in a terminal of
+your own reaches every session.
 
 ## Protocol
 
@@ -89,7 +89,17 @@ Delivery follows `send_message`:
   this one ends. After a turn that somebody stopped it waits for the next one.
 * **Idle session:** the message starts a new turn (`status: started`).
 * With `permission_mode`, the sender's own, that turn is in no looser mode, and a
-  busy session in a looser one refuses the message. `send_message` gives it.
+  busy session in a looser one refuses the message. `send_message` gives it. Turns
+  that follow by themselves, as when a background command ends, have the same limit
+  until the person writes. The mode is all that goes along: the sender's deny rules do not,
+  neither with `send_message` nor with `onlybash msg`.
+* A program that an agent's command or a hook started, `onlybash msg` too, speaks for the conversation of that
+  command, with the limits of `send_message` there: that conversation's mode counts, not the `permission_mode`
+  that the program gives, or the stricter mode of the agent that began that conversation, until a person sends a
+  prompt in it (`onlybash msg` from the person does not count). When the daemon cannot see which conversation it is (the program cut itself loose from
+  the command, or an MCP server started it), `plan` counts, and it reaches no subagent. On Linux and Windows the daemon looks which process
+  connected, on Windows without the conversation; elsewhere it goes by `from_program`, which `onlybash msg` sets
+  itself. What you start in a terminal of your own has no such limit.
 
 An open TUI on that session shows the message and streams the turn. With
 `wait`, the response comes when the turn that read the message ends, and

@@ -1,0 +1,30 @@
+     [38;5;245mto: build it[39m
+  [38;5;245m⎿ [39m [38;5;203mError: build it is at work in bypassPermissions mode,[39m
+     [38;5;203mand yours is dontAsk: a message from you cannot join a[39m
+     [38;5;203mturn in a looser mode. Send it when that session is[39m
+     [38;5;203midle, or tell the user[39m
+     [38;5;245merror: build it is at work in bypassPermissions mode,[39m
+     [38;5;245mand yours is dontAsk: a message from you cannot join a[39m
+     [38;5;245mturn in a looser mode. Send it when that session is[39m
+     [38;5;245midle, or tell the user[39m
+     [38;5;245mok: false[39m
+
+[38;5;245m                                           04:55 · standin-1
+[38;5;205m● [39mSendMessage[38;5;245m(main)[39m
+     [38;5;245mmessage: the builder is in a looser mode[39m
+     [38;5;245mto: main[39m
+  [38;5;245m⎿ [39m [38;5;245mstarted[39m
+     [38;5;245mmessage: that turn is in dontAsk mode: a message starts
+[39m     [38;5;245mnone in a looser mode than yours[39m
+     [38;5;245mok: true[39m
+     [38;5;245mpermission_mode: dontAsk[39m
+     [38;5;245msession_id: ses_mycisbddc214afab8c016af4[39m
+     [38;5;245mstatus: started[39m
+     [38;5;245mtask_id: tsk_mycisbv84eb0e8f76846b943[39m
+     [38;5;245mto: parent
+
+[38;5;205m*[38;5;245m Boondoggling… (19s)[39m
+[38;5;245m  ⎿  Tip: Press shift+tab to cycle permission modes[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · ctrl+o or esc to close · ? for keys[39m
+

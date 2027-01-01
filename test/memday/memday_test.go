@@ -34,6 +34,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/jymchng/onlybash/internal/termtest"
 )
 
 const memoryLimit = 1 << 30
@@ -102,6 +104,8 @@ type day struct {
 	t        *testing.T
 	dir, bin string
 	env      []string
+	args     []string
+	line     []string // the command that runs another at the far end of a line
 }
 
 // pids are the live processes of this run, known by their environment.
@@ -161,12 +165,27 @@ type heapNumbers struct{ Heap, Total, Mallocs, Goroutines uint64 }
 func (d *day) report(state, who string, pid int) {
 	d.t.Helper()
 	rss, peak := statusKB(pid, "VmRSS"), statusKB(pid, "VmHWM")
+	h := d.heap(who, pid)
+	fmt.Printf("%-22s %-9s heap %7.1f MB  rss %6.1f MB  peak %6.1f MB  allocated %8.1f MB  goroutines %d\n",
+		state, who, float64(h.Heap)/1e6, float64(rss)/1e3, float64(peak)/1e3, float64(h.Total)/1e6, h.Goroutines)
+	if out := os.Getenv("MEMDAY_OUT"); out != "" {
+		base := filepath.Join(d.dir, strconv.Itoa(pid))
+		for _, kind := range []string{".pprof", ".goroutines"} {
+			if b, err := os.ReadFile(base + kind); err == nil {
+				_ = os.WriteFile(filepath.Join(out, strings.ReplaceAll(state, " ", "-")+"-"+who+kind), b, 0o600)
+			}
+		}
+	}
+}
+
+// heap collects a process's garbage and reads its numbers.
+func (d *day) heap(who string, pid int) (h heapNumbers) {
+	d.t.Helper()
 	base := filepath.Join(d.dir, strconv.Itoa(pid))
 	_ = os.Remove(base + ".json")
 	if err := syscall.Kill(pid, syscall.SIGUSR1); err != nil {
 		d.t.Fatalf("%s: %v", who, err)
 	}
-	var h heapNumbers
 	for i := 0; ; i++ {
 		if b, err := os.ReadFile(base + ".json"); err == nil && json.Unmarshal(b, &h) == nil {
 			break
@@ -176,13 +195,7 @@ func (d *day) report(state, who string, pid int) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	fmt.Printf("%-22s %-9s heap %7.1f MB  rss %6.1f MB  peak %6.1f MB  allocated %8.1f MB  goroutines %d\n",
-		state, who, float64(h.Heap)/1e6, float64(rss)/1e3, float64(peak)/1e3, float64(h.Total)/1e6, h.Goroutines)
-	if out := os.Getenv("MEMDAY_OUT"); out != "" {
-		if b, err := os.ReadFile(base + ".pprof"); err == nil {
-			_ = os.WriteFile(filepath.Join(out, strings.ReplaceAll(state, " ", "-")+"-"+who+".pprof"), b, 0o600)
-		}
-	}
+	return h
 }
 
 type client struct {
@@ -192,6 +205,11 @@ type client struct {
 	tty  *os.File
 	mu   sync.Mutex
 	tail []byte
+	sent int64     // bytes that came from it
+	last time.Time // when the last of them did
+
+	screen *termtest.Screen // what it shows, for see
+	see    func(at time.Time)
 }
 
 func (d *day) start(n int) *client {
@@ -220,7 +238,10 @@ func (d *day) start(n int) *client {
 	if err := os.MkdirAll(project, 0o700); err != nil {
 		d.t.Fatal(err)
 	}
-	cmd := exec.Command(d.bin, "--dangerously-skip-permissions")
+	cmd := exec.Command(d.bin, append(d.args, "--dangerously-skip-permissions")...)
+	if len(d.line) > 0 {
+		cmd = exec.Command(d.line[0], append(d.line[1:], "cd "+project+" && exec env "+strings.Join(d.env, " ")+" "+d.bin+" --dangerously-skip-permissions")...)
+	}
 	cmd.Dir, cmd.Env = project, d.env
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = tty, tty, tty
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
@@ -229,7 +250,9 @@ func (d *day) start(n int) *client {
 	}
 	go func() { _ = cmd.Wait() }()
 	d.t.Cleanup(func() { person.Close() })
-	c := &client{d: d, n: n, pid: cmd.Process.Pid, tty: person}
+	screen := termtest.New(d.t, 120, 40)
+	screen.Wraps = true
+	c := &client{d: d, n: n, pid: cmd.Process.Pid, tty: person, screen: screen}
 	go func() {
 		buf := make([]byte, 64<<10)
 		for {
@@ -239,6 +262,13 @@ func (d *day) start(n int) *client {
 			}
 			c.mu.Lock()
 			c.tail = append(c.tail, buf[:k]...)
+			c.sent, c.last = c.sent+int64(k), time.Now()
+			if c.screen != nil {
+				_, _ = c.screen.Write(buf[:k])
+			}
+			if c.see != nil {
+				c.see(c.last)
+			}
 			if len(c.tail) > 256<<10 {
 				c.tail = append([]byte(nil), c.tail[len(c.tail)-128<<10:]...)
 			}

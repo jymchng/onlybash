@@ -54,7 +54,7 @@ func (m *model) toggleDraftStash() {
 		m.stashedDraft = nil
 		_, _, _, tok := slashToken(tail, m.input.Position())
 		m.menuOpen = tok && !m.opts.DisableSlashCommands && !m.shellMode
-		_, m.mentionOpen = activeMention(tail)
+		_, m.mentionOpen = m.openMention()
 		m.menuSel, m.mentionSel = 0, 0
 		if m.menuOpen {
 			m.markTop(true)
@@ -91,6 +91,12 @@ func pasteToken(id int, text string) string {
 func normalizePaste(s string) string {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	return strings.ReplaceAll(s, "\r", "\n")
+}
+
+// typedLine is typed or pasted text for a field of one line: the ends of its lines
+// and other control characters, which would break the screen, are spaces.
+func typedLine(runes []rune) string {
+	return vimOneLine(strings.TrimRight(normalizePaste(string(runes)), "\n"))
 }
 
 // handlePaste puts a bracketed paste into the prompt as Claude Code does. It
@@ -133,6 +139,9 @@ func (m *model) setLiveLine(before, after string) {
 // expandPaste replaces the first token in the prompt that stands for text
 // with the text itself.
 func (m *model) expandPaste(text string) bool {
+	if !expandable(text) {
+		return false
+	}
 	for i, row := range m.pasteHead {
 		if loc := m.tokenOf(row, text); loc != nil {
 			rows := strings.Split(row[:loc[0]]+text+row[loc[1]:], "\n")
@@ -155,6 +164,19 @@ func (m *model) expandPaste(text string) bool {
 		loc := m.tokenOf(v, text)
 		m.setLiveLine(v[:loc[0]]+text, v[loc[1]:])
 		return true
+	}
+	return false
+}
+
+// expandable is false for a text that would make each key slow: every key
+// draws all lines of the prompt.
+func expandable(text string) bool { return len(text) <= 256<<10 }
+
+func (m *model) mayExpandPaste() bool {
+	for id := range m.pasteIDs() {
+		if expandable(m.pastes[id]) {
+			return true
+		}
 	}
 	return false
 }
@@ -339,4 +361,13 @@ func (m *model) rowKey(key string) bool {
 func (m *model) setCursor0() bool {
 	m.input.SetCursor(0)
 	return true
+}
+
+// shownLines is shownText for a text of several lines.
+func shownLines(text string) string {
+	lines := strings.Split(text, "\n")
+	for i := range lines {
+		lines[i] = shownText(lines[i])
+	}
+	return strings.Join(lines, "\n")
 }

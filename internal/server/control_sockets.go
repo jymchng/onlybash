@@ -187,7 +187,7 @@ func (cs *controlSockets) openSocket(sessionID string, asked bool) (string, erro
 		return "", nil
 	default:
 	}
-	l, err := ctlsock.Listen(sessionID, cs.handle)
+	l, err := ctlsock.Listen(sessionID, cs.handle, hearSpeaker)
 	if err != nil {
 		if !cs.warned[sessionID] {
 			cs.warned[sessionID] = true
@@ -246,20 +246,29 @@ func (cs *controlSockets) writes(sessionID, path string) {
 
 // takesFrom is an error when an agent of another conversation writes to a
 // subagent that did not write to it first: a conversation's subagents are its
-// own. A person or a program (no mode) may.
-func (cs *controlSockets) takesFrom(ctx context.Context, sessionID string, req *ctlsock.Request) error {
-	if req.Mode == "" {
+// own. A person's own programs may. An agent of another daemon says where it
+// can be answered (replyTo). For a program of an agent here, who is the
+// conversation that it speaks for, nil when that is not known.
+func (s *Server) takesFrom(ctx context.Context, sessionID, replyTo string, who *messenger, program bool) error {
+	if who != nil && who.session.ID == sessionID {
 		return nil
 	}
-	conversation, below := conversationPath(ctx, cs.srv.Store, sessionID, nil)
+	conversation, below := conversationPath(ctx, s.Store, sessionID, nil)
 	if len(below) == 0 {
 		return nil
 	}
-	if path, ok := ctlsock.ParseAddress(req.ReplyTo); ok {
-		cs.mu.Lock()
-		defer cs.mu.Unlock()
-		if cs.wrote[sessionID][realPath(path)] {
-			return nil
+	if cs := s.ctl; cs != nil {
+		if program {
+			if replyTo = ""; who != nil {
+				replyTo = ctlsock.Address(cs.ensure(who.session.ID))
+			}
+		}
+		if path, ok := ctlsock.ParseAddress(replyTo); ok {
+			cs.mu.Lock()
+			defer cs.mu.Unlock()
+			if cs.wrote[sessionID][realPath(path)] {
+				return nil
+			}
 		}
 	}
 	return errs.Errorf("this is a subagent of another conversation, and only that conversation's agents write to it. Write to the conversation itself: %s", conversation)
@@ -352,15 +361,18 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 	}
 	r := &recipient{Recipient: runtime.Recipient{Name: cmp.Or(sess.Title, sessionID), Kind: "session", SessionID: sessionID}, agentID: sess.AgentID}
 	r.saw(cs.sessionTasks(ctx, sessionID))
-	var sender core.PermissionMode
-	if req.Mode != "" { // an agent of another daemon
-		var ok bool
-		if sender, ok = core.ParsePermissionMode(req.Mode); !ok {
-			sender = core.PermPlan
+	who, program := cs.speaks(ctx, &req)
+	if who != nil && who.sameConversation(ctx, sessionID) {
+		return cs.sendWithin(ctx, who, sessionID, &req)
+	}
+	if program || req.Mode != "" {
+		if err := cs.srv.takesFrom(ctx, sessionID, req.ReplyTo, who, program); err != nil {
+			return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
 		}
 	}
-	if err := cs.takesFrom(ctx, sessionID, &req); err != nil {
-		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
+	sender, unknown := senderMode(ctx, r, &req, who, program)
+	if sender == "" && !program && r.last != nil && r.last.Metadata["delegated"] != "true" {
+		r.last = withoutCeiling(r.last) // the person's word is under no agent's limit
 	}
 	if err := cs.srv.executor.noMessages(ctx, sessionID); err != nil {
 		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
@@ -375,10 +387,31 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 	at, err := cs.srv.executor.land(ctx, r, sender, &runtime.SessionMessage{Text: runtime.CrossSessionText(req.From, req.ReplyTo, req.Message, req.Wait), From: from,
 		Row: core.SessionNotice("message", cmp.Or(strings.TrimSpace(req.From), "another agent"), "", req.Message)})
 	if err != nil {
+		if unknown {
+			err = notKnown(err)
+		}
 		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
 	}
 	resp := ctlsock.Response{OK: true, SessionID: sessionID, PermissionMode: string(at.mode), Status: at.status, TaskID: at.taskID}
 	if !req.Wait {
+		return resp
+	}
+	return cs.wait(ctx, resp, at.queued, req.TimeoutSec)
+}
+
+// sendWithin is a message that a command of an agent sends to another agent of
+// its conversation: send_message, with all its limits.
+func (cs *controlSockets) sendWithin(ctx context.Context, who *messenger, sessionID string, req *ctlsock.Request) ctlsock.Response {
+	who.byCommand = true
+	d, at, err := who.deliver(ctx, sessionID, req.Message)
+	if err != nil {
+		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
+	}
+	resp := ctlsock.Response{OK: true, SessionID: sessionID, PermissionMode: string(d.Mode), Status: d.Status, TaskID: d.TaskID}
+	if at == nil { // a teammate, which answers with a message
+		return resp
+	}
+	if resp.TaskID = at.taskID; !req.Wait {
 		return resp
 	}
 	return cs.wait(ctx, resp, at.queued, req.TimeoutSec)

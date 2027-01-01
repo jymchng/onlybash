@@ -34,13 +34,10 @@ func (e *Executor) land(ctx context.Context, r *recipient, sender core.Permissio
 	m.Sender = sender // for a turn that it starts later (startUnread)
 	for round := 0; ; round++ {
 		out := &landing{}
-		joins := r.State == "busy" && r.inConversation()
-		if r.Kind == kindAgent && !joins && r.last != nil && r.last.State == core.TaskCancelled {
-			return nil, errs.Errorf("%s was stopped. Only the agent that started it, or the user, can have it go on", r.Name)
+		if err := r.stopped(); err != nil {
+			return nil, err
 		}
-		// In one conversation an agent at work gets the message in any mode: it
-		// is another agent's word there, as the reports of its own agents are.
-		if sender != "" && !joins {
+		if sender != "" {
 			var err error
 			if out.mode, err = e.senderCeiling(ctx, sender, r); err != nil {
 				return nil, err
@@ -84,6 +81,15 @@ func (e *Executor) land(ctx context.Context, r *recipient, sender core.Permissio
 			return nil, err
 		}
 	}
+}
+
+// stopped is an error for an agent that was stopped, when another agent than the
+// one that started it has it go on.
+func (r *recipient) stopped() error {
+	if r.Kind == kindAgent && r.last != nil && r.last.State == core.TaskCancelled {
+		return errs.Errorf("%s was stopped. Only the agent that started it, or the user, can have it go on", r.Name)
+	}
+	return nil
 }
 
 // lookAgain finds what runs in r's session now.

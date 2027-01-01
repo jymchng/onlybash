@@ -168,6 +168,26 @@ onlybash config check     # in the project's folder: every file, and what is wro
 [SECURITY.md](../SECURITY.md#settings-that-cannot-be-read) lists what every
 other setting does then.
 
+### Managed values that cannot be read
+
+In the managed settings a value that OnlyBash cannot read, `"yes"` where `true` belongs for example,
+does not leave a restriction out. It counts as below until the administrator corrects it, as in
+Claude Code ([its page](https://code.claude.com/docs/en/managed-settings#keys-that-fail-closed)). The start,
+`onlybash config check` and `onlybash doctor` name the key. `null` takes a key away.
+
+| Key | An unreadable value counts as |
+| --- | --- |
+| `disableAutoMode`, `permissions.disableAutoMode`, `permissions.disableBypassPermissionsMode` | `"disable"` |
+| `permissions.defaultMode` | `default`, which is manual |
+| `allowManagedHooksOnly`, `allowManagedMcpServersOnly`, `allowManagedPermissionRulesOnly`, `disableBundledSkills`, `disableSkillShellExecution`, `disableWebUI`, `disableWorkflows`, `permissions.blockReadsOutsideWorkingDirectories`, `permissions.blockWritesOutsideWorkingDirectories`, `permissions.denyInsteadOfPrompting`, `autoMode.classifyAllShell` | `true`; `"true"` and `"false"` in quotes count without them |
+| `strictPluginOnlyCustomization` | `true`, which locks all four; a name in the list that is unknown locks nothing |
+| `allowedMcpServers`, `allowedChannelPlugins`, `strictKnownMarketplaces`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | an empty list, which allows nothing; of a list, the entries that can be read |
+| `disableAllHooks` | not there: `true` would turn the managed hooks off too |
+| `requiredMinimumVersion` with a text that is no version | not there |
+
+Any other value of the wrong type stops every turn, as in your own files: `permissions.deny` and
+`permissions.ask` too, where Claude Code goes on without the list.
+
 ### What a committed file may set
 
 Anyone who can push to a repository can write its `.onlybash/settings.json`,
@@ -208,7 +228,11 @@ settings, and what the local ones set (`PgUp` and `PgDn` move through a long lis
   paste into it, is dropped, and so is the Enter behind it.
 * In a window that is too small to show the question, only no is possible.
 * In screen reader mode (`axScreenReader` in your own settings, or the variable) and with `TERM=dumb`
-  it is a line in the shell instead: `y` or `n`, then Enter.
+  it is a line in the shell instead: `y` or `n`, then Enter. Any other word asks again; an
+  empty line leaves it open. Here too, and at every other question that OnlyBash asks on a line
+  (`onlybash purge`, `hooks approve`, `plugin install`, …), only what you type after the
+  question answers it. What you typed before is dropped; on Linux and macOS a line says so. Answers that a
+  script sends through a pipe count as before.
 
 **In a git checkout** the question comes once per repository, before the terminal
 client opens or `--bg` starts a session, and before git runs there: the
@@ -826,7 +850,10 @@ ahead, and says once that its spend is not measured.
 A run's cost counts every model call made for it: its turns, compactions and
 `web_fetch` answers, each at the price of the model that wrote the reply (a
 `--fallback-model` has its own). `/compact` and goal checks run between
-turns; the TUI adds them to the session's cost.
+turns. The cost of a conversation in `/usage` and in the [status line](tui.md#status-line)
+counts those too, and its subagents, workflows, title, `/btw` and `/recap`: it is
+what the server has added up for the conversation since its first prompt, also
+before you resumed it.
 
 #### What was spent
 
@@ -846,14 +873,15 @@ days, or months, by cost. `--json` prints the same figures.
   the model and its provider, the conversation's id, tokens and cost, in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the
   tables `spending`, `spending_sessions` and `spending_providers`); no title and no text. To start again, stop the daemon and delete the file: it then starts from the
   conversations still stored.
+- `onlybash session get ID` says what one conversation has used and cost, all of it.
 - What was spent is written about four times a second, so a crash can lose the
   last moment. Each task also keeps what it cost (`spent` in `GET /v1/tasks/{id}`).
-- A conversation counts with its subagents, `/compact`, title and goal checks. One
+- A conversation counts with its subagents, `/compact`, title, goal checks, `/btw` and `/recap`. One
   without a title is listed by its first words. What was spent before the version that keeps
   the id is in the sums, but not in the list.
 - A model at two providers is two lines, `MODEL · PROVIDER`. What was spent before
   the version that keeps the provider has a line without one.
-- A model without a price is `price unknown`, never 0. The price is the one in effect
+- A model without a price is `price unknown`, never 0, and a sum with such a model in it says how many tokens it leaves out. OnlyBash has no list of prices of its own that could grow old. The price is the one in effect
   when the request was sent: setting `modelPricing` later changes nothing before.
 - Days before you upgraded come from the finished runs still stored. They have no
   cached tokens, and are listed under the model their conversation uses now.
@@ -931,7 +959,10 @@ to go on with (Claude Code's key). `--fallback-model model-b,model-c` does it
 for one session and goes before the setting.
 
 A request that fails is first sent again, after the wait the provider asks
-for (`Retry-After`) or a growing one. When the retries run out, this happens:
+for or a growing one. The wait comes from `Retry-After`, the reset of the limit that is
+used up, or the words of the refusal (`Please try again in 6m0s`, `retry after 26 seconds`).
+One request with more tokens than the rate allows in a minute (`Request too large for …
+Limit 30000, Requested 41000`) is not sent again: the conversation is summarised. When the retries run out, this happens:
 
 | The provider | OnlyBash |
 |---|---|
@@ -1116,6 +1147,7 @@ fill the memory here. Over the limit OnlyBash stops reading and says so.
 | | one event of a stream; one change notice | 8 MB; 1 MB |
 | | turns of a session that are looked at | the 200 newest |
 | | a session's name, its folder; the text of an error | 200 bytes, 4 KB; 8 KB |
+| | notices of one session | 10 one by one, and one more a minute; then [put together](api.md#messages-between-agents-send_message) |
 | | what its shell writes over SSH before OnlyBash answers | 1 MB |
 | An MCP server | one message; all pages of one list | 32 MB; 64 MB and 100 pages |
 | A model provider | one answer: a stream; without a stream | 256 MB; 8 to 32 MB |
@@ -1126,8 +1158,11 @@ fill the memory here. Over the limit OnlyBash stops reading and says so.
 | Sign-in (ChatGPT, MCP, account) | one answer | 1 MB, 64 KB for the account |
 | A hook over HTTP | its answer | 1 MB |
 
-A repository of a marketplace is fetched to a temporary folder first. That
-download has no limit in size, only one of two minutes.
+A repository of a marketplace or a plugin is fetched to a temporary folder
+first. That download ends at 512 MB on disk or two minutes, whichever comes
+first, and what came of it is deleted.
+A clone that another computer asks this one for (`spawn_session` with a git
+address) has ten minutes and no limit in size; one that fails is deleted too.
 
 `onlybash doctor` asks all hosts at once, for 10 seconds at most, and says of
 each whether it answers, its version and what to do. A host that is switched
@@ -1885,7 +1920,7 @@ when these work on after it; a turn that the daemon starts because one of them h
 ended has the budget again. With several messages on stdin (`--input-format
 stream-json`) `--max-budget-usd` is for all of them together. The default is for the
 whole conversation: all its
-turns, also failed ones, with their subagents, workflows, `/compact` and goal checks. With
+turns, also failed ones, with their subagents, workflows, `/compact`, goal checks, `/btw` and `/recap`. With
 `--max-budget-usd` and an agent's budget the CLI sends the lower one. A session
 that an agent started with `spawn_session` is a conversation of its own.
 
@@ -1893,7 +1928,11 @@ At 80% you see one warning, also for a turn's `max_tokens` and `max_runtime`; th
 model is not told of it. `/status` shows the budget of conversations. Beyond the limit the turn
 fails with `budget exceeded` and says how to go on: `continue` is a new turn with the
 turn's budget again, and a conversation at its limit goes on when you raise the setting.
-The check follows each reply, so the last one can go beyond the limit. Subagents of
+The check follows each reply, so the last one can go beyond the limit. With many agents
+at work, only as many ask the model at once near the end as still fit: a request counts
+with what the dearest of the last replies cost. The rest wait for a
+reply, and one always goes. When none has come or begun for two minutes, as with a provider that is
+silent, one more goes. Subagents of
 the turn, in the background too, stop at once, also in the middle of a command or a
 reply, and no new one asks the model. The agents of a workflow stop at their next
 reply. A model
@@ -2123,13 +2162,16 @@ The `permissions` block is Claude Code's:
   Subagents of a conversation in plan mode follow the same table. What a command changed all the same,
   `/rewind` puts back, as in every mode. Set in a repository, `useAutoModeDuringPlan` can only be `false`.
 * **`defaultMode`** is the mode the TUI starts in (`--permission-mode`
-  overrides it) and the mode of tasks that name none.
+  overrides it) and the mode of tasks that name none. A mode that does not exist
+  counts as manual, or as the mode of an earlier file when that is stricter; the start names it.
 * **`dontAsk`** refuses, instead of asking, whatever manual mode would ask
   about; allow rules still permit.
 * **`disableBypassPermissionsMode: "disable"`** refuses
   `--dangerously-skip-permissions` and bypass mode;
   **`disableAutoMode: "disable"`** runs auto as manual, and shift+tab leaves it out. Put them in managed
-  settings to enforce them. The answer `Yes, and switch to auto mode`
+  settings to enforce them. `disable` is their only value: another word locks nothing in your
+  own file, takes back no lock of another file, and is named at the start. In the managed settings
+  [it locks](#managed-values-that-cannot-be-read). The answer `Yes, and switch to auto mode`
   ([Permission prompt](tui.md)) is then missing too.
 * **`denyInsteadOfPrompting: true`** refuses whatever would wait for your
   answer, and the turn goes on; the agent also has no `ask_user_question` and
@@ -2178,7 +2220,7 @@ nothing. What you start yourself is yours: in your terminal, with `!`, in your o
 On Linux and Windows the daemon finds out who sent a prompt from the processes. On macOS the program says so itself, from
 `ONLYBASH_IN_COMMAND` in its environment. Two limits: a program that the agent has something else start for it (cron, a service of the
 system, a terminal of yours that it can type into) is taken for yours, and so can be one that runs as root. The other way round, a terminal
-with a lower `ulimit -Hq` than the daemon looks like such a program on Linux: OnlyBash says so at your first prompt, and
+with a lower `ulimit -Hq` than the daemon looks like such a program on Linux, also with the limits below: OnlyBash says so at your first prompt, and
 `onlybash restart` in that terminal ends it. The
 [sandbox](#command-sandbox) keeps commands away from the daemon. The commands and screens that approve, trust, install or delete for good ask the same way and refuse such a program.
 
@@ -2189,8 +2231,22 @@ by themselves when both sides have this version. A server for others (`onlybash 
 
 In your conversations such a program decides nothing for you. It cannot answer a question of the agent or a permission prompt, approve a
 blocked action, loosen the permission mode, set a goal, start a workflow, rewind or rewrite the conversation, and what it sends there runs
-in your mode or a stricter one. It cannot save a schedule or start one either. Its own conversations, those that only such programs wrote in,
-it can steer as a client does (`onlybash -p` with any flags, the SDK), but not approve for later ones.
+in your mode or a stricter one: a program speaks for the conversation whose command started it. `onlybash -p --resume` and `onlybash msg`
+from an agent in `dontAsk` mode start a turn in no looser mode than that, as [`send_message`](control-socket.md#protocol) does, and add nothing to a
+turn that runs in a looser one (`403 looser_mode`). The limit also holds for turns that follow by themselves, as when a background
+command ends, until you write there; the notice of a command that such a turn left running comes in your own mode after that.
+A conversation that an agent begins (`onlybash -p`, also with `--bg` or `--fork-session`, or `spawn_session`) runs in the mode it was given, but
+speaks to your other conversations in no looser mode than the agent's, through any number of steps, until you send a prompt in it yourself: in a terminal or browser that has it open, or with `onlybash -p --resume`. An `onlybash msg` of yours does not count. When the daemon cannot see for which conversation it speaks (it cut itself loose from the
+command, an MCP server started it, or the daemon runs on macOS or Windows), `plan` counts. It cannot save a schedule or start one either. What only programs wrote in it can steer as a client does, but not approve for later conversations.
+
+With its prompt such a program can give any flags to a conversation that the same agent's commands began (`onlybash -p`, the SDK). In another one, yours
+or that of another agent, only those count that take something away or change neither rights nor rules: `--disallowedTools`, `--tools`, `--strict-mcp-config`, `--effort`, `--json-schema`, and of
+`--settings` the rules under `deny` and `ask`, a [sandbox](#command-sandbox) and keys such as `language`. `--allowedTools`, `--add-dir`, `--mcp-config`, `--plugin-dir`,
+`--permission-prompt-tool`, `--setting-sources`, `--bare`, `--agents` and the rest of `--settings` are left out. The turn works in the folder of that conversation and without what its last
+prompt did without. `onlybash -p` names on stderr what it left out, the API in `left_out`. Conversations that were begun with an older version count as another agent's.
+
+What goes along with a message is the mode: the deny rules of the one that sends it do not, neither with `onlybash msg` nor with `send_message`. Those of the conversation that gets it hold there.
+
 Of a `!` command the judge reads the command, not its output; of `/goal` your goal, not what a check says is missing; of `/debug` what you
 say is wrong, not the logs. Text that you paste is your word. In `-p` with text from standard input the judge is told that you may not have
 written that part.
@@ -2475,8 +2531,9 @@ With the tool `spawn_session` the agent starts a conversation of its own, which 
   asked about. `dontAsk` refuses it. `bypassPermissions` starts it.
 * **Rules:** `"deny": ["spawn_session"]` takes the tool away, `"allow"` with it skips the question (not
   auto mode's judge), `"ask"` always asks. `spawnSessions: false` takes `session_status` away as well.
-* **What `--disallowedTools`, `--tools`, `--settings` and the like took away** stays away in it. A session on another
-  host is refused then, as that host does not know of it.
+* **What `--disallowedTools`, `--tools`, `--settings` and the like took away** stays away in it, also when you open it
+  and go on yourself ([flags](tui.md#flags-when-you-open-a-conversation-again)). A session on another host is refused
+  then, as that host does not know of it.
 * Its prompt is not your word: auto mode's judge takes it for no permission.
 * **Messages** (`send_message`) work the same: the turn that one starts in another session is never in a looser
   mode than the sender's, and a session at work in a looser mode refuses it. On another host such a session
@@ -2854,7 +2911,7 @@ does not trust, such as a test harness:
   with `HEAD`, `objects`, `refs` and a `config` is a repository to git under any name: if you run git below
   such a folder afterwards, set `safe.bareRepository` to `explicit`.
 * Only the managed settings and `--settings` count, except for what the server needs to reach
-  the model: provider, address and key. Skills, commands, plugins, agents of files, instruction files, notes,
+  the model: provider, address and key. `customHeadersHelper` runs for such a conversation too. Skills, commands, plugins, agents of files, instruction files, notes,
   schedules, workflows and language servers are left out, and no messages of other agents come or go.
 * **The servers of `--mcp-config`, the hooks of `--settings` and the managed hooks do run, outside the
   sandbox:** you gave them. They are not held back by any of this.
@@ -2865,7 +2922,8 @@ does not trust, such as a test harness:
   what you can**, except for logins and what `denyRead` names.
 
 The conversation stays restricted: when it is resumed, also without the flag, in its copies
-and in its subagents. A server that is older than this flag is refused. An older OnlyBash that opens
+and in its subagents. Of the other flags, such as `--disallowedTools`, that holds only in the
+background ([the table](tui.md#flags-when-you-open-a-conversation-again)). A server that is older than this flag is refused. An older OnlyBash that opens
 the conversation later does not know of it.
 
 ### OnlyBash's own folder
@@ -3115,6 +3173,11 @@ on stderr), by `onlybash config check` and by `onlybash doctor`, each with its f
 | a key for the managed settings in another file | the managed file |
 | an entry of `allowedMcpServers` or `deniedMcpServers` that does not have exactly one of `serverName`, `serverCommand`, `serverUrl` | correct it: it matches nothing |
 | a `maxEffortLevel` that is no level | `low`, `medium`, `high`, `xhigh` or `max` |
+| `disableAutoMode` or `disableBypassPermissionsMode` with another value than `"disable"` | `"disable"` |
+| a `defaultMode` that does not exist | `auto`, `default`, `acceptEdits`, `plan`, `dontAsk` or `bypassPermissions` |
+| a value of `skillOverrides` that is empty or does not exist | `on`, `name-only`, `user-invocable-only` or `off` |
+| `remoteHosts.NAME.maxSessions` below 0 | the number of sessions that you allow |
+| a managed `requiredMinimumVersion` that is no version | a version such as `1.2.3` |
 | a `PreToolUse` hook on `Edit` or `Write` that must see every change | a `deny` rule such as `Edit(.env)`; [such hooks](#hooks-on-edit-and-write) hear only of files that a command names |
 
 

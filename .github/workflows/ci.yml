@@ -108,6 +108,12 @@ jobs:
           -load.allocs.max 20000 -load.written.max 400 -load.max 10s
           -load.crowd 60 -load.crowd.max 3s
 
+      # A person's daemon runs for weeks (card #530).
+      - name: the memory of a daemon after 2,000 turns, and of the one that starts after it
+        run: >-
+          go test -v -tags load -count=1 -run 'TestDay$' ./test/load/turns
+          -load.day 2000 -load.day.at 40 -load.day.input 1000 -load.day.chunks 250 -load.day.max 150
+
       - name: tmux, for the walk through the real program
         run: command -v tmux || { sudo apt-get update -q && sudo apt-get install -yq tmux; }
 

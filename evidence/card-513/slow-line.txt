@@ -1,0 +1,18 @@
+== before
+a key                  first median   490 ms  whole median   424 ms  slowest   509 ms     181 bytes each
+page up                first median   708 ms  whole median   693 ms  slowest   790 ms    2721 bytes each
+to the end             first median   615 ms  whole median   599 ms  slowest   599 ms    2732 bytes each
+wheel up               first median   685 ms  whole median   684 ms  slowest   786 ms    2775 bytes each
+to the end             first median   599 ms  whole median   699 ms  slowest   699 ms    2900 bytes each
+transcript open        first median   792 ms  whole median   702 ms  slowest   702 ms    2920 bytes each
+transcript close       first median   724 ms  whole median   710 ms  slowest   710 ms    3763 bytes each
+an answer comes        whole after 13.2 s, of which the model takes 10  46259 bytes
+== after
+a key                  first median   492 ms  whole median   404 ms  slowest   500 ms     143 bytes each
+page up                first median   488 ms  whole median   400 ms  slowest   684 ms     895 bytes each
+to the end             first median   604 ms  whole median   512 ms  slowest   512 ms     724 bytes each
+wheel up               first median   496 ms  whole median   404 ms  slowest   501 ms     552 bytes each
+to the end             first median   496 ms  whole median   408 ms  slowest   408 ms     704 bytes each
+transcript open        first median   804 ms  whole median   712 ms  slowest   712 ms    2900 bytes each
+transcript close       first median   910 ms  whole median   908 ms  slowest   908 ms    3766 bytes each
+an answer comes        whole after 13.7 s, of which the model takes 10  13841 bytes

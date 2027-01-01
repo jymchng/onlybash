@@ -442,6 +442,9 @@ func (t *turnGates) try(ctx context.Context, sessionID string) time.Duration {
 		return wakeSpacing - since
 	}
 	task, err := wakeTask(last, kind)
+	if newest := tasks[len(tasks)-1]; err == nil && keepsCeiling(newest) {
+		inheritCeiling(task.Metadata, newest, t.srv.modes)
+	}
 	if _, set := t.srv.modes.Get(sessionID); !set && err == nil {
 		task.Execution.PermissionMode = last.Execution.PermissionMode
 	}
@@ -472,7 +475,7 @@ func (t *turnGates) countWake(sessionID string, task *core.Task) {
 }
 
 // wakeDropped are the keys of a client's task that belong to that one turn.
-var wakeDropped = []string{"message_from", core.MetaFromProgram, runtime.WorkflowKeywordKey, runtime.PlanAskedKey, "new_session_id", core.MetaLate, core.MetaDescribe, core.MetaPromptHost, core.MetaEndUnread, core.MetaBrowser, core.MetaNamedFiles, core.MetaFileMentions, core.MetaPastedImages, core.MetaShellOutput, setupKey, setupOnlyKey,
+var wakeDropped = []string{"message_from", core.MetaFromProgram, core.MetaProgramOf, core.MetaLeftOut, runtime.WorkflowKeywordKey, runtime.PlanAskedKey, "new_session_id", core.MetaLate, core.MetaDescribe, core.MetaPromptHost, core.MetaEndUnread, core.MetaBrowser, core.MetaNamedFiles, core.MetaFileMentions, core.MetaPastedImages, core.MetaShellOutput, setupKey, setupOnlyKey,
 	core.MetaWorkflowRunID, core.MetaWorkflowPhase, core.MetaWorkflowAttempt, metaPhaseModel, metaModeCeiling,
 	metaAMPReplyMachine, metaAMPReplySession, metaAMPReplyAgent, metaAMPCorrelation, metaAMPDelivery}
 

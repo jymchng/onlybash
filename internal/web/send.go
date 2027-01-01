@@ -66,6 +66,9 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) error {
 		Pictures []string `json:"pictures"`
 		// Effort is for a turn that this message begins.
 		Effort string `json:"effort"`
+		// Mentions are the words after @ that a person typed or chose, not
+		// those of a text that was pasted.
+		Mentions []string `json:"mentions"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return err
@@ -79,6 +82,9 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) error {
 	if len(in.Pictures) > maxPictures {
 		return refuse(http.StatusBadRequest, "invalid_request", "At most 10 pictures go with one message.")
 	}
+	if len(in.Mentions) > core.MaxFileMentions {
+		return refuse(http.StatusBadRequest, "invalid_request", "At most 100 files can be named in one message.")
+	}
 	session := r.PathValue("id")
 	o := s.sending.of(deviceOf(r).ID + "/" + session + "/" + in.ID)
 	o.mu.Lock()
@@ -88,7 +94,7 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) error {
 		return refuse(http.StatusConflict, "conflict", "Something else was sent with this id.")
 	}
 	if o.out == nil {
-		out, err := s.sendOnce(r.Context(), session, deviceOf(r).ID, in.ID, in.Text, in.Effort, in.Pictures, in.Again)
+		out, err := s.sendOnce(r.Context(), session, deviceOf(r).ID, in.ID, in.Text, in.Effort, in.Pictures, mentioned(in.Text, in.Mentions), in.Again)
 		if err != nil {
 			return err
 		}
@@ -100,7 +106,7 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) error {
 
 // sendOnce gives the running turn the browser's own id, by which the page knows
 // its message again in the event "user.message".
-func (s *Server) sendOnce(ctx context.Context, session, device, id, text, effort string, pictures []string, again bool) (*sent, error) {
+func (s *Server) sendOnce(ctx context.Context, session, device, id, text, effort string, pictures, files []string, again bool) (*sent, error) {
 	sess, err := s.api.GetSession(ctx, session)
 	if err != nil {
 		return nil, err
@@ -140,7 +146,7 @@ func (s *Server) sendOnce(ctx context.Context, session, device, id, text, effort
 			if len(pictures) > 0 { // what a running turn is told is text
 				return nil, refuse(http.StatusConflict, "turn_runs", "Pictures go with a new turn. Send them when this one is over.")
 			}
-			if ok, err := s.api.PostMessage(ctx, session, t.ID, id, text); err != nil {
+			if ok, err := s.api.PostTyped(ctx, session, t.ID, id, text, files, nil); err != nil {
 				return nil, err
 			} else if ok {
 				return &sent{TaskID: t.ID, Queued: true}, nil
@@ -148,10 +154,16 @@ func (s *Server) sendOnce(ctx context.Context, session, device, id, text, effort
 		}
 	}
 	agent, exec, meta, _ := server.BrowserTurn(tasks)
-	if err := withEffort(meta, effort); err != nil {
+	if err := withEffort(meta, effort, func() string {
+		_, name := s.api.ConversationModel(ctx, session, agent)
+		return name
+	}); err != nil {
 		return nil, err
 	}
 	exec.PermissionMode = mode // the one that was looked at, whatever it becomes meanwhile
+	if len(files) > 0 {
+		meta[core.MetaFileMentions] = strings.Join(files, "\n")
+	}
 	taken := func() {}
 	if len(pictures) > 0 {
 		if err := s.blind(ctx, session, agent); err != nil {

@@ -15,6 +15,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/crash"
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -84,7 +85,7 @@ func (m Manager) noteEnding() *Ending {
 			e.At = fi.ModTime().UTC()
 		}
 	}
-	if raw, err := os.ReadFile(m.StderrPath()); err == nil {
+	if raw, err := disk.ReadFile(m.StderrPath()); err == nil {
 		if reason, stack, ok := crash.Clean(string(raw)); ok {
 			e.Reason = reason
 			if p := (&crash.Log{Dir: m.CrashDir(), Version: l.Version}).Write("the daemon", reason, stack); p != "" {
@@ -98,7 +99,7 @@ func (m Manager) noteEnding() *Ending {
 }
 
 func (m Manager) readEnding() *Ending {
-	b, err := os.ReadFile(m.endingPath())
+	b, err := disk.ReadFile(m.endingPath())
 	if err != nil {
 		return nil
 	}
@@ -112,7 +113,7 @@ func (m Manager) readEnding() *Ending {
 func (m Manager) saveEnding(e Ending) {
 	if b, err := json.MarshalIndent(e, "", "  "); err == nil {
 		_ = os.MkdirAll(m.dir(), 0o700)
-		_ = os.WriteFile(m.endingPath(), append(b, '\n'), 0o600)
+		_ = disk.Replace(m.endingPath(), append(b, '\n'), 0o600)
 	}
 }
 
@@ -171,12 +172,12 @@ func lastServerError(log string) string {
 // offset from in the log.
 func (m Manager) startError(from int64) error {
 	why := ""
-	if b, err := os.ReadFile(m.LogPath()); err == nil && int64(len(b)) > from {
+	if b, err := disk.ReadFile(m.LogPath()); err == nil && int64(len(b)) > from {
 		why = lastServerError(string(b[from:]))
 	}
 	if why == "" {
 		// Before it has its log, it writes to standard error.
-		if b, err := os.ReadFile(m.StderrPath()); err == nil {
+		if b, err := disk.ReadFile(m.StderrPath()); err == nil {
 			why = lastServerError(string(b))
 		}
 	}

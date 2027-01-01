@@ -2,10 +2,10 @@ package server
 
 import (
 	"context"
-	"maps"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/store"
 )
 
 // modeNow is the permission mode of a run; a subagent's is no looser than that
@@ -20,8 +20,35 @@ func (e *Executor) modeNow(ctx context.Context, task *core.Task, session *core.S
 	return mode
 }
 
+// modeNow is the mode in which the run speaks to other conversations: its own,
+// or a stricter one of who began the conversation.
 func (m *messenger) modeNow(ctx context.Context) core.PermissionMode {
-	return m.exec.modeNow(ctx, m.task, m.session)
+	mode := m.exec.modeNow(ctx, m.task, m.session)
+	if most := m.exec.startersMode(ctx, m.exec.conversation(ctx, m.task, m.session)); most != "" {
+		mode = narrowMode(most, mode, "")
+	}
+	return mode
+}
+
+// startersMode is the strictest mode of the agents that wrote in a conversation
+// in which no person did, "" for none: an agent does not reach through a
+// conversation that it begins what it may not reach itself.
+func (e *Executor) startersMode(ctx context.Context, conversation string) (most core.PermissionMode) {
+	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: conversation, Roots: true})
+	if err != nil {
+		return core.PermPlan
+	}
+	for _, t := range tasks {
+		if typedByPerson(t) {
+			return ""
+		}
+		if mode := core.PermissionMode(t.Metadata[core.MetaSpeaksAtMost]); mode != "" && most != "" {
+			most = narrowMode(mode, most, "")
+		} else if mode != "" {
+			most = mode
+		}
+	}
+	return most
 }
 
 // answers reports whether r is the session that started this one: it asked
@@ -42,6 +69,8 @@ func (e *Executor) senderCeiling(ctx context.Context, sender core.PermissionMode
 	last := r.last
 	if last == nil {
 		last = &core.Task{}
+	} else if r.State != "busy" && !keepsCeiling(last) {
+		last = withoutCeiling(last) // the next turn does not have it
 	}
 	theirs := e.modeNow(ctx, last, sess)
 	most := narrowMode(sender, theirs, "")
@@ -61,13 +90,11 @@ func (e *Executor) senderCeiling(ctx context.Context, sender core.PermissionMode
 // ownMode is the mode of the session's turns, without the limit that a message
 // or a phase of a workflow gave to the last one.
 func (e *Executor) ownMode(ctx context.Context, session *core.Session) core.PermissionMode {
-	last := core.Task{}
-	if t := newestTopLevelTask(ctx, e.srv.Store, session.ID); t != nil {
-		last = *t
+	last := newestTopLevelTask(ctx, e.srv.Store, session.ID)
+	if last == nil {
+		last = &core.Task{}
 	}
-	last.Metadata = maps.Clone(last.Metadata)
-	delete(last.Metadata, metaModeCeiling)
-	return runPermissionMode(e, &last, session)
+	return runPermissionMode(e, withoutCeiling(last), session)
 }
 
 // limitThere is senderCeiling for a session on another computer, where theirs

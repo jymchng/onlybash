@@ -11,6 +11,129 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.221] - 2027-01-01
+
+### Security
+
+- **A conversation in the background keeps the flags it was started with**, such as `--disallowedTools`, `--tools`, `--settings`, `--setting-sources` and `--bare`, when you open it again with `attach`, `--continue`, `--resume`, `/resume` or in the hub, also after `onlybash stop`. A line names them, `/permissions` shows their rules, and a flag you give replaces the kept one. `-p --resume` and `-p --continue` on such a conversation, and a copy of it with `--fork-session`, no longer go on in `bypassPermissions`. Conversations that were stopped with an older version need their flags again with `--continue` and `--resume`. (card #536)
+
+### Fixed
+
+- A paste of several lines no longer runs over the screen in the free-text row of a question, in the filters of `/model`, `/skills` and `/permissions`, in a new permission rule and in the agents view. Fields of one line get spaces, the others keep the lines. (card #537)
+- `ctrl+f` in the agents view finds a pasted word. It was searched with brackets around it. (card #537)
+- Screen reader mode: a paste while a question is open becomes the draft and answers nothing. It was dropped without a word. (card #537)
+- A long answer of your own leaves the question in view. (card #537)
+
+## [0.8.220] - 2026-12-31
+
+### Added
+
+- **Browser UI: a conversation can be pinned or archived**, and a new one can begin with a model and an effort of your choice, within what the settings allow. A model that the settings deny is neither offered nor taken. (card #533)
+
+### Changed
+
+- A subagent that is written to again keeps its nesting depth: one that could start no more agents still cannot. (card #532)
+- German: one word for one thing, on every screen. (card #534)
+
+### Fixed
+
+- **Long text shows at once.** A paste of about 250 characters to 16 KB stayed invisible until the next key since v0.8.217. A letter such as ä or an emoji in the middle of a long text is no longer lost. (card #537)
+- **What you type while OnlyBash starts is not left lying.** A prompt sent with Enter during the start is now sent, in the normal window and in screen reader mode. It stayed in the input line with an empty second line. A line that begins with `!` or `/` runs as if typed later. Several lines stay a draft until you press Enter, and an early Enter never answers a question. The screen reader mode no longer says "deleted" when a new line begins. (card #537)
+- Search in the conversation (ctrl+f) takes spaces, and the search in `/permissions` takes a slash. (card #528)
+- The detailed transcript (ctrl+o) of a long conversation needs about 9 MB less while it is open. (card #528)
+- `ps` says what the small shell is for that waits beside each open terminal. (card #528)
+
+## [0.8.219] - 2026-12-31
+
+### Security
+
+- **Questions wait for your answer.** A question that OnlyBash asks on a plain line, such as whether you trust a folder, whether hooks may run or whether to delete conversations, is answered only by what you type and send with Enter after it appears. What you typed earlier is dropped, and on Linux and macOS a line says so. After another word, the question about a folder is asked again. Answers that a script sends through a pipe work as before. (card #537)
+
+### Changed
+
+- **`onlybash mcp add` and `mcp add-json` refuse a name that the scope already has**, as in Claude Code, and name the command that removes the old server. A script that adds the same server again now gets exit code 1. `mcp remove NAME` removes nothing when several scopes have the name and asks for `-s`. (card #538)
+- A draft put away with Ctrl+S is back as soon as you have sent something else, as in Claude Code. A `!` line or `/` command waits for another Ctrl+S. (card #538)
+- A plugin's command file whose name does not end in `.md` is no longer loaded, and `onlybash plugin validate` names it. (card #538)
+
+### Fixed
+
+- **Picking a command or file in front of text keeps the text.** Typing `/con` in front of a prompt and choosing `/config` replaced the first word of what you had written. `@` files, emoji and `/cd` folders can also be completed in the middle of a prompt. (card #537)
+- **Providers that refuse `max_completion_tokens` or `max_tokens` work**: the other name is tried, then none, and a line in the conversation says so once. Every turn failed there. (card #539)
+- Screen reader mode: a message typed as soon as the first line appears is sent. Its Enter could be taken as a new line. (card #535)
+- Browser UI: a message sent before the conversation is read waits for it and then goes. It was lost. (card #535)
+- Browser UI and terminal: a side question (`/btw`) that fails says why. (card #536)
+- Windows: files that OnlyBash replaces are read a moment later instead of failing with "used by another process". (card #535)
+- The Python example for the control socket in the documentation prints the error of an answer. (card #535)
+- The setting `providers.NAME.promptCache` takes effect; nothing read it before. (card #531)
+- A mistyped, empty or `null` `skillOverrides` no longer turns a skill on that another settings file turns off. (card #531)
+- `onlybash config check` names, and `config set` refuses, unknown words and negative numbers in 20 more settings, among them `theme`, `editorMode` and `autoCompactTokens`. (card #531)
+
+## [0.8.218] - 2026-12-31
+
+### Security
+
+- **`/btw` and `/recap` have no tools at all, also none of MCP servers**, and run in the permission mode that the conversation is in now. An MCP tool that a rule allows could run there. (card #533)
+- **`--bare`, `--restricted`, `--setting-sources` and `disableAllHooks` count for hooks from the moment a conversation is opened again**, also for those of `/compact`, a change of the model, notifications and its end, and for `/btw` and `/recap` from a browser. (card #536)
+- **A restriction in the managed settings that cannot be read counts as set**, and the start, `onlybash config check` and `onlybash doctor` name it. A mistyped `disableBypassPermissionsMode` or `disableAutoMode` did nothing, without a word; one in a later file could take back a right one. (card #531)
+- On Windows, the download of a plugin or marketplace repository ends at 512 MB. It had no limit there. (card #525)
+
+### Added
+
+- **Browser UI: `/` offers the commands**, with your skills: `/compact`, `/clear`, `/btw`, `/recap` and others work in the page, the rest say how to go on in the terminal. (card #533)
+- **The first minute in German**: whether the folder is trusted, imports, signing in and the warnings of the first screen, by your own `interfaceLanguage` or locale and never by the folder's settings. (card #534)
+- `GET /v1/spending?conversation=ID`: what one conversation has cost. (card #526)
+
+### Changed
+
+- A `permissions.defaultMode` that does not exist starts conversations in manual mode, not in auto, and is named at the start. (card #531)
+- A managed `disableAllHooks` of the wrong type no longer counts, as in Claude Code: write `true` without quotes. (card #531)
+- `/usage` shows tokens with and without the prompt cache, and names tokens that have no price. (card #526)
+
+### Fixed
+
+- **The cost in `/usage` and the status line is that of the whole conversation**: with the last replies of agents, `/btw`, `/recap` and the title, and with what was spent before it was opened again. `/btw` and `/recap` count for `defaultSessionBudgetUsd` too. (card #526)
+- **Hundreds of commands at once no longer end the daemon** where few processes are allowed: commands wait, and the model is told when one was not run. (card #530)
+- A command that ended well while something it left behind held its output is no longer reported as not run. (card #530)
+- Kept output of commands stops before the disk is full. (card #530)
+- In tmux, rows are no longer copied as one line after the window changed its size; already so in v0.8.217, whose list lacks it. (#1012)
+- Near the end of a budget, a request at a provider that does not answer no longer holds up all other agents: after two minutes one more goes. (card #526)
+- `onlybash session get` says what the conversation used and cost; it always said 0. `modelUsage.webSearchRequests` has the number of searches. (card #526)
+- `usage` of a `--goal-max` run has the cost of its subagents and its cached tokens; `cost_usd` is `null` when a phase has no price. (card #526)
+
+## [0.8.217] - 2026-12-29
+
+### Security
+
+- **The flags of a terminal count from the moment it opens a conversation.** A schedule, the browser, another session's message and `/subtask` ran with the flags of the last prompt until you had sent one yourself. (card #527)
+- An agent's message can no longer join a turn in a looser permission mode that began at the same moment (since v0.8.216). (card #532)
+
+### Added
+
+- **`--resume`, `--continue` and `/resume` of a long old conversation offer to go on from a summary.** From 200,000 tokens and an hour of pause; Esc keeps all of it, `idleCompaction: false` turns the question off. (card #529)
+- `/rate-limit-options`: what to do when your subscription's limit is reached. (card #529)
+- Browser UI: `@` offers the files of the conversation's folder, by the rules of the terminal. (card #533)
+- Ctrl+Z suspends OnlyBash and `fg` brings it back (not on Windows). (card #513)
+
+### Changed
+
+- **OnlyBash over slow lines**: an answer takes about a third of the bytes, and so does scrolling. The detailed transcript (Ctrl+O) of a long conversation no longer holds up the keys. (card #513)
+- **A daemon that runs for weeks no longer keeps every prompt and answer in memory.** After 20,000 turns it starts with a third of the memory in half the time. (card #530)
+- **Near the end of a budget only as many requests run at once as still fit.** A workflow of 60 agents with a limit of $1 ended at $1.18 and cost $2.42; now $1.04. (card #532)
+- Turns that a session on another computer starts without end are put together to one notice. (card #525)
+- With `/effort ultracode` the limit of subagents at once is lifted, as in Claude Code. (card #529)
+
+### Fixed
+
+- **A message of several megabytes can be pasted**: it blocked the prompt. Over 256 KB it is no longer expanded there. (card #513)
+- The terminal stayed unusable after OnlyBash was killed with `kill -9` (not on Windows), and the mouse after an external editor. (card #513)
+- A workflow that `onlybash -p --resume` starts is no longer stopped, without a word, when a terminal had left that conversation. (card #527)
+- The wait that a provider names in words after a rate limit is kept to, and a request that is too large for a limit is asked once and not ten times. (card #529)
+- When an administrator's hook gave no answer, the terminal and `onlybash run` say so too. (card #529)
+- Two gateways that serve a model of the same name no longer share its reply limit. (card #529)
+- A message to a session on another computer counts once, also when its daemon starts again in between. (card #525)
+- **On PostgreSQL no turn stays "running" for ever**: a turn waits for as long as the database is away, and one whose server died ends with the reason after five minutes. A copy that is a few seconds behind can take over. (card #530)
+- With several servers on one database, a client could see the events of a turn that another server took over many seconds late. (card #514)
+
 ## [0.8.216] - 2026-12-29
 
 ### Security

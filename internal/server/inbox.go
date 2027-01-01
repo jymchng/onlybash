@@ -429,6 +429,10 @@ func (in *inbox) submit(ctx context.Context, m *core.Message, hosted string) {
 	}
 	meta := replyMeta(m)
 	if sender, ok := core.ParsePermissionMode(payloadString(m.Payload, "mode")); ok && sender != "" { // an agent's: see sendFabric
+		if _, below := conversationPath(ctx, in.srv.Store, sess.ID, nil); len(below) > 0 && m.Source.MachineID == in.fab.MachineID() {
+			fail("not_sent", errors.New("this is a subagent of a conversation on this machine: write to it with send_message"))
+			return
+		}
 		if running != "" {
 			r.State = "busy"
 		}
@@ -580,7 +584,7 @@ func (in *inbox) closeSession(ctx context.Context, m *core.Message, hosted strin
 		if err != nil {
 			break
 		}
-		cur.Background = false
+		cur.SetBackground(false)
 		cur.Status = core.SessionStopped
 		cur.UpdatedAt = core.Now()
 		if err = in.srv.Store.UpdateSession(ctx, cur, cur.Version); err == nil || !errors.Is(err, store.ErrConflict) {

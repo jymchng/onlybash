@@ -13,6 +13,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/account"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/i18n"
 )
 
 func init() {
@@ -191,7 +192,12 @@ func signIn(kind string, noBrowser bool, in io.Reader, canPaste bool, w io.Write
 func loginNotice() string {
 	a, err := account.Current(config.Home())
 	if err == nil {
-		return a.EndsSoon(time.Now())
+		return i18n.Whole(func(say func(string) string) string {
+			if i18n.Current() == "en" {
+				return a.EndsSoon(time.Now())
+			}
+			return a.EndsSoonIn(time.Now(), say, i18n.Day)
+		})
 	}
 	return ""
 }

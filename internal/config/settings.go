@@ -467,6 +467,8 @@ type Settings struct {
 	// limits are the restrictions among them, and the managed ones that do
 	// not count in this file (Limits).
 	limits []string
+	// repairs are the values of the managed file that count as another.
+	repairs []repair
 	// Dropped names what committed project files set and may not (see
 	// committed.go).
 	Dropped []Dropped     `json:"-"`
@@ -1176,9 +1178,9 @@ func (s *Settings) merge(o *Settings) {
 		p.Ask = appendNew(p.Ask, q.Ask...)
 		p.Deny = appendNew(p.Deny, q.Deny...)
 		p.AdditionalDirectories = appendNew(p.AdditionalDirectories, q.AdditionalDirectories...)
-		str(&p.DefaultMode, q.DefaultMode)
-		str(&p.DisableBypassPermissionsMode, q.DisableBypassPermissionsMode)
-		str(&p.DisableAutoMode, q.DisableAutoMode)
+		modeTo(&p.DefaultMode, q.DefaultMode)
+		lockTo(&p.DisableBypassPermissionsMode, q.DisableBypassPermissionsMode)
+		lockTo(&p.DisableAutoMode, q.DisableAutoMode)
 		p.DenyInsteadOfPrompting = p.DenyInsteadOfPrompting || q.DenyInsteadOfPrompting
 		p.BlockReads, p.BlockWrites = p.BlockReads || q.BlockReads, p.BlockWrites || q.BlockWrites
 	}
@@ -1210,7 +1212,9 @@ func (s *Settings) merge(o *Settings) {
 		if s.SkillOverrides == nil {
 			s.SkillOverrides = map[string]string{}
 		}
-		s.SkillOverrides[k] = v
+		if knownOverride(v) {
+			s.SkillOverrides[k] = v
+		}
 	}
 	for k, v := range o.MCPServers {
 		if s.MCPServers == nil {
@@ -1253,6 +1257,7 @@ func (s *Settings) merge(o *Settings) {
 		str(&cur.APIKey, p.APIKey)
 		str(&cur.APIKeyHelper, p.APIKeyHelper)
 		str(&cur.AuthHeader, p.AuthHeader)
+		str(&cur.PromptCache, p.PromptCache)
 		str(&cur.Model, p.Model)
 		if r := p.Reasoning; r != nil {
 			next := ReasoningSettings{}
@@ -1408,9 +1413,11 @@ func readKnown(path string) (*Settings, error) {
 		return nil, errs.Errorf("settings: %w", err)
 	}
 	var s Settings
+	data, repairs := readable(path, data)
 	if err := decodeKnown(data, &s); err != nil {
 		return nil, errs.Errorf("settings %s: %w", path, err)
 	}
+	s.repairs = repairs
 	return &s, nil
 }
 
@@ -1691,6 +1698,13 @@ func CheckSettings(data []byte) error {
 	return decodeSettings(data, &s)
 }
 
+// CheckSettingsFile is CheckSettings for the content of the file at path. A
+// value of the managed file that counts as another is no error.
+func CheckSettingsFile(path string, data []byte) error {
+	data, _ = readable(path, data)
+	return CheckSettings(data)
+}
+
 // ParseSettingsArg reads Claude Code's --settings value: a JSON string or
 // the path of a settings file.
 func ParseSettingsArg(arg string) (*Settings, error) {
@@ -1764,15 +1778,9 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 			out.Allow = appendNew(out.Allow, p.Allow...)
 		}
 		out.AdditionalDirectories = appendNew(out.AdditionalDirectories, p.AdditionalDirectories...)
-		if p.DefaultMode != "" {
-			out.DefaultMode = p.DefaultMode
-		}
-		if p.DisableBypassPermissionsMode != "" {
-			out.DisableBypassPermissionsMode = p.DisableBypassPermissionsMode
-		}
-		if p.DisableAutoMode != "" {
-			out.DisableAutoMode = p.DisableAutoMode
-		}
+		modeTo(&out.DefaultMode, p.DefaultMode)
+		lockTo(&out.DisableBypassPermissionsMode, p.DisableBypassPermissionsMode)
+		lockTo(&out.DisableAutoMode, p.DisableAutoMode)
 	}
 	personal := func(p *PermissionSettings) {
 		full(p)

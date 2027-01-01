@@ -3,7 +3,9 @@ package server
 import (
 	"context"
 	"maps"
+	"os"
 	"testing"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
@@ -61,5 +63,110 @@ func TestAnOlderSubagentObeysTheConversation(t *testing.T) {
 	}
 	if got.Metadata["disallowed_tools"] != "Bash(rm *)" || got.Metadata["tools"] != "bash" {
 		t.Errorf("%v", got.Metadata)
+	}
+}
+
+// A terminal that opened a conversation with stricter flags has them hold for
+// what starts there before its first prompt, and only until then.
+func TestTheFlagsOfAnOpenTerminalHold(t *testing.T) {
+	srv, exec := executorHarness(t, []model.FakeTurn{{Text: "ok"}, {Text: "ok"}, {Text: "ok"}, {Text: "ok"}})
+	ctx := context.Background()
+	_, seed := seedAgentAndTask(t, srv, "first")
+	start := core.Now().Add(-time.Minute)
+	if err := srv.Store.CreateSession(ctx, &core.Session{ID: "ses_open", AgentID: seed.AgentID, Status: core.SessionIdle, CreatedAt: start, Version: 1}); err != nil {
+		t.Fatal(err)
+	}
+	prompt := func(id string, at time.Time) *core.Task {
+		k := &core.Task{ID: id, AgentID: seed.AgentID, SessionID: "ses_open", State: core.TaskCompleted, Input: "x", Metadata: map[string]string{InteractiveKey: "true", "tools": "Bash,Edit"}, CreatedAt: at, Version: 1}
+		if err := srv.Store.CreateTask(ctx, k); err != nil {
+			t.Fatal(err)
+		}
+		return k
+	}
+	last := prompt("tsk_p1", start)
+	x := &extensions{exec: exec}
+	for _, flags := range []map[string]string{{"disallowed_tools": "Bash(rm *)", "allowed_tools": "Edit"}, {"tools": "Bash"}, {"effort": "low"}} {
+		if err := x.Opened(ctx, "ses_open", flags); err != nil {
+			t.Fatal(err)
+		}
+	}
+	message := func(extra map[string]string) map[string]string {
+		t.Helper()
+		r := &recipient{agentID: seed.AgentID, last: last, Recipient: runtime.Recipient{Name: "x", SessionID: "ses_open"}}
+		id, err := exec.startMessageTurnMeta(ctx, r, "hello", "ses_other", extra)
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitTask(t, srv, id)
+		got, err := srv.Store.GetTask(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Metadata
+	}
+	for _, extra := range []map[string]string{nil, {core.MetaSchedule: "sch_1"}} {
+		if m := message(extra); m["disallowed_tools"] != "Bash(rm *)" || m["tools"] != "bash" || m["allowed_tools"] != "" {
+			t.Errorf("%v: %v", extra, m)
+		}
+	}
+	if m, err := exec.presentFlags(ctx, "ses_open"); err != nil || m["disallowed_tools"] != "Bash(rm *)" { // what a subagent obeys
+		t.Errorf("%v %v", m, err)
+	}
+	last = prompt("tsk_p2", core.Now())
+	if m := message(nil); m["disallowed_tools"] != "" || m["tools"] != "Bash,Edit" {
+		t.Errorf("after a prompt: %v", m)
+	}
+}
+
+// What runs outside a turn, as the hooks of /compact and of the end, obeys the
+// flags of the terminal that has the conversation open.
+func TestHooksOutsideATurnObeyTheOpenTerminal(t *testing.T) {
+	for name, flags := range map[string]map[string]string{
+		"": nil, "bare": {"bare": "true"}, "restricted": {runtime.RestrictedKey: "true"}, "sources": {"setting_sources": "none"},
+		"settings": {flagKey: `{"disableAllHooks":true}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHookHarness(t, repeatTurns(2, "echo hi"))
+			h.settings(h.shared(), "echo x >> "+h.mark, "")
+			h.approve()
+			task := h.run(h.project, map[string]string{InteractiveKey: "true"})
+			ctx := context.Background()
+			if err := os.Remove(h.mark); err != nil {
+				t.Fatal(err) // the hooks of the turn itself ran
+			}
+			if err := (&extensions{exec: h.srv.executor}).Opened(ctx, task.SessionID, flags); err != nil {
+				t.Fatal(err)
+			}
+			h.between(task.SessionID)
+			if ran := fileExists(h.mark); ran != (flags == nil) {
+				t.Errorf("a hook ran: %v", ran)
+			}
+		})
+	}
+}
+
+// A side question from a browser is answered in a copy, which no terminal has
+// open: the flags of the terminal that has the conversation open count there.
+func TestAsideFromABrowserObeysTheOpenTerminal(t *testing.T) {
+	for name, flags := range map[string]map[string]string{
+		"": nil, "bare": {"bare": "true"}, "restricted": {runtime.RestrictedKey: "true"}, "sources": {"setting_sources": "none"},
+		"settings": {flagKey: `{"disableAllHooks":true}`}, "safe": {safeModeKey: "true"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHookHarness(t, repeatTurns(2, "echo hi"))
+			h.settings(h.shared(), "echo x >> "+h.mark, "")
+			h.approve()
+			task := h.run(h.project, map[string]string{InteractiveKey: "true"})
+			if err := os.Remove(h.mark); err != nil {
+				t.Fatal(err) // the hooks of the turn itself ran
+			}
+			if err := (&extensions{exec: h.srv.executor}).Opened(context.Background(), task.SessionID, flags); err != nil {
+				t.Fatal(err)
+			}
+			h.run(h.project, map[string]string{InteractiveKey: "true", core.MetaBrowser: "true", core.MetaAsideOf: task.SessionID, "no_session_persistence": "true"})
+			if ran := fileExists(h.mark); ran != (flags == nil) {
+				t.Errorf("a hook ran: %v", ran)
+			}
+		})
 	}
 }
