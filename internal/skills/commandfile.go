@@ -94,6 +94,9 @@ func (r Root) commands() (found []Skill, problems []error) {
 			}
 			sk, err := readSkill(file, r.Top)
 			if err != nil {
+				if errors.Is(err, fs.ErrNotExist) {
+					err = cannotRead(file, err)
+				}
 				problems = append(problems, err)
 				continue
 			}

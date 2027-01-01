@@ -47,7 +47,7 @@ func (e *EngineImpl) typedCompact(ctx context.Context, st *runState, focus strin
 	case errors.Is(err, ErrNothingToCompact):
 		text = "Not enough messages to compact."
 	case errors.Is(err, ErrNotSmaller):
-		text = "Not compacted: the summary is not smaller than the conversation."
+		text = "Not compacted: " + strings.TrimPrefix(err.Error(), "compact: ") + "."
 	default:
 		e.failRun(st, err, "failed")
 		return &Result{Elapsed: st.watch()}, err

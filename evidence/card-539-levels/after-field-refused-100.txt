@@ -1,0 +1,30 @@
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/ob-539/r/proj
+
+❯ /effort high
+  ⎿  Set effort level to high, saved for standin-1 in new sessions: careful work on harder problems.
+
+❯ hello one
+
+⚠ standin takes no effort level for standin-1, so effort high is left out for now. To never send
+  one: onlybash config set providers.standin.reasoning.efforts '[]'
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello one
+
+✻ Brewed for 0s · done 11:48 · 120 tokens
+
+❯ hello two
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello two
+
+✻ Pondered for 0s · done 11:48 · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -1,0 +1,40 @@
+     [38;5;245min long response times or overthinking. Use sparingly[39m
+     [38;5;245mfor the hardest tasks.) · from: chosen in this session[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort auto
+[38;5;245m[49m  ⎿  Effort level set to auto[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort status [49m
+[38;5;245m  ⎿  Effort level: auto (the provider's default)[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort [49m
+[38;5;245m  ⎿  Ultracode on (this session only): dynamic workflows on[39m
+     [38;5;245mevery task. Effort stays auto.[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort [49m
+[38;5;245m  ⎿  Set effort level to low (saved as your default for[39m
+     [38;5;245mstandin-1 in new sessions): Quick, straightforward[39m
+     [38;5;245mimplementation with minimal overhead · Ultracode off[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort ultracode [49m
+[38;5;245m  ⎿  Ultracode on (this session only): dynamic workflows on[39m
+     [38;5;245mevery task. Effort stays low.[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort status [49m
+[38;5;245m  ⎿  Current effort level: low (Quick, straightforward[39m
+     [38;5;245mimplementation with minimal overhead) · from: chosen in
+[39m     [38;5;245mthis session · Ultracode on[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort ultracode off [49m
+[38;5;245m  ⎿  Ultracode off. Effort stays low.[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort [49m
+[38;5;245m  ⎿  Set effort level to turbo (saved as your default for[39m
+     [38;5;245mstandin-1 in new sessions): A level of your own, sent[39m
+     [38;5;245mas it is; only your provider knows what it does[39m
+                                            [38;5;245mturbo · /effort[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

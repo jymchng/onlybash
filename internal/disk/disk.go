@@ -61,6 +61,15 @@ func Rename(from, to string) error {
 	return Patiently(func() error { return os.Rename(from, to) })
 }
 
+// ReadFile is os.ReadFile for a file that another program may be replacing.
+func ReadFile(path string) (data []byte, err error) {
+	err = patiently(time.Second, isShut, func() (err error) {
+		data, err = os.ReadFile(path)
+		return err
+	})
+	return data, err
+}
+
 // Remove is os.Remove for a file that another program may be reading.
 func Remove(path string) error {
 	return Patiently(func() error { return os.Remove(path) })
@@ -75,11 +84,18 @@ func RemoveAll(dir string) error {
 // Patiently does it again for a moment while it fails with inUse: Windows
 // neither replaces nor removes a file that any program has open, and does not
 // open one that is being replaced.
-func Patiently(do func() error) error { return patiently(inUse, do) }
+func Patiently(do func() error) error { return PatientlyFor(time.Second, do) }
 
-func patiently(passing func(error) bool, do func() error) error {
+// PatientlyFor is Patiently with a time of its own.
+func PatientlyFor(most time.Duration, do func() error) error { return patiently(most, inUse, do) }
+
+// IsHeld reports that an operation failed because another program has the file
+// open.
+func IsHeld(err error) bool { return isShut(err) }
+
+func patiently(most time.Duration, passing func(error) bool, do func() error) error {
 	err := do()
-	for wait, until := time.Millisecond, time.Now().Add(time.Second); passing(err) && time.Now().Before(until); wait = min(2*wait, 50*time.Millisecond) {
+	for wait, until := time.Millisecond, time.Now().Add(most); passing(err) && time.Now().Before(until); wait = min(2*wait, 50*time.Millisecond) {
 		time.Sleep(wait)
 		err = do()
 	}

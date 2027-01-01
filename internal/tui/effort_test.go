@@ -56,13 +56,13 @@ func wantIn(t *testing.T, got string, want ...string) {
 func TestEffortIsKept(t *testing.T) {
 	m := effortModel(t, "")
 	wantIn(t, effortSaid(&m, "status"), "auto (the provider's default)")
-	wantIn(t, effortSaid(&m, "high"), "Set effort level to high, saved for gpt-5.6 in new sessions")
+	wantIn(t, effortSaid(&m, "high"), "Set effort level to high (saved as your default for gpt-5.6 in new sessions): Comprehensive implementation with extensive testing and documentation")
 
 	next := nextStart(t)
 	if got := taskMetadata(&next.opts)["effort"]; got != "high" {
 		t.Fatalf("next session's turns carry %q", got)
 	}
-	wantIn(t, effortSaid(&next, "status"), "high (user settings, for this model)")
+	wantIn(t, effortSaid(&next, "status"), "Current effort level: high (Comprehensive", "· from: user settings, for this model")
 	wantIn(t, stripANSI(strings.Join(next.statusTab(), "\n")), "high (user settings, for this model)")
 	next.opts.Model = "other"
 	if got := taskMetadata(&next.opts)["effort"]; got != "" {
@@ -79,8 +79,10 @@ func TestEffortIsKept(t *testing.T) {
 			t.Fatalf("after /effort %s the next session has %q", args, got)
 		}
 	}
-	wantIn(t, effortSaid(&m, "auto --session"), "Effort level: high (user settings, for this model")
-	wantIn(t, effortSaid(&m, "auto"), "the one saved for gpt-5.6", "auto (the provider's default)")
+	wantIn(t, effortSaid(&m, "auto --session"), "Effort level set to auto (this session only) · In force now: high (user settings, for this model)")
+	if got := effortSaid(&m, "auto"); !strings.HasSuffix(got, "Effort level set to auto") {
+		t.Errorf("auto: %q", got)
+	}
 	if got := ptr(nextStart(t)).opts.EffortLevel(); got != "" {
 		t.Fatalf("after /effort auto the next session has %q", got)
 	}
@@ -100,7 +102,7 @@ func TestEffortOrder(t *testing.T) {
 	check("medium", "--effort")
 	effortSaid(&m, "xhigh --session")
 	check("xhigh", "chosen in this session")
-	wantIn(t, effortSaid(&m, "status"), "runs as high on this model")
+	wantIn(t, effortSaid(&m, "status"), "Current effort level: xhigh (Deeper", "· from: chosen in this session")
 	t.Setenv("ONLYBASH_EFFORT_LEVEL", "max")
 	check("max", "ONLYBASH_EFFORT_LEVEL")
 	wantIn(t, effortSaid(&m, "low --session"), "In force now: max (ONLYBASH_EFFORT_LEVEL)")
@@ -135,14 +137,14 @@ func TestEffortSaysWhatItCannotDo(t *testing.T) {
 	// The user file's effortLevel does not count for a newer Claude model.
 	m = effortModel(t, `{"effortLevel":"low"}`)
 	m.opts.Model = "claude-opus-5-5"
-	wantIn(t, effortSaid(&m, "status"), "auto (the provider's default)", "effortLevel (low) in user settings is not used for claude-opus-5-5")
+	wantIn(t, effortSaid(&m, "status"), "Effort level: auto (currently medium)", "effortLevel (low) in user settings is not used for claude-opus-5-5")
 
 	// A file that cannot be saved to: the session has the level all the same.
 	m = effortModel(t, "")
 	if err := os.WriteFile(config.SettingsPath(), []byte(`{"broken`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	wantIn(t, effortSaid(&m, "high"), "for this session only: it could not be saved")
+	wantIn(t, effortSaid(&m, "high"), "(this session only), as it could not be saved")
 	if m.opts.EffortLevel() != "high" {
 		t.Fatal("the level was lost")
 	}

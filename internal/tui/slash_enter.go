@@ -9,8 +9,7 @@ func (m *model) enterMarked(name string) (submit bool) {
 	_, start, end, _ := slashToken(m.input.Value(), m.input.Position())
 	whole := start == 0 && end == len([]rune(m.input.Value())) && len(m.pasteHead)+len(m.pasteTail) == 0 && m.menuFilter() != "/"
 	val, caret := acceptSlashToken(m.input.Value(), start, end, name, !whole)
-	m.input.SetValue(val)
-	m.input.SetCursor(caret)
+	m.editRow(val, caret)
 	m.menuOpen = false
 	return whole
 }
@@ -22,5 +21,9 @@ func (c *slashCommand) is(name string) bool {
 
 // typedInFull reports whether the command that the menu marks stands there
 // already, by its name or an alias. Enter then submits, as in Claude Code: it
-// runs the command, or sends the prompt that names it.
-func (m *model) typedInFull(marked *slashCommand) bool { return marked.is(m.menuFilter()) }
+// runs the command, or sends the prompt that names it. A name typed right in
+// front of a word still needs its space.
+func (m *model) typedInFull(marked *slashCommand) bool {
+	_, after := m.aroundCaret()
+	return toSpace(after) == "" && marked.is(m.menuFilter())
+}

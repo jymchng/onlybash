@@ -84,7 +84,7 @@ func (s *Server) cleanupTime(now time.Time, note bool) (days int, at time.Time, 
 	}
 	path := filepath.Join(root, "cleanup.json")
 	var k cleanupClock
-	if b, err := os.ReadFile(path); err == nil && json.Unmarshal(b, &k) != nil {
+	if b, err := disk.ReadFile(path); err == nil && json.Unmarshal(b, &k) != nil {
 		k = cleanupClock{}
 	}
 	k, at = k.next(now, days)
@@ -269,7 +269,7 @@ func (s *Server) look(ctx context.Context, x *core.Session, before time.Time, wa
 	for _, id := range v.ids {
 		if p := filepath.Join(s.sessionFolder(id), "memory", "transcript.json"); err == nil && v.Kept == "" && exists(p) {
 			var b []byte
-			if b, err = os.ReadFile(p); err == nil {
+			if b, err = disk.ReadFile(p); err == nil {
 				v.keep(!json.Valid(b), "its transcript is damaged")
 			}
 			_, unsaved := s.transcripts.Get(p)

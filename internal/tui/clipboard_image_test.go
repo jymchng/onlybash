@@ -199,6 +199,16 @@ func TestPastePictureIntoPrompt(t *testing.T) {
 	if m.submitTyped(m.composedInput())(); len(files) != 1 || files[0] != string(one) {
 		t.Errorf("sent %d pictures after one was deleted", len(files))
 	}
+	// What a menu puts in front of a picture leaves the token and the picture.
+	front := m
+	front.files = []string{"main.go"}
+	front = pressKeys(t, typeText(t, pressKeys(t, front, tea.KeyMsg{Type: tea.KeyHome}), "@mai"), tea.KeyMsg{Type: tea.KeyTab})
+	if got := front.composedInput(); got != "@main.go compare [Image #1] now" {
+		t.Errorf("a file in front of a picture: %q", got)
+	}
+	if front.submitTyped(front.composedInput())(); len(files) != 1 || files[0] != string(one) {
+		t.Errorf("a file in front of a picture: %d pictures sent", len(files))
+	}
 	if m.submitTyped("[Image #7] is text")(); len(files) != 0 || sent.Input != "[Image #7] is text" {
 		t.Errorf("a typed token: %q with %d pictures", sent.Input, len(files))
 	}

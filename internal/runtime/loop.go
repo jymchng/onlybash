@@ -755,12 +755,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			st.reasoningOff = true
 			e.emit(&cfg, "model.reasoning_off", map[string]any{"turn": st.turn, "missing": resp.ReasoningOff})
 		}
-		if r := resp.EffortRefused; r != nil {
-			// Once for a provider's model while this process runs.
-			if _, told := effortTold.LoadOrStore(r.Provider+"\x00"+r.Model, true); !told {
-				e.emit(&cfg, "model.effort_off", map[string]any{"turn": st.turn, "provider": r.Provider, "model": r.Model, "effort": r.Effort})
-			}
-		}
+		e.tellEffort(&cfg, st.turn, replied, resp.EffortRefused)
 
 		err = e.charge(&cfg, st, req.Model, sentAt, resp, "")
 		st.land()
@@ -793,7 +788,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			"model":    replied,
 			"effort":   taskEffort(&cfg),
 		}
-		if resp.EffortRefused != nil {
+		if r := resp.EffortRefused; r != nil && r.Used != "" {
+			usage["effort_used"] = r.Used
+		} else if r != nil {
 			usage["effort_refused"] = true
 		}
 		if st.tools.onDemand != nil {
@@ -2289,9 +2286,6 @@ func (e *EngineImpl) startParallel(ctx context.Context, cfg *Config, st *runStat
 	return out
 }
 
-// effortTold are the providers' models a person was told take no effort.
-var effortTold sync.Map
-
 // taskEffort is the reasoning effort of the run's next request.
 func taskEffort(cfg *Config) string {
 	want := wantedEffort(cfg)
@@ -2310,11 +2304,8 @@ func wantedEffort(cfg *Config) string {
 	if cfg.Task == nil {
 		return ""
 	}
-	switch e := cfg.Task.Metadata["effort"]; e {
-	case "low", "medium", "high", "xhigh", "max":
-		return e
-	}
-	return ""
+	level, _ := model.ReadEffort(cfg.Task.Metadata["effort"])
+	return level
 }
 
 // awaitsAgents reports whether a run waits for its background agents before

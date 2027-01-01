@@ -15,9 +15,11 @@ up to date: a change that closes a gap changes its row in the same pull request.
   given its test ([evidence](../evidence/card-477-parity/README.md)); the wrong ones were
   repaired or corrected. On 29 December the changelog was read again from 2.1.341 on, every name of a
   setting, flag, command, tool, hook and key in the documentation was looked for in this table, and forty rows under
-  "same" were tried once more, where the program had changed most ([evidence](../evidence/card-518/README.md)).
-- Claude Code: its public documentation and changelog up to 2.1.358, the newest version in it on 29 December 2026
-  (<https://code.claude.com/docs>), nothing else.
+  "same" were tried once more, where the program had changed most ([evidence](../evidence/card-518/README.md)). On 31 December the
+  changelog had nothing newer. The corrections in 2.1.341 to 2.1.353 were gone through one by one, most of them only read, the changed
+  pages were compared, and twenty-four rows were tried beside Claude Code 2.1.355 ([evidence](../evidence/card-538/README.md)).
+- Claude Code: its public documentation and changelog up to 2.1.358, the newest version in it on 31 December 2026
+  (<https://code.claude.com/docs>); since 30 December also the screen of the installed program, nothing else.
 
 | Status | Meaning |
 | --- | --- |
@@ -48,7 +50,7 @@ Cards and names such as P19 are explained under
 
 | Command | Status | Difference, and proof |
 | --- | --- | --- |
-| `/add-dir` | same | `internal/tui/extra_cmds.go` (`internal/tui/turn_cmds_test.go`) |
+| `/add-dir` | partly | without a folder it says how to use it, where Claude Code asks for one in a dialog; `internal/tui/extra_cmds.go` (`internal/tui/turn_cmds_test.go`) |
 | `/agents` | not for OnlyBash | removed in Claude Code, which prints a reminder; the hub is `←` or `onlybash agents` |
 | `/autocompact` | partly | takes `on` and `off` as well; `auto` stands for 400,000 tokens for every model, or the model's window if that is smaller; it starts 33,000 before, at 367,000 and 967,000 as in Claude Code; saved for the model in use, as there ([Slash commands](tui.md#slash-commands)) |
 | `/background`, `/bg` | same | with a prompt too (`internal/tui/session_stop.go`, `internal/tui/small_cmds_test.go`, `internal/tui/session_cmds_test.go`) |
@@ -70,7 +72,7 @@ Cards and names such as P19 are explained under
 | `/debug` | same | the prompt has the end of the logs, with keys and headers hidden, instead of the file's name (`internal/tui/debug_cmd.go`, `internal/tui/small_cmds_test.go`) |
 | `/diff` | same | the panel beside the conversation from 110 columns, else the dialog: files with counts, one turn, three comparison bases, repositories, `ask`. A turn also shows what its commands changed ([The changes](tui.md#the-changes-diff), `internal/tui/diff_side_test.go`) |
 | `/doctor` | yes | `/doctor` checks without a model; `/doctor fix` has the agent repair, with a question for each change; `/doctor prompt-audit [path]` as in Claude Code, and it asks which edits to make. No alias `/checkup` |
-| `/effort` | same | `status`, `auto` and `ultracode` too; ultracode works with every model and lifts the [limit of subagents at once](agents.md#how-many-at-once) (`internal/tui/effort.go`, `internal/tui/switch_cost_test.go`, `internal/tui/ultracode_test.go`) |
+| `/effort` | same | looks as there ([what was seen](../research/claude-code-agent-ux/effort.md)), but its colours stand still; beyond it `Custom…`, for a level of the provider's own; saves for the model in use; `status`, `auto` and `ultracode` too; ultracode works with every model and lifts the [limit of subagents at once](agents.md#how-many-at-once) (`internal/tui/effort.go`, `internal/tui/switch_cost_test.go`, `internal/tui/ultracode_test.go`, `internal/tui/effort_look_test.go`) |
 | `/exit`, `/quit` | same | asks only for what really stops: a turn, shells and subagents go on in the daemon ([Leaving](tui.md#leaving-a-conversation), `internal/tui/leave.go`, `internal/tui/leave_test.go`) |
 | `/export` | same | also Markdown and `--all`; names what was cut (`internal/export/left_out_test.go`); keeps a file that exists ([Exporting](tui.md#exporting-a-conversation)) (`internal/tui/export_panel_test.go`) |
 | `/fast` | not for OnlyBash | a mode of Anthropic's models |
@@ -158,7 +160,7 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--bg`, `--background` | partly | without `--exec`: a background job here is a conversation, and there is no view of a command without one |
 | `--debug`, `--debug-file` | same | (run) |
 | `--disable-slash-commands` | same | `internal/runtime/loop_test.go` |
-| `--effort` | same | an unknown level is refused (run); `ultracode` too |
+| `--effort` | same | `ultracode` too; beyond Claude Code it takes [a word of the provider's own](configuration.md#a-level-of-your-own), so a slip gets a question and not a refusal (`internal/model/effort_level_test.go`) |
 | `--fallback-model` | same | [When the model is not available](configuration.md#when-the-model-is-not-available-fallbackmodel) (`internal/server/fallback_test.go`) |
 | `--forward-subagent-text` | partly | no thinking blocks; without the flag the task and the tool calls, as there (`internal/tui/print_forward_test.go`) |
 | `--include-hook-events` | partly | no `hook_progress`; hooks of subagents are not in it; `Notification` and `SessionEnd`, which have no `hook_started` in Claude Code either, are missing altogether (`internal/server/run_flags_test.go`) |
@@ -205,7 +207,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `gateway`, `remote-control`, `self-hosted-…`, `ultrareview` | not for OnlyBash | Anthropic's services. To read and answer from a phone without one: [`onlybash web`](web.md) |
 | `import` | same | see `/import` (`cmd/onlybash/cli_import_test.go`) |
 | `install` | on purpose | `onlybash update`, and the install script for a version you name (`ONLYBASH_VERSION`, [Updating](configuration.md#updating)) |
-| `mcp add`, `add-json`, `get`, `list`, `remove`, `login`, `logout` | same | also `approve` (`cmd/onlybash/cli_mcp_test.go`) |
+| `mcp add`, `add-json`, `get`, `list`, `remove`, `login`, `logout` | same | also `approve` (`cmd/onlybash/cli_mcp_test.go`); a name that is there already is refused, one in several scopes needs `-s` (`cmd/onlybash/cli_mcp_twice_test.go`) |
 | `mcp add-from-claude-desktop` | same | numbers instead of a dialog; also on Windows, or with a file you name ([Importing](skills-and-mcp.md#importing-servers-from-claude-desktop), `cmd/onlybash/cli_mcp_import_test.go`) |
 | `mcp serve` | on purpose | one tool, `bash`, as the model has no other for files; no commands in the background ([OnlyBash as a server](skills-and-mcp.md#onlybash-as-an-mcp-server), `internal/server/mcp_skills_test.go`) |
 | `plugin …` | partly | also `validate` (run); see [Plugins](#plugins) |
@@ -381,7 +383,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `wheelScrollAccelerationEnabled` | same | also off by default in Terminal.app, Ghostty and Rex; how much a fast turn adds (up to three times as far) is our own choice, since Claude Code's pages do not say it ([Scroll speed](tui.md#scroll-speed), `internal/tui/scroll_fast_test.go`) |
 | `worktree` | on purpose | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. `symlinkDirectories` and `sparsePaths` are the same, but only folders that git ignores are linked (`internal/worktree/folders_test.go`). `bgIsolation: "none"` holds for copies made with `/fork` (`internal/server/own_tree_test.go`); a session of `--bg` works in the folder it is started in. `location` is missing: by the documentation it places the worktrees of the desktop app's sessions over SSH, and there is no such app |
 | `.worktreeinclude` | same | `internal/worktree/base_test.go` |
-| `ultracode`, `workflowKeywordTriggerEnabled`, `workflowSizeGuideline` | same | a repository may only switch the first two off; [workflows.md](workflows.md#ultracode) (`internal/tui/ultracode_test.go`) |
+| `ultracode`, `workflowKeywordTriggerEnabled`, `workflowSizeGuideline` | same | a repository may only switch the first two off; [workflows.md](workflows.md#ultracode) (`internal/tui/ultracode_test.go`, `internal/tui/effort_look_test.go`) |
 | `enableWorkflows` | same | on when unset, for everyone; a repository can only turn workflows off (`internal/server/thinking_test.go`) |
 | `teammateMode` | on purpose | teammates run in the one window, as with `in-process`; see agent teams under [Subagents](#subagents) |
 | account, claude.ai, desktop, Chrome, artifacts, AWS and Google keys, `otelHeadersHelper` | not for OnlyBash | [settings-keys.txt](../research/claude-code-settings/settings-keys.txt) lists the keys |
@@ -414,7 +416,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `default` (`manual`), `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions` | same | `internal/runtime/permissions.go`; [plan mode](configuration.md#plan-mode) lets tests and builds run after the judge's or your yes (`internal/runtime/plan_commands_test.go`) |
 | `auto` | on purpose | fixed rules and then a model that judges, and it is the default; "go ahead" in words reaches the judge, and after a fixed rule it brings a question (`internal/runtime/auto_go_ahead_test.go`, [What auto mode blocks](configuration.md#what-auto-mode-blocks)) |
 | deny over ask over allow | same | an ask rule asks in every mode, bypass mode included, also for commands that only read; where nobody can answer the call is refused (`internal/runtime/permissions_test.go`, `internal/server/settings_flag_test.go`) |
-| `Bash(…)` with `*`, compound commands, wrappers, redirections | same, with one difference on purpose: `deny` and `ask` also read the script of `sh -c '…'` and `eval`, which Claude Code leaves out. A model reaches for them after a refusal, and it only refuses or asks more | `internal/runtime/rules_table_internal_test.go` |
+| `Bash(…)` with `*`, compound commands, wrappers, redirections | same, with one difference on purpose: `deny` and `ask` also read the script of `sh -c '…'` and `eval`, which Claude Code leaves out. A model reaches for them after a refusal, and it only refuses or asks more. A quoted heredoc is read too, so a commit message that names a denied command is refused; Claude Code leaves that text out | `internal/runtime/rules_table_internal_test.go` |
 | `Read(…)`, `Edit(…)`, `Write(…)` | on purpose | judged by what a command names; a program that opens a file by itself is not seen ([What path rules see](configuration.md#what-path-rules-see-in-a-command)) |
 | `Edit`, `Write`, `Read`, `Grep` without a pattern, in deny | on purpose | there is no such tool, so nothing is taken away; it is said at the start and by `config check` (run) |
 | `!` in a path rule | same | per file, as documented; not in agent files and skills ([What path rules see](configuration.md#what-path-rules-see-in-a-command)) (`internal/runtime/permission_rules_internal_test.go`) |
@@ -520,7 +522,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, `~/.claude/CLAUDE.md` | same | from all folders above, too; outside the home folder only what nobody else can write ([Folders above the project](configuration.md#folders-above-the-project), `internal/memory/above_test.go`) |
-| what stays after a compaction: the approved plan, used skills, what runs in the background | same | the skills' texts share 25,000 tokens, or a quarter of the conversation if that is less (`internal/runtime/compact_carry_test.go`) |
+| what stays after a compaction: the approved plan, used skills, what runs in the background | same | 5,000 tokens of each skill and 25,000 of all, the newest first; an automatic summary takes at most half of the conversation for it. What is cut or left out is named (`internal/runtime/compact_skills_test.go`) |
 | after a compaction the paths of the last five files that changed | same | of the files that commands in the conversation named (`internal/runtime/compact_changed_test.go`) |
 | automatic compaction stops when the context is full again right after each summary | same | after three in a row (`internal/runtime/compact_refill.go`) |
 | the section `Compact instructions` of `CLAUDE.md` | same | also of `AGENTS.md` (`internal/runtime/compact_whole_test.go`) |
@@ -546,6 +548,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Key or part | Status | Difference, and proof |
 | --- | --- | --- |
+| a message sent while a `!` command runs | partly | it starts a turn at once, so the model may answer before it has the output; Claude Code waits for the command (run) |
 | `!`: `Tab` from earlier lines, the list of paths | same | `internal/tui/shell_complete.go`; `Tab` again shows an older line (run) |
 | `Enter`, `Ctrl+J`, `Esc`, `Ctrl+C`, `Ctrl+L`, `Ctrl+G`, `Ctrl+S`, `Ctrl+V`, `Ctrl+B`, `Ctrl+Z`, `Ctrl+X Ctrl+K`, `Ctrl+X Ctrl+S`, `Ctrl+X Enter`, `Shift+Tab`, `Tab`, `↓`, `?`, `!`, `/`, `@` | same | [Interaction](tui.md#interaction), `internal/tui/app.go` (run) |
 | `Enter` with the command menu open | same | runs the marked command; none is marked after a typo ([Interaction](tui.md#interaction), `internal/tui/slash_enter_test.go`) |

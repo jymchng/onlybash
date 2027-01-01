@@ -1,0 +1,40 @@
+
+❯ /effort status
+  ⎿  Current effort level: max (Maximum capability with deepest reasoning. May use excessive tokens
+     resulting in long response times or overthinking. Use sparingly for the hardest tasks.) · from:
+     chosen in this session
+
+❯ /effort auto
+  ⎿  Effort level set to auto
+
+❯ /effort status
+  ⎿  Effort level: auto (the provider's default)
+
+❯ /effort
+  ⎿  Ultracode on (this session only): dynamic workflows on every task. Effort stays auto.
+
+❯ /effort
+  ⎿  Set effort level to low (saved as your default for standin-1 in new sessions): Quick,
+     straightforward implementation with minimal overhead · Ultracode off
+
+❯ /effort ultracode
+  ⎿  Ultracode on (this session only): dynamic workflows on every task. Effort stays low.
+
+❯ /effort status
+  ⎿  Current effort level: low (Quick, straightforward implementation with minimal overhead) · from:
+     chosen in this session · Ultracode on
+
+❯ /effort ultracode off
+  ⎿  Ultracode off. Effort stays low.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Effort
+
+                   Faster                             Smarter
+                   ──────────────────────────────────────────      Ultracode  off
+                   low     medium     high     xhigh      max      tab to toggle
+
+                   Custom: hihg█
+                   Did you mean high? It has a place above: ←
+
+  enter to save · ctrl+s to use this session only · ← to go back · esc to cancel
+

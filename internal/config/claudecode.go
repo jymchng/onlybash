@@ -140,6 +140,7 @@ func decodeAnew(data []byte, s *Settings) error {
 		}
 		return err
 	}
+	s.lowerLimits()
 	s.unknown = append(unknown, unknownKeys(clean, reflect.TypeFor[Settings](), "")...)
 	if theirs && s.Sandbox != nil {
 		s.Sandbox.implied = implied

@@ -62,7 +62,7 @@ func TestClickOnSliders(t *testing.T) {
 	}
 	u.key(kEsc)
 
-	u.m.info = &infoSheet{tabs: []string{"Effort"}, effort: &effortSlider{levels: config.EffortLevels, sel: 1, withUltracode: true}}
+	u.m.info = &infoSheet{tabs: []string{"Effort"}, effort: &effortSlider{levels: config.EffortLevels, takenAs: config.EffortLevels, sel: 1, withUltracode: true}}
 	v := u.m.info.effort
 	u.press("low", 1)
 	if v.sel != 0 || v.ultra {

@@ -631,8 +631,8 @@ func sleepFor(ctx context.Context, d time.Duration) {
 
 // withExtraBody merges ONLYBASH_EXTRA_BODY (Claude Code's
 // CLAUDE_CODE_EXTRA_BODY), a JSON object, into the top level of a request
-// body. A malformed value is ignored.
-func withExtraBody(payload []byte) []byte {
+// body. A malformed value is ignored. most is Request.EffortCap.
+func withExtraBody(payload []byte, most string) []byte {
 	extra := envvar.Get("ONLYBASH_EXTRA_BODY")
 	if extra == "" {
 		return payload
@@ -641,6 +641,10 @@ func withExtraBody(payload []byte) []byte {
 	if json.Unmarshal([]byte(extra), &add) != nil || json.Unmarshal(payload, &body) != nil {
 		return payload
 	}
+	if most != "" {
+		capExtraEffort(add, most)
+		keepOwnEffort(add, body)
+	}
 	for k, v := range add {
 		body[k] = v
 	}
@@ -648,6 +652,66 @@ func withExtraBody(payload []byte) []byte {
 		return out
 	}
 	return payload
+}
+
+// effortObjects are the fields whose "effort" is a level; the chat API has it
+// in reasoning_effort.
+var effortObjects = []string{"reasoning", "output_config"}
+
+// capExtraEffort takes the levels above most, and what is no level, out of
+// the extra body. It returns the first one it took, "" for none.
+func capExtraEffort(add map[string]any, most string) (dropped string) {
+	drop := func(in map[string]any, key string) {
+		v, has := in[key]
+		s, _ := v.(string)
+		if at := slices.Index(EffortLevels, s); !has || at >= 0 && at <= slices.Index(EffortLevels, most) {
+			return
+		}
+		delete(in, key)
+		if s == "" && v != nil && v != "" {
+			raw, _ := json.Marshal(v)
+			s = string(raw)
+		}
+		if dropped == "" {
+			dropped = s
+		}
+	}
+	drop(add, "reasoning_effort")
+	for _, k := range effortObjects {
+		if in, ok := add[k].(map[string]any); ok {
+			if drop(in, "effort"); len(in) == 0 {
+				delete(add, k)
+			}
+		}
+	}
+	return dropped
+}
+
+// keepOwnEffort sees to it that an object of the extra body does not take the
+// request's own level away with the object it replaces: the provider's
+// default can be above the limit.
+func keepOwnEffort(add, body map[string]any) {
+	for _, k := range effortObjects {
+		own, _ := body[k].(map[string]any)
+		if own["effort"] == nil {
+			continue
+		}
+		if in, ok := add[k].(map[string]any); !ok {
+			delete(add, k)
+		} else if in["effort"] == nil {
+			in["effort"] = own["effort"]
+		}
+	}
+}
+
+// ExtraEffortDropped is the level of ONLYBASH_EXTRA_BODY that is not sent to a
+// model whose limit is most, "" when nothing is left out.
+func ExtraEffortDropped(most string) string {
+	var add map[string]any
+	if most == "" || json.Unmarshal([]byte(envvar.Get("ONLYBASH_EXTRA_BODY")), &add) != nil {
+		return ""
+	}
+	return capExtraEffort(add, most)
 }
 
 // streamRetryAttempts is how many times a request whose response stream

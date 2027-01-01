@@ -26,7 +26,9 @@ func TestLostServerComesBack(t *testing.T) {
 		var req struct{ ID json.RawMessage }
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		if !up.Load() {
-			asked.Add(1)
+			if r.Method == http.MethodPost { // a GET is the stream of the lost connection, which it had just begun to open
+				asked.Add(1)
+			}
 			http.Error(w, "down", int(status.Load()))
 			return
 		}
@@ -100,12 +102,11 @@ func TestLostServerComesBack(t *testing.T) {
 		off := []Entry{entries[0]}
 		off[0].Config.Disabled = true
 		m.Tools(t.Context(), off, "")
-		time.Sleep(50 * time.Millisecond) // a try that was under way
-		before := asked.Load()
-		time.Sleep(200 * time.Millisecond)
-		if n := asked.Load() - before; n != 0 {
-			t.Errorf("asked %d times", n)
-		}
+		eventually(t, "it is asked no more", func() bool { // a try may have been under way
+			before := asked.Load()
+			time.Sleep(200 * time.Millisecond) // ten tries
+			return asked.Load() == before
+		})
 	})
 	t.Run("not back", func(t *testing.T) {
 		status.Store(http.StatusNotFound) // no failure that passes
@@ -121,12 +122,24 @@ func TestLostServerComesBack(t *testing.T) {
 		}
 	})
 	t.Run("turned off", func(t *testing.T) {
-		m := lose(t, 50*time.Millisecond)
+		m := lose(t, time.Hour) // so no try is under way
+		m.mu.Lock()
+		var b *comeback
+		for _, b = range m.back {
+		}
+		m.mu.Unlock()
+		before := asked.Load()
 		off := []Entry{entries[0]}
 		off[0].Config.Disabled = true
 		m.Tools(t.Context(), off, "")
-		before := asked.Load()
-		time.Sleep(200 * time.Millisecond)
+		eventually(t, "the tries end", func() bool {
+			select {
+			case <-b.done:
+				return true
+			default:
+				return false
+			}
+		})
 		if n := asked.Load() - before; n != 0 {
 			t.Errorf("asked %d times", n)
 		}

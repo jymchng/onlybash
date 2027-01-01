@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"io"
 	"os"
@@ -62,10 +61,9 @@ func runImportFrom(args []string, in io.Reader, stdout, stderr io.Writer) int {
 		for i := range f.Items {
 			numbers = append(numbers, strconv.Itoa(i))
 		}
-		answers := bufio.NewReader(in)
+		person := answersFrom(in)
 		ask := func(question string) string {
-			fmt.Fprint(stdout, question)
-			line, _ := answers.ReadString('\n')
+			line, _ := person.ask(stdout, question)
 			return strings.ToLower(strings.TrimSpace(line))
 		}
 		answer := ask("\nWhich ones? [all, none, or numbers such as 1,3] ")
