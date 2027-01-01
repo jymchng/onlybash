@@ -1164,6 +1164,8 @@ func RenderEvent(o *Options, ev *core.Event) string {
 		return st.yellow.Render("⚠ "+HookMissed(ev.Data)) + "\n"
 	case "model.effort_off":
 		return st.yellow.Render("⚠ "+EffortOff(ev.Data)) + "\n"
+	case "model.effort_limited":
+		return st.yellow.Render("⚠ "+EffortLimited(ev.Data)) + "\n"
 	case "model.learned":
 		return st.yellow.Render("⚠ "+Learned(ev.Data)) + "\n"
 	case "budget.unpriced":
@@ -1301,6 +1303,15 @@ func EffortOff(data map[string]any) string {
 		return text
 	}
 	return i18n.F("%s takes no effort level for %s, so effort %s is left out for now. To never send one: onlybash config set providers.%s.reasoning.efforts '[]'", name, id, effort, name) + overTheLimit(data)
+}
+
+// EffortLimited words the model.effort_limited event: a level of the extra
+// body is above the limit.
+func EffortLimited(data map[string]any) string {
+	id, _ := data["model"].(string)
+	effort, _ := data["effort"].(string)
+	limit, _ := data["limit"].(string)
+	return i18n.F("The effort %s in ONLYBASH_EXTRA_BODY is not sent: the settings allow %s an effort of %s at most (maxEffortLevel).", termtext.Printable(effort), termtext.Printable(id), limit)
 }
 
 // UnpricedBudget words the budget.unpriced event: a dollar budget that cannot

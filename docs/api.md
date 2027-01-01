@@ -911,7 +911,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `run.waiting`, `run.waited`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `model.learned`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `permission.unsaved`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `run.waiting`, `run.waited`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `model.effort_limited`, `model.learned`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `permission.unsaved`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn), `sandbox.path_closed` (`path`),
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -1072,6 +1072,11 @@ one; once per provider and model while the daemon runs. With `reason` `level` it
 one it took instead (absent: none), `takes` are those its refusal named; once per conversation. With `limit` in either, no
 level was sent though `maxEffortLevel` is set, and the model's default may be above it. With `reason` `limit` nothing was
 refused: `maxEffortLevel` (`limit`) keeps out a level that is not one of the known ones, and the request had `used`.
+
+`model.effort_limited` (`turn`, `model`, `effort`, `limit`) says that
+`ONLYBASH_EXTRA_BODY` has an effort above the model's `maxEffortLevel`, or one
+that is no level, and that it is not sent; once per conversation while the
+daemon runs.
 
 `model.learned` (`turn`, `kind`, `provider`, `model`) says what a refusal of the
 provider said about the model, once a day for each thing: `output_limit` (`limit`

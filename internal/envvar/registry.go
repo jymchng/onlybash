@@ -239,7 +239,7 @@ var Vars = []Var{
 	{"ONLYBASH_TOOL_CONCURRENCY", "", "the older name of ONLYBASH_MAX_TOOL_USE_CONCURRENCY, which wins"},
 	{"ONLYBASH_TOOL_OUTPUT_SPILL_MAX", "", "largest file, in bytes, kept for a command whose output outgrew its tool result (default 67108864); it ends earlier when the disk has less than 512 MB free"},
 	{"ONLYBASH_MAX_RETRY_WAIT_MS", "", "most time a model request spends waiting between retries, in ms (default 300000); a provider asking for longer fails at once"},
-	{"ONLYBASH_EXTRA_BODY", "CLAUDE_CODE_EXTRA_BODY", "JSON object merged into the top level of every model request body"},
+	{"ONLYBASH_EXTRA_BODY", "CLAUDE_CODE_EXTRA_BODY", "JSON object merged into the top level of every model request body; an effort above `maxEffortLevel` is left out"},
 	{"ONLYBASH_MAX_OUTPUT_TOKENS", "CLAUDE_CODE_MAX_OUTPUT_TOKENS", "output token cap per reply (default 128000; a model with a lower limit is retried at it)"},
 	{"ONLYBASH_ENABLE_GATEWAY_MODEL_DISCOVERY", "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY", "turn on discoverModels for the active provider: /model lists <baseUrl>/models"},
 	{"ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS", "CLAUDE_CODE_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS", "timeout of a <baseUrl>/models request in ms (default 4000)"},

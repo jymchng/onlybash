@@ -34,7 +34,7 @@ func TestCustomEffortAndTheFilesLimits(t *testing.T) {
 		"managed":                  {map[string]string{"managed": `{"maxEffortLevel":"medium"}`, "project": `{"effortLevel":"turbo"}`}, "medium"},
 		"a word as the project's":  {map[string]string{"managed": `{"maxEffortLevel":"medium"}`, "project": `{"effortLevel":"turbo","maxEffortLevel":"turbo"}`}, "medium"},
 		"a word for the model":     {map[string]string{"managed": `{"maxEffortLevel":"medium"}`, "user": `{"modelSettings":{"gpt-5.6":{"effortLevel":"turbo","maxEffortLevel":"turbo"}}}`}, "medium"},
-		"a word in the same file":  {map[string]string{"managed": `{"maxEffortLevel":"medium","modelSettings":{"gpt-5.6":{"maxEffortLevel":"turbo"}}}`, "user": `{"effortLevel":"turbo"}`}, "medium"},
+		"a word in the same file":  {map[string]string{"user": `{"effortLevel":"turbo","maxEffortLevel":"medium","modelSettings":{"gpt-5.6":{"maxEffortLevel":"turbo"}}}`}, "medium"},
 		"max for the model: none":  {map[string]string{"managed": `{"maxEffortLevel":"medium","modelSettings":{"gpt-5.6":{"maxEffortLevel":"max"}}}`, "user": `{"effortLevel":"turbo"}`}, "turbo"},
 		"the person's own setting": {map[string]string{"user": `{"maxEffortLevel":"low","effortLevel":"turbo"}`}, "low"},
 	} {
@@ -55,6 +55,14 @@ func TestCustomEffortAndTheFilesLimits(t *testing.T) {
 				t.Errorf("a run asks for %q, want %q", got, c.want)
 			}
 		})
+	}
+}
+
+// Such a word as a limit of the administrator's stops the run instead.
+func TestCustomEffortAsTheManagedLimit(t *testing.T) {
+	effortFiles(t, map[string]string{"managed": `{"maxEffortLevel":"medium","modelSettings":{"gpt-5.6":{"maxEffortLevel":"turbo"}}}`, "user": `{"effortLevel":"turbo"}`})
+	if _, err := LoadEffort(nil); err == nil || !strings.Contains(err.Error(), `modelSettings.gpt-5.6.maxEffortLevel: "turbo"`) {
+		t.Errorf("the run goes on: %v", err)
 	}
 }
 

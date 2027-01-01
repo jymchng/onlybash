@@ -1942,6 +1942,8 @@ Measured in tmux with Claude Code 2.1.346:
   MODEL, so effort low is left out for now …`. When it refuses only the level, the next
   lower one runs: `⚠ gw does not take effort max for MODEL. It takes low, medium, high. So it runs at
   high for now.` `onlybash run` and `-p` print it on stderr.
+* An effort in `ONLYBASH_EXTRA_BODY` that is above `maxEffortLevel` is not sent
+  (`model.effort_limited`); such a line says so once in a conversation.
 * A hook of the administrator that gave no answer (`hook.missed`) is a yellow line: `⚠ Your administrator's
   PreToolUse hook "check" took longer than 5s. The run goes on without it.` Of your own and the project's hooks a
   dim line names a `PreToolUse` hook that failed: `PreToolUse hook failed: ./check.sh`.

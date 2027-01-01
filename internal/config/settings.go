@@ -1428,6 +1428,9 @@ func readKnown(path string) (*Settings, error) {
 	if err := decodeKnown(data, &s); err != nil {
 		return nil, errs.Errorf("settings %s: %w", path, err)
 	}
+	if err := s.wrongLimit(path); err != nil {
+		return nil, errs.Errorf("settings %s: %w", path, err)
+	}
 	s.repairs = repairs
 	return &s, nil
 }
@@ -1713,7 +1716,11 @@ func CheckSettings(data []byte) error {
 // value of the managed file that counts as another is no error.
 func CheckSettingsFile(path string, data []byte) error {
 	data, _ = readable(path, data)
-	return CheckSettings(data)
+	var s Settings
+	if err := decodeSettings(data, &s); err != nil {
+		return err
+	}
+	return s.wrongLimit(path)
 }
 
 // ParseSettingsArg reads Claude Code's --settings value: a JSON string or

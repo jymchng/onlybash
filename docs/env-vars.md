@@ -103,7 +103,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_TOOL_CONCURRENCY` | (OnlyBash's own) | the older name of ONLYBASH_MAX_TOOL_USE_CONCURRENCY, which wins |
 | `ONLYBASH_TOOL_OUTPUT_SPILL_MAX` | (OnlyBash's own) | largest file, in bytes, kept for a command whose output outgrew its tool result (default 67108864); it ends earlier when the disk has less than 512 MB free |
 | `ONLYBASH_MAX_RETRY_WAIT_MS` | (OnlyBash's own) | most time a model request spends waiting between retries, in ms (default 300000); a provider asking for longer fails at once |
-| `ONLYBASH_EXTRA_BODY` | `CLAUDE_CODE_EXTRA_BODY` | JSON object merged into the top level of every model request body |
+| `ONLYBASH_EXTRA_BODY` | `CLAUDE_CODE_EXTRA_BODY` | JSON object merged into the top level of every model request body; an effort above `maxEffortLevel` is left out |
 | `ONLYBASH_MAX_OUTPUT_TOKENS` | `CLAUDE_CODE_MAX_OUTPUT_TOKENS` | output token cap per reply (default 128000; a model with a lower limit is retried at it) |
 | `ONLYBASH_ENABLE_GATEWAY_MODEL_DISCOVERY` | `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY` | turn on discoverModels for the active provider: /model lists <baseUrl>/models |
 | `ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS` | `CLAUDE_CODE_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS` | timeout of a <baseUrl>/models request in ms (default 4000) |
@@ -447,7 +447,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | ✅ `ONLYBASH_EXPERIMENTAL_AGENT_TEAMS`: agent teams: a conversation and its agents share one task list (default off) |
 | `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` | — a Claude Code experiment |
 | `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS` | — no MCP events |
-| `CLAUDE_CODE_EXTRA_BODY` | ✅ `ONLYBASH_EXTRA_BODY`: JSON object merged into the top level of every model request body |
+| `CLAUDE_CODE_EXTRA_BODY` | ✅ `ONLYBASH_EXTRA_BODY`: JSON object merged into the top level of every model request body; an effort above `maxEffortLevel` is left out |
 | `CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS` | — the read tool is capped by the run's max_tool_output |
 | `CLAUDE_CODE_FORCE_SESSION_PERSISTENCE` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_FORCE_STRIKETHROUGH` | — terminal behaviour of Claude Code's own UI |

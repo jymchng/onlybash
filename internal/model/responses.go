@@ -115,7 +115,7 @@ func (o *Responses) completeStream(ctx context.Context, req Request, h StreamHan
 	if err != nil {
 		return nil, errs.Errorf("%s: encode request: %w", o.cfg.displayName(), err)
 	}
-	payload = withExtraBody(payload)
+	payload = withExtraBody(payload, req.EffortCap)
 	st := &streamState{h: h}
 	return retryTransient(ctx, st, func() (*Response, error) { return o.send(ctx, payload, body.Model, st) })
 }
