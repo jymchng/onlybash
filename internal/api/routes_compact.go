@@ -155,33 +155,46 @@ func (s *Server) checkGoal(w http.ResponseWriter, r *http.Request) {
 const maxGoalCondition = 8000
 
 // decodeGoal reads and validates a goal body.
-func decodeGoal(w http.ResponseWriter, r *http.Request) (*core.SessionGoal, error) {
-	var in core.SessionGoal
-	if err := decodeJSON(w, r, &in); err != nil {
-		return nil, err
+//
+// With "hand_over" the server drives the goal from now on. An older one
+// refuses the field, so no goal is left with nobody to drive it.
+func (s *Server) decodeGoal(w http.ResponseWriter, r *http.Request) (*core.SessionGoal, bool, error) {
+	var body struct {
+		core.SessionGoal
+		HandOver bool `json:"hand_over"`
+	}
+	in := &body.SessionGoal
+	if err := decodeJSON(w, r, &body); err != nil {
+		return nil, false, err
 	}
 	in.Condition = strings.TrimSpace(in.Condition)
 	switch {
 	case in.Condition == "":
-		return nil, errBadRequest("condition is required")
+		return nil, false, errBadRequest("condition is required")
 	case utf8.RuneCountInString(in.Condition) > maxGoalCondition:
-		return nil, errBadRequest(fmt.Sprintf("condition must be at most %d characters", maxGoalCondition))
+		return nil, false, errBadRequest(fmt.Sprintf("condition must be at most %d characters", maxGoalCondition))
 	case in.Turns < 0 || in.Tokens < 0:
-		return nil, errBadRequest("turns and tokens must not be negative")
+		return nil, false, errBadRequest("turns and tokens must not be negative")
 	}
 	switch in.Status {
 	case "":
 		in.Status = core.GoalActive
 	case core.GoalActive, core.GoalChecking, core.GoalPaused:
 	default:
-		return nil, errBadRequest("status must be active, checking or paused")
+		return nil, false, errBadRequest("status must be active, checking or paused")
 	}
-	return &in, nil
+	if body.HandOver && s.GoalKept == nil {
+		return nil, false, &apiError{Status: http.StatusServiceUnavailable, Code: "unavailable", Message: "this server drives no goals"}
+	}
+	if body.Driver == core.GoalKept {
+		return nil, false, errBadRequest("driver names the server: use hand_over")
+	}
+	return in, body.HandOver, nil
 }
 
 // putGoal sets or replaces the session's goal (PUT /v1/sessions/{id}/goal).
 func (s *Server) putGoal(w http.ResponseWriter, r *http.Request) {
-	in, err := decodeGoal(w, r)
+	in, handOver, err := s.decodeGoal(w, r)
 	if err != nil {
 		respondError(w, r, err)
 		return
@@ -191,10 +204,16 @@ func (s *Server) putGoal(w http.ResponseWriter, r *http.Request) {
 		in.SetAt = now
 	}
 	in.SetAt, in.UpdatedAt = in.SetAt.UTC(), now
+	if handOver {
+		in.Driver = core.GoalKept
+	}
 	sess, err := s.updateSessionGoal(r.Context(), pathID(r, "session_id"), func(*core.SessionGoal) (*core.SessionGoal, error) { return in, nil })
 	if err != nil {
 		respondError(w, r, err)
 		return
+	}
+	if handOver {
+		s.GoalKept(sess.ID)
 	}
 	writeJSON(w, http.StatusOK, sess.Goal)
 }
@@ -203,7 +222,7 @@ func (s *Server) putGoal(w http.ResponseWriter, r *http.Request) {
 // stored now. It never recreates one: when the goal was cleared, or another
 // driver or condition replaced it, it answers 409 and the caller stops.
 func (s *Server) patchGoal(w http.ResponseWriter, r *http.Request) {
-	in, err := decodeGoal(w, r)
+	in, handOver, err := s.decodeGoal(w, r)
 	if err != nil {
 		respondError(w, r, err)
 		return
@@ -214,11 +233,20 @@ func (s *Server) patchGoal(w http.ResponseWriter, r *http.Request) {
 		}
 		next := *cur
 		next.Status, next.Turns, next.Tokens, next.UpdatedAt = in.Status, in.Turns, in.Tokens, time.Now().UTC()
+		if handOver {
+			next.Driver = core.GoalKept
+			if next.Status == core.GoalChecking { // by who hands it over, and nobody hears the answer
+				next.Status = core.GoalActive
+			}
+		}
 		return &next, nil
 	})
 	if err != nil {
 		respondError(w, r, err)
 		return
+	}
+	if handOver {
+		s.GoalKept(sess.ID)
 	}
 	writeJSON(w, http.StatusOK, sess.Goal)
 }

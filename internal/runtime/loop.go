@@ -1465,6 +1465,9 @@ func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	if kind := model.Failure(err); kind != "" {
 		data["failure"] = kind
 	}
+	if st.cfg.KeptGoal != nil {
+		st.cfg.KeptGoal.Broke(model.Failure(err))
+	}
 	if _, details := model.FailureKind(err); details != "" { // "529 …"
 		status, _, _ := strings.Cut(details, " ")
 		if n, bad := strconv.Atoi(status); bad == nil && n >= 400 {

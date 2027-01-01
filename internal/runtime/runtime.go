@@ -282,6 +282,9 @@ type Config struct {
 	// StateDir holds the run's artifact/ and memory/ folders when the
 	// workspace is the user's project (empty: inside the workspace).
 	StateDir string
+	// KeptGoal is the session's /goal when this server drives it (nil: a
+	// terminal does, or nobody).
+	KeptGoal KeptGoal
 	// Remind offers the tool reminder and /loop (nil: neither).
 	Remind func(ctx context.Context, r *Reminder) (map[string]any, error)
 	// ShipTyped says that a person typed the prompt at a terminal: only that

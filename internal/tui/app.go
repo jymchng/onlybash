@@ -1479,6 +1479,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case goalSyncedMsg:
 		m.applyGoalSynced(msg)
 		return m, nil
+	case goalKeptMsg:
+		return m, m.applyGoalKept(msg)
 	case goalRemoteMsg:
 		m.applyRemoteGoal(msg)
 		return m, m.offerGoal()
@@ -2954,6 +2956,8 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		path, _ := ev.Data["path"].(string)
 		m.turnBlocked = true
 		m.toast, m.toastUntil = i18n.F("The sandbox closes %s to commands · /permissions", shownText(path)), time.Now().Add(8*time.Second)
+	case "goal.checked":
+		m.goalCheckedEvent(ev)
 	case "session.notice_delivered":
 		// A session this one spawned finished its turn (spawn_session).
 		m.showSessionNotice(ev)

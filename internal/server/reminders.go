@@ -134,11 +134,15 @@ func reminderLine(s *core.Schedule) map[string]any {
 // Its status does not tell: that is "stopped" after every turn, while stopping
 // or closing the session takes it off the list.
 func (h *scheduler) open(ctx context.Context, sessionID string) bool {
-	if slices.Contains(h.srv.API.Viewed(), sessionID) {
+	return h.srv.seen(ctx, sessionID)
+}
+
+func (s *Server) seen(ctx context.Context, sessionID string) bool {
+	if slices.Contains(s.API.Viewed(), sessionID) {
 		return true
 	}
-	s, err := h.srv.Store.GetSession(ctx, sessionID)
-	return err == nil && s.Background
+	sess, err := s.Store.GetSession(ctx, sessionID)
+	return err == nil && sess.Background
 }
 
 // told is s as a person is shown it: a reminder says when it only waits.

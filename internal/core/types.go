@@ -501,9 +501,13 @@ const (
 // in a way that ends by itself.
 const CodeProviderAway = "provider_away"
 
+// GoalKept is the Driver of a goal that the server drives itself: that of a
+// session in the background, which goes on without a terminal.
+const GoalKept = "server"
+
 // SessionGoal is a /goal set on a session. The client named by Driver runs
-// its check-and-continue loop; any client may read or clear it, and the
-// driver stops once it is cleared or replaced.
+// its check-and-continue loop, or the server when it is GoalKept; any client
+// may read or clear it, and the driver stops once it is cleared or replaced.
 type SessionGoal struct {
 	_         [0]func()
 	Condition string    `json:"condition"`

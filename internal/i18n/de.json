@@ -994,6 +994,7 @@
   "Goal paused · ": "Ziel angehalten · ",
   "Goal paused · send a message to go on": "Ziel angehalten · eine Nachricht setzt es fort",
   "Goal paused · the turn %s · send a message to resume": "Ziel angehalten · Runde: %s · eine Nachricht setzt es fort",
+  "Goal paused: the last answers used no tool · send a message to go on · ": "Ziel angehalten: die letzten Antworten benutzten kein Werkzeug · eine Nachricht setzt es fort · ",
   "Goal removed: ": "Ziel entfernt: ",
   "Goal set: ": "Ziel gesetzt: ",
   "Goal still active · the provider does not answer · tries again in %[2]s (%[1]d tries left) · esc to pause": {
@@ -2528,6 +2529,7 @@
   "running": "läuft",
   "running %s": "läuft seit %s",
   "running %s · driven by another terminal": "läuft seit %s · von einem anderen Terminal gesteuert",
+  "running %s · it goes on without this terminal": "läuft seit %s · es geht ohne dieses Terminal weiter",
   "running, but it asks for a key: onlybash --provider %s": "läuft, aber verlangt einen Schlüssel: onlybash --provider %s",
   "runs %s": "führt aus: %s",
   "runs on this computer": "läuft auf diesem Rechner",
@@ -2635,6 +2637,7 @@
   "too large for snapshots; stays as it is": "zu groß für Snapshots; bleibt so",
   "tool error: ": "Fehler im Werkzeug: ",
   "tool: ": "Werkzeug: ",
+  "turns for the goal": "Runden für das Ziel",
   "type to filter providers and models": "tippen filtert Anbieter und Modelle",
   "type to find · ↑/↓ to choose · enter to confirm · esc to go back": "tippen sucht · ↑/↓ bewegt · enter wählt · esc geht zurück",
   "type to search": "tippen sucht",
