@@ -199,6 +199,37 @@ func TestBrowserUI(t *testing.T) {
 	}
 	p.waitStill()
 
+	// A command that fills more than the page is there whole, and comes before
+	// what one can answer.
+	long := "touch long-made #" + strings.Repeat(" and one more word", 200) + " THE-LAST"
+	say("run: " + long)
+	inView := func(what string) string {
+		return `(() => { const n = ` + what + `, v = document.querySelector('.scroll').getBoundingClientRect(); if (!n) return false; const r = n.getBoundingClientRect(); return r.height > 0 && r.top >= v.top - 1 && r.bottom <= v.bottom + 1; })()`
+	}
+	first := `[...document.querySelectorAll('.ask button')].find((n) => n.textContent === 'Yes')`
+	page.Until("the beginning of the long question", inView(`document.querySelector('.ask h2')`))
+	page.Shot("long-question")
+	if chrome.Eval[bool](page, inView(first)) {
+		t.Error("one can say yes before the question was gone through")
+	}
+	if !strings.Contains(chrome.Eval[string](page, `document.querySelector('.ask .full').innerText`), long) {
+		t.Error("the question does not show the whole command")
+	}
+	chrome.Eval[any](page, `(document.querySelector('.scroll').scrollTop = 1e6, null)`)
+	page.Until("its choices", inView(first))
+	page.Shot("long-question-choices")
+	yes()
+	page.Sees("Let it run?")
+	if _, err := os.Stat(filepath.Join(w.project, "long-made")); err == nil {
+		t.Error("the long command ran after the first tap")
+	}
+	page.Press("Yes")
+	page.Gone("Let it run?")
+	p.waitStill()
+	if _, err := os.Stat(filepath.Join(w.project, "long-made")); err != nil {
+		t.Error(err)
+	}
+
 	// The program of the page is killed and started again. What is sent
 	// meanwhile is said once.
 	port := strings.TrimSuffix(base[strings.LastIndex(base, ":")+1:], "/")

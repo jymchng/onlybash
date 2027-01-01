@@ -77,6 +77,15 @@ func TestLongPermissionQuestion(t *testing.T) {
 		chrome.Eval[any](p, `(document.querySelector('.scroll').scrollTop = 1e6, null)`)
 		p.Until("the choices", in(yes))
 		p.Shot("choices-" + name)
+		// A page that is opened while it waits begins at its beginning, too.
+		p.Reload()
+		p.Until("its beginning after a reload", in(`document.querySelector('.within .ask h2')`))
+		time.Sleep(300 * time.Millisecond)
+		if chrome.Eval[bool](p, in(yes)) {
+			t.Errorf("%s: a reload goes to the choices", name)
+		}
+		chrome.Eval[any](p, `(document.querySelector('.scroll').scrollTop = 1e6, null)`)
+		p.Until("the choices after a reload", in(yes))
 		// The one that waits behind it comes with its beginning, too.
 		s.ask("ses_retry", "apr_next", strings.ReplaceAll(command, "files.example", "other.example"))
 		time.Sleep(700 * time.Millisecond)
