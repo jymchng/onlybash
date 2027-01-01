@@ -1,0 +1,30 @@
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-541/w/proj[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSkills[0m
+  [38;5;245m2 skills[39m
+
+  [38;5;245m⌕ Search skills…[39m
+
+  [38;5;37m❯[39m [38;5;42m✔[39m [38;5;37mnotes-only   [39m   [38;5;245muser · < 20 tokens[39m
+    [38;5;42m✔[39m release-notes   [38;5;245muser · < 20 tokens[39m
+    19 bundled skills[38;5;245m · → to open[39m
+
+  [38;5;245mfrom ~/.claude/skills/notes-only/SKILL.md[39m
+  [38;5;214m⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/gone: a link to ../nowhere, which is not[39m
+  [38;5;214mthere. Correct or remove the link[39m
+  [38;5;214m⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/loop: a link that leads back to itself (by[39m
+  [38;5;214mway of loop). Correct or remove the link[39m
+  [38;5;214m⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/lower: skill.md must be called SKILL.md, in[39m
+  [38;5;214mthese letters. Rename it[39m
+  [38;5;214m⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/nofile: no SKILL.md in this folder, so it is[39m
+  [38;5;214mno skill. Write one, or remove the folder[39m
+  [38;5;214m⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/open/SKILL.md: unterminated YAML frontmatter.[39m
+  [38;5;214mWrite a line --- below the last field[39m
+  [38;5;214m⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/notes-only/SKILL.md: no instructions below[39m
+  [38;5;214mthe header. Write there what to do[39m
+
+  [38;5;245m↑/↓ to navigate · space to change · / to search · t to sort · esc to close[39m
+

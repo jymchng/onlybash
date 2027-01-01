@@ -51,7 +51,7 @@ func TestGermanSheets(t *testing.T) {
 	m.autocompact = &autocompactSheet{sel: 3, envOverride: true}
 	show("/autocompact, off", m.renderAutocompactSheet)
 
-	m.info = &infoSheet{tabs: []string{"Effort"}, effort: &effortSlider{levels: []string{"low", "medium", "high", "xhigh", "max"}, sel: 2, withUltracode: true}}
+	m.info = &infoSheet{tabs: []string{"Effort"}, effort: &effortSlider{levels: []string{"low", "medium", "high", "xhigh", "max"}, takenAs: []string{"low", "medium", "high", "xhigh", "max"}, sel: 2, withUltracode: true, own: &effortOwn{}}}
 	show("/effort", m.renderInfoSheet)
 	for _, v := range []*sandboxView{{dirs: []string{t.TempDir()}}, {dirs: []string{t.TempDir()}, missing: i18n.T("there is no sandbox on this computer: ") + "no bwrap", closed: "x"}} {
 		m.info = &infoSheet{tabs: []string{"Sandbox"}, sandbox: v}

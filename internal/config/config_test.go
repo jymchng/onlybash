@@ -516,7 +516,9 @@ func TestReasoningSettingsCheck(t *testing.T) {
 		{`{"anthropic":{"reasoning":{"replay":"reasoning_content"}}}`, "providers.anthropic.reasoning.replay"},
 		{`{"chatgpt":{"reasoning":{"replay":"reasoning_content"}}}`, "providers.chatgpt.reasoning.replay"},
 		{`{"deepseek":{"reasoning":{"replay":"always"}}}`, "providers.deepseek.reasoning.replay"},
-		{`{"deepseek":{"reasoning":{"efforts":["huge"]}}}`, "providers.deepseek.reasoning.efforts"},
+		{`{"deepseek":{"reasoning":{"efforts":["turbo"]}}}`, ""},
+		{`{"deepseek":{"reasoning":{"efforts":["hihg"]}}}`, "providers.deepseek.reasoning.efforts"},
+		{`{"deepseek":{"reasoning":{"efforts":["very high"]}}}`, "providers.deepseek.reasoning.efforts"},
 		{`{"deepseek":{"reasoning":{"efforts":[""]}}}`, "providers.deepseek.reasoning.efforts"},
 	} {
 		var s Settings

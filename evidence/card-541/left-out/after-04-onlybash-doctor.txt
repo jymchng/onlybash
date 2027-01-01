@@ -1,0 +1,30 @@
+- the running daemon makes the requests, with:
+  no proxy, the system's certificate authorities
+
+Disk
+- 2.6 kB in /data/workspace/wt/tmp-541/w/home/.onlybash
+  1.5 kB list of conversations
+  0.3 kB logs: bounded
+  0.8 kB other files
+
+Provider
+- standin (openai API) · model standin-1
+- credentials: not required
+- a refused request: at most 10 attempts (ONLYBASH_MAX_RETRIES) and 5m0s of waiting (ONLYBASH_MAX_RE
+TRY_WAIT_MS)
+- http://127.0.0.1:39775/v1: answered HTTP 200 in 0 ms
+
+6 issue(s) found:
+- /data/workspace/wt/tmp-541/w/home/.claude/skills/gone: a link to ../nowhere, which is not there. C
+orrect or remove the link
+- /data/workspace/wt/tmp-541/w/home/.claude/skills/loop: a link that leads back to itself (by way of
+ loop). Correct or remove the link
+- /data/workspace/wt/tmp-541/w/home/.claude/skills/lower: skill.md must be called SKILL.md, in these
+ letters. Rename it
+- /data/workspace/wt/tmp-541/w/home/.claude/skills/nofile: no SKILL.md in this folder, so it is no s
+kill. Write one, or remove the folder
+- /data/workspace/wt/tmp-541/w/home/.claude/skills/open/SKILL.md: unterminated YAML frontmatter. Wri
+te a line --- below the last field
+- /data/workspace/wt/tmp-541/w/home/.claude/skills/notes-only/SKILL.md: no instructions below the he
+ader. Write there what to do
+

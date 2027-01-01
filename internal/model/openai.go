@@ -44,7 +44,7 @@ type openAIRequest struct {
 	OldMax      int             `json:"max_tokens,omitempty"` // in its place: withoutRefusedMax
 	Temperature float64         `json:"temperature,omitempty"`
 	Stop        []string        `json:"stop,omitempty"`
-	// ReasoningEffort is low, medium or high (reasoning models).
+	// ReasoningEffort is for reasoning models.
 	ReasoningEffort string `json:"reasoning_effort,omitempty"`
 	// PromptCacheKey routes requests of one conversation to the same cache
 	// (OpenAI, Azure).
@@ -354,7 +354,7 @@ func (o *OpenAI) read(ctx context.Context, body openAIRequest, url string, resp 
 	if err != nil {
 		return nil, errs.Errorf("openai: read response: %w", err)
 	}
-	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) && namesAPI(string(raw)) == "" && !(body.ReasoningEffort != "" && refusesEffort(string(raw))) && !refusesMax(string(raw), body.maxName()) {
+	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) && namesAPI(string(raw)) == "" && !(body.ReasoningEffort != "" && fieldOf(statusProblem(o.cfg, body.Model, url, resp.StatusCode, raw)).refusesEffort(body.ReasoningEffort)) && !refusesMax(string(raw), body.maxName()) {
 		return nil, errStreamRefused
 	}
 	if resp.StatusCode != http.StatusOK {

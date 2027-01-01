@@ -10,7 +10,7 @@ import (
 
 // A paste comes whole, whatever its size and wherever the reads end.
 func TestLongPastes(t *testing.T) {
-	for _, size := range []int{0, 1, 300, longPasteBytes, 5 << 20} {
+	for _, size := range []int{0, 1, 300, 16 << 10, 5 << 20} {
 		for _, step := range []int{7, 256} {
 			if size > 1<<20 && step < 256 {
 				continue
@@ -29,8 +29,7 @@ func TestLongPastes(t *testing.T) {
 				if l.reading != nil {
 					t.Fatal("still reading")
 				}
-				long := size+len(pasteBegins) >= longPasteBytes
-				if want := size + 100; !long && passed > want || long && passed > 200 {
+				if passed > 256 {
 					t.Errorf("%d bytes went to Bubble Tea", passed)
 				}
 				var pasted []string

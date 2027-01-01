@@ -150,8 +150,11 @@ func movedArgs(fs *flag.FlagSet, e *tui.MovedError, v movedFlags) []string {
 	(&goalFlowFlags{}).register(goal)
 	args := []string{"--server="} // the conversation is in the per-user daemon, whatever the folder's settings say
 	add := func(name, value string) { args = addFlag(args, name, value) }
+	if e.Kept != nil {
+		args = movedKept(args, &v, e.Kept)
+	}
 	fs.Visit(func(f *flag.Flag) {
-		if slices.Contains(notMoved, f.Name) {
+		if slices.Contains(notMoved, f.Name) || e.Kept != nil && slices.Contains(keptAsFlag, f.Name) {
 			return
 		}
 		if goal.Lookup(f.Name) == nil || e.Resumed {
@@ -169,8 +172,8 @@ func movedArgs(fs *flag.FlagSet, e *tui.MovedError, v movedFlags) []string {
 		e.DebugLog = filepath.Join(v.startDir, e.DebugLog)
 	}
 	add("debug-file", e.DebugLog)
-	if slices.Contains([]string{"low", "medium", "high", "xhigh", "max"}, e.Effort) {
-		add("effort", e.Effort)
+	if level, _ := readEffort(e.Effort); level != "" {
+		add("effort", level)
 	}
 	each := func(name string, values []string) {
 		for _, x := range values {

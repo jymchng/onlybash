@@ -11,6 +11,38 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.221] - 2027-01-01
+
+### Security
+
+- **A conversation in the background keeps the flags it was started with**, such as `--disallowedTools`, `--tools`, `--settings`, `--setting-sources` and `--bare`, when you open it again with `attach`, `--continue`, `--resume`, `/resume` or in the hub, also after `onlybash stop`. A line names them, `/permissions` shows their rules, and a flag you give replaces the kept one. `-p --resume` and `-p --continue` on such a conversation, and a copy of it with `--fork-session`, no longer go on in `bypassPermissions`. Conversations that were stopped with an older version need their flags again with `--continue` and `--resume`. (card #536)
+
+### Fixed
+
+- A paste of several lines no longer runs over the screen in the free-text row of a question, in the filters of `/model`, `/skills` and `/permissions`, in a new permission rule and in the agents view. Fields of one line get spaces, the others keep the lines. (card #537)
+- `ctrl+f` in the agents view finds a pasted word. It was searched with brackets around it. (card #537)
+- Screen reader mode: a paste while a question is open becomes the draft and answers nothing. It was dropped without a word. (card #537)
+- A long answer of your own leaves the question in view. (card #537)
+
+## [0.8.220] - 2026-12-31
+
+### Added
+
+- **Browser UI: a conversation can be pinned or archived**, and a new one can begin with a model and an effort of your choice, within what the settings allow. A model that the settings deny is neither offered nor taken. (card #533)
+
+### Changed
+
+- A subagent that is written to again keeps its nesting depth: one that could start no more agents still cannot. (card #532)
+- German: one word for one thing, on every screen. (card #534)
+
+### Fixed
+
+- **Long text shows at once.** A paste of about 250 characters to 16 KB stayed invisible until the next key since v0.8.217. A letter such as ä or an emoji in the middle of a long text is no longer lost. (card #537)
+- **What you type while OnlyBash starts is not left lying.** A prompt sent with Enter during the start is now sent, in the normal window and in screen reader mode. It stayed in the input line with an empty second line. A line that begins with `!` or `/` runs as if typed later. Several lines stay a draft until you press Enter, and an early Enter never answers a question. The screen reader mode no longer says "deleted" when a new line begins. (card #537)
+- Search in the conversation (ctrl+f) takes spaces, and the search in `/permissions` takes a slash. (card #528)
+- The detailed transcript (ctrl+o) of a long conversation needs about 9 MB less while it is open. (card #528)
+- `ps` says what the small shell is for that waits beside each open terminal. (card #528)
+
 ## [0.8.219] - 2026-12-31
 
 ### Security

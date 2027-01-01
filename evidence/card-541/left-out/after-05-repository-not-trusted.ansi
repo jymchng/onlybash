@@ -1,0 +1,30 @@
+warning: /data/workspace/wt/tmp-541/w/home/.claude/skills/nofile: no SKILL.md in this folder, so it
+is no skill. Write one, or remove the folder
+warning: /data/workspace/wt/tmp-541/w/home/.claude/skills/open/SKILL.md: unterminated YAML frontmatt
+er. Write a line --- below the last field
+warning: /data/workspace/wt/tmp-541/w/home/.claude/skills/notes-only/SKILL.md: no instructions below
+ the header. Write there what to do
+warning: not offered, as you have not trusted this repository: apps/web/.claude/skills/deploy. To tr
+ust it: onlybash trust '/data/workspace/wt/tmp-541/w/proj'
+/notes-only     user  Only a header
+/release-notes  user  Write release notes
+
+---- config check
+✓ /data/workspace/wt/tmp-541/w/home/.onlybash/settings.json
+⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/gone: a link to ../nowhere, which is not there. C
+orrect or remove the link
+⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/loop: a link that leads back to itself (by way of
+ loop). Correct or remove the link
+⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/lower: skill.md must be called SKILL.md, in these
+ letters. Rename it
+⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/nofile: no SKILL.md in this folder, so it is no s
+kill. Write one, or remove the folder
+⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/open/SKILL.md: unterminated YAML frontmatter. Wri
+te a line --- below the last field
+⚠ /data/workspace/wt/tmp-541/w/home/.claude/skills/notes-only/SKILL.md: no instructions below the he
+ader. Write there what to do
+⚠ not offered, as you have not trusted this repository: apps/web/.claude/skills/deploy. To trust it:
+ onlybash trust '/data/workspace/wt/tmp-541/w/proj'
+✓ provider standin (api openai, http://127.0.0.1:25868/v1) ready
+To test the provider itself: onlybash doctor
+

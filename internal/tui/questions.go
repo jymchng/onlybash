@@ -307,7 +307,7 @@ func (m *model) handleQuestionKey(msg tea.KeyMsg) tea.Cmd {
 				s.other[s.tab] = string(r[:len(r)-1])
 			}
 		case tea.KeyRunes, tea.KeySpace:
-			s.other[s.tab] += string(msg.Runes)
+			s.other[s.tab] += normalizePaste(string(msg.Runes))
 			if msg.Type == tea.KeySpace && len(msg.Runes) == 0 {
 				s.other[s.tab] += " "
 			}
@@ -654,6 +654,9 @@ func (m *model) renderQuestionSheet(width int) string {
 		}
 	} else if cur == otherRow {
 		otherText += "█"
+	}
+	if s.other[s.tab] != "" && otherRow >= 0 {
+		otherText = strings.Join(fieldLines(otherText, max(10, width-9)), "\n"+descIndent)
 	}
 	if otherRow >= 0 {
 		b.WriteString(hit(hitMove, otherRow, cur == otherRow) + cursor(cur == otherRow) + st.dim.Render(fmt.Sprintf("%d. ", otherRow+1)) + box(otherRow) + otherText + "\n")

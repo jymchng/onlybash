@@ -1,0 +1,37 @@
+## 100 accepts
+effort=max
+effort=minimal
+
+## 100 refuses levels
+effort=max
+effort=high
+effort=high
+- (turbo now)
+effort=turbo
+effort=-
+
+## 100 maxEffortLevel medium
+effort=medium
+effort=medium
+
+## 60 accepts
+effort=max
+effort=minimal
+
+## 60 refuses levels
+effort=max
+effort=high
+effort=high
+- (turbo now)
+effort=turbo
+effort=-
+
+## 60 maxEffortLevel medium
+effort=medium
+effort=medium
+
+## 100 refuses the field
+effort=high
+effort=-
+- (second turn)
+effort=-
