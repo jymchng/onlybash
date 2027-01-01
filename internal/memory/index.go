@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unicode"
 
@@ -247,11 +248,14 @@ func scanIndex(ctx context.Context, dirs []string, tree *folders) (Index, error)
 	start := dirs[len(dirs)-1]
 	index := Index{Dir: start}
 	for _, dir := range dirs {
-		index.Entries = append(index.Entries, ruleIndex(ctx, start, dir, ruleFolders)...)
+		index.Entries = append(index.Entries, ruleIndex(ctx, start, dir, ruleFolders, nil)...)
 	}
 	sortEntries(index.Entries)
 	if home, err := os.UserHomeDir(); err == nil && !slices.ContainsFunc(dirs, func(dir string) bool { return sameFolder(home, dir) }) {
-		own := ruleIndex(ctx, home, home, []string{userRules})
+		var own []Entry
+		if files, err := newOwnFiles(home, dirs[0]); err == nil {
+			own = ruleIndex(ctx, home, home, []string{userRules}, &files)
+		}
 		for i := range own {
 			own[i].Path = path.Join(filepath.ToSlash(home), own[i].Path)
 			own[i].folder = path.Join(filepath.ToSlash(home), own[i].folder)
@@ -312,7 +316,7 @@ func nestedIndex(ctx context.Context, start string, tree *folders) ([]Entry, boo
 		if seen[dir] == nil {
 			seen[dir] = &distinct{}
 		}
-		_, description, ok := indexHead(root, e.File.Name, indexHeadBytes, seen[dir])
+		_, description, ok := indexHead(reader(root, nil), e.File.Name, indexHeadBytes, seen[dir])
 		if !ok {
 			continue
 		}
@@ -350,8 +354,8 @@ func sameFolder(a, b string) bool {
 }
 
 // ruleIndex lists the rules with paths in folders of dir, the start directory
-// or one above.
-func ruleIndex(ctx context.Context, start, dir string, folders []string) []Entry {
+// or one above. own is for the person's own.
+func ruleIndex(ctx context.Context, start, dir string, folders []string, own *ownFiles) []Entry {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil
@@ -365,12 +369,12 @@ func ruleIndex(ctx context.Context, start, dir string, folders []string) []Entry
 	var out []Entry
 	var seen distinct
 	for _, folder := range folders {
-		for _, p := range rulesIn(ctx, root, folder) {
+		for _, p := range rulesIn(ctx, root, folder, own) {
 			rel, name := path.Join(up, p), filepath.FromSlash(p)
 			if len(rel) > indexPathBytes {
 				continue
 			}
-			meta, description, ok := indexHead(root, name, maxFileBytes, &seen)
+			meta, description, ok := indexHead(reader(root, own), name, maxFileBytes, &seen)
 			paths := rulePaths(meta)
 			if !ok || len(paths) == 0 {
 				continue
@@ -389,8 +393,11 @@ func ruleIndex(ctx context.Context, start, dir string, folders []string) []Entry
 }
 
 // rulesIn lists the Markdown files of a rules folder, and links to folders,
-// which are not followed.
-func rulesIn(ctx context.Context, root *os.Root, folder string) []string {
+// which are followed in the person's own only.
+func rulesIn(ctx context.Context, root *os.Root, folder string, own *ownFiles) []string {
+	if own != nil {
+		return own.rules(ctx, folder)
+	}
 	if _, err := root.Stat(folder); err != nil {
 		if _, err := root.Lstat(folder); err == nil {
 			return []string{folder} // a link that cannot be followed
@@ -441,16 +448,17 @@ func rulePaths(meta map[string]string) []string {
 }
 
 // wholeRules lists the rules of a folder of dir that are for every task, and
-// those that cannot be read, so that this is said.
-func wholeRules(dir, folder string) []string {
+// those that cannot be read, so that this is said. own is for the person's own.
+func wholeRules(dir, folder string, own *ownFiles) []string {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil
 	}
 	defer root.Close()
 	var out []string
-	for _, p := range rulesIn(context.Background(), root, folder) {
-		text, _, _, err := readIn(root, filepath.FromSlash(p), maxFileBytes)
+	read := reader(root, own)
+	for _, p := range rulesIn(context.Background(), root, folder, own) {
+		text, _, _, err := read(filepath.FromSlash(p), maxFileBytes)
 		if err == nil {
 			if meta, _, err := frontmatter.Split(text); err == nil && len(rulePaths(meta)) > 0 {
 				continue
@@ -469,7 +477,12 @@ func (f File) isRule() bool {
 
 // unread says for a person why a file that is there was not read.
 func unread(err error) string {
+	var why refused
 	switch {
+	case errors.As(err, &why), errors.Is(err, errLinkLeaves), errors.Is(err, errLinkForeign), errors.Is(err, errLinkLarge), errors.Is(err, errLinkCircle):
+		return err.Error()
+	case errors.Is(err, syscall.ELOOP):
+		return errLinkCircle.Error()
 	case errors.Is(err, errNotRegular):
 		return importNotFile
 	case errors.Is(err, fs.ErrPermission):
@@ -505,11 +518,24 @@ func (d *distinct) add(text string, info fs.FileInfo, cut bool) bool {
 	return true
 }
 
+type readFunc func(name string, limit int) (text string, info fs.FileInfo, cut bool, err error)
+
+// reader reads the files of root, those of the person's own through links.
+func reader(root *os.Root, own *ownFiles) readFunc {
+	return func(name string, limit int) (string, fs.FileInfo, bool, error) {
+		if own == nil {
+			return readIn(root, name, limit)
+		}
+		text, at, cut, err := own.read(name, limit, nil)
+		return text, at.info, cut, err
+	}
+}
+
 // indexHead reads the start of a file for its frontmatter and description.
 // ok is false for one to leave out: empty, not regular, outside root, or the
 // same as one in seen.
-func indexHead(root *os.Root, name string, limit int, seen *distinct) (meta map[string]string, description string, ok bool) {
-	text, info, cut, err := readIn(root, name, limit)
+func indexHead(read readFunc, name string, limit int, seen *distinct) (meta map[string]string, description string, ok bool) {
+	text, info, cut, err := read(name, limit)
 	if err != nil || strings.TrimSpace(text) == "" || !seen.add(text, info, cut) {
 		return nil, "", false
 	}

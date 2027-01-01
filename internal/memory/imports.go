@@ -6,6 +6,7 @@ package memory
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"net/http"
 	"os"
@@ -116,6 +117,7 @@ func Load(ctx context.Context, files []File, im Imports) []Loaded {
 		file    Loaded
 		real    string
 		imports []string
+		own     bool // it may import from anywhere
 	}
 	var bases []base
 	for _, f := range files { // first, so that none of them counts as an import
@@ -135,10 +137,24 @@ func Load(ctx context.Context, files []File, im Imports) []Loaded {
 				continue
 			}
 		}
-		text, info, truncated, err := readFile(f.Root, f.Name)
+		var text string
+		var info fs.FileInfo
+		var truncated, fromProject bool
+		var err error
+		if f.Scope == "User" {
+			var at ownText
+			text, at, truncated, err = l.readOwn(f)
+			info, fromProject = at.info, at.fromProject
+		} else {
+			text, info, truncated, err = readFile(f.Root, f.Name)
+		}
 		if err != nil {
 			if _, there := os.Lstat(f.Path()); there == nil {
-				bases = append(bases, base{file: Loaded{File: f, Why: unread(err)}})
+				out := Loaded{File: f, Why: unread(err)}
+				if errors.Is(err, errLinkLarge) {
+					out.Size = info.Size()
+				}
+				bases = append(bases, base{file: out})
 			}
 			continue
 		}
@@ -156,7 +172,7 @@ func Load(ctx context.Context, files []File, im Imports) []Loaded {
 				continue
 			}
 		}
-		b := base{file: Loaded{File: f, Truncated: truncated, Size: info.Size()}, real: f.Path()}
+		b := base{file: Loaded{File: f, Truncated: truncated, Size: info.Size()}, real: f.Path(), own: f.Scope != "Project" && !fromProject}
 		if p, err := filepath.EvalSymlinks(b.real); err == nil {
 			b.real = p
 		}
@@ -165,7 +181,7 @@ func Load(ctx context.Context, files []File, im Imports) []Loaded {
 	}
 	for _, b := range bases {
 		l.out = append(l.out, b.file)
-		l.follow(b.imports, b.real, b.file.File.Scope, b.file.File.Scope != "Project", 1)
+		l.follow(b.imports, b.real, b.file.File.Scope, b.own, 1)
 	}
 	return l.out
 }

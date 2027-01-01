@@ -1562,6 +1562,25 @@ any number of folders) of instruction files, rules and [scoped
 instructions](#scoped-instructions) that are not loaded. A file behind a link is matched
 under both names. The lists of all settings files count together, except a committed one.
 
+**Links.** Your own files may be links, as in Claude Code: the user instructions above, the
+rules in `~/.claude/rules`, folders in it and `~/.claude` itself. The link may lead anywhere,
+for example from `~/.claude/CLAUDE.md` to `/data/AGENTS.md`. It is not followed, and
+`/memory`, the first message, `-p` and `onlybash config check` say why, in these cases:
+
+* On the way is a link that a project can bring along or change, and it leads out of that
+  project. This is any link in the project you started in, or in another Git repository. So when
+  your home folder is the project, or part of it, your own links must stay in it too. A
+  repository that *is* `~/.claude`, `~/.codex` or `~/.onlybash`, or your whole home folder,
+  counts as yours while you work elsewhere.
+* Outside your home folder another user may write to the file, a link or a folder on the way,
+  or owns it. On Windows that is every place outside your home folder.
+* It leads nowhere, in a circle, to something that is no regular file, or to a file larger
+  than 200 kB, or a `Read` rule or the sandbox keeps the file out.
+
+What such a link leads to in the project you work in has that project's limits for
+[imports](#importing-files). A link that a project itself has as an instruction file may not have a full path or lead out of
+the folder.
+
 A file that is there twice, as a link or a hard link, is loaded once. HTML
 comments that start a line (`<!-- for maintainers -->`) are left out, unless they
 are in a code block.
@@ -1657,9 +1676,9 @@ script that opens files by itself is not seen: for that the system prompt lists 
 `*.md` is for files at any depth, `/*.md` for that folder only, `**` stands for any number of
 folders. Braces of one rule may make 1,000 patterns; what goes beyond is taken as it is written.
 A rule without `paths` is loaded at the start, or with the other files of its folder. A rules folder counts four folders
-deep, with at most 200 files. Links to folders, and links with a full path or out
-of the project (for `~/.claude/rules`: out of your home folder), are not followed;
-`/memory` names them.
+deep, with at most 200 files. In a project, links to folders, and links with a full path or out
+of the project, are not followed; `/memory` names them. For those in `~/.claude/rules` see
+[Links](#project-memory).
 
 Folders ignored by Git, those named `vendor`, `node_modules`, `third_party` or with
 a dot in front, and other repositories in the project are left out, and so is what

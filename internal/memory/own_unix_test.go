@@ -1,0 +1,57 @@
+//go:build !windows
+
+package memory
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+// Where another user may write, a link of the person's own is not followed.
+func TestOwnLinkWhereOthersMayWrite(t *testing.T) {
+	home, other, root := homeDir(t), realDir(t), realDir(t)
+	writeFiles(t, other, map[string]string{"d/a.md": "text"})
+	link(t, filepath.Join(other, "d/a.md"), filepath.Join(home, ".claude/CLAUDE.md"))
+	const no = ".claude/CLAUDE.md: not loaded: a link to or through a place where another user may write"
+	for _, tc := range []struct {
+		name string
+		mode os.FileMode
+		back os.FileMode
+		want string
+	}{
+		{"d/a.md", 0o666, 0o644, no}, {"d", 0o777, 0o755, no}, {"d", 0o777 | os.ModeSticky, 0o755, "User text"}, {"d", 0o755, 0o755, "User text"},
+	} {
+		at := filepath.Join(other, tc.name)
+		if err := os.Chmod(at, tc.mode); err != nil {
+			t.Fatal(err)
+		}
+		check(t, ownLoaded(t, home, root, Imports{}), tc.want)
+		if err := os.Chmod(at, tc.back); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fifo := filepath.Join(home, "fifo")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Skip(err)
+	}
+	for _, target := range []string{fifo, "/dev/zero"} {
+		at := filepath.Join(home, ".claude/CLAUDE.md")
+		_ = os.Remove(at)
+		link(t, target, at)
+		if got := ownLoaded(t, home, root, Imports{}); len(got) != 1 || !strings.HasPrefix(got[0], ".claude/CLAUDE.md: not loaded: ") {
+			t.Errorf("%s: %q", target, got)
+		}
+	}
+	if os.Getuid() == 0 {
+		at := filepath.Join(other, "d/a.md")
+		if err := os.Chown(at, 12345, 12345); err != nil {
+			t.Skip(err)
+		}
+		_ = os.Remove(filepath.Join(home, ".claude/CLAUDE.md"))
+		link(t, at, filepath.Join(home, ".claude/CLAUDE.md"))
+		check(t, ownLoaded(t, home, root, Imports{}), no)
+	}
+}
