@@ -132,7 +132,33 @@ func pressPaste(t *testing.T, m model, sys clipboardSystem, text string) model {
 	if cmd == nil {
 		t.Fatal("ctrl+v did nothing")
 	}
-	return update(t, next.(model), cmd())
+	return update(t, next.(model), answerOf(cmd))
+}
+
+// answerOf is the message of the one command in cmd that does something: the
+// others only draw the screen again when a notice is over.
+func answerOf(cmd tea.Cmd) tea.Msg {
+	answer := make(chan tea.Msg, 1)
+	var start func(tea.Cmd)
+	start = func(c tea.Cmd) {
+		if c == nil {
+			return
+		}
+		switch msg := c().(type) {
+		case tea.BatchMsg:
+			for _, c := range msg {
+				go start(c)
+			}
+		case exitDisarmMsg:
+		default:
+			select {
+			case answer <- msg:
+			default:
+			}
+		}
+	}
+	go start(cmd)
+	return <-answer
 }
 
 func withPicture(pic []byte) clipboardSystem {
