@@ -527,6 +527,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | automatic compaction stops when the context is full again right after each summary | same | after three in a row (`internal/runtime/compact_refill.go`) |
 | the section `Compact instructions` of `CLAUDE.md` | same | also of `AGENTS.md` (`internal/runtime/compact_whole_test.go`) |
 | `AGENTS.md` | partly | loaded besides `CLAUDE.md` (run); Claude Code reads it only when there is no `CLAUDE.md`, unless you choose both |
+| your own `CLAUDE.md` and rules as links, also to folders | same | not through a link that a project can change, nor where other users may write ([Project memory](configuration.md#project-memory), `internal/memory/own_test.go`). A project's file that is a link out of it is not read; Claude Code reads its `CLAUDE.md` and asks about its rules (run) |
 | `@path` imports | same | [Importing files](configuration.md#importing-files) (`internal/memory/imports_test.go`) |
 | `.claude/rules` | same | run (`internal/memory/rules_test.go`) |
 | rules with `paths`, also of folders above, `CLAUDE.md` in folders below | same | they load with the first command that names a file they are for; those above after your yes to files from outside ([Scoped instructions](configuration.md#scoped-instructions), `internal/runtime/scoped_test.go`) |

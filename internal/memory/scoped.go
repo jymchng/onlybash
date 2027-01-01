@@ -60,7 +60,7 @@ func (x Index) For(ctx context.Context, p, named string) (out []Scoped) {
 				out = append(out, Scoped{File: f, Reason: ReasonNested})
 			}
 		}
-		rules(ruleIndex(ctx, x.Dir, dir, ruleFolders))
+		rules(ruleIndex(ctx, x.Dir, dir, ruleFolders, nil))
 	}
 	return out
 }
@@ -105,7 +105,7 @@ func folderFiles(dir string) (out []File) {
 		out = append(out, File{Root: dir, Name: filepath.FromSlash(name), Scope: "Project"})
 		if name == ".claude/CLAUDE.md" {
 			for _, folder := range ruleFolders {
-				for _, rule := range wholeRules(dir, folder) {
+				for _, rule := range wholeRules(dir, folder, nil) {
 					out = append(out, File{Root: dir, Name: filepath.FromSlash(rule), Scope: "Project"})
 				}
 			}
