@@ -201,7 +201,7 @@ GET /v1/skills?project_dir=/home/me/app
         "scope":"project","source":"/home/me/app/.claude/skills","argument_hint":"[version]",
         "when_to_use":"Asked to ship.","arguments":["version"],"model":"small-model","effort":"high","paths":"docs/**","unused_fields":["license"],
         "user_invocable":true,"model_invocable":false,"mode":"user-invocable-only"}],
-       "problems":["…/bad/SKILL.md: unterminated YAML frontmatter"]}
+       "problems":["…/bad/SKILL.md: unterminated YAML frontmatter. Write a line --- below the last field"]}
 
 GET /v1/mcp?project_dir=/home/me/app
 → 200 {"servers":[
