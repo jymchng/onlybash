@@ -1348,7 +1348,10 @@ first: `PUT /v1/pictures/{name}` with its bytes as the body (at most 32 MB; 10 a
 64 MB may wait for their prompt), and each file with `PUT /v1/files/{id}?name=`,
 which answers with the `path` that the agent can read (capability `files`; the
 name and the id are 32 lower-case hex digits, and the same one again replaces
-what it named). Ignored in a turn that an agent or another program started.
+what it named). Both routes refuse a program that an agent started (`403 only_the_person`), here and
+through `/v1/remote/hosts/{host}/`. A picture waits an hour for its prompt, and then as long as
+the prompt waits for its turn, at most a day. The server keeps 2000 files and 1 GB (`507 full`).
+Ignored in a turn that an agent or another program started.
 
 Task metadata `fallback_model` (comma separated) lists models the runtime
 goes on with, in order, when the turn's model is not available: its server

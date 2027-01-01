@@ -37,6 +37,7 @@ const (
 	maxWaitPictures  = 10       // that no turn has taken yet
 	maxWaitBytes     = 64 << 20 // of them together
 	maxReceivedBytes = 1 << 30  // of the files that are kept
+	maxReceivedFiles = 2000     // that are kept
 )
 
 var receivedID = lazyregexp.New(`^[0-9a-f]{32}$`)
@@ -94,6 +95,25 @@ func (x *received) keep(name string, size int64) {
 	x.mu.Unlock()
 }
 
+// taken is called with the names of a prompt that was accepted: its pictures
+// wait for their turn, however long that takes, and no longer for a prompt.
+func (x *received) taken(names string) {
+	if names == "" {
+		return
+	}
+	x.mu.Lock()
+	for _, name := range strings.Split(names, "\n") {
+		delete(x.pictures, name)
+	}
+	x.mu.Unlock()
+}
+
+// forPerson reports whether an API path below /v1/ takes what a person puts
+// into a prompt.
+func forPerson(path string) bool {
+	return strings.HasPrefix(path, "pictures/") || strings.HasPrefix(path, "files/")
+}
+
 // receiveBody reads what a sender has announced.
 func receiveBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 	tooLarge := NewError(http.StatusRequestEntityTooLarge, "too_large", "it has more than "+strconv.Itoa(runtime.MaxPictureBytes>>20)+" MB")
@@ -132,6 +152,10 @@ func (s *Server) mountReceived(r chi.Router) {
 				respondError(w, r, errBadRequest("the id is 32 lower-case hex digits"))
 				return
 			}
+			if s.fromProgram(r) { // only what a person puts into a prompt
+				respondError(w, r, s.onlyThePerson(r))
+				return
+			}
 			end, err := s.received.begin()
 			if err == nil {
 				defer end()
@@ -168,10 +192,13 @@ func (s *Server) mountReceived(r chi.Router) {
 		if err != nil {
 			return err
 		}
-		if n := folderBytes(config.ReceivedDir()); n+int64(len(data)) > maxReceivedBytes {
-			return NewError(http.StatusInsufficientStorage, "full", "the files that this computer has received take 1 GB; delete some in "+config.ReceivedDir())
-		}
 		path := filepath.Join(config.ReceivedDir(), id, receivedName(r.URL.Query().Get("name")))
+		switch files, sum := held(config.ReceivedDir(), path); {
+		case sum+int64(len(data)) > maxReceivedBytes:
+			return NewError(http.StatusInsufficientStorage, "full", "the files that this computer has received take 1 GB; delete some in "+config.ReceivedDir())
+		case files >= maxReceivedFiles:
+			return NewError(http.StatusInsufficientStorage, "full", "this computer keeps "+strconv.Itoa(maxReceivedFiles)+" received files, and no more; delete some in "+config.ReceivedDir())
+		}
 		if err := keepReceived(path, data); err != nil {
 			return err
 		}
@@ -204,14 +231,16 @@ func receivedName(name string) string {
 	return name
 }
 
-func folderBytes(dir string) (n int64) {
+// held counts the files in dir, without the one at path, which is replaced.
+func held(dir, path string) (files int, sum int64) {
 	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-		if err == nil && d.Type().IsRegular() {
+		if err == nil && p != path && d.Type().IsRegular() {
+			files++
 			if st, err := os.Lstat(p); err == nil {
-				n += st.Size()
+				sum += st.Size()
 			}
 		}
 		return nil
 	})
-	return n
+	return files, sum
 }

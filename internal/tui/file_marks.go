@@ -231,7 +231,10 @@ func (m *model) filesToSend(text string) (string, *sending) {
 	if place == "" {
 		return text, nil
 	}
-	s := &sending{place: place, stays: m.staysHere()}
+	if m.spare == nil {
+		m.spare = &spareNames{}
+	}
+	s := &sending{place: place, stays: m.staysHere(), spare: m.spare}
 	for _, f := range m.filesIn(text) {
 		s.files = append(s.files, &sentFile{markedFile: f.markedFile, from: f.from, to: f.to, id: newSendID()})
 	}

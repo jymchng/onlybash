@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"path"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -87,6 +89,10 @@ func (s *Server) mountRemoteRoutes(r chi.Router) {
 			return
 		}
 		if s.fromProgram(r) { // that computer cannot see who sent it
+			if forPerson(strings.TrimPrefix(path.Clean("/"+chi.URLParam(r, "*")), "/v1/")) {
+				respondError(w, r, s.onlyThePerson(r))
+				return
+			}
 			calls.SetHeader(r.Header, core.ProgramHeader, "1")
 		}
 		s.remote.Proxy(w, r, chi.URLParam(r, "host"), "/"+chi.URLParam(r, "*"))

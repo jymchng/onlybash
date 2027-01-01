@@ -540,7 +540,7 @@ follows a link, and leaves alone what a person or an agent made.
 | `debug/` (`--debug`) | logs older than 30 days go, but never the newest 20 | |
 | `history.jsonl` | its size; the oldest prompts go | half-written copies go after a day |
 | `pasted/` | a day | |
-| `received/` | 30 days | [files from other computers](configuration.md#pictures-and-files-for-a-conversation-on-a-host); 1 GB in all |
+| `received/` | 30 days | [files from other computers](configuration.md#pictures-and-files-for-a-conversation-on-a-host); 2000 files and 1 GB in all |
 | `plugins/` | the installed version of each and the one before | a download goes after ten minutes, a copy that waited for your answer after a day |
 | `bundles/`: what another host sent for a session here | a day; it is cloned at once | |
 | `workspaces/`: those clones | nothing: an agent's work is in them. `doctor` names their size | |

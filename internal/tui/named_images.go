@@ -34,6 +34,7 @@ type provenance struct {
 	pictureSeq int
 	pasting    bool                  // ctrl+v is reading the clipboard
 	sendMarks  map[string]markedFile // by their marks (file_marks.go)
+	spare      *spareNames           // files_here.go
 
 	// planMove is the next prompt, taken from an approved plan (plan_question.go).
 	planMove *planMove

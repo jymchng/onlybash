@@ -27,5 +27,9 @@ if [ -z "$PRE" ]; then
   paste "/proc/self/environ"; sleep 2; see 07-system-files-stay-here; clear
   paste "'$F'"; sleep 2; echo changed > "$F"; s " and now?"; sleep 5; see 08-changed-after-it-was-shown
   t send-keys -t a -l "read $D/proj/notes.txt"; sleep 1; t send-keys -t a Enter; sleep 5; see 09-a-typed-path-is-text
+  paste "$D/home/.onlybash/settings.json"; sleep 2; see 10-onlybashs-own-files-stay-here; clear
+  mkdir -p $D/home/.ssh; echo key > $D/home/.ssh/id_rsa; echo public > $D/home/.ssh/id_rsa.pub
+  python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["sandbox"]={"mode":"workspace-write"}; json.dump(d,open(p,"w"))' $D/home/.onlybash/settings.json
+  paste "$D/home/.ssh/id_rsa"; sleep 2; clear; paste "$D/home/.ssh/id_rsa.pub"; sleep 2; see 11-with-the-sandbox-on-a-private-key-stays-here; clear
 fi
 echo "── there:"; (cd $D/there/.onlybash; find received pasted sessions -type f 2>/dev/null | grep 'received\|pasted\|image')

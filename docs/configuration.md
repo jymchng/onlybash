@@ -1204,10 +1204,16 @@ file it leads to count:
 * a file that a `Read` rule in `permissions.deny` (or `--disallowedTools`) covers, by the
   settings of the folder that you are in. All files stay if those settings cannot be read.
   An `ask` rule does not stop a file: the mark is the question, and Enter the answer;
-* a file that the sandbox, if it is on, hides from commands by `denyRead` or `credentials.files`,
-  unless `allowRead` opens it;
-* the files with OnlyBash's own keys;
+* a file that the sandbox, if it is on, hides from commands: by `denyRead` or `credentials.files`,
+  or as one of the usual places of keys and sign-ins (`~/.ssh`, `~/.aws` and the others of
+  `credentials.preset`). `allowRead` opens one, and public keys (`~/.ssh/*.pub`) go;
+* what OnlyBash keeps in its own folder: settings, keys, the history of your prompts, the daemon's files,
+  logs and transcripts. Skills, agents, commands, rules, themes, workflows, received files, what an agent made and
+  the `.md` files there go;
 * folders, pipes and devices, files below `/proc`, `/sys` and `/dev`, and others whose size is not what they hold.
+
+`permissions.blockReadsOutsideWorkingDirectories` does not count here: it limits the agent, and
+this file you drop yourself.
 
 The rules go by the file's name and place. A copy of the file elsewhere, or a second
 hard link to it, is another file to them.
@@ -1215,7 +1221,10 @@ hard link to it, is another file to them.
 The picture is kept with the conversation, as here. The file goes to
 `~/.onlybash/received/` on that computer, the prompt names it there, and it is
 deleted after 30 days. With one prompt go at most 10, each up to 32 MB, together
-64 MB. Every conversation on that computer can read the folder without a question.
+64 MB. That computer keeps at most 2000 such files and 1 GB. Every conversation on it can read
+the folder without a question: on a shared server, those of the others too.
+
+Only you can send a file: a command that an agent runs is refused.
 
 An OnlyBash there that is older, or that shares a database with other servers,
 does not take them: a picture is then refused when you paste it, and a file stays

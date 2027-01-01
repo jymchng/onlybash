@@ -16,4 +16,6 @@ a picture. 100 and 60 columns. `HB` is the program there.
 | `07-system-files-stay-here` | `/proc/self/environ`: no mark, and the reason |
 | `08-changed-after-it-was-shown` | the file was written to between its mark and Enter: it stays |
 | `09-a-typed-path-is-text` | a typed path of a file that exists here goes out as text |
+| `10-onlybashs-own-files-stay-here` | `settings.json` of OnlyBash's folder: no mark, and the reason |
+| `11-with-the-sandbox-on-a-private-key-stays-here` | `~/.ssh/id_rsa` has no mark, `~/.ssh/id_rsa.pub` has one |
 | `older-01`, `older-03` | the other computer has v0.8.190: the picture is refused, the file stays, and OnlyBash says so |

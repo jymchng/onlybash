@@ -1340,6 +1340,7 @@
   "OnlyBash won't ask for these.": "Danach fragt OnlyBash nicht.",
   "OnlyBash works in your project and runs commands with your permission.": "OnlyBash arbeitet in deinem Projekt und führt Befehle mit deiner Erlaubnis aus.",
   "OnlyBash works with a model of your choice. You can change it at any time.": "OnlyBash arbeitet mit einem Modell deiner Wahl. Du kannst es jederzeit wechseln.",
+  "OnlyBash keeps it for itself: keys and your earlier prompts can be in it.": "OnlyBash führt sie für sich selbst: Schlüssel und deine früheren Eingaben können darin stehen.",
   "OnlyBash's own keys are in it.": "Darin stehen die eigenen Schlüssel von OnlyBash.",
   "OnlyBash's plan": "Plan von OnlyBash",
   "OnlyBash's plan is beside the conversation.": "Der Plan von OnlyBash steht neben der Unterhaltung.",

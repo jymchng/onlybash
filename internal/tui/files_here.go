@@ -10,7 +10,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
@@ -19,6 +22,7 @@ import (
 	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 // A conversation on another computer looks for pictures and dropped files
@@ -40,6 +44,8 @@ type sending struct {
 	stays    func(path string) string // staysHere
 	pictures [][]byte
 	names    []string // of the pictures there
+	next     string   // of the one that is on its way
+	spare    *spareNames
 	files    []*sentFile
 }
 
@@ -54,6 +60,47 @@ func newSendID() string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// spareNames are those of pictures that arrived and whose prompt was refused.
+// The next pictures take them, and replace what waits there in vain.
+type spareNames struct {
+	mu    sync.Mutex
+	names []string
+}
+
+func (x *spareNames) take() string {
+	if x != nil {
+		x.mu.Lock()
+		defer x.mu.Unlock()
+		if n := len(x.names); n > 0 {
+			name := x.names[n-1]
+			x.names = x.names[:n-1]
+			return name
+		}
+	}
+	return newSendID()
+}
+
+// freeing is submit, and gives the names back when the other computer refused
+// the prompt. Without an answer it may have it, and submit runs again.
+func (s *sending) freeing(submit func() tea.Msg) func() tea.Msg {
+	if s == nil {
+		return submit
+	}
+	return func() tea.Msg {
+		msg := submit()
+		if e, failed := msg.(turnErrMsg); failed && s.spare != nil && !client.Unanswered(e.err) {
+			if s.next != "" {
+				s.names = append(s.names, s.next)
+			}
+			s.spare.mu.Lock()
+			s.spare.names = append(s.spare.names, s.names...)
+			s.spare.mu.Unlock()
+			s.names, s.next = nil, ""
+		}
+		return msg
+	}
 }
 
 // brings reports a prompt with pictures, or with files for another computer: it
@@ -94,11 +141,13 @@ func (s *sending) send(ctx context.Context, c *client.Client, text string, metad
 		if i < len(s.names) {
 			continue // an earlier try
 		}
-		name := newSendID()
-		if err := timed(ctx, func(ctx context.Context) error { return c.SendPicture(ctx, name, data) }); err != nil {
+		if s.next == "" {
+			s.next = s.spare.take()
+		}
+		if err := timed(ctx, func(ctx context.Context) error { return c.SendPicture(ctx, s.next, data) }); err != nil {
 			return "", nil, err
 		}
-		s.names = append(s.names, name)
+		s.names, s.next = append(s.names, s.next), ""
 	}
 	if len(s.names) > 0 {
 		metadata[core.MetaPastedImages] = strings.Join(s.names, "\n")
@@ -221,8 +270,9 @@ func readToSend(path string, stays func(string) string) (data []byte, seen fileS
 
 // staysHere says why a file may not leave this computer, "" when it may: what
 // the agent here may not read by the rules, what the sandbox hides from its
-// commands by name, and OnlyBash's own keys. An ask rule does not count: the
-// person sees the mark and presses Enter.
+// commands by name or as a usual place of keys and sign-ins, and what OnlyBash
+// keeps for itself. An ask rule does not count: the person sees the mark and
+// presses Enter.
 func (m *model) staysHere() func(path string) string {
 	dir, err := os.Getwd()
 	sources, own := m.ruleSources(), m.opts.DisallowedTools
@@ -230,6 +280,12 @@ func (m *model) staysHere() func(path string) string {
 		unknown := i18n.T("The rules for reading files cannot be read here; onlybash config check says why.")
 		if err != nil {
 			return unknown
+		}
+		if runtime.IsOwnKeyFile(path) {
+			return i18n.T("OnlyBash's own keys are in it.")
+		}
+		if ownFile(path) {
+			return i18n.T("OnlyBash keeps it for itself: keys and your earlier prompts can be in it.")
 		}
 		p, err := config.ReadTaskPermissions(dir, sources)
 		if err != nil {
@@ -239,14 +295,11 @@ func (m *model) staysHere() func(path string) string {
 		if rule := rules.DeniesRead(path, dir); rule != "" {
 			return i18n.F("The rule %s denies reading it.", shownText(rule))
 		}
-		if runtime.IsOwnKeyFile(path) {
-			return i18n.T("OnlyBash's own keys are in it.")
-		}
 		box, err := config.SandboxSettingIn([]string{dir})
 		if err != nil {
 			return unknown
 		}
-		if box != nil && hiddenFrom(box, path) {
+		if box != nil && (hiddenFrom(box, path) || hiddenLogin(box, dir, path)) {
 			return i18n.T("The sandbox settings hide it.")
 		}
 		return ""
@@ -273,6 +326,67 @@ func hiddenFrom(box *config.SandboxSettings, path string) bool {
 	}
 	hidden := deepest(box.HiddenPaths())
 	return hidden > 0 && hidden >= deepest(box.Filesystem.AllowRead)
+}
+
+// below are the names that lead from dir to path, none when they are one. It
+// compares the folders and not their names, which can be written in many ways.
+func below(dir, path string) (names []string, ok bool) {
+	want, err := os.Stat(dir)
+	if err != nil {
+		return nil, false
+	}
+	for at := filepath.Clean(path); ; {
+		if fi, err := os.Stat(at); err == nil && os.SameFile(fi, want) {
+			return names, true
+		}
+		up := filepath.Dir(at)
+		if up == at {
+			return nil, false
+		}
+		names = slices.Insert(names, 0, filepath.Base(at))
+		at = up
+	}
+}
+
+// hiddenLogin reports whether path is in one of the usual places of keys and
+// sign-ins that the sandbox hides from commands. As there, allowRead and the
+// folder that one works in open them, and public keys are no secret.
+func hiddenLogin(box *config.SandboxSettings, dir, path string) bool {
+	home, err := os.UserHomeDir()
+	if err != nil || !box.On() || !box.HidesLogins() {
+		return false
+	}
+	open := -1 // how far above path the closest one is that opens it
+	for _, p := range append([]string{dir}, box.Filesystem.AllowRead...) {
+		if abs, err := config.ExpandHome(p); err == nil {
+			if names, ok := below(abs, path); ok && (open < 0 || len(names) < open) {
+				open = len(names)
+			}
+		}
+	}
+	return slices.ContainsFunc(sandbox.Logins(home), func(login string) bool {
+		names, ok := below(login, path)
+		return ok && (open < 0 || len(names) < open) && !(len(names) == 1 && sandbox.PublicLogin(login, names[0]))
+	})
+}
+
+// forPeople are the folders in OnlyBash's own one with what a person writes or
+// an agent made for them.
+var forPeople = []string{"skills", "agents", "commands", "rules", "themes", "workflows", "workspaces", "worktrees", "received"}
+
+// ownFile reports whether OnlyBash keeps path for itself: settings, where the
+// token of a host can be, the history, the daemon's files, logs, transcripts.
+func ownFile(path string) bool {
+	names, ok := below(config.Home(), path)
+	switch {
+	case !ok || len(names) == 0:
+		return false
+	case len(names) == 1:
+		return !strings.EqualFold(filepath.Ext(names[0]), ".md")
+	case names[0] == "sessions" && len(names) > 3:
+		return names[2] != "workspace" && names[2] != "artifact"
+	}
+	return !slices.Contains(forPeople, names[0])
 }
 
 func resolved(path string) string {

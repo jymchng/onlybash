@@ -27,6 +27,7 @@ import (
 // to the first prompt.
 type fileHost struct {
 	able, lose bool
+	refuse     int // this many prompts
 	mu         sync.Mutex
 	puts       []string
 	got        map[string]string
@@ -57,6 +58,12 @@ func (h *fileHost) client(t *testing.T) *client.Client {
 		case r.Method == http.MethodPost && strings.HasSuffix(path, "/tasks"):
 			var in client.TaskSubmit
 			_ = json.NewDecoder(r.Body).Decode(&in)
+			if h.refuse > 0 {
+				h.refuse--
+				w.WriteHeader(http.StatusUnprocessableEntity)
+				answer(map[string]any{"error": map[string]string{"code": "unprocessable", "message": "no"}})
+				return
+			}
 			if h.tasks = append(h.tasks, in); h.lose && len(h.tasks) == 1 {
 				w.WriteHeader(http.StatusBadGateway)
 				answer(map[string]any{"error": map[string]string{"code": "remote_host", "message": "timed out"}})

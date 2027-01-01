@@ -2618,7 +2618,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int, there
 	m.shellAid.send(metadata)
 	metadata, ending := startMetadata(metadata, m.startSource), m.ending
 	key := m.submitKey()
-	return m.sendToHost(func() tea.Msg {
+	return m.sendToHost(there.freeing(func() tea.Msg {
 		if c == nil {
 			return turnErrMsg{err: errs.Errorf("no API client configured")}
 		}
@@ -2672,7 +2672,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int, there
 			return turnErrMsg{err: err}
 		}
 		return turnStartedMsg{taskID: ref.TaskID, program: ref.TakenForProgram(), told: told}
-	})
+	}))
 }
 
 // openStream opens the SSE stream for a task.
