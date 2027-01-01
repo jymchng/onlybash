@@ -491,6 +491,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `when_to_use`, `arguments`, `model`, `effort` | same | `internal/skills` (`internal/skills/fields_test.go`) |
 | `paths` | same | named with the first command that uses a matching file (`internal/runtime/scoped_test.go`) |
 | `context: fork`, `agent`, `background` | same | [A skill in a subagent](skills-and-mcp.md#a-skill-in-a-subagent) (`internal/server/fork_test.go`) |
+| the list of skills for the model | on purpose | every name, as there. Where descriptions do not fit, the longest are shortened, not those of the least used skills left out: that would change the tools, and lose the cache, in the middle of a conversation. The limit is 16,000 characters, not a share of the window (`internal/skills/listing_test.go`) |
 | `hooks` | partly | after an approval; not of a plugin's skill ([Hooks](configuration.md#hooks)) |
 | `shell` | partly | bash runs the commands, as in Claude Code without its PowerShell tool |
 | `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | same | `internal/skills` (`internal/skills/skills_test.go`) |
