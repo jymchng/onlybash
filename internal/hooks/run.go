@@ -889,6 +889,9 @@ func (r *Runner) exec(ctx context.Context, j job, stdin string) (*sandbox.ExecRe
 	}
 	local := sandbox.NewLocal(sandbox.Policy{Workspace: r.cwd, AllowedEnv: allowed})
 	defer local.Close()
+	if r.Session != "" && sandbox.OwnerIn(ctx) == "" {
+		ctx = sandbox.For(ctx, r.Session)
+	}
 	res, err := local.Exec(ctx, sandbox.ExecRequest{
 		Command: command, Shell: path, Stdin: stdin, Timeout: j.limit, MaxOutput: maxOutput,
 		Env: env,
