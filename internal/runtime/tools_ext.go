@@ -60,10 +60,6 @@ type ExternalTool struct {
 	Call func(ctx context.Context, args json.RawMessage) (text string, isError bool, err error)
 }
 
-// maxSkillListing bounds the skill list in the tool description, so many
-// skills cannot crowd out the context (Claude Code budgets this too).
-const maxSkillListing = 16000
-
 // skillTool loads skills on demand.
 func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) (tool, bool) {
 	// Skills for some files only are named when one is used: the list stays as
@@ -84,14 +80,8 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 	var b strings.Builder
 	b.WriteString(skillDescription)
 	b.WriteString("Available skills:\n")
-	for i, s := range listed {
-		line := s.ListingLine()
-		if b.Len()+len(line) > maxSkillListing {
-			fmt.Fprintf(&b, "- … %d more (call with any name to list them all)\n", len(listed)-i)
-			break
-		}
-		b.WriteString(line)
-	}
+	lines, _ := skills.Listing(listed)
+	b.WriteString(lines)
 	if len(listed) == 0 {
 		b.WriteString("None yet: the result of a command names those for the files it uses.\n")
 	}

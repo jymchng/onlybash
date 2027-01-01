@@ -2158,7 +2158,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Web fetch | `10 MiB` read, `100 KiB` text to the model, `10` redirects, `30 s` timeout, `15 min` cache |
 | MCP startup timeout / a prompt's wait for it / tool timeout / output | `30 s` (`MCP_TIMEOUT`) / `5 s` (`MCP_CONNECT_TIMEOUT_MS`) / unbounded unless `MCP_TOOL_TIMEOUT` or the server's `timeout`; [5 or 30 minutes without a sign of life](skills-and-mcp.md#how-long-a-server-may-take) / `25000` tokens (`MAX_MCP_OUTPUT_TOKENS`) |
 | MCP JSON-RPC message | `32 MiB` |
-| Skill listing | `16000` characters |
+| Skill listing | `16000` characters; every name is in it, the longest descriptions are shortened to fit |
 
 A run's `unlimited` execution removes tokens, cost, turns and wall time; it
 does not remove these per-call safety bounds, permissions or sandbox rules.
