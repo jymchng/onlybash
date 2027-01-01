@@ -1,0 +1,28 @@
+▔▔▔▔▔▔▔▔▔ ctrl+y to paste deleted text ▔
+  Effort
+
+               ‹ medium ›
+
+
+             Ultracode  off
+             tab to toggle
+
+  ←/→ to adjust · s to use this
+  session only · enter to save · esc
+  to cancel
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Effort
+
+                 ‹ max
+
+  May use excessive tokens resulting
+  in long response times or
+  overthinking. Use sparingly for the
+  hardest tasks.
+
+             Ultracode  off
+             tab to toggle
+
+  ←/→ to adjust · enter to use this
+  session only · esc to cancel

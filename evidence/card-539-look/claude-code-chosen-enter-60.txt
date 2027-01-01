@@ -1,0 +1,34 @@
+❯ /effort
+  ⎿  Cancelled
+
+❯ /effort
+  ⎿  Set effort level to medium (this session only):
+     Balanced approach with standard implementation and
+     testing
+
+❯ /effort
+  ⎿  Set effort level to high (saved as your default for new
+     sessions): Comprehensive implementation with extensive
+     testing and documentation
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  tmux focus-events off · add 'set -g focus-events on' to…
+────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

@@ -47,3 +47,7 @@ screen was looked at (`capture-pane -p` and `-e -p`). OnlyBash's screens, before
 
 `Custom…` in the slider is OnlyBash's own: Claude Code takes no other word. It stands below the rest,
 so that the rest is where it is in Claude Code.
+
+The browser page offers the same levels up to `maxEffortLevel`, with descriptions of its own, and does not
+mark one that a Claude model takes as a lower one: it says that below the list. `/config` has no row for the
+level; its search for "effort" leads to the model. Claude Code's `/config` was not compared.

@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1 with high effort
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-539-60/proj
+
+❯ /effort
+  ⎿  Cancelled
+
+❯ /effort
+  ⎿  Set effort level to medium (this session only):
+     Balanced approach with standard implementation and
+     testing
+
+❯ /effort
+  ⎿  Set effort level to high (saved as your default for
+     standin-1 in new sessions): Comprehensive
+     implementation with extensive testing and documentation
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                           ● high · /effort
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
