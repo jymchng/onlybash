@@ -14,7 +14,7 @@ import (
 )
 
 func pressInfo(m *model, keys ...string) {
-	kinds := map[string]tea.KeyType{"enter": tea.KeyEnter, "esc": tea.KeyEsc, "down": tea.KeyDown, "up": tea.KeyUp, "left": tea.KeyLeft, "right": tea.KeyRight, "tab": tea.KeyTab, "end": tea.KeyEnd}
+	kinds := map[string]tea.KeyType{"enter": tea.KeyEnter, "esc": tea.KeyEsc, "down": tea.KeyDown, "up": tea.KeyUp, "left": tea.KeyLeft, "right": tea.KeyRight, "tab": tea.KeyTab, "end": tea.KeyEnd, "ctrl+s": tea.KeyCtrlS}
 	for _, k := range keys {
 		if m.info == nil {
 			return

@@ -44,6 +44,7 @@ func (p *terminal) waitModes(want string) {
 // drawnRight compares the screen with one that is drawn anew.
 func (p *terminal) drawnRight() {
 	p.t.Helper()
+	p.waitGone(passing)
 	p.waitStill()
 	was := p.screen()
 	p.keys("C-l")

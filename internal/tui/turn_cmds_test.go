@@ -22,7 +22,7 @@ func TestEffortAddDirCopyCommands(t *testing.T) {
 		t.Fatalf("effort %q", m.opts.Effort)
 	}
 	m.effortCommand("hihg")
-	if m.opts.Effort != "high" || !strings.Contains(stripANSI(strings.Join(m.history, "")), `Unknown effort level "hihg"`) {
+	if m.opts.Effort != "high" || !strings.Contains(stripANSI(strings.Join(m.history, "")), "Unknown option: hihg. Did you mean high?") {
 		t.Fatal("bad level changed effort or said nothing")
 	}
 	dir := t.TempDir()

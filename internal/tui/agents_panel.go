@@ -381,7 +381,11 @@ var agentColours = map[string][5]string{
 
 // agentColour is the colour of name in the active theme, "" for none.
 func agentColour(name string) string {
-	c, theme := agentColours[name], themeName()
+	return ofTheme(agentColours[name])
+}
+
+func ofTheme(c [5]string) string {
+	theme := themeName()
 	switch {
 	case strings.HasSuffix(theme, "-ansi"):
 		return c[2]
