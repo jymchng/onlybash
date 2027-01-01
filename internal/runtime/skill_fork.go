@@ -16,9 +16,37 @@ import (
 // forkSkillAgent runs a skill with context: fork that names no agent.
 const forkSkillAgent = "general-purpose"
 
+// ForkedSkillKey is task metadata: the skill with context: fork that a subagent
+// runs.
+const ForkedSkillKey = "skill"
+
+// forkedIntro stands before the skill's text in the subagent's prompt.
+const forkedIntro = "Do what the %q skill says (directory: %s). " + loadedNote + "Your last message is the result. Its instructions:\n\n"
+
 // forksSkill reports whether a subagent gets the skill. A run that may start
-// none (a deny rule, an agent's list of tools) reads it itself.
-func forksSkill(tools *toolRegistry, sk skills.Skill) bool { return sk.Fork && tools.has("task") }
+// none (a deny rule, an agent's list of tools) reads it itself, and so does the
+// subagent that was started for it: else it would hand the work on for ever.
+func forksSkill(cfg *Config, tools *toolRegistry, sk skills.Skill) bool {
+	return sk.Fork && tools.has("task") && ownSkill(cfg) != sk.Name
+}
+
+// ownSkill is the skill with context: fork that this subagent runs, or "".
+func ownSkill(cfg *Config) string {
+	if cfg.Task == nil {
+		return ""
+	}
+	return cfg.Task.Metadata[ForkedSkillKey]
+}
+
+// forkedPrompt notes that the subagent's prompt has its skill, so that it stays
+// after a summary. Later messages to the subagent do not have it.
+func (cfg *Config) forkedPrompt(prompt string) string {
+	sk, ok := skills.Find(cfg.Skills, ownSkill(cfg))
+	if ok && strings.HasPrefix(prompt, fmt.Sprintf(forkedIntro, sk.Name, sk.Dir)) {
+		cfg.loads(sk.Name, sk.Dir, prompt)
+	}
+	return prompt
+}
 
 // runForked gives a skill's text to a subagent, which sees nothing of the
 // conversation. The answer is "" for one that works in the background: it
@@ -38,7 +66,7 @@ func (e *EngineImpl) runForked(ctx context.Context, cfg *Config, ws *Workspace, 
 	if cfg.SkillUsed != nil {
 		cfg.SkillUsed(sk.Name)
 	}
-	input := skillPrompt(sk, "Do what the %q skill says (directory: %s). Your last message is the result. Its instructions:\n\n", text)
+	input := skillPrompt(sk, forkedIntro, text)
 	sk.AllowedTools = cfg.skillAllows(&sk) // for the subagent's calls
 	agent := cmp.Or(sk.Agent, forkSkillAgent)
 	started, failed := make(chan struct{}, 1), make(chan error, 1)

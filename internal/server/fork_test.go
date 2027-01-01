@@ -226,7 +226,7 @@ func TestForkedSkillASecondTime(t *testing.T) {
 }
 
 // The subagent has the skill's text. When it asks for the skill all the same, it
-// is told so, and no further subagent starts.
+// gets the text, and no further subagent starts.
 func TestForkedSkillAsksForItself(t *testing.T) {
 	w, _ := forkSkillHarness(t, "background: false", nil)
 	fn := w.provider.fn
@@ -247,7 +247,7 @@ func TestForkedSkillAsksForItself(t *testing.T) {
 	turn := waitTask(t, w.srv, w.mustSubmit("", "/probe loop", interactive))
 	mu.Lock()
 	defer mu.Unlock()
-	if turn.Result != "Found 3 of them." || len(told) != 1 || !strings.Contains(told[0], "its instructions are in your first message") {
+	if turn.Result != "Found 3 of them." || len(told) != 1 || !strings.Contains(told[0], `"instructions":"Count every loop."`) {
 		t.Errorf("result %q %s, told %q", turn.Result, turn.Error, told)
 	}
 }
