@@ -87,7 +87,7 @@ func runMsg(args []string, stdout, stderr io.Writer) int {
 	if message == "" {
 		return usageError(stderr, "expected a message (as arguments or on stdin)")
 	}
-	req := ctlsock.Request{Op: "send", Message: message, From: msgSender(*from), ReplyTo: *replyTo, Wait: *wait}
+	req := ctlsock.Request{Op: "send", Message: message, From: msgSender(*from), ReplyTo: *replyTo, Wait: *wait, FromProgram: inAgentsCommand()}
 	if *wait {
 		req.TimeoutSec = int(timeout.Seconds())
 		var c context.CancelFunc

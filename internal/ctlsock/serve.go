@@ -15,6 +15,10 @@ import (
 // Handler answers the requests that reach one session's socket.
 type Handler func(ctx context.Context, sessionID string, req Request) Response
 
+// Seen adds to the context of a connection's requests what is known about who
+// connected. It runs once, before the first request is read.
+type Seen func(ctx context.Context, conn net.Conn) context.Context
+
 // Listener is one session's open socket.
 type Listener struct {
 	SessionID string
@@ -26,10 +30,11 @@ type Listener struct {
 	stopped   error
 }
 
-// Listen opens the socket of sessionID and serves it with h until Close.
+// Listen opens the socket of sessionID and serves it with h until Close;
+// seen can be nil.
 // A socket file left by a process that is gone is replaced; a live one
 // (another daemon serving the session) is an error.
-func Listen(sessionID string, h Handler) (*Listener, error) {
+func Listen(sessionID string, h Handler, seen Seen) (*Listener, error) {
 	if _, err := EnsureDir(); err != nil {
 		return nil, err
 	}
@@ -54,11 +59,11 @@ func Listen(sessionID string, h Handler) (*Listener, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	l := &Listener{SessionID: sessionID, Path: path, ln: ln, cancel: cancel}
 	l.wg.Add(1)
-	go l.accept(ctx, h)
+	go l.accept(ctx, h, seen)
 	return l, nil
 }
 
-func (l *Listener) accept(ctx context.Context, h Handler) {
+func (l *Listener) accept(ctx context.Context, h Handler, seen Seen) {
 	defer l.wg.Done()
 	for {
 		conn, err := l.ln.Accept()
@@ -76,6 +81,10 @@ func (l *Listener) accept(ctx context.Context, h Handler) {
 		l.wg.Add(1)
 		go func() {
 			defer l.wg.Done()
+			ctx := ctx
+			if seen != nil {
+				ctx = seen(ctx, conn)
+			}
 			l.serve(ctx, conn, h)
 		}()
 	}

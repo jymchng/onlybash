@@ -48,6 +48,11 @@ func peerOrigin(client, server string, self int) string {
 		}
 		return ""
 	}
+	return jobOrigin(pid, job, self)
+}
+
+// jobOrigin looks whether a process is in the daemon's job.
+func jobOrigin(pid uint32, job uintptr, self int) string {
 	if int(pid) == self {
 		return ""
 	}
@@ -64,6 +69,38 @@ func peerOrigin(client, server string, self int) string {
 		return fromCommand
 	}
 	return ""
+}
+
+// sioPeerPID is SIO_AF_UNIX_GETPEERPID.
+const sioPeerPID = 0x58000100
+
+// speakerOf is who connected to a session's control socket. For which session
+// it speaks is not looked for here.
+func speakerOf(conn *net.UnixConn, self int) speaker {
+	job := ownJob.Load()
+	if job == 0 {
+		return speaker{}
+	}
+	pid := peerPID(conn)
+	if pid == 0 {
+		return speaker{why: fromHidden}
+	}
+	return speaker{why: jobOrigin(pid, job, self)}
+}
+
+// peerPID is the process that connected, 0 when Windows does not say.
+func peerPID(conn *net.UnixConn) (pid uint32) {
+	raw, err := conn.SyscallConn()
+	if err != nil {
+		return 0
+	}
+	_ = raw.Control(func(fd uintptr) {
+		var n uint32
+		if windows.WSAIoctl(windows.Handle(fd), sioPeerPID, nil, 0, (*byte)(unsafe.Pointer(&pid)), 4, &n, nil, 0) != nil {
+			pid = 0
+		}
+	})
+	return pid
 }
 
 // socketOwner is the process with the IPv4 connection from client to server,
@@ -104,5 +141,5 @@ func tcpEnd(b []byte) netip.AddrPort {
 	return netip.AddrPortFrom(netip.AddrFrom4([4]byte(b[:4])), binary.BigEndian.Uint16(b[4:]))
 }
 
-// socketOrigin is for the daemon's own socket, which only Linux has.
-func socketOrigin(*net.UnixConn, int) string { return fromUnknown }
+// peerSession is not looked for here.
+func peerSession(string, string, int) string { return "" }

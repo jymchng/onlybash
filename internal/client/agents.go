@@ -208,6 +208,9 @@ type TaskRef struct {
 	// FromProgram says that the daemon took the caller for a program that it
 	// started itself, so the prompt does not count as the person's.
 	FromProgram bool `json:"from_program"`
+	// LeftOut names the flags that do not count: a program may not give them in
+	// a conversation that it did not begin.
+	LeftOut []string `json:"left_out"`
 }
 
 // GetTask fetches a task.

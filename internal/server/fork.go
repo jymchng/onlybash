@@ -57,6 +57,9 @@ func (e *Executor) Subtask(ctx context.Context, sessionID, input, description st
 	}
 	last := clientTask(tasks)
 	if last == nil {
+		if program { // the turn of the copied conversation is not its own
+			return nil, api.ErrNoConversation
+		}
 		if last, err = e.copiedTurn(ctx, sessionID); err != nil {
 			return nil, err
 		}

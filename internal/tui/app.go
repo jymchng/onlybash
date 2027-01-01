@@ -2698,7 +2698,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int, there
 			unmake()
 			return turnErrMsg{err: err}
 		}
-		return turnStartedMsg{taskID: ref.TaskID, program: ref.TakenForProgram(), told: told}
+		return turnStartedMsg{taskID: ref.TaskID, program: strings.TrimSpace(ref.TakenForProgram() + "\n" + ref.WithoutFlags()), told: told}
 	}))
 }
 
