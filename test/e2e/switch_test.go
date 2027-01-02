@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -465,17 +466,23 @@ func TestAQueueStaysWithItsConversation(t *testing.T) {
 			title := func(id string) string { return w.ask("/v1/sessions/" + id)["title"].(string) }
 			to := func(id string) {
 				t.Helper()
-				o.settled()
+				time.Sleep(drawn) // not settled: that would wait for the end of a turn
 				o.keys("Left")
 				o.wait("describe a task for a new")
 				o.choose(title(id))
 			}
-			wrote := func(dir, file, want string) {
+			// wrote: the ! command "pwd > FILE" ran there, and its turn in the session is over.
+			wrote := func(id, dir, file string) {
 				t.Helper()
 				o.eventually(file+" in "+dir, func() (any, bool) {
 					data, _ := os.ReadFile(filepath.Join(dir, file))
-					return string(data), strings.TrimSpace(string(data)) == want
+					return string(data), strings.TrimSpace(string(data)) == dir
 				})
+				o.eventually("no turn for "+file, func() (any, bool) {
+					list := w.turns(id)
+					return len(list), slices.ContainsFunc(list, func(k map[string]any) bool { return strings.Contains(k["input"].(string), "pwd > "+file) })
+				})
+				w.idle(id)
 			}
 			// The model reads what waited in a turn of its own, or in the one that
 			// answers the ! command before it.
@@ -497,7 +504,7 @@ func TestAQueueStaysWithItsConversation(t *testing.T) {
 			shot("1-command-runs")
 			o.choose(title(o.id))
 			o.waitGone("describe a task for a new")
-			wrote(o.folder, "first", o.folder)
+			wrote(o.id, o.folder, "first")
 			read("typed meanwhile")
 			w.idle(o.id)
 			if now := w.kept(o.main); !reflect.DeepEqual(now, main) {
@@ -517,15 +524,14 @@ func TestAQueueStaysWithItsConversation(t *testing.T) {
 			o.waitGone("last words")
 			shot("3-the-other-one")
 			shell("pwd > mine")
-			wrote(o.dir, "mine", o.dir)
-			w.idle(o.main)
+			wrote(o.main, o.dir, "mine")
 			w.idle(o.id)
 			if _, err := os.Stat(filepath.Join(o.folder, "second")); err == nil || len(w.turns(o.id)) != n+1 {
 				t.Errorf("the queue ran without its terminal: %v, %d turns after %d", err, len(w.turns(o.id)), n)
 			}
 			main = w.kept(o.main)
 			to(o.id)
-			wrote(o.folder, "second", o.folder)
+			wrote(o.id, o.folder, "second")
 			read("last words")
 			w.idle(o.id)
 			o.settled()
