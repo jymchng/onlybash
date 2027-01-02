@@ -103,6 +103,7 @@ type host struct {
 	silent   bool // do not call TaskEnded: the poll must find it
 	outcomes map[string]core.TaskState
 	cancels  map[string]chan struct{}
+	submits  func() // called before a task is there
 }
 
 func newHost(behave func(int, workflow.PhaseSpec, string) core.TaskState) *host {
@@ -110,6 +111,9 @@ func newHost(behave func(int, workflow.PhaseSpec, string) core.TaskState) *host 
 }
 
 func (h *host) SubmitTask(_ context.Context, _, taskID string, spec workflow.PhaseSpec, meta map[string]string) error {
+	if h.submits != nil {
+		h.submits()
+	}
 	h.mu.Lock()
 	h.specs = append(h.specs, spec)
 	h.metas = append(h.metas, meta)
@@ -268,6 +272,34 @@ func TestDriverCancelledPhasePausesThenResumes(t *testing.T) {
 	waitState(t, d, run.ID, core.WorkflowCompleted)
 	if calls.Load() != 3 {
 		t.Fatalf("tasks %d", calls.Load())
+	}
+}
+
+// A cancel between the choice of a phase's task and its submit finds no task to
+// stop: the driver stops it once it is there.
+func TestDriverCancelWhileAPhaseIsSubmitted(t *testing.T) {
+	h := newHost(func(int, workflow.PhaseSpec, string) core.TaskState { return "" })
+	d := newDriver(h, time.Hour)
+	defer d.Close()
+	submitting, goOn := make(chan struct{}), make(chan struct{})
+	h.submits = func() { close(submitting); <-goOn }
+	run, err := d.Start(context.Background(), "ses_1", "toy", "intent", workflow.StartOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-submitting
+	c, err := d.Cancel(context.Background(), run.ID)
+	close(goOn)
+	if err != nil || c.PhaseTaskID == "" {
+		t.Fatalf("cancel %+v %v", c, err)
+	}
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		if st, _, done := h.TaskOutcome(context.Background(), c.PhaseTaskID); done && st == core.TaskCancelled {
+			return
+		}
+		if time.Now().After(end) {
+			t.Fatal("the phase of a cancelled run goes on")
+		}
 	}
 }
 
