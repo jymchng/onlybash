@@ -8,7 +8,7 @@ import tea "github.com/charmbracelet/bubbletea"
 // when nothing has to wait: then it is Enter.
 func (m *model) queueSubmit() (cmd tea.Cmd, ok bool) {
 	m.menuOpen, m.mentionOpen = false, false
-	if !m.running && !m.compacting || m.viewKey != "" || m.confirmRestart || m.confirmSchedule != nil || m.flow != nil && m.flow.confirmCancel {
+	if !m.holdsInput() || m.confirmRestart || m.confirmSchedule != nil || m.flow != nil && m.flow.confirmCancel {
 		return nil, false
 	}
 	if m.cleanDraft() {

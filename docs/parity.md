@@ -78,7 +78,7 @@ Cards and names such as P19 are explained under
 | `/fast` | not for OnlyBash | a mode of Anthropic's models |
 | `/fewer-permission-prompts` | partly | rules for exactly what ran, in `settings.local.json`, because a repository's own rules allow nothing here ([Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/fork` | partly | the copy makes a worktree of its own before it changes files, from the current commit unless `baseRef` is set; it commits there, but does not push unasked; the name in the confirmation cannot be clicked ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
-| `/goal` | same | [Working with a goal](tui.md#working-with-a-goal): 8,000 characters, and a goal that its own limit ended is told from one that is met; with `-p` too, as one run ([Without the terminal](tui.md#without-the-terminal), `cmd/onlybash/print_goal_test.go`); `/goal-max` is OnlyBash's own (`internal/tui/goal_shared_test.go`) |
+| `/goal` | same | [Working with a goal](tui.md#working-with-a-goal): 8,000 characters, it goes on in a session in the background without a terminal (`internal/server/goals_test.go`), and a goal that its own limit ended is told from one that is met; with `-p` too, as one run ([Without the terminal](tui.md#without-the-terminal), `cmd/onlybash/print_goal_test.go`); `/goal-max` is OnlyBash's own (`internal/tui/goal_shared_test.go`) |
 | `/help` | same | (run) |
 | `/hooks` | partly | also approves; shows what does not run as unsupported (run) |
 | `/ide` | not for OnlyBash | it speaks to Claude Code's own extension in the editor (P23) |
@@ -550,7 +550,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Key or part | Status | Difference, and proof |
 | --- | --- | --- |
-| a message sent while a `!` command runs | partly | it starts a turn at once, so the model may answer before it has the output; Claude Code waits for the command (run) |
+| a message sent while a `!` command or `/compact` runs | same | it waits, and all that wait go as one turn; `Ctrl+X` `Ctrl+S` stops a `!` command and sends them, with its output so far (what Claude Code sends of it was not seen). No `Ctrl+B` twice to move a `!` command to the background (`internal/tui/queue_together_test.go`) |
 | `!`: `Tab` from earlier lines, the list of paths | same | `internal/tui/shell_complete.go`; `Tab` again shows an older line (run) |
 | `Enter`, `Ctrl+J`, `Esc`, `Ctrl+C`, `Ctrl+L`, `Ctrl+G`, `Ctrl+S`, `Ctrl+V`, `Ctrl+B`, `Ctrl+Z`, `Ctrl+X Ctrl+K`, `Ctrl+X Ctrl+S`, `Ctrl+X Enter`, `Shift+Tab`, `Tab`, `↓`, `?`, `!`, `/`, `@` | same | [Interaction](tui.md#interaction), `internal/tui/app.go` (run) |
 | `Enter` with the command menu open | same | runs the marked command; none is marked after a typo ([Interaction](tui.md#interaction), `internal/tui/slash_enter_test.go`) |

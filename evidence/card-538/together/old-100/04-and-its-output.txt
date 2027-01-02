@@ -1,0 +1,30 @@
+Thought for 0s
+
+● Hello from the stand-in. You said: -stdout>shell-done</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Noodled for 0s · done 06:40 · 120 tokens
+
+! sleep 9; echo late
+  ⎿  late
+
+❯ third message
+
+Thought for 0s
+
+● Hello from the stand-in. You said: third message
+
+✻ Brewed for 0s · done 06:40 · 120 tokens
+
+Thought for 0s
+
+● Hello from the stand-in. You said:
+  <bash-stdout>late</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Marinating for 0s · done 06:40 · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

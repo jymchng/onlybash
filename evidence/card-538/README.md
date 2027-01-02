@@ -16,12 +16,12 @@ OnlyBash was `dev` at d6a1921aa, on Linux. Both programs had a stand-in model.
 | not tried | 199 |
 | does not apply | 117 |
 | has | 37 |
-| lacks | 3 |
+| lacks | 2 |
 | partly | 2 |
 | on purpose | 2 |
 | stricter | 2 |
 | on hold | 1 |
-| lacked | 1 |
+| lacked | 2 |
 | same there | 1 |
 | together | 365 |
 
@@ -60,7 +60,7 @@ Almost everything is wording, links and notes about old versions that went. What
 | `Ctrl+S` | stash, send something else | **wrong**: the draft did not come back by itself. Built |
 | `↑`, `Ctrl+O` | with a half-written draft | it is back ([03](03-draft-after-ctrl-o.txt)) |
 | `/clear` | a message sent after it, while a turn runs | goes to the new conversation ([04](04-message-after-clear.txt)) |
-| `!` | two messages typed while the command runs | **wrong**: they start at once and the model answers them before the command's output is there ([05](05-messages-during-a-shell-command.txt)); 2.1.355 holds them back. Row corrected, not built |
+| `!` | two messages typed while the command runs | **wrong**: they start at once and the model answers them before the command's output is there ([05](05-messages-during-a-shell-command.txt)); 2.1.355 holds them back. Built on 2 January 2027 ([together](together/README.md)) |
 | `Esc Esc` | letters typed over the list | they go into the prompt ([06](06-typed-over-the-rewind-list.txt)) |
 | `Ctrl+_` | after a paste | takes the paste, leaves the words |
 | questions | three lines pasted as the answer | the model gets all three; the row shows two of them ([07](07-three-pasted-lines.txt)) |

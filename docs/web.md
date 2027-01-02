@@ -82,8 +82,9 @@ on top. Archived ones are behind a button at its end. On a phone a conversation 
   2,000 for at most 20 seconds, and says when that was not all. What a run added to your message for the model is not searched.
 * **Calls** of tools are folded: one line for those that follow each other, with how many failed. Tap it for each command,
   and a command for its whole text and its output.
-* **A question** takes the place of the message line, with what is asked above the choices, whole. For the first 0.6 seconds
-  a tap on it does not count, so that one meant for something else approves nothing. For the choices that hold for longer,
+* **A question** takes the place of the message line, with what is asked above the choices, whole. One that would fill more than half of the page stands at the end of the conversation instead and scrolls with it:
+  you come to its beginning, its choices are behind its text, and what came before is above it. *The question ↓* brings you back to it. For the first 0.6 seconds,
+  and again after its choices changed or moved by themselves, a tap on it does not count, so that one meant for something else approves nothing. For the choices that hold for longer,
   go to the terminal.
 * **A message** to a turn that runs is read after its present step. One that you send before the
   conversation is read waits for that, and goes once. One that could not be sent, or that no turn has read,
@@ -138,8 +139,9 @@ on top. Archived ones are behind a button at its end. On a phone a conversation 
   there is a button that does it. The conversation is cut before the message, for good, and the message goes into the message line.
   Files that something else changed since stay as they are; to put those back, too, use `/rewind` in the terminal. The last restore of files
   can be taken back in the same place. A conversation without permission checks cannot go back from here, and none while a turn runs.
+  A terminal that has the conversation open draws it anew.
 * **Changes**, at the top of a conversation, are the files that changed in its project folder since it began, by its turns,
-  by you or by another program; tap one for its diff. It is to read only. The files are those of OnlyBash's
+  by you or by another program; tap one for its diff. While a turn runs they are as they are at that moment, and *Read again* reads them anew. It is to read only. The files are those of OnlyBash's
   [snapshots](api.md#rewind), so what git ignores and folders that were added are not there. A file that may hold secrets is
   only named: by its name or folder (`.env`, `*.pem`, `secrets/`, `db-password.txt` and the like), by an old name of it, by
   the same content as such a file, or by a `Read` rule under `deny` or `ask`. That goes by names: a secret in another file is
@@ -259,9 +261,9 @@ Another parameter is `400`. An answer has the names of the [API](api.md), and on
 * event: as it is, but `question.asked` has the questions as below. The page shows a `model.delta`'s `display`, what a
   [`MessageDisplay` hook](configuration.md#hooks) made of the text, in place of `text`; opened later or loaded again, a conversation has the original.
 
-`GET /web/sessions/{id}/changes` answers `{"files":[{"path","was","state","added","removed","bytes","secret"}],"more","reason"}`:
+`GET /web/sessions/{id}/changes` answers `{"files":[{"path","was","state","added","removed","bytes","secret"}],"more","behind","reason"}`:
 `state` is `new`, `deleted`, `renamed`, `binary`, `link`, `submodule` or two of them, or absent; `bytes` is the size of a binary
-file; of one with `"secret": true` nothing else is told; `"more": true` says that files are missing; `reason` says why nothing is known. With
+file; of one with `"secret": true` nothing else is told; `"more": true` says that files are missing; `"behind": true` that what the running turn changed is; `reason` says why nothing is known. With
 `path`, exactly as in the list, it answers that file with `lines`, those of its patch from the first `@@` on, and `cut` when some or
 the ends of some are missing. Another name is `404`: it is only looked for in the patch, never on the disk.
 

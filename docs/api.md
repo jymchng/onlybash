@@ -387,7 +387,8 @@ after it (settings `fileSnapshots`, PRD-059).
 
 `GET /v1/sessions/{session_id}/diff` is what the kept turns changed together, and with
 `?task_id=tsk_…` what one did: `{"patch": "diff --git …"}`, at most 2 MiB (`"cut": true` when its
-last files are missing), or a `reason` why there is none. `sizes` has the bytes of the binary
+last files are missing), or a `reason` why there is none. Of a turn that still runs it is what the
+files are now; `behind: true` says that this turn is missing, since its files could not be looked at in time. `sizes` has the bytes of the binary
 files by name, and `withheld` the names in the patch that a `Read` rule under `deny` or `ask` is
 about, all of them when the rules cannot be read (`rules_asked: true` says that they were asked for); the patch itself has their lines.
 
@@ -524,6 +525,20 @@ it. `GET /v1/sessions/{session_id}` returns it as `goal` (absent when none):
 that set the goal). It stores the goal once with `PUT`, then reports
 progress with `PATCH`, and before each check reads the session: a goal gone
 or replaced there means another terminal cleared it, and the loop stops.
+
+With `"hand_over":true` in a `PUT` or `PATCH` the server drives the goal from then on, and its
+`driver` is `server` (no client may name that itself). Each turn of the session, whoever started it,
+then ends with a check and goes on with the reason until the goal is met, cannot be met, or is
+cleared or replaced; an idle session gets a turn (metadata `wake`: `goal`), in its own permission mode
+and with the flags of the person's last one. The goal pauses when the session is neither in the
+background nor open in a terminal, when a turn is cancelled, after eight answers in a row without a tool call,
+and when the provider fails other than for a while (a try after 30 s, 2 and 5 minutes). The next prompt
+of a person takes it up again; one of a program of the agent, a message or another conversation does not.
+It survives a restart of the server. An older server refuses the field (`400`).
+
+A limit per turn (`max_turns`, a budget) counts anew for each of these turns, so the only limit of the whole is
+one in the condition's own words, also with no terminal open. While a goal is active its next turn runs in the
+session's own mode, also after a message from an agent in a stricter one.
 
 ## Workflow runs (`/goal-max`)
 
@@ -1051,7 +1066,8 @@ provider's words, which name the limit, and with what was tried.
 
 `goal.checked` (`goal`, `met`, `limit`, `impossible`, `idle`, `reason`, `turns`, `elapsed_ms`) is a check within
 a run: a task with the metadata `goal` does not end before one says that its goal is met or cannot be,
-and goes on with the reason after each other; `idle` says that it ended because the last answers used no tool (`onlybash -p "/goal …"`). A subagent does not get it.
+and goes on with the reason after each other; `idle` says that it ended because the last answers used no tool (`onlybash -p "/goal …"`). `kept` marks a check of a goal that the server drives
+(`hand_over`, above); `turns` and `elapsed_ms` then count since it was set. A subagent does not get it.
 
 `run.waiting` (`count`) says that a run which has answered has waited five seconds
 for its background agents and workflows; only for a turn with
@@ -1597,6 +1613,10 @@ data: {"type":"task.changed","task_id":"tsk_...","session_id":"ses_...","agent_i
 
 data: {"type":"session.changed","session_id":"ses_...","agent_id":"agt_...","at":"..."}
 ```
+
+`"state":"rewound"` in a `session.changed` says that the conversation lost its last messages
+(`POST /v1/sessions/{id}/rewind`) or got back what a summary had replaced: read its transcript again. `by` is the
+[terminal](#change-notifications-get-v1eventsstream) that did it, absent for another client.
 
 The per-user daemon also sends `{"type":"daemon.handover","state":"exiting"}`
 just before a handover exits (reconnect: the next connect starts the installed version) (PRD-052). Up to v0.8.207 there is also `"state":"abandoned"`: tasks still ran after 30 minutes.

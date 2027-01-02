@@ -165,8 +165,11 @@ func (r *diffReadMsg) fromSession(ctx context.Context, c *client.Client, session
 		return
 	}
 	r.files, r.cut = parsePatch(got.Patch), got.Cut
-	if got.Reason != "" {
+	switch {
+	case got.Reason != "":
 		r.note = i18n.T("Not known: ") + got.Reason
+	case got.Behind:
+		r.note = i18n.T("Without the turn that runs: its files could not be looked at in time.")
 	}
 }
 

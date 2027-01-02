@@ -91,7 +91,7 @@ func (m *model) syncGoal(g *goalState, sid string, synced, syncedSID *string) te
 	if fp == *synced {
 		return nil
 	}
-	sg := core.SessionGoal{Condition: g.cond, Status: g.status(), Driver: m.clientID, Turns: g.turns, Tokens: g.tokens, SetAt: g.set}
+	sg := g.asStored(m.clientID)
 	if g.stored != sid {
 		// First store (PUT): creates or replaces the session's goal.
 		g.stored = sid
@@ -353,12 +353,20 @@ func (m *model) applyViewGoalCheck(msg goalCheckedMsg) tea.Cmd {
 	return m.sendToAgent(*e, goalContinue(g.cond, msg.res.Reason))
 }
 
-// pauseGoalsOnExit marks the goals this terminal drives paused, so other
-// terminals do not show them as running once nothing drives them.
+// pauseGoalsOnExit hands the goal of a session in the background to the
+// server and marks the others paused, so other terminals do not show them as
+// running once nothing drives them.
 func pauseGoalsOnExit(ctx context.Context, fm *model) {
 	c := fm.opts.Client
 	if c == nil {
 		return
+	}
+	id, stays := fm.sessionID, fm.opts.Attached
+	if b := fm.backgrounded; b != nil {
+		id, stays = b.SessionID, !b.Stopped
+	}
+	if g := fm.goal; g != nil && id != "" && stays && giveGoal(ctx, c, id, fm.clientID, g) {
+		fm.forgetGoal(false)
 	}
 	for _, d := range []struct {
 		g   *goalState

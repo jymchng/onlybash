@@ -1,0 +1,30 @@
+Session ses_myd911ph7e29ffcd07d0be26 · hello main talk is in
+ the background. Reopen it with: onlybash attach ses_myd911p
+h7e29ffcd07d0be26
+EXIT 0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,30 @@
+  when it is met.
+
+● Hello from the stand-in. You said: is missing. Keep working toward it and stop when it is met.
+
+❯ Goal check: «two.txt exists» is not met yet: two.txt is missing. Keep working toward it and stop
+  when it is met.
+
+● Hello from the stand-in. You said: is missing. Keep working toward it and stop when it is met.
+
+❯ /goal a second goal slow 2
+  ⎿  Goal set: a second goal slow 2
+
+● Slept 2
+◎ Goal not met yet: two.txt is missing.
+
+● Slept 2
+◎ Goal not met yet: two.txt is missing.
+
+Thought for 6s
+
+● Slept 2
+
+✻ Brewed for 6s · done 17:10 · 720 tokens
+
+✔ Goal achieved (7s · 3 turns · 240 tokens)
+────────────────────────────────────────────────────────────────────────────────── hello main talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
