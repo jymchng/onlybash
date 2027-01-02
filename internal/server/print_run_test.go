@@ -54,11 +54,25 @@ func (p *printHarness) ask(method, path string, body any) map[string]any {
 	rec := httptest.NewRecorder()
 	p.h.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(string(b))))
 	if rec.Code >= http.StatusBadRequest {
+		if rec.Code == http.StatusConflict {
+			p.whatRuns()
+		}
 		p.t.Fatalf("%s %s: %d %s", method, path, rec.Code, rec.Body)
 	}
 	out := map[string]any{}
 	_ = json.Unmarshal(rec.Body.Bytes(), &out)
 	return out
+}
+
+// whatRuns logs what makes the conversation busy.
+func (p *printHarness) whatRuns() {
+	p.t.Helper()
+	run, err := p.srv.Store.ActiveWorkflowRun(context.Background(), p.sid)
+	p.t.Logf("in a turn: %v; workflow: %+v %v", p.srv.turns.inTurn(p.sid), run, err)
+	for _, k := range p.tasks(p.sid) {
+		p.t.Logf("%s %s %s wake=%q schedule=%q workflow=%q phase=%q %.40q", k.CreatedAt.Format("05.000"), k.ID, k.State,
+			k.Metadata[core.MetaWake], k.Metadata[core.MetaSchedule], k.Metadata[core.MetaWorkflowRunID], k.Metadata[core.MetaWorkflowPhase], k.Input)
+	}
 }
 
 // by starts a turn in one of the ways and returns it when it is over.
@@ -91,7 +105,16 @@ func (p *printHarness) by(way, text string) *core.Task {
 		if err != nil {
 			p.t.Fatal(err)
 		}
-		defer func() { _, _ = p.srv.workflows.Cancel(context.Background(), run.ID); p.quiet(p.sid) }()
+		defer func() {
+			// The next phase can be on its way already: its turn then comes after the cancel.
+			if over, err := p.srv.workflows.Cancel(context.Background(), run.ID); err == nil && over.PhaseTaskID != "" {
+				eventually(p.t, "the end of the phase", func() bool {
+					last, err := p.srv.Store.GetTask(context.Background(), over.PhaseTaskID)
+					return err == nil && last.State.Terminal()
+				})
+			}
+			p.quiet(p.sid)
+		}()
 	}
 	eventually(p.t, "a new turn", func() bool { return p.newest().ID != before })
 	k := waitTask(p.t, p.srv, p.newest().ID)
