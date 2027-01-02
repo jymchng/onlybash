@@ -68,9 +68,7 @@ func goalPrompt(cond string) string {
 	return "Work toward this goal and stop when it is met: " + cond
 }
 
-func goalContinue(cond, reason string) string {
-	return core.GoalTurnHead + cond + core.GoalTurnRest + strings.TrimSpace(reason) + " Keep working toward it and stop when it is met."
-}
+func goalContinue(cond, reason string) string { return core.GoalTurn(cond, reason) }
 
 // goalClears reports a word that ends the goal, as in Claude Code.
 func goalClears(args string) bool {
@@ -210,6 +208,10 @@ func (m *model) goalEnded(g *goalState, res *client.GoalCheck) string {
 		st, mark, how = m.styles.yellow, "◎", i18n.T(" Goal ended by its own stop rule ")
 		why = "\n" + wrapPrompt(res.Reason, flowWidth)
 	}
+	if res.Impossible && !res.Met {
+		st, mark, how = m.styles.red, "✘", i18n.T(" Goal cannot be met ")
+		why = "\n" + wrapPrompt(res.Reason, flowWidth)
+	}
 	return st.Render(mark) + how + m.styles.dim.Render("("+shortDuration(time.Since(g.set).Round(time.Second))+" · "+i18n.N(g.turns, "%d turn", "%d turns")+" · "+i18n.F("%s tokens", humanTokens(g.tokens))+")"+why) + "\n\n"
 }
 
@@ -241,7 +243,7 @@ func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
 	}
 	g.failures = 0
 	g.tokens += msg.res.Tokens
-	if msg.res.Met {
+	if msg.res.Met || msg.res.Impossible {
 		m.history = append(m.history, m.goalEnded(g, msg.res))
 		m.goal = nil
 		return nil

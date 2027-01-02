@@ -230,10 +230,16 @@ func TestSkillCommandsAndPermissions(t *testing.T) {
 		err  string // part of it
 		text string // part of it
 	}{
-		"nothing allows it":   {u: skillUse{body: line, mode: core.PermManual}, err: "pattern \"!`touch RAN`\": no rule allows it"},
-		"not in don't ask":    {u: skillUse{body: line, mode: core.PermDontAsk}, err: "no rule allows it"},
-		"its allowed-tools":   {u: skillUse{body: line, mode: core.PermManual, front: "allowed-tools: Bash(touch *)"}, runs: true},
-		"other allowed-tools": {u: skillUse{body: line, mode: core.PermManual, front: "allowed-tools: Bash(git *), Read"}, err: "no rule allows it"},
+		"nothing allows it": {u: skillUse{body: line, mode: core.PermManual}, err: "pattern \"!`touch RAN`\": no rule allows it"},
+		"not in don't ask":  {u: skillUse{body: line, mode: core.PermDontAsk}, err: "no rule allows it"},
+		"its allowed-tools": {u: skillUse{body: line, mode: core.PermManual, front: "allowed-tools: Bash(touch *)"}, runs: true},
+		"its allowed-tools, for a program": {u: skillUse{body: line, mode: core.PermManual, front: "allowed-tools: Bash(touch *)", set: grantsNothing},
+			text: "x (This command has not been run. Run it with the bash tool"},
+		"an allow rule, for a program": {u: skillUse{body: line, mode: core.PermManual, set: func(cfg *runtime.Config) { rules("Bash(touch RAN)", "", "")(cfg); grantsNothing(cfg) }}, runs: true},
+		"an ask rule, for a program": {u: skillUse{body: line, mode: core.PermManual, front: "allowed-tools: Bash", set: func(cfg *runtime.Config) { rules("", "Bash(touch *)", "")(cfg); grantsNothing(cfg) }},
+			text: "x (This command has not been run."},
+		"bypass, for a program": {u: skillUse{body: line, mode: core.PermBypass, set: grantsNothing}, runs: true},
+		"other allowed-tools":   {u: skillUse{body: line, mode: core.PermManual, front: "allowed-tools: Bash(git *), Read"}, err: "no rule allows it"},
 		"allowed-tools of a trusted folder": {u: skillUse{body: line, mode: core.PermManual, front: "allowed-tools: Bash(touch *)",
 			scope: skills.ScopeProject, set: trusted}, runs: true},
 		"a trusted folder allows nothing by itself": {u: skillUse{body: line, mode: core.PermManual, scope: skills.ScopeProject, set: trusted},
@@ -383,4 +389,10 @@ func TestSkillVariables(t *testing.T) {
 	if got.text != "low" {
 		t.Errorf("%q %s", got.text, got.err)
 	}
+}
+
+// grantsNothing makes it a turn that a program asked for in a conversation that
+// it did not begin.
+func grantsNothing(cfg *runtime.Config) {
+	cfg.Task.Metadata = map[string]string{core.MetaSkillsGrantNothing: "true"}
 }

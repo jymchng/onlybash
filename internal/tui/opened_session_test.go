@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -141,7 +142,8 @@ func TestRenameWhileASubagentIsOnScreen(t *testing.T) {
 func TestCommandsThatWouldActOnTheOtherConversation(t *testing.T) {
 	for _, line := range []string{"/compact", "/compact the tests", "/rewind", "/rewind 1 both", "/rewind undo", "/background", "/background go on", "/branch", "/fork look", "/subtask look",
 		"/init", "/add-dir /tmp", "/btw why", "/recap", "/export", "/copy", "/context", "/diff", "/plan do it", "/goal-max cancel", "/goal-max ship it", "/resume", "/cd /tmp", "/restart",
-		"/doctor look", "/statusline make one", "/my-skill now", "!touch made"} {
+		"/doctor look", "/statusline make one", "/statusline", "/debug", "/debug it hangs",
+		"/permissions allow Bash(make *)", "/permissions deny Bash(rm *)", "/permissions ask Bash(ls)", "/permissions remove Bash(ls)", "/allowed-tools deny Bash(rm *)", "/permissions", "/my-skill now", "!touch made"} {
 		t.Run(line, func(t *testing.T) {
 			m, changed := openedLab(t)
 			m.skillCmds = []slashCommand{{Name: "/my-skill"}}
@@ -198,5 +200,18 @@ func TestQueuedSkillStaysWithItsConversation(t *testing.T) {
 	m.applyLookedUp(msg)
 	if !m.running || len(m.viewNotes) > 0 {
 		t.Errorf("running %v, said %q", m.running, m.viewNotes)
+	}
+}
+
+// The rules of a session in this terminal's folder are this folder's.
+func TestPermissionsOfAnOpenedSessionInThisFolder(t *testing.T) {
+	m, _ := openedLab(t)
+	m = openOther(t, m, "tasks")
+	m.viewEntry.Directory, _ = os.Getwd()
+	if m.refusedHere("/permissions", "") {
+		t.Error("the panel is refused")
+	}
+	if !m.refusedHere("/permissions", "deny Bash(rm *)") {
+		t.Error("a rule is saved without a word on the screen")
 	}
 }

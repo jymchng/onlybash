@@ -85,7 +85,7 @@ func sendStreamed(ctx context.Context, opts *Options, msg *streamMessage) (*clie
 	if msg.err != nil {
 		return nil, notSent(ctx, opts, failure, msg.err)
 	}
-	opts.replay = msg.raw
+	opts.sent = &printMessage{raw: msg.raw}
 	text := msg.text
 	if said, ours, err := printCommand(ctx, opts, &text); ours {
 		return nil, printSaid(ctx, opts, said, err)

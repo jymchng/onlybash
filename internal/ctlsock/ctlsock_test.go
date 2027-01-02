@@ -30,7 +30,7 @@ func TestListenCallAndPlainLine(t *testing.T) {
 	l, err := Listen("ses_a", func(_ context.Context, id string, req Request) Response {
 		got = append(got, req)
 		return Response{OK: true, SessionID: id, Status: "started"}
-	})
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,12 +80,12 @@ func TestListenReplacesStaleSocketButNotLiveOne(t *testing.T) {
 	if err := os.WriteFile(PathFor("ses_b"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	l, err := Listen("ses_b", h)
+	l, err := Listen("ses_b", h, nil)
 	if err != nil {
 		t.Fatalf("stale socket not replaced: %v", err)
 	}
 	defer l.Close()
-	if _, err := Listen("ses_b", h); err == nil || !strings.Contains(err.Error(), "already served") {
+	if _, err := Listen("ses_b", h, nil); err == nil || !strings.Contains(err.Error(), "already served") {
 		t.Fatalf("second Listen = %v, want already served", err)
 	}
 }

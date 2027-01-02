@@ -183,7 +183,7 @@ func (cs *controlSockets) openSocket(sessionID string, asked bool) (string, erro
 		return "", nil
 	default:
 	}
-	l, err := ctlsock.Listen(sessionID, cs.handle)
+	l, err := ctlsock.Listen(sessionID, cs.handle, hearSpeaker)
 	if err != nil {
 		if !cs.warned[sessionID] {
 			cs.warned[sessionID] = true
@@ -295,17 +295,17 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 	}
 	r := &recipient{Recipient: runtime.Recipient{Name: cmp.Or(sess.Title, sessionID), Kind: "session", SessionID: sessionID}, agentID: sess.AgentID}
 	r.saw(cs.sessionTasks(ctx, sessionID))
-	var sender core.PermissionMode
-	if req.Mode != "" { // an agent of another daemon
-		var ok bool
-		if sender, ok = core.ParsePermissionMode(req.Mode); !ok {
-			sender = core.PermPlan
-		}
+	sender, unknown := cs.senderMode(ctx, r, &req)
+	if sender == "" && !cs.program(ctx, &req) && r.last != nil && r.last.Metadata["delegated"] != "true" {
+		r.last = withoutCeiling(r.last) // the person's word is under no agent's limit
 	}
 	if err := cs.srv.executor.noMessages(ctx, sessionID); err != nil {
 		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
 	}
 	from := req.ReplyTo
+	if _, ok := ctlsock.ParseAddress(from); !ok && cs.program(ctx, &req) {
+		from = "" // it names a socket, not a session that is to hear of it
+	}
 	if from == "" {
 		from = "uds-peer"
 		if req.From != "" {
@@ -315,6 +315,9 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 	at, err := cs.srv.executor.land(ctx, r, sender, &runtime.SessionMessage{Text: runtime.CrossSessionText(req.From, req.ReplyTo, req.Message, req.Wait), From: from,
 		Row: core.SessionNotice("message", cmp.Or(strings.TrimSpace(req.From), "another agent"), "", req.Message)})
 	if err != nil {
+		if unknown {
+			err = notKnown(err)
+		}
 		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
 	}
 	resp := ctlsock.Response{OK: true, SessionID: sessionID, PermissionMode: string(at.mode), Status: at.status, TaskID: at.taskID}
