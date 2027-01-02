@@ -619,6 +619,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if !takenUp || !e.hasMode(session.ID) {
 		e.adoptTurnMode(ctx, task, session)
 	}
+	defer e.lendMode(ctx, task, session, takenUp)()
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)
 	// The run's model requests carry the main conversation's id: a
@@ -702,7 +703,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Provider:       provider,
 		Executor:       executor,
 		Shells:         s.shells,
-		Unread:         func(m *runtime.UserMessage) { e.unread(session.ID, m) },
+		Unread:         func(m *runtime.UserMessage) { e.unread(task, session, m) },
 		Crashes:        s.crashes,
 		PricingFor:     s.pricesOf(ctx, agent.Provider),
 		Spent:          spent,
@@ -1592,7 +1593,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		}
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
-	last, err := e.asOpened(ctx, session, newestTopLevelTask(ctx, s.Store, session.ID))
+	last, err := e.asOpened(ctx, session, e.newestStanding(ctx, session.ID))
 	if err != nil {
 		return nil, err
 	}

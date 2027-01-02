@@ -124,12 +124,59 @@ func (e *Executor) hasMode(sessionID string) bool {
 	return ok
 }
 
+// flowModeKey in a workflow's settings is the permission mode that onlybash -p
+// gave it in a conversation that was there already: for its phases alone.
+const flowModeKey = "goal_flow_mode"
+
+// ownModeRun reports a run of -p in a conversation that is there already. Its
+// mode, and any that it changes to, are for that run alone.
+func (e *Executor) ownModeRun(ctx context.Context, task *core.Task, session *core.Session) bool {
+	if !printRun(task) {
+		return false
+	}
+	tasks, err := e.srv.Store.ListTasks(context.WithoutCancel(ctx), store.TaskFilter{SessionID: session.ID, Roots: true, NoTexts: true})
+	own := ownTurns(session.ID, tasks)
+	return err != nil || len(own) > 0 && own[0].ID != task.ID
+}
+
+// lendMode gives such a run its mode until back is called. One that is taken up
+// after a restart has it again, unless the person chose one since.
+func (e *Executor) lendMode(ctx context.Context, task *core.Task, session *core.Session, takenUp bool) (back func()) {
+	m, modes := task.Execution.PermissionMode, e.srv.modes
+	if id := task.Metadata[core.MetaWorkflowRunID]; id != "" && e.srv.workflows != nil {
+		run, err := e.srv.workflows.Get(id)
+		if err != nil || run.Settings[flowModeKey] == "" || modes.OverridesCeiling(session.ID) {
+			return func() {}
+		}
+		var ok bool
+		if m, ok = core.ParsePermissionMode(run.Settings[flowModeKey]); !ok {
+			m = core.PermManual
+		}
+		return modes.Lend(session.ID, m, false)
+	}
+	if !e.ownModeRun(ctx, task, session) {
+		return func() {}
+	}
+	if own, set := modes.Own(session.ID); m == "" || takenUp && set && session.PermissionModeAt.After(task.CreatedAt) {
+		if m = own; !set {
+			m = runPermissionMode(e, task, session)
+		}
+	}
+	return modes.Lend(session.ID, m, task.Metadata[runtime.OnePromptKey] == "true")
+}
+
 // adoptTurnMode makes the mode a client sent with a turn the session's. A
-// workflow phase names a fallback, not a choice.
+// workflow phase names a fallback, not a choice, and of a run of -p in a
+// conversation that is there already only a mode that allows less counts.
 func (e *Executor) adoptTurnMode(ctx context.Context, task *core.Task, session *core.Session) {
 	m := task.Execution.PermissionMode
 	if m == "" || task.Metadata[core.MetaWorkflowRunID] != "" {
 		return
+	}
+	if e.ownModeRun(ctx, task, session) {
+		if own, set := e.srv.modes.Own(session.ID); !set || core.NarrowPermissionMode(own, m) != m {
+			return
+		}
 	}
 	if err := e.srv.modes.Adopt(session.ID, m); err != nil {
 		slog.Warn("store the permission mode", "session_id", session.ID, "err", err)

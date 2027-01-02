@@ -16,6 +16,9 @@ func BrowserTurn(tasks []*core.Task) (agentID string, exec core.ExecutionConfig,
 	if last == nil || last.Metadata["no_session_persistence"] == "true" {
 		return "", exec, nil, false
 	}
+	if now, _, _, err := standing(last, tasks); err == nil { // the turn itself says an error of its flags
+		last = now
+	}
 	meta = NextTurnMetadata(last)
 	delete(meta, "skip_critical_rm") // said for what a person watches in the terminal
 	meta[InteractiveKey] = "true"    // somebody is there to be asked

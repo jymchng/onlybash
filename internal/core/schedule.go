@@ -89,6 +89,10 @@ type Schedule struct {
 	// Reminder is set for one that the session's own model made. It runs
 	// only while the session is open, and is gone after its last run.
 	Reminder string `json:"reminder,omitempty"`
+	// ModeCeiling and SkillsGrantNothing are the limits of the turn in which the
+	// model made a reminder; its turns have them too.
+	ModeCeiling        PermissionMode `json:"mode_ceiling,omitempty"`
+	SkillsGrantNothing bool           `json:"skills_grant_nothing,omitempty"`
 
 	// For new sessions only.
 	Model          string         `json:"model,omitempty"`
@@ -319,6 +323,10 @@ type ScheduleRequest struct {
 	// Expires is a time, a date, "never", or "" for the default: 30 days
 	// for a repeating schedule.
 	Expires string `json:"expires,omitempty"`
+
+	// The limits of a reminder (Schedule), which the daemon sets.
+	ModeCeiling        PermissionMode `json:"-"`
+	SkillsGrantNothing bool           `json:"-"`
 }
 
 // ScheduleView is a schedule with the slots that come next.
@@ -333,7 +341,7 @@ func NewSchedule(in ScheduleRequest, now time.Time, loc *time.Location) (*Schedu
 	s := &Schedule{
 		ID: NewID(PrefixSchedule), Name: strings.TrimSpace(in.Name), Prompt: in.Prompt,
 		EverySeconds: in.EverySeconds, Daily: strings.TrimSpace(in.Daily), Weekly: strings.Join(strings.Fields(in.Weekly), " "),
-		SessionID: strings.TrimSpace(in.SessionID), Reminder: in.Reminder, ProjectDir: strings.TrimSpace(in.ProjectDir),
+		SessionID: strings.TrimSpace(in.SessionID), Reminder: in.Reminder, ModeCeiling: in.ModeCeiling, SkillsGrantNothing: in.SkillsGrantNothing, ProjectDir: strings.TrimSpace(in.ProjectDir),
 		Model: strings.TrimSpace(in.Model), Effort: strings.ToLower(strings.TrimSpace(in.Effort)), Isolation: strings.ToLower(strings.TrimSpace(in.Isolation)),
 		MaxTurns: in.MaxTurns, MaxRuntime: in.MaxRuntime, MaxBudget: in.MaxBudget,
 		Status: ScheduleActive, Version: 1, Runs: []ScheduleRun{}, CreatedAt: now, UpdatedAt: now,

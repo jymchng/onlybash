@@ -5,6 +5,7 @@ package server
 // like the person's own, and one that ran for the last time is removed.
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -49,7 +50,8 @@ func (h *scheduler) reminders(task *core.Task) func(context.Context, *runtime.Re
 			return s.Reminder == "" || s.SessionID != task.SessionID || s.Status == core.ScheduleEnded
 		})
 		in := core.ScheduleRequest{Prompt: r.Prompt, SessionID: task.SessionID, Reminder: core.ReminderSet,
-			At: r.At, EverySeconds: r.EverySeconds, Daily: r.Daily, Weekly: r.Weekly}
+			At: r.At, EverySeconds: r.EverySeconds, Daily: r.Daily, Weekly: r.Weekly,
+			ModeCeiling: limitOfTurn(task), SkillsGrantNothing: task.Metadata[core.MetaSkillsGrantNothing] != ""}
 		later := func() { in.At = h.clock.Now().Add(time.Duration(r.InSeconds) * time.Second).Format(time.RFC3339) }
 		over := false
 		switch r.Action {
@@ -172,6 +174,27 @@ func (h *scheduler) skipClosed(ctx context.Context, s *core.Schedule, now time.T
 		return s, true
 	}
 	return h.amend(ctx, s, func(c *core.Schedule) bool { c.NextAt = &next; return true }), true
+}
+
+// limitOfTurn is the strictest mode that an agent's message, or what it follows
+// from, gives a turn, "" for none: also one that is no limit yet, because the
+// conversation is in no looser mode now.
+func limitOfTurn(task *core.Task) core.PermissionMode {
+	most, sender := core.PermissionMode(task.Metadata[metaModeCeiling]), core.PermissionMode(task.Metadata[metaSenderMode])
+	if most == "" || sender == "" {
+		return cmp.Or(most, sender)
+	}
+	return narrowMode(sender, most, "")
+}
+
+// keepLimits gives a reminder's task the limits that it was made under.
+func keepLimits(t *core.Task, s *core.Schedule) {
+	if s.ModeCeiling != "" {
+		t.Metadata[metaModeCeiling] = string(s.ModeCeiling)
+	}
+	if s.SkillsGrantNothing {
+		t.Metadata[core.MetaSkillsGrantNothing] = "true"
+	}
 }
 
 // asOwnTurn makes a reminder's task one like last, the person's own newest.

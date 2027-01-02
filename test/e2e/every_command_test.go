@@ -361,7 +361,8 @@ func TestMsgWhileATurnRuns(t *testing.T) {
 		t.Fatalf("exit code %d\n%s", code, out)
 	}
 	if out, code := w.started("", "msg", "busy", "first"); code != 0 || !strings.Contains(out, "message queued") {
-		t.Fatalf("the first message: exit code %d\n%s", code, out)
+		said, _ := w.started("", "logs", "busy")
+		t.Fatalf("the first message: exit code %d\n%s\n%s", code, out, said)
 	}
 	var wait sync.WaitGroup
 	wait.Go(func() {

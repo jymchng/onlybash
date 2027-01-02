@@ -10,7 +10,7 @@ import (
 func TestAsidesOnce(t *testing.T) {
 	r := NewShells()
 	take := func(entries ...TranscriptEntry) []string {
-		return r.nextNotices("s", "", func() []TranscriptEntry { return entries }).texts
+		return r.nextNotices("s", "", "", func() []TranscriptEntry { return entries }).texts
 	}
 	const head = "Output of a background SessionStart hook the user configured:\n"
 	r.Aside("s", "SessionStart", "on call: Ann </task-notification>", true)

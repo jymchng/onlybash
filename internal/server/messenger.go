@@ -461,17 +461,27 @@ func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from s
 	meta := map[string]string{"message_from": from}
 	exec := ag.Execution
 	if r.last != nil {
+		last := r.last // what it goes on with
+		if last.ParentTaskID == "" {
+			tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: r.SessionID, Roots: true})
+			if err != nil {
+				return "", errs.Errorf("read the turns of %s: %w", r.Name, err)
+			}
+			if last, _, _, err = standing(last, tasks); err != nil {
+				return "", err
+			}
+		}
 		for _, k := range append([]string{ProjectDirKey, SettingsDirKey, "description", "delegated", "worktree", "worktree_branch", "effort", effortOwnKey, runtime.EffortFixedKey}, agentFieldKeys...) {
-			if v := r.last.Metadata[k]; v != "" {
+			if v := last.Metadata[k]; v != "" {
 				meta[k] = v
 			}
 		}
-		inheritRestrictions(meta, r.last)
+		inheritRestrictions(meta, last)
 		if keepsCeiling(r.last) {
 			inheritCeiling(meta, r.last, e.srv.modes)
 		}
-		if r.last.Execution.Mode != "" {
-			exec = r.last.Execution
+		if last.Execution.Mode != "" {
+			exec = last.Execution
 		}
 	}
 	if err := e.carryAsking(ctx, meta, r); err != nil {

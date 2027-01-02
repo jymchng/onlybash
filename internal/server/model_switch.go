@@ -29,7 +29,7 @@ type switchNote struct {
 
 // modelSwitchRequest is the hooks' input for a switch. nil: no hook concerns it.
 func (e *Executor) modelSwitchRequest(ctx context.Context, event string, session *core.Session, sw api.ModelSwitch) (runtime.HookRunner, hooks.Request) {
-	last := newestTopLevelTask(ctx, e.srv.Store, session.ID)
+	last := e.newestStanding(ctx, session.ID)
 	run, req, err := e.sessionHooks(ctx, session, last)
 	if err != nil {
 		slog.Warn("the hooks of a model switch", "session_id", session.ID, "err", err)

@@ -1,0 +1,9 @@
+wait_for "trust this folder"; sleep 1; t send-keys Down; sleep .5; t send-keys Enter; wait_for "❯"; sleep 2
+type_(){ t send-keys -l -- "$1"; sleep .4; t send-keys Enter; sleep .4; }
+t send-keys -l "!"; sleep .3; type_ "sleep 5; echo shell-done"; type_ "first message"; type_ "second message"; sleep .3; see "two messages typed during a command"; sleep 8; see "after the command"
+t send-keys -l "!"; sleep .3; type_ "echo so far; sleep 987; echo never"; type_ "third message"; type_ "fourth message"; t send-keys C-x; t send-keys C-s; sleep 3; see "send now stops the command"
+pgrep -af "sleep 987" && echo "!! it still runs"
+type_ "/compact"; type_ "fifth message"; type_ "sixth message"; see "two messages typed during compact"; sleep 9; see "after compact"
+python3 -Ic 'import json,sys
+for l in open(sys.argv[1]):
+  r=json.loads(l); print("REQ",[(m["role"],(m["content"] if isinstance(m["content"],str) else json.dumps(m["content"]))[-420:]) for m in r["messages"][1:]][-1:])' $D/req.jsonl

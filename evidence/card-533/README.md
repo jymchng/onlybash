@@ -10,3 +10,5 @@ Pictures of the page tests at 390x844 and 1280x800, made with the stand-in serve
   what fills the context (`TestCommandsOnThePage`; `TestCommands` and `TestAsideAndCompact` in `internal/web` ask the real daemon).
 * `list/`: pinning and archiving behind ⋯, the list after it, and the model and effort before the first message
   (`TestArrangeAndBeginOnThePage`; `TestArrange` and `TestBeginWithModelAndEffort` in `internal/web`).
+* `firefox/`: the way through the page in Firefox 162 (`TestPageInFirefox`): the list, a conversation, files after `@`, a long
+  question and its choices after news came, the changes, and questions with choices.

@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -32,12 +33,14 @@ func (e *Executor) queueMessage(sessionID string, m *runtime.SessionMessage) *ru
 
 // unread takes what a turn of the session left in its inbox and no client
 // sends again.
-func (e *Executor) unread(sessionID string, m *runtime.UserMessage) {
+func (e *Executor) unread(task *core.Task, session *core.Session, m *runtime.UserMessage) {
 	out := &runtime.SessionMessage{ID: m.ID, Text: m.Text, Row: core.NoticeFrom(m.Text), From: cmp.Or(m.From, "another agent")}
-	if !m.NotTyped {
+	if m.NotTyped { // let into a turn of this mode, and perhaps of no looser one
+		out.Sender = runPermissionMode(e, task, session)
+	} else {
 		out.Typed, out.FileMentions, out.NamedFiles = true, m.FileMentions, m.NamedFiles
 	}
-	e.queueMessage(sessionID, out)
+	e.queueMessage(session.ID, out)
 }
 
 // typedTurn makes the turn that m starts the person's own.
@@ -105,8 +108,13 @@ func (t *turnGates) startUnread(ctx context.Context, sessionID string) {
 		return
 	}
 	r := &recipient{Recipient: runtime.Recipient{Name: firstNonEmpty(sess.Title, sess.ID), SessionID: sessionID}, agentID: last.AgentID, last: last}
+	extra, err := t.limited(ctx, r, m)
+	if err != nil {
+		slog.Warn("unread message: read its limit", "session_id", sessionID, "err", err)
+		return
+	}
 	id, claimed := core.NewID(core.PrefixTask), false
-	_, err = t.srv.executor.startTurnWith(ctx, r, m.Text, m.From, turnStart{extra: m.Reply, taskID: id, edit: typedTurn(m), admit: func() error {
+	_, err = t.srv.executor.startTurnWith(ctx, r, m.Text, m.From, turnStart{extra: extra, taskID: id, edit: typedTurn(m), admit: func() error {
 		last, idle, err := t.newest(ctx, sessionID)
 		if err != nil {
 			return err
@@ -128,6 +136,28 @@ func (t *turnGates) startUnread(ctx context.Context, sessionID string) {
 	if _, gerr := st.GetTask(ctx, id); claimed && errors.Is(gerr, store.ErrNotFound) {
 		shells.UnclaimMessage(sessionID, m)
 	}
+}
+
+// limited is the metadata of a turn of its own for m, with the limit that the
+// mode of its sender is there.
+func (t *turnGates) limited(ctx context.Context, r *recipient, m *runtime.SessionMessage) (map[string]string, error) {
+	extra := map[string]string{}
+	maps.Copy(extra, m.Reply)
+	if m.Sender == "" {
+		return extra, nil
+	}
+	if err := t.free(ctx, r.SessionID); err == nil { // no workflow is at work whose phases a choice was for
+		t.srv.modes.ClearCeilingOverride(r.SessionID)
+	}
+	most, err := t.srv.executor.senderCeiling(ctx, m.Sender, r)
+	if err != nil {
+		return nil, err
+	}
+	extra[metaSenderMode] = string(m.Sender)
+	if most != "" {
+		extra[metaModeCeiling] = string(most)
+	}
+	return extra, nil
 }
 
 // free is errSessionBusy while something runs in the session.

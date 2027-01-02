@@ -1182,7 +1182,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 					}
 					return m, nil
 				}
-				if m.running && len(m.queued)+len(m.posted) > 0 {
+				if (m.running || m.shellRunning) && len(m.queued)+len(m.posted) > 0 {
 					return m, m.sendQueuedNow()
 				}
 				return m, nil
@@ -1378,7 +1378,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.pasteHead, m.pasteTail = nil, nil
 				return m, m.goalCommand("")
 			}
-			if (m.running || m.compacting) && m.viewKey == "" && !m.shellMode {
+			if m.holdsInput() && !m.shellMode {
 				// /goal acts at once too: clear or replace the goal
 				// during the turn, as Claude Code does.
 				if name, args, ok := m.slashLine(text); ok && !hasCommand(m.skillCmds, name) && (immediateCommand(name) || name == "/plan" && args == "open" || name == "/goal" || name == "/goal-max") {
@@ -1393,7 +1393,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.pasteHead, m.pasteTail = nil, nil
 				return m, m.lookUpCommand(text)
 			}
-			if (m.running || m.compacting) && m.viewKey == "" && text != "" {
+			if m.holdsInput() && text != "" {
 				if m.shellMode {
 					text = "!" + text
 					m.leaveShellMode()
@@ -1630,7 +1630,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.startSource, m.used = "", true
 		m.rootTasks = append(m.rootTasks, msg.taskID)
 		// Capture the session id so later turns continue this conversation.
-		return m, tea.Batch(m.openStream(msg.taskID), m.learnSession(msg.taskID), m.ensurePolling(), m.steerIfPending(), m.pluginsElsewhere())
+		return m, tea.Batch(m.openStream(msg.taskID), m.learnSession(msg.taskID), m.ensurePolling(), m.pluginsElsewhere())
 
 	case notifyOpenedMsg:
 		if msg.off {
@@ -2069,6 +2069,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		// Put refused posts back in queue order (each prepends itself).
 		for i := len(msg.results) - 1; i >= 0; i-- {
 			m.applyPostResult(msg.results[i])
+			m.steerPending = m.steerPending || m.running && msg.results[i].refused
 		}
 		return m, nil
 	case permissionPushedMsg:
@@ -2958,6 +2959,8 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case "session.notice_delivered":
 		// A session this one spawned finished its turn (spawn_session).
 		m.showSessionNotice(ev)
+	case "task.started":
+		return m, tea.Batch(m.readEvent(), m.steerIfPending()) // before, the daemon refuses them
 	case "user.message":
 		// The turn read prompts typed meanwhile, at a tool boundary: they
 		// join the conversation here.

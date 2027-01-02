@@ -38,6 +38,7 @@ func (e *Executor) land(ctx context.Context, r *recipient, sender core.Permissio
 			if out.mode, err = e.senderCeiling(ctx, sender, r); err != nil {
 				return nil, err
 			}
+			m.Sender = sender
 		}
 		// A turn that begins or ends, but never shows: what has no limit waits
 		// for it like any queued message.
@@ -55,9 +56,12 @@ func (e *Executor) land(ctx context.Context, r *recipient, sender core.Permissio
 		if last {
 			return nil, errs.Errorf("%s keeps beginning other turns: send the message again", r.Name)
 		}
-		var extra map[string]string
+		extra := map[string]string{}
+		if sender != "" {
+			extra[metaSenderMode] = string(sender)
+		}
 		if out.mode != "" {
-			extra = map[string]string{metaModeCeiling: string(out.mode)}
+			extra[metaModeCeiling] = string(out.mode)
 		}
 		// Asked again under the gate: two messages at once start one turn.
 		id, err := e.startTurnWith(ctx, r, m.Text, m.From, turnStart{extra: extra, admit: func() error { return e.srv.turns.free(ctx, r.SessionID) }})

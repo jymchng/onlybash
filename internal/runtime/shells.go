@@ -648,14 +648,14 @@ func (r *Shells) Background(taskID string) int {
 // shells that have ended or printed lines they watch for, in Claude Code's
 // words.
 func (r *Shells) TakeNotices(sessionID string) []string {
-	return r.takeNotices(sessionID, "", true).texts
+	return r.takeNotices(sessionID, "", "", true).texts
 }
 
 // TakeEndNotices is TakeNotices without the matches of commands still
 // running: a turn about to finish takes only these, or a command that keeps
 // matching would keep it from ever ending. The others wake the session.
 func (r *Shells) TakeEndNotices(sessionID string) []string {
-	return r.takeNotices(sessionID, "", false).texts
+	return r.takeNotices(sessionID, "", "", false).texts
 }
 
 // notices are texts for the model, and the rows that a person sees of them.
@@ -696,8 +696,8 @@ func (r *Shells) waitingNotices(sessionID string) (rows []core.Notice) {
 	return rows
 }
 
-// takeNotices takes them for turn, "" for none in particular.
-func (r *Shells) takeNotices(sessionID, turn string, matches bool) notices {
+// takeNotices takes them for turn, "" for none in particular, which is in mode.
+func (r *Shells) takeNotices(sessionID, turn string, mode core.PermissionMode, matches bool) notices {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var ended, printed []*shell
@@ -739,7 +739,7 @@ func (r *Shells) takeNotices(sessionID, turn string, matches bool) notices {
 	if n := r.notes[sessionID]; n != nil {
 		out.texts, out.rows = append(out.texts, n.texts...), append(out.rows, n.rows...)
 	}
-	r.readMessages(sessionID, turn, &out)
+	r.readMessages(sessionID, turn, mode, &out)
 	delete(r.notes, sessionID)
 	delete(r.agentNotes, sessionID)
 	delete(r.sessionNotes, sessionID)
@@ -872,7 +872,7 @@ func (r *Shells) Awaited(sessionID string) int {
 // taskID already.
 func (r *Shells) awaitedLocked(sessionID, taskID string) (n int, news bool) {
 	n = r.agents[sessionID]
-	news = r.notes[sessionID] != nil || len(r.messages[sessionID]) > 0
+	news = r.notes[sessionID] != nil || r.hasMessages(sessionID, taskID)
 	if i := r.inboxAt(sessionID, taskID); i >= 0 {
 		news = news || len(r.inboxes[sessionID][i].msgs) > 0
 	}

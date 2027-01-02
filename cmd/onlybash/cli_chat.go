@@ -1441,7 +1441,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				}
 				sid = sess.ID
 			}
-			if perm != "" {
+			if perm != "" && (sessionID == "" || newSessionID != "") {
 				if err := c.SetPermissionMode(ctx, sid, string(perm)); err != nil {
 					if opts.NoPersistence && newSessionID == "" {
 						forgetGoalFlow(c, sid, "", stderr)
@@ -1455,7 +1455,10 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			}
 			md = startedFrom(md, startSource)
 			md["goal_flow_headless"] = "true" // nobody to ask (PRD-026)
-			delete(md, core.MetaEndUnread)    // the run is followed, not its turns
+			if sessionID != "" && newSessionID == "" && perm != "" {
+				md["goal_flow_mode"] = string(perm) // for this run alone, not for the conversation
+			}
+			delete(md, core.MetaEndUnread) // the run is followed, not its turns
 			return runGoalFlowPrint(ctx, c, sid, newSessionID == "", startRequest(goalStart, md), outputFormat, verbose, stdout, stderr)
 		}
 		opts.GoalFlow = goalStart

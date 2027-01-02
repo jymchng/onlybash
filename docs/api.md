@@ -273,6 +273,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints, newest first. Without PostgreSQL the newest 20 of each task are kept. |
 | `POST` | `/v1/sessions/details` | What a list of conversations shows beside the titles: body `{"session_ids": ["…"]}`, answer `{"sessions": [{"session_id","title","title_auto","branch","background","bytes"}]}`; `bytes` is the size of the transcript, sessions that are not here are left out |
 | `POST` | `/v1/sessions/search` | Find what was said: body `{"query": "…", "session_ids": ["…"]}`; with `"seen": true` only what a person sees of a prompt counts, not what the run added to it for the model. Reads the named sessions' transcripts in that order and streams one JSON object per line (`application/x-ndjson`): `{"session_id","role","text"}` for the first `user` or `assistant` line that has the phrase (case ignored, at most 240 characters around it), or the query itself when it is the address of a pull request in the session's `pull_requests`, `{"session_id","problem"}` (`unreadable`: damaged; `missing`: no transcript on this server), `{"searched":N}` as progress, and at the end `{"done":true,"searched":N,"bytes":B}`. An answer without `done` was cut off. Close the request to stop the reading (PRD-077). |
+| `GET` | `/v1/sessions/{session_id}/messages/{message_id}` | Which turn read a message that was posted with an `id` (capability `messages.turn`): `200 {"id","status":"queued"}` while none has, `{"id","status":"read","task_id":"…"}` then: the turn it was posted to, or a later one when that ended without reading it; `"blocked":true` when a `UserPromptSubmit` hook kept it from the model. `404` for a message that the server does not know, or not any more. |
 | `DELETE` | `/v1/sessions/{session_id}/messages` | Take back messages that a person posted and the turn has not read: `?id=` for each. `200 {"withdrawn":[…]}` names those that the turn will not read any more; one that is missing there was read, or its turn is over. `400` without an `id`. |
 | `POST` | `/v1/sessions/{session_id}/shell-output` | Put a command that the person ran, with its output, into the conversation without an answer: body `{"text": "…"}`. `200 {"status":"kept"}`: it is a user entry at the end of the transcript, and the model reads it with the next prompt. `202 {"status":"queued"}`: a turn runs and reads it. `409` while a turn starts or ends: try again. `400` for empty text. `?id=` is the id under which the same output was posted to the turn before: then it is not there twice, and it stays when that turn ends without having read it. The TUI does this with what still waits when a person leaves a conversation. |
 | `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`, with the arrays `file_mentions` and `named_files` for what a person typed in it (as the task metadata; used only by a server with local projects); `?task_id=` names the turn, for a session in which two run (without it the newest gets it); `?from_agent=true` says that no person wrote it: it authorizes nothing in auto mode, and neither does a message from [a program of the agent](configuration.md#programs-of-the-agent); `?shell_output=true` that it is a command which the person ran, with its output: it becomes a user entry of its own. The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; an `id` that the turn has already is not queued twice. `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
@@ -583,7 +584,8 @@ set the run's attempt budget, per-phase models, goal-list limits and
 whether clarify is skipped; a start's own `skip_clarify` still turns it on.
 A start whose `settings` carry `"goal_flow_headless":"true"` (what
 `onlybash -p --goal-max` sends) offers its phases no `ask_user_question`
-and never parks an approval. With `"no_session_persistence":"true"` a pause
+and never parks an approval. `"goal_flow_mode":"…"` beside it is the
+permission mode of its phases alone: the conversation keeps its own. With `"no_session_persistence":"true"` a pause
 answers `409 workflow_run_not_kept`: the client deletes the session when the
 run stops.
 
@@ -698,7 +700,9 @@ A run's task has the metadata `schedule_id`.
 A schedule with `reminder` was made by the model of the session `session_id`:
 `set`, or `wake` for the next turn of a `/loop` that sets its own pace or of a watch of `/steward`. It runs only
 while the session is open (`status_reason` says when it is not), does not count among the 50, and is removed after its last
-run. Its tasks also have the metadata `reminder`. No request can set the field.
+run. Its tasks also have the metadata `reminder`. With `mode_ceiling` they run in no looser permission mode than that, and
+with `skills_grant_nothing` the `allowed-tools` of a skill allow nothing in them: the limits of the turn that made it. No
+request can set these fields.
 
 ## Approvals
 
@@ -1800,7 +1804,7 @@ settings cannot add one.
 
 * `GET /v1/runtime/info` reports `api_version` (1), `machine_id` and
   `capabilities` (`sessions`, `spawn`, `events.stream`, `messages`,
-  `notices`, `bundles`, `messages.back`, `messages.once`, `settings`, `files`). A host is usable when `api_version` is 1 and it
+  `notices`, `bundles`, `messages.back`, `messages.once`, `messages.turn`, `settings`, `files`). A host is usable when `api_version` is 1 and it
   has `sessions` and `events.stream`.
 * `GET /v1/remote/hosts` → `{hosts: [{name, url, ssh?, description,
   status: ready|unreachable|unauthorized|incompatible|misconfigured,

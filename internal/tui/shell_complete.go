@@ -40,6 +40,9 @@ type shellAid struct {
 	waiting []shellPost
 	echo    string // the line of the command that runs, as it was drawn
 	left    []leftShell
+
+	cut  bool          // the command that runs is stopped for what waits
+	over chan struct{} // closed when it has ended
 }
 
 type shellPath struct {

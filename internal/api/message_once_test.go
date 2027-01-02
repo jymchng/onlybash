@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -48,6 +49,12 @@ func TestMessageSentAgainAfterARestart(t *testing.T) {
 	} {
 		if got := doReq(t, srv.Handler(), http.MethodPost, "/v1/sessions/ses_1/messages"+c.query, map[string]string{"id": c.id, "text": "x"}, nil); got.Code != c.want {
 			t.Errorf("%s%s: %d %s", c.id, c.query, got.Code, got.Body)
+		}
+	}
+	// A sender that waits is told which turn read its message.
+	for id, want := range map[string]string{"msg_in_tsk_read": `"task_id":"tsk_read"`, "msg_own": `"task_id":"tsk_own"`, "msg_new": "not_found"} {
+		if got := doReq(t, srv.Handler(), http.MethodGet, "/v1/sessions/ses_1/messages/"+id, nil, nil); !strings.Contains(got.Body.String(), want) {
+			t.Errorf("%s: %d %s", id, got.Code, got.Body)
 		}
 	}
 }

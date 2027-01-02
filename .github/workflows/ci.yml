@@ -123,6 +123,12 @@ jobs:
           ONLYBASH_TEST_REQUIRE_CHROME: "1" # the runner's own
         run: go test -race -count=1 -tags e2e ./test/e2e/...
 
+      # Here and not among the unit tests: their job is the longest one.
+      - name: the browser UI in Firefox
+        env:
+          ONLYBASH_TEST_REQUIRE_FIREFOX: "1" # the runner's own, with its geckodriver
+        run: go test -count=1 -v -run '^TestPageInFirefox$' ./internal/webui
+
       # People update several times a day, while they work (card #501).
       - name: the newest release hands over to this build, and back
         env:

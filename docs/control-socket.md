@@ -35,7 +35,10 @@ onlybash msg --from codex --reply-to uds:/path.sock <session> "…"
 A session on another machine has no socket here. `onlybash msg box:name "text"`
 sends the message through the host's API instead; `--wait` prints the answer,
 and without it the session that started the remote one gets it. `--status` and
-`--reply-to` work only on this machine.
+`--reply-to` work only on this machine. When the turn at work there ends without
+having read the message, `--wait` prints the answer of the turn that does. An
+OnlyBash on the host that is too old to say which one that is gives an error
+instead (exit code 1); the message is not lost there.
 
 `--from` (or `ONLYBASH_MSG_FROM`) names the sender as the session sees it.
 `--wait` waits for the turn that handles the message (default `--timeout 10m`).

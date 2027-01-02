@@ -237,9 +237,10 @@ func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
 
 // sessionPermissionMode is the mode a session runs with: the one set with
 // PATCH (shift+tab in a terminal) or by a turn, else the one of a turn that
-// has not started yet; empty when neither is known.
+// has not started yet; empty when neither is known. The mode that a run of
+// `onlybash -p` has for itself is not the session's.
 func (s *Server) sessionPermissionMode(ctx context.Context, id string) core.PermissionMode {
-	if m, ok := s.modes.Get(id); ok && m != "" {
+	if m, ok := s.modes.Own(id); ok && m != "" {
 		return m
 	}
 	if t, err := LastModeTask(ctx, s.deps.Store, id); err == nil && t != nil {
@@ -250,7 +251,8 @@ func (s *Server) sessionPermissionMode(ctx context.Context, id string) core.Perm
 
 // LastModeTask is the session's latest task that names a permission mode, a
 // subagent's own only when no other does; nil when none does. A workflow
-// phase's mode is the phase's, not the session's.
+// phase's mode is the phase's, not the session's, and that of a run of
+// `onlybash -p` the run's, unless it began the conversation.
 func LastModeTask(ctx context.Context, st store.Store, sessionID string) (*core.Task, error) {
 	tasks, err := st.ListTasks(ctx, store.TaskFilter{SessionID: sessionID})
 	if err != nil {
@@ -263,6 +265,9 @@ func LastModeTask(ctx context.Context, st store.Store, sessionID string) (*core.
 			continue
 		}
 		if t.ParentTaskID == "" {
+			if first := slices.IndexFunc(tasks, func(t *core.Task) bool { return t.ParentTaskID == "" }); t.Metadata["await_background_agents"] == "true" && t.Metadata[core.MetaSchedule] == "" && i != first {
+				continue
+			}
 			return t, nil
 		}
 		if sub == nil {
