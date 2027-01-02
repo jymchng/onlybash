@@ -142,7 +142,7 @@ func (o ownFiles) resolve(name string) (place, error) {
 	if at.linked && o.run.crowded(at.path) {
 		return at, errLinkCrowded
 	}
-	at.theirs = at.linked && (at.theirs || o.run.theirs(at.path)) || !chosen(jumps, o.run.repository(at.path), at.path)
+	at.theirs = at.linked && (at.theirs || o.run.theirs(at.path)) || !o.run.chosen(jumps, at.path)
 	return at, nil
 }
 
@@ -153,16 +153,28 @@ type jump struct {
 	left     int
 }
 
-// chosen reports whether the person named the file at path, or its folder, in
-// the repository root: by a link from outside it. A repository that was only
-// put into a folder of settings speaks for itself. "" is no repository.
-func chosen(jumps []jump, root, path string) bool {
-	return root == "" || slices.ContainsFunc(jumps, func(j jump) bool {
+// chosen reports whether the person named the file at path, or its folder: by a
+// link from outside the repository that it is in. A repository that was only
+// put into a folder of settings speaks for itself, and so does what its own
+// links lead to, also over links of the person's. Without one it is the
+// person's.
+func (p *project) chosen(jumps []jump, path string) bool {
+	root := p.repository(path)
+	if root == "" {
+		return true
+	}
+	for _, j := range jumps {
+		if p.repository(j.from) != "" {
+			return false
+		}
 		if j.to == "" {
 			j.to = path
 		}
-		return !Within(root, j.from) && Within(root, j.to)
-	})
+		if !Within(root, j.from) && Within(root, j.to) {
+			return true
+		}
+	}
+	return false
 }
 
 // bounds are the folders that the link at path, in the folder dir, must not
