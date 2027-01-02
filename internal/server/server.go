@@ -67,6 +67,7 @@ type Server struct {
 	inbox          *inbox            // fabric inbox consumers (PRD-014)
 	workflows      *workflow.Driver  // workflow runs (PRD-018); nil when off
 	turns          *turnGates        // per-session turn gate and wakes (PRD-065)
+	goals          *goalKeeper       // goals that go on without a terminal (card #544)
 	schedules      *scheduler        // scheduled prompts (PRD-063); nil on a shared server
 	snapshots      *snapshot.Manager // file snapshots per turn (PRD-059)
 
@@ -268,6 +269,8 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetModes(s.modes)
 	s.turns = newTurnGates(s, opts.clock)
 	apiSrv.SetTurnGate(s.turns)
+	s.goals = newGoalKeeper(s, opts.clock)
+	apiSrv.GoalKept = s.goals.handedOver
 	if s.schedules = newScheduler(s, opts.clock); s.schedules != nil {
 		apiSrv.SetSchedules(s.schedules) // Serve starts it
 	}
@@ -356,6 +359,7 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	s.touch()
 	s.schedules.start()
+	s.goals.start()
 	h := s.Handler()
 	s.httpServer = &http.Server{
 		ConnContext: rememberOrigin,
@@ -402,7 +406,7 @@ func (s *Server) Activity() (tasks, backgroundShells int) {
 	if s.executor != nil {
 		tasks = s.executor.Active()
 	}
-	tasks += s.turns.pending()
+	tasks += s.turns.pending() + s.goals.pending()
 	if s.shells != nil {
 		backgroundShells = s.shells.RunningBackground()
 	}
@@ -424,7 +428,7 @@ func (s *Server) IdleFor() time.Duration {
 	if s.executor != nil && s.executor.Active() > 0 {
 		return 0
 	}
-	if s.turns.pending() > 0 || (s.shells != nil && (s.shells.Watched() > 0 || len(s.shells.RunningScripts()) > 0)) {
+	if s.turns.pending()+s.goals.pending() > 0 || (s.shells != nil && (s.shells.Watched() > 0 || len(s.shells.RunningScripts()) > 0)) {
 		return 0
 	}
 	if s.workflows != nil && s.workflows.Waiting() > 0 {
@@ -458,6 +462,7 @@ func (s *Server) DataDir() (string, error) {
 // stopWork stops the schedules and every running task, once.
 func (s *Server) stopWork() {
 	s.stopOnce.Do(func() {
+		s.goals.close()
 		s.schedules.close() // no new turns from here on
 		s.turns.close()
 		// Workflow runs are paused (daemon_stopped) before their phase tasks

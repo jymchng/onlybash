@@ -95,6 +95,10 @@ func (m *model) clearCommand(args string) tea.Cmd {
 	}
 
 	cmds := []tea.Cmd{m.endConversation("clear")}
+	if r := m.keptGoal(); r != nil {
+		text += "\n" + i18n.T("Goal removed: ") + r.Condition
+		cmds = append(cmds, m.clearRemoteGoal())
+	}
 	m.startSource = "clear"
 	if name != "" && old != "" && m.opts.Client != nil {
 		text += "\n" + i18n.F("It is now named %q.", name)

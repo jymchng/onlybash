@@ -2518,7 +2518,8 @@ the refusal stays, unless a `PermissionRequest` hook or
 `--permission-prompt-tool` allows the command past those counts. What a deny
 rule refuses is never offered, nor is a dangerous removal (below): it always
 has its own question. With `denyInsteadOfPrompting` it is refused in every mode. Restarting the daemon forgets the list and the
-approvals. To let a command through from now on, add an allow rule: `a` in Recently blocked does it for that command.
+approvals. To let a command through from now on, add an allow rule: `a` in Recently blocked does it for that command. For the scripts of your own skills, see
+[this answer](guides/questions-answered.md#auto-mode-blocks-the-scripts-of-my-own-skills-how-do-i-let-them-run).
 
 ### Allowed commands that write a file
 

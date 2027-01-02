@@ -116,7 +116,9 @@ allow rules as in `permissions.allow`, with these limits:
 
 - A `deny` or `ask` rule of yours goes first, and what is
   [always asked about](configuration.md#dangerous-removals) stays so.
-- [Auto mode's judge](configuration.md#auto-mode) still reads each command, and may block it.
+- [Auto mode's judge](configuration.md#auto-mode) still reads each command, and may block it. To let the
+  scripts of your own skills run there, see
+  [this answer](guides/questions-answered.md#auto-mode-blocks-the-scripts-of-my-own-skills-how-do-i-let-them-run).
 - A project's skill allows nothing before you have
   [trusted](configuration.md#trusting-a-folder) the repository.
 - No skill allows what approves hooks, servers or folders.

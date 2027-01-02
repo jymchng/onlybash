@@ -182,6 +182,40 @@ func TestMessageReadInTime(t *testing.T) {
 	}
 }
 
+// Who waits for the answer to a message that the turn at work reads gets what
+// that turn says after it, not what it said before.
+func TestWaitForAMessageReadInTime(t *testing.T) {
+	t.Setenv("ONLYBASH_SOCKET_DIR", shortDir(t))
+	calls := make(chan func(), 1)
+	w, _ := unreadHarness(t, Options{ControlSockets: true}, func(model.Request) *model.Response {
+		select {
+		case fn := <-calls:
+			fn()
+		default:
+		}
+		return nil
+	})
+	sid := w.session(interactive)
+	got := make(chan *ctlsock.Response, 1)
+	calls <- func() {
+		go func() {
+			resp, err := ctlsock.Call(context.Background(), ctlsock.PathFor(sid), ctlsock.Request{Op: "send", Message: "are you there?", From: "codex", Wait: true, TimeoutSec: 15})
+			if err != nil {
+				t.Error(err)
+			}
+			got <- resp
+		}()
+		eventually(t, "message queued", func() bool { return w.srv.shells.NextMessage(sid) != nil })
+	}
+	id := w.mustSubmit(sid, "work", interactive)
+	if resp := <-got; resp == nil || resp.Status != "queued" || resp.TaskID != id || !strings.Contains(resp.Output, "are you there?") {
+		t.Errorf("answer = %+v, want that of %s", resp, id)
+	}
+	if n := len(w.messageTurns(sid)); n != 0 {
+		t.Errorf("%d more turns", n)
+	}
+}
+
 // Who stops a turn does not see the session go on by itself; the next turn
 // reads the message.
 func TestMessageAfterAStoppedTurn(t *testing.T) {

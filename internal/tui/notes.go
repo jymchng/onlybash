@@ -44,6 +44,7 @@ func (m *model) handleNote(n client.Notification) tea.Cmd {
 		if n.Type == "session.changed" && n.SessionID == m.permissionSession() {
 			m.notePerm = true // perhaps its mode, changed in another terminal
 		}
+		m.noteWentBack(&n)
 		if m.noteDirtyTasks {
 			m.noteDirtyTasks = false
 			m.noteDirtySessions = true
@@ -79,6 +80,7 @@ func (m *model) applyDebouncedNote() tea.Cmd {
 	if !dirty {
 		return tea.Batch(cmds...)
 	}
+	cmds = append(cmds, m.readWentBack())
 	if !m.running {
 		// A task that changed may be a message another agent sent to this
 		// session (send_message, its control socket): show it at once.

@@ -6,6 +6,56 @@ import (
 	"testing"
 )
 
+// While a turn runs its patch, and the session's, has what the files are now.
+func TestPatchWhileATurnRuns(t *testing.T) {
+	e := newEnv(t)
+	e.repo(map[string]string{"a.txt": "one\n"})
+	patch := func(task string) *Patch {
+		t.Helper()
+		p, err := e.m.Patch(context.Background(), "ses_a", task)
+		if err != nil {
+			t.Fatalf("%q: %v", task, err)
+		}
+		return p
+	}
+	e.turn("ses_a", "tsk_1", func() {
+		if p := patch(""); p.Text != "" || p.Behind {
+			t.Errorf("before a change: %+v", p)
+		}
+		e.write("a.txt", "two\n")
+		for _, task := range []string{"", "tsk_1"} {
+			if p := patch(task); !strings.Contains(p.Text, "+two") || p.Behind || p.Root == "" {
+				t.Errorf("%q in the first turn: %+v", task, p)
+			}
+		}
+		e.write("a.txt", "one\n")
+		if p := patch(""); p.Text != "" {
+			t.Errorf("a change that was taken back: %+v", p)
+		}
+		e.write("a.txt", "two\n")
+	})
+	e.turn("ses_a", "tsk_2", func() {
+		e.write("new.txt", "hello\n")
+		if p := patch(""); !strings.Contains(p.Text, "+two") || !strings.Contains(p.Text, "+hello") {
+			t.Errorf("in the second turn: %+v", p)
+		}
+		if p := patch("tsk_1"); strings.Contains(p.Text, "+hello") || !strings.Contains(p.Text, "+two") {
+			t.Errorf("of the turn that is over: %+v", p)
+		}
+		// The files cannot be looked at: what is over, and that it is not all.
+		e.m.limits.Look = 0
+		if p := patch(""); !p.Behind || strings.Contains(p.Text, "+hello") || !strings.Contains(p.Text, "+two") {
+			t.Errorf("without a look: %+v", p)
+		}
+		if _, err := e.m.Patch(context.Background(), "ses_a", "tsk_2"); err == nil || !strings.Contains(err.Error(), "while the turn runs") {
+			t.Errorf("without a look, of the turn: %v", err)
+		}
+	})
+	if p := patch(""); p.Behind || !strings.Contains(p.Text, "+hello") {
+		t.Errorf("when all are over: %+v", p)
+	}
+}
+
 func TestPatchOfATurnAndTheSession(t *testing.T) {
 	e := newEnv(t)
 	e.repo(map[string]string{"a.txt": "one\n", "mine.txt": "x\n"})

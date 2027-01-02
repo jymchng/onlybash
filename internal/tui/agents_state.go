@@ -473,7 +473,7 @@ func (m *model) ensurePolling() tea.Cmd {
 
 // needsPolling reports whether anything on screen can still change.
 func (m *model) needsPolling() bool {
-	if m.running || m.viewKey != "" || m.overlay != nil {
+	if r := m.keptGoal(); m.running || m.viewKey != "" || m.overlay != nil || r != nil && r.Status != core.GoalPaused {
 		return true
 	}
 	for _, e := range m.subagents {

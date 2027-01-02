@@ -18,7 +18,12 @@ import (
 // pageLab serves the page beside the stand-in. spoil can answer in place of
 // the server.
 func pageLab(t *testing.T, spoil func(w http.ResponseWriter, r *http.Request) bool) string {
-	s, page := newStandIn(), Handler()
+	return pageOf(t, newStandIn(), spoil)
+}
+
+// pageOf is pageLab with a stand-in that the test goes on with.
+func pageOf(t *testing.T, s *standIn, spoil func(w http.ResponseWriter, r *http.Request) bool) string {
+	page := Handler()
 	srv := lab.Serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if spoil != nil && spoil(w, r) {
 			return
@@ -233,6 +238,13 @@ func TestChangesPage(t *testing.T) {
 		p.Sees(first)
 		open(id)
 		p.Sees(want)
+	}
+	// While a turn runs, when its own files could not be looked at in time.
+	for name, p := range map[string]*chrome.Page{"phone": p, "desk": p.BesideDesk()} {
+		p.Go(address + "#/c/ses_retry/changes")
+		p.Sees("1 file changed, 18 lines added, 2 lines removed.")
+		p.Sees("What the turn that runs now changed is not in it yet")
+		p.Shot("behind-" + name)
 	}
 	for _, bad := range p.Wrong() {
 		t.Errorf("in the page: %s", bad)
