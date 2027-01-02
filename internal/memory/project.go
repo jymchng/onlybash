@@ -174,6 +174,15 @@ func (p *project) limit(path string) string {
 	return ""
 }
 
+// repository is the top of the repository that holds path, without links, or ""
+// for none and for the person's own.
+func (p *project) repository(path string) string {
+	if c := checkoutOf(path); c != nil && !p.isSettings(c) {
+		return c.root
+	}
+	return ""
+}
+
 // isSettings reports whether a folder of settings is in the checkout c, which
 // is then the person's own.
 func (p *project) isSettings(c *checkout) bool {
