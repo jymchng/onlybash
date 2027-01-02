@@ -13,25 +13,17 @@ package tui
 // agent, so no sandbox or approval applies.
 
 import (
-	"bytes"
-	"context"
-	"errors"
 	"fmt"
 	"math"
 	"os"
 	"os/exec"
 	goruntime "runtime"
 	"strings"
-	"sync"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
-	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/i18n"
-	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/shell"
 )
 
@@ -53,6 +45,8 @@ type shellDoneMsg struct {
 	exitCode int
 	err      error // the command could not be started
 	stopped  bool  // by the person: the output is what there was so far
+
+	live *liveShell // the run it is the end of
 }
 
 // enterShellMode switches the prompt to shell mode.
@@ -105,74 +99,6 @@ func userShell(want string) string {
 	return shell.Path()
 }
 
-// shellBuffer can be read while the command writes.
-type shellBuffer struct {
-	mu sync.Mutex
-	b  bytes.Buffer
-}
-
-func (b *shellBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.b.Write(p)
-}
-
-func (b *shellBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.b.String()
-}
-
-// runShell runs command in sh, a shell of userShell. ctx cancels it (esc, ctrl+c).
-func runShell(ctx context.Context, sh, command, directory string) tea.Cmd {
-	return func() tea.Msg {
-		if why := shell.RefusesFolder(sh, directory); why != "" {
-			return shellDoneMsg{command: command, err: errors.New(why)}
-		}
-		cmd := shell.Command(context.Background(), sh, command)
-		cmd.Dir = directory
-		cmd.Env = envvar.WithoutTelemetry(os.Environ())
-		if s := config.FlagSettings(); s != nil && len(s.Env) > 0 {
-			for name, value := range s.Env {
-				cmd.Env = append(cmd.Env, name+"="+value)
-			}
-		}
-		var stdout, stderr shellBuffer
-		cmd.Stdout, cmd.Stderr = &stdout, &stderr
-		cmd.Stdin = nil
-		sandbox.KillAll(cmd) // a group of its own: esc would stop the shell and leave what it runs
-		if goruntime.GOOS != "windows" {
-			cmd.WaitDelay = 0 // "server &" may go on
-		}
-		done := shellDoneMsg{command: command}
-		over, err := sandbox.Start(cmd)
-		if err == nil {
-			ended := make(chan error, 1)
-			go func() { ended <- cmd.Wait(); over() }()
-			select {
-			case err = <-ended:
-			case <-ctx.Done():
-				done.stopped = true
-				_ = sandbox.KillGroup(cmd.Process.Pid)
-				select {
-				case <-ended:
-				case <-time.After(time.Second): // something left the group and holds the output open
-				}
-			}
-		}
-		done.stdout, done.stderr = stdout.String(), stderr.String()
-		var exitErr *exec.ExitError
-		switch {
-		case err == nil:
-		case errors.As(err, &exitErr):
-			done.exitCode = exitErr.ExitCode()
-		default:
-			done.err = err
-		}
-		return done
-	}
-}
-
 // startShell echoes "! cmd" and runs it.
 func (m *model) startShell(command string) tea.Cmd {
 	if host := m.host(); host != "" {
@@ -180,14 +106,14 @@ func (m *model) startShell(command string) tea.Cmd {
 	}
 	m.shellAid.echo = RenderShellCommand(&m.opts, command)
 	m.history = append(m.history, m.shellAid.echo)
-	ctx, cancel := context.WithCancel(context.Background())
-	m.shellCancel = cancel
+	l := m.newLiveShell(command)
+	m.shellCancel = l.stop
 	m.shellRunning = true
-	run, over := runShell(ctx, userShell(m.opts.screen().DefaultShell), command, m.shellDir()), make(chan struct{})
-	m.shellAid.over, m.shellAid.cut = over, false
+	over := make(chan struct{})
+	m.shellAid.live, m.shellAid.over, m.shellAid.cut = l, over, false
 	return func() tea.Msg {
 		defer close(over)
-		return run()
+		return l.run()
 	}
 }
 
@@ -203,6 +129,16 @@ func (m *model) shellDir() string {
 // hands it to the model, which answers it: the running turn, or a new one.
 // With respondToBashCommands false it waits for the next prompt instead.
 func (m *model) finishShell(msg shellDoneMsg) tea.Cmd {
+	if l := msg.live; l != nil {
+		if l.moving { // whose it is shows when the daemon has answered
+			l.done = &msg
+			return nil
+		}
+		go l.close()
+		if l != m.shellAid.live {
+			return nil // one that was stopped, and another runs by now
+		}
+	}
 	interrupted := !m.shellRunning
 	m.shellRunning = false
 	if m.shellCancel != nil {
@@ -237,14 +173,27 @@ func (m *model) finishShell(msg shellDoneMsg) tea.Cmd {
 	return m.submit(input)
 }
 
-// interruptShell stops a running shell-mode command.
-func (m *model) interruptShell() {
+// interruptShell stops a running shell-mode command. As in Claude Code its line
+// goes back into the prompt, unless something is typed there or waits; with Esc
+// it goes from the conversation then, ctrl+c leaves it there as interrupted.
+func (m *model) interruptShell(key string) {
 	if m.shellCancel != nil {
 		m.shellCancel()
 		m.shellCancel = nil
 	}
 	m.shellRunning = false
-	m.history = append(m.history, shellInterrupted(&m.opts))
+	a := m.shellAid
+	back := a.live != nil && !m.hasDraft() && !m.shellMode && len(m.queued)+len(m.posted) == 0
+	if back {
+		m.enterShellMode()
+		m.setComposed(a.live.command)
+		m.input.CursorEnd()
+	}
+	if last := len(m.history) - 1; back && key == "esc" && last >= 0 && m.history[last] == a.echo && m.opts.ScreenReader == "" {
+		m.history = m.history[:last:last]
+		return
+	}
+	m.showShellBlock(shellInterrupted(&m.opts))
 }
 
 func shellInterrupted(o *Options) string {
@@ -450,7 +399,7 @@ func (m *model) handleShellKey(key string) (tea.Cmd, bool) {
 		m.enterShellMode()
 		return nil, true
 	case m.shellRunning && key == "esc":
-		m.interruptShell()
+		m.interruptShell(key)
 		return nil, true
 	case m.shellMode && empty && (key == "backspace" || key == "esc"):
 		m.leaveShellMode()

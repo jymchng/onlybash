@@ -327,7 +327,25 @@ func TestDay(t *testing.T) {
 	w.starts("sleep.exe")
 	c.press("<esc>")
 	w.gone("sleep.exe", "after esc in a command of the person")
+	c.shows("! for shell mode") // its line is back in the prompt
 	c.save("own-command")
+	c.press("<ctrl+u>")
+	c.press("<esc>")
+	c.shows("bypass", ready)
+
+	c.press("!sleep 95 | cat<enter>")
+	w.starts("sleep.exe")
+	c.press("<ctrl+b>")
+	c.shows("manually backgrounded", "1 shell", ready)
+	c.save("own-command-in-background")
+	c.press("<down>")
+	c.press("<enter>")
+	c.shows("x to stop")
+	c.press("x")
+	w.gone("sleep.exe", "after x on a command of the person in the background")
+	c.press("<esc>")
+	c.shows("was stopped by the user", "</task-notification>", ready) // and the turn that tells the agent is over
+	c.save("own-command-stopped")
 
 	deep := strings.Repeat("a long folder name/", 9)
 	c.press("run: mkdir -p '" + deep + "' && printf deep > '" + deep + "file.txt'<enter>")

@@ -1,0 +1,40 @@
+
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  Opus 5.6 with high effort · API Usage Billing
+ ▝▝   ▝▝   ~/.claude/jobs/26c68749/tmp/ccsee/work
+
+
+! sleep 300
+  ⎿  Command was manually backgrounded by user with ID: b9l5i64ow. Output is being written to:
+     /data/tmp/claude-1000/-data-home--claude-jobs-26c68749-tmp-ccsee-work/38759524-88ea-446d-841e-9
+     02bc6bc8d61/tasks/b9l5i64ow.output.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Background work is running
+  The following will stop when you exit:
+
+  shell · sleep 300
+
+  ❯ 1. Exit and stop tasks
+    2. Move to background and exit
+    3. Stay
+
+  enter to confirm · esc to cancel

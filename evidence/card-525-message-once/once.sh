@@ -1,3 +1,4 @@
+[[ "${D:-}" == /*/?* ]] || { echo "steps for bench.sh, not to be run alone" >&2; exit 2; } # without D every process would match below
 dm(){ (cd $D/there/proj; $Y $BIN daemon "$@" 2>&1); }
 kill $B; Y="${Y% ONLYBASH_API_TOKEN=*}"; dm ensure >/dev/null
 trap 'dm stop >/dev/null; kill $S 2>/dev/null; sleep 1; p=$(grep -lz "^ONLYBASH_HOME=$D/" /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3); [ -z "$p" ] || { echo "left: $p"; kill $p; }' EXIT

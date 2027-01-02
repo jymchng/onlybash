@@ -596,11 +596,28 @@ working directory and with the user's own permissions — the user acting, not
 the agent — echoes it as `! <command>` with a `⎿` block of stdout and red
 stderr (30 lines, then `… +N lines`), then sends the command and its output
 to the model as the next turn in `<bash-input>` / `<bash-stdout>` /
-`<bash-stderr>` tags, at most 30,000 bytes of each. `Esc` or `Ctrl+C` stops a
-running command, and the model hears nothing of it. A line pasted as `!cmd` runs
+`<bash-stderr>` tags, at most 30,000 bytes of each. A line pasted as `!cmd` runs
 the same way. In a conversation on a [remote host](configuration.md#remote-hosts)
 (`onlybash attach box:demo`) `!` runs nothing and says so: the shell would be this
 computer's, not the host's.
+
+While the command runs, its last five lines and its time stand under it
+(`… +3 lines (7s)`, `Running… (3s)` before it prints anything). As in Claude Code:
+
+- `Ctrl+B` moves it to the background (`ctrl+b twice` inside tmux). It becomes a
+  background shell of the conversation like the agent's: the footer counts it, `↓`
+  and Enter show its output and stop it, and the agent hears of its end. Nothing
+  answers at once; your next message tells the model where the command is. It goes on
+  when you close the terminal or open another conversation, and ends with the
+  daemon, or after 24 hours. That needs the daemon of this computer:
+  with `--server` elsewhere a `!` command cannot be moved.
+- `Esc` stops it, with all that it started, takes the line out of the conversation
+  and puts it back into the prompt. `Ctrl+C` does the same and leaves the line in the
+  conversation as interrupted. When you have typed something meanwhile, or a message
+  waits, the prompt stays as it is. The model hears nothing of a stopped command.
+
+A command that you did not move ends with the terminal. OnlyBash keeps the first
+64 MB of what one command prints; the command itself goes on.
 
 What you type while the command runs waits for it, as in Claude Code: it is shown as
 queued, the model reads the output first, and your messages go to that turn. `Ctrl+X`
@@ -1022,7 +1039,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `Tab` in a permission prompt | On `Yes` or `No`: open or close the comment field (see "Permission prompt"). |
 | `/` | Open the slash-command menu (filters as you type). A `/` that opens a word anywhere in the prompt completes a command under the caret, as Claude Code: `/goal /st` picks `/status`, `hi /st` picks `/status` and keeps `hi `; a slash inside a path or URL never opens it. A row is marked when the letters start a command's name or alias, or a word in it; `:`, `_` and `-` may be left out (`/adddir`, `/dir` and `/new` mark `/add-dir`, `/add-dir` and `/clear`). `Tab` takes it into the prompt, replacing only the `/token`; Enter runs it. After a typo the closest names are listed and none is marked: `Tab` or the arrows take one. When no row is marked, Enter submits: a name nobody knows answers `Unknown command: /name`, with the closest one, and starts no turn. |
 | `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), their [resources](skills-and-mcp.md#resources-and-prompts) as `@server:uri`, and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space, in front of what stands behind the cursor. When nothing matches, `Enter` sends the prompt. A file goes along with the prompt: see [Files in a prompt](#files-in-a-prompt). Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
-| `Ctrl+B` | While a foreground Bash call runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |
+| `Ctrl+B` | While a foreground Bash call or a `!` command runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
 | `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model; `Tab` completes earlier lines and paths. |
 | `/<skill> [$ARGUMENTS]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits; behind `/effort` it opens the list of its levels. Once a command name or skill is complete and a space is typed, its argument hint shows dim after the prompt — a skill's `argument-hint` frontmatter (`/deploy  [env]`) or a builtin's syntax (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`) — and disappears as soon as an argument is typed. |

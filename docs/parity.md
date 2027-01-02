@@ -550,7 +550,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Key or part | Status | Difference, and proof |
 | --- | --- | --- |
-| a message sent while a `!` command or `/compact` runs | same | it waits, and all that wait go as one turn; `Ctrl+X` `Ctrl+S` stops a `!` command and sends them, with its output so far (what Claude Code sends of it was not seen). No `Ctrl+B` twice to move a `!` command to the background (`internal/tui/queue_together_test.go`) |
+| a message sent while a `!` command or `/compact` runs | same | it waits, and all that wait go as one turn; `Ctrl+X` `Ctrl+S` stops a `!` command and sends them, with its output so far (what Claude Code sends of it was not seen). (`internal/tui/queue_together_test.go`) |
+| a `!` command while it runs: its last lines and time, `Ctrl+B`, `Esc`, `Ctrl+C` | same | as 2.1.355 shows it (`evidence/card-538/background`). One in the background goes on after the terminal closes, where Claude Code asks whether to stop it. What the model is told when `Ctrl+B` is pressed was not seen in Claude Code (`internal/tui/shell_live_test.go`, `internal/ownshell`) |
 | `!`: `Tab` from earlier lines, the list of paths | same | `internal/tui/shell_complete.go`; `Tab` again shows an older line (run) |
 | `Enter`, `Ctrl+J`, `Esc`, `Ctrl+C`, `Ctrl+L`, `Ctrl+G`, `Ctrl+S`, `Ctrl+V`, `Ctrl+B`, `Ctrl+Z`, `Ctrl+X Ctrl+K`, `Ctrl+X Ctrl+S`, `Ctrl+X Enter`, `Shift+Tab`, `Tab`, `↓`, `?`, `!`, `/`, `@` | same | [Interaction](tui.md#interaction), `internal/tui/app.go` (run) |
 | `Enter` with the command menu open | same | runs the marked command; none is marked after a typo ([Interaction](tui.md#interaction), `internal/tui/slash_enter_test.go`) |

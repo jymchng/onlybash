@@ -11,6 +11,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/ownshell"
 	"github.com/jymchng/onlybash/internal/remote"
 	"github.com/jymchng/onlybash/internal/remote/sshtest"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -27,6 +28,9 @@ func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
 		if os.Args[1] == sandbox.HelperArg {
 			os.Exit(sandbox.RunHelper(os.Args[2:]))
+		}
+		if os.Args[1] == ownshell.Arg {
+			os.Exit(ownshell.Main(os.Args[2:]))
 		}
 		if os.Args[1] == script.EngineArg {
 			os.Exit(engine.Main(os.Stdin, os.Stdout))

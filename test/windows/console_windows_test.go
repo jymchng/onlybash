@@ -150,7 +150,7 @@ func (c *console) resizeTo(width, height int) {
 
 // keys as a terminal sends them. An escape comes as Windows Terminal sends it,
 // as a key that goes down and up: a lone 0x1b joins the next character.
-var keys = strings.NewReplacer("<enter>", "\r", "<esc>", "\x1b[27;1;27;1;0;1_\x1b[27;1;27;0;0;1_", "<up>", "\x1b[A", "<down>", "\x1b[B", "<ctrl+c>", "\x03", "<ctrl+b>", "\x02", "<ctrl+o>", "\x0f", "<tab>", "\t", "<shift+tab>", "\x1b[Z")
+var keys = strings.NewReplacer("<enter>", "\r", "<esc>", "\x1b[27;1;27;1;0;1_\x1b[27;1;27;0;0;1_", "<up>", "\x1b[A", "<down>", "\x1b[B", "<ctrl+c>", "\x03", "<ctrl+b>", "\x02", "<ctrl+o>", "\x0f", "<ctrl+u>", "\x15", "<tab>", "\t", "<shift+tab>", "\x1b[Z")
 
 // press types text at once; <enter> and the like are keys, each on its own.
 func (c *console) press(text string) {

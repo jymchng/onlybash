@@ -447,6 +447,10 @@ func (e *EngineImpl) shellOutputTool(cfg *Config) tool {
 				data["note"] = "The output is " + monitorNote + ". Plugin: " + info.Monitor
 			}
 			r := toolResult{Data: data}
+			if info.Own {
+				data["note"] = ownNote
+				return r
+			}
 			noteSandbox(cfg, &r, info.Unsandboxed, info.ReadOnly)
 			if !info.Unsandboxed {
 				e.noteClosed(cfg, &r, cfg.Workspace)

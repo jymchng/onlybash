@@ -1,0 +1,30 @@
+
+● Background command "for i in $(seq 1 14); do echo line$i; sleep 1; done" completed (exit code 0)
+Thought for 0s
+
+● Hello from the stand-in. You said: background command ended; see the task notification above.)
+
+✻ Brewed for 0s · done 11:29 · 120 tokens
+
+! echo a; echo b; sleep 977
+  ⎿  Interrupted
+
+! sleep 977
+  ⎿  Interrupted
+
+! sleep 977
+  ⎿  Command was manually backgrounded by user with ID: sh_7633646b15f39a6d. You will be told when
+     it ends; read its output with shell_output.
+
+❯ a message
+
+Thought for 0s
+
+● Hello from the stand-in. You said: a message
+
+✻ Pondered for 0s · done 11:29 · 120 tokens · 1 shell still running
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · 1 shell · ← for agents · ↓ to manage
+

@@ -194,6 +194,9 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 		m.shellSeen = map[string]bool{}
 	}
 	wake := false
+	// The server starts a turn only after one of the person's: a "!" command can
+	// be all there is so far.
+	first := m.shellAid.made != "" && m.shellAid.made == m.sessionID && len(m.rootTasks) == 0
 	for _, s := range msg.shells {
 		if !s.Background || s.State == "running" || m.shellSeen[s.ID] {
 			continue
@@ -210,7 +213,7 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 			notice = core.MonitorNotice
 		}
 		row := noticeRow(&m.opts, notice(s.Title(), s.State == "killed", s.ExitCode))
-		if s.WakeHeld {
+		if s.WakeHeld && !first {
 			row = strings.TrimSuffix(row, "\n") + m.styles.dim.Render(i18n.T(" · the agent will hear of it with your next message")) + "\n"
 		}
 		m.history = append(m.history, row)
@@ -225,7 +228,7 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 	if m.runs != nil && m.runs.run != "" {
 		cmds = append(cmds, m.loadRun(m.runs.run), m.loadCalls())
 	}
-	if wake && !m.serverWakes && !m.running && m.question == nil {
+	if wake && (!m.serverWakes || first) && !m.running && m.question == nil {
 		// Nothing is running: start a turn so the agent hears of it, as
 		// Claude Code does. The server adds the notice to the prompt.
 		m.startTurn()

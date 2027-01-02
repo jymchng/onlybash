@@ -834,7 +834,7 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 		m.counting = true
 		cmd = tea.Batch(cmd, tea.Tick(time.Second, func(time.Time) tea.Msg { return countdownMsg{} }))
 	}
-	if !m.animScheduled && m.animationVisible() {
+	if !m.animScheduled && m.animationDue() {
 		m.animScheduled = true
 		cmd = tea.Batch(cmd, m.animTick())
 	}
@@ -1046,8 +1046,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if cmd, ok := m.backgroundAgentShell(); ok {
 				return m, cmd
 			}
-		} else if msg.String() == "ctrl+b" && m.commandRuns() {
-			return m, m.backgroundNow()
+		} else if msg.String() == "ctrl+b" && (m.commandRuns() || m.canMoveShell()) {
+			return m, m.allToBackground()
 		}
 		if m.panelFocus {
 			if cmd, ok := m.handlePanelKey(key); ok {
@@ -1096,7 +1096,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				return m, nil
 			}
 			if m.shellRunning {
-				m.interruptShell()
+				m.interruptShell(key)
 				return m, nil
 			}
 			if m.running && m.opts.Attached && m.viewKey == "" {
@@ -1467,6 +1467,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case shellDoneMsg:
 		return m, m.finishShell(msg)
+	case shellMovedMsg:
+		return m, m.shellMoved(msg)
 
 	case shellsMsg:
 		return m, m.applyShells(msg)
@@ -1586,7 +1588,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case animTickMsg:
 		m.animScheduled = false
-		if m.animationVisible() {
+		if m.animationDue() {
 			m.advanceAnimation(time.Now())
 		}
 		return m, nil
@@ -3467,7 +3469,7 @@ func (m *model) layout() (string, []footerSpan) {
 			Agents:     m.agents,
 			Remote:     m.remoteAgents,
 			RemoteHost: m.remoteHost,
-			Running:    m.running,
+			Running:    m.running || m.shellRunning,
 			Manage:     panel != "" && !m.panelFocus,
 			EscToStop:  viewed != nil && viewed.live() && viewed.TaskID != "",
 			FlowPauses: m.flow.active() && m.flow.run.State == core.WorkflowRunning && m.flowPhaseTask(),

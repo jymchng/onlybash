@@ -183,6 +183,17 @@ func TestAProgramsRequestHasItsLimits(t *testing.T) {
 					t.Errorf("the %s turn has the ceiling %q, want %q", turn, k.Metadata[metaModeCeiling], c.want)
 				}
 			}
+			// A "!" command of the person, in this conversation or its own.
+			person := c.loose && c.says == "" && c.env == nil
+			for _, in := range []string{to, c.session} {
+				if in == "" {
+					continue
+				}
+				got := posts(t, c.session, c.socket, "/v1/sessions/"+in+"/own-commands", c.loose, c.says, map[string]string{"id": "0123456789abcdef"}, c.env...)
+				if want := map[bool]int{true: http.StatusNotFound, false: http.StatusForbidden}[person]; got.Code != want {
+					t.Errorf("a command handed over: %+v, want %d", got, want)
+				}
+			}
 			got := posts(t, c.session, c.socket, "/v1/sessions/"+to+"/subtasks", c.loose, c.says, map[string]string{"task": "look"}, c.env...)
 			var sub api.Subtask
 			_ = json.Unmarshal([]byte(got.Body), &sub)

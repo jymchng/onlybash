@@ -15,6 +15,7 @@ OnlyBash keeps everything that belongs to a user in **`~/.onlybash`**
 | `daemon/last-ending.json` | When and how the last daemon ended unexpectedly; `onlybash doctor` shows it. |
 | `daemon/stderr` | What Go prints as a daemon dies. The next start moves the safe part into `crashes/` and empties it. |
 | `sessions/` | Session workspaces (the default `dataDir`). |
+| `own-commands/` | Your `!` commands while they run: the line, its output so far, and who has it, the terminal or the daemon. A folder goes when its command has ended. Sandboxed commands do not see it. |
 | `telemetry-id` | A random id for [monitoring.md](monitoring.md), made only when you turn the export on. |
 | `snapshots/` | File snapshots, one private git repository per project (mode 0700); see [File snapshots](#file-snapshots). |
 

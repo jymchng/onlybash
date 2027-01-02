@@ -415,7 +415,7 @@ func (m *model) appendLive(body string) string {
 		body += layoutText("     "+m.styles.dim.Render(ctrlBHint())+"\n", m.contentWidth())
 	}
 	if m.shellRunning {
-		body += "  " + m.styles.dim.Render("⎿  Running…") + "\n"
+		body += m.liveShellBlock()
 	}
 	return body
 }

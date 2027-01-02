@@ -168,7 +168,7 @@ func TestSandboxedRead(t *testing.T) {
 func TestSandboxedOwnFolder(t *testing.T) {
 	task, _, results := sandboxRun(t, sandboxOn, sandbox.HelperCommand(), func(_ *core.Agent, task *core.Task) {
 		home := config.Home()
-		for _, f := range []string{"auth.json", "auth.json.damaged", "mcp-auth.json", "history.jsonl", "new-login", "daemon/control.key", "plugins/options.json", "snapshots/p.git/x",
+		for _, f := range []string{"auth.json", "auth.json.damaged", "mcp-auth.json", "history.jsonl", "new-login", "daemon/control.key", "plugins/options.json", "snapshots/p.git/x", "own-commands/0123456789abcdef/record",
 			"AGENTS.md", "notify.sh", "skills/s/SKILL.md", "plugins/cache/m/p/h/run", "sessions/s/memory/out"} {
 			f = filepath.Join(home, f)
 			text := "hush\n"
@@ -190,7 +190,7 @@ func TestSandboxedOwnFolder(t *testing.T) {
 	if !strings.Contains(results[0], "count=5") || !strings.Contains(results[0], "settings.json") || !strings.Contains(results[0], "ead-only") {
 		t.Errorf("a command does not see what it needs: %s", results[0])
 	}
-	for _, name := range []string{"auth.json", "history.jsonl", "new-login", "control.key", "options.json", "snapshots"} {
+	for _, name := range []string{"auth.json", "history.jsonl", "new-login", "control.key", "options.json", "snapshots", "own-commands"} {
 		if strings.Contains(results[0], name) {
 			t.Errorf("a command sees %s: %s", name, results[0])
 		}

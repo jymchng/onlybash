@@ -1,0 +1,40 @@
+
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  Opus 5.6 with high effort · API Usage Billing
+ ▝▝   ▝▝   ~/.claude/jobs/26c68749/tmp/ccsee/work
+
+
+! for i in $(seq 1 14); do echo line$i; sleep 1; done
+  ⎿  Command was manually backgrounded by user with ID: brumpooaw. Output is being written to:
+     /data/tmp/claude-1000/-data-home--claude-jobs-26c68749-tmp-ccsee-work/38759524-88ea-446d-841e-9
+     02bc6bc8d61/tasks/brumpooaw.output.
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  for i in $(seq 1 14); do echo line$i; sleep 1; done
+  shell
+
+  Status:   running
+  Runtime:  10s
+  Command:  for i in $(seq 1 14); do echo line$i; sleep 1; done
+
+  Output
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ line4                                                                                        │
+  │ line5                                                                                        │
+  │ line6                                                                                        │
+  │ line7                                                                                        │
+  │ line8                                                                                        │
+  │ line9                                                                                        │
+  │ line10                                                                                       │
+  │ line11                                                                                       │
+  │ line12                                                                                       │
+  │ line13                                                                                       │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+  Showing 10 lines
+
+  ← to go back · x to stop · enter/space to close · esc to close

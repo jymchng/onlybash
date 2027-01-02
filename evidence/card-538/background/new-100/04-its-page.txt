@@ -1,0 +1,30 @@
+/data/workspace/wt/tmp-538/run/proj
+
+! for i in $(seq 1 14); do echo line$i; sleep 1; done
+  ⎿  Command was manually backgrounded by user with ID: sh_6cd697dfc61e221a. You will be told when
+     it ends; read its output with shell_output.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  for i in $(seq 1 14); do echo line$i; sleep 1; done
+  shell
+
+  Status:   running
+  Runtime:  10s
+  Command:  for i in $(seq 1 14); do echo line$i; sleep 1; done
+
+  Output
+  ╭────────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ line1                                                                                          │
+  │ line2                                                                                          │
+  │ line3                                                                                          │
+  │ line4                                                                                          │
+  │ line5                                                                                          │
+  │ line6                                                                                          │
+  │ line7                                                                                          │
+  │ line8                                                                                          │
+  │ line9                                                                                          │
+  │ line10                                                                                         │
+  ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  Showing 10 lines
+
+  ← to go back · x to stop · enter/space to close · esc to close
+

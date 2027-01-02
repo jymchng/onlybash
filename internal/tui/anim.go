@@ -87,3 +87,9 @@ func (m *model) animationVisible() bool {
 	}
 	return m.running || m.compacting
 }
+
+// animationDue says that a tick draws the screen again: also for the time of a
+// "!" command, which has no spinner.
+func (m *model) animationDue() bool {
+	return m.animationVisible() || m.shellRunning && m.viewKey == ""
+}
