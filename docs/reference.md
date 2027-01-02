@@ -16,7 +16,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash goal-max list\|show\|goals\|pause\|resume\|cancel\|add\|skip\|postpone\|delete\|first\|check\|logs` | Goal-max runs without the TUI (`goal-flow` too); below | [tui.md](tui.md#goal-max-goal-max) |
 | `onlybash --continue` / `-c` | Continue the latest conversation in this folder | [tui.md](tui.md) |
 | `onlybash --resume [session]` / `-r` | Pick a conversation, or resume one by id or title, also one of another worktree of the repository | [tui.md](tui.md) |
-| `onlybash attach ID\|NAME` | Open a session by id or part of its name, from any folder; Ctrl+Z detaches | [tui.md](tui.md) |
+| `onlybash attach ID\|NAME` | Open a session by id or part of its name, from any folder. It works in its own folder, and you are asked first when you have not trusted that one; Ctrl+Z detaches | [tui.md](tui.md) |
 | `onlybash agents [--json]` | The agents hub, or the session list as JSON | [tui.md](tui.md) |
 | `onlybash chat` | The terminal client with explicit flags (below) | [tui.md](tui.md) |
 | `onlybash run` | Run one task and print its result; `--verbose` shows a running command's new output lines on stderr (not with `--json`) | [api.md](api.md) |
