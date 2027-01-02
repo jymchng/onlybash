@@ -210,6 +210,10 @@ func Load(ctx context.Context, files []File, im Imports) []Loaded {
 			if b.may = l.rightsOf(b.real); theirs && b.may.own {
 				b.may = rights{dir: l.Dir}
 			}
+		} else if f.Scope == "User" {
+			if dir := l.run.repository(b.real); dir != "" {
+				b.may = rights{dir: dir}
+			}
 		}
 		b.file.Text, b.imports = parse(text, truncated)
 		bases = append(bases, b)

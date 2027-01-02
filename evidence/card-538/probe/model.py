@@ -5,6 +5,7 @@ def clean(t): return re.sub(r'<system-reminder>.*?</system-reminder>','',t,flags
 def answer(last,istool,n):
     """-> list of blocks: ('think',t) ('text',t) ('call',id,name,input)"""
     t=clean(last)
+    if 'Write only the analysis and the summary' in t: time.sleep(5) # a summary takes time
     if istool:
         if 'thinkonly' in t: return [('think','I only thought.')]
         return [('text','The command said: '+t[:200])]

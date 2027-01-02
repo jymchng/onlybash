@@ -1,0 +1,30 @@
+❯ third message
+
+❯ fourth message
+
+Thought for 0s
+
+● Hello from the stand-in. You said: third message
+
+  fourth message
+
+✻ Pondered for 0s · done 07:28 · 120 tokens
+
+✻ Conversation compacted · 100 → 102 tokens of messages · the next turn starts from the summary
+
+❯ fifth message
+
+❯ sixth message
+
+Thought for 0s
+
+● Hello from the stand-in. You said: fifth message
+
+  sixth message
+
+✻ Noodled for 0s · done 07:29 · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
