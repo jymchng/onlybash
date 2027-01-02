@@ -29,11 +29,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/memory"
 )
 
@@ -56,7 +56,7 @@ const (
 // process has it.
 var ErrGone = errors.New("this command is not there to be taken over")
 
-var idForm = regexp.MustCompile(`^[0-9a-f]{16}$`)
+var idForm = lazyregexp.New(`^[0-9a-f]{16}$`)
 
 // Spec is what runs.
 type Spec struct {
