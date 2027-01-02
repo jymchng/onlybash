@@ -50,6 +50,14 @@ func TestBrowserUI(t *testing.T) {
 		page.Press("Yes")
 	}
 
+	// Nor is the second tap one with the first.
+	letItRun := func() {
+		t.Helper()
+		page.Sees("Let it run?")
+		time.Sleep(700 * time.Millisecond)
+		page.Press("Yes")
+	}
+
 	// The address works once and leaves the address bar.
 	page.Go(address)
 	page.Sees("tell a story")
@@ -104,7 +112,7 @@ func TestBrowserUI(t *testing.T) {
 	if _, err := os.Stat(made); err == nil {
 		t.Error("it ran after the first tap")
 	}
-	page.Press("Yes")
+	letItRun()
 	if n := chrome.Eval[int](page, `window.felt || 0`); n != 1 {
 		t.Errorf("the phone vibrated %d times for one question", n)
 	}
@@ -117,8 +125,7 @@ func TestBrowserUI(t *testing.T) {
 	// What it changed.
 	p.say("run: echo KEY=sesame > .env; echo hello > made")
 	yes()
-	page.Sees("Let it run?")
-	page.Press("Yes")
+	letItRun()
 	page.Gone("Let it run?")
 	p.waitStill()
 	chrome.Eval[any](page, `(document.querySelector('#main a.side').click(), null)`)
@@ -191,7 +198,7 @@ func TestBrowserUI(t *testing.T) {
 	// Text of a command is text.
 	p.say(`run: echo '<img src=x onerror=alert(1)><script>document.title="owned"</script>' > "<img src=x onerror=alert(2)>"`)
 	yes()
-	page.Press("Yes")
+	letItRun()
 	page.Gone("Let it run?")
 	page.Sees("onerror=alert(2)")
 	if n := chrome.Eval[int](page, `document.querySelectorAll('img, svg, iframe, base, script:not([src]), [onerror]').length`); n > 0 {
@@ -223,7 +230,7 @@ func TestBrowserUI(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(w.project, "long-made")); err == nil {
 		t.Error("the long command ran after the first tap")
 	}
-	page.Press("Yes")
+	letItRun()
 	page.Gone("Let it run?")
 	p.waitStill()
 	if _, err := os.Stat(filepath.Join(w.project, "long-made")); err != nil {
@@ -270,8 +277,7 @@ func TestBrowserUI(t *testing.T) {
 		t.Error("the new conversation did not ask")
 	}
 	yes()
-	page.Sees("Let it run?")
-	page.Press("Yes")
+	letItRun()
 	page.Sees("The command is done.")
 	if _, err := os.Stat(filepath.Join(w.project, "begun-by-phone")); err != nil {
 		t.Error(err)

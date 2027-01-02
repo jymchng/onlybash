@@ -13,10 +13,14 @@ import (
 
 // ask has a session ask a permission question.
 func (s *standIn) ask(session, id, text string) {
+	yes := obj{"label": "Yes"}
+	if strings.Contains(text, "--delete build/ ") {
+		yes["confirm"] = "Let it run?"
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.asks = append(s.asks, obj{"approval_id": id, "task_id": "tsk_" + session, "session_id": session, "state": "pending", "kind": "question", "requested_at": now(), "questions": []obj{
-		{"question": text, "header": "Permission", "kind": "permission", "multiSelect": false, "options": []obj{{"label": "Yes"}, {"label": "No (esc)", "comment": true}}}}})
+		{"question": text, "header": "Permission", "kind": "permission", "multiSelect": false, "options": []obj{yes, {"label": "No (esc)", "comment": true}}}}})
 	s.say(session, "question.asked", obj{"approval_id": id})
 }
 
@@ -112,6 +116,130 @@ func TestLongPermissionQuestion(t *testing.T) {
 		p.Until("a short one at the line", `document.querySelector('.foot .ask')`)
 		p.Until("its choices", `(() => { const r = `+yes+`.getBoundingClientRect(); return r.bottom <= innerHeight; })()`)
 		p.Shot("short-" + name)
+		if w := p.Wrong(); len(w) > 0 {
+			t.Errorf("%s: %s", name, strings.Join(w, "\n"))
+		}
+	}
+}
+
+// A finger on its way to a choice of a long question meets that choice: news
+// above leave it where it is, and a tap just after it moved does not count.
+func TestTapOnALongQuestion(t *testing.T) {
+	b := chrome.Start(t)
+	asking := func(lines int) string {
+		return "OnlyBash wants to run:\n\n" + strings.Repeat("rsync -a --delete build/ deploy@files.example:/srv/www/\n", lines) + "\nDo you want to proceed?"
+	}
+	const script = `(Object.assign(window, {
+		named: (what) => [...document.querySelectorAll('.ask button')].find((n) => n.textContent === what),
+		view: document.querySelector('.scroll'),
+		// places is where the choices are in the window.
+		places: () => [...document.querySelectorAll('.ask .choices button')].map((n) => { const r = n.getBoundingClientRect(); return [n.textContent, r.x + r.width / 2, r.y + r.height / 2]; }),
+		// missed are those that a tap at their old place does not reach.
+		missed: () => before.filter(([what, x, y]) => y < view.getBoundingClientRect().bottom - 2 && document.elementFromPoint(x, y)?.closest('button')?.textContent !== what).map(([what]) => what).join(),
+	}), null)`
+	const settled = 700 * time.Millisecond // a tap counts again
+	for name, p := range map[string]*chrome.Page{"phone": b.Phone(), "desk": b.Desk()} {
+		s := newStandIn()
+		p.Go(pageOf(t, s, nil) + "#code=standin-code")
+		p.Press(first)
+		p.Sees("The client gives up at the first error.")
+		do := func(code string) { t.Helper(); chrome.Eval[any](p, "("+code+", null)") }
+		is := func(code string) bool { t.Helper(); return chrome.Eval[bool](p, code) }
+		says := func(text string) {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			s.say("ses_retry", "model.delta", obj{"turn": 2, "text": text})
+		}
+		chrome.Eval[any](p, script)
+		says(strings.Repeat("Something that was found.\n\n", 40))
+		p.Sees("Something that was found.")
+
+		n := 0
+		for _, second := range []bool{false, true} {
+			for _, from := range []int{30, 60} {
+				n++
+				at := fmt.Sprintf("%s, %d px from the end, second step %v", name, from, second)
+				id, news := fmt.Sprintf("apr_%d", n), fmt.Sprintf("News number %d.", n)
+				s.ask("ses_retry", id, asking(60))
+				p.Until("the question", `document.querySelector('.within .ask')`)
+				if second {
+					time.Sleep(settled)
+					do(`named('Yes').click()`)
+					p.Until("the second question", `named('Back')`)
+				}
+				do(fmt.Sprintf(`view.scrollTop = view.scrollHeight - view.clientHeight - %d`, from))
+				time.Sleep(settled)
+				do(`window.before = places()`)
+				says(news + "\n\n")
+				p.Until("the news", `document.querySelector('.talk').innerText.includes('`+news+`')`)
+				if missed := chrome.Eval[string](p, `missed()`); missed != "" {
+					t.Errorf("%s: news moved %s", at, missed)
+				}
+				time.Sleep(100 * time.Millisecond)
+				if missed := chrome.Eval[string](p, `missed()`); missed != "" {
+					t.Errorf("%s: a moment after the news %s moved", at, missed)
+				}
+				s.mu.Lock()
+				s.answered(id)
+				s.mu.Unlock()
+				p.Until("the end of the question", `!document.querySelector('.ask')`)
+			}
+		}
+
+		// More room below moves the choices down: a tap just then is too early.
+		// So is one just after the first tap.
+		s.ask("ses_retry", "apr_room", asking(60))
+		p.Until("the question", `document.querySelector('.within .ask')`)
+		do(`document.querySelector('.foot').style.paddingTop = '90px'`)
+		time.Sleep(100 * time.Millisecond)
+		do(`view.scrollTop = view.scrollHeight`)
+		time.Sleep(settled)
+		do(`window.before = places(), document.querySelector('.foot').style.paddingTop = ''`)
+		if is(`(named('Yes').click(), !!named('Back'))`) {
+			t.Errorf("%s: a tap counts while the choices move", name)
+		}
+		if !is(`before[0][2] + 50 < places()[0][2]`) {
+			t.Errorf("%s: the choices did not move", name)
+		}
+		time.Sleep(200 * time.Millisecond)
+		if is(`(named('Yes').click(), !!named('Back'))`) {
+			t.Errorf("%s: a tap counts just after the choices moved", name)
+		}
+		time.Sleep(settled)
+		// The person's own scrolling is no such move.
+		do(`view.scrollTop -= 20`)
+		if !is(`(named('Yes').click(), !!named('Back'))`) {
+			t.Errorf("%s: a tap after scrolling does not count", name)
+		}
+		do(`named('Yes').click()`)
+		time.Sleep(200 * time.Millisecond)
+		if !is(`!!named('Back')`) {
+			t.Errorf("%s: two taps at once are an answer", name)
+		}
+		time.Sleep(settled)
+		do(`named('Yes').click()`)
+		p.Until("the end of the question", `!document.querySelector('.ask')`)
+
+		// The way back to a question whose choices are in view at once.
+		lines := chrome.Eval[int](p, `Math.round(innerHeight * .25 / 22)`)
+		s.ask("ses_retry", "apr_back", asking(lines))
+		p.Until("the question", `document.querySelector('.within .ask')`)
+		time.Sleep(settled)
+		do(`view.scrollTop = 0`)
+		p.Until("the way back", `document.querySelector('.down').checkVisibility()`)
+		do(`document.querySelector('.down').click()`)
+		if is(`named('No').getBoundingClientRect().bottom > view.getBoundingClientRect().bottom`) {
+			t.Errorf("%s: the choices are not in view", name)
+		}
+		do(`named('No').click()`)
+		time.Sleep(200 * time.Millisecond)
+		if !is(`!!document.querySelector('.ask')`) {
+			t.Errorf("%s: a second tap on the way back is an answer", name)
+			continue
+		}
+		time.Sleep(settled)
+		do(`named('No').click()`)
+		p.Until("the end of the question", `!document.querySelector('.ask')`)
 		if w := p.Wrong(); len(w) > 0 {
 			t.Errorf("%s: %s", name, strings.Join(w, "\n"))
 		}

@@ -56,6 +56,7 @@ export class Talk {
     this.gone = true;
     this.endStream?.();
     this.plan.close();
+    this.sizes.disconnect();
     for (const stop of this.asides.values()) stop.abort();
     clearInterval(this.clock);
     cancelAnimationFrame(this.frame);
@@ -76,6 +77,8 @@ export class Talk {
     this.scroll = el('div', { class: 'scroll', tabindex: 0, role: 'region', 'aria-label': 'What was said', on: { scroll: () => this.scrolled() } }, this.talk, this.within = el('div', { class: 'within' }));
     this.down = button(words.newest, () => { this.toEnd(); this.scroll.focus({ preventScroll: true }); }, 'down', { hidden: true });
     this.asks = el('div');
+    this.sizes = new ResizeObserver(() => this.look());
+    for (const n of [this.scroll, this.talk]) this.sizes.observe(n);
     this.words = el('span', { class: 'words' });
     this.stopButton = button('Stop', () => this.stop());
     this.state = el('div', { class: 'state', hidden: true }, el('span', { class: 'dot' }), this.words, this.stopButton);
@@ -373,8 +376,14 @@ export class Talk {
 
   atEnd() { return this.scroll.scrollHeight - this.scroll.scrollTop - this.scroll.clientHeight < 80; }
   // at is where the view is before something is added: 'ask' at the beginning
-  // of a long question, 'end' at the newest, or '' where somebody went.
-  at() { return this.within.firstChild && Math.abs(this.askAt() - this.askRoom()) < 4 ? 'ask' : this.atEnd() ? 'end' : ''; }
+  // of a long question, where its end is in the window when that or most of the
+  // question is in view otherwise, 'end' at the newest, or '' where somebody went.
+  at() {
+    if (!this.within.firstChild) return this.atEnd() ? 'end' : '';
+    const top = this.askAt(), high = this.scroll.clientHeight, end = this.askEnd();
+    if (Math.abs(top - this.askRoom()) < 4) return 'ask';
+    return top < high / 2 || end < this.scroll.getBoundingClientRect().top + high + 80 ? end : '';
+  }
   // toEnd goes to the newest, or to the beginning of a long question that
   // waits: its choices are behind its text.
   toEnd() {
@@ -387,22 +396,47 @@ export class Talk {
     // Heights of what was never drawn are guesses until it is.
     requestAnimationFrame(() => { if (!this.gone && (!this.within.firstChild || this.scroll.scrollTop === put || this.at() === 'ask')) go(); });
     this.down.hidden = true;
+    this.look(true);
+  }
+  // hold puts the end of a long question back to where it was in the window: a
+  // finger may be on its way to a choice.
+  hold(was) {
+    const go = () => { this.scroll.scrollTop += this.askEnd() - was; };
+    go();
+    const put = this.scroll.scrollTop;
+    requestAnimationFrame(() => { if (!this.gone && this.within.firstChild && this.scroll.scrollTop === put) { go(); this.look(true); } });
+    this.look(true);
+    this.offerEnd();
+  }
+  // look tells a long question when its choices moved in the window, and not by
+  // the scrolling of the person, or also by that if all is set.
+  look(all) {
+    const c = [...this.cards.values()][0], last = c && this.within.contains(c.card) && [...c.card.querySelectorAll('button')].at(-1);
+    if (!last) { this.choices = null; return; }
+    const was = this.choices, top = last.getBoundingClientRect().top, height = this.scroll.clientHeight, within = top + this.scroll.scrollTop;
+    const far = was && Math.abs(top - was.top) > 3, laidOut = was && (Math.abs(within - was.within) > 1 || height !== was.height);
+    if (far && (all || laidOut)) c.moved();
+    // Small steps add up.
+    this.choices = { top: was && !far ? was.top : top, height, within };
   }
   // follow is behind a change: from is what at() said before it.
   follow(from) {
     if (from === 'ask') this.toEnd();
+    else if (typeof from === 'number') this.hold(from);
     else if (from) this.scroll.scrollTop = this.scroll.scrollHeight;
     else this.offerEnd();
   }
   askRoom() { return Math.min(96, this.scroll.clientHeight / 6); } // above a long question, for the end of what came before
   // askAt is how far below the top of the view a long question begins.
   askAt() { return this.within.getBoundingClientRect().top - this.scroll.getBoundingClientRect().top; }
+  askEnd() { return this.within.getBoundingClientRect().bottom; }
   offerEnd() {
     const asks = !!this.within.firstChild;
     this.down.textContent = asks ? words.toQuestion : words.newest;
     this.down.hidden = asks ? this.askAt() < this.scroll.clientHeight - 44 : this.atEnd();
   }
   scrolled() {
+    this.look();
     if (this.atEnd()) this.down.hidden = true;
     else if (this.running || this.within.firstChild) this.offerEnd();
     if (this.earlier && this.scroll.scrollTop < 600 && !(this.waitEarlier > Date.now())) this.loadEarlier();
@@ -793,6 +827,7 @@ export class Talk {
     if (next && !this.cards.size) {
       const c = question(next, {
         agent: oneLine(next.agent, 60),
+        look: () => this.look(),
         done: (how) => {
           c.over = how !== 'elsewhere';
           if (how === 'declined') this.news('Declined: ' + c.title);
@@ -806,7 +841,7 @@ export class Talk {
       // One that would take more than half of the page stands behind what was said, and
       // scrolls with it: all of it can be read, and so can what came before.
       const long = c.card.scrollHeight > this.main.clientHeight / 2;
-      if (long) this.within.replaceChildren(c.card);
+      if (long) { this.within.replaceChildren(c.card); this.sizes.observe(c.card); }
       from && long ? this.toEnd() : this.follow(from);
       this.say(c.title + '. The question is below the conversation.', true);
     }
