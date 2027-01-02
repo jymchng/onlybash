@@ -603,11 +603,11 @@ the same way. In a conversation on a [remote host](configuration.md#remote-hosts
 computer's, not the host's.
 
 What you type while the command runs waits for it, as in Claude Code: it is shown as
-queued, the model reads the output first, and your messages go to that turn. For a
-command that does not end, such as a server, `Ctrl+X` `Ctrl+S` sends them at once and
-the command goes on (Claude Code stops it there).
+queued, the model reads the output first, and your messages go to that turn. `Ctrl+X`
+`Ctrl+S` does not wait: it stops the command and all that it started, and sends your
+messages with its output so far, marked as stopped.
 
-A command that ends while a turn runs (you sent a prompt beside it, or a
+A command that ends while a turn runs (a turn was running already, or a
 background command woke the agent) joins that turn, which reads the output at its
 next tool boundary, like a prompt that you type during a turn. Output that comes
 too late for the turn starts the next one; after a turn that you stopped or that

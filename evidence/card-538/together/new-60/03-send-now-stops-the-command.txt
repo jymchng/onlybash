@@ -1,28 +1,28 @@
-❯ first message
-
-● Hello from the stand-in. You said: , adjust; otherwise
-  answer it once the current step is done.
 
 ❯ second message
 
 Thought for 0s
 
-● Hello from the stand-in. You said: , adjust; otherwise
-  answer it once the current step is done.
+● Hello from the stand-in. You said: first message
 
-✻ Brewed for 0s · done 06:54 · 360 tokens
+  second message
 
-! sleep 9; echo late
+✻ Pondered for 0s · done 07:29 · 120 tokens
+
+! echo so far; sleep 987; echo never
+  ⎿  Interrupted
 
 ❯ third message
+
+❯ fourth message
 
 Thought for 0s
 
 ● Hello from the stand-in. You said: third message
 
-✻ Pondered for 0s · done 06:54 · 120 tokens
+  fourth message
 
-  ⎿  Running…
+✻ Noodled for 0s · done 07:29 · 120 tokens
 ────────────────────────────────────────────────────────────
 ❯ Try "how does <filepath> work?"
 ────────────────────────────────────────────────────────────

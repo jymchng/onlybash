@@ -76,8 +76,9 @@ func immediateCommand(name string) bool { return immediateCommands[fullCommandNa
 //
 // While only a ! command runs, the prompts at the front start a turn beside it.
 func (m *model) sendQueuedNow() tea.Cmd {
-	if m.shellRunning && !m.running && !m.compacting && len(m.queued) > 0 && !m.goesAlone(m.queued[0]) {
-		return m.sendPrompts(m.takePrompts())
+	if m.shellRunning && !m.running && !m.compacting {
+		m.cutShell()
+		return nil
 	}
 	if !m.running || m.compacting {
 		return nil

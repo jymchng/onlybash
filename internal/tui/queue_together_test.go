@@ -1,9 +1,19 @@
 package tui
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/client"
 )
 
 // say types a line and sends it, as a person does.
@@ -102,23 +112,108 @@ func TestWaitingMessagesAreOneTurn(t *testing.T) {
 	}
 }
 
-// ctrl+x ctrl+s does not wait for the command, which goes on: it may be a
-// server that runs for hours.
-func TestSendNowBesideAShellCommand(t *testing.T) {
+// ctrl+x ctrl+s stops the command and all that it started, as in Claude Code.
+// The model gets the output so far with the messages.
+func TestSendNowStopsAShellCommand(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a line for sh")
+	}
+	t.Setenv("SHELL", "/bin/sh")
+	r := newShellRun(t)
+	r.m.running, r.m.taskID = false, ""
+	pid := filepath.Join(t.TempDir(), "pid")
+	run := r.m.startShell("echo so far; sleep 60 & echo $! > " + pid + "; wait; echo never")
+	ended := make(chan tea.Msg, 1)
+	go func() { ended <- run() }()
+	child := 0
+	for end := time.Now().Add(20 * time.Second); child == 0 && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		raw, _ := os.ReadFile(pid)
+		child, _ = strconv.Atoi(strings.TrimSpace(string(raw)))
+	}
+	r.say("first")
+	r.say("second")
+	r.say("", "ctrl+x", "ctrl+s")
+	var msg tea.Msg
+	select {
+	case msg = <-ended:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the command goes on")
+	}
+	if p, err := os.FindProcess(child); err != nil || child == 0 || stillRuns(p) {
+		t.Errorf("what it started, %d, goes on (%v)", child, err)
+	}
+	next, cmd := r.m.Update(msg)
+	r.step(next, cmd)
+	sent := r.turns()
+	if len(sent) != 1 || !strings.Contains(sent[0], `first\n\nsecond"`) || !strings.Contains(sent[0], "so far") || !strings.Contains(sent[0], "The user stopped this command") || strings.Contains(sent[0], "exit-code") {
+		t.Fatalf("sent %q", sent)
+	}
+	if said := stripANSI(strings.Join(r.m.history, "")); !strings.Contains(said, "never\n  ⎿  Interrupted\n\n❯ first\n") {
+		t.Errorf("the screen:\n%s", said)
+	}
+	in := shellTurnInput(msg.(shellDoneMsg))
+	if again := stripANSI(renderShellTurn(&r.m.opts, in, 80)); !strings.HasSuffix(again, "never\n  ⎿  Interrupted\n\n") {
+		t.Errorf("opened again:\n%s", again)
+	}
+}
+
+// stillRuns reports whether p lives: one that is dead and not yet collected by
+// init does not.
+func stillRuns(p *os.Process) bool {
+	for range 100 {
+		if p.Signal(syscall.Signal(0)) != nil {
+			return false
+		}
+		if stat, err := os.ReadFile("/proc/" + strconv.Itoa(p.Pid) + "/stat"); err == nil && strings.Contains(string(stat), ") Z ") {
+			return false
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return true
+}
+
+// A ! line that waits stops the command too. One that ended by itself just
+// before is shown and answered as ever.
+func TestSendNowForAShellLine(t *testing.T) {
 	t.Parallel()
 	r := newShellRun(t)
 	r.m.running, r.m.taskID = false, ""
-	r.m.shellRunning = true
-	r.m.queued = []string{"first", "second"}
-	r.say("", "ctrl+x", "ctrl+s")
-	if sent := r.turns(); len(sent) != 1 || !strings.Contains(sent[0], `first\n\nsecond"`) || !r.m.shellRunning || !r.m.running {
-		t.Fatalf("sent %q, command runs %v, turn %v", sent, r.m.shellRunning, r.m.running)
+	stops := 0
+	start := func() {
+		r.m.shellRunning, r.m.shellCancel, r.m.queued = true, func() { stops++ }, []string{"!echo next"}
+		r.say("", "ctrl+x", "ctrl+s")
 	}
-	// Nothing but a command waits: it cannot go beside the other one.
-	r.m.running = false
-	r.m.queued = []string{"!echo next"}
+	start()
+	if stops != 1 || !r.m.shellRunning || len(r.turns()) != 0 {
+		t.Fatalf("stopped %d times, sent %q", stops, r.turns())
+	}
+	next, _ := r.m.Update(shellDoneMsg{command: "make", stopped: true})
+	r.m = next.(model)
+	if len(r.m.queued) != 0 || !r.m.shellRunning || !strings.HasSuffix(stripANSI(strings.Join(r.m.history, "")), "! echo next\n") {
+		t.Errorf("the next line does not run: queued %q", r.m.queued)
+	}
+	start()
+	next, cmd := r.m.Update(shellDoneMsg{command: "make", stdout: "it is built"})
+	r.step(next, cmd)
+	if sent := r.turns(); len(sent) != 1 || !strings.Contains(sent[0], "it is built") {
+		t.Errorf("sent %q", sent)
+	}
+}
+
+// What waits during /compact goes as one turn when it is done.
+func TestMessagesWaitForCompact(t *testing.T) {
+	t.Parallel()
+	r := newShellRun(t)
+	r.m.running, r.m.taskID, r.m.compacting = false, "", true
+	r.say("first")
+	r.say("second")
 	r.say("", "ctrl+x", "ctrl+s")
-	if len(r.turns()) != 1 || len(r.m.queued) != 1 {
-		t.Errorf("sent %q, queued %q", r.turns(), r.m.queued)
+	if len(r.turns()) != 0 || len(r.m.queued) != 2 {
+		t.Fatalf("sent %q, queued %q", r.turns(), r.m.queued)
+	}
+	next, cmd := r.m.Update(compactDoneMsg{res: &client.CompactResult{}})
+	r.step(next, cmd)
+	if sent := r.turns(); len(sent) != 1 || !strings.Contains(sent[0], `first\n\nsecond"`) {
+		t.Errorf("sent %q", sent)
 	}
 }

@@ -1,28 +1,28 @@
 
+❯ first message
+
+❯ second message
+
 Thought for 0s
 
 ● Hello from the stand-in. You said: , adjust; otherwise answer it once the current step is done.
 
-✻ Brewed for 0s · done 06:53 · 240 tokens
+✻ Brewed for 0s · done 07:28 · 240 tokens
 
-! sleep 9; echo late
-  ⎿  late
+! echo so far; sleep 987; echo never
+  ⎿  Interrupted
 
 ❯ third message
+
+❯ fourth message
 
 Thought for 0s
 
 ● Hello from the stand-in. You said: third message
 
-✻ Pondered for 0s · done 06:53 · 120 tokens
+  fourth message
 
-Thought for 0s
-
-● Hello from the stand-in. You said:
-  <bash-stdout>late</bash-stdout>
-  <bash-stderr></bash-stderr>
-
-✻ Noodled for 0s · done 06:53 · 120 tokens
+✻ Pondered for 0s · done 07:28 · 120 tokens
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ Try "how does <filepath> work?"
 ────────────────────────────────────────────────────────────────────────────────────────────────────
