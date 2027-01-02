@@ -80,6 +80,8 @@ type Notification struct {
 	// Others, of session.viewers, is how many other terminals show the
 	// session named with StreamNotifications' "viewing".
 	Others int `json:"others,omitempty"`
+	// Goal, of goal.checked, has the data of the event of that name.
+	Goal map[string]any `json:"goal,omitempty"`
 }
 
 // NotificationStream is a live stream of change notifications.

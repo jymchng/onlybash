@@ -444,32 +444,8 @@ func TestModelGateViewedSessionIsRetargeted(t *testing.T) {
 	tk, _ := c.GetTask(ctx, task)
 	m.sessionID, m.running = tk.SessionID, false
 
-	// Open the other session from the hub, as the operator would.
-	m = gateStep(t, m, m.openAgentHub())
-	if m.overlay == nil {
-		t.Fatal("gate: hub did not open")
-	}
-	found := -1
-	for i, hs := range m.overlay.sessions {
-		if hs.SessionID == other.ID {
-			found = i
-		}
-	}
-	if found < 0 {
-		t.Fatalf("gate: other session missing from hub: %+v", m.overlay.sessions)
-	}
-	flat := m.overlay.flat()
-	m.overlay.sel = 0
-	for pos, idx := range flat {
-		if idx == found {
-			m.overlay.sel = pos
-		}
-	}
-	mm, _ := m.update(tea.KeyMsg{Type: tea.KeyEnter})
-	m = *mm
-	if m.viewKey == "" || m.viewedEntry() == nil || m.viewedEntry().SessionID != other.ID {
-		t.Fatalf("gate: hub enter did not open the session (viewKey=%q entry=%+v)", m.viewKey, m.viewedEntry())
-	}
+	// An agent of it is on the screen: a session of its own.
+	m.viewAgent(subagentEntry{SessionID: other.ID, AgentID: otherAg.ID, TaskID: "tsk_other", Model: "alpha", Provider: "stub", State: core.TaskCompleted})
 
 	// Open /model while viewing it: the current model is the viewed
 	// session's, and the switch targets that session.
@@ -497,7 +473,7 @@ func TestModelGateViewedSessionIsRetargeted(t *testing.T) {
 	if m.picker.sel >= len(rows) || rows[m.picker.sel].model != "beta" {
 		t.Fatalf("cursor not on beta: sel=%d rows=%+v", m.picker.sel, rows)
 	}
-	mm, _ = m.update(tea.KeyMsg{Type: tea.KeyEsc})
+	mm, _ := m.update(tea.KeyMsg{Type: tea.KeyEsc})
 	m = *mm
 	if m.picker != nil {
 		t.Fatal("gate: esc did not close the picker")

@@ -139,10 +139,14 @@ func (p *terminal) choose(text string) {
 	p.t.Helper()
 	p.wait(text)
 	p.until("no row with "+text+" can be chosen", func(screen string) bool {
+		row := ""
 		for line := range strings.Lines(screen) {
-			if strings.Contains(line, "❯") && strings.Contains(line, text) {
-				return true
+			if strings.Contains(line, text) {
+				row = line // the last: above it is the conversation
 			}
+		}
+		if strings.Contains(row, "❯") {
+			return true
 		}
 		p.keys("Down")
 		time.Sleep(drawn)
@@ -151,8 +155,8 @@ func (p *terminal) choose(text string) {
 	p.keys("Enter")
 }
 
-// opened is a terminal that began in MAIN and then opened another session.
-type opened struct {
+// visit is a terminal that began in MAIN and then opened another session.
+type visit struct {
 	*terminal
 	way         string
 	main, id    string // the sessions
@@ -160,10 +164,10 @@ type opened struct {
 }
 
 // openOther begins a conversation and opens another one from it.
-func (w *walk) openOther(way string) *opened {
+func (w *walk) openOther(way string) *visit {
 	w.t.Helper()
 	n := strings.Repeat("I", w.panes+1)
-	o := &opened{way: way, dir: w.project, folder: filepath.Join(w.dir, "other")}
+	o := &visit{way: way, dir: w.project, folder: filepath.Join(w.dir, "other")}
 	main, other := "MAIN-"+n, "OTHER-"+n
 	if way != "tasks" {
 		o.id = w.inBackground(o.folder, other)
@@ -215,7 +219,7 @@ func (w *walk) openOther(way string) *opened {
 }
 
 // prompted is the newest prompt of the session, once there are more than n.
-func (o *opened) prompted(n int) (turn map[string]any) {
+func (o *visit) prompted(n int) (turn map[string]any) {
 	o.t.Helper()
 	o.eventually("no new turn in "+o.id, func() (any, bool) {
 		list := o.turns(o.id)
@@ -228,7 +232,7 @@ func (o *opened) prompted(n int) (turn map[string]any) {
 }
 
 // asks sends a prompt and returns what the daemon has of it.
-func (o *opened) asks(text string) map[string]any {
+func (o *visit) asks(text string) map[string]any {
 	o.t.Helper()
 	n := len(o.turns(o.id))
 	o.say(text)
@@ -243,27 +247,27 @@ func (o *opened) asks(text string) map[string]any {
 type acting struct {
 	args string
 	// done is called once the command was typed.
-	done func(o *opened, before map[string]any)
+	done func(o *visit, before map[string]any)
 	// leaves: the terminal goes elsewhere with it, so it has one of its own.
 	leaves bool
 }
 
-func field(key string, want any) func(*opened, map[string]any) {
-	return func(o *opened, _ map[string]any) {
+func field(key string, want any) func(*visit, map[string]any) {
+	return func(o *visit, _ map[string]any) {
 		o.t.Helper()
 		o.eventually("its "+key, func() (any, bool) { got := o.ask("/v1/sessions/" + o.id)[key]; return got, got == want })
 	}
 }
 
 // turned: a turn starts in the session.
-func turned(o *opened, before map[string]any) {
+func turned(o *visit, before map[string]any) {
 	o.t.Helper()
 	o.prompted(before["turns"].(int))
 	o.idle(o.id)
 }
 
-func flagged(key, want string) func(*opened, map[string]any) {
-	return func(o *opened, _ map[string]any) {
+func flagged(key, want string) func(*visit, map[string]any) {
+	return func(o *visit, _ map[string]any) {
 		o.t.Helper()
 		if got, _ := meta(o.asks("and now"))[key].(string); !strings.Contains(got, want) {
 			o.fail("the next prompt has "+key+" "+got, o.screen())
@@ -272,8 +276,8 @@ func flagged(key, want string) func(*opened, map[string]any) {
 }
 
 // ended: the program ends, and the session stays in the background or not.
-func endedWith(background bool) func(*opened, map[string]any) {
-	return func(o *opened, _ map[string]any) {
+func endedWith(background bool) func(*visit, map[string]any) {
+	return func(o *visit, _ map[string]any) {
 		o.t.Helper()
 		o.ended("0")
 		if got := o.ask("/v1/sessions/" + o.id)["background"] == true; got != background {
@@ -290,7 +294,7 @@ var actsOnOpened = map[string]acting{
 	"/init":       {done: turned},
 	"/debug":      {args: "it hangs", done: turned},
 	"/statusline": {args: "show the folder", done: turned},
-	"/subtask": {args: "look around", done: func(o *opened, _ map[string]any) {
+	"/subtask": {args: "look around", done: func(o *visit, _ map[string]any) {
 		o.eventually("no subagent", func() (any, bool) {
 			list := rows(o.ask("/v1/tasks?limit=50&order=desc"), "tasks")
 			return len(list), slices.ContainsFunc(list, func(k map[string]any) bool {
@@ -298,7 +302,7 @@ var actsOnOpened = map[string]acting{
 			})
 		})
 	}},
-	"/goal": {args: "the sun shines", done: func(o *opened, _ map[string]any) {
+	"/goal": {args: "the sun shines", done: func(o *visit, _ map[string]any) {
 		o.eventually("no goal", func() (any, bool) {
 			g, _ := o.ask("/v1/sessions/" + o.id)["goal"].(map[string]any)
 			return g, g != nil && g["condition"] == "the sun shines" && g["driver"] == "server"
@@ -308,10 +312,10 @@ var actsOnOpened = map[string]acting{
 		o.keys("Escape")
 		o.idle(o.id)
 	}},
-	"/compact": {done: func(o *opened, before map[string]any) {
+	"/compact": {done: func(o *visit, before map[string]any) {
 		o.eventually("it was not summarised", func() (any, bool) { now := o.kept(o.id)["transcript"]; return now, now != before["transcript"] })
 	}},
-	"/permissions": {args: "deny Bash(rm *)", done: func(o *opened, _ map[string]any) {
+	"/permissions": {args: "deny Bash(rm *)", done: func(o *visit, _ map[string]any) {
 		rule := func(dir string) bool {
 			data, _ := os.ReadFile(filepath.Join(dir, ".onlybash", "settings.local.json"))
 			return strings.Contains(string(data), "Bash(rm *)")
@@ -322,25 +326,25 @@ var actsOnOpened = map[string]acting{
 		}
 		o.wait("Bash(rm *)")
 	}},
-	"/export": {args: "out.md", done: func(o *opened, _ map[string]any) {
+	"/export": {args: "out.md", done: func(o *visit, _ map[string]any) {
 		o.eventually("no file", func() (any, bool) {
 			data, _ := os.ReadFile(filepath.Join(o.folder, "out.md"))
 			return string(data), strings.Contains(string(data), "OTHER-")
 		})
 	}},
-	"/fork": {args: "on its own", done: func(o *opened, _ map[string]any) {
+	"/fork": {args: "on its own", done: func(o *visit, _ map[string]any) {
 		o.eventually("no copy of it", func() (any, bool) {
 			return nil, slices.ContainsFunc(rows(o.ask("/v1/sessions?limit=200"), "sessions"), func(s map[string]any) bool { return s["copy_of"] == o.id })
 		})
 	}},
-	"/status": {done: func(o *opened, _ map[string]any) {
+	"/status": {done: func(o *visit, _ map[string]any) {
 		o.wait(o.id, "background job · attached")
 		o.keys("Escape")
 	}},
 	"/background": {leaves: true, done: endedWith(true)},
 	"/exit":       {leaves: true, done: endedWith(true)},
 	"/quit":       {leaves: true, done: endedWith(true)},
-	"/stop": {leaves: true, done: func(o *opened, before map[string]any) {
+	"/stop": {leaves: true, done: func(o *visit, before map[string]any) {
 		field("background", nil)(o, before)
 		if o.way != "attach" {
 			o.wait("describe a task for a new session")
@@ -348,10 +352,10 @@ var actsOnOpened = map[string]acting{
 		}
 		o.ended("0")
 	}},
-	"/branch": {args: "my branch", leaves: true, done: func(o *opened, _ map[string]any) {
+	"/branch": {args: "my branch", leaves: true, done: func(o *visit, _ map[string]any) {
 		o.eventually("no branch", func() (any, bool) { s := o.session("my branch"); return s, s != nil && s["copy_of"] == o.id })
 	}},
-	"/clear": {leaves: true, done: func(o *opened, before map[string]any) {
+	"/clear": {leaves: true, done: func(o *visit, before map[string]any) {
 		o.waitGone("hello from")
 		o.say("a new one")
 		o.wait("You said: a new one")
@@ -363,11 +367,11 @@ var actsOnOpened = map[string]acting{
 			o.fail("the cleared one is changed", o.screen())
 		}
 	}},
-	"/cd": {args: "{extra}", leaves: true, done: func(o *opened, _ map[string]any) {
+	"/cd": {args: "{extra}", leaves: true, done: func(o *visit, _ map[string]any) {
 		o.wait("Now in")
 		flagged("project_dir", "extra")(o, nil)
 	}},
-	"/restart": {leaves: true, done: func(o *opened, _ map[string]any) {
+	"/restart": {leaves: true, done: func(o *visit, _ map[string]any) {
 		o.wait("Started again")
 		o.asks("still here")
 	}},
@@ -393,7 +397,7 @@ func TestEverySlashCommandInAnOpenedSession(t *testing.T) {
 			w.closedOff()
 			extra := filepath.Join(w.dir, "extra")
 			w.mkdir(extra)
-			runs := func(o *opened, name string, c acting) {
+			runs := func(o *visit, name string, c acting) {
 				t.Helper()
 				main, before := o.kept(o.main), o.kept(o.id)
 				o.say(strings.TrimRight(name+" "+strings.ReplaceAll(c.args, "{extra}", extra), " ") + " ")

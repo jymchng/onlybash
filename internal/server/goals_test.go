@@ -404,3 +404,34 @@ func TestOnlyThePersonTakesUpAGoal(t *testing.T) {
 	w.mustSubmit(sid, "go on", interactive)
 	eventually(t, "the person's prompt takes it up", func() bool { _, n := g.counts(); return n > 0 })
 }
+
+// The terminals that show an idle session hear how its goal ended: there is no
+// turn whose events would tell them.
+func TestTheEndOfAnIdleGoalIsTold(t *testing.T) {
+	g := &goalScript{verdicts: []string{`{"met":true,"reason":"it is there"}`}}
+	w := newWakeHarness(t, g.fn)
+	sid := w.session(interactive)
+	w.background(sid, true)
+	told := make(chan api.Notification, 8)
+	next := w.srv.executor.onChange
+	w.srv.executor.onChange = func(n api.Notification) {
+		if n.Type == "goal.checked" {
+			told <- n
+		}
+		if next != nil {
+			next(n)
+		}
+	}
+	if code := w.goalCall("PUT", sid, "tui_a", true); code != http.StatusOK {
+		t.Fatal(code)
+	}
+	w.due(sid)
+	select {
+	case n := <-told:
+		if n.SessionID != sid || n.Goal == nil || !n.Goal.Met || n.Goal.Reason != "it is there" || n.Goal.Turns != 1 || w.goal(sid) != nil {
+			t.Errorf("%+v %+v, goal %+v", n, n.Goal, w.goal(sid))
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("nobody was told")
+	}
+}

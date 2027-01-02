@@ -374,3 +374,22 @@ func TestQueuedSkillWhileASubagentIsOnScreen(t *testing.T) {
 		t.Errorf("running %v, said %q", l.m.running, l.m.viewNotes)
 	}
 }
+
+// The check of an idle session has no turn: the line is there all the same, in
+// every terminal that shows the session, and in no other.
+func TestTheEndOfAnIdleGoalShows(t *testing.T) {
+	for _, c := range []struct{ key, says string }{{"met", "✔ Goal achieved"}, {"limit", "◎ Goal ended by its own stop rule"}, {"impossible", "✘ Goal cannot be met"}} {
+		l := newSwitchLab(t)
+		l.m.opts.Attached = true
+		l.m.mainRemote = &core.SessionGoal{Condition: "it is there", Driver: core.GoalKept, Tokens: 1200}
+		goal := map[string]any{"goal": "it is there", "met": c.key != "impossible", "limit": c.key == "limit", "impossible": c.key == "impossible", "reason": "seen", "turns": 2.0, "elapsed_ms": 3000.0}
+		l.m.handleNote(client.Notification{Type: "goal.checked", SessionID: "ses_other", Goal: goal})
+		if h := strings.Join(l.m.history, ""); strings.Contains(h, "Goal") {
+			t.Errorf("of another session: %q", h)
+		}
+		l.m.handleNote(client.Notification{Type: "goal.checked", SessionID: "ses_main", Goal: goal})
+		if h := oneSpace(stripANSI(strings.Join(l.m.history, ""))); !strings.Contains(h, c.says) || !strings.Contains(h, "2 turns") || l.m.mainRemote != nil {
+			t.Errorf("%s: %q, goal %+v", c.key, h, l.m.mainRemote)
+		}
+	}
+}
