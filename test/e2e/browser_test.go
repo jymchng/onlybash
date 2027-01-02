@@ -50,6 +50,14 @@ func TestBrowserUI(t *testing.T) {
 		page.Press("Yes")
 	}
 
+	// Nor is the second tap one with the first.
+	letItRun := func() {
+		t.Helper()
+		page.Sees("Let it run?")
+		time.Sleep(700 * time.Millisecond)
+		page.Press("Yes")
+	}
+
 	// The address works once and leaves the address bar.
 	page.Go(address)
 	page.Sees("tell a story")
@@ -104,7 +112,7 @@ func TestBrowserUI(t *testing.T) {
 	if _, err := os.Stat(made); err == nil {
 		t.Error("it ran after the first tap")
 	}
-	page.Press("Yes")
+	letItRun()
 	if n := chrome.Eval[int](page, `window.felt || 0`); n != 1 {
 		t.Errorf("the phone vibrated %d times for one question", n)
 	}
@@ -117,8 +125,7 @@ func TestBrowserUI(t *testing.T) {
 	// What it changed.
 	p.say("run: echo KEY=sesame > .env; echo hello > made")
 	yes()
-	page.Sees("Let it run?")
-	page.Press("Yes")
+	letItRun()
 	page.Gone("Let it run?")
 	p.waitStill()
 	chrome.Eval[any](page, `(document.querySelector('#main a.side').click(), null)`)
@@ -191,13 +198,44 @@ func TestBrowserUI(t *testing.T) {
 	// Text of a command is text.
 	p.say(`run: echo '<img src=x onerror=alert(1)><script>document.title="owned"</script>' > "<img src=x onerror=alert(2)>"`)
 	yes()
-	page.Press("Yes")
+	letItRun()
 	page.Gone("Let it run?")
 	page.Sees("onerror=alert(2)")
 	if n := chrome.Eval[int](page, `document.querySelectorAll('img, svg, iframe, base, script:not([src]), [onerror]').length`); n > 0 {
 		t.Errorf("%d elements were made of a command's text", n)
 	}
 	p.waitStill()
+
+	// A command that fills more than the page is there whole, and comes before
+	// what one can answer.
+	long := "touch long-made #" + strings.Repeat(" and one more word", 200) + " THE-LAST"
+	say("run: " + long)
+	inView := func(what string) string {
+		return `(() => { const n = ` + what + `, v = document.querySelector('.scroll').getBoundingClientRect(); if (!n) return false; const r = n.getBoundingClientRect(); return r.height > 0 && r.top >= v.top - 1 && r.bottom <= v.bottom + 1; })()`
+	}
+	first := `[...document.querySelectorAll('.ask button')].find((n) => n.textContent === 'Yes')`
+	page.Until("the beginning of the long question", inView(`document.querySelector('.ask h2')`))
+	page.Shot("long-question")
+	if chrome.Eval[bool](page, inView(first)) {
+		t.Error("one can say yes before the question was gone through")
+	}
+	if !strings.Contains(chrome.Eval[string](page, `document.querySelector('.ask .full').innerText`), long) {
+		t.Error("the question does not show the whole command")
+	}
+	chrome.Eval[any](page, `(document.querySelector('.scroll').scrollTop = 1e6, null)`)
+	page.Until("its choices", inView(first))
+	page.Shot("long-question-choices")
+	yes()
+	page.Sees("Let it run?")
+	if _, err := os.Stat(filepath.Join(w.project, "long-made")); err == nil {
+		t.Error("the long command ran after the first tap")
+	}
+	letItRun()
+	page.Gone("Let it run?")
+	p.waitStill()
+	if _, err := os.Stat(filepath.Join(w.project, "long-made")); err != nil {
+		t.Error(err)
+	}
 
 	// The program of the page is killed and started again. What is sent
 	// meanwhile is said once.
@@ -239,8 +277,7 @@ func TestBrowserUI(t *testing.T) {
 		t.Error("the new conversation did not ask")
 	}
 	yes()
-	page.Sees("Let it run?")
-	page.Press("Yes")
+	letItRun()
 	page.Gone("Let it run?")
 	// What it changed, while its first turn still runs.
 	begun := chrome.Eval[string](page, "location.hash")
