@@ -127,7 +127,7 @@ func (r *Shells) PostUserMessage(sessionID string, m UserMessage) bool {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if m.ID != "" && !m.Shell && slices.Contains(r.heard, heardMessage{sessionID, m.ID}) {
+	if m.ID != "" && !m.Shell && r.heardAt(sessionID, m.ID) >= 0 {
 		return true
 	}
 	i := len(r.inboxes[sessionID]) - 1

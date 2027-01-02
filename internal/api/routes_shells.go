@@ -74,6 +74,7 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		}
 		writeJSON(w, http.StatusAccepted, map[string]string{"id": body.ID, "status": "queued"})
 	})
+	r.Get("/sessions/{session_id}/messages/{message_id}", s.getMessage)
 	// Takes back messages that the turn has not read yet; ?id= for each. The
 	// answer names those that it will not read.
 	r.Delete("/sessions/{session_id}/messages", func(w http.ResponseWriter, r *http.Request) {

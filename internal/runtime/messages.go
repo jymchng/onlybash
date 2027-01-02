@@ -71,6 +71,7 @@ func (r *Shells) ClaimMessage(sessionID string, m *SessionMessage, turn string) 
 		o.turn = turn
 	}
 	m.read = true
+	r.heardBy(sessionID, m.ID, turn)
 	r.setMessages(sessionID, ms[1:])
 	return true
 }
@@ -80,6 +81,7 @@ func (r *Shells) UnclaimMessage(sessionID string, m *SessionMessage) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	m.read, m.turn = false, ""
+	r.heardBy(sessionID, m.ID, "")
 	r.setMessages(sessionID, append([]*SessionMessage{m}, r.messages[sessionID]...))
 }
 
@@ -129,6 +131,7 @@ func (r *Shells) readMessages(sessionID, turn string, mode core.PermissionMode, 
 			continue
 		}
 		m.read, m.turn, out.wrote = true, turn, true
+		r.heardBy(sessionID, m.ID, turn)
 		out.add(m.Text, m.Row)
 		if m.Reply != nil {
 			if r.replies == nil {

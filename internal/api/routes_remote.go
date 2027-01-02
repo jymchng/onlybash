@@ -18,7 +18,7 @@ import (
 const APIVersion = 1
 
 // Capabilities are what GET /v1/runtime/info says this server offers.
-var Capabilities = []string{"sessions", "spawn", "events.stream", "messages", "notices", "bundles", "messages.back", CapabilityMessagesOnce, CapabilitySettings, CapabilityAgents, CapabilityMainAgent, CapabilityRestricted}
+var Capabilities = []string{"sessions", "spawn", "events.stream", "messages", "notices", "bundles", "messages.back", CapabilityMessagesOnce, CapabilityMessagesTurn, CapabilitySettings, CapabilityAgents, CapabilityMainAgent, CapabilityRestricted}
 
 // CapabilitySettings says the server reads --settings from a task (metadata
 // "settings"); an older one would run without it.
@@ -27,6 +27,10 @@ const CapabilitySettings = "settings"
 // CapabilityMessagesOnce says that a message to a running turn which is sent
 // again with the same id counts once, also after that turn has ended.
 const CapabilityMessagesOnce = "messages.once"
+
+// CapabilityMessagesTurn says that the server tells which turn read a message:
+// GET /v1/sessions/{id}/messages/{message_id}.
+const CapabilityMessagesTurn = "messages.turn"
 
 // CapabilityHandover says that a daemon asked to make way takes prompts until it
 // goes. One up to v0.8.207 refuses them for as long as a turn runs, also one
