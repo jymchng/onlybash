@@ -1,3 +1,4 @@
+[[ "${D:-}" == /*/?* ]] || { echo "steps for bench.sh, not to be run alone" >&2; exit 2; } # without D every process would match below
 q remote add gpu --ssh gpu --allow-spawn --default-project-dir /home/dev/proj >/dev/null
 q -p --permission-mode bypassPermissions 'tool: spawn_session {"prompt":"hello from here","host":"gpu","name":"demo"}' >/dev/null; sleep 1
 att a gpu:demo; tail_(){ echo "──── $1"; t capture-pane -p -t a | grep -v '^ *$' | tail -${2:-12}; }

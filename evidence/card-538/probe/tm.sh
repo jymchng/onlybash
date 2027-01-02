@@ -1,7 +1,13 @@
 #!/bin/bash
 # tm.sh BIN DIR: walk through the TUI in a tmux server of its own, print each screen, leave nothing running.
 # SHOTS=FOLDER keeps every screen there: NN-name.txt (as read) and NN-name.ansi (with colours: cat it). COLS, ROWS: window size.
-BIN=$1; D=$2; L=ob-538-$$; P=$((20000+RANDOM%20000)); rm -rf $D; mkdir -p $D/home/.onlybash $D/proj; cd $D/proj; git init -q; echo 'package main' > main.go
+# The cleanup stops every process whose ONLYBASH_HOME is inside DIR: without DIR that would be everybody's. DIR is made anew.
+no(){ echo "tm.sh: $1. Usage: tm.sh BIN DIR [STEPS]" >&2; exit 2; }
+[ $# -ge 2 ] && [ -n "$1" ] && [ -n "$2" ] || no "BIN and DIR are needed"
+BIN=$(realpath -e -- "$1" 2>/dev/null) && [ -f "$BIN" ] && [ -x "$BIN" ] || no "$1 is no program"
+D=$(realpath -m -- "$2"); [[ "$D" =~ ^/[A-Za-z0-9._/-]+/[A-Za-z0-9._-]+$ ]] && [[ "$HOME/" != "$D"/* ]] || no "$D is no folder for this"
+[ ! -e "$D" ] || [ -d "$D/home/.onlybash" -a -d "$D/proj" ] || no "$D was not made by this script"
+L=ob-538-$$; P=$((20000+RANDOM%20000)); rm -rf $D; mkdir -p $D/home/.onlybash $D/proj; cd $D/proj; git init -q; echo 'package main' > main.go
 cat > $D/home/.onlybash/settings.json <<J
 {"provider":"standin","providers":{"standin":{"api":"openai","auth":"none","baseUrl":"http://127.0.0.1:$P/v1","model":"standin-1"}}}
 J

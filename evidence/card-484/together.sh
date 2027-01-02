@@ -3,7 +3,10 @@
 # page of `onlybash web` in Chromium: together.mjs. PLAYWRIGHT=path/to/playwright-core/index.mjs. With "proxy", nginx
 # (docker, nginx:alpine-slim) stands in front with TLS. NEXT=another build: the program is replaced by it on the way.
 # Nothing is left running.
-HERE=$(cd "$(dirname "$0")" && pwd); D=$2; SHOTS=$3; WHICH=$4; L=ob-484; P=$((20000+RANDOM%20000)); W=$((P+1)); S=$((P+2))
+# The cleanup stops every process whose ONLYBASH_HOME is inside WORKDIR, which is made anew.
+[ $# -ge 4 ] && [ -f "$1" ] && [ -n "$2" ] || { echo "usage: together.sh BINARY WORKDIR SHOTS phone|desk [proxy]" >&2; exit 2; }
+D=$(realpath -m -- "$2"); [[ "$D" =~ ^/[A-Za-z0-9._/-]+/[A-Za-z0-9._-]+$ ]] && [[ "$HOME/" != "$D"/* ]] && { [ ! -e "$D" ] || [ -d "$D/home/.onlybash" -a -d "$D/proj" ]; } || { echo "together.sh: $D is no folder for this" >&2; exit 2; }
+HERE=$(cd "$(dirname "$0")" && pwd); SHOTS=$3; WHICH=$4; L=ob-484; P=$((20000+RANDOM%20000)); W=$((P+1)); S=$((P+2))
 rm -rf "$D"; mkdir -p "$D/home/.onlybash" "$D/proj" "$SHOTS"; cp "$1" "$D/onlybash"; cd "$D/proj"; git init -q
 git checkout -q -b "x<script>document.title='owned'</script>"; echo '# demo' > README.md
 cat > "$D/home/.onlybash/settings.json" <<J
