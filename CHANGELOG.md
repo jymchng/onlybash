@@ -11,6 +11,23 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.227] - 2027-01-02
+
+### Security
+
+- **What you give an `onlybash -p` run in an existing conversation holds for that run only**: its permission mode and its flags, also with `--goal-max`. Messages from another computer obey the flags of the conversation they go to. Reminders and waiting messages keep the permission mode of the agent they come from. (card #536, #1089)
+
+### Changed
+
+- **Messages typed while a `!` command or `/compact` runs wait for it** and go to the model together, as in Claude Code. `Ctrl+X` `Ctrl+S` stops the `!` command and sends them at once, with its output so far. (card #538, #1082)
+
+### Fixed
+
+- **Stopping a `!` command, also with `Esc`, ends everything it started.** On Linux and macOS a server under it went on. (card #538, #1082)
+- **Several messages sent to a turn that is just starting keep their order.** (card #538, #1082)
+- **`onlybash msg --wait host:name` prints the answer to your message.** When the turn at work on the other computer ended without reading the message, for example after a "no" to a question, `--wait` printed what that turn had said. It now waits for the turn that reads the message. If OnlyBash on the other computer is too old to say which turn that is, you get an error instead of a wrong answer. (card #546, #1088)
+- **A goal that you cancel just as it goes on to its next step** no longer carries that step out. (card #547, #1092)
+
 ## [0.8.226] - 2027-01-02
 
 ### Security
