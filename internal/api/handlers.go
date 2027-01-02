@@ -53,6 +53,9 @@ type apiError struct {
 
 func (e *apiError) Error() string { return e.Message }
 
+// ErrorCode is the code for callers within the server.
+func (e *apiError) ErrorCode() string { return e.Code }
+
 //go:noinline
 func errBadRequest(msg string) *apiError {
 	return &apiError{Status: http.StatusBadRequest, Code: "invalid_request", Message: msg}

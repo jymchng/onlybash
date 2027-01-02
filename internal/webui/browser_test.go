@@ -239,6 +239,13 @@ func TestChangesPage(t *testing.T) {
 		open(id)
 		p.Sees(want)
 	}
+	// While a turn runs, when its own files could not be looked at in time.
+	for name, p := range map[string]*chrome.Page{"phone": p, "desk": p.BesideDesk()} {
+		p.Go(address + "#/c/ses_retry/changes")
+		p.Sees("1 file changed, 18 lines added, 2 lines removed.")
+		p.Sees("What the turn that runs now changed is not in it yet")
+		p.Shot("behind-" + name)
+	}
 	for _, bad := range p.Wrong() {
 		t.Errorf("in the page: %s", bad)
 	}

@@ -6,6 +6,7 @@ package snapshot
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -46,24 +47,31 @@ type Patch struct {
 	Cut   bool
 	Sizes map[string]int64
 	Root  string // the folder that the names start from
+	// Behind: what the turn that runs now changed is missing.
+	Behind bool
 }
 
 // Patch is what a task's runs changed, or with task "" what all kept turns of
-// the session did, from before the first to after the last that ended.
+// the session did, from before the first to after the last. Of a turn that still
+// runs it is what the files are now.
 func (m *Manager) Patch(ctx context.Context, session, task string) (*Patch, error) {
+	// Asked before the records are read: a turn that ends in between has its
+	// files in them, and must not be missing from both.
+	works := m.working(session)
 	recs, _, err := m.Records(session)
 	if err != nil {
 		return nil, err
 	}
 	var first, last *Record
+	runs := false // last does
 	for _, r := range recs {
-		if r.Kind != KindTurn || task != "" && !r.ofTask(task) || r.Before == "" || r.After == "" {
+		if r.Kind != KindTurn || task != "" && !r.ofTask(task) || r.Before == "" || r.After == "" && !works[r.ID] {
 			continue
 		}
 		if first == nil || r.Store != first.Store || r.Project != first.Project {
 			first = r // the folder the conversation is in now
 		}
-		last = r
+		last, runs = r, r.After == ""
 	}
 	if first == nil {
 		if task == "" {
@@ -71,7 +79,7 @@ func (m *Manager) Patch(ctx context.Context, session, task string) (*Patch, erro
 		}
 		return nil, noRecord(len(recs) >= m.limits.Turns, len(recs))
 	}
-	if first.Before == last.After {
+	if !runs && first.Before == last.After {
 		return &Patch{}, nil
 	}
 	p, err := m.resolve(ctx, first.Project)
@@ -82,11 +90,66 @@ func (m *Manager) Patch(ctx context.Context, session, task string) (*Patch, erro
 	if p.Key != first.Store || !s.exists() {
 		return nil, unavailable("the snapshots of this project were removed")
 	}
-	text, cut, err := s.patch(ctx, "-M", first.Before, last.After, p.Prefix)
+	if !runs {
+		return s.between(ctx, p, first.Before, last.After)
+	}
+	// The patch is made after the look, whose time is short: a long one must not
+	// count as files that take too long.
+	st, err := m.lookAt(ctx, s, p, nil)
+	if err == nil {
+		var out *Patch
+		if out, err = s.between(ctx, p, first.Before, st.Tree); err == nil {
+			return out, nil
+		}
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	// The files take too long to look at: the turns that are over.
+	m.log.Warn("snapshot of a turn that runs", "task_id", last.ID, "err", err)
+	if last = lastOver(recs, first, task); last == nil {
+		return nil, unavailable("the files cannot be looked at while the turn runs; its changes are there when it is over")
+	}
+	out, err := s.between(ctx, p, first.Before, last.After)
+	if err == nil {
+		out.Behind = true
+	}
+	return out, err
+}
+
+// lastOver is the last turn that is over, of those that started with first.
+func lastOver(recs []*Record, first *Record, task string) (last *Record) {
+	for _, r := range recs[slices.Index(recs, first):] {
+		if r.Kind == KindTurn && r.After != "" && (task == "" || r.ofTask(task)) {
+			last = r
+		}
+	}
+	return last
+}
+
+// working has the records of the session's turns that still change files.
+func (m *Manager) working(session string) map[string]bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	ids := map[string]bool{}
+	for t := range m.active {
+		if t.session == session && t.record != "" && !t.over {
+			ids[t.record] = true
+		}
+	}
+	return ids
+}
+
+// between is the patch from one tree to another.
+func (s *store) between(ctx context.Context, p *project, a, b string) (*Patch, error) {
+	if a == b {
+		return &Patch{}, nil
+	}
+	text, cut, err := s.patch(ctx, "-M", a, b, p.Prefix)
 	if err != nil {
 		return nil, err
 	}
-	return &Patch{Text: text, Cut: cut, Sizes: s.binarySizes(ctx, text, last.After), Root: p.Root}, nil
+	return &Patch{Text: text, Cut: cut, Sizes: s.binarySizes(ctx, text, b), Root: p.Root}, nil
 }
 
 // patch is the git patch between two trees, of path alone unless it is "".

@@ -105,19 +105,7 @@ func (m *model) goalCommand(args string) tea.Cmd {
 			// Set by another terminal: clearing it here stops that one's
 			// loop at its next check.
 			m.history = append(m.history, reply(i18n.T("Goal cleared: ")+m.mainRemote.Condition))
-			m.mainRemote = nil
-			c, sid := m.opts.Client, m.sessionID
-			if c == nil || sid == "" {
-				return nil
-			}
-			return func() tea.Msg {
-				ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
-				defer cancel()
-				if err := c.ClearSessionGoal(ctx, sid); err != nil {
-					return commandResultMsg{label: "goal", err: err}
-				}
-				return nil
-			}
+			return m.clearRemoteGoal()
 		}
 		if m.goal == nil {
 			m.history = append(m.history, reply(i18n.T("No goal set")))
@@ -133,6 +121,10 @@ func (m *model) goalCommand(args string) tea.Cmd {
 	}
 	m.mainRemote = nil // replaced: its driver stops at its next check
 	m.history = append(m.history, command, reply(i18n.T("Goal set: ")+args))
+	if m.opts.Attached && m.sessionID != "" && m.opts.Client != nil {
+		m.goal = nil
+		return m.keepGoal(args)
+	}
 	m.goal = &goalState{cond: args, set: time.Now()}
 	if m.running {
 		// The running turn goes on; the check follows it.
@@ -296,10 +288,16 @@ func (m *model) goalTab(width int) []string {
 	if g == nil && remote != nil {
 		// Stored by another terminal, which runs its loop.
 		status := i18n.F("running %s · driven by another terminal", shortDuration(time.Since(remote.SetAt).Round(time.Second)))
-		switch remote.Status {
-		case core.GoalPaused:
+		switch kept := remote.Driver == core.GoalKept; {
+		case kept && remote.Status == core.GoalPaused:
+			status = i18n.T("Send a message to resume")
+		case kept && remote.Status == core.GoalChecking:
+			status = i18n.T("Checking the goal condition")
+		case kept:
+			status = i18n.F("running %s · it goes on without this terminal", shortDuration(time.Since(remote.SetAt).Round(time.Second)))
+		case remote.Status == core.GoalPaused:
 			status = i18n.T("Paused in another terminal")
-		case core.GoalChecking:
+		case remote.Status == core.GoalChecking:
 			status = i18n.T("Checking the goal condition (another terminal)")
 		}
 		lines := []string{st.dim.Render(status), ""}

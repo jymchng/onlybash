@@ -258,6 +258,7 @@ func (t *turnGates) ended(sessionID, taskID string) {
 		t.srv.executor.teammateOver(sessionID, taskID, true)
 		return
 	}
+	t.srv.goals.turnEnded(sessionID, taskID)
 	t.poke(sessionID)
 }
 

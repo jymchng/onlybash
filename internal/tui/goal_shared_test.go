@@ -35,21 +35,22 @@ func newGoalDaemon(t *testing.T) (*goalDaemon, *client.Client) {
 		case strings.HasSuffix(p, "/goal/check"):
 			_ = json.NewEncoder(w).Encode(client.GoalCheck{Met: d.met, Reason: "two.txt is missing.", Tokens: 10})
 		case strings.HasSuffix(p, "/goal") && r.Method == "PUT":
-			var g core.SessionGoal
-			_ = json.NewDecoder(r.Body).Decode(&g)
-			d.goals[strings.TrimSuffix(strings.TrimPrefix(p, "sessions/"), "/goal")] = &g
+			g := d.goalIn(r)
+			d.goals[strings.TrimSuffix(strings.TrimPrefix(p, "sessions/"), "/goal")] = g
 			_ = json.NewEncoder(w).Encode(g)
 		case strings.HasSuffix(p, "/goal") && r.Method == "PATCH":
-			var g core.SessionGoal
-			_ = json.NewDecoder(r.Body).Decode(&g)
+			g := d.goalIn(r)
 			id := strings.TrimSuffix(strings.TrimPrefix(p, "sessions/"), "/goal")
 			cur := d.goals[id]
-			if cur == nil || cur.Condition != g.Condition || cur.Driver != g.Driver {
+			if cur == nil || cur.Condition != g.Condition || cur.Driver != strings.TrimPrefix(g.Driver, core.GoalKept+"<") {
 				w.WriteHeader(http.StatusConflict)
 				_, _ = w.Write([]byte(`{"error":{"code":"conflict","message":"cleared"}}`))
 				return
 			}
 			cur.Status, cur.Turns, cur.Tokens = g.Status, g.Turns, g.Tokens
+			if strings.HasPrefix(g.Driver, core.GoalKept) {
+				cur.Driver = core.GoalKept
+			}
 			_ = json.NewEncoder(w).Encode(cur)
 		case strings.HasSuffix(p, "/goal") && r.Method == "DELETE":
 			delete(d.goals, strings.TrimSuffix(strings.TrimPrefix(p, "sessions/"), "/goal"))
@@ -68,6 +69,22 @@ func newGoalDaemon(t *testing.T) (*goalDaemon, *client.Client) {
 	}))
 	t.Cleanup(srv.Close)
 	return d, client.New(srv.URL)
+}
+
+// goalIn is the goal of a request; one handed over by X has the driver
+// "server<X", or "server" when it is set so.
+func (d *goalDaemon) goalIn(r *http.Request) *core.SessionGoal {
+	var in struct {
+		core.SessionGoal
+		HandOver bool `json:"hand_over"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&in)
+	if in.HandOver && r.Method == "PUT" {
+		in.Driver = core.GoalKept
+	} else if in.HandOver {
+		in.Driver = core.GoalKept + "<" + in.Driver
+	}
+	return &in.SessionGoal
 }
 
 func (d *goalDaemon) goal(sid string) *core.SessionGoal {

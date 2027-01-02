@@ -51,6 +51,7 @@ export class Changes {
       el('p', {}, said),
       files.length > 0 && el('p', {}, words.about),
       files.length > 0 && el('ul', {}, files.map((f) => el('li', {}, this.file(f)))),
+      got.behind && el('p', {}, words.behind),
       got.more && el('p', {}, words.more),
       files.length > 0 && el('p', {}, words.secretNote),
       read,

@@ -283,3 +283,17 @@ func (c *Client) ClearSessionGoal(ctx context.Context, sessionID string) error {
 func (c *Client) UpdateSessionGoal(ctx context.Context, sessionID string, goal core.SessionGoal) error {
 	return c.do(ctx, "PATCH", "/v1/sessions/"+url.PathEscape(sessionID)+"/goal", goal, nil)
 }
+
+// HandGoalOver gives the session's goal to the server, which drives it from now
+// on without a terminal. With set it is stored first, in place of any other;
+// else it is the one that goal.Driver drives. An older server refuses.
+func (c *Client) HandGoalOver(ctx context.Context, sessionID string, goal core.SessionGoal, set bool) error {
+	method := "PATCH"
+	if set {
+		method = "PUT"
+	}
+	return c.do(ctx, method, "/v1/sessions/"+url.PathEscape(sessionID)+"/goal", struct {
+		core.SessionGoal
+		HandOver bool `json:"hand_over"`
+	}{goal, true}, nil)
+}

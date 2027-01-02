@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/ob-544/proj
+
+❯ hello main talk
+
+● Hello from the stand-in. You said: hello main talk
+
+❯ /goal a goal slow 5
+  ⎿  Goal set: a goal slow 5
+
+■ Interrupted · What should OnlyBash do instead?
+
+❯ go on slow 4
+
+
+
+
+
+
+
+
+* Cogitating…
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+                                        ◎ /goal active (6s)
+────────────────────────────────────────── hello main talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · esc to interrupt · ← for agents
+
