@@ -1,0 +1,13 @@
+$ onlybash config check
+✓ /tmp/ob-542/home/.onlybash/settings.json
+✓ provider standin (api openai, http://127.0.0.1:22366/v1) ready
+To test the provider itself: onlybash doctor
+
+$ onlybash -p hello
+⚠ The model does not get all instructions:
+/tmp/ob-542/home/.claude/CLAUDE.md: not loaded: a link with a full path, or one that leads out of the folder
+/tmp/ob-542/home/.claude/rules/shared: not loaded: a link with a full path, or one that leads out of the folder
+/tmp/ob-542/home/.claude/rules/style.md: not loaded: a link with a full path, or one that leads out of the folder
+/tmp/ob-542/home/.codex/AGENTS.md: not loaded: a link with a full path, or one that leads out of the folder
+/memory lists them all.
+Hello from the stand-in. You said: hello

@@ -477,9 +477,7 @@ func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from s
 			}
 		}
 		inheritRestrictions(meta, last)
-		// Still that phase's subagent, or a turn that goes on with what an
-		// agent in a narrower mode asked for.
-		if md := r.last.Metadata; md["delegated"] == "true" || md["message_from"] != "" && md[core.MetaWorkflowRunID] == "" {
+		if keepsCeiling(r.last) {
 			inheritCeiling(meta, r.last, e.srv.modes)
 		}
 		if last.Execution.Mode != "" {

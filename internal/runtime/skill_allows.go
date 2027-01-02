@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -21,12 +22,16 @@ type skillGrant struct {
 // the hooks of the person's and the project's files are locked, a skill that was
 // written with some does not get its tools without them.
 func (cfg *Config) skillAllows(sk *skills.Skill) []string {
-	if len(sk.AllowedTools) == 0 || sk.Remote != nil || sk.Scope == skills.ScopeProject && !trustedSkill(cfg, sk) ||
+	if cfg.skillsGrantNothing() || len(sk.AllowedTools) == 0 || sk.Remote != nil || sk.Scope == skills.ScopeProject && !trustedSkill(cfg, sk) ||
 		cfg.ManagedRulesOnly && sk.Scope != skills.ScopeBundled || cfg.HooksLocked && sk.Hooks != nil && (sk.Scope == skills.ScopeUser || sk.Scope == skills.ScopeProject) {
 		return nil
 	}
 	return sk.Rules(cfg.skillVars()...)
 }
+
+// skillsGrantNothing reports a turn that a program asked for in a conversation
+// that it did not begin: what a skill allows is not its to use there.
+func (cfg *Config) skillsGrantNothing() bool { return taskFlag(cfg, core.MetaSkillsGrantNothing) }
 
 // allowSkill lets the agent do what the skill's allowed-tools name without a
 // question, until the turn ends. Deny and ask rules go first, and auto mode's

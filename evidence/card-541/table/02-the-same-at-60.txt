@@ -1,0 +1,45 @@
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Skills
+  60 skills
+
+  ⌕ Search skills…
+
+  ❯ ✔ check-appraisal       user · ~220 tokens
+    ✔ check-contract        user · ~210 tokens
+    ✔ check-glossary        user · ~210 tokens
+    ✔ check-inventory       user · ~220 tokens
+    ✔ check-invoice         user · ~210 tokens
+    ✔ check-itinerary       user · ~220 tokens
+    ✔ check-leaflet         user · ~210 tokens
+    ✔ check-memo            user · ~210 tokens
+    ✔ check-menu            user · ~210 tokens
+    ✔ check-minutes         user · ~210 tokens
+    ✔ check-obituary        user · ~220 tokens
+    ✔ check-poster          user · ~210 tokens
+    ✔ check-quotation       user · ~220 tokens
+    ✔ check-recipe          user · ~210 tokens
+    ✔ check-roster          user · ~210 tokens
+    ✔ check-survey          user · ~210 tokens
+    ✔ check-syllabus        user · ~210 tokens
+    ✔ check-tender          user · ~210 tokens
+    ✔ check-timetable       user · ~220 tokens
+    ✔ check-warranty        user · ~210 tokens
+    ✔ draft-appraisal       user · ~220 tokens
+    ✔ draft-contract        user · ~210 tokens
+    ✔ draft-glossary        user · ~210 tokens
+    ✔ draft-inventory       user · ~220 tokens
+    ✔ draft-invoice         user · ~210 tokens
+    ✔ draft-itinerary       user · ~220 tokens
+    ✔ draft-leaflet         user · ~210 tokens
+    ✔ draft-memo            user · ~210 tokens
+    ✔ draft-menu            user · ~210 tokens
+    ✔ draft-minutes         user · ~210 tokens
+    ✔ draft-obituary        user · ~220 tokens
+
+  from ~/.claude/skills/check-appraisal/SKILL.md
+  ⚠ The descriptions of 60 skills are shortened for the
+  model, because all together they are longer than 16000
+  characters.
+
+  ↑/↓ to navigate · space to change · / to search · t to so…
+

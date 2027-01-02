@@ -1643,6 +1643,36 @@ any number of folders) of instruction files, rules and [scoped
 instructions](#scoped-instructions) that are not loaded. A file behind a link is matched
 under both names. The lists of all settings files count together, except a committed one.
 
+**Links.** Your own files may be links, as in Claude Code: the user instructions above, the
+rules in `~/.claude/rules`, folders in it and `~/.claude` itself. The link may lead anywhere,
+for example from `~/.claude/CLAUDE.md` to `/data/AGENTS.md`. It is not followed, and
+`/memory`, the first message, `-p` and `onlybash config check` say why, in these cases:
+
+* On the way is a link that a project can bring along or change, and it leads out of that
+  project. This is any link in the project you started in, or in another Git repository. So when
+  your home folder is the project, or part of it, your own links must stay in it too. A
+  repository that *is* `~/.claude`, `~/.codex` or `~/.onlybash`, or your whole home folder,
+  counts as yours while you work elsewhere.
+* Outside your home folder another user may write to the file, a link or a folder on the way,
+  or owns it. On Windows that is every place outside your home folder.
+* It leads nowhere, in a circle, to something that is no regular file or is in `/proc`, `/sys` or `/dev`, or to a file larger
+  than 200 kB, or a `Read` rule or the sandbox keeps the file out.
+
+What such a link leads to in the project you work in is that project's word, not yours: auto
+mode's check takes it so, and it has the project's limits for [imports](#importing-files). All
+worktrees of a repository and its main checkout are one project. Without Git, an instruction
+file of a folder above the one you started in counts as the project's too, except in your home
+folder and above it.
+
+A file of yours in another Git repository, reached by a link or an import, stays your word, but
+it imports files from outside that repository only after the same question as the project: who
+changes the repository cannot pull in your other files. `/memory` lists them. This does not
+apply to a repository that holds `~/.claude`, `~/.codex` or `~/.onlybash`, also where that
+folder is a link into it. If only `CLAUDE.md` is a link, to `~/dotfiles/CLAUDE.md` for example,
+it applies, for OnlyBash cannot tell your repository from a cloned one. Without an import out of
+the repository nothing changes. A link that a project itself has as an instruction file may not have a full path or lead out of
+the folder.
+
 A file that is there twice, as a link or a hard link, is loaded once. HTML
 comments that start a line (`<!-- for maintainers -->`) are left out, unless they
 are in a code block.
@@ -1701,7 +1731,8 @@ project adds later. Without an answer, and after a no, they are left out; `-p` a
 the daemon never ask, and `-p` says on stderr what it left out. `onlybash trust` asks
 again after a no, `onlybash trust --revoke` forgets the answer. Your own files
 (`~/.claude`, `~/.onlybash`, `~/.codex`) import from anywhere without a question,
-except that a file of the project they import has the project's limits.
+except that a file of the project, or of another Git repository, that they import has that
+project's limits ([Links](#project-memory)).
 
 Some files are never imported, whatever the answer: those that a `Read(…)` deny rule
 covers, by the path or by the file a link leads to; those an ask rule covers; those the command sandbox hides; and in OnlyBash's own folder everything
@@ -1738,9 +1769,9 @@ script that opens files by itself is not seen: for that the system prompt lists 
 `*.md` is for files at any depth, `/*.md` for that folder only, `**` stands for any number of
 folders. Braces of one rule may make 1,000 patterns; what goes beyond is taken as it is written.
 A rule without `paths` is loaded at the start, or with the other files of its folder. A rules folder counts four folders
-deep, with at most 200 files. Links to folders, and links with a full path or out
-of the project (for `~/.claude/rules`: out of your home folder), are not followed;
-`/memory` names them.
+deep, with at most 200 files. In a project, links to folders, and links with a full path or out
+of the project, are not followed; `/memory` names them. For those in `~/.claude/rules` see
+[Links](#project-memory).
 
 Folders ignored by Git, those named `vendor`, `node_modules`, `third_party` or with
 a dot in front, and other repositories in the project are left out, and so is what
@@ -2127,7 +2158,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Web fetch | `10 MiB` read, `100 KiB` text to the model, `10` redirects, `30 s` timeout, `15 min` cache |
 | MCP startup timeout / a prompt's wait for it / tool timeout / output | `30 s` (`MCP_TIMEOUT`) / `5 s` (`MCP_CONNECT_TIMEOUT_MS`) / unbounded unless `MCP_TOOL_TIMEOUT` or the server's `timeout`; [5 or 30 minutes without a sign of life](skills-and-mcp.md#how-long-a-server-may-take) / `25000` tokens (`MAX_MCP_OUTPUT_TOKENS`) |
 | MCP JSON-RPC message | `32 MiB` |
-| Skill listing | `16000` characters |
+| Skill listing | `16000` characters; every name is in it, the longest descriptions are shortened to fit |
 
 A run's `unlimited` execution removes tokens, cost, turns and wall time; it
 does not remove these per-call safety bounds, permissions or sandbox rules.
@@ -2330,7 +2361,7 @@ nothing. What you start yourself is yours: in your terminal, with `!`, in your o
 On Linux and Windows the daemon finds out who sent a prompt from the processes. On macOS the program says so itself, from
 `ONLYBASH_IN_COMMAND` in its environment. Two limits: a program that the agent has something else start for it (cron, a service of the
 system, a terminal of yours that it can type into) is taken for yours, and so can be one that runs as root. The other way round, a terminal
-with a lower `ulimit -Hq` than the daemon looks like such a program on Linux: OnlyBash says so at your first prompt, and
+with a lower `ulimit -Hq` than the daemon looks like such a program on Linux, also with the limits below: OnlyBash says so at your first prompt, and
 `onlybash restart` in that terminal ends it. The
 [sandbox](#command-sandbox) keeps commands away from the daemon. The commands and screens that approve, trust, install or delete for good ask the same way and refuse such a program.
 
@@ -2340,9 +2371,27 @@ concerns a tunnel of your own to the daemon's port. On Linux, forward to the dae
 by themselves when both sides have this version. A server for others (`onlybash server`) has no such socket and does not tell such senders apart.
 
 In your conversations such a program decides nothing for you. It cannot answer a question of the agent or a permission prompt, approve a
-blocked action, loosen the permission mode, set a goal, start a workflow, rewind or rewrite the conversation, and what it sends there runs
-in your mode or a stricter one. It cannot save a schedule or start one either. Its own conversations, those that only such programs wrote in,
-it can steer as a client does (`onlybash -p` with any flags, the SDK), but not approve for later ones.
+blocked action, loosen the permission mode, choose the model, set a goal, start a workflow, rewind or rewrite the conversation, and what it sends there runs
+in your mode or a stricter one: a program speaks for the conversation whose command started it. `onlybash -p --resume` and `onlybash msg`
+from an agent in `dontAsk` mode start a turn in no looser mode than that, as [`send_message`](control-socket.md#protocol) does, and add nothing to a
+turn that runs in a looser one (`403 looser_mode`). The limit also holds for a turn that follows because a background
+command ended, until you write there; the notice of a command that such a turn left running comes in your own mode after that.
+A conversation that an agent begins (`onlybash -p`, also with `--bg` or `--fork-session`, or `spawn_session`) runs in the mode it was given, but
+speaks to your other conversations in no looser mode than the agent's, through any number of steps, until you send a prompt in it yourself: in a terminal or browser that has it open, or with `onlybash -p --resume`. An `onlybash msg` of yours does not count. When the daemon cannot see for which conversation it speaks (it cut itself loose from the
+command, an MCP server started it, or the daemon runs on macOS or Windows), `plan` counts. It cannot save a schedule or start one either. What only programs wrote in it can steer as a client does, but not approve for later conversations.
+
+With its prompt such a program can give any flags to a conversation that the same agent's commands began (`onlybash -p`, the SDK). In another one, yours
+or that of another agent, only those count that take something away or change neither rights nor rules: `--disallowedTools`, `--tools`, `--strict-mcp-config`, `--effort`, `--json-schema`, and of
+`--settings` the rules under `deny` and `ask`, and of a [sandbox](#command-sandbox) what makes it stricter: `mode` (not `off`), `allowUnsandboxed` and `autoAllow` `false`, `protectGit` `all`,
+`failIfUnavailable` `true`, `denyRead`, `denyWrite`, `deniedDomains`, `strictAllowlist`, `credentials.files` with `deny` and the preset `standard`. A sandbox that it turns on lets no command run
+without the question that would come otherwise. `--allowedTools`, `--add-dir`, `--mcp-config`, `--plugin-dir`, `--permission-prompt-tool`, `--agents`, `--system-prompt`, `--append-system-prompt`,
+`--append-subagent-system-prompt`, `--fallback-model` and the rest of `--settings`, as `language` or `outputStyle`, are left out. With `--restricted`, `--bare`, `--safe-mode` or `--setting-sources` the prompt is refused,
+unless the conversation has the same itself: without them the turn would run with more than was asked for. A skill or command that the turn uses loads, but its `allowed-tools` allow nothing, and a `!` command
+in it that only they or a question would allow is left to the agent, which asks. The turn works in the folder of that conversation and without what its last
+prompt did without. `onlybash -p` names on stderr what it left out, the API in `left_out`. Conversations that were begun with an older version count as another agent's.
+
+What goes along with a message is the mode: the deny rules of the one that sends it do not, neither with `onlybash msg` nor with `send_message`. Those of the conversation that gets it hold there.
+
 Of a `!` command the judge reads the command, not its output; of `/goal` your goal, not what a check says is missing; of `/debug` what you
 say is wrong, not the logs. Text that you paste is your word. In `-p` with text from standard input the judge is told that you may not have
 written that part.

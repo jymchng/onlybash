@@ -125,7 +125,7 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 	}
 	sess.Endpoint = core.Endpoint{Transport: transport, Subject: core.SubjectFor(sess.ID)}
 	if s.fromProgram(r) {
-		s.programs.add(sess.ID)
+		s.programs.add(sess.ID, s.conversationOf(r))
 	}
 	if err := s.deps.Store.CreateSession(r.Context(), sess); err != nil {
 		respondError(w, r, err)
@@ -882,6 +882,12 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 				respondError(w, r, errBadRequest(config.NotDefined(*in.Provider)))
 				return
 			}
+		}
+	}
+	if in.Model != nil || in.Provider != nil || in.CopyOf != "" {
+		if err := s.decidesFor(r, id); err != nil {
+			respondError(w, r, err)
+			return
 		}
 	}
 	if in.PermissionMode != nil {

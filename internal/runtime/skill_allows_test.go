@@ -35,6 +35,7 @@ func TestAllowedToolsForTheAgent(t *testing.T) {
 		"every command":      {skillUse{front: "allowed-tools: Bash", then: "touch RAN"}, true},
 		"not listed":         {skillUse{front: "allowed-tools: Bash(mkdir *)", then: "touch RAN"}, false},
 		"half of it listed":  {skillUse{front: touch, then: "touch RAN && mkdir made"}, false},
+		"a program's turn":   {skillUse{front: touch, then: "touch RAN", set: grantsNothing}, false},
 		"no field":           {skillUse{then: "touch RAN"}, false},
 		"deny rule":          {skillUse{front: touch, then: "touch RAN", set: func(cfg *runtime.Config) { cfg.Rules = &runtime.PermissionRules{Deny: []string{"Bash(touch *)"}} }}, false},
 		"ask rule":           {skillUse{front: touch, then: "touch RAN", set: func(cfg *runtime.Config) { cfg.Rules = &runtime.PermissionRules{Ask: []string{"Bash(touch *)"}} }}, false},
