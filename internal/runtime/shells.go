@@ -88,6 +88,8 @@ type ShellInfo struct {
 	MCP bool `json:"mcp,omitempty"`
 	// Monitor is the plugin whose monitor this is (monitors.go).
 	Monitor string `json:"monitor,omitempty"`
+	// Own is a "!" command of the person (own_command.go).
+	Own bool `json:"own,omitempty"`
 	// Workflow is what a workflow script's run did so far (PRD-081).
 	Workflow *ScriptInfo `json:"workflow,omitempty"`
 }
@@ -448,6 +450,10 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 	call, _ := ex.(*externalCall)
 	if sh.call = call; call != nil {
 		sh.info.MCP, sh.info.StartedAt, sh.began = true, call.from.UTC(), call.from
+	}
+	if own, ok := ex.(*ownCommand); ok {
+		id = own.shellID()
+		sh.info.ID, sh.info.Own, sh.info.StartedAt, sh.began = id, true, own.run.Started.UTC(), own.run.Started
 	}
 	if s, ok := ex.(*scriptRun); ok {
 		sh.script, sh.info.Notified = s, true // it tells of its end itself

@@ -9,6 +9,7 @@ import (
 	"runtime/debug"
 
 	"github.com/jymchng/onlybash/internal/account"
+	"github.com/jymchng/onlybash/internal/ownshell"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/workflow/script"
@@ -26,6 +27,10 @@ func main() {
 	// Before anything else: this process is about to confine itself.
 	if len(os.Args) > 1 && os.Args[1] == sandbox.HelperArg {
 		os.Exit(sandbox.RunHelper(os.Args[2:]))
+	}
+	// This process only runs a person's "!" command.
+	if len(os.Args) > 1 && os.Args[1] == ownshell.Arg {
+		os.Exit(ownshell.Main(os.Args[2:]))
 	}
 	// This process only runs a workflow's script (PRD-081).
 	if len(os.Args) == 2 && os.Args[1] == script.EngineArg {

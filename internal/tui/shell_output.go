@@ -181,8 +181,10 @@ func (m *model) putShellOutput(ctx context.Context, left []leftShell) (lost int,
 // given stays there, also when it is stopped before it reads it. Without a session there is no conversation to come back to.
 func keepShellOnExit(ctx context.Context, m *model, hungUp bool) {
 	a := m.shellAid
-	if hungUp && m.shellRunning && m.shellCancel != nil {
+	if m.shellRunning && m.shellCancel != nil {
 		m.shellCancel() // the terminal's end does not reach it, in its own process group
+	}
+	if hungUp && m.shellRunning && m.shellCancel != nil {
 		select {
 		case <-a.over:
 		case <-time.After(hangupWait):

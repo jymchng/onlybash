@@ -128,7 +128,7 @@ func TestShellPathList(t *testing.T) {
 	if m = next.(model); !m.shellRunning || m.shellAid.open() {
 		t.Fatal("Enter did not run the line")
 	}
-	m.interruptShell()
+	m.interruptShell("esc")
 }
 
 func TestLastTypedWord(t *testing.T) {

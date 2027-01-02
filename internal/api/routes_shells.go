@@ -105,6 +105,7 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
+	r.Post("/sessions/{session_id}/own-commands", s.onlyPerson(s.takeOwnCommand))
 	r.Get("/shells/{shell_id}", func(w http.ResponseWriter, r *http.Request) {
 		if s.shells == nil {
 			respondError(w, r, errNotFound("shell"))

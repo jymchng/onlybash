@@ -36,7 +36,7 @@ func TestShellInAConversationOnAHost(t *testing.T) {
 	if here.startShell("true"); !here.shellRunning {
 		t.Fatal("not run in a conversation here")
 	}
-	here.interruptShell()
+	here.interruptShell("esc")
 }
 
 func TestErrorOfAHost(t *testing.T) {

@@ -43,6 +43,8 @@ type shellAid struct {
 
 	cut  bool          // the command that runs is stopped for what waits
 	over chan struct{} // closed when it has ended
+	live *liveShell    // the command that runs, or ran last (shell_live.go)
+	made string        // the session that was made for a command in the background
 }
 
 type shellPath struct {

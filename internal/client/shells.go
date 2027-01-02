@@ -44,6 +44,8 @@ type Shell struct {
 	MCP bool `json:"mcp,omitempty"`
 	// Monitor is the plugin whose monitor this is.
 	Monitor string `json:"monitor,omitempty"`
+	// Own is a "!" command that the person moved to the background.
+	Own bool `json:"own,omitempty"`
 	// Workflow is set for the run of a workflow script (PRD-081).
 	Workflow *WorkflowRun `json:"workflow,omitempty"`
 
@@ -177,6 +179,16 @@ func (c *Client) GetShell(ctx context.Context, id string) (*Shell, error) {
 func (c *Client) GetShellFrom(ctx context.Context, id string, offset int64) (*Shell, error) {
 	var out Shell
 	if err := c.do(ctx, "GET", "/v1/shells/"+url.PathEscape(id)+"?offset="+strconv.FormatInt(offset, 10), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// TakeOwnCommand has the daemon take over the running "!" command id, which
+// the caller offers (ownshell.Run.Offer), as a background shell of the session.
+func (c *Client) TakeOwnCommand(ctx context.Context, sessionID, id string) (*Shell, error) {
+	var out Shell
+	if err := c.do(ctx, "POST", "/v1/sessions/"+url.PathEscape(sessionID)+"/own-commands", map[string]string{"id": id}, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

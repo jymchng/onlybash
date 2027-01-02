@@ -537,6 +537,7 @@ follows a link, and leaves alone what a person or an agent made.
 | `snapshots/` | 1 GB a project, 5 GB in all; the oldest go first | the next round goes on |
 | `daemon.log` | 10 MB, and as much in `daemon.log.1`; looked at once an hour | the text is in both |
 | `crashes/` | the newest 20 | |
+| `own-commands/`: a `!` command that runs | 64 MB of output for each; goes with its end | what a crash left goes at the next `!` command, after an hour |
 | `debug/` (`--debug`) | logs older than 30 days go, but never the newest 20 | |
 | `history.jsonl` | its size; the oldest prompts go | half-written copies go after a day |
 | `pasted/` | a day | |

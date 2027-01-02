@@ -197,7 +197,7 @@ func TestStoppedShellCommandIsNotSent(t *testing.T) {
 	t.Parallel()
 	r := newShellRun(t)
 	r.m.shellRunning = true
-	r.m.interruptShell()
+	r.m.interruptShell("esc")
 	next, cmd := r.m.Update(shellDoneMsg{command: "sleep 9", stdout: "half"})
 	r.step(next, cmd)
 	r.event("task.completed", nil)
