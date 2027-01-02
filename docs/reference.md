@@ -473,7 +473,7 @@ one and say its id. A value that is wrong, and a command that only the terminal 
 | `/steward [pr] [+bot]`, `/steward stop` | Look after the open pull request of this branch, without a review ([skills-and-mcp.md](skills-and-mcp.md#bundled-ship-and-steward)) |
 | `/schedule`, `/schedule add …` | List the scheduled prompts, or add one with the arguments of `onlybash schedule add`; it is saved only after `y` |
 | `/effort [LEVEL] [--session]` | Set the reasoning effort for the next turns and save it for the model in use: low, medium, high, xhigh, or [a word that your provider knows](configuration.md#a-level-of-your-own). `max`, and any level with `--session`, is for this session only. `auto` removes the saved level; without a level it opens the slider, which has a place for your own word too; `status` says the level and where it comes from |
-| `/add-dir <path>` | Let the file tools use another folder from the next turn, with its skills, commands and agents, as `--add-dir` does |
+| `/add-dir [path]` | Let the file tools use another folder from the next turn, with its skills, commands and agents, as `--add-dir` does. Without a path a form asks for it: `Tab` completes the marked folder, `Enter` adds what is typed |
 | `/cd <path>` | Go on with the conversation in another folder, with its settings and rules ([Cd rules](configuration.md#where-cd-may-go)) |
 | `/sandbox [auto-allow\|regular\|off]` | Run this project's commands in the [command sandbox](configuration.md#command-sandbox), or not |
 | `/copy [n]` | Copy the latest answer (or the nth latest), or one code block or quote of it |

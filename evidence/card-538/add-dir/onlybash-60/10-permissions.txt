@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-538/run/p…
+
+❯ /add-dir
+  ⎿  Did not add a working directory.
+
+❯ /add-dir
+  ⎿  Added /data/workspace/wt/tmp-538/run/other/alpha as a
+     working directory for this session.
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Permissions  Recently blocked   Allow   Ask   Deny
+  Workspace   Auto mode
+  OnlyBash can read files in the workspace, and make edits
+  when auto-accept edits is on.
+  Started in:  /data/workspace/wt/tmp-538/run/proj
+  ❯ Add directory…
+    /data/workspace/wt/tmp-538/run/other/alpha
+  ↓ to navigate · ←/→ to switch · esc to close
+

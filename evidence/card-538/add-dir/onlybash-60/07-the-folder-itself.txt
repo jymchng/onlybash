@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-538/run/p…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Add directory to workspace
+  OnlyBash will be able to read files in this directory
+  and make edits when auto-accept edits is on.
+  Directory path
+  > /data/workspace/wt/tmp-538/run/proj
+  /data/workspace/wt/tmp-538/run/proj is already a working
+  directory.
+  ❯ proj/
+  ↑/↓ to navigate · tab to complete · enter to add · esc
+  to cancel
+

@@ -75,6 +75,7 @@ type permSheet struct {
 	blocks  []core.AutoBlock
 	approve map[string]bool
 	discard bool // ctrl+c pressed once
+	alone   bool // only the form for a folder (/add-dir)
 }
 
 // permForm adds a rule (then asks where to save it) or a directory.
@@ -85,7 +86,7 @@ type permForm struct {
 	list   string // allow, ask or deny
 	input  string
 	rule   string // entered: now choosing where to save it
-	choice int
+	choice int    // where to save it, or a folder of the list
 	err    string
 }
 
@@ -227,6 +228,9 @@ func (m *model) handlePermissionsKey(msg tea.KeyMsg) tea.Cmd {
 	if s.confirm != nil {
 		m.permConfirmKey(key)
 		return nil
+	}
+	if s.form != nil && s.form.dir {
+		return m.dirFormKey(msg)
 	}
 	if s.form != nil {
 		m.permFormKey(msg)
@@ -380,18 +384,6 @@ func (m *model) permFormKey(msg tea.KeyMsg) {
 	case "enter":
 		in := strings.TrimSpace(f.input)
 		if in == "" {
-			return
-		}
-		if f.dir {
-			abs, added, err := m.addDir(in)
-			switch {
-			case err != nil:
-				f.err = err.Error()
-				return
-			case added:
-				s.changes = append(s.changes, i18n.F("Added %s as a working directory for this session", abs))
-			}
-			s.form = nil
 			return
 		}
 		if f.auto {
@@ -603,19 +595,7 @@ func (m *model) renderPermissionsSheet(width int) string {
 		line(st.dim.Render(i18n.T("enter to confirm · esc to cancel")))
 		return b.String()
 	case s.form != nil && s.form.dir:
-		f := s.form
-		line(st.bold.Render(i18n.T("Add directory to workspace")))
-		line(st.dim.Render(i18n.T("OnlyBash will be able to read files in this directory and make edits when auto-accept edits is on.")))
-		line(i18n.T("Directory path"))
-		in := f.input
-		if in == "" {
-			in = st.dim.Render("../other-project")
-		}
-		line("> " + in)
-		if f.err != "" {
-			line(st.red.Render(f.err))
-		}
-		line(st.dim.Render(i18n.T("enter to add · esc to cancel")))
+		m.renderDirForm(s.form, width, line)
 		return b.String()
 	case s.form != nil && s.form.rule != "":
 		f := s.form

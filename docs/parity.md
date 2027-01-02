@@ -50,7 +50,7 @@ Cards and names such as P19 are explained under
 
 | Command | Status | Difference, and proof |
 | --- | --- | --- |
-| `/add-dir` | partly | without a folder it says how to use it, where Claude Code asks for one in a dialog; `internal/tui/extra_cmds.go` (`internal/tui/turn_cmds_test.go`) |
+| `/add-dir` | partly | without a folder a form asks for it and lists the folders that go on from what you type (`internal/tui/add_dir_form.go`, `internal/tui/add_dir_form_test.go`). Claude Code then asks whether you trust the folder; OnlyBash adds it, and commands of its skills wait for [your yes there](skills-and-mcp.md#skills-of-added-folders) |
 | `/agents` | not for OnlyBash | removed in Claude Code, which prints a reminder; the hub is `←` or `onlybash agents` |
 | `/autocompact` | partly | takes `on` and `off` as well; `auto` stands for 400,000 tokens for every model, or the model's window if that is smaller; it starts 33,000 before, at 367,000 and 967,000 as in Claude Code; saved for the model in use, as there ([Slash commands](tui.md#slash-commands)) |
 | `/background`, `/bg` | same | with a prompt too (`internal/tui/session_stop.go`, `internal/tui/small_cmds_test.go`, `internal/tui/session_cmds_test.go`) |

@@ -123,7 +123,7 @@ line names it once one is chosen. A `maxEffortLevel` that is set while the progr
 [status line](#status-line) then have the level that is really sent. In [screen reader mode](#screen-reader-mode) `/effort` says the level and the choices in words
 ([the order](configuration.md#reasoning-effort)); it may
 [ask first](#a-change-that-costs).
-`/add-dir <path>` adds a working directory (`--add-dir`), and `/copy [n]`
+`/add-dir [path]` adds a working directory (`--add-dir`; without a path a form asks for it), and `/copy [n]`
 copies the latest (or nth latest) answer to the clipboard through the system
 clipboard tool and OSC 52. An answer with code blocks or quotes opens a list
 first: all of it, or one block without its marks. Enter copies, `w` writes it
