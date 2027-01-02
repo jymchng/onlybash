@@ -428,7 +428,9 @@ func (in *inbox) submit(ctx context.Context, m *core.Message, hosted string) {
 		r.agentID = r.last.AgentID
 	}
 	meta := replyMeta(m)
-	if sender, ok := core.ParsePermissionMode(payloadString(m.Payload, "mode")); ok && sender != "" { // an agent's: see sendFabric
+	sender, ok := core.ParsePermissionMode(payloadString(m.Payload, "mode"))
+	if ok && sender != "" { // an agent's: see sendFabric
+		meta[metaSenderMode] = string(sender)
 		if running != "" {
 			r.State = "busy"
 		}

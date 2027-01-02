@@ -1769,7 +1769,8 @@ ask which ones there are and to delete one. The tool is `reminder`; the rule nam
   `/stop`, or if its next turn was due while the conversation was closed.
   `onlybash schedule list` says which ones only wait.
 - A turn that one starts has the permissions of the conversation. It starts only
-  skills that the model may start itself.
+  skills that the model may start itself. One that was set in a turn that another
+  agent's message started runs in no looser mode than that agent's.
 - A conversation has at most 50, and a repeating one ends after 30 days.
 - `ONLYBASH_DISABLE_CRON=1` turns them off, as does a deny rule for `CronCreate`.
 

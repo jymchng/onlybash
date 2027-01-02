@@ -422,6 +422,9 @@ func (a *attempt) startIn(ctx context.Context) error {
 			} else if !idle {
 				return errSessionBusy
 			}
+			if a.s.ModeCeiling != "" { // no workflow is at work whose phases a choice was for
+				srv.modes.ClearCeilingOverride(sid)
+			}
 			return a.claim(ctx)
 		},
 		edit: func(t *core.Task) {
@@ -435,6 +438,7 @@ func (a *attempt) startIn(ctx context.Context) error {
 					}
 				}
 			}
+			keepLimits(t, a.s)
 			if _, set := srv.modes.Get(sid); set {
 				t.Execution.PermissionMode = "" // the session's current one
 			}
