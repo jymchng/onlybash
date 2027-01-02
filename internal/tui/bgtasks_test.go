@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -150,8 +151,16 @@ func TestTasksOpensWhatWaits(t *testing.T) {
 	m, _ = pressBg(t, m, "left")
 	shows(t, m, []string{"4 background tasks"})
 	m.bg.cursor = 3
-	m, _ = pressBg(t, m, "enter")
-	if m.bg != nil || m.viewEntry == nil || m.viewEntry.SessionID != "ses_c1" || !m.viewEntry.HubSession {
+	opened := ""
+	m.opts.Opening = func(_ context.Context, _ *client.Client, id string, _ *OwnFlags) (string, error) {
+		opened = id
+		return "", nil
+	}
+	m, cmd := pressBg(t, m, "enter")
+	if m.bg != nil || m.viewEntry != nil || !m.moving {
 		t.Errorf("opened %+v", m.viewEntry)
+	}
+	if ready, ok := cmd().(openReadyMsg); !ok || opened != "ses_c1" || ready.to.Session != "ses_c1" {
+		t.Errorf("went to %q: %+v", opened, ready)
 	}
 }

@@ -1,0 +1,30 @@
+  word58 word59 word60 word61 word62 word63 word64 word65
+  word66 word67 word68 word69 word70
+
+[38;5;205m[48;5;236m❯ [39mlast words [49m
+
+[38;5;205m● [39mYou said: The user sent a new message while you were
+  working:
+  last words
+
+  Take it into account now: if it changes what you should
+  do, adjust; otherwise answer it once the current step is
+  done.
+
+[38;5;205m![39m pwd > second
+  [38;5;245m⎿ [39m (No output)
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mYou said: The user ran a command in their shell (shell
+  mode):
+  <bash-input>pwd > second</bash-input>
+  <bash-stdout></bash-stdout>
+  <bash-stderr></bash-stderr>
+
+[38;5;245m✻ Brewed for 0s · done 11:29 · 120 tokens[39m
+[38;5;245m───────────────────────────────────────────────── NEW-NAME ─
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

@@ -408,12 +408,14 @@ func TestHubGroupsSessionsLikeReference(t *testing.T) {
 		t.Fatalf("hub is %d lines for height %d", len(lines), m.height)
 	}
 	// ↓↓ selects builder (needs: me, deployer; then working: builder).
-	m = update(t, m, keyMsg("down"), keyMsg("down"), keyMsg("enter"))
-	if m.overlay != nil || m.viewKey != "t_w" {
-		t.Fatalf("enter should view builder: overlay=%v key=%q", m.overlay != nil, m.viewKey)
+	opened := ""
+	m.opts.Client, m.opts.Opening = client.New("http://127.0.0.1:1"), func(_ context.Context, _ *client.Client, id string, _ *OwnFlags) (string, error) {
+		opened = id
+		return "", nil
 	}
-	if !strings.Contains(m.View(), "Message @builder…") {
-		t.Fatal("viewing a hub session should address it")
+	m = update(t, m, keyMsg("down"), keyMsg("down"))
+	if _, cmd := m.Update(keyMsg("enter")); cmd == nil || cmd() == nil || opened != "ses_w" {
+		t.Fatalf("enter should open builder, not %q", opened)
 	}
 }
 
@@ -661,11 +663,15 @@ func TestHubRenameCurrent(t *testing.T) {
 func TestHubOpenSurvivesRefresh(t *testing.T) {
 	for _, key := range []tea.KeyType{tea.KeyEnter, tea.KeyRight} {
 		m := agentModel()
+		m.opts.Client, m.opts.Opening = client.New("http://127.0.0.1:1"), func(_ context.Context, _ *client.Client, id string, _ *OwnFlags) (string, error) { return "", nil }
 		rows := []hubSession{{SessionID: "ses_selected", TaskID: "tsk_selected", Name: "selected", State: core.TaskCompleted}}
-		m = update(t, m, agentHubLoadedMsg{sessions: rows}, tea.KeyMsg{Type: key})
-		m = update(t, m, agentHubLoadedMsg{sessions: rows, refresh: true}, agentViewMsg{key: "tsk_selected", entries: []map[string]any{{"role": "assistant", "content": "selected transcript"}}})
-		if m.overlay != nil || m.viewKey != "tsk_selected" || !strings.Contains(m.View(), "selected transcript") {
-			t.Fatalf("%v did not keep the selected session open", key)
+		m = update(t, m, agentHubLoadedMsg{sessions: rows})
+		next, cmd := m.Update(tea.KeyMsg{Type: key})
+		m = update(t, next.(model), agentHubLoadedMsg{sessions: rows, refresh: true})
+		next, cmd = m.Update(cmd())
+		next, _ = next.(model).Update(cmd())
+		if e := next.(model).moved; e == nil || e.To.Session != "ses_selected" {
+			t.Fatalf("%v did not open the selected session: %+v", key, e)
 		}
 	}
 }
@@ -723,35 +729,20 @@ func TestHubFindPinGroupAndRemove(t *testing.T) {
 	}
 }
 
-func TestHubFailedSessionShowsReason(t *testing.T) {
+func TestFailedAgentShowsReason(t *testing.T) {
 	t.Parallel()
 	m := agentModel()
-	m = update(t, m, agentHubLoadedMsg{sessions: []hubSession{
-		{Current: true, SessionID: "ses_me", State: core.TaskCompleted},
-		{SessionID: "ses_f", AgentID: "agt_f", Name: "onlybash-cli", TaskID: "t_f", State: core.TaskFailed, Brief: "hi", Error: "provider: 401 unauthorized"},
-	}})
-	m = update(t, m, keyMsg("down"), keyMsg("enter"))
-	if m.viewKey != "t_f" {
-		t.Fatalf("enter should view the failed session, key=%q", m.viewKey)
-	}
+	m.viewAgent(subagentEntry{SessionID: "ses_f", AgentID: "agt_f", Name: "onlybash-cli", TaskID: "t_f", State: core.TaskFailed, Brief: "hi", Error: "provider: 401 unauthorized"})
 	if out := stripANSI(m.View()); !strings.Contains(out, "✗ Failed: provider: 401 unauthorized") {
 		t.Fatalf("failure reason missing:\n%s", out)
 	}
 }
 
-// A follow-up sent from a session opened in the hub (not a subagent row)
-// keeps the view live until the follow-up ends, so its reply is shown.
-func TestHubSessionFollowUpRefreshesView(t *testing.T) {
+// A follow-up sent to an agent that has no row in the panel keeps the view live until the follow-up ends, so its reply is shown.
+func TestFollowUpRefreshesView(t *testing.T) {
 	t.Parallel()
 	m := agentModel()
-	m = update(t, m, agentHubLoadedMsg{sessions: []hubSession{
-		{Current: true, SessionID: "ses_me", State: core.TaskCompleted},
-		{SessionID: "ses_h", AgentID: "agt_h", Name: "onlybash-cli", TaskID: "t_h", State: core.TaskCompleted, Brief: "PELICAN"},
-	}})
-	m = update(t, m, keyMsg("down"), keyMsg("enter"))
-	if m.viewKey != "t_h" {
-		t.Fatalf("enter should view the hub session, key=%q", m.viewKey)
-	}
+	m.viewAgent(subagentEntry{SessionID: "ses_h", AgentID: "agt_h", Name: "onlybash-cli", TaskID: "t_h", State: core.TaskCompleted, Brief: "PELICAN"})
 	m = update(t, m, agentActionMsg{key: "t_h", what: "send", resumed: "t_f"})
 	e := m.viewedEntry()
 	if e == nil || !e.live() || e.Resumed != "t_f" {
@@ -875,42 +866,6 @@ func TestHubReplyHidesInputCursor(t *testing.T) {
 	}
 }
 
-// Under `onlybash agents` there is no main conversation: a session opened
-// from the hub is the conversation (as with attach), so the footer must not
-// list a `main` row that would only start a new, empty session.
-func TestAgentsCommandOpensOnlyTheSession(t *testing.T) {
-	t.Parallel()
-	o := plainOpts()
-	o.AgentHub = true
-	m := newModel(o)
-	m.width, m.height = 100, 40
-	rows := []hubSession{{SessionID: "ses_cli", TaskID: "tsk_cli", AgentID: "agt_cli", Name: "onlybash-cli", State: core.TaskCompleted}}
-	m = update(t, m, agentHubLoadedMsg{sessions: rows}, tea.KeyMsg{Type: tea.KeyEnter},
-		agentViewMsg{key: "tsk_cli", entries: []map[string]any{{"role": "assistant", "content": "cli transcript"}}})
-	if m.overlay != nil || m.viewKey != "tsk_cli" {
-		t.Fatalf("enter did not open the session: viewKey=%q", m.viewKey)
-	}
-	if rows := m.panelRows(); len(rows) != 0 {
-		t.Fatalf("panel rows = %d, want none (no main, no second copy of the session)", len(rows))
-	}
-	v := m.View()
-	if !strings.Contains(v, "cli transcript") || strings.Contains(v, "main") || strings.Contains(v, "↓ to manage") {
-		t.Fatalf("footer should show only the opened session:\n%s", v)
-	}
-	// Esc on the finished session goes back to the hub, never to a blank main.
-	m = update(t, m, keyMsg("esc"))
-	if m.viewKey != "tsk_cli" {
-		t.Fatal("esc dropped the session into an empty main conversation")
-	}
-
-	// Outside `onlybash agents`, main stays listed beside the viewed session.
-	n := agentModel()
-	n.viewAgent(subagentEntry{TaskID: "tsk_cli", SessionID: "ses_cli", AgentID: "agt_cli", Name: "onlybash-cli", State: core.TaskCompleted})
-	if rows := n.panelRows(); len(rows) != 2 || rows[0].entry != -1 {
-		t.Fatalf("chat panel rows = %+v, want main + session", rows)
-	}
-}
-
 // Typing while a live subagent is viewed posts to its running turn
 // (POST /v1/sessions/{id}/messages) — the same mid-turn delivery the main
 // conversation gets — instead of starting a new follow-up task.
@@ -1022,41 +977,6 @@ func TestTypingToEndingSubagentFallsBack(t *testing.T) {
 	}
 }
 
-// Opening a backgrounded session from the in-chat agents hub (←) shows it as
-// its own conversation — `› Session <id>` and no `main` row — exactly like
-// `onlybash agents`, not as a subagent of main.
-func TestChatHubSessionOpensAsOwnConversation(t *testing.T) {
-	t.Parallel()
-	m := agentModel() // AgentHub false: normal `onlybash` chat
-	m.width, m.height = 100, 40
-	rows := []hubSession{
-		{Current: true, SessionID: "ses_me", State: core.TaskCompleted},
-		{SessionID: "ses_a", TaskID: "t_a", AgentID: "agt_a", Name: "onlybash-cli", Directory: "/root/python_projects/agt", State: core.TaskCompleted, Brief: "session A"},
-		{SessionID: "ses_b", TaskID: "t_b", AgentID: "agt_b", Name: "onlybash-cli", Directory: "/root/python_projects/agt", State: core.TaskCompleted, Brief: "session B"},
-	}
-	m = update(t, m, agentHubLoadedMsg{sessions: rows})
-	for i, idx := range m.overlay.flat() {
-		if m.overlay.sessions[idx].SessionID == "ses_a" {
-			m.overlay.sel = i
-		}
-	}
-	m = update(t, m, keyMsg("enter"))
-	if m.viewKey != "t_a" {
-		t.Fatalf("enter did not open session A: viewKey=%q", m.viewKey)
-	}
-	if rows := m.panelRows(); len(rows) != 0 {
-		t.Fatalf("panel rows = %+v, want none (no main, no session row)", rows)
-	}
-	body := stripANSI(m.agentViewBody(m.width))
-	if !strings.HasPrefix(body, "› Session ses_a\n") {
-		t.Fatalf("origin = %q, want › Session ses_a", strings.SplitN(body, "\n", 2)[0])
-	}
-	view := stripANSI(m.View())
-	if strings.Contains(view, "From main") || strings.Contains(view, "◯ main") {
-		t.Fatalf("hub session shown as a subagent of main:\n%s", view)
-	}
-}
-
 // A real subagent (delegated child) viewed in the panel still reads
 // `› From main` with the `main` row, so the fix does not over-broaden.
 func TestPanelSubagentStillFromMain(t *testing.T) {
@@ -1068,9 +988,6 @@ func TestPanelSubagentStillFromMain(t *testing.T) {
 	m = update(t, m, keyMsg("down"), keyMsg("down"), keyMsg("enter"))
 	if m.viewKey != "t1" {
 		t.Fatalf("enter did not view subagent: viewKey=%q", m.viewKey)
-	}
-	if e := m.viewedEntry(); e == nil || e.HubSession {
-		t.Fatalf("subagent wrongly marked HubSession: %+v", e)
 	}
 	if got := strings.SplitN(m.agentViewBody(m.width), "\n", 2)[0]; stripANSI(got) != "› From main · small-1" {
 		t.Fatalf("origin = %q, want › From main and the model", got)

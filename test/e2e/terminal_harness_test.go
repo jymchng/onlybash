@@ -489,6 +489,8 @@ func standIn(rw http.ResponseWriter, r *http.Request) {
 	switch _, _ = fmt.Sscanf(text, "count to %d", &lines); {
 	case strings.Contains(text, `"call_to_judge"`): // auto mode's judge
 		message["content"] = `{"decision":"allow"}`
+	case strings.Contains(text, "create a detailed summary of the conversation"): // /compact
+		message["content"] = "<summary>All of it, in short.</summary>"
 	case strings.Contains(text, "<cross-session-message"): // alone, or in a notice when a turn was at work
 		message["content"] = "You said: " + text
 	case strings.Contains(text, "<task-notification>"):

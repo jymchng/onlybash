@@ -378,6 +378,9 @@ func liveRemoteCount(sessions []hubSession) (int, string) {
 // fetch starts, so the open path is the one load that does not need a visible
 // hub.
 func (m *model) openAgentHub() tea.Cmd {
+	if h := m.home(); h != nil && h.Command == "agents" {
+		return m.goHome() // the terminal began with the hub
+	}
 	if m.overlay == nil {
 		m.overlay = &overlayState{hubPreferences: m.hubPreferences}
 	}
@@ -683,6 +686,9 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 			return tea.Quit
 		}
 		m.hubPreferences = o.hubPreferences
+		if m.home() != nil {
+			return m.goHome()
+		}
 		m.overlay = nil
 	case "?":
 		if o.input == "" {
@@ -774,15 +780,8 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 			o.notice = i18n.F("%s runs on %s: open it with  onlybash attach %s:%s", hubDisplayName(h), h.Host, h.Host, h.RemoteID)
 			return nil
 		}
-		e := subagentEntry{
-			Directory: h.Directory, HubSession: true, TaskID: h.TaskID, AgentID: h.AgentID, Name: hubDisplayName(h), Title: h.Title, SessionID: h.SessionID,
-			Model: h.Model, Provider: h.Provider,
-			Brief: h.Brief, State: h.State, Started: h.Started, Finished: h.Finished, Error: h.Error,
-		}
-		if e.Name == "" {
-			e.Name = h.AgentID
-		}
-		return m.viewAgent(e)
+		m.overlay = o // until it is known that the session opens
+		return m.openSession(h.SessionID)
 	default:
 		switch {
 		case msg.Type == tea.KeyRunes:

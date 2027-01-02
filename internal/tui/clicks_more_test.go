@@ -1,12 +1,14 @@
 package tui
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 )
@@ -84,6 +86,7 @@ func TestClickOnSliders(t *testing.T) {
 
 func TestMouseInTheHub(t *testing.T) {
 	u := newMouser(t, 100)
+	u.m.opts.Client, u.m.opts.Opening = client.New("http://127.0.0.1:1"), func(context.Context, *client.Client, string, *OwnFlags) (string, error) { return "", nil }
 	row := func(id string, state core.TaskState) hubSession {
 		return hubSession{SessionID: id, TaskID: "t_" + id, Name: "agent-" + id, State: state, Started: time.Now()}
 	}
@@ -97,9 +100,10 @@ func TestMouseInTheHub(t *testing.T) {
 		t.Errorf("the wheel: %d", u.m.overlay.sel)
 	}
 	u.press("agent-done", 1)
-	if u.m.overlay != nil || u.m.viewKey != "t_done" {
-		t.Errorf("not opened: hub %v, view %q", u.m.overlay != nil, u.m.viewKey)
+	if !u.m.moving {
+		t.Error("not opened")
 	}
+	u.m.moving = false
 
 	// With a task typed Enter would start it: the click only goes there.
 	open()

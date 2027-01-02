@@ -1,0 +1,111 @@
+── Up
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  New sessions: Opus 5.6 · high effort · /home/ann/cc-work
+ ▝▝   ▝▝   2 awaiting input · 7 completed
+  Your session moved to the background · enter to open · esc to return · ctrl+c twice to exit and
+  keep it running
+  Needs input
+❯ ✻ ELSE           space to send it a prompt                                                     44s
+  ✻ HERE           You said: talk here                                                            2m
+  Completed
+  ∙ ASK-A          stopped                                                                       33s
+  ∙ CC-TWO         stopped                                                                        2m
+  ∙ CC-ONE         stopped                                                                        2m
+  ∙ OTHER-B        No LLM gateway: session stopped. Reopen from /home/ann/.claude/jobs/26c687…   3h
+  ∙ SUB-FOUR       stopped                                                                       16m
+  ∙ MAIN-ONE       stopped                                                                        1m
+  ∙ Say only the…  API Error: 400 Unsupported parameters: context_management, output_config, t…   1s
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode · enter to open · space to reply · ctrl+x to remove · ? for shortcuts
+── Enter
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  Opus 5.6 with high effort · API Usage Billing
+ ▝▝   ▝▝   /home/ann/cc-else
+❯ talk from elsewhere
+● You said: talk from elsewhere
+✻ Baked for 0s · done 7:01 AM
+───────────────────────────────────────────────────────────────────────────────────────────── ELSE ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+── bash: pwd Enter
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  Opus 5.6 with high effort · API Usage Billing
+ ▝▝   ▝▝   /home/ann/cc-else
+❯ talk from elsewhere
+● You said: talk from elsewhere
+✻ Baked for 0s · done 7:01 AM
+❯ bash: pwd
+  Ran 1 shell command
+● You said:
+✻ Cooked for 0s · done 7:02 AM
+───────────────────────────────────────────────────────────────────────────────────────────── ELSE ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+── /tasks Enter
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  Opus 5.6 with high effort · API Usage Billing
+ ▝▝   ▝▝   /home/ann/cc-else
+❯ talk from elsewhere
+● You said: talk from elsewhere
+✻ Baked for 0s · done 7:01 AM
+❯ bash: pwd
+  Ran 1 shell command
+● You said:
+✻ Cooked for 0s · done 7:02 AM
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Background
+  No tasks currently running
+  ❯ Earlier in this session (0)
+  esc to close
+── Escape
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  Opus 5.6 with high effort · API Usage Billing
+ ▝▝   ▝▝   /home/ann/cc-else
+❯ talk from elsewhere
+● You said: talk from elsewhere
+✻ Baked for 0s · done 7:01 AM
+❯ bash: pwd
+  Ran 1 shell command
+● You said:
+✻ Cooked for 0s · done 7:02 AM
+───────────────────────────────────────────────────────────────────────────────────────────── ELSE ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)
+── Left
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  New sessions: Opus 5.6 · high effort · /home/ann/cc-work
+ ▝▝   ▝▝   1 awaiting input · 1 working · 7 completed
+  Your session moved to the background · enter to open · esc to return · ctrl+c twice to exit and
+  keep it running
+  Needs input
+  ✻ HERE           send a prompt to start                                                         3m
+  Working
+❯ ✻ ELSE           You said:                                                                      1m
+  Completed
+  ∙ ASK-A          stopped                                                                       33s
+  ∙ CC-TWO         stopped                                                                        2m
+  ∙ CC-ONE         stopped                                                                        2m
+  ∙ OTHER-B        No LLM gateway: session stopped. Reopen from /home/ann/.claude/jobs/26c687…   3h
+  ∙ SUB-FOUR       stopped                                                                       16m
+  ∙ MAIN-ONE       stopped                                                                        1m
+  ∙ Say only the…  API Error: 400 Unsupported parameters: context_management, output_config, t…   1s
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode · enter to return · space to reply · ctrl+x to remove · ? for shortcuts
+── Escape
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  Opus 5.6 with high effort · API Usage Billing
+ ▝▝   ▝▝   /home/ann/cc-work
+❯ talk here
+● You said: talk here
+✻ Brewed for 0s · done 6:59 AM
+───────────────────────────────────────────────────────────────────────────────────────────── HERE ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

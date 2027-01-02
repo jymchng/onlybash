@@ -6,5 +6,10 @@ package core
 // types in sets it: no task that a program makes may carry it.
 const MetaNamedFiles = "named_files"
 
+// MetaNarrowed marks a prompt from a terminal that opened a session and has
+// flags of its own that take something away. They hold for that prompt: the
+// session does not keep them, and goes on with those of the one before.
+const MetaNarrowed = "narrowed_here"
+
 // MaxNamedFiles is how many of them count.
 const MaxNamedFiles = 20

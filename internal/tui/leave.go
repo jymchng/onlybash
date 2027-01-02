@@ -74,6 +74,7 @@ func (m *model) leave() tea.Cmd {
 	if n := len(m.queued); n > 0 {
 		s.stops = append(s.stops, i18n.N(n, "%d queued message will not be sent", "%d queued messages will not be sent"))
 	}
+	s.stops = append(s.stops, m.waitsElsewhere()...)
 	if len(s.stops) == 0 {
 		return m.quit()
 	}

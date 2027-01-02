@@ -24,6 +24,7 @@ func keptFlags(s *core.Session, tasks []*core.Task, elsewhere bool) (map[string]
 		return nil, errs.Errorf("the flags this conversation was started with cannot be read, so it is not opened: %w", err)
 	}
 	kept = tui.PickFlags(kept)
+	delete(kept, core.MetaNarrowed) // of the terminal that sent that prompt
 	if _, err := config.ParseTaskFlag(kept["settings"], false); err != nil {
 		return nil, errs.Errorf("the --settings this conversation was started with cannot be read, so it is not opened: %w", err)
 	}
@@ -73,7 +74,57 @@ func narrowed(kept, own map[string]string) (map[string]string, error) {
 	if err != nil {
 		return nil, errs.Errorf("the flags of this conversation and of this terminal do not go together: %w", err)
 	}
-	return tui.PickFlags(out), nil
+	out = tui.PickFlags(out)
+	if !maps.Equal(out, tui.PickFlags(kept)) {
+		out[core.MetaNarrowed] = "true" // for the prompts of this terminal only
+	}
+	return out, nil
+}
+
+// opening is tui.Options.Opening: the folder of session id, "" on another
+// computer, and why a terminal with own cannot open it.
+func opening(elsewhere bool) tui.Opening {
+	return func(ctx context.Context, c *client.Client, id string, own *tui.OwnFlags) (string, error) {
+		s, err := c.GetSession(ctx, id)
+		if err != nil {
+			return "", err
+		}
+		tasks, err := c.ListTasks(ctx, map[string]string{"session_id": id})
+		if err != nil {
+			return "", err
+		}
+		kept, err := keptFlags(s, tasks, elsewhere)
+		if err == nil {
+			_, err = narrowed(kept, own.Flags)
+		}
+		if err != nil {
+			return "", err
+		}
+		// What is running there already was not started under these.
+		for _, f := range [][2]string{{"restricted", "--restricted"}, {"safe_mode", "--safe-mode"}, {"bare", "--bare"}} {
+			if own.Flags[f[0]] == "true" && kept[f[0]] != "true" {
+				return "", errs.Errorf("this terminal was started with %s, and that session runs without it. Open it from another terminal: onlybash attach %s", f[1], id)
+			}
+		}
+		if own.RefusesMode(s.PermissionMode) {
+			return "", errs.Errorf("that session is in the mode %s, which the --settings of this terminal do not allow. Open it from another terminal: onlybash attach %s", s.PermissionMode, id)
+		}
+		if elsewhere {
+			return "", nil
+		}
+		return sessionDir(s, tasks), nil
+	}
+}
+
+// sessionDir is the folder a conversation works in, "" when nothing says so.
+func sessionDir(s *core.Session, tasks []*core.Task) string {
+	dir := s.Workspace
+	for _, t := range tasks {
+		if t.ParentTaskID == "" && t.Metadata["project_dir"] != "" {
+			dir = t.Metadata["project_dir"]
+		}
+	}
+	return dir
 }
 
 // flagKeys are the names on the command line of the flags that a conversation

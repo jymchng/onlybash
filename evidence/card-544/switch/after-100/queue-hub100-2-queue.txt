@@ -1,0 +1,30 @@
+
+! pwd > first
+  ⎿  (No output)
+
+Thought for 0s
+
+● You said: The user ran a command in their shell (shell mode):
+  <bash-input>pwd > first</bash-input>
+  <bash-stdout></bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Pondered for 0s · done 11:28 · 120 tokens
+
+❯ slow 70
+
+❯ /rename NEW-NAME
+  ⎿  Session renamed to: NEW-NAME
+
+● word1 word2 word3 word4 word5 word6 word7 word8
+
+❯ !pwd > second
+  ⎿  Queued · ctrl+x ctrl+s to send now
+
+* Vibing… (1s · ↓ 12 tokens)
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+───────────────────────────────────────────────────────────────────────────────────────── NEW-NAME ─
+❯ last words
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← 1 agent
+

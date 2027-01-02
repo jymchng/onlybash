@@ -30,7 +30,7 @@ type reminderState struct {
 // loadReminders reads them again, when the notifications say that a schedule
 // changed or another conversation is on screen.
 func (m *model) loadReminders() tea.Cmd {
-	c, session := m.opts.Client, m.shownSession()
+	c, session := m.opts.Client, m.sessionID
 	if c == nil || session == "" {
 		m.reminders = nil
 		return nil
@@ -71,7 +71,7 @@ func (m *model) setReminders(r *reminderState) {
 
 // nextReminder is the footer's part, "" without one.
 func (m *model) nextReminder() string {
-	if m.reminders == nil || m.reminders.next.IsZero() || m.reminders.session != m.shownSession() {
+	if m.reminders == nil || m.reminders.next.IsZero() || m.reminders.session != m.sessionID {
 		return ""
 	}
 	name := i18n.T("reminder ")
@@ -87,7 +87,7 @@ func (m *model) nextReminder() string {
 // endLoop cancels the wake a /loop waits for; done is false when none does.
 func (m *model) endLoop() (cmd tea.Cmd, done bool) {
 	r, c := m.reminders, m.opts.Client
-	if r == nil || r.wake == "" || c == nil || r.session != m.shownSession() || m.hasDraft() {
+	if r == nil || r.wake == "" || c == nil || r.session != m.sessionID || m.hasDraft() {
 		return nil, false
 	}
 	id, watch := r.wake, r.watch

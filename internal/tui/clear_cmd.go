@@ -165,9 +165,8 @@ func (m *model) enterConversation() tea.Cmd {
 // older server has no use for them.
 func (m *model) tellOpened() tea.Cmd {
 	c, id, o := m.opts.Client, m.sessionID, &m.opts
-	if c == nil || id == "" || !(o.Restricted || o.Bare || o.SafeMode || o.RequireHooks || o.RefusePrompts || o.StrictMCPConfig || o.DisableSlashCommands ||
-		o.Tools != "" || len(o.DisallowedTools) > 0 || o.Settings != "" || o.SettingSources != "") {
-		return nil
+	if c == nil || id == "" || !m.hasLimits() || o.kept().limits[core.MetaNarrowed] != "" {
+		return nil // or they hold for the prompts of this terminal only
 	}
 	flags := taskMetadata(o)
 	return func() tea.Msg {
@@ -176,6 +175,13 @@ func (m *model) tellOpened() tea.Cmd {
 		_ = c.Opened(ctx, id, flags)
 		return nil
 	}
+}
+
+// hasLimits says whether the flags in force take something away.
+func (m *model) hasLimits() bool {
+	o := &m.opts
+	return o.Restricted || o.Bare || o.SafeMode || o.RequireHooks || o.RefusePrompts || o.StrictMCPConfig || o.DisableSlashCommands ||
+		o.Tools != "" || len(o.DisallowedTools) > 0 || o.Settings != "" || o.SettingSources != ""
 }
 
 // schedulesIn says which schedules go on in session id.

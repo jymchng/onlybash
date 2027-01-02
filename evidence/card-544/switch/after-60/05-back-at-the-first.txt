@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /home/ann/pr…
+
+❯ the main talk
+
+● Hello from the stand-in. You said: the main talk
+
+❯ slow 40 please
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+* Crunching…
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+──────────────────────────────────────────── the main talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · esc to interrupt · ← for agents
+

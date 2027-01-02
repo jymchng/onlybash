@@ -36,9 +36,9 @@ func (m *model) restartCommand() tea.Cmd {
 	case m.flow.active():
 		return say(i18n.T("goal-max is at work. Let it finish, or cancel it first."))
 	}
-	if m.opts.NewProgram() && (len(m.queued) > 0 || m.stashedDraft != nil) {
+	if elsewhere := len(m.waitsElsewhere()) > 0; m.opts.NewProgram() && (len(m.queued) > 0 || elsewhere || m.stashedDraft != nil) {
 		// The new version is another process: what is only here would be lost.
-		if len(m.queued) > 0 {
+		if len(m.queued) > 0 || elsewhere {
 			return say(i18n.T("Not restarted: messages wait to be sent, and the new version would not have them."))
 		}
 		return say(i18n.T("Not restarted: a text is stashed (ctrl+s), and the new version would not have it."))
@@ -54,6 +54,7 @@ func (m *model) leaveFor(e *MovedError) {
 	e.SessionID, e.Attached, e.NewSession = m.sessionID, o.Attached, o.NewSession && !m.used
 	e.Title, e.TitleAuto = firstNonEmptyStr(o.SessionTitle, m.pendingTitle), m.titleAuto
 	e.Permission, e.Effort, e.AddDirs = o.Permission, o.Effort, o.AddDirs
+	e.Visits = m.visits()
 	e.AllowedTools, e.Denied, e.DebugLog = o.AllowedTools, o.DisallowedTools, o.DebugLog
 	if own := o.kept().Own; own != nil {
 		e.Kept, e.Own = o.Flags(), own

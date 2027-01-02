@@ -47,17 +47,12 @@ const (
 
 // subagentEntry is one delegated child task as the TUI knows it.
 type subagentEntry struct {
-	_         [0]func()
-	Directory string // originating project for a session opened from the hub
-	// HubSession marks a conversation opened from the agents hub: it is its
-	// own session, not a subagent of "main", so the view shows "› Session
-	// <id>" (not "› From main") and the panel does not list a "main" row.
-	HubSession   bool
+	_            [0]func()
+	Directory    string // the project of one that the event stream reported
 	TaskID       string
 	ParentTaskID string
 	AgentID      string
 	Name         string
-	Title        string // of a HubSession, "" without one
 	Teammate     string // the name of one that stays (card #416)
 	SessionID    string
 	// Model and Provider are the session's stored model and provider (its
@@ -284,26 +279,8 @@ func notifyPollTick() tea.Cmd {
 	return tea.Tick(notifyPollEvery, func(time.Time) tea.Msg { return notifyTickMsg{} })
 }
 
-// rootTaskIDs are the tasks whose children are tracked: the main
-// conversation's, or — while a session opened from the agents hub is on
-// screen — that session's tasks, so its subagents show in the panel just as
-// main's do.
+// rootTaskIDs are the tasks whose children are tracked.
 func (m *model) rootTaskIDs() []string {
-	if e := m.viewedEntry(); e != nil && e.HubSession {
-		var ids []string
-		if m.view != nil && m.view.replay != nil {
-			for _, id := range m.view.replay.order {
-				ids = append(ids, id)
-			}
-		}
-		if e.TaskID != "" && !containsString(ids, e.TaskID) {
-			ids = append(ids, e.TaskID)
-		}
-		if len(ids) > 6 {
-			ids = ids[len(ids)-6:]
-		}
-		return ids
-	}
 	roots := append([]string{}, m.rootTasks...)
 	if len(roots) == 0 {
 		if m.taskID != "" {

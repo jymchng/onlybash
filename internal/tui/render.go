@@ -46,6 +46,8 @@ type Options struct {
 	// moved the conversation here.
 	AskToMove func(dir string, in io.Reader, w io.Writer) (ok bool, done func(), err error)
 	CameFrom  *MovedError
+	// Opening is asked before another session is opened (switch.go).
+	Opening Opening
 	// NewProgram reports that another onlybash stands where this one was
 	// started from: an update came in between (/restart).
 	NewProgram func() bool

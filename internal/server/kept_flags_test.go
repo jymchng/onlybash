@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,6 +35,8 @@ func TestKeptFlags(t *testing.T) {
 		"a message":          {tasks: []*core.Task{begun, turn(2, md{InteractiveKey: "true", "message_from": "x"})}, deny: "Bash(touch *)", tools: "Bash,Read"},
 		"a schedule":         {tasks: []*core.Task{begun, turn(2, md{core.MetaSchedule: "x"})}, deny: "Bash(touch *)", tools: "Bash,Read"},
 		"a program":          {tasks: []*core.Task{begun, turn(2, md{InteractiveKey: "true", core.MetaFromProgram: "true"})}, deny: "Bash(touch *)", tools: "Bash,Read"},
+		"of a visitor":       {tasks: []*core.Task{begun, turn(2, md{InteractiveKey: "true", "disallowed_tools": "Edit", core.MetaNarrowed: "true"})}, deny: "Bash(touch *)", tools: "Bash,Read"},
+		"only of a visitor":  {tasks: []*core.Task{turn(2, md{InteractiveKey: "true", "disallowed_tools": "Edit", core.MetaNarrowed: "true"})}, deny: "Edit"},
 		"not its own":        {tasks: []*core.Task{begun, child, other}, deny: "Bash(touch *)", tools: "Bash,Read"},
 		"opened since":       {tasks: []*core.Task{begun}, opened: &core.SessionOpened{At: at.Add(time.Hour), Metadata: md{"disallowed_tools": "Edit", "tools": "Read"}}, deny: "Bash(touch *)\nEdit", tools: "read,view_image"},
 		"opened before":      {tasks: []*core.Task{begun}, opened: &core.SessionOpened{At: at, Metadata: md{"tools": "Read"}}, deny: "Bash(touch *)", tools: "Bash,Read"},
@@ -93,5 +96,29 @@ func TestAMessageObeysTheKeptFlags(t *testing.T) {
 		if got := task.Metadata["disallowed_tools"]; got != want {
 			t.Errorf("in the background %v: %q", background, got)
 		}
+	}
+}
+
+// What another terminal, a schedule or the browser sends to a session does not
+// go by the flags of a terminal that opened it and sent the last prompt there.
+func TestAVisitorsFlagsHoldForItsPromptsOnly(t *testing.T) {
+	w := newWakeHarness(t, func(context.Context, model.Request) (*model.Response, error) { return say("done") })
+	sid := w.session(map[string]string{InteractiveKey: "true", "disallowed_tools": "Bash(mkdir *)"})
+	w.quiet(sid)
+	w.mustSubmit(sid, "of the visitor", map[string]string{InteractiveKey: "true", "disallowed_tools": "Bash(mkdir *)\nBash(touch *)", core.MetaNarrowed: "true"})
+	w.quiet(sid)
+	r := &recipient{Recipient: runtime.Recipient{Name: "x", SessionID: sid}}
+	r.saw(w.tasks(sid))
+	if _, err := w.srv.executor.startTurnWith(context.Background(), r, "hello from elsewhere", "other:ses_x", turnStart{}); err != nil {
+		t.Fatal(err)
+	}
+	w.quiet(sid)
+	tasks := w.tasks(sid)
+	last := tasks[len(tasks)-1]
+	if got := last.Metadata["disallowed_tools"]; !strings.Contains(last.Input, "hello from elsewhere") || got != "Bash(mkdir *)" {
+		t.Errorf("%q runs without %q", last.Input, got)
+	}
+	if _, _, meta, ok := BrowserTurn(tasks); !ok || meta["disallowed_tools"] != "Bash(mkdir *)" {
+		t.Errorf("the browser sends with %v", meta)
 	}
 }

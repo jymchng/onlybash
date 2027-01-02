@@ -65,6 +65,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 // where it goes next.
 func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatMove) int {
 	startDir, _ := os.Getwd()
+	visiting := command == "attach" && mv.from != nil && mv.from.Open // opened from the hub or /tasks
 	fs := flag.NewFlagSet("onlybash "+command, flag.ContinueOnError)
 	var all bool
 	var cwd string
@@ -400,6 +401,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		noPrompt = printResult && strings.TrimSpace(prompt) == "" && !goalFlags.set() // a goal carries its own
 	}
 	debugLog := ""
+	if visiting && debugFile == "" {
+		debugFile = mv.from.DebugLog
+	}
 	if debugFlag.set || debugFile != "" {
 		debugSpec = debugFlag.name
 		path, closeLog, err := openDebugLog(debugFile)
@@ -902,17 +906,43 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		} else if tasks, err = c.ListTasks(ctx, map[string]string{"session_id": sessionID}); err != nil {
 			return fail(stderr, err)
 		}
-		for _, t := range tasks {
-			if (command == "attach" || background) && t.ParentTaskID == "" && t.Metadata["project_dir"] != "" {
-				ws = t.Metadata["project_dir"]
+		if command == "attach" || background {
+			ws = firstNonEmptyStr(sessionDir(&core.Session{}, tasks), ws)
+		}
+		if command == "attach" && !elsewhere(cf, c) {
+			// It works in its own folder: what applies there is read there.
+			if fi, err := os.Stat(ws); err != nil || !fi.IsDir() {
+				warning = strings.TrimPrefix(warning+"\n\n⚠ "+i18n.F("The folder of this session is not there any more: %s", termtext.Printable(ws)), "\n\n⚠ ")
+			} else if pin.Resolved(ws) != pin.Resolved(startDir) && (mv.from == nil || pin.Resolved(mv.from.Dir) != pin.Resolved(ws)) {
+				connected()
+				ok, done := askAbout(ws, false, stdout, stderr)
+				if !ok {
+					return exitError
+				}
+				mv.next = &tui.MovedError{Dir: ws, Done: done, Attach: true}
+				// --server first: not what the other folder's settings say.
+				mv.command, mv.args = command, slices.Concat([]string{"--server="}, args[:len(args)-len(rest)], []string{attachTo(attachedHost, sessionID)})
+				if visiting { // the folder was not known when it was opened
+					next := *mv.from
+					next.Dir, next.Done, mv.next = ws, done, &next
+				}
+				return exitOK
 			}
+			if effort == "" {
+				level, ultra := server.KeptEffort(selected, tasks)
+				if effort = level; ultra {
+					ultracode = &ultra
+				}
+			}
+		}
+		for _, t := range tasks {
 			if t.ParentTaskID == "" && !t.State.Terminal() {
 				activeTask = t.ID
 			}
 		}
 		// As in Claude Code, a conversation in the background keeps its flags; an
 		// ordinary one, and a run with -p, has those that it is given.
-		back := mv.from != nil && !mv.from.Resumed
+		back := mv.from != nil && !mv.from.Resumed && command != "attach"
 		if !printResult && (command == "attach" || background || selected.HasFlags() || back && mv.from.Attached) {
 			kept, err := keptFlags(selected, tasks, elsewhere(cf, c))
 			if err != nil {
@@ -925,10 +955,24 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				delete(kept, "allowed_tools") // the client before this one had them
 				delete(kept, "add_dirs")
 			}
-			if mv.from != nil && mv.from.Resumed { // its flags were for another conversation
+			narrow := false
+			if visiting {
+				// What the terminal was started with that takes something away
+				// holds for the prompts from here; nothing else of it goes along.
+				given = mv.from.Own.Flags
+				allow := !noBypass && !mv.from.Own.RefusesMode(core.PermBypass)
+				own = &tui.OwnFlags{Flags: given, Settings: mv.from.Own.Settings, AllowBypass: allow, NoAuto: noAuto || mv.from.Own.RefusesMode(core.PermAuto)}
+				kept, err = narrowed(kept, given)
+			} else if mv.from != nil && mv.from.Resumed { // its flags were for another conversation
 				kept, err = narrowed(kept, given)
 			} else {
-				kept = withKept(fs, given, kept)
+				if back && mv.from.Visits != nil && mv.from.Own != nil { // /cd in a session opened here
+					n, _ := narrowed(kept, mv.from.Own.Flags)
+					narrow = n[core.MetaNarrowed] != ""
+				}
+				if kept = withKept(fs, given, kept); narrow {
+					kept[core.MetaNarrowed] = "true"
+				}
 			}
 			if err == nil {
 				err = goOnWith(o, kept)
@@ -936,7 +980,13 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			if err != nil {
 				return fail(stderr, err)
 			}
-			if note := tui.KeptNote(kept, given); note == "" {
+			if visiting {
+				if note := tui.VisitNote(kept, mv.from, sessionID); note != "" {
+					warning = strings.TrimPrefix(warning+"\n\n⚠ "+note, "\n\n⚠ ")
+				}
+			} else if back && mv.from.Visits != nil && mv.from.Own != nil {
+				own = mv.from.Own
+			} else if note := tui.KeptNote(kept, given); note == "" {
 				if own = nil; back {
 					own = mv.from.Own
 				}
@@ -1038,7 +1088,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			}
 			effectiveModel = firstNonEmptyStr(sess.Model, effectiveModel)
 			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
-			if !flagVisited(fs, "permission-mode") && !*skipPerms && (mv.from == nil || mv.from.Resumed) {
+			if !flagVisited(fs, "permission-mode") && !*skipPerms && (mv.from == nil || mv.from.Resumed || command == "attach") {
 				live := command == "attach" || (resumedBackground && !printResult || activeTask != "" && !background) && !forkSession
 				picked := mv.from != nil && !mv.from.Named || resume && resumeID != sessionID && (resumeID == "" || !strings.EqualFold(resumeID, sess.Title))
 				was, launch := sess.PermissionMode, perm
@@ -1397,6 +1447,8 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	mv.fill(&opts)
 	opts.Keep = &tui.Keeping{Read: readKept(elsewhere(cf, c)), Own: own}
+	opts.Opening = opening(elsewhere(cf, c))
+	opts.Verbose = opts.Verbose || visiting && mv.from.Verbose
 	opts.SetLimits(limits)
 	if screen != nil && !cf.json && mv.from == nil {
 		opts.LanguageNote = languageNote(screen.InterfaceLanguage, os.Getenv)
@@ -1486,7 +1538,11 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	if err := tui.Run(ctx, opts); err != nil {
 		if errors.As(err, &mv.next) {
-			mv.args = moved(mv.next)
+			if mv.next.Open {
+				mv.opened(mv.next, command, args, fs, cf, attachedHost, moved)
+			} else {
+				mv.args = moved(mv.next)
+			}
 			return exitOK
 		}
 		var bg *tui.BackgroundedError

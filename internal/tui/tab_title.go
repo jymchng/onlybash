@@ -60,9 +60,6 @@ func (m *model) showTitle() tea.Cmd {
 			name = t.made
 		}
 	}
-	if e := m.openedSession(); e != nil {
-		name = e.Title
-	}
 	sign := ""
 	switch {
 	case m.question != nil:

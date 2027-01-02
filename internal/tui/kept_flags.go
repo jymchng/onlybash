@@ -26,7 +26,7 @@ var keptFlags = [][2]string{
 }
 
 // keptKeys are limits of a session that an agent started: no flag names them.
-var keptKeys = []string{runtime.AgentToolsKey, "sandbox_dirs"}
+var keptKeys = []string{runtime.AgentToolsKey, "sandbox_dirs", core.MetaNarrowed}
 
 // OwnFlags are a terminal's own flags, while it goes on with those of a
 // conversation.
@@ -163,7 +163,7 @@ func (m *model) takeFlags(kept map[string]string) {
 		o.keep(func(k *Keeping) { k.Own = nil })
 	} else {
 		if own == nil {
-			own = &OwnFlags{Flags: o.Flags(), Settings: config.FlagInUse(), AllowBypass: o.AllowBypass, NoAuto: o.NoAuto}
+			own = new(o.ownNow())
 			o.keep(func(k *Keeping) { k.Own = own })
 		}
 		o.SetFlags(kept)

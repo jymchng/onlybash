@@ -24,8 +24,12 @@ type chatMove struct {
 	from *tui.MovedError // the client before it; nil for the first
 	next *tui.MovedError // where this one goes on
 	args []string        // for the start there
-	held *heldWriter     // its messages before the screen is drawn
-	ran  bool
+	// command is that of the start there, "" for root. back is how the
+	// conversation that was left is opened again.
+	command string
+	back    *tui.Place
+	held    *heldWriter // its messages before the screen is drawn
+	ran     bool
 }
 
 // heldWriter keeps what is written until open.
@@ -45,10 +49,16 @@ func (h *heldWriter) Write(p []byte) (int, error) {
 // fill sets the client's options for /cd.
 func (mv *chatMove) fill(o *tui.Options) {
 	o.AskToMove, o.NewProgram = askToMove, newProgram
-	if o.CameFrom = mv.from; mv.from != nil && o.SessionTitle == "" {
+	if mv.from == nil || mv.from.Attach {
+		return
+	}
+	if o.CameFrom = mv.from; mv.from.Open {
+		return // another conversation, with a name of its own
+	}
+	if o.SessionTitle == "" {
 		o.SessionTitle, o.TitleAuto = mv.from.Title, mv.from.TitleAuto
 	}
-	o.Attached = o.Attached || mv.from != nil && mv.from.Attached
+	o.Attached = o.Attached || mv.from.Attached
 }
 
 func (mv *chatMove) started() {
@@ -73,7 +83,12 @@ func withMoves(command string, args []string, stdout, stderr io.Writer) int {
 	defer finish()
 	code := openChat(command, args, stdout, stderr, mv)
 	for mv.next != nil {
-		from, next := mv.next, mv.args
+		from, next, command := mv.next, mv.args, firstNonEmptyStr(mv.command, "root")
+		backTo := tui.Place{Command: "root", Args: next}
+		if mv.back != nil {
+			backTo = *mv.back
+		}
+		config.UseFlag(nil) // the next one says its own
 		if from.Done != nil {
 			ends = append(ends, from.Done)
 		}
@@ -87,12 +102,17 @@ func withMoves(command string, args []string, stdout, stderr io.Writer) int {
 			from.Problem = err.Error()
 		}
 		back, err := os.Getwd()
-		if err == nil {
+		if err == nil && from.Dir != "" {
 			err = enterFolder(from.Dir)
+		}
+		if err == nil && from.Attach { // onlybash attach, in the session's folder
+			mv = &chatMove{from: from}
+			code = openChat(command, next, stdout, stderr, mv)
+			continue
 		}
 		if err == nil {
 			mv = &chatMove{from: from, held: &heldWriter{w: stderr}}
-			if code = openChat("root", next, stdout, mv.held, mv); mv.ran {
+			if code = openChat(command, next, stdout, mv.held, mv); mv.ran {
 				continue
 			}
 			from.Problem = strings.TrimSpace(mv.held.buf.String())
@@ -105,7 +125,7 @@ func withMoves(command string, args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, err)
 		}
 		mv = &chatMove{from: from}
-		code = openChat("root", next, stdout, stderr, mv)
+		code = openChat(backTo.Command, backTo.Args, stdout, stderr, mv)
 	}
 	return code
 }
@@ -243,4 +263,50 @@ func askToMove(dir string, in io.Reader, w io.Writer) (ok bool, done func(), err
 		return false, nil, nil
 	}
 	return true, done, nil
+}
+
+// opened sets the start of what e opens, and how the conversation it leaves is
+// opened again. command and args are those of this start.
+func (mv *chatMove) opened(e *tui.MovedError, command string, args []string, fs *flag.FlagSet, cf commonFlags, host string, moved func(*tui.MovedError) []string) {
+	dir, _ := os.Getwd()
+	if e.DebugLog != "" && !filepath.IsAbs(e.DebugLog) {
+		e.DebugLog = filepath.Join(dir, e.DebugLog)
+	}
+	attach := func(id string) *tui.Place {
+		// Only how the screen and the server are reached: the rest is the session's.
+		a := []string{"--server=" + cf.server}
+		if cf.server != "" && flagVisited(fs, "token") {
+			a = append(a, "--token="+cf.token)
+		}
+		if f := fs.Lookup("ax-screen-reader"); f != nil && flagVisited(fs, f.Name) {
+			a = append(a, "--"+f.Name+"="+f.Value.String())
+		}
+		return &tui.Place{Command: "attach", Args: append(a, attachTo(host, id)), Dir: dir}
+	}
+	switch {
+	case command == "agents":
+		mv.back = &tui.Place{Command: command, Args: args, Dir: dir}
+	case e.Fresh:
+		old := *e
+		old.Open, old.NewSession = false, e.SessionID != ""
+		mv.back = &tui.Place{Command: "root", Args: moved(&old), Dir: dir}
+	default:
+		mv.back = attach(e.SessionID)
+		mv.back.Session = e.SessionID
+	}
+	if e.Visits.Home == nil {
+		e.Visits.Home = mv.back
+	}
+	mv.command, mv.args = e.To.Command, e.To.Args
+	if e.To.Session != "" {
+		mv.args = attach(e.To.Session).Args
+	}
+}
+
+// attachTo is what attach takes for session id of host, "" for this computer.
+func attachTo(host, id string) string {
+	if host == "" {
+		return id
+	}
+	return host + ":" + id
 }

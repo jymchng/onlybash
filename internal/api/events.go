@@ -33,10 +33,24 @@ type Notification struct {
 	// Others, of session.viewers, is how many other terminals show the
 	// session this stream's terminal shows.
 	Others int `json:"others,omitempty"`
+	// Goal, of goal.checked, is the check that ended the /goal of an idle
+	// session: no turn is there to tell it.
+	Goal *GoalEnd `json:"goal,omitempty"`
 	// By is the terminal that did it, of a session.changed with the state
 	// "rewound": the conversation went back to an earlier message, or had what a
 	// summary replaced given back.
 	By string `json:"by,omitempty"`
+}
+
+// GoalEnd has the names of the event goal.checked.
+type GoalEnd struct {
+	Goal       string `json:"goal"`
+	Met        bool   `json:"met"`
+	Limit      bool   `json:"limit"`
+	Impossible bool   `json:"impossible"`
+	Reason     string `json:"reason"`
+	Turns      int    `json:"turns"`
+	ElapsedMS  int64  `json:"elapsed_ms"`
 }
 
 // notificationHub fans change notifications out to stream subscribers.

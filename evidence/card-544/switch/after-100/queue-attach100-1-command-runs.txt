@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: standin-1 · /home/ann/other
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   1 awaiting input
+
+  Your session moved to the background · enter/→ to open · esc to return · ctrl+c twice to exit
+  ✗ Not opened: A ! command runs here. Wait for it, or stop it with esc, then open the other
+  session.
+
+  Needs input
+  ✻ OTHER-I  hello from OTHER-I                                                                   0s
+
+  Completed
+❯ ✔ MAIN-I  words of MAIN-I                                                                       0s
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  standin-1 · enter to open · space to reply · ctrl+x to stop/remove · ? for shortcuts
+

@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /home/ann/pr…
+
+❯ hello from two
+
+● Hello from the stand-in. You said: hello from two
+
+❯ /rename NEW-NAME
+  ⎿  Session renamed to: NEW-NAME
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+───────────────────────────────────────────────── NEW-NAME ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

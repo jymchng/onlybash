@@ -15,6 +15,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/core"
 )
 
 // notifyReconnectMsg retries opening the notification stream.
@@ -34,6 +35,15 @@ func (m *model) handleNote(n client.Notification) tea.Cmd {
 	case "team.tasks":
 		if n.SessionID == m.sessionID {
 			return m.loadTeamTasks()
+		}
+		return nil
+	case "goal.checked":
+		if n.SessionID == m.sessionID && n.Goal != nil {
+			n.Goal["kept"] = true
+			m.goalCheckedEvent(&core.Event{Type: n.Type, Data: n.Goal})
+			if !m.running { // else below the answer
+				m.showGoalLast()
+			}
 		}
 		return nil
 	case "schedule.changed":

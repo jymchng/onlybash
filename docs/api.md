@@ -1622,6 +1622,10 @@ A schedule that was added, removed, claimed a slot or finished a run sends
 `{"type":"schedule.changed","schedule_id":"sch_...","state":"active"}`
 (`deleted` once it is removed).
 
+A check that ends the `/goal` of an idle session has no turn whose events tell it. It sends
+`{"type":"goal.checked","session_id":"ses_...","goal":{"goal":"…","met":true,"limit":false,"impossible":false,"reason":"…","turns":3,"elapsed_ms":61000}}`,
+with the names of the [event](#event-types) `goal.checked`.
+
 A terminal that names itself and the session it shows
 (`?terminal=<any id>&viewing=<session_id>`) is told how many **other**
 terminals show that session, at once and whenever it changes (`others` is

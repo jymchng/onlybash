@@ -84,8 +84,31 @@ are in `screenshots/` (`cc-*` for Claude Code, `evra-*` for EVRA,
   `◯ main` row). Onlybash's `onlybash agents` matched this (P70), but the
   **in-chat** hub (← in `onlybash`) still showed `› From main` and a `main`
   row for a backgrounded session reopened from it — fixed in P80 by marking
-  the hub-opened entry (`subagentEntry.HubSession`) and applying the same
-  origin line and panel-row rules for it.
+  the hub-opened entry and applying the same origin line and panel-row rules
+  for it. Since card #544 the terminal goes over to the session instead (E5a).
+
+## E5a. Opening another session (2.1.355, 2027-01-01, 100x34, a stand-in model)
+
+* `←` on an empty prompt and `Ctrl+Z` open the hub: `Your session moved to the
+  background · enter to open · esc to return · ctrl+c twice to exit and keep it
+  running`. The selected row is the conversation just left (`enter to return`).
+* Enter on another row opens it as an ordinary conversation: the start screen
+  with that session's folder, its transcript, its name on the input rule, `← for
+  agents` in the footer. No head line, no `main` row.
+* `/rename`, `/status` and everything else act on it. `/status` has the kind
+  `background job · attached`.
+* `Esc` in an idle opened session does nothing. In the hub it returns to the
+  conversation the terminal began with, also after a second session was opened.
+* A turn, a queued prompt and a `!` command of the conversation left go on and
+  are there on the way back.
+* A session of another folder opens with that folder on the start screen, and
+  its commands run there. The folder had been trusted before (`claude --bg` does
+  not start in one that is not).
+* With a permission question open `←` does nothing; `Ctrl+Z` opens the hub, where
+  the session is under `Needs input` with `approve Bash: …`. Another session does
+  not show the question. Enter on the row, or `Esc`, brings it back, open as it was.
+* `/tasks` lists copies made with `/fork` under `Forks`: `x` stops one, Enter did
+  nothing on a running one. OnlyBash opens it there.
 
 ## EVRA equivalents (after implementation)
 

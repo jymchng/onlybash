@@ -337,6 +337,10 @@ func (k *goalKeeper) goOn(sessionID string, cut bool) {
 		res, err := srv.executor.CheckGoal(cctx, sessionID, asked)
 		done()
 		k.checked(ctx, sessionID, g, res, false, err)
+		if err == nil && (res.Met || res.Impossible) && srv.executor.onChange != nil {
+			srv.executor.onChange(api.Notification{Type: "goal.checked", SessionID: sessionID, Goal: &api.GoalEnd{Goal: g.Condition, Met: res.Met,
+				Limit: res.Limit, Impossible: res.Impossible, Reason: res.Reason, Turns: g.Turns + 1, ElapsedMS: k.clock.Now().Sub(g.SetAt).Milliseconds()}})
+		}
 		if err != nil || res.Met || res.Impossible {
 			return
 		}

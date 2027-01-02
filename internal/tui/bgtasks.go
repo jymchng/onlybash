@@ -45,7 +45,7 @@ const maxCopies = 20
 
 // loadOthers reads the reminders and copies while the dialog is open.
 func (m *model) loadOthers() tea.Cmd {
-	c, session, sheet := m.opts.Client, m.shownSession(), m.bg
+	c, session, sheet := m.opts.Client, m.sessionID, m.bg
 	if c == nil || session == "" || sheet == nil {
 		return nil
 	}
@@ -54,7 +54,7 @@ func (m *model) loadOthers() tea.Cmd {
 		defer cancel()
 		copies, err := fetchCopies(ctx, c, session)
 		return bgMsg(func(m *model) tea.Cmd {
-			if m.bg != sheet || m.shownSession() != session {
+			if m.bg != sheet || m.sessionID != session {
 				return nil
 			}
 			if err == nil { // else the poll of the shells says it
@@ -89,12 +89,9 @@ func fetchCopies(ctx context.Context, c *client.Client, session string) ([]bgOth
 		if err != nil {
 			return nil, err
 		}
-		o := bgOther{kind: bgCopy, id: s.ID, name: firstNonEmptyStr(s.Title, s.ID), about: i18n.T("waits for its first prompt"),
-			open: &subagentEntry{HubSession: true, Title: s.Title, SessionID: s.ID, AgentID: s.AgentID, Directory: s.Workspace, Model: s.Model, Provider: s.Provider, Started: s.CreatedAt}}
-		o.open.Name = o.name
+		o := bgOther{kind: bgCopy, id: s.ID, name: firstNonEmptyStr(s.Title, s.ID), about: i18n.T("waits for its first prompt")}
 		if len(tasks) > 0 {
 			t := tasks[len(tasks)-1]
-			o.open.TaskID, o.open.State, o.open.Brief, o.open.Error = t.ID, t.State, previewOneLine(typedPrompt(t.Input)), t.Error
 			o.about, o.ended = stateWord(string(t.State)), t.State.Terminal()
 			switch {
 			case t.State == core.TaskWaitingApproval:
@@ -112,7 +109,7 @@ func fetchCopies(ctx context.Context, c *client.Client, session string) ([]bgOth
 
 // otherRows are the reminders, the goal and the copies.
 func (m *model) otherRows() (out []bgOther) {
-	if r := m.reminders; r != nil && r.session == m.shownSession() {
+	if r := m.reminders; r != nil && r.session == m.sessionID {
 		for _, s := range r.list {
 			next := nextRun(s.Schedule)
 			if s.NextAt != nil && time.Until(*s.NextAt) < 24*time.Hour {
@@ -149,7 +146,7 @@ func (m *model) openOther(o *bgOther) tea.Cmd {
 		return m.goalCommand("")
 	case bgCopy:
 		m.bg = nil
-		return m.viewAgent(*o.open)
+		return m.openSession(o.id)
 	}
 	m.bg.other, m.bg.ask = o, false
 	return nil
