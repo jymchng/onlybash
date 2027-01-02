@@ -22,6 +22,8 @@ import (
 	"os/exec"
 	goruntime "runtime"
 	"strings"
+	"sync"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -50,6 +52,7 @@ type shellDoneMsg struct {
 	stderr   string
 	exitCode int
 	err      error // the command could not be started
+	stopped  bool  // by the person: the output is what there was so far
 }
 
 // enterShellMode switches the prompt to shell mode.
@@ -102,13 +105,31 @@ func userShell(want string) string {
 	return shell.Path()
 }
 
+// shellBuffer can be read while the command writes.
+type shellBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (b *shellBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.b.Write(p)
+}
+
+func (b *shellBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.b.String()
+}
+
 // runShell runs command in sh, a shell of userShell. ctx cancels it (esc, ctrl+c).
 func runShell(ctx context.Context, sh, command, directory string) tea.Cmd {
 	return func() tea.Msg {
 		if why := shell.RefusesFolder(sh, directory); why != "" {
 			return shellDoneMsg{command: command, err: errors.New(why)}
 		}
-		cmd := shell.Command(ctx, sh, command)
+		cmd := shell.Command(context.Background(), sh, command)
 		cmd.Dir = directory
 		cmd.Env = envvar.WithoutTelemetry(os.Environ())
 		if s := config.FlagSettings(); s != nil && len(s.Env) > 0 {
@@ -116,18 +137,30 @@ func runShell(ctx context.Context, sh, command, directory string) tea.Cmd {
 				cmd.Env = append(cmd.Env, name+"="+value)
 			}
 		}
-		var stdout, stderr bytes.Buffer
+		var stdout, stderr shellBuffer
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
 		cmd.Stdin = nil
-		if goruntime.GOOS == "windows" {
-			sandbox.KillAll(cmd) // esc would stop Git's bash and leave what it runs
+		sandbox.KillAll(cmd) // a group of its own: esc would stop the shell and leave what it runs
+		if goruntime.GOOS != "windows" {
+			cmd.WaitDelay = 0 // "server &" may go on
 		}
+		done := shellDoneMsg{command: command}
 		over, err := sandbox.Start(cmd)
 		if err == nil {
-			err = cmd.Wait()
-			over()
+			ended := make(chan error, 1)
+			go func() { ended <- cmd.Wait(); over() }()
+			select {
+			case err = <-ended:
+			case <-ctx.Done():
+				done.stopped = true
+				_ = sandbox.KillGroup(cmd.Process.Pid)
+				select {
+				case <-ended:
+				case <-time.After(time.Second): // something left the group and holds the output open
+				}
+			}
 		}
-		done := shellDoneMsg{command: command, stdout: stdout.String(), stderr: stderr.String()}
+		done.stdout, done.stderr = stdout.String(), stderr.String()
 		var exitErr *exec.ExitError
 		switch {
 		case err == nil:
@@ -150,7 +183,12 @@ func (m *model) startShell(command string) tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
 	m.shellCancel = cancel
 	m.shellRunning = true
-	return runShell(ctx, userShell(m.opts.screen().DefaultShell), command, m.shellDir())
+	run, over := runShell(ctx, userShell(m.opts.screen().DefaultShell), command, m.shellDir()), make(chan struct{})
+	m.shellAid.over, m.shellAid.cut = over, false
+	return func() tea.Msg {
+		defer close(over)
+		return run()
+	}
 }
 
 // shellDir is where "!" commands run; "" is the client's own folder.
@@ -174,6 +212,11 @@ func (m *model) finishShell(msg shellDoneMsg) tea.Cmd {
 	if interrupted {
 		return nil
 	}
+	if m.shellAid.cut && msg.stopped {
+		m.showShellBlock(shellInterrupted(&m.opts))
+		m.shellAid.hold(msg) // it goes with the message that follows
+		return nil
+	}
 	input := shellTurnInput(msg)
 	m.showShellBlock(shellBlock(&m.opts, msg, input, flowWidth))
 	m.keepWhole(input, msg)
@@ -190,6 +233,7 @@ func (m *model) finishShell(msg shellDoneMsg) tea.Cmd {
 	}
 	m.shellAid.holdWaiting()
 	m.startTurn()
+	m.steerPending = len(m.queued) > 0 // what was typed meanwhile goes to this turn
 	return m.submit(input)
 }
 
@@ -200,7 +244,20 @@ func (m *model) interruptShell() {
 		m.shellCancel = nil
 	}
 	m.shellRunning = false
-	m.history = append(m.history, m.styles.yellow.Render("  ⎿  "+i18n.T("Interrupted"))+"\n\n")
+	m.history = append(m.history, shellInterrupted(&m.opts))
+}
+
+func shellInterrupted(o *Options) string {
+	return stylesFor(o).yellow.Render("  ⎿  "+i18n.T("Interrupted")) + "\n\n"
+}
+
+// cutShell stops the command that runs for what waits: the queue goes on when
+// it has ended (finishShell), and the model gets its output so far.
+func (m *model) cutShell() {
+	if m.shellCancel != nil {
+		m.shellAid.cut = true
+		m.shellCancel()
+	}
 }
 
 // RenderShellCommand renders the echoed "! cmd" line.
@@ -299,7 +356,10 @@ func splitOutput(s string) []string {
 	return out
 }
 
-const shellTurnHead = core.ShellTurnHead
+const (
+	shellTurnHead = core.ShellTurnHead
+	shellCut      = "The user stopped this command before it ended. This is its output so far.\n"
+)
 
 // shellTurn reads back a shellTurnInput.
 func shellTurn(input string) (d shellDoneMsg, ok bool) {
@@ -319,6 +379,7 @@ func shellTurn(input string) (d shellDoneMsg, ok bool) {
 	}
 	d.command, d.stdout, d.stderr = part("bash-input"), part("bash-stdout"), part("bash-stderr")
 	_, _ = fmt.Sscanf(rest, "<bash-exit-code>%d", &d.exitCode)
+	d.stopped = strings.HasPrefix(rest, shellCut)
 	return d, ok
 }
 
@@ -331,6 +392,9 @@ func renderShellTurn(o *Options, input string, width int) string {
 			return RenderUserTurn(o, wrapPrompt(line, flowWidth))
 		}
 		return ""
+	}
+	if d.stopped {
+		return RenderShellCommand(o, d.command) + shellInterrupted(o)
 	}
 	return RenderShellCommand(o, d.command) + shellBlock(o, d, input, width)
 }
@@ -367,6 +431,9 @@ func shellTurnInput(d shellDoneMsg) string {
 	b.WriteString("<bash-stderr>" + clip(strings.TrimRight(stderr, "\n")) + "</bash-stderr>\n")
 	if d.exitCode != 0 {
 		fmt.Fprintf(&b, "<bash-exit-code>%d</bash-exit-code>\n", d.exitCode)
+	}
+	if d.stopped {
+		b.WriteString(shellCut)
 	}
 	return b.String()
 }

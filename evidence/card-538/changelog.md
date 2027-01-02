@@ -15,12 +15,12 @@ corrections. Each is a fault that Claude Code had. The question here: does OnlyB
 | not tried | 199 |
 | does not apply | 117 |
 | has | 37 |
-| lacks | 3 |
+| lacks | 2 |
 | partly | 2 |
 | on purpose | 2 |
 | stricter | 2 |
 | on hold | 1 |
-| lacked | 1 |
+| lacked | 2 |
 | same there | 1 |
 | together | 365 |
 
@@ -60,7 +60,7 @@ corrections. Each is a fault that Claude Code had. The question here: does OnlyB
 | 149 | 2.1.349 | skills and agents not loading from trusted folders listed in `permissions.additionalDirectories` in … | has | the skill of a folder given with `--add-dir` runs |
 | 151 | 2.1.349 | an MCP server losing all its tools when one tool is malformed, on Bedrock, Vertex and Foundry, with API … | has | the good tool stays, `mcp list` names the bad one |
 | 162 | 2.1.349 | `/code-review` saying nothing about a mistyped flag such as `--fixx`; it now names the flag and lists … | has | exit 1 with the list of flags |
-| 172 | 2.1.348 | messages typed during `/compact` or a `!` command being sent as separate turns, one per message | lacks | a message typed during a `!` command starts at once, before the command's output is there; 2.1.355 waits for it. Typed text is card #537 |
+| 172 | 2.1.348 | messages typed during `/compact` or a `!` command being sent as separate turns, one per message | lacked | a message typed during a `!` command started at once, before the command's output was there. Built on 2 January 2027 ([together](together/README.md)) |
 | 187 | 2.1.348 | tall tables losing or repeating text in scrollback outside fullscreen when their column widths changed … | does not apply | there is only the full screen |
 | 188 | 2.1.348 | undo (`Ctrl+_`) removing typed text along with a paste, completion or history pick, and doing nothing … | has | the typed words stay, the paste goes |
 | 189 | 2.1.348 | a half-written prompt being lost when you pressed `↑` and then opened a dialog or `Ctrl+O`, and `↑` … | has | the draft is back after `Ctrl+O` and `↓` |

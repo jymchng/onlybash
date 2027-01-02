@@ -1,0 +1,30 @@
+
+❯ second message
+
+Thought for 0s
+
+● Hello from the stand-in. You said: first message
+
+  second message
+
+✻ Pondered for 0s · done 07:29 · 120 tokens
+
+! echo so far; sleep 987; echo never
+  ⎿  Interrupted
+
+❯ third message
+
+❯ fourth message
+
+Thought for 0s
+
+● Hello from the stand-in. You said: third message
+
+  fourth message
+
+✻ Noodled for 0s · done 07:29 · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

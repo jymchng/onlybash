@@ -86,7 +86,7 @@ func (m *model) applyLookedUp(msg commandLookedUpMsg) tea.Cmd {
 	case !ok:
 		m.reportUnknownCommand(msg.text)
 		return nil
-	case m.running || m.compacting:
+	case m.running || m.compacting || m.shellRunning:
 		m.queued = append(m.queued, msg.text)
 		m.queuePlaceholder()
 		return nil

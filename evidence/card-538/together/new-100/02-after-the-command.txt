@@ -1,0 +1,30 @@
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-538/run/proj
+
+! sleep 5; echo shell-done
+  ⎿  shell-done
+
+● Hello from the stand-in. You said: -stdout>shell-done</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+❯ first message
+
+❯ second message
+
+Thought for 0s
+
+● Hello from the stand-in. You said: , adjust; otherwise answer it once the current step is done.
+
+✻ Brewed for 0s · done 07:28 · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
