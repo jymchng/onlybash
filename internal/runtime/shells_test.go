@@ -76,9 +76,8 @@ func TestBackgroundShells(t *testing.T) {
 	if list[0].Description != "Start the server" || list[0].State != runtime.ShellRunning || !list[1].Background {
 		t.Fatalf("list: %+v", list)
 	}
-	if got, _ := shells.Get(list[0].ID); got.Output != "tick 1\n" {
-		t.Fatalf("output %q", got.Output)
-	}
+	// The turn does not wait for what a background command says first.
+	waitFor(t, func() bool { got, _ := shells.Get(list[0].ID); return got.Output == "tick 1\n" })
 	// One is killed, the other completes: the next turn hears of both.
 	if _, ok := shells.Kill(list[0].ID); !ok {
 		t.Fatal("kill")
