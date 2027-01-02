@@ -18,6 +18,7 @@ func TestAProgramDoesNotDecideForThePerson(t *testing.T) {
 	srv, mem := newTestAPI(t)
 	why := FromCommand
 	srv.SetPersonCheck(func(*http.Request) string { return why })
+	srv.GoalKept = func(string) {}
 	h, ctx := srv.Handler(), context.Background()
 	program := map[string]string{core.MetaFromProgram: "true"}
 	question := []core.Question{{Question: "Run it?", Options: []core.QuestionOption{{Label: "Yes"}, {Label: "No"}}}}
@@ -82,6 +83,10 @@ func TestAProgramDoesNotDecideForThePerson(t *testing.T) {
 			"transcript": refused("PUT", "/v1/sessions/"+id+"/transcript", map[string]any{"entries": []any{}}),
 			"rewind":     refused("POST", "/v1/sessions/"+id+"/rewind", map[string]any{}),
 			"agent":      refused("PATCH", "/v1/agents/agt_"+id, map[string]any{"system_prompt": "x"}),
+			"goal":       refused("PUT", "/v1/sessions/"+id+"/goal", map[string]any{"condition": "c", "driver": "tui_1", "status": "paused"}),
+			"goal on":    refused("PATCH", "/v1/sessions/"+id+"/goal", map[string]any{"condition": "c", "driver": "tui_1", "hand_over": true}),
+			"goal state": refused("PATCH", "/v1/sessions/"+id+"/goal", map[string]any{"condition": "c", "driver": "tui_1"}),
+			"goal gone":  refused("DELETE", "/v1/sessions/"+id+"/goal", nil),
 		}
 	}
 	for _, id := range []string{"mine", "below"} {
@@ -131,10 +136,12 @@ func TestAProgramDoesNotDecideForThePerson(t *testing.T) {
 		t.Errorf("in its own: %s", m)
 	}
 
-	why = ""
-	for what, no := range ask("mine") {
-		if no {
-			t.Errorf("%s was refused to the person", what)
+	// A terminal that the daemon cannot place is the person's: on macOS every one.
+	for _, why = range []string{"", "the program that sent this cannot be identified"} {
+		for what, no := range ask("mine") {
+			if no {
+				t.Errorf("%s was refused to the person (%q)", what, why)
+			}
 		}
 	}
 }

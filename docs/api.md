@@ -532,8 +532,12 @@ cleared or replaced; an idle session gets a turn (metadata `wake`: `goal`), in i
 and with the flags of the person's last one. The goal pauses when the session is neither in the
 background nor open in a terminal, when a turn is cancelled, after eight answers in a row without a tool call,
 and when the provider fails other than for a while (a try after 30 s, 2 and 5 minutes). The next prompt
-of a person takes it up again. It survives a restart of the server. An older server refuses the
-field (`400`).
+of a person takes it up again; one of a program of the agent, a message or another conversation does not.
+It survives a restart of the server. An older server refuses the field (`400`).
+
+A limit per turn (`max_turns`, a budget) counts anew for each of these turns, so the only limit of the whole is
+one in the condition's own words, also with no terminal open. While a goal is active its next turn runs in the
+session's own mode, also after a message from an agent in a stricter one.
 
 ## Workflow runs (`/goal-max`)
 
