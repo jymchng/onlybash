@@ -1611,6 +1611,10 @@ data: {"type":"task.changed","task_id":"tsk_...","session_id":"ses_...","agent_i
 data: {"type":"session.changed","session_id":"ses_...","agent_id":"agt_...","at":"..."}
 ```
 
+`"state":"rewound"` in a `session.changed` says that the conversation lost its last messages
+(`POST /v1/sessions/{id}/rewind`) or got back what a summary had replaced: read its transcript again. `by` is the
+[terminal](#change-notifications-get-v1eventsstream) that did it, absent for another client.
+
 The per-user daemon also sends `{"type":"daemon.handover","state":"exiting"}`
 just before a handover exits (reconnect: the next connect starts the installed version) (PRD-052). Up to v0.8.207 there is also `"state":"abandoned"`: tasks still ran after 30 minutes.
 

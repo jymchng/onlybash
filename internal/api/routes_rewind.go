@@ -204,6 +204,9 @@ func (s *Server) postRewind(w http.ResponseWriter, r *http.Request) {
 		respondRewindError(w, r, err)
 		return
 	}
+	if !in.DryRun && (res.Conversation == ConversationCut || res.Conversation == ConversationRestored) {
+		s.PublishNotification(Notification{Type: "session.changed", SessionID: id, State: "rewound", By: r.Header.Get(TerminalHeader)})
+	}
 	writeJSON(w, http.StatusOK, res)
 }
 

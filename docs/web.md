@@ -138,6 +138,7 @@ on top. Archived ones are behind a button at its end. On a phone a conversation 
   there is a button that does it. The conversation is cut before the message, for good, and the message goes into the message line.
   Files that something else changed since stay as they are; to put those back, too, use `/rewind` in the terminal. The last restore of files
   can be taken back in the same place. A conversation without permission checks cannot go back from here, and none while a turn runs.
+  A terminal that has the conversation open draws it anew.
 * **Changes**, at the top of a conversation, are the files that changed in its project folder since it began, by its turns,
   by you or by another program; tap one for its diff. While a turn runs they are as they are at that moment, and *Read again* reads them anew. It is to read only. The files are those of OnlyBash's
   [snapshots](api.md#rewind), so what git ignores and folders that were added are not there. A file that may hold secrets is
