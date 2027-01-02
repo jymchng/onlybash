@@ -198,6 +198,8 @@ func (w *walk) openOther(way string) *visit {
 		w.idle(o.id)
 		p.settled()
 		p.say("/tasks ")
+		p.wait("❯ Earlier in this session (1)")
+		p.keys("Enter") // shows them
 		p.choose(w.ask("/v1/sessions/" + o.id)["title"].(string))
 	case "attach":
 		p.keys("C-c", "C-c")
