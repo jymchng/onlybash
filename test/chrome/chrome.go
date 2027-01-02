@@ -22,9 +22,9 @@ import (
 
 const (
 	waitLimit = 20 * time.Second
-	// startLimit is for the browser to start, which is not the page's time: the
-	// first start on a machine reads some 300 MB of program from its disk, while
-	// other packages' tests keep the processors busy.
+	// startLimit is for the browser to start, which is not the page's time. The
+	// first start on a runner reads the program from a slow disk: 3 to 13 s were
+	// measured, and 0.2 s for the next ones.
 	startLimit = 90 * time.Second
 )
 
