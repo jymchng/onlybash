@@ -1734,8 +1734,9 @@ and what you type are about it; the conversation before is not touched by them.
 **The conversation that you leave** goes to the background. Its turn and its goal go on,
 what you typed and did not send is there again when you come back, and a question that
 waits for your answer stays with it: the hub shows `Needs input`. One without a message
-is only left. While a `!` command of yours runs, or prompts wait for the end of the turn,
-OnlyBash asks or says so first and names them.
+is only left. While a `!` command of yours runs, or the conversation is being summarised, another
+session is not opened, and a sentence says so. Prompts that wait for the end of a turn stay with the
+conversation too; when you leave OnlyBash, the question before it names them.
 
 **Where the keys lead.** `←` on an empty prompt and `Ctrl+Z` open the hub. Enter on a row
 opens it, and `Esc` in the hub returns to the conversation that this terminal began with.
