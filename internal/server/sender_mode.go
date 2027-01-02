@@ -52,9 +52,11 @@ func (e *Executor) startersMode(ctx context.Context, conversation string) (most 
 }
 
 // answers reports whether r is the session that started this one: it asked
-// for the work and hears of its end in any case.
+// for the work and hears of its end in any case. One on another computer is not
+// here, whatever its id.
 func (m *messenger) answers(r *recipient) bool {
-	return m.session.SpawnedBy != nil && m.session.SpawnedBy.SessionID == r.SessionID
+	by := m.session.SpawnedBy
+	return by != nil && by.SessionID == r.SessionID && (by.Host == "" || m.exec.srv.Config != nil && by.Host == m.exec.srv.Config.MachineID)
 }
 
 // senderCeiling is the mode of a turn that an agent in the mode sender starts

@@ -111,6 +111,9 @@ func (cfg *Config) mayReach(p string, write bool) bool {
 			return true
 		}
 	}
+	if in(config.ReceivedDir()) {
+		return true
+	}
 	for _, home := range []string{config.Home(), expandHome("~/.claude")} {
 		for _, name := range []string{"skills", "plugins", "rules", "agents", "commands", "CLAUDE.md", "AGENTS.md", "ONLYBASH.md"} {
 			if in(filepath.Join(home, name)) {
@@ -127,6 +130,7 @@ func outsideResult(p string, write bool) *toolResult {
 		what, key = "Writing", "blockWritesOutsideWorkingDirectories"
 	}
 	r := errorResult("%s %s is refused: the setting permissions.%s keeps you in the working folders. Do not try to get the same effect another way; the user can add a folder with /add-dir.", what, visibleCommand(p), key)
+	r.why("outside", "path", visibleCommand(p), "setting", "permissions."+key)
 	r.refused = true
 	return &r
 }

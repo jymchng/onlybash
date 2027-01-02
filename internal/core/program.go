@@ -21,6 +21,11 @@ const (
 	// that were left out (client.TaskRef.LeftOut). The server sets it.
 	MetaLeftOut = "left_out"
 
+	// MetaSkillsGrantNothing ("true") is on a turn that such a program asked for
+	// in a conversation that it did not begin, and on what follows from it: the
+	// allowed-tools of a skill allow nothing there. The server sets it.
+	MetaSkillsGrantNothing = "skills_grant_nothing"
+
 	// MetaSpawnedBy and MetaSpawnedByHost mark the first turn of a session that
 	// an agent started, here or on another computer.
 	MetaSpawnedBy     = "spawned_by_session"

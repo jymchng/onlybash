@@ -9,7 +9,11 @@ import (
 
 // Windows says which process connected to a control socket.
 func TestPeerPIDOfASocket(t *testing.T) {
-	ln, err := net.Listen("unix", filepath.Join(shortDir(t), "a.sock"))
+	dir := shortDir(t) // not made yet, and in a folder that is not there Windows cannot listen
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("unix", filepath.Join(dir, "a.sock"))
 	if err != nil {
 		t.Fatal(err)
 	}

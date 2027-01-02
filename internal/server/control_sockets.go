@@ -378,6 +378,9 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
 	}
 	from := req.ReplyTo
+	if _, ok := ctlsock.ParseAddress(from); !ok && cs.program(ctx, &req) {
+		from = "" // it names a socket, not a session that is to hear of it
+	}
 	if from == "" {
 		from = "uds-peer"
 		if req.From != "" {

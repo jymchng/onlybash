@@ -28,7 +28,8 @@ var anyValue = map[string][]string{
 	"the zones that exist depend on the computer":           {"timeZone"},
 	"below 0 the daemon never ends":                         {"daemonIdleMinutes"},
 	"a negative number is none; it is about the look alone": strings.Fields("statusLine.padding statusLine.refreshInterval fileSuggestion.padding fileSuggestion.refreshInterval maxProseWidth"),
-	"attribution holds texts":                               strings.Fields("attribution.commit attribution.pr attribution.sessionUrl attribution"),
+	"any one word can be a level of the provider's own; a slip and a sentence are named (TestCustomEffortInSettings)": {"effortLevel", "modelSettings.x.effortLevel"},
+	"attribution holds texts": strings.Fields("attribution.commit attribution.pr attribution.sessionUrl attribution"),
 }
 
 // lenient are the keys whose wrong types stop nothing here, each with why.

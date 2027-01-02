@@ -106,6 +106,8 @@ POST /v1/workflow-runs/{run_id}/goals
 POST /v1/workflow-runs/{run_id}/goals/{goal_id}/{op}
 POST /v1/workflow-runs/{run_id}/pause
 POST /v1/workflow-runs/{run_id}/resume
+PUT /v1/files/{id}
+PUT /v1/pictures/{name}
 PUT /v1/remote/hosts/{host}/*
 PUT /v1/sessions/{session_id}/goal
 PUT /v1/sessions/{session_id}/transcript

@@ -1,0 +1,34 @@
+$ onlybash -p '/goal the file GOALWORD exists'
+Hello from the stand-in. You said: t yet, try 2 Keep working toward it and stop when it is met.
+[exit 0]
+
+$ onlybash -p --verbose '/goal the file GOALWORD exists'
+◎ Goal not met yet: nothing shows it yet, try 1
+◎ Goal not met yet: nothing shows it yet, try 2
+✔ Goal achieved (0s · 3 turns)
+Hello from the stand-in. You said: t yet, try 2 Keep working toward it and stop when it is met.
+[exit 0]
+
+$ onlybash -p '/goal the file GOALWORD NEVERWORD exists'
+✘ Goal cannot be met (0s · 1 turn): there is no such file and it may not be made
+Hello from the stand-in. You said:  and stop when it is met: the file GOALWORD NEVERWORD exists
+[exit 0]
+
+$ onlybash -p --output-format stream-json --verbose '/goal the file GOALWORD exists'
+◎ Goal not met yet: nothing shows it yet, try 2
+✔ Goal achieved (0s · 2 turns)
+system init
+assistant ['Goal set: the file GOALWORD exists']
+assistant ['Hello from the stand-in. You said:  this goal and stop when it is met: the file GOALWORD exists']
+user ['Stop hook feedback:\n[the file GOALWORD exists]: nothing shows it yet, try 2']
+assistant ['Hello from the stand-in. You said: t yet, try 2 Keep working toward it and stop when it is met.']
+result {'subtype': 'success', 'is_error': False, 'num_turns': 2, 'result': 'Hello from the stand-in. You said: t yet, try 2 Keep working toward it and stop when it is met.'}
+
+$ onlybash -p /goal
+No goal set. Usage: /goal <condition>
+[exit 0]
+
+$ onlybash -p '/goal clear'
+No goal set
+[exit 0]
+

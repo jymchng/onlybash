@@ -48,7 +48,11 @@ the turn starts is not bound by it; use a deny rule in the settings for that.
 
 **More about some of them.**
 
-- `when_to_use` and `description` together count up to 1,536 characters.
+- `when_to_use` and `description` together count up to 1,536 characters. The model always sees
+  the names of all your skills. When their descriptions together take more than 16,000
+  characters, it sees only the beginning of the longest, so put the main use first; `/skills`
+  and `/skill-doctor` then say how many are shortened. To make room, switch skills you do not
+  need off or to `name-only` in `/skills`.
 - `arguments` is a list or names between blanks. `$issue` is then the argument at
   that place, and nothing when there is none; `\$issue` stays as it is.
 - Quotes keep words together: `/release-notes "2.0 beta" main` makes `$0` `2.0 beta`.
@@ -62,7 +66,7 @@ the turn starts is not bound by it; use a deny rule in the settings for that.
   a model that `/model` does not list, or that `availableModels` leaves out, the turn uses the
   conversation's and says so. Another model reads the whole conversation again
   without the provider's cache.
-- `effort` is `low`, `medium`, `high`, `xhigh` or `max`, for the rest of the turn.
+- `effort` is `low`, `medium`, `high`, `xhigh`, `max` or [a level of your own](configuration.md#a-level-of-your-own), for the rest of the turn.
   `ONLYBASH_EFFORT_LEVEL` goes before it.
 - `paths` keeps the skill out of the list that the model has from the start. It hears of
   the skill with the result of the first command that names a file they match. They are
@@ -98,7 +102,8 @@ Research $ARGUMENTS in this project. Name the files.
 - It works in the project folder, uncommitted changes included, unless the agent file
   says `isolation: worktree`.
 - Rules for `Agent(…)` count, by the name in `agent`. Where a run may start no subagents,
-  it reads the skill itself.
+  it reads the skill itself. So does the subagent that was started for the skill: a skill
+  does not start itself again and again.
 - The skill's own commands run before it starts, under the
   [usual conditions](#commands-in-a-skill).
 
@@ -120,6 +125,8 @@ allow rules as in `permissions.allow`, with these limits:
   programs that git runs.
 - Where [only the administrator's rules](configuration.md#only-the-administrators-rules)
   count, only the skills that come with OnlyBash keep theirs. A skill of an MCP server has none.
+- In a turn that [a program of an agent](configuration.md#programs-of-the-agent) asked for in a
+  conversation that it did not begin, no skill allows anything.
 
 **Variables.** In the text, in its [commands](#commands-in-a-skill) and in the rules of
 `allowed-tools`:
@@ -282,7 +289,15 @@ judges a skill relevant it calls `skill {"name": "release-notes"}` and receives
 the instructions (with `$ARGUMENTS`, `$0`, `$1` … filled from `args`; one without an argument stays as it is), the
 skill's directory and the list of files beside `SKILL.md`; `skill {"name": …,
 "file": "template.md"}` reads one of them. Paths cannot leave the skill's
-directory.
+directory. When the skill's folder is a link, its files are listed too, except for a project's link to a
+folder outside the project.
+
+**How long they count.** The instructions stay in the conversation. When it is
+[summarised](configuration.md#context-output-cap-prompt-caching-compaction), also with `/compact`, each skill
+that was used keeps its first 5,000 tokens, and all together 25,000, the newest first. So write what matters most at the
+top of `SKILL.md`. A skill that is cut or left out is named, and the model loads it again when it needs the rest;
+you can also type `/<name>` again. This holds for a skill you typed, also in plan mode and for each of several in one
+message, for one the model loaded, and for the `skills` of an agent file.
 
 **How you use them.** Type `/<name> [arguments]` in the TUI; every
 user-invocable skill and command is in the `/` menu. The runtime replaces the line with the

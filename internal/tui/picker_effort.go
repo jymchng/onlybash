@@ -56,6 +56,9 @@ func (m *model) slidePickerEffort(rows []pickerRow, up bool) {
 		by = 1
 	}
 	now := slices.Index(levels, firstNonEmptyStr(m.pickerEffort(r.provider.Name, r.model), defaultEffort(r.model), "medium"))
+	if now < 0 { // a level of one's own has no place among them
+		now = max(0, slices.Index(levels, "medium"))
+	}
 	p.effort = levels[min(max(0, now+by), len(levels)-1)]
 }
 

@@ -1,0 +1,40 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1 with medium effort[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/tmp/ob-539-60/proj[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort xhigh --session [49m
+[38;5;245m  ⎿  Set effort level to xhigh (this session only): Deeper[39m
+     [38;5;245mreasoning than high, just below maximum (on supported[39m
+     [38;5;245mmodels)[39m
+
+[38;5;205m[48;5;236m❯ [39mhello [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello
+
+[38;5;245m✻ Brewed for 0s · done 04:11 · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mhello again [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello again
+
+[38;5;245m✻ Pondered for 0s · done 04:11 · 120 tokens[39m
+
+
+
+
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+  "effort":{"level":"medium"}
+

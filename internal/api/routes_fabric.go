@@ -86,6 +86,7 @@ func (s *Server) fabricSend(w http.ResponseWriter, r *http.Request) {
 		}
 		if origin, ok := m.Payload["origin"].(map[string]any); ok {
 			origin["session_id"] = m.Source.SessionID
+			delete(origin, "task_id")
 		} else {
 			delete(m.Payload, "origin")
 		}

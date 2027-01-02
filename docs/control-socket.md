@@ -59,7 +59,8 @@ r=json.loads(s.makefile().readline()); print(r.get("output", "") if r["ok"] else
 The model's `send_message` tool takes `to="uds:/path.sock"` (a session of
 another daemon, or a `reply_to` address a message gave). The sending
 session's own socket goes along as `reply_to`, so the recipient can answer
-with `send_message` too.
+with `send_message` too. From [a program of an agent](configuration.md#programs-of-the-agent)
+only a socket's address counts there.
 
 The subagents of a conversation are its own: an agent of another conversation that writes to a subagent's socket
 is refused, unless that subagent wrote to it first. Within one conversation the address leads to the same place
@@ -89,8 +90,8 @@ Delivery follows `send_message`:
   this one ends. After a turn that somebody stopped it waits for the next one.
 * **Idle session:** the message starts a new turn (`status: started`).
 * With `permission_mode`, the sender's own, that turn is in no looser mode, and a
-  busy session in a looser one refuses the message. `send_message` gives it. Turns
-  that follow by themselves, as when a background command ends, have the same limit
+  busy session in a looser one refuses the message. `send_message` gives it. A turn
+  that follows because a background command ended has the same limit
   until the person writes. The mode is all that goes along: the sender's deny rules do not,
   neither with `send_message` nor with `onlybash msg`.
 * A program that an agent's command or a hook started, `onlybash msg` too, speaks for the conversation of that

@@ -1,0 +1,36 @@
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/ob-542/proj
+
+❯ hello there
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello there
+
+✻ Brewed for 0s · done 11:33 · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Memory
+
+    Auto-memory  on
+
+  ❯ User · CLAUDE.md
+    /tmp/ob-542/home/.claude/CLAUDE.md
+    User · one.md
+    /tmp/ob-542/home/.claude/rules/shared/one.md
+    User · style.md
+    /tmp/ob-542/home/.claude/rules/style.md
+    User · AGENTS.md
+    /tmp/ob-542/home/.codex/AGENTS.md
+    User · ONLYBASH.md
+    /tmp/ob-542/home/.onlybash/ONLYBASH.md
+    Project · ONLYBASH.md
+    /tmp/ob-542/proj/ONLYBASH.md
+
+  ↑/↓ choose file · enter open · tab auto-memory · esc close
+

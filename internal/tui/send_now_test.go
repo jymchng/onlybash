@@ -453,30 +453,28 @@ func TestSendNowToolBoundaryLive(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("send now produced no command")
 	}
-	switch msg := cmd().(type) {
-	case tea.BatchMsg:
-		for _, bc := range msg {
-			if bc == nil {
-				continue
-			}
-			done := make(chan tea.Msg, 1)
-			go func() { done <- bc() }()
-			select {
-			case got := <-done:
-				if got != nil {
-					next, _ := m.Update(got)
-					m = next.(model)
-				}
-			case <-time.After(2 * time.Second):
-				// A polling tick: leave it.
-			}
+	var do func(tea.Cmd)
+	do = func(c tea.Cmd) {
+		if c == nil {
+			return
 		}
-	default:
-		if msg != nil {
-			next, _ := m.Update(msg)
-			m = next.(model)
+		done := make(chan tea.Msg, 1)
+		go func() { done <- c() }()
+		select {
+		case got := <-done:
+			if all, ok := got.(tea.BatchMsg); ok {
+				for _, c := range all {
+					do(c)
+				}
+			} else if got != nil {
+				next, _ := m.Update(got)
+				m = next.(model)
+			}
+		case <-time.After(2 * time.Second):
+			// A polling tick: leave it.
 		}
 	}
+	do(cmd)
 	if m.fgShell != "" {
 		t.Fatalf("send now left the foreground shell in place: %q", m.fgShell)
 	}

@@ -147,7 +147,7 @@ func (c *Codex) completeStream(ctx context.Context, req Request, h StreamHandler
 		"tool_choice":         "auto",
 		"parallel_tool_calls": false,
 	}
-	if e := TakenEffort(WireCodex, nil, "", req.Effort); e != "" {
+	if e := TakenEffort(WireCodex, c.cfg.Reasoning.Efforts, "", req.Effort); e != "" {
 		body["reasoning"] = map[string]any{"effort": e}
 	}
 	if k := req.Cache.Key; k != "" && !req.Cache.Disabled && c.cfg.PromptCache != CacheOff {
@@ -169,7 +169,7 @@ func (c *Codex) completeStream(ctx context.Context, req Request, h StreamHandler
 		body["tools"] = tools
 	}
 	payload, err := json.Marshal(body)
-	payload = withExtraBody(payload)
+	payload = withExtraBody(payload, req.EffortCap)
 	if err != nil {
 		return nil, errs.Errorf("chatgpt: encode request: %w", err)
 	}
@@ -337,8 +337,8 @@ func parseResponses(who string, r io.Reader, modelName string, st *streamState) 
 			if passingError(msg, codexErrorCodes(data)...) {
 				return nil, nil, errs.Errorf("%s: %s: %w", who, truncateStr(msg, 400), errDown)
 			}
-			if text.Len() == 0 && strings.Contains(strings.ToLower(msg), "image") {
-				return nil, nil, errs.Errorf("%s: %s: %w", who, truncateStr(msg, 400), ErrInvalidRequest)
+			if about := fieldOfBody(data); text.Len() == 0 && (strings.Contains(strings.ToLower(msg), "image") || about.maybeEffort()) {
+				return nil, nil, &fieldError{errs.Errorf("%s: %s: %w", who, truncateStr(msg, 400), ErrInvalidRequest), about}
 			}
 			if strings.Contains(msg, "usage_limit_reached") || strings.Contains(msg, "rate_limit") {
 				return nil, nil, limitedUntil(errs.Errorf("%s: %s (%w)", who, truncateStr(msg, 400), ErrRateLimited), bodyReset(data, time.Now()))
@@ -602,10 +602,12 @@ func codexHTTPError(status int, modelName string, body []byte) (err error) {
 		}
 	}
 	failure, details := httpFailure(status, code, msg)
-	defer func() { err = &refusedError{err, failure, details} }()
+	about := fieldOfBody(body)
+	about.says = msg
+	defer func() { err = &fieldError{&refusedError{err, failure, details}, about} }()
 	lower := strings.ToLower(code + " " + msg)
 	switch {
-	case status >= 400 && status < 500 && status != http.StatusTooManyRequests && (strings.Contains(lower, "image") || refusesEffort(msg)):
+	case status >= 400 && status < 500 && status != http.StatusTooManyRequests && (strings.Contains(lower, "image") || about.maybeEffort()):
 		return errs.Errorf("chatgpt: HTTP %d %s: %s: %w", status, code, truncateStr(msg, 600), ErrInvalidRequest)
 	case strings.Contains(lower, "model_not_found") || strings.Contains(lower, "not_in_accessible_catalog") ||
 		planLacksModel.MatchString(msg):

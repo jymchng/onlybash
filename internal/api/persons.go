@@ -257,6 +257,15 @@ func (s *Server) speaksAtMost(r *http.Request) (core.PermissionMode, error) {
 
 type spokenKey struct{}
 
+type programKey struct{}
+
+// ProgramOf is the conversation of the program that sent a request that
+// AcceptSpawn answers, "" when it is not known. ok is false for anybody else's.
+func ProgramOf(ctx context.Context) (id string, ok bool) {
+	id, ok = ctx.Value(programKey{}).(string)
+	return id, ok
+}
+
 // SpeaksAtMost is that mode for a request that AcceptSpawn answers.
 func SpeaksAtMost(ctx context.Context) core.PermissionMode {
 	mode, _ := ctx.Value(spokenKey{}).(core.PermissionMode)

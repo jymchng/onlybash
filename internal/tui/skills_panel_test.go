@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -94,5 +95,23 @@ func TestEffortOfTheEnvironmentIsMarked(t *testing.T) {
 		if got := RenderEvent(&Options{Plain: true}, ev); got != want {
 			t.Errorf("%q, want %q", got, want)
 		}
+	}
+}
+
+func TestSkillsPanelSaysWhatIsShortened(t *testing.T) {
+	t.Parallel()
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 40
+	var list []skills.Skill
+	for i := range 60 {
+		list = append(list, skills.Skill{Name: fmt.Sprint("skill-", i), ModelInvocable: true, Description: strings.Repeat("x", 900)})
+	}
+	m.openSkillsSheet(list[:3], nil)
+	if s := stripANSI(m.renderSkillsSheet(100)); strings.Contains(s, "shortened") {
+		t.Error(s)
+	}
+	m.openSkillsSheet(list, nil)
+	if s := stripANSI(m.renderSkillsSheet(100)); !strings.Contains(s, "The descriptions of 60 skills are") {
+		t.Error(s)
 	}
 }

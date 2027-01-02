@@ -19,7 +19,9 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
@@ -54,7 +56,7 @@ Keys (camelCase, as in Claude Code's settings.json):
   sandboxNetwork, sandbox.mode (off|read-only|workspace-write; user and managed files only), transport, natsUrl, dbUrl, logLevel, logFormat, daemonIdleMinutes,
   autoCompact (autoCompactEnabled), autoCompactTokens, promptCaching, promptCacheTTL,
   compactMethod (text|warm), compactKeepTokens, webSearch (default|provider),
-  effortLevel (low|medium|high|xhigh), modelSettings.MODEL.effortLevel (what /effort saves)
+  effortLevel (low|medium|high|xhigh|a word of your provider's), modelSettings.MODEL.effortLevel (what /effort saves)
   fileSnapshots, repeatCallNotice ([3,5,8]: mark identical tool calls in a row; off by default)
   preferredNotifChannel (auto|terminal_bell|iterm2|iterm2_with_bell|ghostty|kitty|notifications_disabled)
   maxOutputTokens, apiKeyHelper, customHeadersHelper, awsAuthRefresh, awsCredentialExport, gcpAuthRefresh,
@@ -470,6 +472,13 @@ func configCheck(stdout, stderr io.Writer) int {
 	}
 	for _, p := range unread {
 		fmt.Fprintf(stdout, "⚠ %s\n", termtext.Printable(p.Error())) // it has file names of the project
+	}
+	// Only the files themselves: what they import is listed by /memory.
+	instructions, _ := runtime.ProjectInstructions(context.Background(), wd, nil, memory.Index{})
+	for _, f := range instructions {
+		if f.Why != "" && f.From == "" {
+			fmt.Fprintf(stdout, "⚠ %s: %s\n", termtext.Printable(f.File.Path()), f.Problem())
+		}
 	}
 	cfg, err := config.Load()
 	if err == nil {

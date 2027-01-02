@@ -102,6 +102,7 @@ func (m *model) currentModelName() string {
 // current model is read from the server when the catalog loads, so /model
 // never shows the launch defaults for another conversation.
 func (m *model) openModelPicker() tea.Cmd {
+	m.opts.SavedEffort = m.opts.SavedEffort.WithLimits()
 	p := &modelPicker{loading: true, targetAgent: m.opts.AgentID,
 		currentProvider: m.provider, currentModel: m.opts.Model}
 	if e := m.viewedEntry(); e != nil && e.SessionID != "" {

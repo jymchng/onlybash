@@ -93,10 +93,10 @@ type Options struct {
 	ScreenReader string           // screen reader mode, by what it was turned on: flag, env or settings
 	EditorMode   string           // editorMode setting: "vim" for vim keys in the prompt
 	VimRemaps    map[string]string
-	PromptColor  string // /color: the prompt bar's ANSI colour ("" dim)
-	replay       map[string]any
-	lines        *lineWriter // of a run whose output a program reads (lineOut)
-	JSONSchema   string      // with PrintResult: the result's JSON Schema (--json-schema)
+	PromptColor  string        // /color: the prompt bar's ANSI colour ("" dim)
+	sent         *printMessage // print mode's message, nil before the first
+	lines        *lineWriter   // of a run whose output a program reads (lineOut)
+	JSONSchema   string        // with PrintResult: the result's JSON Schema (--json-schema)
 	MaxCost      float64
 	spentUSD     float64 // by the messages that print mode has sent
 	SessionTitle string
@@ -318,7 +318,7 @@ func RenderHeader(o *Options, width int) string {
 		product = "OnlyBash " + versionLabel(o.Version)
 	}
 	// The header names the model only; the mode lives in the footer.
-	meta := o.Model
+	meta := withEffort(o)
 	if o.MainAgent != "" {
 		meta += " · @" + o.MainAgent
 	}
@@ -1164,6 +1164,8 @@ func RenderEvent(o *Options, ev *core.Event) string {
 		return st.yellow.Render("⚠ "+HookMissed(ev.Data)) + "\n"
 	case "model.effort_off":
 		return st.yellow.Render("⚠ "+EffortOff(ev.Data)) + "\n"
+	case "model.effort_limited":
+		return st.yellow.Render("⚠ "+EffortLimited(ev.Data)) + "\n"
 	case "model.learned":
 		return st.yellow.Render("⚠ "+Learned(ev.Data)) + "\n"
 	case "budget.unpriced":
@@ -1297,7 +1299,19 @@ func EffortOff(data map[string]any) string {
 	name, _ := data["provider"].(string)
 	id, _ := data["model"].(string)
 	effort, _ := data["effort"].(string)
-	return i18n.F("%s takes no effort level for %s, so effort %s is left out for now. To never send one: onlybash config set providers.%s.reasoning.efforts '[]'", name, id, effort, name)
+	if text := effortOther(data, name, id, effort); text != "" {
+		return text
+	}
+	return i18n.F("%s takes no effort level for %s, so effort %s is left out for now. To never send one: onlybash config set providers.%s.reasoning.efforts '[]'", name, id, effort, name) + overTheLimit(data)
+}
+
+// EffortLimited words the model.effort_limited event: a level of the extra
+// body is above the limit.
+func EffortLimited(data map[string]any) string {
+	id, _ := data["model"].(string)
+	effort, _ := data["effort"].(string)
+	limit, _ := data["limit"].(string)
+	return i18n.F("The effort %s in ONLYBASH_EXTRA_BODY is not sent: the settings allow %s an effort of %s at most (maxEffortLevel).", termtext.Printable(effort), termtext.Printable(id), limit)
 }
 
 // UnpricedBudget words the budget.unpriced event: a dollar budget that cannot

@@ -59,6 +59,8 @@ func TestTidy(t *testing.T) {
 	} {
 		stays = append(stays, put(name, 400*day))
 	}
+	gone = append(gone, put("received/0a/", 31*day)) // from another computer, for a prompt
+	stays = append(stays, put("received/0b/", 29*day))
 	for i := range 25 { // of --debug: the newest 20 stay
 		name := put("debug/202601"+string(rune('a'+i))+".log", 100*day)
 		if i < 5 {

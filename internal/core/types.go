@@ -655,6 +655,8 @@ type AutoBlock struct {
 	Detail string    `json:"detail"`
 	Reason string    `json:"reason"`
 	At     time.Time `json:"at"`
+	// Refusal is Reason in parts, as in tool.end, for what auto mode blocked.
+	Refusal map[string]any `json:"refusal,omitempty"`
 	// Agent is the subagent that wanted it, "" for the conversation's own; Dir
 	// is the only folder where an approval holds then.
 	Agent string `json:"agent,omitempty"`

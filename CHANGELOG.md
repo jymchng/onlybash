@@ -11,6 +11,58 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.224] - 2027-01-01
+
+### Security
+
+- **What a command of an agent sends to a conversation that it did not begin can only make that turn stricter.** `onlybash msg`, `onlybash -p --resume` and the API now go by the conversation whose command started them. Of a sandbox only the keys that tighten count, skills allow nothing there, the model, system prompt, language and output style stay, and `--restricted`, `--bare`, `--safe-mode` and `--setting-sources` are refused. Such a command can no longer name another conversation as the one that asked. What you start yourself has no such limit. (card #532)
+
+### Added
+
+- **`/goal` works with `-p`.** `onlybash -p "/goal go test ./... passes, or stop after 10 turns"` works until a check says that the goal is met, as in Claude Code. stderr says when it was not reached. In the terminal, too, a goal that nothing can meet now ends with the reason. (card #538)
+- **Your own instruction files load through links**, as in Claude Code: a `~/.claude/CLAUDE.md` that leads to `~/AGENTS.md` by its full path, linked rules and linked folders of rules. `onlybash config check` names instruction files that are not loaded, with the reason. A project's own files still cannot lead out of it. (card #542)
+
+### Fixed
+
+- A short notice above the prompt goes away when its time is over. On an idle screen it stayed until the next key. (card #539)
+- **A skill with `context: fork` runs once.** Its agent could start the same skill again, three agents deep, and the conversation could run it a second time when the answer arrived. The skill also stays in force in its agent after a summary. (card #541)
+- **The model sees the names of all your skills**, however many there are. Before, a long list was cut off and the model never learned of the rest. When the descriptions do not fit, the longest are shortened, and `/skills` and `/skill-doctor` say so. (card #541)
+- In a session opened from the agents view, `/permissions` with a rule, `/debug` and `/statusline` no longer act on the conversation the terminal was started with: they say how to open the session by itself. (card #544)
+
+## [0.8.223] - 2027-01-01
+
+### Added
+
+- **Pictures and files go to a conversation on another computer.** Paste a picture or drop a file in `onlybash attach box:name`: the prompt shows what will be sent, and Enter sends it. Files that your deny rules cover, sign-ins that the sandbox hides, and OnlyBash's own settings and history stay here, and OnlyBash says why. (card #525)
+- **`/effort` and a space list the levels**, each with what it is for, as in Claude Code. The arrow keys mark one, Enter takes it, Tab completes it, and letters narrow the list. (card #539)
+- In German, the terminal also says in German why a call did not run (a rule, a hook, auto mode, plan mode, a folder outside) and why a turn failed (the provider, a limit). What a hook or a provider says itself follows in its own words. `tool.end` has `refusal` and `task.failed` has `limit`, with the reason in parts. (card #534)
+
+### Fixed
+
+- **`/rename` names the session on the screen.** In a session opened from the agents view or from `/tasks`, it gave the name to the conversation the terminal was started with, without a word. Commands that would act on that other conversation, such as `/compact`, `/rewind`, `/background` or a skill, no longer run there: they say how to open the session by itself. (card #544)
+- **The effort limit holds everywhere.** `maxEffortLevel` also holds for an effort in `ONLYBASH_EXTRA_BODY` and for the requests beside a turn, such as `/compact` and the title. Upper and lower case do not matter, and a word that is no level stops the run when it is in the managed settings. (card #525)
+- A skill typed in plan mode stays in force after `/compact` and automatic summaries; before, it was lost. So do each of several skills typed in one message, and the skills an agent file names. (card #541)
+- `--disable-slash-commands` also holds for skills that run in an agent of their own, and for `/loop`. (card #541)
+- `onlybash update` on Windows no longer gives up when another program has `onlybash.exe` open for a moment: it waits up to ten seconds, then says what to do. If the old program cannot get its name back, the message says where it is. (card #543)
+
+## [0.8.222] - 2027-01-01
+
+### Added
+
+- **Every effort level for every model, and one of your own.** `/effort` offers low, medium, high, xhigh and max for every model that takes a level, and sends what you chose. If the provider refuses a level, OnlyBash tries the next lower one, says so once in the conversation, and the turn goes on. You can also name a level only your provider knows, such as `/effort minimal`; it is sent word for word. `maxEffortLevel` still holds: with a limit, the limit is sent in place of a level of your own. (card #539)
+- **Skills that do not show up now say why.** `/skills`, `onlybash skills`, `onlybash config check` and `onlybash doctor` name each folder that gives no skill, such as a link to nothing, a folder without `SKILL.md`, or a file called `skill.md`, and say what to do. They also name a skill that is only partly read, and skills of subfolders that wait until you trust the repository. `onlybash doctor` counts a skill problem as an issue. (card #541)
+
+### Changed
+
+- **`/effort` looks as in Claude Code.** The slider runs from Faster to Smarter, with the levels in colour, the Ultracode switch beside it and a warning on max. `Custom…` takes a level only your provider knows. A level the model does not take is dim and says what it runs as. The first line names the level you chose, and a short notice above the prompt shows it at the start and after each change. When `maxEffortLevel` is changed while OnlyBash runs, the first line and the status line show the level that is really sent from the next turn on. (card #539)
+
+### Fixed
+
+- **A skill stays in force after `/compact`.** In a short conversation its instructions could be gone, and the model no longer followed them. Each used skill now keeps its first 5,000 tokens, all together 25,000, the newest first, as in Claude Code; one that is cut or left out is named, and the model loads it again when it needs the rest. The folder of a skill stays known too. (card #541)
+- The model is told of the files of a skill whose folder is a link. (card #541)
+- `/compact` in a conversation that is little more than a skill says that there is nothing to gain, without a request to the model. (card #541)
+- The time in a subagent's row counts on while the main conversation is idle. It stood still until the next key. (card #532)
+
 ## [0.8.221] - 2027-01-01
 
 ### Security

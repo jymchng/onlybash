@@ -1,0 +1,24 @@
+$ onlybash -p '/goal the file GOALWORD exists'
+onlybash: /goal is a command of the terminal: it does nothing with -p. These work there: /model, /effort, /rename, /mcp, /config key=value, /init, /compact, /output-style, /skill-doctor, /import and skills
+[exit 1]
+
+$ onlybash -p --verbose '/goal the file GOALWORD exists'
+onlybash: /goal is a command of the terminal: it does nothing with -p. These work there: /model, /effort, /rename, /mcp, /config key=value, /init, /compact, /output-style, /skill-doctor, /import and skills
+[exit 1]
+
+$ onlybash -p '/goal the file GOALWORD NEVERWORD exists'
+onlybash: /goal is a command of the terminal: it does nothing with -p. These work there: /model, /effort, /rename, /mcp, /config key=value, /init, /compact, /output-style, /skill-doctor, /import and skills
+[exit 1]
+
+$ onlybash -p --output-format stream-json --verbose '/goal the file GOALWORD exists'
+system init
+result {'subtype': 'error_during_execution', 'is_error': True, 'num_turns': 0, 'result': '/goal is a command of the terminal: it does nothing with -p. These work there: /model, /effort, /rename, /mcp, /config key=value, /init, /compact, /output-style, /skill-doctor, /import and skills'}
+
+$ onlybash -p /goal
+onlybash: /goal is a command of the terminal: it does nothing with -p. These work there: /model, /effort, /rename, /mcp, /config key=value, /init, /compact, /output-style, /skill-doctor, /import and skills
+[exit 1]
+
+$ onlybash -p '/goal clear'
+onlybash: /goal is a command of the terminal: it does nothing with -p. These work there: /model, /effort, /rename, /mcp, /config key=value, /init, /compact, /output-style, /skill-doctor, /import and skills
+[exit 1]
+

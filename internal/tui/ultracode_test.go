@@ -53,14 +53,14 @@ func TestUltracodeCommand(t *testing.T) {
 	if on() {
 		t.Fatal("on from the start")
 	}
-	wantIn(t, effortSaid(&m, "ultracode"), "Ultracode is on")
-	wantIn(t, effortSaid(&m, "status"), "Ultracode is on", "auto")
+	wantIn(t, effortSaid(&m, "ultracode"), "Ultracode on (this session only)", "Effort stays auto.")
+	wantIn(t, effortSaid(&m, "status"), "· Ultracode on", "auto")
 	if !on() {
 		t.Error("the task does not say it")
 	}
 	yes := true
 	m.opts.Screen = &config.Settings{Ultracode: &yes}
-	wantIn(t, effortSaid(&m, "ultracode off"), "is off")
+	wantIn(t, effortSaid(&m, "ultracode off"), "Ultracode off. Effort stays auto.")
 	if on() {
 		t.Error("the setting goes before the command")
 	}

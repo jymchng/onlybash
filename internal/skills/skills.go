@@ -35,6 +35,7 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/frontmatter"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -146,6 +147,9 @@ type Skill struct {
 	Remote *Remote `json:"-"`
 
 	source pluginSource
+	// linkedOut: a link leads out of the project to it. What lies beside its
+	// SKILL.md there is not listed.
+	linkedOut bool
 }
 
 // Root is one directory searched for skills, or for commands.
@@ -299,7 +303,7 @@ func load(dir, top string) (*Skill, error) {
 	if err != nil {
 		return nil, err
 	}
-	sk.Dir = dir
+	sk.Dir, sk.linkedOut = dir, top != "" && !inside(top, dir)
 	if sk.Name == "" {
 		sk.Name = filepath.Base(dir)
 	}
@@ -424,8 +428,7 @@ func parse(doc string) (sk Skill, meta map[string]string, body string, err error
 			}
 			continue
 		case "effort":
-			if e := strings.ToLower(strings.TrimSpace(v)); slices.Contains(efforts, e) {
-				sk.Effort = e
+			if sk.Effort, _ = model.ReadEffort(v); sk.Effort != "" {
 				continue
 			}
 			key += ": " + v
@@ -439,9 +442,6 @@ func parse(doc string) (sk Skill, meta map[string]string, body string, err error
 	}
 	return sk, meta, body, err
 }
-
-// efforts are the values of the effort field.
-var efforts = []string{"low", "medium", "high", "xhigh", "max"}
 
 // oneLine is at most most characters of s, fit for a line of a terminal.
 func oneLine(s string, most int) string {
@@ -528,18 +528,30 @@ func (s Skill) Files() []string {
 	if s.File != "" {
 		return nil // a command is one file; its neighbours are other commands
 	}
+	if s.linkedOut {
+		return nil
+	}
+	// The folder can be a link, which WalkDir does not follow; links in it
+	// are named and not followed.
+	dir, err := filepath.EvalSymlinks(s.Dir)
+	if err != nil {
+		return nil
+	}
 	var out []string
-	_ = filepath.WalkDir(s.Dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || len(out) >= maxFiles {
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if len(out) >= maxFiles {
+			return filepath.SkipAll
+		}
+		if err != nil {
 			return filepath.SkipDir
 		}
 		if d.IsDir() {
-			if strings.HasPrefix(d.Name(), ".") && p != s.Dir {
+			if strings.HasPrefix(d.Name(), ".") && p != dir {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		rel, _ := filepath.Rel(s.Dir, p)
+		rel, _ := filepath.Rel(dir, p)
 		if rel != FileName {
 			out = append(out, filepath.ToSlash(rel))
 		}

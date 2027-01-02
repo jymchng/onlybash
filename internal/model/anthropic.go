@@ -207,7 +207,7 @@ func (a *Anthropic) completeStream(ctx context.Context, req Request, h StreamHan
 	// off by a request timeout; the events are folded into one response.
 	body.Stream = true
 	payload, err := json.Marshal(body)
-	payload = withExtraBody(payload)
+	payload = withExtraBody(payload, req.EffortCap)
 	if err != nil {
 		return nil, errs.Errorf("anthropic: encode request: %w", err)
 	}

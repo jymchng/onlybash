@@ -614,7 +614,7 @@ func TestAProgramAsksInItsOwnName(t *testing.T) {
 		waitFor(t, "the request", func() bool { return len(there.ofType(core.MsgDelegationRequest)) == i+1 })
 		got := there.ofType(core.MsgDelegationRequest)[i]
 		origin, _ := got.Payload["origin"].(map[string]any)
-		if from, _ := origin["session_id"].(string); got.Source.SessionID != session || from != session {
+		if from, _ := origin["session_id"].(string); got.Source.SessionID != session || from != session || origin["task_id"] != nil {
 			t.Errorf("for %q: source %+v, origin %v", session, got.Source, origin)
 		}
 	}

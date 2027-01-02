@@ -32,7 +32,9 @@ type provenance struct {
 	// Pasted pictures by the N of their [Image #N] (clipboard_image.go).
 	pictures   map[int][]byte
 	pictureSeq int
-	pasting    bool // ctrl+v is reading the clipboard
+	pasting    bool                  // ctrl+v is reading the clipboard
+	sendMarks  map[string]markedFile // by their marks (file_marks.go)
+	spare      *spareNames           // files_here.go
 
 	// planMove is the next prompt, taken from an approved plan (plan_question.go).
 	planMove *planMove
@@ -121,7 +123,10 @@ func (m provenance) namedFiles(text string) string {
 
 // foundPath is a path as it stood in the text, without quotes and
 // backslashes, and what it means.
-type foundPath struct{ word, path string }
+type foundPath struct {
+	word, path string
+	from, to   int // where it is in the text, with its quotes
+}
 
 // findPaths finds the absolute paths in text, as typed or as a terminal
 // writes a dropped file: quoted, with backslashes, or as a file:// address.
@@ -142,11 +147,19 @@ func findPaths(text string) (paths []foundPath, only bool) {
 		if p == "" {
 			only = false
 		} else {
-			paths = append(paths, foundPath{word: word, path: p})
+			paths = append(paths, foundPath{word: word, path: p, from: i, to: pathEnd(text, i, end)})
 		}
 		i = max(end, start+1)
 	}
 	return paths, only && len(paths) > 0
+}
+
+// pathEnd is the end of the word at i without the punctuation behind it.
+func pathEnd(s string, i, end int) int {
+	if strings.IndexByte("'\"`", s[i]) >= 0 {
+		return end
+	}
+	return i + len(strings.TrimRight(s[i:end], ".,;:?!)]}>'\"`"))
 }
 
 // absolutePath is word as a clean absolute path, "" when it is none.

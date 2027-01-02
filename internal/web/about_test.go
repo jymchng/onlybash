@@ -97,7 +97,13 @@ func TestModelAndEffort(t *testing.T) {
 	if m := turn("message-3", map[string]any{"effort": "auto"}).Metadata; m["effort"] != "" {
 		t.Errorf("%v", m)
 	}
-	if st, _ := post("send", map[string]any{"text": "x", "id": "message-4", "effort": "huge"}); st != 400 {
+	if m := turn("message-6", map[string]any{"effort": "turbo"}).Metadata; m["effort"] != "turbo" || asked[len(asked)-1].Effort != "turbo" {
+		t.Errorf("a level of one's own: %v, asked %q", m, asked[len(asked)-1].Effort)
+	}
+	if got := b.about(k.SessionID); got.Effort != "turbo" || !slices.Contains(got.Efforts, "turbo") || len(model.EffortLevels) != 5 {
+		t.Errorf("%+v", got)
+	}
+	if st, _ := post("send", map[string]any{"text": "x", "id": "message-4", "effort": "hihg"}); st != 400 {
 		t.Errorf("an effort that is none: %d", st)
 	}
 

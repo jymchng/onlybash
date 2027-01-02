@@ -2,7 +2,11 @@ package server
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -108,12 +112,36 @@ func TestRemoteAnswerWithoutNotify(t *testing.T) {
 	want(t, got(t, p.a, "ses_spawner", 1)[0], "for main")
 }
 
+// heldTurn is a turn with a command that runs until release: atCommand says
+// that it has begun. A turn that is only marked as running may not take
+// messages yet.
+func heldTurn(t *testing.T) (turn model.FakeTurn, atCommand func() bool, release func()) {
+	t.Helper()
+	dir := filepath.ToSlash(t.TempDir())
+	args, err := json.Marshal(map[string]string{"command": fmt.Sprintf("touch '%s/began'; for i in $(seq 600); do [ -e '%[1]s/end' ] && break; sleep 0.05; done", dir)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn.ToolCalls = []model.ToolCall{{ID: "c1", Name: "bash", Arguments: string(args)}}
+	atCommand = func() bool {
+		_, err := os.Stat(dir + "/began")
+		return err == nil
+	}
+	release = func() {
+		if err := os.WriteFile(dir+"/end", nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return turn, atCommand, release
+}
+
 // A message into a running turn: its answer goes to who started the turn and
 // to who wrote, once each, also through a dropped connection.
 func TestRemoteAnswerOfAJoinedTurn(t *testing.T) {
+	held, atCommand, release := heldTurn(t)
 	p := newRemotePair(t, nil, []model.FakeTurn{
 		{Text: "started"},
-		{ToolCalls: []model.ToolCall{{ID: "c1", Name: "bash", Arguments: `{"command":"sleep 2"}`}}},
+		held,
 		{Text: "for both"},
 	})
 	helper, third := asker(t, p.a, "ses_helper", "helper"), asker(t, p.a, "ses_third", "third")
@@ -121,14 +149,11 @@ func TestRemoteAnswerOfAJoinedTurn(t *testing.T) {
 	got(t, p.a, "ses_spawner", 1)
 	d := send(t, helper, "box:peer", "long job", "started")
 	id := strings.TrimPrefix(d.TaskID, "box:")
-	waitFor(t, "B running", func() bool {
-		k, err := p.b.Store.GetTask(context.Background(), id)
-		return err == nil && k.State == core.TaskRunning
-	})
-	time.Sleep(200 * time.Millisecond)
+	waitFor(t, "B at its command", atCommand)
 	send(t, third, "box:peer", "also this", "queued")
 	send(t, third, "box:peer", "and this", "queued")
 	p.front.setDown(true)
+	release()
 	waitFor(t, "B done", func() bool {
 		k, err := p.b.Store.GetTask(context.Background(), id)
 		return err == nil && k.State.Terminal()
@@ -243,9 +268,10 @@ func TestRemoteSessionCannotWriteBack(t *testing.T) {
 // The same through the cluster fabric.
 func TestFabricAnswersAndMessages(t *testing.T) {
 	spec := keySpec("k1", 1)
+	held, atCommand, release := heldTurn(t)
 	p := newFabricPair(t, spec, spec, []model.FakeTurn{
 		{Text: "started"},
-		{ToolCalls: []model.ToolCall{{ID: "c1", Name: "bash", Arguments: `{"command":"sleep 2"}`}}},
+		held,
 		{Text: "for both"},
 	})
 	ctx := context.Background()
@@ -258,12 +284,9 @@ func TestFabricAnswersAndMessages(t *testing.T) {
 	want(t, got(t, p.a, "ses_spawner", 1)[0], "started")
 	d := send(t, helper, res.SessionID, "long job", "started")
 	id := strings.TrimPrefix(d.TaskID, "machine-b:")
-	waitFor(t, "B running", func() bool {
-		k, err := p.st.GetTask(ctx, id)
-		return err == nil && k.State == core.TaskRunning
-	})
-	time.Sleep(200 * time.Millisecond)
+	waitFor(t, "B at its command", atCommand)
 	send(t, third, res.SessionID, "also this", "queued")
+	release()
 	want(t, got(t, p.a, "ses_helper", 1)[0], "for both")
 	want(t, got(t, p.a, "ses_third", 1)[0], "for both")
 	got(t, p.a, "ses_spawner", 0)

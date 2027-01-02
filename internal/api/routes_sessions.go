@@ -879,6 +879,12 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if in.Model != nil || in.Provider != nil || in.CopyOf != "" {
+		if err := s.decidesFor(r, id); err != nil {
+			respondError(w, r, err)
+			return
+		}
+	}
 	if in.PermissionMode != nil {
 		m, ok := core.ParsePermissionMode(string(*in.PermissionMode))
 		if !ok || m == "" {

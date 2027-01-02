@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -120,20 +121,38 @@ func TestDoctorTestsTheKeyAndTheModel(t *testing.T) {
 	}
 }
 
-// The key question runs in raw mode, so nothing typed is shown; the editing
-// keys work all the same.
+// The key question runs in raw mode: the editing keys work, and a dot stands
+// for each character, never the character itself.
 func TestReadHidden(t *testing.T) {
-	for in, want := range map[string]string{
-		"sk-1\r":                "sk-1",
-		"sk-12\x7f\r":           "sk-1",
-		"wrong\x15 sk-1 \nmore": "sk-1",
-		"\x7f\r":                "",
+	for in, want := range map[string][2]string{
+		"sk-1\r":                       {"sk-1", "●●●●"},
+		"sk-12\x7f\r":                  {"sk-1", "●●●●"},
+		"wrong\x15 sk-1 \nmore":        {"sk-1", "●●●●●●"},
+		"\x7f\r":                       {"", ""},
+		"s\x1b[D\x1b[3~k\x1bOA\r":      {"sk", "●●"},
+		"\x1b[200~sk-1\x1b[201~\r":     {"sk-1", "●●●●"},
+		"sk-0123456789\r":              {"sk-0123456789", "●●●●●●●●"}, // the row is full
+		"sk-0123456789\x7f\x7f\r":      {"sk-01234567", "●●●●●●●●"},
+		"sk-0123\x7f\x7f\x7f\x7fabc\r": {"sk-abc", "●●●●●●"},
 	} {
-		if got, err := readHidden(strings.NewReader(in)); err != nil || got != want {
+		var out strings.Builder
+		got, err := readHidden(strings.NewReader(in), &out, 8)
+		if err != nil || got != want[0] {
 			t.Errorf("%q: %q, %v", in, got, err)
 		}
+		var row []rune // what the terminal shows
+		for _, c := range strings.ReplaceAll(out.String(), "\b \b", "\b") {
+			if c == '\b' {
+				row = row[:len(row)-1]
+			} else {
+				row = append(row, c)
+			}
+		}
+		if string(row) != want[1] {
+			t.Errorf("%q shows %q, want %q", in, string(row), want[1])
+		}
 	}
-	if _, err := readHidden(strings.NewReader("sk-\x03")); err == nil {
+	if _, err := readHidden(strings.NewReader("sk-\x03"), io.Discard, 8); err == nil {
 		t.Error("ctrl+c stored a key")
 	}
 }
