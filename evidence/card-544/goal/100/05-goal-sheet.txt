@@ -1,0 +1,30 @@
+❯ slow 6 please
+
+● Slept 6
+
+❯ Goal check: «two.txt exists» is not met yet: two.txt is missing. Keep working toward it and stop
+  when it is met.
+
+● Hello from the stand-in. You said: is missing. Keep working toward it and stop when it is met.
+
+❯ Goal check: «two.txt exists» is not met yet: two.txt is missing. Keep working toward it and stop
+  when it is met.
+
+● Hello from the stand-in. You said: is missing. Keep working toward it and stop when it is met.
+
+❯ /goal a second goal slow 2
+  ⎿  Goal set: a second goal slow 2
+
+● Slept 2
+◎ Goal not met yet: two.txt is missing.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Goal
+
+  running 2s · it goes on without this terminal
+
+  Goal: a second goal slow 2
+
+  /goal clear to stop this goal early
+
+  esc to close
+

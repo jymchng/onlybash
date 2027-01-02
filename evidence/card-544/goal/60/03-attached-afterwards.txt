@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/ob-544/proj
+
+❯ hello main talk
+
+● Hello from the stand-in. You said: hello main talk
+
+❯ slow 6 please
+
+● Slept 6
+
+❯ Goal check: «two.txt exists» is not met yet: two.txt is
+  missing. Keep working toward it and stop when it is met.
+
+● Hello from the stand-in. You said: is missing. Keep
+  working toward it and stop when it is met.
+
+❯ Goal check: «two.txt exists» is not met yet: two.txt is
+  missing. Keep working toward it and stop when it is met.
+
+● Hello from the stand-in. You said: is missing. Keep
+  working toward it and stop when it is met.
+
+
+────────────────────────────────────────── hello main talk ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

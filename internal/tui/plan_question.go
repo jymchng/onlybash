@@ -59,7 +59,7 @@ func (m *model) openPlan(s *questionSheet) {
 	m.side.plan = newPlanView(m, p.text)
 	m.side.plan.question, m.side.plan.open = s.approvalID, true
 	on := m.opts.screen().ShowClearContextOnPlanAccept
-	if on == nil || !*on || s.agent != "" || m.goal != nil || m.flow.active() {
+	if on == nil || !*on || s.agent != "" || m.goal != nil || m.keptGoal() != nil || m.flow.active() {
 		return // a goal belongs to the conversation that has it
 	}
 	used := ""

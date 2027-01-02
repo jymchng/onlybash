@@ -100,7 +100,7 @@ type takeGoalMsg struct{ session, cond string }
 
 // offerGoal looks a little later whether anybody still drives the stored goal.
 func (m *model) offerGoal() tea.Cmd {
-	if m.mainRemote == nil || m.goal != nil {
+	if m.mainRemote == nil || m.goal != nil || m.mainRemote.Driver == core.GoalKept {
 		return nil
 	}
 	msg := takeGoalMsg{m.sessionID, m.mainRemote.Condition}
@@ -111,7 +111,7 @@ func (m *model) offerGoal() tea.Cmd {
 // waits for the person's next message; turns and time count anew.
 func (m *model) takeGoal(msg takeGoalMsg) tea.Cmd {
 	r := m.mainRemote
-	if r == nil || r.Condition != msg.cond || m.sessionID != msg.session || m.goal != nil || m.others > 0 || m.flow.active() || m.notes == nil {
+	if r == nil || r.Driver == core.GoalKept || r.Condition != msg.cond || m.sessionID != msg.session || m.goal != nil || m.others > 0 || m.flow.active() || m.notes == nil {
 		return nil // when the others leave, the goal is read again
 	}
 	if m.running || m.viewKey != "" {

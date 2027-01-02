@@ -25,6 +25,7 @@ const (
 
 // asides is the state of both, and of rate limits, shared by the model's copies.
 type asides struct {
+	goalLast   string    // what the last check of the turn that ends says (goal_kept.go)
 	wait       *hostWait // a host that is silent; nil: it answers
 	suggestion string
 	cancel     context.CancelFunc // the suggestion's request, nil without one

@@ -21,6 +21,7 @@ type viewPermissionMsg struct {
 	title     string // the session's, generated when auto is set
 	auto      bool
 	flags     *viewedFlags // of one that the hub shows
+	goal      *core.SessionGoal
 }
 
 // loadViewPermission saves the main conversation's mode (once per view) and
@@ -56,7 +57,7 @@ func (m *model) refreshPermission() tea.Cmd {
 		if err != nil || sess == nil {
 			return nil
 		}
-		out := viewPermissionMsg{sessionID: id, mode: sess.PermissionMode, gen: gen, title: sess.Title, auto: sess.TitleAuto}
+		out := viewPermissionMsg{sessionID: id, mode: sess.PermissionMode, gen: gen, title: sess.Title, auto: sess.TitleAuto, goal: sess.Goal}
 		if hub {
 			if flags, err := keptBy(ctx, &o, c, id, own); err == nil && flags != nil { // else the prompt says why
 				out.flags = &viewedFlags{id, flags}
@@ -71,6 +72,9 @@ func (m *model) refreshPermission() tea.Cmd {
 func (m *model) applyViewPermission(msg viewPermissionMsg) {
 	if msg.sessionID == m.sessionID {
 		m.titled(msg.title, msg.auto)
+		if m.goal == nil { // the server may have paused or ended it
+			m.applyRemoteGoal(goalRemoteMsg{session: msg.sessionID, goal: msg.goal})
+		}
 	}
 	if e := m.openedSession(); e != nil && e.SessionID == msg.sessionID && msg.gen == m.permGen && msg.title != "" {
 		e.Title = msg.title
