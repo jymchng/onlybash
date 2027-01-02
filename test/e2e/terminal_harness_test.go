@@ -502,6 +502,13 @@ func standIn(rw http.ResponseWriter, r *http.Request) {
 		message["content"] = "The command is done."
 	case isCommand && len(req.Tools) > 0:
 		call("bash", map[string]string{"command": command})
+	case strings.HasPrefix(text, "last: ") && len(req.Tools) > 0: // a command, and in the same answer the result that ends the turn
+		call("bash", map[string]string{"command": strings.TrimPrefix(text, "last: ")})
+		first := message["tool_calls"].([]any)
+		call("structured_output", map[string]string{"color": "red"})
+		second := message["tool_calls"].([]any)[0].(map[string]any)
+		second["index"], second["id"] = 1, "call_last"
+		message["tool_calls"] = append(first, second)
 	case isQuestion && len(req.Tools) > 0:
 		call("ask_user_question", map[string]any{"questions": []any{map[string]any{"question": question, "header": "Color", "multiSelect": false,
 			"options": []any{map[string]string{"label": "Red", "description": "warm"}, map[string]string{"label": "Blue", "description": "cool"}}}}})
