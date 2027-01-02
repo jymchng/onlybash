@@ -221,7 +221,7 @@ func TestTapOnALongQuestion(t *testing.T) {
 		p.Until("the end of the question", `!document.querySelector('.ask')`)
 
 		// The way back to a question whose choices are in view at once.
-		lines := chrome.Eval[int](p, `Math.round(innerHeight * .25 / 22)`)
+		lines := map[string]int{"phone": 3, "desk": 9}[name] // more than half of the page, and it has room
 		s.ask("ses_retry", "apr_back", asking(lines))
 		p.Until("the question", `document.querySelector('.within .ask')`)
 		time.Sleep(settled)

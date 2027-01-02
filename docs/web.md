@@ -83,8 +83,8 @@ on top. Archived ones are behind a button at its end. On a phone a conversation 
 * **Calls** of tools are folded: one line for those that follow each other, with how many failed. Tap it for each command,
   and a command for its whole text and its output.
 * **A question** takes the place of the message line, with what is asked above the choices, whole. One that would fill more than half of the page stands at the end of the conversation instead and scrolls with it:
-  you come to its beginning, its choices are behind its text, and what came before is above it. *The question ↓* brings you back to it. For the first 0.6 seconds
-  a tap on it does not count, so that one meant for something else approves nothing. For the choices that hold for longer,
+  you come to its beginning, its choices are behind its text, and what came before is above it. *The question ↓* brings you back to it. For the first 0.6 seconds,
+  and again after its choices changed or moved by themselves, a tap on it does not count, so that one meant for something else approves nothing. For the choices that hold for longer,
   go to the terminal.
 * **A message** to a turn that runs is read after its present step. One that you send before the
   conversation is read waits for that, and goes once. One that could not be sent, or that no turn has read,
