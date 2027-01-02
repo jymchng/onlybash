@@ -378,7 +378,7 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
 	}
 	from := req.ReplyTo
-	if _, ok := ctlsock.ParseAddress(from); !ok && cs.program(ctx, &req) {
+	if _, ok := ctlsock.ParseAddress(from); !ok && program {
 		from = "" // it names a socket, not a session that is to hear of it
 	}
 	if from == "" {
