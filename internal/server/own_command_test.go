@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -157,5 +158,122 @@ func TestOwnCommandsAreHiddenFromTheSandbox(t *testing.T) {
 	t.Parallel()
 	if slices.Contains(shownToCommands, ownshell.Folder) {
 		t.Error("shown")
+	}
+}
+
+// A folder that looks like a command is none: the daemon runs nothing of it,
+// also when a person's request names it.
+func TestAForgedOwnCommandRunsNothing(t *testing.T) {
+	w := newWakeHarness(t, func(context.Context, model.Request) (*model.Response, error) { return say("ok") })
+	sid := waitTask(t, w.srv, w.mustSubmit("", "hello", interactive)).SessionID
+	w.quiet(sid)
+	const id = "0123456789abcdef"
+	dir, mark := filepath.Join(config.Home(), ownshell.Folder, id), filepath.Join(t.TempDir(), "ran")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	spec, _ := json.Marshal(ownshell.Spec{Command: `echo x > '` + filepath.ToSlash(mark) + `'`, Shell: shell.Path()})
+	for name, data := range map[string][]byte{"spec.json": spec, "record": nil, "owner": nil, "offer": nil} {
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	info := w.post("/v1/sessions/"+sid+"/own-commands", `{"id":"`+id+`"}`, http.StatusCreated)
+	eventually(t, "its end", func() bool {
+		got, _ := w.srv.shells.Get(info["id"].(string))
+		return got.State != runtime.ShellRunning
+	})
+	if _, err := os.Stat(mark); err == nil {
+		t.Error("the daemon ran it")
+	}
+}
+
+// The agent and the programs of another conversation neither read nor stop the
+// command; and the turn that its end starts has the mode of its conversation,
+// also in the background.
+func TestOwnCommandStaysInItsConversation(t *testing.T) {
+	if shell.IsCmd(shell.Path()) {
+		t.Skip("a line for sh")
+	}
+	var id atomic.Value
+	id.Store("")
+	var mu sync.Mutex
+	var said []string
+	w := newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
+		switch last := lastMessage(req); last {
+		case "read it":
+			return toolCall("c1", "shell_output", map[string]any{"shell_id": id.Load().(string)}), nil
+		case "stop it":
+			return toolCall("c2", "kill_shell", map[string]any{"shell_id": id.Load().(string)}), nil
+		default:
+			mu.Lock()
+			said = append(said, last)
+			mu.Unlock()
+		}
+		return say("ok")
+	})
+	session := func() string {
+		sid := waitTask(t, w.srv, w.mustSubmit("", "hello", interactive)).SessionID
+		w.quiet(sid)
+		return sid
+	}
+	sid, other := session(), session()
+	mark := filepath.Join(t.TempDir(), "go")
+	own, err := ownshell.Start(config.Home(), shell.Path(), `echo private; until [ -e '`+filepath.ToSlash(mark)+`' ]; do sleep 0.1; done`, t.TempDir(), os.Environ())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(own.Stop)
+	if err := own.Offer(); err != nil {
+		t.Fatal(err)
+	}
+	shellID := w.post("/v1/sessions/"+sid+"/own-commands", `{"id":"`+own.ID+`"}`, http.StatusCreated)["id"].(string)
+	id.Store(shellID)
+	eventually(t, "the output", func() bool {
+		got, _ := w.srv.shells.Get(shellID)
+		return strings.Contains(got.Output, "private")
+	})
+	for _, input := range []string{"read it", "stop it"} {
+		waitTask(t, w.srv, w.mustSubmit(other, input, interactive))
+		w.quiet(other)
+	}
+	mu.Lock()
+	all := strings.Join(said, "\n")
+	mu.Unlock()
+	if strings.Contains(all, "private") || strings.Count(all, "in this session") != 2 {
+		t.Errorf("another conversation's agent gets %q", all)
+	}
+	for _, r := range []struct{ method, path string }{{"GET", ""}, {"GET", "?offset=0"}, {"POST", "/kill"}} {
+		req := httptest.NewRequest(r.method, "/v1/shells/"+shellID+r.path, nil)
+		req.Header.Set(core.ProgramHeader, "1")
+		rec := httptest.NewRecorder()
+		w.h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden || strings.Contains(rec.Body.String(), "private") {
+			t.Errorf("a program: %s %s: %d %s", r.method, r.path, rec.Code, rec.Body)
+		}
+	}
+	if got, _ := w.srv.shells.Get(shellID); got.State != runtime.ShellRunning {
+		t.Fatalf("it is %s", got.State)
+	}
+
+	if err := w.srv.modes.Set(sid, core.PermDontAsk); err != nil {
+		t.Fatal(err)
+	}
+	w.background(sid, true)
+	if err := os.WriteFile(mark, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the end", func() bool { return w.srv.turns.pending() == 1 })
+	w.clock.Advance(wakeGather)
+	wakes := w.wakes(sid)
+	if len(wakes) != 1 || len(w.wakes(other)) != 0 {
+		t.Fatalf("%d wakes, %d in the other conversation", len(wakes), len(w.wakes(other)))
+	}
+	sess, err := w.srv.Store.GetSession(t.Context(), sid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := runPermissionMode(w.srv.executor, waitTask(t, w.srv, wakes[0].ID), sess); m != core.PermDontAsk {
+		t.Errorf("the turn for its end is in mode %q", m)
 	}
 }

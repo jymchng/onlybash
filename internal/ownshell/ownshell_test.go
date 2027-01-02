@@ -1,10 +1,14 @@
 package ownshell
 
 import (
+	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -22,7 +26,31 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(Main(os.Args[2:]))
 	}
+	if len(os.Args) > 2 && os.Args[1] == testOwner {
+		owner(os.Args[2:])
+	}
 	os.Exit(m.Run())
+}
+
+const testOwner = "__test-owner"
+
+// owner is a terminal ("start", home, line) or a daemon ("take", home, id) that
+// holds a command until it is killed.
+func owner(args []string) {
+	var r *Run
+	var err error
+	if args[0] == "start" {
+		r, err = Start(args[1], shell.Path(), args[2], "", os.Environ())
+	} else {
+		r, err = Take(args[1], args[2])
+	}
+	if err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+	fmt.Println("has", r.ID)
+	time.Sleep(time.Minute)
+	os.Exit(1)
 }
 
 func begin(t *testing.T, home, line string, env ...string) *Run {
@@ -93,6 +121,10 @@ func TestACommandChangesHands(t *testing.T) {
 	r := begin(t, home, `echo one; while [ ! -e '`+filepath.ToSlash(mark)+`' ]; do sleep 0.1; done; echo two`)
 	if _, err := Take(home, r.ID); !errors.Is(err, ErrGone) {
 		t.Fatalf("taken from an owner that offers nothing: %v", err)
+	}
+	r.release() // as when its owner died
+	if _, err := Take(home, r.ID); !errors.Is(err, ErrGone) {
+		t.Fatalf("taken, and nobody offered it: %v", err)
 	}
 	if err := r.Offer(); err != nil {
 		t.Fatal(err)
@@ -187,6 +219,99 @@ func TestACommandEndsWithItsOwner(t *testing.T) {
 	r.release()
 	quiet(t, file)
 	eventually(t, "the folder stays", func() bool { return len(left(t, home)) == 0 })
+}
+
+// The same with a process that is killed, as in a crash, and nothing of its own
+// runs any more: first as the terminal that started the command, then as the
+// daemon that took it over.
+func TestACrashOfTheOwnerEndsTheCommand(t *testing.T) {
+	t.Parallel()
+	if shell.IsCmd(shell.Path()) {
+		t.Skip("a line for sh")
+	}
+	for _, who := range []string{"start", "take"} {
+		t.Run(who, func(t *testing.T) {
+			t.Parallel()
+			home, file := t.TempDir(), filepath.Join(t.TempDir(), "beats")
+			arg := beats(file)
+			if who == "take" {
+				r := begin(t, home, arg)
+				if err := r.Offer(); err != nil {
+					t.Fatal(err)
+				}
+				arg = r.ID
+			}
+			cmd := exec.Command(os.Args[0], testOwner, who, home, arg)
+			out, err := cmd.StdoutPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			line, _ := bufio.NewReader(out).ReadString('\n')
+			if !strings.HasPrefix(line, "has ") {
+				t.Errorf("it says %q", line)
+			}
+			eventually(t, "it never ran", func() bool { return size(file) > 0 })
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+			quiet(t, file)
+			eventually(t, "the folder stays", func() bool { return len(left(t, home)) == 0 })
+		})
+	}
+}
+
+// Nobody but the person reads what the command printed.
+func TestOnlyThePersonReadsTheFolder(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("the folder has the rights of the home folder there")
+	}
+	home := t.TempDir()
+	r := begin(t, home, "sleep 30")
+	eventually(t, "no keeper", func() bool { _, err := os.Stat(r.path(keeperFile)); return err == nil })
+	if err := r.Offer(); err != nil {
+		t.Fatal(err)
+	}
+	r.Stop()
+	n := 0
+	err := filepath.WalkDir(filepath.Join(home, Folder), func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil //nolint:nilerr // it goes when it has ended
+		}
+		if info, err := d.Info(); err == nil {
+			if n++; info.Mode().Perm()&0o077 != 0 {
+				t.Errorf("%s has %v", path, info.Mode())
+			}
+		}
+		return nil
+	})
+	if err != nil || n < 7 {
+		t.Errorf("%d files, %v", n, err)
+	}
+}
+
+// What the file says does not decide what runs.
+func TestTheKeeperReadsNoCommandFromAFile(t *testing.T) {
+	t.Parallel()
+	home, mark := t.TempDir(), filepath.Join(t.TempDir(), "ran")
+	dir := filepath.Join(home, Folder, "0123456789abcdef")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	spec, _ := json.Marshal(Spec{Command: "echo x > '" + filepath.ToSlash(mark) + "'", Shell: shell.Path()})
+	for name, data := range map[string][]byte{specFile: spec, recordFile: nil, ownerFile: nil, offerFile: nil} {
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := exec.Command(os.Args[0], Arg, dir).Run(); err == nil {
+		t.Error("the keeper runs without a command from its parent")
+	}
+	if size(mark) > 0 {
+		t.Error("the command of the file ran")
+	}
 }
 
 func TestTheRecordHasALimit(t *testing.T) {

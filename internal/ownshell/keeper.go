@@ -68,7 +68,8 @@ const (
 // recordMost bounds the record: a server may print for days.
 var recordMost int64 = 64 << 20
 
-// Main is the keeper: it runs the command of the folder args[0].
+// Main is the keeper: it runs the command that it reads from its input, and has
+// the folder args[0].
 func Main(args []string) int {
 	if len(args) != 1 || !filepath.IsAbs(args[0]) {
 		fmt.Fprintf(os.Stderr, "%s is internal: OnlyBash starts it for a ! command\n", Arg)
@@ -76,11 +77,7 @@ func Main(args []string) int {
 	}
 	dir := args[0]
 	var spec Spec
-	raw, err := os.ReadFile(filepath.Join(dir, specFile))
-	if err == nil {
-		err = json.Unmarshal(raw, &spec)
-	}
-	if err != nil {
+	if err := json.NewDecoder(os.Stdin).Decode(&spec); err != nil {
 		return 1
 	}
 	here, err := lock(filepath.Join(dir, keeperFile), time.Second)

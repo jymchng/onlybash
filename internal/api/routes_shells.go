@@ -106,7 +106,7 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		writeJSON(w, http.StatusOK, out)
 	})
 	r.Post("/sessions/{session_id}/own-commands", s.onlyPerson(s.takeOwnCommand))
-	r.Get("/shells/{shell_id}", func(w http.ResponseWriter, r *http.Request) {
+	r.Get("/shells/{shell_id}", s.notOwnToPrograms(func(w http.ResponseWriter, r *http.Request) {
 		if s.shells == nil {
 			respondError(w, r, errNotFound("shell"))
 			return
@@ -139,8 +139,8 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 			return
 		}
 		writeJSON(w, http.StatusOK, info)
-	})
-	r.Post("/shells/{shell_id}/kill", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	r.Post("/shells/{shell_id}/kill", s.notOwnToPrograms(func(w http.ResponseWriter, r *http.Request) {
 		if s.shells == nil {
 			respondError(w, r, errNotFound("shell"))
 			return
@@ -152,7 +152,7 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		}
 		info, _ = s.shells.Kill(info.ID) // an ended shell is left as it is
 		writeJSON(w, http.StatusOK, info)
-	})
+	}))
 	// A workflow's run (PRD-081): p, r and s in /workflows.
 	r.Post("/shells/{shell_id}/pause", s.onRun(func(id string, _ *http.Request) (any, error) { return s.shells.PauseScript(id) }))
 	r.Post("/shells/{shell_id}/resume", s.onRun(func(id string, _ *http.Request) (any, error) { return s.shells.ResumeScript(id) }))

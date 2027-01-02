@@ -47,3 +47,18 @@ func (s *Server) takeOwnCommand(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusCreated, s.shells.TakeOwn(id, run))
 }
+
+// notOwnToPrograms refuses a program of an agent that reads or stops a "!"
+// command of the person. The agent of its conversation has tools for that; this
+// way would reach those of every other conversation too.
+func (s *Server) notOwnToPrograms(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s.shells != nil {
+			if info, ok := s.shells.Get(pathID(r, "shell_id")); ok && info.Own && s.fromProgram(r) {
+				respondError(w, r, s.onlyThePerson(r))
+				return
+			}
+		}
+		next(w, r)
+	}
+}

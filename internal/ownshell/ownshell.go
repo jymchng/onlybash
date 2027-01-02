@@ -7,7 +7,8 @@
 // The keeper, the owner and a later owner share a folder, which sandboxed
 // commands do not see:
 //
-//	spec.json  what runs, written by the terminal
+//	spec.json  what runs, for the next owner to show: the keeper is told by
+//	           its parent and reads no command from a file
 //	record     the output and the end, written by the keeper
 //	owner      locked by who shows the command: the terminal, then the daemon
 //	keeper     locked while the keeper lives
@@ -19,6 +20,7 @@
 package ownshell
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/binary"
@@ -126,7 +128,7 @@ func (r *Run) start(dir string, env []string) error {
 	}
 	cmd := exec.Command(exe, Arg, r.dir)
 	cmd.Args[0] = "onlybash"
-	cmd.Dir, cmd.Env = dir, env
+	cmd.Dir, cmd.Env, cmd.Stdin = dir, env, bytes.NewReader(raw)
 	apart(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
@@ -152,6 +154,10 @@ func Take(home, id string) (*Run, error) {
 		return nil, errs.Errorf("read the command: %w", err)
 	}
 	if r.unlock, err = lock(r.path(ownerFile), time.Second); err != nil {
+		return nil, ErrGone
+	}
+	if !offered(r.dir) { // the lock was free because its owner died, or for the keeper's look
+		r.release()
 		return nil, ErrGone
 	}
 	_ = os.Remove(r.path(offerFile))

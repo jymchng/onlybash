@@ -344,7 +344,7 @@ func TestDay(t *testing.T) {
 	c.press("x")
 	w.gone("sleep.exe", "after x on a command of the person in the background")
 	c.press("<esc>")
-	c.shows("was stopped by the user", ready)
+	c.shows("was stopped by the user", "</task-notification>", ready) // and the turn that tells the agent is over
 	c.save("own-command-stopped")
 
 	deep := strings.Repeat("a long folder name/", 9)
