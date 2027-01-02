@@ -276,6 +276,25 @@ func TestWhatIsTypedStaysWithItsConversation(t *testing.T) {
 	}
 }
 
+// What is entered while the other session is being looked up waits with the
+// queue: a turn or a ! command begun now would lose its terminal at once.
+func TestWhatIsEnteredWhileASessionOpensWaits(t *testing.T) {
+	l := newSwitchLab(t)
+	if l.m.openSession("ses_other") == nil || !l.m.moving {
+		t.Fatal("it does not open")
+	}
+	for _, line := range []string{"!sleep 60", "and now", "/compact"} {
+		l.m.input.SetValue(line)
+		next, _ := l.m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		l.m = next.(model)
+	}
+	if l.m.shellRunning || l.m.running || l.m.compacting || !slices.Equal(l.m.queued, []string{"!sleep 60", "and now", "/compact"}) {
+		t.Errorf("a command runs: %v, a turn: %v, queued %q", l.m.shellRunning, l.m.running, l.m.queued)
+	}
+	l.m.interruptShell()
+	l.changed()
+}
+
 // A conversation without a first message is in this terminal only: nothing is
 // sent for it, and esc finds it again.
 func TestAFreshConversationWaits(t *testing.T) {

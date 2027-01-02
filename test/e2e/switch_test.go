@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -430,5 +431,91 @@ func TestPlanInAnOpenedSession(t *testing.T) {
 		if got := w.ask("/v1/sessions/" + main)["permission_mode"]; got == "plan" {
 			t.Error("the conversation before is in plan mode too")
 		}
+	}
+}
+
+// What waits behind a turn or a ! command stays with its conversation, in its
+// order, when another one is opened, and runs there (cards #538 and #544).
+func TestAQueueStaysWithItsConversation(t *testing.T) {
+	t.Parallel()
+	type row struct {
+		way   string
+		width int
+	}
+	rows := []row{{"hub", 100}, {"tasks", 60}, {"attach", 60}}
+	if os.Getenv("ONLYBASH_E2E_SHOTS") != "" {
+		rows = append(rows, row{"hub", 60}, row{"tasks", 100}, row{"attach", 100})
+	}
+	for _, c := range rows {
+		t.Run(c.way+strconv.Itoa(c.width), func(t *testing.T) {
+			t.Parallel()
+			w := newWalk(t)
+			o := w.openOther(c.way)
+			o.resize(c.width, "←")
+			shot := func(name string) { o.shot("queue-" + c.way + strconv.Itoa(c.width) + "-" + name) }
+			title := func(id string) string { return w.ask("/v1/sessions/" + id)["title"].(string) }
+			to := func(id string) {
+				t.Helper()
+				o.settled()
+				o.keys("C-z")
+				o.wait("describe a task for a new")
+				o.choose(title(id)[:6])
+			}
+			wrote := func(dir, file, want string) {
+				t.Helper()
+				o.eventually(file+" in "+dir, func() (any, bool) {
+					data, _ := os.ReadFile(filepath.Join(dir, file))
+					return string(data), strings.TrimSpace(string(data)) == want
+				})
+			}
+			main := w.kept(o.main)
+
+			// A ! command that runs: one stays, and what waits behind it goes on.
+			o.say("!sleep 8; echo it is over")
+			o.say("typed meanwhile")
+			o.say("!pwd > first")
+			to(o.main)
+			o.wait("Not opened: A ! command runs here.")
+			shot("1-command-runs")
+			o.keys("Escape")
+			o.wait("typed meanwhile")
+			wrote(o.folder, "first", o.folder)
+			o.wait("You said: typed meanwhile")
+			w.idle(o.id)
+			if now := w.kept(o.main); !reflect.DeepEqual(now, main) {
+				t.Errorf("the other conversation is %v, and was %v", now, main)
+			}
+
+			// A turn at work, with a queue.
+			n := len(w.turns(o.id))
+			o.say("slow 70")
+			o.wait("word3")
+			o.say("!pwd > second")
+			o.say("/rename NEW-NAME ")
+			o.say("last words")
+			shot("2-queue")
+			to(o.main)
+			o.wait("You said: words of")
+			o.waitGone("last words")
+			shot("3-the-other-one")
+			o.say("!pwd > mine")
+			wrote(o.dir, "mine", o.dir)
+			w.idle(o.main)
+			w.idle(o.id)
+			if _, err := os.Stat(filepath.Join(o.folder, "second")); err == nil || len(w.turns(o.id)) != n+1 {
+				t.Errorf("the queue ran without its terminal: %v, %d turns after %d", err, len(w.turns(o.id)), n)
+			}
+			main = w.kept(o.main)
+			to(o.id)
+			wrote(o.folder, "second", o.folder)
+			o.wait("You said: last words")
+			w.idle(o.id)
+			o.settled()
+			shot("4-back")
+			field("title", "NEW-NAME")(o, nil)
+			if now := w.kept(o.main); !reflect.DeepEqual(now, main) {
+				t.Errorf("the other conversation is %v, and was %v", now, main)
+			}
+		})
 	}
 }

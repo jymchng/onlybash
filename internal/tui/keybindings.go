@@ -462,7 +462,7 @@ func (m *model) boundKey(msg tea.KeyMsg) (_ tea.KeyMsg, bound bool, cmd tea.Cmd,
 		if dialog {
 			return msg, false, nil, true
 		}
-		if (m.running || m.compacting || m.shellRunning) && !immediateCommand(to) {
+		if (m.running || m.compacting || m.shellRunning || m.moving) && !immediateCommand(to) {
 			m.queued = append(m.queued, to)
 			m.queuePlaceholder()
 			return msg, false, nil, true

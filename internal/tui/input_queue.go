@@ -15,9 +15,10 @@ import (
 )
 
 // holdsInput reports whether what is entered waits for what goes on in the
-// conversation: a turn, a summary or a ! command, whose output the model reads first.
+// conversation: a turn, a summary or a ! command, whose output the model reads
+// first. So it does while the terminal goes to another session or folder.
 func (m *model) holdsInput() bool {
-	return (m.running || m.compacting || m.shellRunning) && m.viewKey == ""
+	return (m.running || m.compacting || m.shellRunning || m.moving) && m.viewKey == ""
 }
 
 func (m *model) enqueue(text string) {
