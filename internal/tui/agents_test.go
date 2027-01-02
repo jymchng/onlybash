@@ -408,12 +408,14 @@ func TestHubGroupsSessionsLikeReference(t *testing.T) {
 		t.Fatalf("hub is %d lines for height %d", len(lines), m.height)
 	}
 	// ↓↓ selects builder (needs: me, deployer; then working: builder).
-	m = update(t, m, keyMsg("down"), keyMsg("down"), keyMsg("enter"))
-	if m.overlay != nil || m.viewKey != "t_w" {
-		t.Fatalf("enter should view builder: overlay=%v key=%q", m.overlay != nil, m.viewKey)
+	opened := ""
+	m.opts.Client, m.opts.Opening = client.New("http://127.0.0.1:1"), func(_ context.Context, _ *client.Client, id string, _ *OwnFlags) (string, error) {
+		opened = id
+		return "", nil
 	}
-	if !strings.Contains(m.View(), "Message @builder…") {
-		t.Fatal("viewing a hub session should address it")
+	m = update(t, m, keyMsg("down"), keyMsg("down"))
+	if _, cmd := m.Update(keyMsg("enter")); cmd == nil || cmd() == nil || opened != "ses_w" {
+		t.Fatalf("enter should open builder, not %q", opened)
 	}
 }
 
@@ -661,11 +663,15 @@ func TestHubRenameCurrent(t *testing.T) {
 func TestHubOpenSurvivesRefresh(t *testing.T) {
 	for _, key := range []tea.KeyType{tea.KeyEnter, tea.KeyRight} {
 		m := agentModel()
+		m.opts.Client, m.opts.Opening = client.New("http://127.0.0.1:1"), func(_ context.Context, _ *client.Client, id string, _ *OwnFlags) (string, error) { return "", nil }
 		rows := []hubSession{{SessionID: "ses_selected", TaskID: "tsk_selected", Name: "selected", State: core.TaskCompleted}}
-		m = update(t, m, agentHubLoadedMsg{sessions: rows}, tea.KeyMsg{Type: key})
-		m = update(t, m, agentHubLoadedMsg{sessions: rows, refresh: true}, agentViewMsg{key: "tsk_selected", entries: []map[string]any{{"role": "assistant", "content": "selected transcript"}}})
-		if m.overlay != nil || m.viewKey != "tsk_selected" || !strings.Contains(m.View(), "selected transcript") {
-			t.Fatalf("%v did not keep the selected session open", key)
+		m = update(t, m, agentHubLoadedMsg{sessions: rows})
+		next, cmd := m.Update(tea.KeyMsg{Type: key})
+		m = update(t, next.(model), agentHubLoadedMsg{sessions: rows, refresh: true})
+		next, cmd = m.Update(cmd())
+		next, _ = next.(model).Update(cmd())
+		if e := next.(model).moved; e == nil || e.To.Session != "ses_selected" {
+			t.Fatalf("%v did not open the selected session: %+v", key, e)
 		}
 	}
 }
@@ -857,42 +863,6 @@ func TestHubReplyHidesInputCursor(t *testing.T) {
 	m.overlay.replying = true
 	if l := line(); strings.Contains(l, "\x1b[7m") {
 		t.Fatalf("cursor left in the hub input while replying: %q", l)
-	}
-}
-
-// Under `onlybash agents` there is no main conversation: a session opened
-// from the hub is the conversation (as with attach), so the footer must not
-// list a `main` row that would only start a new, empty session.
-func TestAgentsCommandOpensOnlyTheSession(t *testing.T) {
-	t.Parallel()
-	o := plainOpts()
-	o.AgentHub = true
-	m := newModel(o)
-	m.width, m.height = 100, 40
-	rows := []hubSession{{SessionID: "ses_cli", TaskID: "tsk_cli", AgentID: "agt_cli", Name: "onlybash-cli", State: core.TaskCompleted}}
-	m = update(t, m, agentHubLoadedMsg{sessions: rows}, tea.KeyMsg{Type: tea.KeyEnter},
-		agentViewMsg{key: "tsk_cli", entries: []map[string]any{{"role": "assistant", "content": "cli transcript"}}})
-	if m.overlay != nil || m.viewKey != "tsk_cli" {
-		t.Fatalf("enter did not open the session: viewKey=%q", m.viewKey)
-	}
-	if rows := m.panelRows(); len(rows) != 0 {
-		t.Fatalf("panel rows = %d, want none (no main, no second copy of the session)", len(rows))
-	}
-	v := m.View()
-	if !strings.Contains(v, "cli transcript") || strings.Contains(v, "main") || strings.Contains(v, "↓ to manage") {
-		t.Fatalf("footer should show only the opened session:\n%s", v)
-	}
-	// Esc on the finished session goes back to the hub, never to a blank main.
-	m = update(t, m, keyMsg("esc"))
-	if m.viewKey != "tsk_cli" {
-		t.Fatal("esc dropped the session into an empty main conversation")
-	}
-
-	// Outside `onlybash agents`, main stays listed beside the viewed session.
-	n := agentModel()
-	n.viewAgent(subagentEntry{TaskID: "tsk_cli", SessionID: "ses_cli", AgentID: "agt_cli", Name: "onlybash-cli", State: core.TaskCompleted})
-	if rows := n.panelRows(); len(rows) != 2 || rows[0].entry != -1 {
-		t.Fatalf("chat panel rows = %+v, want main + session", rows)
 	}
 }
 

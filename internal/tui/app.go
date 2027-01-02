@@ -586,6 +586,9 @@ func (m *model) begin() tea.Cmd {
 	}
 	if resume == nil && m.opts.GoalFlow == nil {
 		resume = m.lookAtResumed()
+		if m.visits() != nil && m.canDrainQueue() { // what waited here goes on
+			resume = tea.Batch(resume, func() tea.Msg { return advanceQueue{} })
+		}
 	}
 	if m.opts.GoalFlow != nil && resume == nil {
 		resume = func() tea.Msg { return startFlowAtLaunch{} }

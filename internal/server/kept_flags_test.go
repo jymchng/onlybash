@@ -34,6 +34,8 @@ func TestKeptFlags(t *testing.T) {
 		"a message":          {tasks: []*core.Task{begun, turn(2, md{InteractiveKey: "true", "message_from": "x"})}, deny: "Bash(touch *)", tools: "Bash,Read"},
 		"a schedule":         {tasks: []*core.Task{begun, turn(2, md{core.MetaSchedule: "x"})}, deny: "Bash(touch *)", tools: "Bash,Read"},
 		"a program":          {tasks: []*core.Task{begun, turn(2, md{InteractiveKey: "true", core.MetaFromProgram: "true"})}, deny: "Bash(touch *)", tools: "Bash,Read"},
+		"of a visitor":       {tasks: []*core.Task{begun, turn(2, md{InteractiveKey: "true", "disallowed_tools": "Edit", core.MetaNarrowed: "true"})}, deny: "Bash(touch *)", tools: "Bash,Read"},
+		"only of a visitor":  {tasks: []*core.Task{turn(2, md{InteractiveKey: "true", "disallowed_tools": "Edit", core.MetaNarrowed: "true"})}, deny: "Edit"},
 		"not its own":        {tasks: []*core.Task{begun, child, other}, deny: "Bash(touch *)", tools: "Bash,Read"},
 		"opened since":       {tasks: []*core.Task{begun}, opened: &core.SessionOpened{At: at.Add(time.Hour), Metadata: md{"disallowed_tools": "Edit", "tools": "Read"}}, deny: "Bash(touch *)\nEdit", tools: "read,view_image"},
 		"opened before":      {tasks: []*core.Task{begun}, opened: &core.SessionOpened{At: at, Metadata: md{"tools": "Read"}}, deny: "Bash(touch *)", tools: "Bash,Read"},

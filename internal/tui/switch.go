@@ -20,7 +20,6 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
-	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -220,9 +219,6 @@ func (m *model) leaveBehind(msg openAnswerMsg) tea.Cmd {
 		if err == nil {
 			err = c.SetSessionBackground(ctx, id, true, "")
 		}
-		if err != nil {
-			err = errs.Errorf("%s: %w", i18n.T("this conversation could not be put into the background"), err)
-		}
 		return openLeftMsg{openAnswerMsg: msg, err: err}
 	}
 }
@@ -232,7 +228,7 @@ func (m *model) applyOpenLeft(msg openLeftMsg) tea.Cmd {
 		if msg.cd.done != nil {
 			msg.cd.done()
 		}
-		return m.notOpened(m.errText(msg.err, ""))
+		return m.notOpened(i18n.T("This conversation could not be put into the background.") + " " + m.errText(msg.err, ""))
 	}
 	v := m.visits()
 	if v == nil {
