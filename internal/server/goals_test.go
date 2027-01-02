@@ -12,8 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // goalScript answers turns with a count and checks with verdicts in order; the
@@ -348,4 +350,57 @@ func TestGoalTurnsKeepModeAndFlags(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Only a person takes up a paused goal: a program of the agent, a message and
+// another conversation leave it as it is, and nothing is checked.
+func TestOnlyThePersonTakesUpAGoal(t *testing.T) {
+	g := &goalScript{verdicts: []string{goalMissing}}
+	w := newWakeHarness(t, g.fn)
+	from := ""
+	w.srv.API.SetPersonCheck(func(*http.Request) string { return from })
+	sid, other := w.session(interactive), w.session(interactive)
+	w.background(sid, true)
+	if code := w.goalCall("PUT", sid, "tui_a", true); code != http.StatusOK {
+		t.Fatal(code)
+	}
+	w.srv.goals.pause(context.Background(), sid)
+
+	message := func(sender string) {
+		tasks := w.tasks(sid)
+		r := &recipient{Recipient: runtime.Recipient{SessionID: sid}, agentID: w.agent.ID, last: tasks[len(tasks)-1]}
+		if _, err := w.srv.executor.startTurnWith(context.Background(), r, "hi", sender, turnStart{extra: map[string]string{InteractiveKey: "true"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		what string
+		do   func()
+	}{
+		{"a program with -p --resume", func() {
+			from = api.FromCommand
+			w.mustSubmit(sid, "hi", map[string]string{"await_background_agents": "true"})
+		}},
+		{"a program through the API", func() { from = api.FromCommand; w.mustSubmit(sid, "hi", interactive) }},
+		{"a program that cannot be seen", func() { from = api.FromHidden; w.mustSubmit(sid, "hi", interactive) }},
+		{"onlybash msg", func() { message("a script") }},
+		{"another conversation", func() { message(other) }},
+	} {
+		turns, checks := g.counts()
+		c.do()
+		from = ""
+		eventually(t, c.what+" has its turn", func() bool { n, _ := g.counts(); return n > turns })
+		w.quiet(sid)
+		w.due(sid)
+		if n, m := g.counts(); n != turns+1 || m != checks || w.goal(sid) == nil || w.goal(sid).Status != core.GoalPaused {
+			t.Errorf("%s: %d turns, %d checks, goal %+v", c.what, n-turns, m-checks, w.goal(sid))
+		}
+	}
+	from = api.FromCommand
+	if code := w.goalCall("PATCH", sid, "tui_a", true); code != http.StatusForbidden || w.goal(sid).Status != core.GoalPaused {
+		t.Errorf("a program set it going: %d %+v", code, w.goal(sid))
+	}
+	from = ""
+	w.mustSubmit(sid, "go on", interactive)
+	eventually(t, "the person's prompt takes it up", func() bool { _, n := g.counts(); return n > 0 })
 }

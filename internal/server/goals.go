@@ -424,14 +424,15 @@ type keptGoal struct {
 }
 
 // of is the goal of a turn that a person may answer; the others end by
-// themselves. A person's turn takes up a paused goal, as in a terminal.
+// themselves. A turn that a person wrote takes up a paused goal, as in a
+// terminal; one of a program, a message or another conversation does not.
 func (k *goalKeeper) of(task *core.Task, sess *core.Session) runtime.KeptGoal {
 	if k == nil || task.ParentTaskID != "" || task.Metadata[core.MetaWorkflowRunID] != "" {
 		return nil
 	}
 	if sess.Goal != nil && sess.Goal.Driver == core.GoalKept {
 		k.keep(sess.ID, true)
-		if !daemonTurn(task) {
+		if typedByPerson(task) {
 			k.personWrote(sess.ID)
 		}
 	}
