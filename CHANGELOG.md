@@ -11,6 +11,18 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.225] - 2027-01-02
+
+### Changed
+
+- **A key that you paste shows as `●●●●●●●●●●`.** `onlybash auth login anthropic` and the other questions for a key or token showed nothing, so you could not tell whether the paste had arrived. The key itself is never shown. (card #545, #1075)
+
+### Fixed
+
+- Arrow keys pressed while you enter a key no longer end up inside it. (card #545, #1075)
+- **Linked instruction files and submodules.** A submodule counts as part of its project in every worktree, and a long list of worktrees no longer slows the start. (card #542, #1068)
+- German: the choice that goes back to bypass mode now says "wieder ohne Erlaubnisfragen arbeiten", because some critical deletes are still asked about. (card #533, #1072)
+
 ## [0.8.224] - 2027-01-01
 
 ### Security
