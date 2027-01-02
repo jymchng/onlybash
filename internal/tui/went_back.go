@@ -9,6 +9,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/i18n"
@@ -52,14 +53,14 @@ func (m *model) drawWentBack(msg wentBackMsg) {
 		m.aside.wentBack = true // a turn began meanwhile: when it is over
 		return
 	case msg.err != nil:
-		m.sessionReply("/rewind", i18n.T("This conversation went back to an earlier message in another place.")+i18n.T(" The conversation could not be drawn again; /resume opens it."), true)
+		m.history = append(m.history, m.styles.red.Render(ansi.Wrap(i18n.T("This conversation went back to an earlier message in another place.")+i18n.T(" The conversation could not be drawn again; /resume opens it."), flowWidth, "/"))+"\n\n")
 		return
 	}
 	// A list of messages to go back to is out of date, and a turn that waits for
 	// a limit to end may be one of those that are gone.
 	m.rewound, m.rewindPanel, m.aside.limits.wait = rewindTarget{}, nil, nil
 	m.drawAnew(msg.entries)
-	m.sessionReply("/rewind", i18n.T("This conversation went back to an earlier message in another place. What came after it is not in the conversation any more."), false)
+	m.history = append(m.history, m.styles.dim.Render(ansi.Wrap(i18n.T("This conversation went back to an earlier message in another place. What came after it is not in the conversation any more."), flowWidth, "/"))+"\n\n")
 }
 
 // drawAnew draws a conversation that lost its last messages.
@@ -70,6 +71,6 @@ func (m *model) drawAnew(entries []map[string]any) {
 	m.history, m.scroll = []string{headerMarker}, 0
 	m.focusResumed(entries)
 	if len(entries) > 0 {
-		m.history = append(m.history, renderTranscriptEntries(&m.opts, m.styles, entries, flowWidth))
+		m.history = append(m.history, renderTranscriptEntries(&m.opts, m.styles, entries, flowWidth, "/"))
 	}
 }
