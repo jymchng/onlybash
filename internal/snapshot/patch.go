@@ -55,6 +55,9 @@ type Patch struct {
 // the session did, from before the first to after the last. Of a turn that still
 // runs it is what the files are now.
 func (m *Manager) Patch(ctx context.Context, session, task string) (*Patch, error) {
+	// Asked before the records are read: a turn that ends in between has its
+	// files in them, and must not be missing from both.
+	works := m.working(session)
 	recs, _, err := m.Records(session)
 	if err != nil {
 		return nil, err
@@ -62,7 +65,7 @@ func (m *Manager) Patch(ctx context.Context, session, task string) (*Patch, erro
 	var first, last *Record
 	runs := false // last does
 	for _, r := range recs {
-		if r.Kind != KindTurn || task != "" && !r.ofTask(task) || r.Before == "" || r.After == "" && !m.works(session, r.ID) {
+		if r.Kind != KindTurn || task != "" && !r.ofTask(task) || r.Before == "" || r.After == "" && !works[r.ID] {
 			continue
 		}
 		if first == nil || r.Store != first.Store || r.Project != first.Project {
@@ -124,16 +127,17 @@ func lastOver(recs []*Record, first *Record, task string) (last *Record) {
 	return last
 }
 
-// works reports whether the turn with a record's id still changes files.
-func (m *Manager) works(session, id string) bool {
+// working has the records of the session's turns that still change files.
+func (m *Manager) working(session string) map[string]bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	ids := map[string]bool{}
 	for t := range m.active {
-		if t.session == session && t.record == id && !t.over {
-			return true
+		if t.session == session && t.record != "" && !t.over {
+			ids[t.record] = true
 		}
 	}
-	return false
+	return ids
 }
 
 // between is the patch from one tree to another.
