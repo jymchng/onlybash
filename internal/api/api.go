@@ -95,6 +95,8 @@ type Server struct {
 	teamTasks  TeamTasks
 	modes      *runtime.Modes
 	goalCheck  GoalChecker
+	// GoalKept hears of a goal that the server is to drive from now on.
+	GoalKept func(sessionID string)
 	// Aside answers POST /v1/sessions/{id}/aside.
 	Aside AsideAsker
 	notes *notificationHub

@@ -252,6 +252,7 @@ select.field { cursor: pointer; text-overflow: ellipsis; }
 .cannot { padding-block: 12px calc(14px + env(safe-area-inset-bottom)); color: var(--dim); }
 
 .ask { max-height: 72dvh; overflow-y: auto; overscroll-behavior: contain; padding-block: 12px 4px; display: grid; gap: 12px; }
+.within .ask { max-width: 48rem; margin-inline: auto; padding: 12px 16px 20px; max-height: none; overflow: visible; border-top: 1px solid var(--line); }
 .ask h2 { font: 700 .95rem/1.4 var(--mono); color: var(--accent); }
 .ask .full { font: .88rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ask .words { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -284,7 +285,7 @@ select.field { cursor: pointer; text-overflow: ellipsis; }
   [data-view="list"] .main { display: flex; }
   [data-view="start"] .app { grid-template-columns: minmax(0, 1fr); }
   .top .back { display: none; }
-  .talk, .foot > * { padding-inline: 24px; }
+  .talk, .foot > *, .within .ask { padding-inline: 24px; }
 }
 /* The plan and the tasks beside the answer. */
 @media (min-width: 1200px) {

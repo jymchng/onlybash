@@ -1,0 +1,30 @@
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/ob-544/proj
+
+❯ hello main talk
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello main talk
+
+✻ Brewed for 0s · done 17:09 · 120 tokens
+
+❯ slow 6 please
+
+❯ /goal two.txt exists
+  ⎿  Goal set: two.txt exists
+
+✶ Cogitating…
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+                                                                                ◎ /goal active (1s)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← for agents
+

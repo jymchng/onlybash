@@ -30,6 +30,8 @@ type changes struct {
 	// More: there are files that are not listed.
 	More   bool   `json:"more,omitempty"`
 	Reason string `json:"reason,omitempty"` // why nothing is known
+	// Behind: what the turn that runs now changed is missing.
+	Behind bool `json:"behind,omitempty"`
 }
 
 type changed struct {
@@ -87,7 +89,7 @@ func (s *Server) changes(w http.ResponseWriter, r *http.Request) error {
 		answer(w, http.StatusOK, v)
 		return nil
 	}
-	out := changes{Files: []changed{}, More: got.Cut || len(files) > maxChanged, Reason: visible(got.Reason)}
+	out := changes{Files: []changed{}, More: got.Cut || len(files) > maxChanged, Reason: visible(got.Reason), Behind: got.Behind}
 	for i := range files[:min(len(files), maxChanged)] {
 		out.Files = append(out.Files, viewChanged(&files[i], secret[i], got.Sizes))
 	}

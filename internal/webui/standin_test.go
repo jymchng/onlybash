@@ -237,6 +237,10 @@ func (s *standIn) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		reply(w, 200, obj{"entries": all[from:to], "total": len(all), "offset": from})
 	case "GET /web/sessions/ID/changes":
+		if id == "ses_retry" { // a turn runs in it
+			reply(w, 200, obj{"files": []obj{{"path": "internal/upload/send.go", "added": 18, "removed": 2}}, "behind": true})
+			return
+		}
 		if id != "ses_done" {
 			reply(w, 200, obj{"files": []obj{}, "reason": map[bool]string{true: "no turn of this conversation has a snapshot yet"}[id == "ses_failed"]})
 			return

@@ -13,15 +13,17 @@ const settle = 600; // ms: a tap meant for what stood here before does not count
 const words = (label) => printable(label).replace(/ \((?:esc|shift\+tab)\)$/, '');
 
 // question makes the card of an approval. done(how) is called when it is
-// over: 'answered', 'declined' or 'elsewhere'.
-export function question(approval, { agent = '', done }) {
-  const asked = approval.questions || [], first = asked[0], shown = Date.now();
+// over: 'answered', 'declined' or 'elsewhere'. Whoever moves its choices calls
+// moved of what comes back; look is called first at a tap, to find that out.
+export function question(approval, { agent = '', done, look = () => {} }) {
+  const asked = approval.questions || [], first = asked[0];
   const id = 'ask-' + approval.approval_id;
   const wrong = el('p', { class: 'wrong', role: 'alert' });
   const card = el('section', { class: 'ask', 'aria-labelledby': id, tabindex: -1 });
-  let busy = false, held = false, clock = 0;
+  let busy = false, held = false, clock = 0, since = Date.now();
 
-  const early = () => Date.now() - shown < settle;
+  const moved = () => { since = Date.now(); };
+  const early = () => { look(); return Date.now() - since < settle; };
   const send = async (request, how) => {
     if (busy || early()) return;
     busy = true;
@@ -73,7 +75,7 @@ export function question(approval, { agent = '', done }) {
     tick();
     card.querySelector('h2').after(left);
   }
-  return { card, title: card.querySelector('h2').textContent, close: () => clearInterval(clock) };
+  return { card, title: card.querySelector('h2').textContent, moved, close: () => clearInterval(clock) };
 
   // single is a question with one tap for an answer.
   function single(q) {
@@ -103,8 +105,9 @@ export function question(approval, { agent = '', done }) {
     ].filter(Boolean));
     const twice = (option) => {
       if (early()) return;
-      const back = button('Back', () => { list(); choices.querySelector('button').focus(); });
+      const back = button('Back', () => { list(); moved(); choices.querySelector('button').focus(); });
       choices.replaceChildren(el('p', { class: 'words', role: 'alert' }, printable(option.confirm)), back, button(words(option.label), () => reply(option, true), 'main-one'));
+      moved();
       back.focus();
     };
     list();
@@ -125,8 +128,9 @@ export function question(approval, { agent = '', done }) {
       el('button', { type: 'submit', class: 'button main-one' }, asked.length > 1 ? 'Send the answers' : 'Send the answer'),
       button('Decline to answer', decline, 'plain'));
     const twice = (words, answers) => {
-      const back = button('Back', () => { ends(); last.querySelector('button').focus(); });
+      const back = button('Back', () => { ends(); moved(); last.querySelector('button').focus(); });
       last.replaceChildren(el('p', { class: 'words', role: 'alert' }, printable(words)), back, button('Send', () => post(answers, true), 'main-one'));
+      moved();
       back.focus();
     };
     const submit = (e) => {

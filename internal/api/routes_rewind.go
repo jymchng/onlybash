@@ -101,6 +101,9 @@ type SessionDiff struct {
 	Patch string `json:"patch"` // as git writes it
 	// Cut: the patch was too long, and its last files are missing.
 	Cut bool `json:"cut,omitempty"`
+	// Behind: what the turn that runs now changed is missing, since its files
+	// could not be looked at in time.
+	Behind bool `json:"behind,omitempty"`
 	// Sizes has the bytes of the binary files, of which the patch says only
 	// that they changed.
 	Sizes map[string]int64 `json:"sizes,omitempty"`
@@ -200,6 +203,9 @@ func (s *Server) postRewind(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		respondRewindError(w, r, err)
 		return
+	}
+	if !in.DryRun && (res.Conversation == ConversationCut || res.Conversation == ConversationRestored) {
+		s.PublishNotification(Notification{Type: "session.changed", SessionID: id, State: "rewound", By: r.Header.Get(TerminalHeader)})
 	}
 	writeJSON(w, http.StatusOK, res)
 }

@@ -80,6 +80,9 @@ type Notification struct {
 	// Others, of session.viewers, is how many other terminals show the
 	// session named with StreamNotifications' "viewing".
 	Others int `json:"others,omitempty"`
+	// By is the terminal (AsTerminal) that rewound a session, "" for another
+	// client: of session.changed with the state "rewound".
+	By string `json:"by,omitempty"`
 }
 
 // NotificationStream is a live stream of change notifications.

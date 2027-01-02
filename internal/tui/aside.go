@@ -25,10 +25,12 @@ const (
 
 // asides is the state of both, and of rate limits, shared by the model's copies.
 type asides struct {
+	goalLast   string    // what the last check of the turn that ends says (goal_kept.go)
 	wait       *hostWait // a host that is silent; nil: it answers
 	suggestion string
 	cancel     context.CancelFunc // the suggestion's request, nil without one
 	endedAt    time.Time          // when a turn last ended well, zero while one runs
+	wentBack   bool               // the conversation went back elsewhere and is to be drawn anew (went_back.go)
 	limits     limits             // the wait for a rate limit to end (limit_wait.go)
 	recapped   int                // the turn after which the last recap came, -1 for none
 	asked      []*sideExchange    // the questions of /btw (side_panel.go)
