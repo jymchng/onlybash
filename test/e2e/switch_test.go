@@ -3,13 +3,18 @@
 package e2e
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // Where the mode, the flags, the trust and the folder come from when a
@@ -272,6 +277,18 @@ func TestARestrictedTerminalOpensNoFreeSession(t *testing.T) {
 	}
 }
 
+// Nor one in a mode that its --settings forbid: for it the session would have to
+// leave that mode, for everybody.
+func TestAModeThatTheTerminalForbids(t *testing.T) {
+	t.Parallel()
+	w := newWalk(t)
+	w.inBackground(w.project, "BYPASS", "--dangerously-skip-permissions")
+	p := w.open(100, "-n", "MAIN", "--settings", `{"permissions":{"disableBypassPermissionsMode":"disable"}}`)
+	p.begun("MAIN")
+	p.hubTo("BYPASS")
+	p.wait("Not opened: ", "bypassPermissions", "--settings of this terminal")
+}
+
 // Two terminals show one session: what one of them opens next leaves the
 // other where it is, and both hear how its goal ends.
 func TestTwoTerminalsInOneSession(t *testing.T) {
@@ -336,4 +353,82 @@ func TestAttachGoesToTheFolder(t *testing.T) {
 	}
 	p = w.open(100, "attach", "OTHER")
 	p.wait("You said: here", "is not there any more")
+}
+
+// The daemon goes away while the hub is open: the session opens on the next
+// one, and the conversation before is whole.
+func TestTheDaemonGoesAwayBeforeASessionOpens(t *testing.T) {
+	t.Parallel()
+	w := newWalk(t)
+	id := w.inBackground(filepath.Join(w.dir, "other"), "OTHER")
+	p := w.open(100, "-n", "MAIN", "--disallowed-tools", "Bash(touch *)")
+	main := p.begun("MAIN")
+	p.settled()
+	p.keys("Left")
+	p.wait("describe a task for a new session", "OTHER")
+	var lock struct{ PID int }
+	data, err := os.ReadFile(filepath.Join(w.dir, "home", ".onlybash", "daemon.lock"))
+	if err == nil {
+		err = json.Unmarshal(data, &lock)
+	}
+	if err != nil || lock.PID == 0 {
+		t.Fatal(err, lock.PID)
+	}
+	if err := syscall.Kill(lock.PID, syscall.SIGKILL); err != nil {
+		t.Fatal(err)
+	}
+	p.choose("OTHER")
+	p.until("it is neither here nor there", func(s string) bool {
+		return strings.Contains(s, "You said: hello from OTHER") || strings.Contains(oneLine(s), "Not opened: ")
+	})
+	p.shot("switch-daemon-gone")
+	if !strings.Contains(p.screen(), "You said: hello from OTHER") {
+		p.keys("Escape")
+		p.waitGone("describe a task")
+		p.hubTo("OTHER")
+		p.wait("You said: hello from OTHER")
+	}
+	p.waitGone("describe a task")
+	p.settled()
+	if got := meta(p.sends(id, "here"))["disallowed_tools"]; got != "Bash(touch *)" {
+		t.Errorf("sent without the flags of this terminal: %v", got)
+	}
+	p.keys("C-z")
+	p.wait("describe a task for a new session")
+	p.keys("Escape")
+	p.wait("You said: words of MAIN")
+	p.waitGone("describe a task")
+	if md := meta(p.sends(main, "back")); md["disallowed_tools"] != "Bash(touch *)" || md["narrowed_here"] != nil {
+		t.Errorf("back again it sends with %v", md)
+	}
+}
+
+// What /plan says is on the screen of the opened session at every width, and
+// the next prompt runs in plan mode there.
+func TestPlanInAnOpenedSession(t *testing.T) {
+	t.Parallel()
+	w := newWalk(t)
+	id := w.inBackground(filepath.Join(w.dir, "other"), "OTHER")
+	for i, width := range []int{120, 76} {
+		name := "MAIN-" + strings.Repeat("I", i+1)
+		p := w.open(width, "-n", name)
+		main := p.begun(name)
+		p.hubTo("OTHER")
+		p.wait("You said: hello from OTHER")
+		p.waitGone("describe a task")
+		p.settled()
+		p.say("/plan ")
+		if width == 120 { // room for the plan beside the conversation
+			p.wait("Your next prompt gets a plan first")
+		} else {
+			p.wait("Turned on plan mode", "plan mode on")
+		}
+		p.shot("switch-plan-" + strconv.Itoa(width))
+		if turn := p.sends(id, "what now"); mode(turn) != "plan" && meta(turn)[runtime.PlanAskedKey] == nil {
+			t.Errorf("at %d columns the prompt runs in %v with %v", width, mode(turn), meta(turn))
+		}
+		if got := w.ask("/v1/sessions/" + main)["permission_mode"]; got == "plan" {
+			t.Error("the conversation before is in plan mode too")
+		}
+	}
 }
