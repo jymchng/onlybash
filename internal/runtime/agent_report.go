@@ -10,7 +10,7 @@ import (
 // What a subagent reports can hold text of a file or a page it read, which was
 // written to look like part of the conversation.
 var (
-	reportTag   = lazyregexp.New(`(?i)<(\s*/?\s*(?:system-reminder|task-notification|cross-session-message|hook-output|command-name|command-args)\b)`)
+	reportTag   = lazyregexp.New(`(?i)<(\s*/?\s*(?:system-reminder|task-notification|cross-session-message|agent-message|hook-output|command-name|command-args)\b)`)
 	reportTurn  = lazyregexp.New(`(?m)^([ \t]*)((?:Human|Assistant|User|System):)`)
 	reportPower = lazyregexp.New(`(?i)bypassPermissions|--dangerously-[a-z-]+|--permission-mode\b`)
 )

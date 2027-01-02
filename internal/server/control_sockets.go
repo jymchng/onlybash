@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -23,6 +24,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/ctlsock"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -50,6 +52,7 @@ type controlSockets struct {
 	open   map[string]*ctlsock.Listener
 	asked  map[string]time.Time // when an open socket was last asked for
 	warned map[string]bool
+	wrote  map[string]map[string]bool // sockets that a session's agent wrote to
 	stop   chan struct{}
 	done   chan struct{}
 }
@@ -137,6 +140,7 @@ func (cs *controlSockets) reconcile(ctx context.Context) {
 			gone = append(gone, l)
 			delete(cs.open, id)
 			delete(cs.asked, id)
+			delete(cs.wrote, id)
 		}
 	}
 	cs.mu.Unlock()
@@ -206,6 +210,68 @@ func (cs *controlSockets) path(sessionID string) string {
 		return l.Path
 	}
 	return ""
+}
+
+// session is the session of this daemon whose open socket path is, or "".
+func (cs *controlSockets) session(path string) string {
+	if cs == nil {
+		return ""
+	}
+	path = realPath(path)
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	for id, l := range cs.open {
+		if filepath.Base(l.Path) == filepath.Base(path) && realPath(l.Path) == path {
+			return id
+		}
+	}
+	return ""
+}
+
+// writes notes that sessionID's agent writes to a socket, which may answer it.
+func (cs *controlSockets) writes(sessionID, path string) {
+	if cs == nil {
+		return
+	}
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	if cs.wrote == nil {
+		cs.wrote = map[string]map[string]bool{}
+	}
+	if cs.wrote[sessionID] == nil {
+		cs.wrote[sessionID] = map[string]bool{}
+	}
+	cs.wrote[sessionID][realPath(path)] = true
+}
+
+// takesFrom is an error when an agent of another conversation writes to a
+// subagent that did not write to it first: a conversation's subagents are its
+// own. A person's own programs may. An agent of another daemon says where it
+// can be answered (replyTo). For a program of an agent here, who is the
+// conversation that it speaks for, nil when that is not known.
+func (s *Server) takesFrom(ctx context.Context, sessionID, replyTo string, who *messenger, program bool) error {
+	if who != nil && who.session.ID == sessionID {
+		return nil
+	}
+	conversation, below := conversationPath(ctx, s.Store, sessionID, nil)
+	if len(below) == 0 {
+		return nil
+	}
+	if cs := s.ctl; cs != nil {
+		if program {
+			if replyTo = ""; who != nil {
+				replyTo = ctlsock.Address(cs.ensure(who.session.ID))
+			}
+		}
+		if path, ok := ctlsock.ParseAddress(replyTo); ok {
+			cs.mu.Lock()
+			defer cs.mu.Unlock()
+			if cs.wrote[sessionID][realPath(path)] {
+				return nil
+			}
+		}
+	}
+	return errs.Errorf("this is a subagent of another conversation, and only that conversation's agents write to it. Write to the conversation itself: %s", conversation)
 }
 
 func (cs *controlSockets) close() error {
@@ -295,15 +361,24 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 	}
 	r := &recipient{Recipient: runtime.Recipient{Name: cmp.Or(sess.Title, sessionID), Kind: "session", SessionID: sessionID}, agentID: sess.AgentID}
 	r.saw(cs.sessionTasks(ctx, sessionID))
-	sender, unknown := cs.senderMode(ctx, r, &req)
-	if sender == "" && !cs.program(ctx, &req) && r.last != nil && r.last.Metadata["delegated"] != "true" {
+	who, program := cs.speaks(ctx, &req)
+	if who != nil && who.sameConversation(ctx, sessionID) {
+		return cs.sendWithin(ctx, who, sessionID, &req)
+	}
+	if program || req.Mode != "" {
+		if err := cs.srv.takesFrom(ctx, sessionID, req.ReplyTo, who, program); err != nil {
+			return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
+		}
+	}
+	sender, unknown := senderMode(ctx, r, &req, who, program)
+	if sender == "" && !program && r.last != nil && r.last.Metadata["delegated"] != "true" {
 		r.last = withoutCeiling(r.last) // the person's word is under no agent's limit
 	}
 	if err := cs.srv.executor.noMessages(ctx, sessionID); err != nil {
 		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
 	}
 	from := req.ReplyTo
-	if _, ok := ctlsock.ParseAddress(from); !ok && cs.program(ctx, &req) {
+	if _, ok := ctlsock.ParseAddress(from); !ok && program {
 		from = "" // it names a socket, not a session that is to hear of it
 	}
 	if from == "" {
@@ -322,6 +397,24 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 	}
 	resp := ctlsock.Response{OK: true, SessionID: sessionID, PermissionMode: string(at.mode), Status: at.status, TaskID: at.taskID}
 	if !req.Wait {
+		return resp
+	}
+	return cs.wait(ctx, resp, at.queued, req.TimeoutSec)
+}
+
+// sendWithin is a message that a command of an agent sends to another agent of
+// its conversation: send_message, with all its limits.
+func (cs *controlSockets) sendWithin(ctx context.Context, who *messenger, sessionID string, req *ctlsock.Request) ctlsock.Response {
+	who.byCommand = true
+	d, at, err := who.deliver(ctx, sessionID, req.Message)
+	if err != nil {
+		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
+	}
+	resp := ctlsock.Response{OK: true, SessionID: sessionID, PermissionMode: string(d.Mode), Status: d.Status, TaskID: d.TaskID}
+	if at == nil { // a teammate, which answers with a message
+		return resp
+	}
+	if resp.TaskID = at.taskID; !req.Wait {
 		return resp
 	}
 	return cs.wait(ctx, resp, at.queued, req.TimeoutSec)

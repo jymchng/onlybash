@@ -62,6 +62,11 @@ session's own socket goes along as `reply_to`, so the recipient can answer
 with `send_message` too. From [a program of an agent](configuration.md#programs-of-the-agent)
 only a socket's address counts there.
 
+The subagents of a conversation are its own: an agent of another conversation that writes to a subagent's socket
+is refused, unless that subagent wrote to it first. Within one conversation the address leads to the same place
+as the name, with [the same limits](agents.md#subagents-that-write-to-each-other). What you start in a terminal of
+your own reaches every session.
+
 ## Protocol
 
 Newline-delimited JSON on the stream: one request per line, one response per
@@ -93,7 +98,7 @@ Delivery follows `send_message`:
   command, with the limits of `send_message` there: that conversation's mode counts, not the `permission_mode`
   that the program gives, or the stricter mode of the agent that began that conversation, until a person sends a
   prompt in it (`onlybash msg` from the person does not count). When the daemon cannot see which conversation it is (the program cut itself loose from
-  the command, or an MCP server started it), `plan` counts. On Linux and Windows the daemon looks which process
+  the command, or an MCP server started it), `plan` counts, and it reaches no subagent. On Linux and Windows the daemon looks which process
   connected, on Windows without the conversation; elsewhere it goes by `from_program`, which `onlybash msg` sets
   itself. What you start in a terminal of your own has no such limit.
 

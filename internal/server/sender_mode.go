@@ -74,7 +74,7 @@ func (e *Executor) senderCeiling(ctx context.Context, sender core.PermissionMode
 	} else if r.State != "busy" && !keepsCeiling(last) {
 		last = withoutCeiling(last) // the next turn does not have it
 	}
-	theirs := runPermissionMode(e, last, sess)
+	theirs := e.modeNow(ctx, last, sess)
 	most := narrowMode(sender, theirs, "")
 	switch {
 	case most == theirs:

@@ -230,7 +230,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `Ctrl+G` at a plan, `showClearContextOnPlanAccept` | same | [Elements](tui.md#elements), `internal/tui/plan_question.go`; the context is cleared by a new conversation, and the old one is kept (`internal/tui/plan_question_test.go`) |
 | `ExitPlanMode` | partly | tool `exit_plan_mode`; "use auto mode" is offered when the model came from auto mode, else accepting edits |
 | `EnterWorktree`, `ExitWorktree` | partly | tools `enter_worktree`, `exit_worktree`; a question before work is lost, also when you quit; `/clear` and `/branch` leave the worktree ([Worktrees](reference.md#worktrees), `internal/server/session_worktree_test.go`) |
-| `ListAgents`, `SendMessage` | partly | `send_message` and `session_status` |
+| `ListAgents`, `SendMessage` | partly | `send_message` (also between the subagents of a conversation) and `session_status` |
 | `ListMcpResourcesTool`, `ReadMcpResourceTool` | same | one tool, `mcp_resources` ([Resources and prompts](skills-and-mcp.md#resources-and-prompts)) (`internal/server/mcp_offers_test.go`) |
 | `McpEvents`, `ReadNotifications` | missing | not built, see [MCP](#mcp) |
 | `WaitForMcpServers` | on purpose | nothing has to be called: a prompt waits up to 5 seconds (`MCP_CONNECT_TIMEOUT_MS`) for a server that is still starting, and one that comes later joins the turn that runs (`Soon` in `internal/mcp/patience.go`, `internal/mcp/patience_test.go`) |

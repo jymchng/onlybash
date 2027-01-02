@@ -176,12 +176,20 @@ func (s *Server) onlyPerson(next http.HandlerFunc) http.HandlerFunc {
 
 // ProgramLimit says which permission mode a turn may have at most that a
 // program's request starts in a session, "" for no limit but the session's own
-// mode, or why it may not. joins is for what reaches a turn that has its mode
-// already. persons says that the session is a person's; one that only programs
+// mode, or why it may not. persons says that the session is a person's; one that only programs
 // wrote in has no limit for a turn, but takes nothing from a program that
 // speaks in a stricter mode than it does. Without a session it is the mode in
 // which the program speaks.
-type ProgramLimit func(r *http.Request, sessionID string, joins, persons bool) (core.PermissionMode, error)
+type ProgramLimit func(r *http.Request, sessionID string, asks ProgramAsks, persons bool) (core.PermissionMode, error)
+
+// ProgramAsks is what a program's request asks for in a session.
+type ProgramAsks int
+
+const (
+	AsksTurn    ProgramAsks = iota // a turn, which can have a limit
+	AsksSubtask                    // work whose answer starts one there
+	AsksMessage                    // something for a turn that has its mode already
+)
 
 // SetProgramLimit installs that limit, and the metadata key of a task's mode
 // ceiling.
@@ -227,7 +235,7 @@ func (s *Server) madeBy(ctx context.Context, id, of string) (bool, error) {
 // a conversation, "" for none. A program has the limits of the conversation it
 // works for, as with send_message; the person, and conversations that only
 // programs wrote in, have none.
-func (s *Server) limitOf(r *http.Request, id string, joins bool) (core.PermissionMode, error) {
+func (s *Server) limitOf(r *http.Request, id string, asks ProgramAsks) (core.PermissionMode, error) {
 	if s.programLimit == nil || !s.fromProgram(r) {
 		return "", nil
 	}
@@ -235,7 +243,7 @@ func (s *Server) limitOf(r *http.Request, id string, joins bool) (core.Permissio
 	if err != nil {
 		return "", err
 	}
-	return s.programLimit(r, id, joins, is)
+	return s.programLimit(r, id, asks, is)
 }
 
 // speaksAtMost is the mode in which the program that sent a request speaks, ""
@@ -244,7 +252,7 @@ func (s *Server) speaksAtMost(r *http.Request) (core.PermissionMode, error) {
 	if s.programLimit == nil || !s.fromProgram(r) {
 		return "", nil
 	}
-	return s.programLimit(r, "", false, false)
+	return s.programLimit(r, "", AsksTurn, false)
 }
 
 type spokenKey struct{}

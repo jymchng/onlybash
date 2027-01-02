@@ -58,7 +58,7 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 				return
 			}
 		}
-		if _, err := s.limitOf(r, chi.URLParam(r, "session_id"), true); err != nil {
+		if _, err := s.limitOf(r, chi.URLParam(r, "session_id"), AsksMessage); err != nil {
 			respondError(w, r, err)
 			return
 		}

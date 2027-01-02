@@ -43,7 +43,7 @@ func (s *Server) postSubtask(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, &apiError{Status: http.StatusServiceUnavailable, Code: "unavailable", Message: "subtasks are not available on this server"})
 		return
 	}
-	most, err := s.limitOf(r, id, false)
+	most, err := s.limitOf(r, id, AsksSubtask)
 	if err != nil {
 		respondError(w, r, err)
 		return

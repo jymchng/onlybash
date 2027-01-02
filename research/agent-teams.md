@@ -22,6 +22,28 @@ sub-agents, tools-reference, settings-reference and hooks, read that day.
 No page gives a largest number of teammates, a limit on tasks or how a claim
 is locked. OnlyBash sets none for teammates and says so.
 
+## Subagents without a team
+
+From [sub-agents](https://code.claude.com/docs/en/sub-agents), read in full on 2026-12-31:
+
+| Point | Claude Code |
+|---|---|
+| Who can be reached | A subagent starts with a list of `main` and every other named agent; later ones are not in it |
+| Launcher to subagent | "Normal task direction", followed "within its own permission settings"; no approval of an open prompt |
+| Subagent to its launcher | Allowed; the launcher goes on without its results going elsewhere |
+| Subagent to a finished one | It resumes and reports to the one that wrote, which waits for it |
+| Stopped by the person | Refuses an agent's message; stopped by Claude, it can go on |
+| Modes | With the main conversation in `bypassPermissions`, `acceptEdits` or `auto` all subagents have that mode; in `plan` they stay in it; only in `default` and `dontAsk` can they differ |
+| Two in different modes | Not said, and no bound for two that only answer each other |
+
+OnlyBash takes the rule between separate sessions for the last row: a message
+does not join a turn in a looser mode, and starts one in no looser mode than
+the writer's. An agent's own subagents are outside it, as above. Of the other
+way, a subagent that writes to its launcher, the page says only that the
+launcher goes on, not in which mode or that its rights are the launcher's: the
+rule holds there. In Claude Code the case cannot come up with a launcher in
+`bypassPermissions`, `acceptEdits` or `auto`, as its subagents have its mode.
+
 ## What OnlyBash has
 
 - A subagent is a session of its own under the daemon, with the parent's mode

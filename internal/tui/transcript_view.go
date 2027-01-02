@@ -255,7 +255,8 @@ func (t *transcriptView) lay(m *model) {
 			if d, ok := shellTurn(shown.Text); ok {
 				add(RenderShellCommand(o, d.command)+wholeShellOutput(o, d)+"\n\n", true)
 			} else if s := renderShellTurn(o, shown.Text, flowWidth); s != "" {
-				add(s, true)
+				_, agents := agentTurn(shown.Text)
+				add(s, !agents)
 			} else if shown.Text != "" {
 				add(RenderUserTurn(o, wrapPrompt(shown.Text, flowWidth)), true)
 			}

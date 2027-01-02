@@ -464,6 +464,34 @@ func TestInboxSubmitOfAProgram(t *testing.T) {
 	}
 }
 
+// A subagent here is written to in one way, which has all the limits.
+func TestInboxSubmitOfAProgramToASubagent(t *testing.T) {
+	f := newSingleFabric(t, []model.FakeTurn{{Text: "one"}})
+	ctx := context.Background()
+	above := *f.sess
+	above.ID, above.Title = "ses_above", "above"
+	if err := f.s.Store.CreateSession(ctx, &above); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []*core.Task{
+		{ID: "tsk_above", SessionID: above.ID},
+		{ID: "tsk_below", SessionID: f.sess.ID, ParentTaskID: "tsk_above"},
+	} {
+		k.AgentID, k.State, k.Input, k.CreatedAt, k.Version = f.sess.AgentID, core.TaskCompleted, "in", core.Now(), 1
+		if err := f.s.Store.CreateTask(ctx, k); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := f.submit(core.NewID(core.PrefixMessage))
+	m.Source.MachineID = "machine-1"
+	m.Payload["mode"] = string(core.PermBypass)
+	f.s.inbox.submit(ctx, m, f.sess.ID)
+	waitFor(t, "the refusal", func() bool { return len(f.spy.ofType(core.MsgTaskFailed)) == 1 })
+	if got := f.spy.ofType(core.MsgTaskFailed)[0].Payload["reason"]; got != "not_sent" || len(f.tasks(t)) != 1 {
+		t.Errorf("%v, %d turns", got, len(f.tasks(t)))
+	}
+}
+
 // Nor is a conversation that it asks another machine for in a looser mode.
 func TestDelegationOfAProgram(t *testing.T) {
 	f := newSingleFabric(t, nil)

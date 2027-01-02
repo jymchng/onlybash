@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -105,8 +106,23 @@ func (t *turnGates) startUnread(ctx context.Context, sessionID string) {
 		return
 	}
 	r := &recipient{Recipient: runtime.Recipient{Name: firstNonEmpty(sess.Title, sess.ID), SessionID: sessionID}, agentID: last.AgentID, last: last}
+	extra := m.Reply
+	if m.Sender != "" { // no turn read it: the one that it starts now has the limit of who wrote
+		most, err := t.srv.executor.senderCeiling(ctx, m.Sender, r)
+		if err != nil {
+			slog.Info("unread message: waits for the next turn", "session_id", sessionID, "err", err)
+			return
+		}
+		if most != "" {
+			extra = maps.Clone(extra)
+			if extra == nil {
+				extra = map[string]string{}
+			}
+			extra[metaModeCeiling] = string(most)
+		}
+	}
 	id, claimed := core.NewID(core.PrefixTask), false
-	_, err = t.srv.executor.startTurnWith(ctx, r, m.Text, m.From, turnStart{extra: m.Reply, taskID: id, edit: typedTurn(m), admit: func() error {
+	_, err = t.srv.executor.startTurnWith(ctx, r, m.Text, m.From, turnStart{extra: extra, taskID: id, edit: typedTurn(m), admit: func() error {
 		last, idle, err := t.newest(ctx, sessionID)
 		if err != nil {
 			return err

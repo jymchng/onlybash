@@ -78,13 +78,17 @@ func CallNotice(title string, killed bool, exit *int) Notice {
 
 // SessionNotice is the row for news from another session: a message (kind is
 // "message"), else the end of its turn. An asyncRewake hook's news (kind is
-// "hook", name its event) goes the same way.
+// "hook", name its event) goes the same way, and so do two subagents that only
+// answered each other ("agents").
 func SessionNotice(kind, name, outcome, detail string) Notice {
 	if kind == NoticeSeveral {
 		return Notice{Text: fmt.Sprintf("Session %q goes on by itself: %s", name, outcome), Detail: clipNotice(detail)}
 	}
 	if kind == "message" {
 		return Notice{Text: fmt.Sprintf("Message from session %q", name), Detail: clipNotice(detail)}
+	}
+	if kind == "agents" { // name says which two
+		return Notice{Text: name + " were stopped from writing to each other", State: "stopped", Detail: clipNotice(detail)}
 	}
 	if name == "DirectoryAdded" && kind == "hook" {
 		return Notice{Text: "The hooks for the added folder ran", Detail: clipNotice(detail)}

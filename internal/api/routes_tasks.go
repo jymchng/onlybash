@@ -200,8 +200,8 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 			if is && s.loosens(r.Context(), in.SessionID, task.Execution.PermissionMode) {
 				task.Execution.PermissionMode = s.sessionPermissionMode(r.Context(), in.SessionID)
 			}
-			if is && in.Metadata["new_session_id"] != "true" {
-				most, err := s.limitOf(r, in.SessionID, false)
+			if in.Metadata["new_session_id"] != "true" {
+				most, err := s.limitOf(r, in.SessionID, AsksTurn)
 				if err != nil {
 					respondError(w, r, err)
 					return

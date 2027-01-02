@@ -304,6 +304,37 @@ still cannot.
 If several subagents have the same name, a message to that name is refused, and the model is told the
 session of each to choose from.
 
+## Subagents that write to each other
+
+The subagents of a conversation reach each other with `send_message`, wherever they stand below it, by the name
+in their row, and the main conversation as `main`. A new one is told who else is at work. One at work reads
+a message before its next step. A finished one goes on, and its answer goes to the subagent that wrote.
+The agents of a [workflow](workflows.md) and your `/subtask` are left out; [teammates](#agent-teams) have
+their own way. A subagent of another conversation is not reached, by its name, its id or its
+[control socket](control-socket.md): write to that conversation, which can pass it on.
+
+A message gives no permission. It is marked as the words of another subagent, not yours:
+
+- who reads it keeps its own permission mode, tools and sandbox;
+- one at work in a looser mode than the one that wrote refuses the message, as between two conversations. Only
+  the agent that started it reaches it then;
+- a turn that a message starts, in a finished subagent or in the main conversation, runs in no looser mode than the one
+  that wrote, and so do the turns that follow by themselves until you write, also when the message came at the end of a turn and starts the next one;
+- this holds towards the agent that started the writer, too. What it hears in any case is how its subagents end: that
+  starts a turn in its own mode, if no message has limited it since you wrote last;
+- one that you or its own agent stopped does not go on for another subagent;
+- auto mode's check does not count it as something you asked for.
+
+Two that only answer each other are stopped after 10 messages in a row. Work in between, any other tool, begins the
+count anew, up to 100 messages that led to one another. This holds between subagents and between the main
+conversation and a subagent. The conversation then says who was stopped and why; both still finish their own task.
+Your next message begins both counts anew. The counts are kept in memory: they also begin anew when the daemon
+starts again.
+
+A command of an agent that runs `onlybash msg` has the same limits as `send_message`, see
+[control sockets](control-socket.md#protocol). It is no work in between. `onlybash -p --resume` from such a command
+starts no turn in a subagent, which would not have its tools and limits.
+
 ## Effort
 
 A subagent's reasoning effort is the first of:

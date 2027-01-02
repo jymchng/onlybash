@@ -1,0 +1,30 @@
+     to: build it
+  ⎿  Error: build it is at work in bypassPermissions mode,
+     and yours is dontAsk: a message from you cannot join a
+     turn in a looser mode. Send it when that session is
+     idle, or tell the user
+     error: build it is at work in bypassPermissions mode,
+     and yours is dontAsk: a message from you cannot join a
+     turn in a looser mode. Send it when that session is
+     idle, or tell the user
+     ok: false
+
+                                           04:55 · standin-1
+● SendMessage(main)
+     message: the builder is in a looser mode
+     to: main
+  ⎿  started
+     message: that turn is in dontAsk mode: a message starts
+     none in a looser mode than yours
+     ok: true
+     permission_mode: dontAsk
+     session_id: ses_mycisbddc214afab8c016af4
+     status: started
+     task_id: tsk_mycisbv84eb0e8f76846b943
+     to: parent
+
+* Boondoggling… (19s)
+  ⎿  Tip: Press shift+tab to cycle permission modes
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · ctrl+o or esc to close · ? for keys
+

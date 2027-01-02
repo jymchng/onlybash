@@ -31,8 +31,12 @@ type landing struct {
 // the message could land in, since that turn may be in another mode than the
 // last. r.State and r.last are as the caller found them.
 func (e *Executor) land(ctx context.Context, r *recipient, sender core.PermissionMode, m *runtime.SessionMessage) (*landing, error) {
+	m.Sender = sender // for a turn that it starts later (startUnread)
 	for round := 0; ; round++ {
 		out := &landing{}
+		if err := r.stopped(); err != nil {
+			return nil, err
+		}
 		if sender != "" {
 			var err error
 			if out.mode, err = e.senderCeiling(ctx, sender, r); err != nil {
@@ -77,6 +81,15 @@ func (e *Executor) land(ctx context.Context, r *recipient, sender core.Permissio
 			return nil, err
 		}
 	}
+}
+
+// stopped is an error for an agent that was stopped, when another agent than the
+// one that started it has it go on.
+func (r *recipient) stopped() error {
+	if r.Kind == kindAgent && r.last != nil && r.last.State == core.TaskCancelled {
+		return errs.Errorf("%s was stopped. Only the agent that started it, or the user, can have it go on", r.Name)
+	}
+	return nil
 }
 
 // lookAgain finds what runs in r's session now.

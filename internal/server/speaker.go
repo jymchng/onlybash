@@ -34,40 +34,44 @@ func hearSpeaker(ctx context.Context, conn net.Conn) context.Context {
 	return context.WithValue(ctx, speakerKey{}, speakerOf(c, os.Getpid()))
 }
 
-// program reports a request of a program that an agent's command, a hook or an
-// MCP server started.
-func (cs *controlSockets) program(ctx context.Context, req *ctlsock.Request) bool {
+// speaks says whether a program of an agent wrote to a control socket, and with
+// what send_message of its conversation has, nil when that one is not known.
+func (cs *controlSockets) speaks(ctx context.Context, req *ctlsock.Request) (m *messenger, program bool) {
 	who, _ := ctx.Value(speakerKey{}).(speaker)
-	return who.why == fromCommand || who.why == fromHidden || req.FromProgram
+	if who.why != fromCommand && who.why != fromHidden && !req.FromProgram {
+		return nil, false
+	}
+	return cs.srv.executor.speaksFor(ctx, who.session), true
 }
 
 // senderMode is the mode whose limit holds for a message on a control socket,
-// "" for none. What a program of an agent says of itself does not count.
-func (cs *controlSockets) senderMode(ctx context.Context, to *recipient, req *ctlsock.Request) (mode core.PermissionMode, unknown bool) {
-	if !cs.program(ctx, req) {
-		if req.Mode == "" {
-			return "", false
-		}
-		if mode, ok := core.ParsePermissionMode(req.Mode); ok { // an agent of another daemon
-			return mode, false
-		}
-		return core.PermPlan, false
+// "" for none. What a program of an agent (who) says of itself does not count.
+func senderMode(ctx context.Context, to *recipient, req *ctlsock.Request, who *messenger, program bool) (mode core.PermissionMode, unknown bool) {
+	switch {
+	case program:
+		return who.limit(ctx, to)
+	case req.Mode == "":
+		return "", false
 	}
-	who, _ := ctx.Value(speakerKey{}).(speaker)
-	return cs.srv.executor.programMode(ctx, who.session, to)
+	if mode, ok := core.ParsePermissionMode(req.Mode); ok { // an agent of another daemon
+		return mode, false
+	}
+	return core.PermPlan, false
 }
 
-// programMode is the mode whose limit holds for what a program of an agent
-// sends to a session, "" for none. It speaks for its conversation, as
-// send_message there would, and when that is not known (unknown), in the
-// strictest mode. to is nil for one on another computer.
-func (e *Executor) programMode(ctx context.Context, sessionID string, to *recipient) (mode core.PermissionMode, unknown bool) {
-	m := e.speaksFor(ctx, sessionID)
+// limit is the mode whose limit holds for what an agent sends to a session, ""
+// for none. Those that it started have its word as their task; the one that
+// started it hears how it ends in any case, but no more than that. A program of an agent speaks for
+// its conversation, and when that is not known (no m), in the strictest mode.
+// to is nil for one on another computer.
+func (m *messenger) limit(ctx context.Context, to *recipient) (mode core.PermissionMode, unknown bool) {
 	switch {
 	case m == nil:
 		return core.PermPlan, true
-	case to != nil && m.answers(to):
+	case to != nil && (to.Kind == "subagent" || m.answers(to)):
 		return "", false
+	case to != nil && to.inConversation():
+		return m.exec.modeNow(ctx, m.task, m.session), false
 	}
 	return m.modeNow(ctx), false
 }
@@ -95,19 +99,21 @@ func (e *Executor) speaksFor(ctx context.Context, sessionID string) *messenger {
 	return &messenger{exec: e, task: r.last, session: sess}
 }
 
-// programLimit is the same for a request to the API (api.SetProgramLimit): the
-// ceiling of the turn that it starts in a session, "" for none. What joins a
-// turn or has no ceiling of its own is refused instead. Without a session it is
-// the program's own mode, for another computer.
-func (e *Executor) programLimit(r *http.Request, sessionID string, joins, persons bool) (core.PermissionMode, error) {
+// programLimit has the limits of send_message for a request to the API
+// (api.SetProgramLimit): the ceiling of the turn that it starts in a session, ""
+// for none. What joins a turn in a looser mode is refused, and so is what may
+// not be sent there at all. Without a session it is the program's own mode, for
+// another computer.
+func (e *Executor) programLimit(r *http.Request, sessionID string, asks api.ProgramAsks, persons bool) (core.PermissionMode, error) {
 	ctx := r.Context()
+	who := e.speaksFor(ctx, programSession(r))
 	limit := func(to *recipient) (core.PermissionMode, bool) {
 		// Another computer's daemon says the mode of its program. A program
 		// of this one could say anything.
 		if said, ok := core.ParsePermissionMode(r.Header.Get(core.ProgramHeader)); ok && said != "" && notAPerson(r) == "" {
 			return said, false
 		}
-		return e.programMode(ctx, programSession(r), to)
+		return who.limit(ctx, to)
 	}
 	if sessionID == "" {
 		mode, _ := limit(nil)
@@ -123,16 +129,30 @@ func (e *Executor) programLimit(r *http.Request, sessionID string, joins, person
 	}
 	to := &recipient{Recipient: runtime.Recipient{Name: cmp.Or(sess.Title, sessionID), SessionID: sessionID}}
 	to.saw(tasks)
-	if to.State = "idle"; joins {
+	if to.State = "idle"; asks == api.AsksMessage {
 		to.State = "busy"
 	} else if to.last != nil { // the limit of the last turn is not this one's
 		to.last = withoutCeiling(to.last)
 	}
+	within := who != nil && who.sameConversation(ctx, sessionID)
+	if _, below := conversationPath(ctx, e.srv.Store, sessionID, nil); asks == api.AsksTurn && len(below) > 0 {
+		err = errs.Errorf("a turn that a program starts would not have the tools and limits of this subagent. Write to it instead, with send_message or \"onlybash msg\"")
+	} else if within {
+		err = who.mayAsk(ctx, to)
+	} else {
+		err = e.srv.takesFrom(ctx, sessionID, "", who, true)
+	}
+	if err != nil {
+		return "", api.NewError(http.StatusForbidden, "not_sent", err.Error())
+	}
+	if within && asks != api.AsksMessage {
+		to.Kind = kindMain // a turn there takes nothing over from the last one
+	}
 	sender, unknown := limit(to)
-	if sender == "" {
+	if sender == "" || !persons && !within && asks == api.AsksTurn {
 		return "", nil
 	}
-	if !persons { // it could pass on there what it may not say itself
+	if !persons && !within { // it could pass on there what it may not say itself
 		there := &messenger{exec: e, task: cmp.Or(to.last, &core.Task{}), session: sess}
 		if speaks := there.modeNow(ctx); narrowMode(sender, speaks, "") != speaks {
 			return "", api.NewError(http.StatusForbidden, "looser_mode", to.Name+" speaks to other conversations in "+string(speaks)+" mode, and this program in "+string(sender)+" mode: nothing was sent")
@@ -147,4 +167,23 @@ func (e *Executor) programLimit(r *http.Request, sessionID string, joins, person
 		return "", api.NewError(http.StatusForbidden, "looser_mode", err.Error())
 	}
 	return most, nil
+}
+
+// mayAsk has the rules of send_message for a request to another agent of the
+// program's conversation: who can be reached, the count, and one that was
+// stopped.
+func (m *messenger) mayAsk(ctx context.Context, to *recipient) error {
+	all, err := m.recipients(ctx)
+	if err != nil {
+		return err
+	}
+	r, _ := matchRecipient(all, to.SessionID)
+	if r == nil {
+		return errs.Errorf("%s is no agent that you can write to", to.Name)
+	}
+	to.Kind, to.Name, m.byCommand = r.Kind, r.Name, true
+	if err := m.mayWrite(ctx, to); err != nil {
+		return err
+	}
+	return to.stopped()
 }
