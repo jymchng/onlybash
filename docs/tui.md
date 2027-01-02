@@ -1815,7 +1815,7 @@ for a screen reader, it takes the prompt box's place. There it reads the files w
 Tests, lock files and generated files are folded into one line; `enter` on it lists them. What a turn
 or the conversation changed comes from the snapshots of [`/rewind`](configuration.md#file-snapshots).
 So it has what commands changed, too, but also what you or another conversation changed while a turn
-ran, and nothing of a turn that still runs. A submodule is one entry, when its commit changed.
+ran. Of a turn that still runs it is what the files are now. A submodule is one entry, when its commit changed.
 No diff program or filter that the repository names is run.
 
 Added and removed lines keep their `+` and `-`, in bold and in the theme's colour for them; the code
@@ -2155,6 +2155,10 @@ terminal too`). When the other one is closed, or shows another conversation, the
 line goes and `No longer open in another terminal` appears for a few seconds.
 A terminal that was killed is gone after 4 s; one whose connection was lost
 without a word (a laptop that sleeps, with `--server`) within 90 s.
+
+When the conversation goes back to an earlier message in the other place, a terminal or the
+[browser](web.md), it is drawn anew here, with a line that says so; after the turn, when one
+runs. What you were writing stays.
 
 What each place sees of the other:
 

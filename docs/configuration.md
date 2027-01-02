@@ -1062,7 +1062,7 @@ onlybash auth status                       # the same as JSON, for scripts
 # Model providers. For your OnlyBash account: onlybash login (account.md)
 onlybash auth login codex                # ChatGPT subscription via OAuth
 onlybash auth login codex --device-auth  # always use a device code
-onlybash auth login openrouter             # store an API key (prompted without echo)
+onlybash auth login openrouter             # store an API key (asked for; shows as ●●●●)
 onlybash auth login openrouter < key.txt   # or read it from stdin
 onlybash auth logout openrouter
 ```
@@ -1660,7 +1660,9 @@ for example from `~/.claude/CLAUDE.md` to `/data/AGENTS.md`. It is not followed,
 
 What such a link leads to in the project you work in is that project's word, not yours: auto
 mode's check takes it so, and it has the project's limits for [imports](#importing-files). All
-worktrees of a repository and its main checkout are one project. Without Git, an instruction
+worktrees of a repository and its main checkout are one project, with its submodules and the
+repositories that lie in it. A link into another repository that lists more than 500 worktrees is
+not followed, because it is not known then whether you are in one of them. Without Git, an instruction
 file of a folder above the one you started in counts as the project's too, except in your home
 folder and above it.
 
@@ -2514,7 +2516,8 @@ the refusal stays, unless a `PermissionRequest` hook or
 `--permission-prompt-tool` allows the command past those counts. What a deny
 rule refuses is never offered, nor is a dangerous removal (below): it always
 has its own question. With `denyInsteadOfPrompting` it is refused in every mode. Restarting the daemon forgets the list and the
-approvals. To let a command through from now on, add an allow rule: `a` in Recently blocked does it for that command.
+approvals. To let a command through from now on, add an allow rule: `a` in Recently blocked does it for that command. For the scripts of your own skills, see
+[this answer](guides/questions-answered.md#auto-mode-blocks-the-scripts-of-my-own-skills-how-do-i-let-them-run).
 
 ### Allowed commands that write a file
 

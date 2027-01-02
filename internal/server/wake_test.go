@@ -192,6 +192,10 @@ func TestWakeWhenShellEnds(t *testing.T) {
 	w.quiet(sid)
 	w.clock.Advance(time.Minute)
 	if n := len(w.wakes(sid)); n != 0 {
+		for _, sh := range w.srv.shells.List(sid) {
+			full, _ := w.srv.shells.Get(sh.ID)
+			t.Logf("the shell: %s: %q", sh.State, full.Output)
+		}
 		t.Fatalf("%d wakes while the shell runs", n)
 	}
 	if err := os.WriteFile(gate, nil, 0o600); err != nil {

@@ -437,7 +437,7 @@ var reminder = regexp.MustCompile(`(?s)<system-reminder>.*?</system-reminder>`)
 // blue and says the answer back, "count to N" answers in N lines, "plan: LINE" asks about a plan of 40 lines,
 // "agents N" starts N subagents that take a minute each,
 // "look at this" says how many pictures came with it, "tell a story" with prose, "slow N" with a word each tenth of a second;
-// anything else is said back.
+// anything else is said back, also a message of "onlybash msg" that a turn at work reads.
 func standIn(rw http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		_, _ = io.WriteString(rw, `{"object":"list","data":[{"id":"standin-1","object":"model"}]}`)
@@ -491,6 +491,8 @@ func standIn(rw http.ResponseWriter, r *http.Request) {
 		message["content"] = `{"decision":"allow"}`
 	case strings.Contains(text, "create a detailed summary of the conversation"): // /compact
 		message["content"] = "<summary>All of it, in short.</summary>"
+	case strings.Contains(text, "<cross-session-message"): // alone, or in a notice when a turn was at work
+		message["content"] = "You said: " + text
 	case strings.Contains(text, "<task-notification>"):
 		message["content"] = "An agent is done."
 	case last.Role == "tool" && strings.Contains(text, "User has answered"):

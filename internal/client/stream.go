@@ -82,6 +82,9 @@ type Notification struct {
 	Others int `json:"others,omitempty"`
 	// Goal, of goal.checked, has the data of the event of that name.
 	Goal map[string]any `json:"goal,omitempty"`
+	// By is the terminal (AsTerminal) that rewound a session, "" for another
+	// client: of session.changed with the state "rewound".
+	By string `json:"by,omitempty"`
 }
 
 // NotificationStream is a live stream of change notifications.

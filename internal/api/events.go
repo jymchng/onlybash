@@ -36,6 +36,10 @@ type Notification struct {
 	// Goal, of goal.checked, is the check that ended the /goal of an idle
 	// session: no turn is there to tell it.
 	Goal *GoalEnd `json:"goal,omitempty"`
+	// By is the terminal that did it, of a session.changed with the state
+	// "rewound": the conversation went back to an earlier message, or had what a
+	// summary replaced given back.
+	By string `json:"by,omitempty"`
 }
 
 // GoalEnd has the names of the event goal.checked.

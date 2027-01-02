@@ -351,6 +351,32 @@ func TestEveryCommandStarts(t *testing.T) {
 	w.nothingRuns()
 }
 
+// A message to a conversation whose turn is at work is read by that turn, and
+// one that waits gets its answer, whenever it comes (card #546).
+func TestMsgWhileATurnRuns(t *testing.T) {
+	t.Parallel()
+	w := newWalk(t)
+	gate := filepath.Join(w.dir, "gate")
+	if out, code := w.started("", "--bg", "-n", "busy", "--dangerously-skip-permissions", "run: until [ -e "+gate+" ]; do sleep 0.1; done"); code != 0 {
+		t.Fatalf("exit code %d\n%s", code, out)
+	}
+	if out, code := w.started("", "msg", "busy", "first"); code != 0 || !strings.Contains(out, "message queued") {
+		t.Fatalf("the first message: exit code %d\n%s", code, out)
+	}
+	var wait sync.WaitGroup
+	wait.Go(func() {
+		if out, code := w.started("", "msg", "--wait", "busy", "again"); code != 0 || !strings.Contains(out, "You said:") || !strings.Contains(out, "again") {
+			t.Errorf("the one that waits: exit code %d\n%s", code, out)
+		}
+	})
+	w.write(gate, "")
+	wait.Wait()
+	if out, _ := w.started("", "session", "export", "busy"); !regexp.MustCompile(`(?s)You said:.*\bfirst\b`).MatchString(out) {
+		t.Errorf("no answer to the first message:\n%s", out)
+	}
+	w.started("", "stop", "--all")
+}
+
 // use starts one use and looks at what it did.
 func (w *walk) use(u use, saved map[string]string) {
 	w.t.Helper()

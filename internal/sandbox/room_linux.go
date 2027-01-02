@@ -52,6 +52,13 @@ func (r room) full(more int) bool { return r.used+(more+1)*r.each > r.limit-r.fr
 
 func reserve(limit int) int { return min(processReserve, limit/4) }
 
+// processesFree is what commands leave the daemon of a limit on processes (ulimit -u).
+func processesFree(limit int) int { return reserve(limit) / 2 }
+
+// commandProcesses is how many processes this person may have for a command to
+// start one more.
+func commandProcesses(limit int) int { return limit - processesFree(limit) }
+
 type rooms struct {
 	mu    sync.Mutex
 	at    time.Time
@@ -123,7 +130,7 @@ func countRooms() (all []room) {
 		}
 	}
 	if n, ok := processLimit(); ok {
-		all = append(all, room{"processes and threads", "ulimit -u", threadsOf(os.Getuid()), n, processesEach, reserve(n) / 2})
+		all = append(all, room{"processes and threads", "ulimit -u", threadsOf(os.Getuid()), n, processesEach, processesFree(n)})
 	}
 	if used, limit, ok := groupProcesses("/proc/self/cgroup", "/sys/fs/cgroup"); ok {
 		all = append(all, room{"processes and threads", "the pids limit of the container or service", used, limit, processesEach, reserve(limit)})
@@ -147,7 +154,7 @@ func leaveRoom(pid int) {
 	if n, ok := processLimit(); ok {
 		var l unix.Rlimit
 		if unix.Prlimit(pid, unix.RLIMIT_NPROC, nil, &l) == nil && l.Cur == uint64(n) {
-			l.Cur = uint64(n - reserve(n))
+			l.Cur = uint64(commandProcesses(n))
 			_ = unix.Prlimit(pid, unix.RLIMIT_NPROC, &l, nil)
 		}
 	}
