@@ -61,11 +61,6 @@ func TestCheckoutsAreOneProject(t *testing.T) {
 				t.Fatal(err)
 			}
 		}},
-		"the other's .git is gone": {"one", "two", func(t *testing.T, home string) {
-			if err := os.Remove(filepath.Join(home, "two/.git")); err != nil {
-				t.Fatal(err)
-			}
-		}},
 		"the run names another repository": {"one", "main", func(t *testing.T, home string) {
 			writeFiles(t, home, map[string]string{"one/.git": "gitdir: " + filepath.Join(home, "other/.git")})
 		}},

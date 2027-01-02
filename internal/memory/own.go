@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -20,6 +21,7 @@ var (
 	errLinkCircle  = errors.New("a link that leads in a circle")
 	errLinkLeaves  = errors.New("a link in a project that leads out of it")
 	errLinkForeign = errors.New("a link to or through a place where another user may write")
+	errLinkCrowded = errors.New("a link into a repository with more than " + strconv.Itoa(gitWorktrees) + " worktrees: whether this folder is one of them was not looked up")
 	errLinkLarge   = errors.New("a link to a file larger than " + sizeText(maxFileBytes))
 )
 
@@ -130,6 +132,9 @@ func (o ownFiles) resolve(name string) (place, error) {
 			return at, errLinkLeaves
 		}
 	}
+	if at.linked && o.run.crowded(at.path) {
+		return at, errLinkCrowded
+	}
 	at.theirs = at.linked && (at.theirs || o.run.theirs(at.path))
 	return at, nil
 }
@@ -142,14 +147,8 @@ func (o ownFiles) bounds(dir, path, config string) (out []fs.FileInfo) {
 		out = append(out, o.run.info)
 	}
 	c := checkoutOf(dir)
-	same := o.run.sameRepository(dir, c)
-	switch {
-	case c != nil && (same || !Within(config, path) || !Within(c.root, config)):
+	if c != nil && (!Within(config, path) || !Within(c.root, config) || o.run.sameRepository(c)) {
 		out = append(out, c.info)
-	case c == nil && same: // its .git is gone
-		if info, err := os.Stat(dir); err == nil {
-			out = append(out, info)
-		}
 	}
 	return out
 }
