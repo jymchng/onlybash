@@ -599,7 +599,7 @@ func (m *model) begin() tea.Cmd {
 	}
 	return tea.Batch(m.tellOpened(), m.showTitle(), resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.watchTheme(), m.nextBackground(), m.askStatus(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
-		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.effortShownEnds(), m.openNotes(), // a resumed or attached session's goal
+		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.noticeEnds(), m.openNotes(), // a resumed or attached session's goal
 		m.pollShells(),        // what it left running
 		m.findFlow(nil, true)) // and its goal-max
 }
@@ -805,8 +805,8 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 		cmd = tea.Batch(cmd, list)
 	}
 	m.keepNotice(was)
-	if m.toastUntil != was.toastUntil {
-		if ends := m.effortShownEnds(); ends != nil {
+	if m.toast != was.toast || m.toastUntil != was.toastUntil {
+		if ends := m.noticeEnds(); ends != nil {
 			cmd = tea.Batch(cmd, ends)
 		}
 	}
@@ -2698,7 +2698,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int, there
 			unmake()
 			return turnErrMsg{err: err}
 		}
-		return turnStartedMsg{taskID: ref.TaskID, program: ref.TakenForProgram(), told: told}
+		return turnStartedMsg{taskID: ref.TaskID, program: strings.TrimSpace(ref.TakenForProgram() + "\n" + ref.WithoutFlags()), told: told}
 	}))
 }
 
@@ -3899,6 +3899,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 		}
 		withheld.see(opts, ev)
 		waiting.see(opts, ev)
+		sayGoal(opts, ev)
 		given.see(ev)
 		live.See(ev)
 		if sessionID == "" {

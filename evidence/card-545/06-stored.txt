@@ -1,0 +1,12 @@
+API key for anthropic: ●●●●●●●●
+Checking the key…
+✓ Stored key (hidden) for anthropic in /data/workspace/wt/tmp-545/h/.onlybash/auth.json
+Start with: onlybash
+$
+
+
+
+
+
+
+

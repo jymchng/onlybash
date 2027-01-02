@@ -314,6 +314,8 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetModelCatalog(s.providers.Catalog)
 	apiSrv.SetDefaultModel(s.providers.defaultModel)
 	apiSrv.SetPersonCheck(notAPerson)
+	apiSrv.SetProgramLimit(s.executor.programLimit, metaModeCeiling)
+	apiSrv.SetProgramFlags(s.executor.programOf, s.executor.programFlags)
 	apiSrv.SetEffectiveMode(s.executor.ownMode)
 	reg := opts.Remote
 	if reg == nil {

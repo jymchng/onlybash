@@ -6,6 +6,7 @@ package tui
 // that it does not. It never changes the other conversation unseen.
 
 import (
+	"os"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -27,8 +28,9 @@ func (m *model) openedSession() *subagentEntry {
 var notHere = map[string]bool{
 	"/compact": true, "/rewind": true, "/background": true, "/branch": true, "/fork": true, "/subtask": true, "/init": true,
 	"/add-dir": true, "/btw": true, "/recap": true, "/export": true, "/copy": true, "/context": true, "/diff": true, "/goal-max": true,
-	"/resume": true, "/cd": true, "/restart": true,
-	"/plan": false, "/doctor": false, "/statusline": false, // the words are a prompt
+	"/resume": true, "/cd": true, "/restart": true, "/debug": true, "/statusline": true,
+	"/plan": false, "/doctor": false, // the words are a prompt
+	"/permissions": false, // the words are a rule, saved for this terminal's folder
 }
 
 // refusedHere says so when a command would act on a conversation that is not
@@ -39,7 +41,12 @@ func (m *model) refusedHere(name, args string) bool {
 		return false
 	}
 	if !hasCommand(m.skillCmds, name) {
-		always, listed := notHere[fullCommandName(name)]
+		command := fullCommandName(name)
+		always, listed := notHere[command]
+		if command == "/permissions" {
+			dir, err := os.Getwd()
+			always = err != nil || e.Directory != dir // the panel has the rules of this folder
+		}
 		if !listed || !always && strings.TrimSpace(args) == "" {
 			return false
 		}

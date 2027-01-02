@@ -1062,7 +1062,7 @@ onlybash auth status                       # the same as JSON, for scripts
 # Model providers. For your OnlyBash account: onlybash login (account.md)
 onlybash auth login codex                # ChatGPT subscription via OAuth
 onlybash auth login codex --device-auth  # always use a device code
-onlybash auth login openrouter             # store an API key (prompted without echo)
+onlybash auth login openrouter             # store an API key (asked for; shows as ●●●●)
 onlybash auth login openrouter < key.txt   # or read it from stdin
 onlybash auth logout openrouter
 ```
@@ -2162,7 +2162,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Web fetch | `10 MiB` read, `100 KiB` text to the model, `10` redirects, `30 s` timeout, `15 min` cache |
 | MCP startup timeout / a prompt's wait for it / tool timeout / output | `30 s` (`MCP_TIMEOUT`) / `5 s` (`MCP_CONNECT_TIMEOUT_MS`) / unbounded unless `MCP_TOOL_TIMEOUT` or the server's `timeout`; [5 or 30 minutes without a sign of life](skills-and-mcp.md#how-long-a-server-may-take) / `25000` tokens (`MAX_MCP_OUTPUT_TOKENS`) |
 | MCP JSON-RPC message | `32 MiB` |
-| Skill listing | `16000` characters |
+| Skill listing | `16000` characters; every name is in it, the longest descriptions are shortened to fit |
 
 A run's `unlimited` execution removes tokens, cost, turns and wall time; it
 does not remove these per-call safety bounds, permissions or sandbox rules.
@@ -2365,7 +2365,7 @@ nothing. What you start yourself is yours: in your terminal, with `!`, in your o
 On Linux and Windows the daemon finds out who sent a prompt from the processes. On macOS the program says so itself, from
 `ONLYBASH_IN_COMMAND` in its environment. Two limits: a program that the agent has something else start for it (cron, a service of the
 system, a terminal of yours that it can type into) is taken for yours, and so can be one that runs as root. The other way round, a terminal
-with a lower `ulimit -Hq` than the daemon looks like such a program on Linux: OnlyBash says so at your first prompt, and
+with a lower `ulimit -Hq` than the daemon looks like such a program on Linux, also with the limits below: OnlyBash says so at your first prompt, and
 `onlybash restart` in that terminal ends it. The
 [sandbox](#command-sandbox) keeps commands away from the daemon. The commands and screens that approve, trust, install or delete for good ask the same way and refuse such a program.
 
@@ -2375,9 +2375,27 @@ concerns a tunnel of your own to the daemon's port. On Linux, forward to the dae
 by themselves when both sides have this version. A server for others (`onlybash server`) has no such socket and does not tell such senders apart.
 
 In your conversations such a program decides nothing for you. It cannot answer a question of the agent or a permission prompt, approve a
-blocked action, loosen the permission mode, set a goal, start a workflow, rewind or rewrite the conversation, and what it sends there runs
-in your mode or a stricter one. It cannot save a schedule or start one either. Its own conversations, those that only such programs wrote in,
-it can steer as a client does (`onlybash -p` with any flags, the SDK), but not approve for later ones.
+blocked action, loosen the permission mode, choose the model, set a goal, start a workflow, rewind or rewrite the conversation, and what it sends there runs
+in your mode or a stricter one: a program speaks for the conversation whose command started it. `onlybash -p --resume` and `onlybash msg`
+from an agent in `dontAsk` mode start a turn in no looser mode than that, as [`send_message`](control-socket.md#protocol) does, and add nothing to a
+turn that runs in a looser one (`403 looser_mode`). The limit also holds for a turn that follows because a background
+command ended, until you write there; the notice of a command that such a turn left running comes in your own mode after that.
+A conversation that an agent begins (`onlybash -p`, also with `--bg` or `--fork-session`, or `spawn_session`) runs in the mode it was given, but
+speaks to your other conversations in no looser mode than the agent's, through any number of steps, until you send a prompt in it yourself: in a terminal or browser that has it open, or with `onlybash -p --resume`. An `onlybash msg` of yours does not count. When the daemon cannot see for which conversation it speaks (it cut itself loose from the
+command, an MCP server started it, or the daemon runs on macOS or Windows), `plan` counts. It cannot save a schedule or start one either. What only programs wrote in it can steer as a client does, but not approve for later conversations.
+
+With its prompt such a program can give any flags to a conversation that the same agent's commands began (`onlybash -p`, the SDK). In another one, yours
+or that of another agent, only those count that take something away or change neither rights nor rules: `--disallowedTools`, `--tools`, `--strict-mcp-config`, `--effort`, `--json-schema`, and of
+`--settings` the rules under `deny` and `ask`, and of a [sandbox](#command-sandbox) what makes it stricter: `mode` (not `off`), `allowUnsandboxed` and `autoAllow` `false`, `protectGit` `all`,
+`failIfUnavailable` `true`, `denyRead`, `denyWrite`, `deniedDomains`, `strictAllowlist`, `credentials.files` with `deny` and the preset `standard`. A sandbox that it turns on lets no command run
+without the question that would come otherwise. `--allowedTools`, `--add-dir`, `--mcp-config`, `--plugin-dir`, `--permission-prompt-tool`, `--agents`, `--system-prompt`, `--append-system-prompt`,
+`--append-subagent-system-prompt`, `--fallback-model` and the rest of `--settings`, as `language` or `outputStyle`, are left out. With `--restricted`, `--bare`, `--safe-mode` or `--setting-sources` the prompt is refused,
+unless the conversation has the same itself: without them the turn would run with more than was asked for. A skill or command that the turn uses loads, but its `allowed-tools` allow nothing, and a `!` command
+in it that only they or a question would allow is left to the agent, which asks. The turn works in the folder of that conversation and without what its last
+prompt did without. `onlybash -p` names on stderr what it left out, the API in `left_out`. Conversations that were begun with an older version count as another agent's.
+
+What goes along with a message is the mode: the deny rules of the one that sends it do not, neither with `onlybash msg` nor with `send_message`. Those of the conversation that gets it hold there.
+
 Of a `!` command the judge reads the command, not its output; of `/goal` your goal, not what a check says is missing; of `/debug` what you
 say is wrong, not the logs. Text that you paste is your word. In `-p` with text from standard input the judge is told that you may not have
 written that part.
