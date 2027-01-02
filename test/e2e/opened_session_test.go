@@ -148,7 +148,11 @@ func (p *terminal) choose(text string) {
 		if strings.Contains(row, "❯") {
 			return true
 		}
-		p.keys("Down")
+		key := "Down"
+		if at := strings.Index(screen, "\n❯ "); strings.Contains(screen, "describe a task") && strings.Index(screen, row) < at {
+			key = "Up" // the hub begins at the conversation one comes from
+		}
+		p.keys(key)
 		time.Sleep(drawn)
 		return false
 	})

@@ -12,3 +12,9 @@ Keys: `←`, the row `other work`, Enter, `/context`, `/export notes.md`, `←`,
 
 * `after-100/switch-does-not-start.*`: the settings of the other folder cannot be read. The terminal is back where it was and says why.
 * `claude-code/another-folder.txt`: Claude Code 2.1.355 opens a session of another folder, runs a command there, `/tasks`, and goes back.
+
+Together with the queue of #1082 (`after-100`, `after-60`):
+
+* `queue-*-1-command-runs.*`: a `!` command runs, and a message and a `!` line wait behind it: the other session is not opened, and nothing of the queue is lost.
+* `queue-*-2-queue.*`, `-3-the-other-one.*`, `-4-back.*`: a turn with a queue, the other conversation meanwhile, and the queue after coming back (`TestAQueueStaysWithItsConversation`).
+* `rename-*`: MAIN-ONE, `←`, OTHER-TWO, `/rename NEW-NAME`. The daemon then has MAIN-ONE and NEW-NAME.

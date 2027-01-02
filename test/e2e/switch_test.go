@@ -453,13 +453,22 @@ func TestAQueueStaysWithItsConversation(t *testing.T) {
 			o := w.openOther(c.way)
 			o.resize(c.width, "←")
 			shot := func(name string) { o.shot("queue-" + c.way + strconv.Itoa(c.width) + "-" + name) }
+			shell := func(command string) {
+				t.Helper()
+				o.keys("!")
+				o.wait("! for shell mode")
+				o.keys("-l", command)
+				o.wait("! " + command)
+				o.keys("Enter")
+				o.waitGone("! for shell mode")
+			}
 			title := func(id string) string { return w.ask("/v1/sessions/" + id)["title"].(string) }
 			to := func(id string) {
 				t.Helper()
 				o.settled()
-				o.keys("C-z")
+				o.keys("Left")
 				o.wait("describe a task for a new")
-				o.choose(title(id)[:6])
+				o.choose(title(id))
 			}
 			wrote := func(dir, file, want string) {
 				t.Helper()
@@ -468,19 +477,28 @@ func TestAQueueStaysWithItsConversation(t *testing.T) {
 					return string(data), strings.TrimSpace(string(data)) == want
 				})
 			}
+			// The model reads what waited in a turn of its own, or in the one that
+			// answers the ! command before it.
+			read := func(text string) {
+				t.Helper()
+				o.until("the model did not read "+text, func(s string) bool {
+					s = oneLine(s)
+					return strings.Contains(s, "You said: "+text) || strings.Contains(s, "while you were working: "+text)
+				})
+			}
 			main := w.kept(o.main)
 
 			// A ! command that runs: one stays, and what waits behind it goes on.
-			o.say("!sleep 8; echo it is over")
+			shell("sleep 8; echo it is over")
 			o.say("typed meanwhile")
-			o.say("!pwd > first")
+			shell("pwd > first")
 			to(o.main)
 			o.wait("Not opened: A ! command runs here.")
 			shot("1-command-runs")
-			o.keys("Escape")
-			o.wait("typed meanwhile")
+			o.choose(title(o.id))
+			o.waitGone("describe a task for a new")
 			wrote(o.folder, "first", o.folder)
-			o.wait("You said: typed meanwhile")
+			read("typed meanwhile")
 			w.idle(o.id)
 			if now := w.kept(o.main); !reflect.DeepEqual(now, main) {
 				t.Errorf("the other conversation is %v, and was %v", now, main)
@@ -490,7 +508,7 @@ func TestAQueueStaysWithItsConversation(t *testing.T) {
 			n := len(w.turns(o.id))
 			o.say("slow 70")
 			o.wait("word3")
-			o.say("!pwd > second")
+			shell("pwd > second")
 			o.say("/rename NEW-NAME ")
 			o.say("last words")
 			shot("2-queue")
@@ -498,7 +516,7 @@ func TestAQueueStaysWithItsConversation(t *testing.T) {
 			o.wait("You said: words of")
 			o.waitGone("last words")
 			shot("3-the-other-one")
-			o.say("!pwd > mine")
+			shell("pwd > mine")
 			wrote(o.dir, "mine", o.dir)
 			w.idle(o.main)
 			w.idle(o.id)
@@ -508,7 +526,7 @@ func TestAQueueStaysWithItsConversation(t *testing.T) {
 			main = w.kept(o.main)
 			to(o.id)
 			wrote(o.folder, "second", o.folder)
-			o.wait("You said: last words")
+			read("last words")
 			w.idle(o.id)
 			o.settled()
 			shot("4-back")
