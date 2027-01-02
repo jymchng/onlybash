@@ -1,0 +1,11 @@
+mkdir -p $D/other/alpha/inner $D/other/alps $D/other/beta; touch $D/other/alfile
+wait_for "trust this folder"; sleep 1; t send-keys Down; sleep .5; t send-keys Enter; wait_for "❯"; sleep 2
+k(){ for x in "$@"; do t send-keys "$x"; sleep .4; done; }
+w(){ t send-keys -l -- "$1"; sleep .6; }
+w "/add-dir"; sleep .6; k Enter; wait_for "Directory path"; see "asks"
+w "../other/al"; see "typing"; k Tab; see "tab"; k C-u Enter; see "enter on nothing"
+w "../other/nowhere"; k Enter; see "no such folder"; k C-u; w "../other/alfile"; k Enter; see "a file"
+k C-u; w "$D/proj"; k Enter; see "the folder itself"
+k Escape; see "esc"
+w "/add-dir"; sleep .6; k Enter; w "../other/alp"; k Tab; k Enter; sleep .5; see "added"
+w "/permissions"; sleep .6; k Enter; sleep .5; k Left Left Left Left; sleep .5; k Right Right Right Right Right Right Right; see "permissions"; k Escape

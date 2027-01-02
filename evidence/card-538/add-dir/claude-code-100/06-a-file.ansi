@@ -1,0 +1,44 @@
+
+[38;2;215;119;87m ▐[48;2;0;0;0m▛███▛█[39m[49m   [1mClaude Code[0m [38;2;168;168;168mv2.1.355[39m
+[38;2;215;119;87m▝▜[48;2;0;0;0m█████[49m█▀[39m  [38;2;168;168;168mOpus 5.6 with high effort · API Usage Billing[39m
+[38;2;215;119;87m ▝▝   ▝▝ [39m  [38;2;168;168;168m~/.claude/jobs/26c68749/tmp/ccsee/work[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ [38;2;168;168;168mctrl+y to paste deleted text[39m ▔
+  [1mAdd directory to workspace[0m
+
+  [38;2;168;168;168mClaude Code will be able to read files in this directory and make edits when auto-accept edits [39m
+  [38;2;168;168;168mis on.[39m
+
+  Directory path
+  [38;2;168;168;168m>[39m /data/workspace/wt/tmp-538/dirs/file.txt[7m [0m
+  [38;2;255;107;128m✘[39m [1m[38;2;255;107;128m/data/workspace/wt/tmp-538/dirs/file.txt[0m[38;2;255;107;128m is not a directory.[39m
+    [38;2;168;168;168mDid you mean to add the parent directory [1m/data/workspace/wt/tmp-538/dirs[0m[38;2;168;168;168m?[39m
+
+  [38;2;168;168;168menter to add · esc to cancel[39m

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
@@ -14,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -23,14 +23,14 @@ import (
 )
 
 // addDirCommand runs /add-dir <path>: the file tools may use the folder
-// from the next turn on (as --add-dir does).
+// from the next turn on (as --add-dir does). Without a path a form asks.
 func (m *model) addDirCommand(args string) tea.Cmd {
 	command := strings.TrimSpace("/add-dir " + args)
 	if strings.TrimSpace(args) == "" {
-		m.sessionReply(command, "Usage: /add-dir <path>", true)
+		m.askForDir()
 		return nil
 	}
-	had := append([]string{m.projectFolder()}, m.opts.AddDirs...)
+	had := m.workingDirs()
 	abs, added, err := m.addDir(args)
 	switch {
 	case err != nil:
@@ -38,35 +38,30 @@ func (m *model) addDirCommand(args string) tea.Cmd {
 	case !added:
 		m.sessionReply(command, i18n.F("%s is already a working directory.", abs), false)
 	default:
-		m.sessionReply(command, i18n.F("Added %s as a working directory for this session.", abs), false)
-		return tea.Batch(m.folderHook(abs, had), m.loadSkills(false)) // it may have some
+		return tea.Batch(m.dirAdded(command, abs, had), m.loadSkills(false)) // it may have some
 	}
 	return nil
+}
+
+func (m *model) workingDirs() []string {
+	return append([]string{m.projectFolder()}, m.opts.AddDirs...)
+}
+
+// dirAdded says that command added the folder abs to those that there were.
+func (m *model) dirAdded(command, abs string, had []string) tea.Cmd {
+	m.sessionReply(command, i18n.F("Added %s as a working directory for this session.", abs), false)
+	return m.folderHook(abs, had)
 }
 
 // addDir adds a working directory for this session (/add-dir, and
 // /permissions → Workspace → Add directory…). added is false when it
 // already was one.
 func (m *model) addDir(dir string) (abs string, added bool, err error) {
-	dir = strings.TrimSpace(dir)
-	if rest, ok := strings.CutPrefix(dir, "~/"); ok {
-		if home, err := os.UserHomeDir(); err == nil {
-			dir = filepath.Join(home, rest)
-		}
-	}
-	abs, err = filepath.Abs(dir)
-	if err == nil {
-		if fi, serr := os.Stat(abs); serr != nil || !fi.IsDir() {
-			err = errors.New(i18n.F("%s is not a folder", dir))
-		}
-	}
-	if err != nil {
+	if abs, err = cdTarget(dir); err != nil {
 		return "", false, err
 	}
-	for _, d := range m.opts.AddDirs {
-		if d == abs {
-			return abs, false, nil
-		}
+	if slices.Contains(m.workingDirs(), abs) {
+		return abs, false, nil
 	}
 	m.opts.AddDirs = append(m.opts.AddDirs, abs)
 	m.repos = workspaceRepos(m.opts.Workspace, m.opts.AddDirs, 20)
