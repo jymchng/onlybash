@@ -190,6 +190,7 @@ func (m *model) finishShell(msg shellDoneMsg) tea.Cmd {
 	}
 	m.shellAid.holdWaiting()
 	m.startTurn()
+	m.steerPending = len(m.queued) > 0 // what was typed meanwhile goes to this turn
 	return m.submit(input)
 }
 

@@ -1,0 +1,30 @@
+! sleep 5; echo shell-done
+  ⎿  shell-done
+
+❯ first message
+
+Thought for 0s
+
+● Hello from the stand-in. You said: first message
+
+✻ Brewed for 0s · done 06:40 · 120 tokens
+
+❯ second message
+
+Thought for 0s
+
+● Hello from the stand-in. You said: second message
+
+✻ Pondered for 0s · done 06:40 · 120 tokens
+
+Thought for 0s
+
+● Hello from the stand-in. You said: -stdout>shell-done</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Noodled for 0s · done 06:40 · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

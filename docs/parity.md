@@ -550,7 +550,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Key or part | Status | Difference, and proof |
 | --- | --- | --- |
-| a message sent while a `!` command runs | partly | it starts a turn at once, so the model may answer before it has the output; Claude Code waits for the command (run) |
+| a message sent while a `!` command or `/compact` runs | same | it waits, and all that wait go as one turn; `Ctrl+X` `Ctrl+S` sends them beside a `!` command, which goes on, where Claude Code stops it. No `Ctrl+B` twice to move a `!` command to the background (`internal/tui/queue_together_test.go`) |
 | `!`: `Tab` from earlier lines, the list of paths | same | `internal/tui/shell_complete.go`; `Tab` again shows an older line (run) |
 | `Enter`, `Ctrl+J`, `Esc`, `Ctrl+C`, `Ctrl+L`, `Ctrl+G`, `Ctrl+S`, `Ctrl+V`, `Ctrl+B`, `Ctrl+Z`, `Ctrl+X Ctrl+K`, `Ctrl+X Ctrl+S`, `Ctrl+X Enter`, `Shift+Tab`, `Tab`, `↓`, `?`, `!`, `/`, `@` | same | [Interaction](tui.md#interaction), `internal/tui/app.go` (run) |
 | `Enter` with the command menu open | same | runs the marked command; none is marked after a typo ([Interaction](tui.md#interaction), `internal/tui/slash_enter_test.go`) |

@@ -14,6 +14,12 @@ import (
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
+// holdsInput reports whether what is entered waits for what goes on in the
+// conversation: a turn, a summary or a ! command, whose output the model reads first.
+func (m *model) holdsInput() bool {
+	return (m.running || m.compacting || m.shellRunning) && m.viewKey == ""
+}
+
 func (m *model) enqueue(text string) {
 	m.queued = append(m.queued, text)
 	m.input.Reset()
@@ -67,7 +73,12 @@ func immediateCommand(name string) bool { return immediateCommands[fullCommandNa
 // accepted, so the tool result is "manually backgrounded" (the shell keeps
 // running) and the boundary comes right away. Slash commands and ! shell lines
 // still wait for the turn to end, as in Claude Code.
+//
+// While only a ! command runs, the prompts at the front start a turn beside it.
 func (m *model) sendQueuedNow() tea.Cmd {
+	if m.shellRunning && !m.running && !m.compacting && len(m.queued) > 0 && !m.goesAlone(m.queued[0]) {
+		return m.sendPrompts(m.takePrompts())
+	}
 	if !m.running || m.compacting {
 		return nil
 	}
@@ -93,9 +104,13 @@ func (m *model) sendQueuedNow() tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
 		var out postResultsMsg
+		refused := false // then the others stay behind it: the order is the person's
 		for _, p := range posts {
-			ok, err := c.PostTyped(ctx, sid, taskID, p.id, p.text, p.mentions, p.named)
-			out.results = append(out.results, postResultMsg{id: p.id, ok: ok && err == nil})
+			if !refused {
+				ok, err := c.PostTyped(ctx, sid, taskID, p.id, p.text, p.mentions, p.named)
+				refused = !ok || err != nil
+			}
+			out.results = append(out.results, postResultMsg{id: p.id, ok: !refused, refused: refused})
 		}
 		if bg {
 			// After the posts, so the running turn has the messages waiting
@@ -110,8 +125,8 @@ func (m *model) sendQueuedNow() tea.Cmd {
 	return cmd
 }
 
-// steerIfPending finishes a send-now that arrived before the turn's task or
-// session was known (turnStartedMsg, sessionLearnedMsg).
+// steerIfPending finishes a send-now that arrived before the turn took messages
+// (task.started) or its session was known (sessionLearnedMsg).
 func (m *model) steerIfPending() tea.Cmd {
 	if !m.steerPending {
 		return nil
@@ -134,15 +149,7 @@ func (m *model) takeSteerable() []postedMsg {
 			keep = append(keep, m.queued[i:]...) // the rest is for the new conversation or folder
 			break
 		}
-		if strings.HasPrefix(text, "!") || m.asksWorkflow[text] || m.brings(text) {
-			keep = append(keep, text)
-			continue
-		}
-		if _, _, ok := m.slashLine(text); ok {
-			keep = append(keep, text)
-			continue
-		}
-		if m.unknownCommand(text) {
+		if m.goesAlone(text) {
 			keep = append(keep, text)
 			continue
 		}
@@ -158,6 +165,39 @@ func (m *model) takeSteerable() []postedMsg {
 	return posts
 }
 
+// goesAlone reports whether a queued line is more than text for the model: a
+// command, a ! line, or a prompt that brings a picture, a file or a workflow.
+func (m *model) goesAlone(text string) bool {
+	return isShellLine(text) || m.asksWorkflow[text] || m.brings(text) || m.isCommand(text)
+}
+
+// takePrompts takes the first prompt out of the queue, and those right behind
+// it: as in Claude Code, what was typed meanwhile is one turn, not one for each.
+func (m *model) takePrompts() []string {
+	n := 1
+	if !m.goesAlone(m.queued[0]) {
+		for n < len(m.queued) && !m.goesAlone(m.queued[n]) {
+			n++
+		}
+	}
+	texts := slices.Clone(m.queued[:n])
+	m.queued = m.queued[n:]
+	m.queuePlaceholder()
+	return texts
+}
+
+// sendPrompts starts a turn with prompts that waited.
+func (m *model) sendPrompts(texts []string) tea.Cmd {
+	for _, text := range texts {
+		m.addSent(text)
+	}
+	if m.goal != nil {
+		m.goal.paused = false
+	}
+	m.startTurn()
+	return m.submitTyped(strings.Join(texts, "\n\n"))
+}
+
 func (m *model) canDrainQueue() bool {
 	return len(m.queued) > 0 && m.mayStartTurn()
 }
@@ -170,9 +210,8 @@ func (m *model) mayStartTurn() bool {
 type advanceQueue struct{}
 
 func (m *model) dispatchQueued() tea.Cmd {
-	text := m.queued[0]
-	m.queued = m.queued[1:]
-	m.queuePlaceholder()
+	texts := m.takePrompts()
+	text := texts[0]
 	if name, args, ok := m.slashLine(text); ok {
 		cmd := m.inMain(func() tea.Cmd { return m.execCommandArgs(name, args) })
 		if !m.canDrainQueue() {
@@ -200,12 +239,7 @@ func (m *model) dispatchQueued() tea.Cmd {
 	if strings.HasPrefix(text, "!") && len(text) > 1 {
 		return m.startShell(strings.TrimSpace(text[1:]))
 	}
-	m.addSent(text)
-	if m.goal != nil {
-		m.goal.paused = false
-	}
-	m.startTurn()
-	return m.submitTyped(text)
+	return m.sendPrompts(texts)
 }
 
 // postedMsg is a prompt handed to the running turn, awaiting its
@@ -224,6 +258,7 @@ type postResultMsg struct {
 	id      string
 	ok      bool
 	unknown bool // no answer: it may have arrived
+	refused bool // of several: sent again when the turn has begun
 }
 
 // postResultsMsg carries the outcomes of a send-now's posts, in queue order.

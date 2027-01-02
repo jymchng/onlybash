@@ -1,0 +1,30 @@
+❯ first message
+
+● Hello from the stand-in. You said: , adjust; otherwise
+  answer it once the current step is done.
+
+❯ second message
+
+Thought for 0s
+
+● Hello from the stand-in. You said: , adjust; otherwise
+  answer it once the current step is done.
+
+✻ Brewed for 0s · done 06:54 · 360 tokens
+
+! sleep 9; echo late
+
+❯ third message
+
+Thought for 0s
+
+● Hello from the stand-in. You said: third message
+
+✻ Pondered for 0s · done 06:54 · 120 tokens
+
+  ⎿  Running…
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

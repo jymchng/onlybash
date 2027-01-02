@@ -1,0 +1,7 @@
+wait_for "trust this folder"; sleep 1; t send-keys Down; sleep .5; t send-keys Enter; wait_for "❯"; sleep 2
+type_(){ t send-keys -l -- "$1"; sleep .4; t send-keys Enter; sleep .4; }
+t send-keys -l "!"; sleep .3; type_ "sleep 5; echo shell-done"; type_ "first message"; type_ "second message"; sleep .3; see "two messages typed during a command"; sleep 8; see "after the command"
+t send-keys -l "!"; sleep .3; type_ "sleep 9; echo late"; type_ "third message"; t send-keys C-x; t send-keys C-s; sleep 3; see "send now beside a command"; sleep 8; see "and its output"
+python3 -Ic 'import json,sys
+for l in open(sys.argv[1]):
+  r=json.loads(l); print("REQ",[(m["role"],(m["content"] if isinstance(m["content"],str) else json.dumps(m["content"]))[:90]) for m in r["messages"][1:]][-4:])' $D/req.jsonl
