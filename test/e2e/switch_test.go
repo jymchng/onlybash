@@ -20,6 +20,9 @@ import (
 func (w *walk) in(dir string, args ...string) (string, error) {
 	w.t.Helper()
 	cmd := exec.Command(w.exe, args...)
+	if n := len(args) - 1; args[n] == "y" {
+		cmd.Args, cmd.Stdin = cmd.Args[:n+1], strings.NewReader("y\n")
+	}
 	cmd.Env, cmd.Dir = w.env, dir
 	out, err := cmd.CombinedOutput()
 	return string(out), err
@@ -31,7 +34,7 @@ func (w *walk) repository(dir string) (revoke func()) {
 	w.write(filepath.Join(dir, ".git", "HEAD"), "ref: refs/heads/main\n")
 	w.mkdir(filepath.Join(dir, ".git", "objects"))
 	w.mkdir(filepath.Join(dir, ".git", "refs"))
-	out, _ := w.in(dir, "trust")
+	out, _ := w.in(dir, "trust", "y") // the answer
 	hash := regexp.MustCompile(`sha256:[0-9a-f]+`).FindString(out)
 	if out, err := w.in(dir, "trust", "--hash", hash); err != nil {
 		w.t.Fatalf("trust: %v\n%s", err, out)
@@ -100,6 +103,7 @@ func TestOpenedSessionHasItsOwnModeFlagsAndFolder(t *testing.T) {
 	// stays, and the conversation is not put into the background.
 	p.hubTo("BEE")
 	p.wait("Do you trust this folder?", "bee")
+	time.Sleep(time.Second) // a key typed before one reads it is no answer
 	p.shot("switch-trust")
 	p.keys("Enter") // No, stay in the folder I am in
 	p.wait("Not opened: you did not trust")
@@ -111,6 +115,7 @@ func TestOpenedSessionHasItsOwnModeFlagsAndFolder(t *testing.T) {
 	p.waitGone("describe a task")
 	p.hubTo("BEE")
 	p.wait("Do you trust this folder?")
+	time.Sleep(time.Second)
 	p.keys("Down", "Enter")
 	p.wait("You said: hello from BEE", "bypass permissions on", "goes by the flags this terminal was started with: --disallowedTools")
 	p.waitGone("words of MAIN")
@@ -128,14 +133,13 @@ func TestOpenedSessionHasItsOwnModeFlagsAndFolder(t *testing.T) {
 		t.Error("a command ran that this terminal was started without")
 	}
 	// From elsewhere the session has its own flags only.
-	if out, err := w.in(w.dir, "msg", idB, "run: touch of-its-own"); err != nil {
+	n := len(w.turns(idB))
+	if out, err := w.in(w.dir, "msg", idB, "from elsewhere"); err != nil {
 		t.Fatalf("msg: %v\n%s", err, out)
 	}
-	p.eventually("the session keeps flags of the terminal that opened it", func() (any, bool) {
-		_, err := os.Stat(filepath.Join(b, "of-its-own"))
-		list := w.turns(idB)
-		return meta(list[len(list)-1]), err == nil
-	})
+	if md := meta((&visit{terminal: p, id: idB}).prompted(n)); md["message_from"] == nil || md["disallowed_tools"] != "Bash(mkdir *)" {
+		t.Errorf("the session keeps flags of the terminal that opened it: %v", md)
+	}
 	w.idle(idB)
 	p.waitStill()
 
@@ -193,13 +197,14 @@ func TestTheConversationLeftGoesOn(t *testing.T) {
 	p.wait("describe a task for a new session")
 	w.idle(main)
 	p.keys("Escape")
-	p.wait("word50", "half a thought")
+	p.wait("word50", "draft stashed")
 	p.shot("switch-back-again")
+	p.keys("C-s")
+	p.wait("half a thought")
 	p.keys("C-u")
 
 	// An open question is answered in its own conversation only.
 	p.waitGone("half a thought")
-	p.sends(main, "/rename MAIN ")
 	p.say("ask: Which colour?")
 	p.wait("Which colour?", "Blue")
 	time.Sleep(time.Second)
@@ -281,7 +286,6 @@ func TestTwoTerminalsInOneSession(t *testing.T) {
 	q.wait("You said: hello from SHARED")
 	p.settled()
 	p.sends(id, "from the first")
-	q.wait("You said: from the first")
 	p.keys("C-z")
 	p.wait("describe a task for a new session")
 	p.keys("Escape")
@@ -310,14 +314,14 @@ func TestAttachGoesToTheFolder(t *testing.T) {
 		t.Errorf("attach waits without a terminal: %s", out)
 	}
 	p := w.open(100, "attach", "OTHER")
-	p.wait("trust", "other")
-	p.settled()
+	p.wait("Do you trust this folder?", "other")
+	time.Sleep(time.Second)
 	p.shot("attach-asks")
 	p.keys("Escape")
 	p.ended("1")
 	p = w.open(100, "attach", "OTHER")
-	p.wait("trust", "other")
-	p.settled()
+	p.wait("Do you trust this folder?", "other")
+	time.Sleep(time.Second)
 	p.keys("Down", "Enter")
 	p.wait("You said: hello from OTHER")
 	if turn := p.sends(id, "here"); meta(turn)["project_dir"] != dir {

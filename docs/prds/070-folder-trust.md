@@ -122,7 +122,7 @@ they cannot be told from unpacked ones.
 
 - `-p` in an unpacked archive that contains a `.git` folder uses its local file, as in Claude Code.
 - Trust in a repository is kept by path: another repository put in the same place is trusted too.
-- A session opened from the agents hub or with `attach` is not asked about when its folder is another one.
+- (Solved with card #544: a session opened from the agents hub, `/tasks` or with `attach` whose folder is another one is asked about first.)
 - In the home folder outside git, a client that is killed leaves its answer in the store, for exactly those
   settings.
 - The scripts that trusted settings name can change without a question.

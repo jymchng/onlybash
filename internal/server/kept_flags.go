@@ -67,6 +67,17 @@ func keptTurn(session string, tasks []*core.Task) (turn *core.Task, given bool) 
 	return own[len(own)-1], false
 }
 
+// sessionsTurn is clientTask without the prompts of a terminal that only visits
+// (core.MetaNarrowed), where there is another: what reaches the session from
+// elsewhere does not go by that terminal's flags. What follows on such a prompt
+// (a wake, a turn of the goal) does, and uses clientTask.
+func sessionsTurn(tasks []*core.Task) *core.Task {
+	if t := clientTask(slices.DeleteFunc(slices.Clone(tasks), func(t *core.Task) bool { return t.Metadata[core.MetaNarrowed] != "" })); t != nil {
+		return t
+	}
+	return clientTask(tasks)
+}
+
 // KeptEffort is the effort that an open conversation goes on with: that of the
 // newest prompt a person sent there, "" when it named none.
 func KeptEffort(s *core.Session, tasks []*core.Task) (level string, ultracode bool) {

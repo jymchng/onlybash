@@ -451,6 +451,15 @@ type turnStart struct {
 
 func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from string, how turnStart) (string, error) {
 	extra := how.extra
+	if r.last != nil && r.last.Metadata[core.MetaNarrowed] != "" {
+		tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: r.SessionID, Roots: true})
+		if err != nil {
+			return "", errs.Errorf("read the tasks of %s: %w", r.Name, err)
+		}
+		if t := sessionsTurn(tasks); t != nil {
+			r.last, r.agentID = t, t.AgentID
+		}
+	}
 	if r.agentID == "" {
 		return "", errs.Errorf("%s has no agent to run the message", r.Name)
 	}

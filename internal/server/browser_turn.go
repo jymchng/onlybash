@@ -12,7 +12,7 @@ import (
 // except what was about that turn's prompt. tasks are the conversation's turns,
 // oldest first. ok is false when it has none to go on from.
 func BrowserTurn(tasks []*core.Task) (agentID string, exec core.ExecutionConfig, meta map[string]string, ok bool) {
-	last := clientTask(tasks)
+	last := sessionsTurn(tasks)
 	if last == nil || last.Metadata["no_session_persistence"] == "true" {
 		return "", exec, nil, false
 	}
