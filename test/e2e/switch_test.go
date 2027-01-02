@@ -327,8 +327,8 @@ func TestAttachGoesToTheFolder(t *testing.T) {
 
 	// Without a terminal nobody is asked, and nothing waits for an answer.
 	begin := time.Now()
-	if out, _ := w.started("", "attach", "OTHER"); time.Since(begin) > 20*time.Second {
-		t.Errorf("attach waits without a terminal: %s", out)
+	if out, code := w.started("", "attach", "OTHER"); time.Since(begin) > 20*time.Second || code != 0 || out != "Session "+id+" · OTHER\n" {
+		t.Errorf("attach without a terminal: exit code %d, %q", code, out)
 	}
 	p := w.open(100, "attach", "OTHER")
 	p.wait("Do you trust this folder?", "other")
