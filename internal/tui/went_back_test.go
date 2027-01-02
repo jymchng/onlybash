@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -58,10 +59,8 @@ func TestWentBackElsewhere(t *testing.T) {
 	m.aside.wentBack, m.rewindPanel, m.aside.limits.wait, m.notes = true, &rewindSheet{}, &limitWait{}, &client.NotificationStream{}
 	next, cmd := m.Update(inboxTickMsg{})
 	m = next.(model)
-	batch, _ := cmd().(tea.BatchMsg)
-	for _, c := range batch[:len(batch)-1] { // the last is the next tick
-		m = runCmds(t, m, c)
-	}
+	next, _ = m.Update(among[wentBackMsg](t, cmd)) // the next ticks are among them, too
+	m = next.(model)
 	m.notes = nil
 	if out := screen(m); strings.Contains(out, "first") || strings.Count(out, told) != 1 {
 		t.Errorf("before its first message:\n%s", out)
@@ -74,5 +73,33 @@ func TestWentBackElsewhere(t *testing.T) {
 	m.drawWentBack(wentBackMsg{session: "ses_b"})
 	if out := screen(m); strings.Count(out, told) != 1 {
 		t.Errorf("another conversation's:\n%s", out)
+	}
+}
+
+// among is the message of type T that cmd brings, with whatever else it does.
+func among[T tea.Msg](t *testing.T, cmd tea.Cmd) T {
+	t.Helper()
+	found := make(chan T, 1)
+	var run func(tea.Cmd)
+	run = func(c tea.Cmd) {
+		if c == nil {
+			return
+		}
+		switch msg := c().(type) {
+		case tea.BatchMsg:
+			for _, c := range msg {
+				go run(c)
+			}
+		case T:
+			found <- msg
+		}
+	}
+	go run(cmd)
+	select {
+	case msg := <-found:
+		return msg
+	case <-time.After(20 * time.Second):
+		t.Fatal("it did not come")
+		panic("unreachable")
 	}
 }
