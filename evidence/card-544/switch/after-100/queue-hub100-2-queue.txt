@@ -9,7 +9,7 @@ Thought for 0s
   <bash-stdout></bash-stdout>
   <bash-stderr></bash-stderr>
 
-✻ Pondered for 0s · done 11:11 · 120 tokens
+✻ Pondered for 0s · done 11:28 · 120 tokens
 
 ❯ slow 70
 
@@ -21,7 +21,7 @@ Thought for 0s
 ❯ !pwd > second
   ⎿  Queued · ctrl+x ctrl+s to send now
 
-✽ Cogitating… (1s · ↓ 12 tokens)
+* Vibing… (1s · ↓ 12 tokens)
   ⎿  Tip: Say "fan out subagents" to run work in parallel
 ───────────────────────────────────────────────────────────────────────────────────────── NEW-NAME ─
 ❯ last words
