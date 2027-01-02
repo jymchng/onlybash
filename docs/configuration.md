@@ -1062,7 +1062,7 @@ onlybash auth status                       # the same as JSON, for scripts
 # Model providers. For your OnlyBash account: onlybash login (account.md)
 onlybash auth login codex                # ChatGPT subscription via OAuth
 onlybash auth login codex --device-auth  # always use a device code
-onlybash auth login openrouter             # store an API key (prompted without echo)
+onlybash auth login openrouter             # store an API key (asked for; shows as ●●●●)
 onlybash auth login openrouter < key.txt   # or read it from stdin
 onlybash auth logout openrouter
 ```
