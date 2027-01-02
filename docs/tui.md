@@ -2135,6 +2135,10 @@ line goes and `No longer open in another terminal` appears for a few seconds.
 A terminal that was killed is gone after 4 s; one whose connection was lost
 without a word (a laptop that sleeps, with `--server`) within 90 s.
 
+When the conversation goes back to an earlier message in the other place, a terminal or the
+[browser](web.md), it is drawn anew here, with a line that says so; after the turn, when one
+runs. What you were writing stays.
+
 What each place sees of the other:
 
 | Open in | What each shows | Whose prompt runs |

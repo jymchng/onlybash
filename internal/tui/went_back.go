@@ -71,6 +71,6 @@ func (m *model) drawAnew(entries []map[string]any) {
 	m.history, m.scroll = []string{headerMarker}, 0
 	m.focusResumed(entries)
 	if len(entries) > 0 {
-		m.history = append(m.history, renderTranscriptEntries(&m.opts, m.styles, entries, flowWidth, "/"))
+		m.history = append(m.history, renderTranscriptEntries(&m.opts, m.styles, entries, flowWidth))
 	}
 }
