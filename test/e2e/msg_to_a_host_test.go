@@ -10,10 +10,12 @@ import (
 	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -22,12 +24,12 @@ import (
 // it. Another turn answers it then, and msg --wait says what that one says.
 func TestMsgWaitsForTheTurnThatReadsIt(t *testing.T) {
 	t.Parallel()
-	const gated = "until [ -e {gate} ]; do sleep 0.1; done"
+	const gated = "read line < {gate}" // starts no process, which a busy computer may refuse
 	manual, free := []string{"--bg", "--permission-mode", "manual"}, []string{"--bg", "--dangerously-skip-permissions"}
 	schema := []string{"-p", "--dangerously-skip-permissions", "--json-schema", `{"type":"object","properties":{"color":{"type":"string"}},"required":["color"]}`}
 	for name, c := range map[string]struct {
 		flags []string // of the turn at work
-		say   string   // what it is told; {gate} is the file it waits for
+		say   string   // what it is told; {gate} is the pipe it reads from
 		no    bool     // it asks, and the answer is no
 		first string   // what it ends with
 		old   bool     // the host does not say which turn read a message
@@ -43,6 +45,14 @@ func TestMsgWaitsForTheTurnThatReadsIt(t *testing.T) {
 			w.closedOff()
 			host, gate := w.host(), filepath.Join(w.dir, "gate")
 			front, arrived := inFront(t, host, c.old)
+			if err := syscall.Mkfifo(gate, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			pipe, err := os.OpenFile(gate, os.O_RDWR, 0) // for both, so that opening it waits for nobody
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer pipe.Close()
 			w.command("remote", "add", "lab", "--url", front.URL, "--token-env", "LAB_TOKEN")
 			w.command("remote", "list") // the daemon here is up
 			var wait sync.WaitGroup
@@ -82,7 +92,7 @@ func TestMsgWaitsForTheTurnThatReadsIt(t *testing.T) {
 			if c.no {
 				w.onHost("POST", host+"/v1/approvals/"+asked.Approvals[0].ID+"/decision", `{"decision":"denied"}`, nil)
 			} else {
-				w.write(gate, "")
+				_, _ = pipe.WriteString("go\n")
 			}
 			wait.Wait()
 			w.onHost("GET", host+"/v1/tasks", "", &tasks)
