@@ -436,7 +436,8 @@ func TestAMessageFromElsewhereObeysTheFlags(t *testing.T) {
 		"--disallowed-tools": {"disallowed_tools": "Bash(touch *)"},
 		"--settings deny":    {"settings": `{"permissions":{"deny":["Bash(touch *)"]}}`},
 		"--tools":            {"tools": "Read"},
-		"dontAsk and deny":   {"settings": `{"permissions":{"deny":["Bash(touch *)"],` + allow + `}}`},
+		"dontAsk control":    {},
+		"dontAsk and deny":   {"disallowed_tools": "Bash(touch *)"},
 	} {
 		for _, kind := range []string{"terminal", "background", "spawned"} {
 			t.Run(name+" "+kind, func(t *testing.T) {
@@ -451,8 +452,10 @@ func TestAMessageFromElsewhereObeysTheFlags(t *testing.T) {
 					p.turn(false, core.PermBypass, map[string]string{InteractiveKey: "false", SpawnedBySessionKey: "box:ses_x"})
 				}
 				mode := core.PermBypass
-				if name == "dontAsk and deny" {
+				if strings.HasPrefix(name, "dontAsk") { // the settings file allows it, a flag does not
 					mode = core.PermDontAsk
+					t.Setenv("ONLYBASH_HOME", t.TempDir())
+					userSettings(t, `{"permissions":{`+allow+`}}`)
 				}
 				p.turn(false, mode, flags)
 				if err := p.srv.modes.Set(p.sid, mode); err != nil {
@@ -462,7 +465,7 @@ func TestAMessageFromElsewhereObeysTheFlags(t *testing.T) {
 					id := p.mustSubmit(p.sid, "MAKE-"+n, map[string]string{"message_from": "box:ses_x", InteractiveKey: "true", runtime.UnattendedKey: "true"})
 					k := waitTask(t, p.srv, id)
 					p.quiet(p.sid)
-					if ran := p.ran(k); ran != (name == "control") || k.State != core.TaskCompleted {
+					if ran := p.ran(k); ran != strings.HasSuffix(name, "control") || k.State != core.TaskCompleted {
 						t.Errorf("%s: it ran: %v, %s", n, ran, k.State)
 					}
 				}
