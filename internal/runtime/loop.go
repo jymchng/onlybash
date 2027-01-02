@@ -1035,8 +1035,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			stopErr = e.interruption(runCtx, st)
 		}
 		// Background shells or agents that ended while this run worked are
-		// reported before the next model call, not only next run.
-		if stopErr == nil && !finished && hookStop != planMoved && cfg.Shells != nil && cfg.Session != nil {
+		// reported before the next model call, not only next run. A run that was
+		// stopped makes none: what waits stays for the turn that answers it.
+		stopped := e.cancel.Load() || runCtx.Err() != nil
+		if stopErr == nil && !stopped && !finished && hookStop != planMoved && cfg.Shells != nil && cfg.Session != nil {
 			if n := cfg.Shells.nextNotices(cfg.Session.ID, taskID, permissionMode(&cfg), tr.Entries); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 				e.showChannels(&cfg, n.rows)

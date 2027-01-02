@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"fmt"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -15,7 +17,9 @@ import (
 // inMode is a conversation in the background in that mode.
 func (w *wakeHarness) inMode(mode core.PermissionMode) string {
 	w.t.Helper()
-	sid := w.session(inBackground)
+	meta := maps.Clone(inBackground)
+	meta["settings"] = `{"permissions":{"allow":["Bash"]}}`
+	sid := w.session(meta)
 	w.background(sid, true)
 	if err := w.srv.modes.Set(sid, mode); err != nil {
 		w.t.Fatal(err)
@@ -114,15 +118,21 @@ func TestAWaitingMessageKeepsItsLimit(t *testing.T) {
 		name   string
 		sender core.PermissionMode
 		posted bool // into the inbox of the turn, as from another computer
+		tool   bool // stopped while a command runs, not in a request
 		own    bool
 	}{
-		{"limited", core.PermDontAsk, false, true},
-		{"limited, from another computer", core.PermDontAsk, true, true},
-		{"no limit", core.PermBypass, false, false},
+		{"limited", core.PermDontAsk, false, false, true},
+		{"limited, in a command", core.PermDontAsk, false, true, true},
+		{"limited, from another computer", core.PermDontAsk, true, false, true},
+		{"limited, from another computer, in a command", core.PermDontAsk, true, true, true},
+		{"no limit", core.PermBypass, false, false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			running := make(chan struct{}, 1)
 			w := newHarnessWith(t, func(ctx context.Context, req model.Request) (*model.Response, error) {
+				if c.tool && strings.Contains(lastMessage(req), "long work") {
+					return toolCall("c1", "bash", map[string]any{"command": "exec sleep 60"}), nil
+				}
 				if strings.Contains(lastMessage(req), "long work") {
 					running <- struct{}{}
 					<-ctx.Done()
@@ -133,7 +143,16 @@ func TestAWaitingMessageKeepsItsLimit(t *testing.T) {
 			sid := w.inMode(core.PermBypass)
 			w.quiet(sid)
 			first := w.sent(sid, "long work", c.sender).taskID
-			<-running
+			if c.tool {
+				eventually(t, "the command", func() bool { return len(parentEvents(t, w.srv, first, "tool.start")) > 0 })
+				time.Sleep(200 * time.Millisecond)
+				ends := parentEvents(t, w.srv, first, "tool.end")
+				if len(ends) > 0 && strings.Contains(fmt.Sprint(ends[0].Data), "Cannot fork") {
+					t.Skip("no process is left for a shell on this computer")
+				}
+			} else {
+				<-running
+			}
 			if c.posted {
 				if !w.srv.shells.PostUserMessage(sid, runtime.UserMessage{ID: "msg_1", Text: "for later", TaskID: first, NotTyped: true, From: "ses_x"}) {
 					t.Fatal("not taken")
