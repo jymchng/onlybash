@@ -702,6 +702,12 @@ func (d *Driver) loop(a *active) {
 			d.pause(a, "error")
 			continue
 		}
+		a.mu.Lock()
+		cancelled := a.run.State == core.WorkflowCancelled
+		a.mu.Unlock()
+		if cancelled { // Cancel came before the task was there to be stopped
+			d.host.CancelTask(d.ctx, taskID)
+		}
 		out, ok := d.wait(taskID, b)
 		d.unbind(taskID)
 		if !ok {
