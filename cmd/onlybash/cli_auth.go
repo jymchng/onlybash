@@ -13,11 +13,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/term"
 
 	"github.com/jymchng/onlybash/internal/account"
 	"github.com/jymchng/onlybash/internal/auth"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 func init() { subcommands["auth"] = runAuth }
@@ -257,8 +259,8 @@ func openBrowser(u string) error {
 	return cmd.Start()
 }
 
-// readSecret asks on a terminal without showing what is typed, or reads one
-// line from piped stdin.
+// readSecret asks on a terminal, with a dot for each character instead of what
+// is typed, or reads one line from piped stdin.
 func readSecret(prompt string, stdout io.Writer) (string, error) {
 	if fd := os.Stdin.Fd(); term.IsTerminal(fd) {
 		// Raw before the prompt: a key pasted at once is not shown either.
@@ -267,7 +269,14 @@ func readSecret(prompt string, stdout io.Writer) (string, error) {
 			return "", err // rather than show the key
 		}
 		fmt.Fprint(stdout, prompt)
-		secret, err := readHidden(os.Stdin)
+		var dots io.Writer = io.Discard
+		room := 0
+		if width := termtext.Width(stdout); width > 0 {
+			// Straight to the terminal: the writer over it drops backspaces.
+			dots, _ = termtext.File(stdout)
+			room = width - ansi.StringWidth(prompt)%width - 1
+		}
+		secret, err := readHidden(os.Stdin, dots, room)
 		_ = term.Restore(fd, old)
 		fmt.Fprintln(stdout)
 		return secret, err
@@ -280,10 +289,12 @@ func readSecret(prompt string, stdout io.Writer) (string, error) {
 }
 
 // readHidden reads one line from a terminal in raw mode, where the keys that
-// edit or cancel arrive as characters.
-func readHidden(r io.Reader) (string, error) {
+// edit or cancel arrive as characters. dots gets a ● for each character, room
+// of them at most, so that a long key stays on its row.
+func readHidden(r io.Reader, dots io.Writer, room int) (string, error) {
 	in := bufio.NewReader(r)
 	var line []rune
+	shown := 0
 	for {
 		c, _, err := in.ReadRune()
 		if err != nil && err != io.EOF {
@@ -298,8 +309,35 @@ func readHidden(r io.Reader) (string, error) {
 			line = line[:max(0, len(line)-1)]
 		case c == 21: // ctrl+u
 			line = nil
+		case c == 27:
+			skipEscape(in)
 		case c >= ' ':
 			line = append(line, c)
+		}
+		want := min(len(line), room)
+		if want > shown {
+			fmt.Fprint(dots, strings.Repeat("●", want-shown))
+		} else {
+			fmt.Fprint(dots, strings.Repeat("\b \b", shown-want))
+		}
+		shown = want
+	}
+}
+
+// skipEscape reads the rest of an arrow key or of a paste's mark, which is no
+// part of a key. The esc key alone has no rest.
+func skipEscape(in *bufio.Reader) {
+	if in.Buffered() == 0 {
+		return
+	}
+	switch c, _, _ := in.ReadRune(); c {
+	case 'O':
+		_, _, _ = in.ReadRune()
+	case '[':
+		for {
+			if c, _, err := in.ReadRune(); err != nil || c >= '@' && c <= '~' {
+				return
+			}
 		}
 	}
 }
