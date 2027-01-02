@@ -179,7 +179,7 @@ another), headless and without a new dependency (`test/chrome`). It is skipped w
 `ONLYBASH_TEST_REQUIRE_CHROME=1` makes that a failure. `ONLYBASH_TEST_SHOTS=FOLDER` keeps its pictures.
 
 `TestPageInFirefox` in `internal/webui` goes the way through the page in the Firefox that is installed, through its own `geckodriver`
-(`test/firefox`): signing in, reading, writing, an answer, the changes. The other tests of the page run in Chrome alone.
+(`test/firefox`): signing in, reading, writing, files after `@`, a long question, an answer, the changes. The other tests of the page run in Chrome alone.
 `ONLYBASH_TEST_REQUIRE_FIREFOX=1` does for it what the variable above does for Chrome; without it the test is skipped where
 one of the two is missing, and in CI outside of the job of the end-to-end tests, which runs it.
 

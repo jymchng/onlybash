@@ -13,12 +13,13 @@ import (
 )
 
 // The way through the page in Firefox: signing in, reading, writing, an
-// answer, the changes, and what is about a conversation. The other tests of
-// the page run in Chrome.
+// answer, a long question, the changes, and what is about a conversation. The
+// other tests of the page run in Chrome.
 func TestPageInFirefox(t *testing.T) {
 	p := firefox.Start(t)
 	var sent atomic.Value
-	address := pageLab(t, func(_ http.ResponseWriter, r *http.Request) bool {
+	s := newStandIn()
+	address := pageOf(t, s, func(_ http.ResponseWriter, r *http.Request) bool {
 		if strings.HasSuffix(r.URL.Path, "/send") {
 			sent.Store(bodyOf(r))
 		}
@@ -64,6 +65,40 @@ func TestPageInFirefox(t *testing.T) {
 		if got, _ := sent.Load().(string); !strings.Contains(got, "Try three times, "+size.name) {
 			t.Errorf("%s: sent %s", size.name, got)
 		}
+
+		p.Type("#line", "Look at @upl")
+		p.Until("two files", `document.querySelectorAll('.offered li').length === 2`)
+		p.Shot("files-" + size.name)
+		p.Type("#line", firefox.Enter)
+		p.Until("the file is in the line", `document.querySelector('#line').value === 'Look at @internal/upload.go '`)
+		firefox.Eval[any](p, `(document.querySelector('#line').value = '', null)`)
+
+		// A long question begins with its beginning, and news above leave its choices where they are.
+		id, news := "apr_"+size.name, "News for the "+size.name+"."
+		s.ask("ses_retry", id, "OnlyBash wants to run:\n\n"+strings.Repeat("rsync -a --delete build/ deploy@files.example:/srv/www/\n", 60)+"\nDo you want to proceed?")
+		const yes = `[...document.querySelectorAll('.ask button')].find((n) => n.textContent === 'Yes').getBoundingClientRect()`
+		p.Until("the question", `document.querySelector('.within .ask')`)
+		p.Until("its beginning", `document.querySelector('.ask h2').getBoundingClientRect().top >= 0`)
+		if firefox.Eval[bool](p, yes+`.top < document.querySelector('.scroll').getBoundingClientRect().bottom`) {
+			t.Errorf("%s: one can say yes before the question was gone through", size.name)
+		}
+		p.Shot("long-question-" + size.name)
+		firefox.Eval[any](p, `(() => { const v = document.querySelector('.scroll'); v.scrollTop = v.scrollHeight - v.clientHeight - 30; return null; })()`)
+		time.Sleep(200 * time.Millisecond) // the page has seen the scrolling
+		before := firefox.Eval[float64](p, yes+`.top`)
+		s.mu.Lock()
+		s.say("ses_retry", "model.delta", obj{"turn": 2, "text": news + "\n\n"})
+		s.mu.Unlock()
+		p.Until("the news", `document.querySelector('.talk').innerText.includes('`+news+`')`)
+		time.Sleep(200 * time.Millisecond)
+		if now := firefox.Eval[float64](p, yes+`.top`); now < before-2 || now > before+2 {
+			t.Errorf("%s: news moved the choices from %v to %v", size.name, before, now)
+		}
+		p.Shot("choices-" + size.name)
+		s.mu.Lock()
+		s.answered(id)
+		s.mu.Unlock()
+		p.Until("the end of the question", `!document.querySelector('.ask')`)
 
 		to("#/c/ses_done/changes")
 		p.Press("docs/changes.md")

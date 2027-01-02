@@ -64,7 +64,7 @@ func Start(t testing.TB) *Page {
 	_, port, _ := net.SplitHostPort(address)
 	dir := t.TempDir()
 	var log bytes.Buffer
-	cmd := exec.Command(driver, "--host", "127.0.0.1", "--port", port)
+	cmd := exec.Command(driver, "--allow-system-access", "--host", "127.0.0.1", "--port", port)
 	cmd.Env = append(os.Environ(), "HOME="+dir, "TMPDIR="+dir, "MOZ_HEADLESS=1")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Stdout, cmd.Stderr = &log, &log
@@ -149,11 +149,16 @@ func (p *Page) must(method, path string, body, out any) {
 	}
 }
 
-// Size sets the size of the window. Firefox makes none narrower than about
-// 500, which is still the page of a phone.
+// Size gives the page a size. A window cannot be as narrow as a phone, so it is
+// the part of it with the page that gets narrow.
 func (p *Page) Size(width, height int) {
 	p.t.Helper()
-	p.must("POST", "/window/rect", obj{"width": width, "height": height}, nil)
+	p.must("POST", "/window/rect", obj{"width": width + 300, "height": height + 300}, nil)
+	p.must("POST", "/moz/context", obj{"context": "chrome"}, nil)
+	style := fmt.Sprintf("min-width:%[1]dpx;max-width:%[1]dpx;min-height:%[2]dpx;max-height:%[2]dpx", width, height)
+	p.must("POST", "/execute/sync", obj{"script": "gBrowser.selectedBrowser.style.cssText = arguments[0]", "args": []any{style}}, nil)
+	p.must("POST", "/moz/context", obj{"context": "content"}, nil)
+	p.Until("the size", fmt.Sprintf("innerWidth === %d && innerHeight === %d", width, height))
 }
 
 // Go opens an address.
@@ -208,6 +213,9 @@ func (p *Page) Press(name string) {
 	id := p.element("the button "+quoted(name), "[...document.querySelectorAll('button, a, label, summary')].find((n) => n.innerText.trim().startsWith("+quoted(name)+") && !n.disabled && n.checkVisibility())")
 	p.must("POST", "/element/"+id+"/click", obj{}, nil)
 }
+
+// Enter is the key, for Type.
+const Enter = "\uE007"
 
 // Type writes text into the field that a selector names.
 func (p *Page) Type(selector, text string) {
