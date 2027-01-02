@@ -3,7 +3,6 @@
 package tui
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -41,7 +40,7 @@ func TestDefaultShell(t *testing.T) {
 	}
 	is("bash", pwsh)
 	is("", "/bin/zsh")
-	if got := runShell(context.Background(), pwsh, "Get-Date", dir)().(shellDoneMsg); got.err != nil || got.exitCode != 0 {
+	if got := (&liveShell{sh: pwsh, command: "Get-Date", dir: dir, stopping: t.Context()}).run().(shellDoneMsg); got.err != nil || got.exitCode != 0 {
 		t.Errorf("%+v", got)
 	}
 }

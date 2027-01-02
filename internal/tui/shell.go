@@ -18,7 +18,6 @@ import (
 	"os"
 	"os/exec"
 	goruntime "runtime"
-	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -190,8 +189,8 @@ func (m *model) interruptShell(key string) {
 		m.setComposed(a.live.command)
 		m.input.CursorEnd()
 	}
-	if at := slices.Index(m.history, a.echo); back && key == "esc" && a.echo != "" && at == len(m.history)-1 && m.opts.ScreenReader == "" {
-		m.history = m.history[:at:at]
+	if last := len(m.history) - 1; back && key == "esc" && last >= 0 && m.history[last] == a.echo && m.opts.ScreenReader == "" {
+		m.history = m.history[:last:last]
 		return
 	}
 	m.showShellBlock(shellInterrupted(&m.opts))

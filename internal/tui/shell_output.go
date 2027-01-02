@@ -187,6 +187,7 @@ func keepShellOnExit(ctx context.Context, m *model, hungUp bool) {
 	if hungUp && m.shellRunning && m.shellCancel != nil {
 		select {
 		case <-a.over:
+			a.live.close()
 		case <-time.After(hangupWait):
 		}
 	}

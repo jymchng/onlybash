@@ -46,7 +46,7 @@ func TestShellModeRunsCommand(t *testing.T) {
 	if cmd == nil || !m.shellRunning || m.shellMode {
 		t.Fatalf("enter did not start the command (running=%v mode=%v)", m.shellRunning, m.shellMode)
 	}
-	done, ok := cmd().(shellDoneMsg)
+	done, ok := shellEnd(cmd)
 	if !ok {
 		t.Fatalf("want shellDoneMsg")
 	}

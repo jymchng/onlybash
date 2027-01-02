@@ -205,7 +205,7 @@ func (m *model) liveShellBlock() string {
 	}
 	var rows []string
 	for _, line := range lines {
-		rows = append(rows, fitWidth(plainLine(line), max(1, m.contentWidth()-6)))
+		rows = append(rows, fitWidth(endState(line), max(1, m.contentWidth()-6)))
 	}
 	switch {
 	case len(rows) == 0:
@@ -229,11 +229,11 @@ func (m *model) liveShellBlock() string {
 	return b.String()
 }
 
-// plainLine is a line of output as a terminal would show it in the end: without
-// colours, and a progress line in its last state.
-func plainLine(s string) string {
-	s = strings.TrimRight(stripANSI(s), "\r")
-	return s[strings.LastIndexByte(s, '\r')+1:]
+// endState is a line of output as a terminal would show it in the end: of a
+// progress line its last state.
+func endState(s string) string {
+	s = strings.TrimRight(s, "\r")
+	return plainLine(s[strings.LastIndexByte(s, '\r')+1:])
 }
 
 // canMoveShell reports a "!" command that ctrl+b can hand to the daemon.

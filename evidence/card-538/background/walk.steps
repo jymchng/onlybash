@@ -1,0 +1,19 @@
+wait_for "trust this folder"; sleep 1; t send-keys Down; sleep .5; t send-keys Enter; wait_for "❯"; sleep 2
+type_(){ t send-keys -l -- "$1"; sleep .4; t send-keys Enter; sleep .4; }
+bang(){ t send-keys -l "!"; sleep .3; type_ "$1"; }
+LOOP='for i in $(seq 1 14); do echo line$i; sleep 1; done'
+keepers(){ pgrep -fc "__own-shell $D/" || true; }
+bang "$LOOP"; sleep .2; see "a command begins"; sleep 7; see "its newest lines and its time"
+t send-keys C-b; wait_for "manually backgrounded"; sleep .5; see "ctrl b"
+t send-keys Down; sleep .5; t send-keys Enter; sleep 1.5; see "its page"; t send-keys Escape; wait_for "completed (exit code 0)"; sleep 3; see "the agent hears of its end"
+bang "$LOOP"; sleep 3; t send-keys Escape; sleep .5; see "esc"; t send-keys C-u; t send-keys Escape; sleep .5
+bang "echo a; echo b; sleep 977"; sleep 3; t send-keys C-c; sleep .6; see "ctrl c"; t send-keys C-u; t send-keys Escape; sleep .5
+bang "sleep 977"; sleep 3; t send-keys -l "my draft"; sleep .4; t send-keys Escape; sleep .5; see "esc with a draft"; t send-keys C-u; sleep .5
+bang "sleep 977"; sleep 3; type_ "a message"; t send-keys C-b; wait_for "manually"; sleep 4; see "ctrl b with a message waiting"
+bang "sleep 976"; sleep 3; echo "keepers: $(keepers), want 2"
+t respawn-pane -k "$X $BIN -c; sleep 60"; sleep 4; echo "after the terminal closed: $(keepers), want 1; $(pgrep -fc 'sleep 97[6]') of sleep 976"; see "opened again"
+t send-keys Down; sleep .5; t send-keys Enter; sleep 1.5; t send-keys x; sleep 2; t send-keys Escape; sleep 2; see "stopped from its page"; echo "keepers: $(keepers), want 0"
+ls -A $D/home/.onlybash/own-commands
+python3 -Ic 'import json,sys
+for l in open(sys.argv[1]):
+  r=json.loads(l); print("REQ",[(m["role"],(m["content"] if isinstance(m["content"],str) else json.dumps(m["content"]))[-700:]) for m in r["messages"][1:]][-1:])' $D/req.jsonl

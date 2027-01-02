@@ -1,0 +1,40 @@
+
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  Opus 5.6 with high effort · API Usage Billing
+ ▝▝   ▝▝   ~/.claude/jobs/26c68749/tmp/ccsee/work
+
+
+! sleep 6
+  ⎿  Command was manually backgrounded by user with ID:
+     b3zx0tcwf. Output is being written to:
+     /data/tmp/claude-1000/-data-home--claude-jobs-26c68749-
+     tmp-ccsee-work/a4ad6f3f-f026-4cff-ae00-23f79fa53a7f/tas
+     ks/b3zx0tcwf.output.
+
+❯ waits too
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+✢ Cascading…
+  ⎿  Tip: /loop runs a prompt on repeat, like checking a
+     deploy or a PR
+
+────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · 1 shell · esc to interrupt · ↓ to man…

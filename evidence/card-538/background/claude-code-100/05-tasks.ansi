@@ -1,0 +1,40 @@
+
+[38;2;215;119;87m ▐[48;2;0;0;0m▛███▛█[39m[49m   [1mClaude Code[0m [38;2;168;168;168mv2.1.355[39m
+[38;2;215;119;87m▝▜[48;2;0;0;0m█████[49m█▀[39m  [38;2;168;168;168mOpus 5.6 with high effort · API Usage Billing[39m
+[38;2;215;119;87m ▝▝   ▝▝ [39m  [38;2;168;168;168m~/.claude/jobs/26c68749/tmp/ccsee/work[39m
+
+
+[38;2;253;93;177m[48;2;50;50;50m! [38;2;255;255;255mfor i in $(seq 1 14); do echo line$i; sleep 1; done[39m
+[38;2;168;168;168m[49m  ⎿  [39mCommand was manually backgrounded by user with ID: brumpooaw. Output is being written to:
+     /data/tmp/claude-1000/-data-home--claude-jobs-26c68749-tmp-ccsee-work/38759524-88ea-446d-841e-9
+     02bc6bc8d61/tasks/brumpooaw.output.
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  [1mfor i in $(seq 1 14); do echo line$i; sleep 1; done[0m
+  [38;2;168;168;168mshell[39m
+
+  [1mStatus:[0m   running
+  [1mRuntime:[0m  10s
+  [1mCommand:[0m  for i in $(seq 1 14); do echo line$i; sleep 1; done
+
+  [1mOutput[0m
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ line4                                                                                        │
+  │ line5                                                                                        │
+  │ line6                                                                                        │
+  │ line7                                                                                        │
+  │ line8                                                                                        │
+  │ line9                                                                                        │
+  │ line10                                                                                       │
+  │ line11                                                                                       │
+  │ line12                                                                                       │
+  │ line13                                                                                       │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+  [3m[38;2;168;168;168mShowing 10 lines[0m
+
+  [38;2;168;168;168m← to go back · x to stop · enter/space to close · esc to close[39m

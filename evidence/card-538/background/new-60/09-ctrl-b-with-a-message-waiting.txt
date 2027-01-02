@@ -1,0 +1,30 @@
+
+● Hello from the stand-in. You said: background command
+  ended; see the task notification above.)
+
+✻ Brewed for 0s · done 11:28 · 120 tokens
+
+! echo a; echo b; sleep 977
+  ⎿  Interrupted
+
+! sleep 977
+  ⎿  Interrupted
+
+! sleep 977
+  ⎿  Command was manually backgrounded by user with ID:
+     sh_f883a7cd7301269b. You will be told when it ends;
+     read its output with shell_output.
+
+❯ a message
+
+Thought for 0s
+
+● Hello from the stand-in. You said: a message
+
+✻ Pondered for 0s · done 11:28 · 120 tokens · 1 shell still
+  running
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · 1 shell · ← for agents · ↓ to manage
+

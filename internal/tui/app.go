@@ -3469,7 +3469,7 @@ func (m *model) layout() (string, []footerSpan) {
 			Agents:     m.agents,
 			Remote:     m.remoteAgents,
 			RemoteHost: m.remoteHost,
-			Running:    m.running,
+			Running:    m.running || m.shellRunning,
 			Manage:     panel != "" && !m.panelFocus,
 			EscToStop:  viewed != nil && viewed.live() && viewed.TaskID != "",
 			FlowPauses: m.flow.active() && m.flow.run.State == core.WorkflowRunning && m.flowPhaseTask(),

@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-538/run/p…
+
+! for i in $(seq 1 14); do echo line$i; sleep 1; done
+  ⎿  Command was manually backgrounded by user with ID:
+     sh_7bd7cba80bc09347. You will be told when it ends;
+     read its output with shell_output.
+
+● Background command "for i in $(seq 1 14); do echo line$i;
+  sleep 1; done" completed (exit code 0)
+Thought for 0s
+
+● Hello from the stand-in. You said: background command
+  ended; see the task notification above.)
+
+✻ Brewed for 0s · done 11:28 · 120 tokens
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

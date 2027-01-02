@@ -51,7 +51,7 @@ func startOwn(t *testing.T, session, line string, refuse bool) *ownRun {
 			}
 			o.taken <- own
 		case req.Method == "POST" && strings.HasSuffix(req.URL.Path, "/sessions"):
-			_, _ = w.Write([]byte(`{"id":"ses_made"}`))
+			_, _ = w.Write([]byte(`{"session_id":"ses_made"}`))
 			return
 		}
 		_, _ = w.Write([]byte(`{}`))
@@ -67,27 +67,67 @@ func startOwn(t *testing.T, session, line string, refuse bool) *ownRun {
 
 func (o *ownRun) screen() string { return stripANSI(o.m.conversationBody()) }
 
-func (o *ownRun) waitFor(text string) {
+// printed waits until the command has written text.
+func (o *ownRun) printed(text string) {
 	o.t.Helper()
-	for end := time.Now().Add(20 * time.Second); !strings.Contains(o.screen(), text); time.Sleep(20 * time.Millisecond) {
-		if time.Now().After(end) {
-			o.t.Fatalf("never saw %q:\n%s", text, o.screen())
+	l := o.m.shellAid.live
+	for end := time.Now().Add(20 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		l.out.mu.Lock()
+		got := l.out.stdout.String()
+		l.out.mu.Unlock()
+		if strings.Contains(got, text) {
+			return
 		}
+		if time.Now().After(end) {
+			o.t.Fatalf("never saw %q: %q", text, got)
+		}
+	}
+}
+
+// shellEnd runs cmd until a "!" command in it has ended.
+func shellEnd(cmd tea.Cmd) (done shellDoneMsg, ok bool) {
+	if cmd == nil {
+		return done, false
+	}
+	switch msg := cmd().(type) {
+	case shellDoneMsg:
+		return msg, true
+	case tea.BatchMsg:
+		for _, c := range msg {
+			if done, ok = shellEnd(c); ok {
+				return done, true
+			}
+		}
+	}
+	return done, false
+}
+
+func received[T any](t *testing.T, what string, ch <-chan T) T {
+	t.Helper()
+	select {
+	case got := <-ch:
+		return got
+	case <-time.After(20 * time.Second):
+		t.Fatalf("no %s", what)
+		panic("unreachable")
 	}
 }
 
 func TestShellCommandShowsItsOutputWhileItRuns(t *testing.T) {
 	o := startOwn(t, "ses_1", `printf '1\n2\n'; printf 'three \033[31mred\033[0m\n4\n5\n6\n7\n10%%\r20%%'; exec sleep 60`, false)
-	o.waitFor("20%")
+	o.printed("20%")
 	live := o.m.shellAid.live
 	live.began = time.Now().Add(-65 * time.Second)
-	if got := o.screen(); !strings.Contains(got, "\n  ⎿  4\n     5\n     6\n     7\n     20%\n     … +3 lines (1m 5s)\n     (ctrl+b ") || strings.Contains(got, "10%") {
+	if got := o.screen(); !strings.Contains(got, "\n  ⎿  4\n     5\n     6\n     7\n     20%\n     … +3 lines (1m 5s)\n     (ctrl+b ") || strings.Contains(got, "     10%") {
 		t.Errorf("the screen:\n%s", got)
 	}
 	if !o.m.animationDue() || o.m.animationVisible() {
 		t.Error("nothing moves the time")
 	}
-	live.out = liveOutput{}
+	if !strings.Contains(stripANSI(o.m.View()), "esc to interrupt") {
+		t.Error("the footer does not say how to stop it")
+	}
+	live.out.tail, live.out.lines = nil, 0
 	if got := o.screen(); !strings.Contains(got, "\n  ⎿  Running… (1m 5s)\n     (ctrl+b ") {
 		t.Errorf("without output:\n%s", got)
 	}
@@ -100,12 +140,13 @@ func TestShellCommandShowsItsOutputWhileItRuns(t *testing.T) {
 func TestCtrlBMovesAShellCommand(t *testing.T) {
 	for _, session := range []string{"ses_1", ""} {
 		o := startOwn(t, session, `echo up; exec sleep 60`, false)
-		o.waitFor("up")
+		o.printed("up")
 		o.say("and now")
+		o.follow = 9
 		o.step(o.m.Update(tea.KeyMsg{Type: tea.KeyCtrlB}))
-		own := <-o.taken
+		own := received(t, "request", o.taken)
 		id := "sh_" + own.ID
-		if got := <-o.ended; got != nil {
+		if got := received(t, "end", o.ended); got != nil {
 			t.Errorf("the terminal still says how it ended: %+v", got)
 		}
 		if said := saidInHistory(&o.m); o.m.shellRunning || !strings.Contains(said, "Command was manually backgrounded by user with ID: "+id) {
@@ -125,14 +166,14 @@ func TestCtrlBMovesAShellCommand(t *testing.T) {
 
 func TestCtrlBThatIsRefused(t *testing.T) {
 	o := startOwn(t, "", `echo up; while [ ! -e '`+filepath.Join(t.TempDir(), "never")+`' ]; do sleep 0.1; done`, true)
-	o.waitFor("up")
+	o.printed("up")
 	o.step(o.m.Update(tea.KeyMsg{Type: tea.KeyCtrlB}))
 	if !o.m.shellRunning || o.m.sessionID != "" || !strings.Contains(o.m.View(), "could not be moved") || len(o.sent("DELETE ")) != 1 {
 		t.Errorf("running %v, %q:\n%s", o.m.shellRunning, o.calls, stripANSI(o.m.View()))
 	}
 	// It is still the terminal's, which can stop it.
 	o.step(o.m.Update(tea.KeyMsg{Type: tea.KeyEsc}))
-	if done := (<-o.ended).(shellDoneMsg); !done.stopped || done.stdout != "up\n" {
+	if done := received(t, "end", o.ended).(shellDoneMsg); !done.stopped || done.stdout != "up\n" {
 		t.Errorf("%+v", done)
 	}
 }
@@ -172,6 +213,9 @@ func TestStoppedShellLineGoesBackIntoThePrompt(t *testing.T) {
 	} {
 		r := newShellRun(t)
 		r.m.running, r.m.taskID = false, ""
+		r.m.history = append(r.m.history, RenderShellCommand(&r.m.opts, "make all")+"  ⎿  built\n\n")
+		r.m.history = append(r.m.history, RenderShellCommand(&r.m.opts, "make all")) // the same line before
+		before := strings.Count(saidInHistory(&r.m), "! make all")
 		r.m.startShell("make all") // and not run
 		if c.wait != "" {
 			r.say(c.wait)
@@ -182,7 +226,7 @@ func TestStoppedShellLineGoesBackIntoThePrompt(t *testing.T) {
 		if r.m.input.Value() != c.prompt || r.m.shellMode != (c.prompt == "make all") || r.m.shellRunning {
 			t.Errorf("%+v: the prompt has %q, shell mode %v", c, r.m.input.Value(), r.m.shellMode)
 		}
-		if c.gone == strings.Contains(said, "! make all") || c.gone == strings.Contains(said, "Interrupted") {
+		if c.gone == (strings.Count(said, "! make all") > before) || c.gone == strings.Contains(said, "Interrupted") {
 			t.Errorf("%+v:\n%s", c, said)
 		}
 	}
