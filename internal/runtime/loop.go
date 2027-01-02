@@ -510,7 +510,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Shells != nil && cfg.Session != nil {
 		// Background shells that ended since the last turn, as Claude Code
 		// tells the model.
-		if n := cfg.Shells.nextNotices(cfg.Session.ID, taskID, tr.Entries); len(n.texts) > 0 {
+		if n := cfg.Shells.nextNotices(cfg.Session.ID, taskID, permissionMode(&cfg), tr.Entries); len(n.texts) > 0 {
 			prompt = noticeMessage(n.texts) + "\n\n" + prompt
 			shown.Notices = n.rows
 			e.showChannels(&cfg, n.rows)
@@ -830,7 +830,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if len(resp.Message.ToolCalls) == 0 && cfg.Shells != nil && cfg.Session != nil {
 			// Something ended during this last call: tell the model and go
 			// on rather than finish without it.
-			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, false); len(n.texts) > 0 {
+			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, permissionMode(&cfg), false); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 				e.showChannels(&cfg, n.rows)
 				st.answered(text)
@@ -1035,9 +1035,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			stopErr = e.interruption(runCtx, st)
 		}
 		// Background shells or agents that ended while this run worked are
-		// reported before the next model call, not only next run.
-		if stopErr == nil && !finished && hookStop != planMoved && cfg.Shells != nil && cfg.Session != nil {
-			if n := cfg.Shells.nextNotices(cfg.Session.ID, taskID, tr.Entries); len(n.texts) > 0 {
+		// reported before the next model call, not only next run. A run that was
+		// stopped makes none: what waits stays for the turn that answers it.
+		stopped := e.cancel.Load() || runCtx.Err() != nil
+		if stopErr == nil && !stopped && !finished && hookStop != planMoved && cfg.Shells != nil && cfg.Session != nil {
+			if n := cfg.Shells.nextNotices(cfg.Session.ID, taskID, permissionMode(&cfg), tr.Entries); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 				e.showChannels(&cfg, n.rows)
 			}
@@ -2366,7 +2368,7 @@ func (e *EngineImpl) heardOfAgents(ctx context.Context, cfg *Config, st *runStat
 	}
 	for e.waitAgents(ctx, cfg, st) {
 		heard, wrote := false, false
-		if n := cfg.Shells.takeNotices(id, taskID, false); len(n.texts) > 0 {
+		if n := cfg.Shells.takeNotices(id, taskID, permissionMode(cfg), false); len(n.texts) > 0 {
 			wrote = n.wrote
 			st.tr.Append(n.entry(e.now(cfg)))
 			e.showChannels(cfg, n.rows)

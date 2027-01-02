@@ -114,6 +114,7 @@ func (r *Modes) choose(sessionID string, m core.PermissionMode, chosen bool) {
 		}
 		r.noQuestions[sessionID] = true
 	}
+	delete(r.lent, sessionID)
 	r.modes[sessionID] = m
 	if was == m && r.unsaved[sessionID] == nil || r.Save == nil {
 		r.mu.Unlock()

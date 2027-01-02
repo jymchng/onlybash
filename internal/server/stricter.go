@@ -18,16 +18,20 @@ import (
 
 // limitsOf holds a subagent's run to what its conversation may do now: a
 // person can have gone on with it under stricter flags since the subagent was
-// made. It is called before anything is read from the task's settings.
+// made. A message obeys the flags that its conversation keeps. It is called
+// before anything is read from the task's settings.
 func (e *Executor) limitsOf(ctx context.Context, task *core.Task, session *core.Session) error {
 	var now map[string]string
-	err := error(nil)
+	err, below := error(nil), false
 	switch main := e.conversation(ctx, task, session); {
 	case main != session.ID:
 		now, err = e.presentFlags(ctx, main)
+		below = true
 	case task.Metadata[core.MetaAsideOf] != "" && task.Metadata[core.MetaBrowser] != "":
 		now, err = e.asideFlags(ctx, task.Metadata[core.MetaAsideOf])
-	case session.HasFlags() && !typedByPerson(task):
+	case !typedByPerson(task) && (session.HasFlags() || task.Metadata["message_from"] != "" || task.Metadata[core.MetaFromProgram] != ""):
+		// A message from another computer comes without any flags. A phase of a
+		// workflow has those of its start, which can be newer than a prompt.
 		now, err = e.flagsKept(ctx, session, task.ID)
 	case session.Opened != nil && (!typedByPerson(task) || task.Metadata[core.MetaBrowser] != ""):
 		now, err = e.openedFlags(ctx, session, task.ID)
@@ -38,6 +42,11 @@ func (e *Executor) limitsOf(ctx context.Context, task *core.Task, session *core.
 	meta := maps.Clone(task.Metadata)
 	if meta == nil {
 		meta = map[string]string{}
+	}
+	if below {
+		if err := e.afterItsRun(ctx, task, meta, now); err != nil {
+			return errs.Errorf("nothing was run: %w", err)
+		}
 	}
 	if err := stricter(meta, now); err != nil {
 		return errs.Errorf("nothing was run: %w", err)
@@ -54,13 +63,19 @@ func (e *Executor) presentFlags(ctx context.Context, sessionID string) (map[stri
 		return nil, err
 	}
 	last := clientTask(tasks)
+	has, kept := last, last
+	if last == nil || !printRun(last) || last.State.Terminal() { // while one runs, its subagents have its flags
+		if has, kept, _, err = standing(last, tasks); err != nil {
+			return nil, err
+		}
+	}
 	var flags map[string]string
-	if last != nil {
-		flags = last.Metadata
+	if has != nil {
+		flags = has.Metadata
 	}
 	if e.srv.workflows != nil {
 		for _, run := range e.srv.workflows.List(sessionID) {
-			if !run.State.Terminal() && startedSince(run, last) {
+			if !run.State.Terminal() && startedSince(run, kept) {
 				flags = run.Settings
 				break
 			}
@@ -93,14 +108,24 @@ func (e *Executor) openedFlags(ctx context.Context, session *core.Session, excep
 	return session.Opened.Metadata, nil
 }
 
-// flagsKept are the flags that session keeps in the background: a message or a
-// schedule after a run of -p obeys them too. except is a task that does not count.
+// flagsKept are the flags that session keeps, less what a run of -p since then
+// did without: a message or a schedule obeys them. except is a task that does
+// not count.
 func (e *Executor) flagsKept(ctx context.Context, session *core.Session, except string) (map[string]string, error) {
 	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: session.ID, Roots: true})
 	if err != nil {
 		return nil, err
 	}
-	return KeptFlags(session, slices.DeleteFunc(slices.Clone(tasks), func(t *core.Task) bool { return t.ID == except }))
+	tasks = slices.DeleteFunc(slices.Clone(tasks), func(t *core.Task) bool { return t.ID == except })
+	flags, err := KeptFlags(session, tasks)
+	if err != nil {
+		return nil, err
+	}
+	_, _, run, err := standing(clientTask(tasks), tasks)
+	if err != nil || run == nil {
+		return flags, err
+	}
+	return flags, forbidToo(flags, run.Metadata)
 }
 
 // asideFlags are openedFlags for a question beside a conversation: no terminal

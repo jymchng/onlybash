@@ -47,7 +47,10 @@ func (e *Executor) copiedTurn(ctx context.Context, sessionID string) (*core.Task
 		if err != nil {
 			return nil, err
 		}
-		last := clientTask(tasks)
+		last, _, _, err := standing(clientTask(tasks), tasks)
+		if err != nil {
+			return nil, err
+		}
 		if last == nil {
 			continue
 		}

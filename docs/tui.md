@@ -1774,7 +1774,8 @@ ask which ones there are and to delete one. The tool is `reminder`; the rule nam
   `/stop`, or if its next turn was due while the conversation was closed.
   `onlybash schedule list` says which ones only wait.
 - A turn that one starts has the permissions of the conversation. It starts only
-  skills that the model may start itself.
+  skills that the model may start itself. One that was set in a turn that another
+  agent's message started runs in no looser mode than that agent's.
 - A conversation has at most 50, and a repeating one ends after 30 days.
 - `ONLYBASH_DISABLE_CRON=1` turns them off, as does a deny rule for `CronCreate`.
 
@@ -2102,7 +2103,7 @@ A resumed conversation keeps its permission mode, as in Claude Code, unless `--p
 | How | Mode it continues in |
 | --- | --- |
 | `--continue`, `--resume <id or title>` | Its own. `bypassPermissions` is not taken up again: it starts in the mode of a new conversation, and says so. So does a copy with `--fork-session`, also of a conversation in the background |
-| Picked from the `--resume` list, or `-p --resume` / `-p --continue` | That of a new conversation, or its own when that allows less. With `-p` also for a conversation in the background |
+| Picked from the `--resume` list, or `-p --resume` / `-p --continue` | That of a new conversation, or its own when that allows less. With `-p` also for a conversation in the background. What it has beyond the conversation's own mode holds [for that run only](#flags-when-you-open-a-conversation-again) |
 | `/resume` | That of this terminal, or its own when that allows less |
 | `attach`, or a conversation whose turn is running | Its own, `bypassPermissions` too |
 
@@ -2116,13 +2117,16 @@ As in Claude Code, a conversation in the background keeps the flags it was start
 | --- | --- |
 | `--continue`, `--resume`, the picker or `/resume` on an ordinary conversation | Not kept. Give them again, as in `onlybash --continue --disallowed-tools "Bash(git push *)"`. `--restricted` stays in any case |
 | The same on a conversation that is or was in the background, also after `onlybash stop`, `--bg --resume`, `attach` (any conversation), and what you write to a session in the hub | Kept |
-| `-p --resume` / `-p --continue`, any conversation | Not kept: give them again. A `-p` run changes nothing in what the conversation itself keeps |
+| `-p --resume` / `-p --continue`, any conversation | Not kept: give them again. What you give a `-p` run holds for that run only |
 | `/clear` in a conversation that keeps its flags | The new conversation has them too |
 | The browser | A conversation that goes on keeps them, a new one begins without them and says which |
 
 This is about `--allowedTools`, `--disallowedTools`, `--tools`, `--settings`, `--setting-sources`, `--add-dir`, `--bare`, `--safe-mode`, `--mcp-config`, `--strict-mcp-config`, `--plugin-dir`, `--disable-slash-commands`, `--require-hooks`, `--fallback-model`, `--agents` and the system prompt flags. They are those of the last prompt that a person sent to it, including the `/background` that sent it there. A line names them when the conversation opens, and `/permissions` shows their rules.
 
 * A flag that you give when you open it replaces the kept one, and the others stay: `onlybash --resume ID --tools default`.
+* What a `-p` run in an existing conversation is allowed, by its permission mode, by any flag or by a hook "for this conversation", holds for that run only, and for the subagents that it starts while it runs. `-p --goal-max` is such a run too, with all its phases. Messages, schedules, workflows, the browser and whoever opens the conversation later go on with the conversation's own mode and flags. What the run had to do without can go on: `--disallowedTools`, `--tools` and rules under `deny` and `ask` for turns that nobody types, until you send a prompt from a window, and a stricter mode until you choose another. A conversation that a `-p` run began has the mode and the flags of that first run.
+* A message that somebody else sends to a conversation, from this computer or from another (`onlybash msg box:name …`), obeys the flags of the last prompt that was typed there, also in an ordinary conversation. What you type after `onlybash attach box:name` is your own prompt.
+* A message of an agent that waits while a turn is at work is read by no turn in a looser permission mode than that agent's. When your next turn is in a looser one, the message gets a turn of its own after it, in the agent's mode.
 * With `/resume` and in the hub this terminal has flags of its own. What either leaves out stays out. When you go on to an ordinary conversation, the terminal's own flags apply again.
 * When the flags cannot be used any more, because the folder of a `--plugin-dir` is gone or the settings cannot be read, the conversation is not opened and a sentence says why. `--settings FILE` is kept as it was read at the start, so the file may change or go. A folder of `--add-dir` that is gone is left out.
 

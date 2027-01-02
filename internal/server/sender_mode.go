@@ -8,6 +8,11 @@ import (
 	"github.com/jymchng/onlybash/internal/store"
 )
 
+// metaSenderMode is on a turn that an agent's message started: the mode of that
+// agent. The turn is limited by metaModeCeiling; this is for what it leaves to
+// run later, when the conversation may be in a looser mode.
+const metaSenderMode = "sender_mode"
+
 // modeNow is the permission mode of a run; a subagent's is no looser than that
 // of the conversation above it.
 func (e *Executor) modeNow(ctx context.Context, task *core.Task, session *core.Session) core.PermissionMode {

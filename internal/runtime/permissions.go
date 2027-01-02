@@ -29,6 +29,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -64,6 +65,8 @@ type Modes struct {
 	rules    map[string]map[string]bool
 	dirs     map[string]string // the folder rules are about
 	override map[string]bool
+	// lent are the modes of runs that have one for themselves (Lend).
+	lent map[string]core.PermissionMode
 	// beforePlan is the mode from which the model turned plan mode on.
 	beforePlan map[string]core.PermissionMode
 	// noQuestions are the sessions in plan mode that were in dontAsk mode.
@@ -85,8 +88,71 @@ func NewModes() *Modes {
 	return &Modes{modes: map[string]core.PermissionMode{}, rules: map[string]map[string]bool{}, dirs: map[string]string{}, override: map[string]bool{}, unsaved: map[string]*unstored{}}
 }
 
-// Get returns a session's mode, if one was set, by this process or before.
+// Get returns a session's mode, if one was set, by this process or before: that
+// of the run at work there when it has one for itself.
 func (r *Modes) Get(sessionID string) (core.PermissionMode, bool) {
+	if r == nil {
+		return "", false
+	}
+	r.mu.Lock()
+	m, ok := r.lent[sessionID]
+	r.mu.Unlock()
+	if ok {
+		return m, true
+	}
+	return r.Own(sessionID)
+}
+
+// Lend makes m the mode of the session's run until back is called. It is not
+// stored. A mode that somebody chooses meanwhile is the session's, and ends it.
+// With rules, what is allowed "for this conversation" during the run ends with
+// it too.
+func (r *Modes) Lend(sessionID string, m core.PermissionMode, rules bool) (back func()) {
+	byHooks := r.hookRules(sessionID)
+	allow := byHooks.list("allow")
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	before := maps.Clone(r.rules[sessionID])
+	if r.lent == nil {
+		r.lent = map[string]core.PermissionMode{}
+	}
+	r.lent[sessionID] = m
+	return func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if _, ok := r.lent[sessionID]; ok {
+			delete(r.lent, sessionID)
+			delete(r.beforePlan, sessionID) // that was the run's too
+		}
+		if rules {
+			maps.DeleteFunc(r.rules[sessionID], func(k string, _ bool) bool { return !before[k] })
+			byHooks.change("allow", func(now []string) []string {
+				return slices.DeleteFunc(now, func(rule string) bool { return !slices.Contains(allow, rule) })
+			})
+		}
+	}
+}
+
+// SetInRun is Set for a change that a run makes: of its own mode when it has one.
+func (r *Modes) SetInRun(sessionID string, m core.PermissionMode) error {
+	if r != nil {
+		r.mu.Lock()
+		_, lent := r.lent[sessionID]
+		if lent {
+			if r.lent[sessionID] = m; m != core.PermPlan {
+				delete(r.beforePlan, sessionID)
+			}
+		}
+		r.mu.Unlock()
+		if lent {
+			return nil
+		}
+	}
+	return r.Set(sessionID, m)
+}
+
+// Own is Get without what is lent.
+func (r *Modes) Own(sessionID string) (core.PermissionMode, bool) {
 	if r == nil {
 		return "", false
 	}
@@ -271,7 +337,7 @@ func effectiveMode(cfg *Config) core.PermissionMode {
 func (e *EngineImpl) setPermissionMode(cfg *Config, m core.PermissionMode) {
 	var err error
 	if cfg.Session != nil {
-		err = cfg.Modes.Set(cfg.Session.ID, m)
+		err = cfg.Modes.SetInRun(cfg.Session.ID, m)
 	}
 	cfg.Execution.PermissionMode = m
 	e.emit(cfg, "permission.mode", map[string]any{"mode": string(m)})

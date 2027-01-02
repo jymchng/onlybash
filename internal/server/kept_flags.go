@@ -42,12 +42,19 @@ func StricterFlags(flags, also map[string]string) (map[string]string, error) {
 	return out, stricter(out, also)
 }
 
-// keptTurn is the turn whose flags a conversation keeps. One of `onlybash -p`,
-// and one that a program sent, has flags for itself: it counts only where there
-// is no other. given is false for one that nobody gave flags, such as a message.
-func keptTurn(session string, tasks []*core.Task) (turn *core.Task, given bool) {
+// ownTurns are the turns of a conversation itself, oldest first.
+func ownTurns(session string, tasks []*core.Task) []*core.Task {
 	own := slices.DeleteFunc(slices.Clone(tasks), func(t *core.Task) bool { return t.SessionID != session || t.ParentTaskID != "" })
 	sort.SliceStable(own, func(i, j int) bool { return own[i].CreatedAt.Before(own[j].CreatedAt) })
+	return own
+}
+
+// keptTurn is the turn whose flags a conversation keeps. One of `onlybash -p`
+// has flags for itself: it counts only where it began the conversation and no
+// other has flags. One that a program sent counts only where there is no other.
+// given is false for one that nobody gave flags, such as a message.
+func keptTurn(session string, tasks []*core.Task) (turn *core.Task, given bool) {
+	own := withoutPrintRuns(ownTurns(session, tasks))
 	if len(own) == 0 {
 		return nil, false
 	}

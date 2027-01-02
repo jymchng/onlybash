@@ -584,7 +584,8 @@ set the run's attempt budget, per-phase models, goal-list limits and
 whether clarify is skipped; a start's own `skip_clarify` still turns it on.
 A start whose `settings` carry `"goal_flow_headless":"true"` (what
 `onlybash -p --goal-max` sends) offers its phases no `ask_user_question`
-and never parks an approval. With `"no_session_persistence":"true"` a pause
+and never parks an approval. `"goal_flow_mode":"…"` beside it is the
+permission mode of its phases alone: the conversation keeps its own. With `"no_session_persistence":"true"` a pause
 answers `409 workflow_run_not_kept`: the client deletes the session when the
 run stops.
 
@@ -699,7 +700,9 @@ A run's task has the metadata `schedule_id`.
 A schedule with `reminder` was made by the model of the session `session_id`:
 `set`, or `wake` for the next turn of a `/loop` that sets its own pace or of a watch of `/steward`. It runs only
 while the session is open (`status_reason` says when it is not), does not count among the 50, and is removed after its last
-run. Its tasks also have the metadata `reminder`. No request can set the field.
+run. Its tasks also have the metadata `reminder`. With `mode_ceiling` they run in no looser permission mode than that, and
+with `skills_grant_nothing` the `allowed-tools` of a skill allow nothing in them: the limits of the turn that made it. No
+request can set these fields.
 
 ## Approvals
 

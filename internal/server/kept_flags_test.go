@@ -53,8 +53,8 @@ func TestKeptFlags(t *testing.T) {
 	}
 }
 
-// A message to a conversation in the background obeys the flags it keeps, also
-// after a run of -p that had none.
+// A message to a conversation obeys the flags it keeps, also after a run of -p
+// that had none, in the background or not.
 func TestAMessageObeysTheKeptFlags(t *testing.T) {
 	for _, background := range []bool{true, false} {
 		srv, exec := executorHarness(t, []model.FakeTurn{{Text: "ok"}})
@@ -86,11 +86,7 @@ func TestAMessageObeysTheKeptFlags(t *testing.T) {
 		if err := exec.limitsOf(ctx, task, session); err != nil {
 			t.Fatal(err)
 		}
-		want := ""
-		if background {
-			want = "Bash(touch *)"
-		}
-		if got := task.Metadata["disallowed_tools"]; got != want {
+		if got := task.Metadata["disallowed_tools"]; got != "Bash(touch *)" {
 			t.Errorf("in the background %v: %q", background, got)
 		}
 	}

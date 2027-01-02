@@ -19,6 +19,9 @@ type SessionMessage struct {
 	// Reply is where the answer of the turn that reads it goes, nil for
 	// nowhere: metadata for that turn.
 	Reply map[string]string
+	// Sender is the permission mode of the agent that sent it, "" for no limit. A
+	// turn in a looser one does not read it: it gets a turn of its own.
+	Sender core.PermissionMode
 	// Typed marks the words of a person whose terminal has left. A turn that
 	// they start is that person's; FileMentions and NamedFiles as in Config.
 	Typed                    bool
@@ -27,6 +30,7 @@ type SessionMessage struct {
 	// Guarded by Shells.mu.
 	read bool
 	turn string // the turn that read it, or is about to
+	left string // the turn that left it for the next
 }
 
 // QueueMessage leaves m for the session's running turn.
@@ -116,9 +120,16 @@ func (r *Shells) TakeReplies(sessionID, turn string, unread bool) []map[string]s
 	return out
 }
 
-// readMessages adds the session's messages to out. r.mu is held.
-func (r *Shells) readMessages(sessionID, turn string, out *notices) {
+// readMessages adds the session's messages to out, for a turn in mode. r.mu is
+// held.
+func (r *Shells) readMessages(sessionID, turn string, mode core.PermissionMode, out *notices) {
+	var left []*SessionMessage
 	for _, m := range r.messages[sessionID] {
+		if m.Sender != "" && core.NarrowPermissionMode(mode, m.Sender) != mode {
+			m.turn, m.left = "", turn
+			left = append(left, m)
+			continue
+		}
 		m.read, m.turn, out.wrote = true, turn, true
 		r.heardBy(sessionID, m.ID, turn)
 		out.add(m.Text, m.Row)
@@ -129,7 +140,13 @@ func (r *Shells) readMessages(sessionID, turn string, out *notices) {
 			r.replies[turn] = append(r.replies[turn], m.Reply)
 		}
 	}
-	delete(r.messages, sessionID)
+	r.setMessages(sessionID, left)
+}
+
+// hasMessages reports whether there is one that the turn taskID did not leave.
+// r.mu is held.
+func (r *Shells) hasMessages(sessionID, taskID string) bool {
+	return slices.ContainsFunc(r.messages[sessionID], func(m *SessionMessage) bool { return m.left == "" || m.left != taskID })
 }
 
 func (r *Shells) setMessages(sessionID string, ms []*SessionMessage) {
