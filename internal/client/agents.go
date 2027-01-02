@@ -591,6 +591,22 @@ func (c *Client) PostFromAgent(ctx context.Context, sessionID, taskID, id, from,
 	return c.post(ctx, "/v1/sessions/"+sessionID+"/messages?from_agent=true&from="+url.QueryEscape(from)+"&task_id="+url.QueryEscape(taskID), map[string]any{"id": id, "text": text})
 }
 
+// MessageState is where a message is that was posted to a running turn.
+type MessageState struct {
+	Status  string `json:"status"`  // "queued", or "read"
+	TaskID  string `json:"task_id"` // the turn that read it
+	Blocked bool   `json:"blocked"` // a hook kept it from the model
+}
+
+// MessageState asks for it. The server has the capability messages.turn.
+func (c *Client) MessageState(ctx context.Context, sessionID, id string) (*MessageState, error) {
+	var out MessageState
+	if err := c.do(ctx, "GET", "/v1/sessions/"+url.PathEscape(sessionID)+"/messages/"+url.PathEscape(id), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // PostTyped is PostMessage for a text that a person typed, with the "@file"
 // mentions and the absolute paths in it. A server that does not know them
 // refuses the message, which then goes as the next turn.
