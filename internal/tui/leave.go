@@ -61,11 +61,14 @@ func (m *model) leave() tea.Cmd {
 		if next := m.nextReminder(); next != "" {
 			s.stops, kept = append(s.stops, i18n.F("%s waits until the conversation is open again", next)), append(kept, i18n.T("reminders"))
 		}
+		if m.goal != nil && !m.goal.paused {
+			kept = append(kept, i18n.T("turns for the goal"))
+		}
 		if len(kept) > 0 && m.sessionID != "" {
 			s.rows = append(s.rows, i18n.F("Move to the background and leave · %s go on", strings.Join(kept, i18n.T(" and "))))
 		}
 	}
-	if m.goal != nil && !m.goal.paused {
+	if m.goal != nil && !m.goal.paused && !m.opts.Attached {
 		s.stops = append(s.stops, i18n.T("the goal pauses until you send a message here again"))
 	}
 	if n := len(m.queued); n > 0 {

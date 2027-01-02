@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/var/tmp/ob-544/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mhello main talk [49m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello main talk
+
+[38;5;205m[48;5;236m❯ [39m/goal a goal slow 5 [49m
+[38;5;245m  ⎿  [39mGoal set: a goal slow 5
+
+[38;5;214m■ Interrupted · What should OnlyBash do instead?[39m
+
+[38;5;245m[48;5;236m❯ go on slow 4
+
+
+
+
+
+
+
+
+[38;5;205m[49m*[38;5;245m Cogitating…[39m
+[38;5;245m  ⎿  Tip: Say "fan out subagents" to run work in parallel[39m
+                                        [38;5;75m◎ /goal active (6s)[39m
+[38;5;245m────────────────────────────────────────── hello main talk ─
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m · esc to interrupt · ← for agents[39m
+

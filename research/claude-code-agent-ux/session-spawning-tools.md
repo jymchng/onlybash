@@ -78,3 +78,11 @@ A message from another local session arrived in the conversation as:
 * The fabric (`internal/fabric`) routes AMP envelopes between machines over
   NATS, but nothing consumes a session inbox to start work, and no tool or
   settings name a remote server.
+
+## A goal without a terminal (card #544)
+
+In Claude Code a session of the background is a process of its own, so a `/goal`
+set in it goes on when no terminal shows it. OnlyBash's daemon does the same since
+card #544: a terminal hands the goal over (`hand_over`, `docs/api.md`) when it leaves
+a session of the background. Inferred from how its sessions run, not watched with a
+goal in Claude Code 2.1.355.

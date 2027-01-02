@@ -82,6 +82,7 @@ type SessionDiff struct {
 	Patch  string `json:"patch"`
 	Cut    bool   `json:"cut"`    // its last files are missing
 	Reason string `json:"reason"` // why there is none
+	Behind bool   `json:"behind"` // what the turn that runs now changed is missing
 	// Sizes has the bytes of the binary files.
 	Sizes map[string]int64 `json:"sizes"`
 	// Withheld are the files that a Read rule is about.

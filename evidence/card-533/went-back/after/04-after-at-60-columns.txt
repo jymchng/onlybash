@@ -1,0 +1,24 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/ob-533/proj
+
+❯ Write the first note
+
+● Hello from the stand-in. You said: Write the first note
+
+This conversation went back to an earlier message in another
+  place. What came after it is not in the conversation any
+  more.
+
+
+
+
+
+
+
+                               Open in another terminal too
+────────────────────────────────────────────────────────────
+❯ half a thought
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

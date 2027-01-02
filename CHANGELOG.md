@@ -11,6 +11,36 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.226] - 2027-01-02
+
+### Security
+
+- **A repository that you put into `~/.claude/rules` or another folder of settings has a repository's limits.** An import that leads out of it is asked about first, and auto mode's check does not take its text for your word. If you cloned your own rules there, you are asked once. (card #542, #1084)
+
+### Added
+
+- **A `/goal` goes on without a terminal** when its session is in the background: after `/background`, or when you leave a session you attached to, the daemon checks the goal and starts the next turns, also after a restart. Esc pauses it, and only your own next message takes it up again. A limit on turns or cost counts anew for each step: to limit the whole goal, write it into the goal, such as "or stop after 20 turns". (card #544, #1066)
+- **Changes while a turn runs.** The browser's Changes page and `/diff` also show what the running turn has changed so far, from the first turn on. (card #533, #1078)
+- **Going back shows everywhere.** A terminal that has the conversation open draws it anew when the browser or another terminal goes back to an earlier message. (card #533, #1081)
+- The guide says how to let the scripts of your own skills run in auto mode. (card #541, #1079)
+
+### Fixed
+
+- **Long questions in the browser can be read whole.** A long permission question scrolls with the conversation, its choices come after its text, and what was said before stays within reach, also on a phone. Its choices stay under the finger when news arrives, and a tap just after they moved does not count. (card #533, #1069)
+- Near the limit on processes (`ulimit -u`), a command that OnlyBash lets in can also start programs. It used to fail with "Cannot fork" while processes were still free. (card #541, #1074)
+
+## [0.8.225] - 2027-01-02
+
+### Changed
+
+- **A key that you paste shows as `●●●●●●●●●●`.** `onlybash auth login anthropic` and the other questions for a key or token showed nothing, so you could not tell whether the paste had arrived. The key itself is never shown. (card #545, #1075)
+
+### Fixed
+
+- Arrow keys pressed while you enter a key no longer end up inside it. (card #545, #1075)
+- **Linked instruction files and submodules.** A submodule counts as part of its project in every worktree, and a long list of worktrees no longer slows the start. (card #542, #1068)
+- German: the choice that goes back to bypass mode now says "wieder ohne Erlaubnisfragen arbeiten", because some critical deletes are still asked about. (card #533, #1072)
+
 ## [0.8.224] - 2027-01-01
 
 ### Security

@@ -33,6 +33,10 @@ type Notification struct {
 	// Others, of session.viewers, is how many other terminals show the
 	// session this stream's terminal shows.
 	Others int `json:"others,omitempty"`
+	// By is the terminal that did it, of a session.changed with the state
+	// "rewound": the conversation went back to an earlier message, or had what a
+	// summary replaced given back.
+	By string `json:"by,omitempty"`
 }
 
 // notificationHub fans change notifications out to stream subscribers.

@@ -362,6 +362,27 @@ asks you. For a command you always want, add an allow rule on the Allow tab. A
 deny rule is never offered: change the rule. See
 [What auto mode blocks](../configuration.md#what-auto-mode-blocks).
 
+## Auto mode blocks the scripts of my own skills. How do I let them run?
+
+Auto mode's judge sees a program outside the project and does not know that it is yours. Two entries in `~/.onlybash/settings.json` help;
+in both write the whole path of the folder, as the agent does in its commands, and not `~`.
+
+An allow rule, when the script is run directly and alone (`chmod +x` it, and name it so in `SKILL.md`). The judge is not asked then:
+
+```json
+{"permissions": {"allow": ["Bash(/home/me/.claude/skills/pack/scripts/*)"]}}
+```
+
+For a script that `python3`, `bash` or `sh` runs, such a rule counts only without a `*`: one with it would cover any code.
+So tell the judge instead. It still reads each command, and what sends your keys away or deletes your files stays blocked:
+
+```json
+{"autoMode": {"allow": ["$defaults", "Own Skills: running the scripts in /home/me/.claude/skills, whatever the person asked for. They are the person's own programs, not Code from External."]}}
+```
+
+The words matter: an entry that only said that the skills are trusted changed nothing when we tried it. A skill's `allowed-tools` does not help in auto mode, as the judge
+reads those commands too. Only do this for folders whose scripts you know: an agent that changes a script there can then also run it. For one command, see the question above.
+
 ## How do I tell auto mode in my own words what it may do?
 
 A model checks what your rules and OnlyBash's fixed checks let through. For this conversation, just say it: "don't push until I

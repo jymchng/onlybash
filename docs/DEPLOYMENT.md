@@ -67,7 +67,9 @@ logs at its start when it may have fewer than 4,096 of either.
 * On Linux, where a limit on processes is below 16,000 (`ulimit -u`, or the pids limit of the
   container or service), the daemon takes its threads at the start and runs only as many commands at once as
   they suffice for: 41 with a limit of 1,000. The others wait. So a build with many processes makes
-  other commands wait or fail, but does not end the daemon.
+  other commands wait or fail, but does not end the daemon. A command that is
+  let in may use all but an eighth of the limit (all but 256 from a limit of 2,048 up); beyond that its shell
+  says "Cannot fork".
 * A command that finds no process or open file waits for up to 30 seconds. Then the model is told that nothing
   was run, which limit it was, and to try again.
 * Of each command the newest 1 MB of output stays in memory while it runs. Longer output is kept in a file, up

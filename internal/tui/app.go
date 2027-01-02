@@ -1479,6 +1479,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case goalSyncedMsg:
 		m.applyGoalSynced(msg)
 		return m, nil
+	case goalKeptMsg:
+		return m, m.applyGoalKept(msg)
 	case goalRemoteMsg:
 		m.applyRemoteGoal(msg)
 		return m, m.offerGoal()
@@ -1700,7 +1702,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				return m, tea.Batch(m.loadSubagents(), m.scheduleInboxSlow())
 			}
 			// Push notifications cover the inbox; keep a slow safety check.
-			return m, tea.Batch(m.checkInbox(), m.scheduleInboxSlow())
+			return m, tea.Batch(m.checkInbox(), m.readWentBack(), m.scheduleInboxSlow())
 		}
 		return m, tea.Batch(m.checkInbox(), scheduleInbox())
 
@@ -2056,6 +2058,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		ended := m.taskID
 		m.finishTurn(msg.final, msg.res, msg.err)
+		m.showGoalLast()
 		var offer tea.Cmd
 		if (m.turnBlocked || m.agentBlocked) && msg.err == nil {
 			offer = m.loadAutoBlocks(true)
@@ -2230,14 +2233,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if msg.fresh {
 				m.sessionID = ""
 			}
-			m.side.stale = true // files may be restored
-			m.answers, m.ctxUsed, m.ctxPercent = nil, 0, 0
-			m.answered = nil // how much of the cache the shorter one keeps is not known
-			m.history, m.scroll = []string{headerMarker}, 0
-			m.focusResumed(msg.entries)
-			if len(msg.entries) > 0 {
-				m.history = append(m.history, renderTranscriptEntries(&m.opts, m.styles, msg.entries, flowWidth))
-			}
+			m.drawAnew(msg.entries)
 			m.rewound, m.aside.limits.wait = msg.target, nil
 			if strings.HasSuffix(msg.command, " both") {
 				m.restoredIn = msg.target.session
@@ -2257,6 +2253,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.notePaste("restored: " + withoutRead(msg.prompt, msg.files)) // it may be a message from elsewhere
 			m.input.CursorEnd()
 		}
+		return m, nil
+	case wentBackMsg:
+		m.drawWentBack(msg)
 		return m, nil
 	case resumeListMsg:
 		return m, m.openResumePicker(msg)
@@ -2955,6 +2954,8 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		path, _ := ev.Data["path"].(string)
 		m.turnBlocked = true
 		m.toast, m.toastUntil = i18n.F("The sandbox closes %s to commands · /permissions", shownText(path)), time.Now().Add(8*time.Second)
+	case "goal.checked":
+		m.goalCheckedEvent(ev)
 	case "session.notice_delivered":
 		// A session this one spawned finished its turn (spawn_session).
 		m.showSessionNotice(ev)

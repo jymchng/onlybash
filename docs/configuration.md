@@ -1672,7 +1672,9 @@ changes the repository cannot pull in your other files. `/memory` lists them. Th
 apply to a repository that holds `~/.claude`, `~/.codex` or `~/.onlybash`, also where that
 folder is a link into it. If only `CLAUDE.md` is a link, to `~/dotfiles/CLAUDE.md` for example,
 it applies, for OnlyBash cannot tell your repository from a cloned one. Without an import out of
-the repository nothing changes. A link that a project itself has as an instruction file may not have a full path or lead out of
+the repository nothing changes. A repository that you put into `~/.claude/rules` or another folder of settings, without a link,
+has the same limits for imports, and auto mode's check does not take its text for your word.
+A link that a project itself has as an instruction file may not have a full path or lead out of
 the folder.
 
 A file that is there twice, as a link or a hard link, is loaded once. HTML
@@ -2516,7 +2518,8 @@ the refusal stays, unless a `PermissionRequest` hook or
 `--permission-prompt-tool` allows the command past those counts. What a deny
 rule refuses is never offered, nor is a dangerous removal (below): it always
 has its own question. With `denyInsteadOfPrompting` it is refused in every mode. Restarting the daemon forgets the list and the
-approvals. To let a command through from now on, add an allow rule: `a` in Recently blocked does it for that command.
+approvals. To let a command through from now on, add an allow rule: `a` in Recently blocked does it for that command. For the scripts of your own skills, see
+[this answer](guides/questions-answered.md#auto-mode-blocks-the-scripts-of-my-own-skills-how-do-i-let-them-run).
 
 ### Allowed commands that write a file
 

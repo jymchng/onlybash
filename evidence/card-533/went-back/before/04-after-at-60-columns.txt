@@ -1,0 +1,24 @@
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/ob-533/proj
+
+❯ Write the first note
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Write the first note
+
+✻ Brewed for 0s · done 06:30 · 120 tokens
+
+❯ Write the second note
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Write the second note
+
+✻ Pondered for 0s · done 06:30 · 120 tokens
+                               Open in another terminal too
+────────────────────────────────────────────────────────────
+❯ half a thought
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

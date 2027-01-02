@@ -236,7 +236,7 @@ The footer shows `◎ /goal active` while the turn runs. After a successful turn
 
 A condition has at most 8,000 characters and may name a limit of its own: `/goal all tests pass, or stop after 20 turns`. The checker is told how many turns and how much time went by. When only the limit was reached, the transcript shows `◎ Goal ended by its own stop rule` with what is still missing. When the checker is certain that nothing can meet the condition, the goal ends with `✘ Goal cannot be met` and the reason.
 
-The goal belongs to the session, not to the terminal: it is stored on the session (`PUT /v1/sessions/{id}/goal`), so another terminal showing it (`onlybash agents` → the session, `onlybash attach`, `--resume`) shows `◎ /goal active` and the `/goal` sheet ("driven by another terminal"), and `/goal clear` there stops the loop in the terminal that set it at its next check (`◎ Goal cleared from another terminal`). `/goal <condition>` in a session opened from `onlybash agents` sets that session's goal, and that terminal runs its loop: when the session's turn ends it checks the goal and sends the next `Goal check: …` turn; its notes appear under the session's transcript. Leaving the session pauses that goal until a message is sent there. `/goal`, `/goal clear` and `/goal <condition>` act at once during a turn. Quitting a terminal that drives a goal marks it `paused`. The terminal that opens the conversation next (`--continue`, `--resume`), while no other has it open, takes the goal over, also after the first one was killed: it says so, and goes on with your next message; turns and time count anew. Open `/goal` during a turn to inspect the condition. Esc closes that sheet. In the main conversation, Esc interrupts the turn and pauses the goal. When the provider fails or cannot be reached, the goal stays active and tries again by itself after 30 seconds, 2 and 5 minutes (`◎ /goal waits · tries again at …`; Esc pauses it); then it pauses. After a temporary provider rate limit, the transcript explains the pause and the composer reads `Resend your message to try again`. Quota exhaustion (`usage_limit_reached` or `insufficient_quota`) instead tells you to check provider limits, wait for the reset, or use `/model`; resending immediately does not restore quota. Send a message to resume, or use `/goal clear` (`stop`, `off`, `reset`, `none` and `cancel` too) to discard the condition. Clearing a goal ends its automatic continuation and leaves the conversation available.
+The goal belongs to the session, not to the terminal: it is stored on the session (`PUT /v1/sessions/{id}/goal`), so another terminal showing it (`onlybash agents` → the session, `onlybash attach`, `--resume`) shows `◎ /goal active` and the `/goal` sheet ("driven by another terminal"), and `/goal clear` there stops the loop in the terminal that set it at its next check (`◎ Goal cleared from another terminal`). `/goal <condition>` in a session opened from `onlybash agents` sets that session's goal, and that terminal runs its loop: when the session's turn ends it checks the goal and sends the next `Goal check: …` turn; its notes appear under the session's transcript. Leaving the session pauses that goal until a message is sent there. `/goal`, `/goal clear` and `/goal <condition>` act at once during a turn. A goal also goes on without a terminal: when the session is in the background (`/background`, or you leave one that you attached to), the daemon checks it and starts the next turns, also after a restart of the daemon, and a terminal that opens the session shows each check. Esc pauses it there too, your next message takes it up (one from a program of the agent or from another conversation does not), and it pauses after eight answers in a row that used no tool. A limit per turn (turns, budget) counts anew for each turn of the goal, so the only limit of the whole is one in the goal's own words (`or stop after 20 turns`), also with no terminal open. While a goal is active its next turn runs in the session's own permission mode, also after a message from an agent in a stricter mode. Quitting a terminal that drives the goal of an ordinary conversation marks it `paused`. The terminal that opens the conversation next (`--continue`, `--resume`), while no other has it open, takes the goal over, also after the first one was killed: it says so, and goes on with your next message; turns and time count anew. Open `/goal` during a turn to inspect the condition. Esc closes that sheet. In the main conversation, Esc interrupts the turn and pauses the goal. When the provider fails or cannot be reached, the goal stays active and tries again by itself after 30 seconds, 2 and 5 minutes (`◎ /goal waits · tries again at …`; Esc pauses it); then it pauses. After a temporary provider rate limit, the transcript explains the pause and the composer reads `Resend your message to try again`. Quota exhaustion (`usage_limit_reached` or `insufficient_quota`) instead tells you to check provider limits, wait for the reset, or use `/model`; resending immediately does not restore quota. Send a message to resume, or use `/goal clear` (`stop`, `off`, `reset`, `none` and `cancel` too) to discard the condition. Clearing a goal ends its automatic continuation and leaves the conversation available.
 
 ### Without the terminal
 
@@ -1799,7 +1799,7 @@ for a screen reader, it takes the prompt box's place. There it reads the files w
 Tests, lock files and generated files are folded into one line; `enter` on it lists them. What a turn
 or the conversation changed comes from the snapshots of [`/rewind`](configuration.md#file-snapshots).
 So it has what commands changed, too, but also what you or another conversation changed while a turn
-ran, and nothing of a turn that still runs. A submodule is one entry, when its commit changed.
+ran. Of a turn that still runs it is what the files are now. A submodule is one entry, when its commit changed.
 No diff program or filter that the repository names is run.
 
 Added and removed lines keep their `+` and `-`, in bold and in the theme's colour for them; the code
@@ -2052,7 +2052,7 @@ How Claude Code's screen looked when this one was made is in
 | A running turn, commands and subagents in the background, `/goal-max` | go on; the shell says so: `Goes on in the background: the turn, 1 shell` |
 | Workflows and their agents | stop. A session in the background keeps them |
 | Reminders and a `/loop` that waits | wait until the conversation is open again. A session in the background keeps them |
-| A `/goal` | pauses until your next message there |
+| A `/goal` | pauses until your next message there. In a session in the background it goes on |
 | Messages and commands that still wait in the terminal | are not sent |
 | Monitors of a plugin | stop, without a question, as in Claude Code |
 
@@ -2139,6 +2139,10 @@ terminal too`). When the other one is closed, or shows another conversation, the
 line goes and `No longer open in another terminal` appears for a few seconds.
 A terminal that was killed is gone after 4 s; one whose connection was lost
 without a word (a laptop that sleeps, with `--server`) within 90 s.
+
+When the conversation goes back to an earlier message in the other place, a terminal or the
+[browser](web.md), it is drawn anew here, with a line that says so; after the turn, when one
+runs. What you were writing stays.
 
 What each place sees of the other:
 
