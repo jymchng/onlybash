@@ -217,6 +217,9 @@ func (b *Browser) Desk() *Page { return b.open("", 1280, 800, false) }
 // Beside opens another tab beside p, with its cookies and storage.
 func (p *Page) Beside() *Page { return p.b.open(p.context, 390, 844, true) }
 
+// BesideDesk is Beside on a desk.
+func (p *Page) BesideDesk() *Page { return p.b.open(p.context, 1280, 800, false) }
+
 func (b *Browser) open(context string, width, height int, phone bool) *Page {
 	b.t.Helper()
 	p := &Page{t: b.t, b: b, context: context}

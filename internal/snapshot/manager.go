@@ -209,6 +209,7 @@ type Turn struct {
 
 	shared            map[string]bool
 	recorded          bool
+	record            string // its record's id once that is kept; guarded by the manager's mu
 	ended             bool
 	nth               int       // in the order of Join
 	over              bool      // it changes no more files; guarded by the manager's mu
@@ -337,6 +338,9 @@ func (m *Manager) Take(t *Turn) {
 		return
 	}
 	t.recorded = true
+	m.mu.Lock()
+	t.record = id
+	m.mu.Unlock()
 }
 
 // Over says that the run changes no more files. The person may be told that

@@ -11,6 +11,7 @@ export const words = {
   tryAgain: 'Try again',
   readAgain: 'Read again',
   none: 'No file has changed since this conversation began.',
+  behind: 'What the turn that runs now changed is not in it yet: its files could not be looked at in time.',
   notKnown: (why) => `The changes are not known: ${why}.`,
   about: 'What changed in the project folder since this conversation began, also by you or another program.',
   sum: (files, added, removed) => `${count(files, 'file', 'files')} changed, ${count(added, 'line', 'lines')} added, ${count(removed, 'line', 'lines')} removed.`,

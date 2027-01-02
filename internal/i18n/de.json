@@ -2012,6 +2012,7 @@
   "Window: ": "Fenster: ",
   "With this model each effort level has a cache of its own": "Bei diesem Modell hat jede Effort-Stufe einen eigenen Cache",
   "Without effect:": "Ohne Wirkung:",
+  "Without the turn that runs: its files could not be looked at in time.": "Ohne die laufende Runde: Ihre Dateien konnten nicht rechtzeitig angesehen werden.",
   "Workflow %q did not finish: %s": "Workflow %q lief nicht zu Ende: %s",
   "Workflow %q ended with the OnlyBash daemon · its finished agents are kept: ask to go on with it": "Workflow %q endete mit dem Daemon von OnlyBash · seine fertigen Agenten bleiben erhalten: Bitte darum, ihn fortzusetzen",
   "Workflow %q finished": "Workflow %q ist fertig",

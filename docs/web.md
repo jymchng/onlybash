@@ -139,7 +139,7 @@ on top. Archived ones are behind a button at its end. On a phone a conversation 
   Files that something else changed since stay as they are; to put those back, too, use `/rewind` in the terminal. The last restore of files
   can be taken back in the same place. A conversation without permission checks cannot go back from here, and none while a turn runs.
 * **Changes**, at the top of a conversation, are the files that changed in its project folder since it began, by its turns,
-  by you or by another program; tap one for its diff. It is to read only. The files are those of OnlyBash's
+  by you or by another program; tap one for its diff. While a turn runs they are as they are at that moment, and *Read again* reads them anew. It is to read only. The files are those of OnlyBash's
   [snapshots](api.md#rewind), so what git ignores and folders that were added are not there. A file that may hold secrets is
   only named: by its name or folder (`.env`, `*.pem`, `secrets/`, `db-password.txt` and the like), by an old name of it, by
   the same content as such a file, or by a `Read` rule under `deny` or `ask`. That goes by names: a secret in another file is
@@ -259,9 +259,9 @@ Another parameter is `400`. An answer has the names of the [API](api.md), and on
 * event: as it is, but `question.asked` has the questions as below. The page shows a `model.delta`'s `display`, what a
   [`MessageDisplay` hook](configuration.md#hooks) made of the text, in place of `text`; opened later or loaded again, a conversation has the original.
 
-`GET /web/sessions/{id}/changes` answers `{"files":[{"path","was","state","added","removed","bytes","secret"}],"more","reason"}`:
+`GET /web/sessions/{id}/changes` answers `{"files":[{"path","was","state","added","removed","bytes","secret"}],"more","behind","reason"}`:
 `state` is `new`, `deleted`, `renamed`, `binary`, `link`, `submodule` or two of them, or absent; `bytes` is the size of a binary
-file; of one with `"secret": true` nothing else is told; `"more": true` says that files are missing; `reason` says why nothing is known. With
+file; of one with `"secret": true` nothing else is told; `"more": true` says that files are missing; `"behind": true` that what the running turn changed is; `reason` says why nothing is known. With
 `path`, exactly as in the list, it answers that file with `lines`, those of its patch from the first `@@` on, and `cut` when some or
 the ends of some are missing. Another name is `404`: it is only looked for in the patch, never on the disk.
 

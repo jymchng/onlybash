@@ -1794,7 +1794,7 @@ for a screen reader, it takes the prompt box's place. There it reads the files w
 Tests, lock files and generated files are folded into one line; `enter` on it lists them. What a turn
 or the conversation changed comes from the snapshots of [`/rewind`](configuration.md#file-snapshots).
 So it has what commands changed, too, but also what you or another conversation changed while a turn
-ran, and nothing of a turn that still runs. A submodule is one entry, when its commit changed.
+ran. Of a turn that still runs it is what the files are now. A submodule is one entry, when its commit changed.
 No diff program or filter that the repository names is run.
 
 Added and removed lines keep their `+` and `-`, in bold and in the theme's colour for them; the code
