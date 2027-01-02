@@ -18,7 +18,12 @@ import (
 // pageLab serves the page beside the stand-in. spoil can answer in place of
 // the server.
 func pageLab(t *testing.T, spoil func(w http.ResponseWriter, r *http.Request) bool) string {
-	s, page := newStandIn(), Handler()
+	return pageOf(t, newStandIn(), spoil)
+}
+
+// pageOf is pageLab with a stand-in that the test goes on with.
+func pageOf(t *testing.T, s *standIn, spoil func(w http.ResponseWriter, r *http.Request) bool) string {
+	page := Handler()
 	srv := lab.Serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if spoil != nil && spoil(w, r) {
 			return
