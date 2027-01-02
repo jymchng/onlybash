@@ -45,10 +45,6 @@ type goalState struct {
 	// stored is the session the goal was first stored on (PUT); later
 	// changes are progress updates (PATCH).
 	stored string
-	// session and checkedTask: a goal driven on a viewed session (the
-	// agents hub) and the last of its turns already checked.
-	session     string
-	checkedTask string
 	// failures of the provider in a row, and when the next try starts.
 	failures int
 	retryAt  time.Time
@@ -209,9 +205,6 @@ func (m *model) goalEnded(g *goalState, res *client.GoalCheck) string {
 
 // applyGoalCheck ends the goal or starts the next turn.
 func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
-	if msg.goal != nil && msg.goal == m.viewDrive {
-		return m.applyViewGoalCheck(msg)
-	}
 	if msg.res != nil {
 		m.addSessionCost(msg.res.CostUSD) // spent even if the goal is gone
 	}
@@ -222,7 +215,7 @@ func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
 	g.checking = false
 	if msg.cleared {
 		m.history = append(m.history, m.styles.dim.Render(wrapPrompt("◎ "+i18n.T("Goal cleared from another terminal: ")+g.cond, flowWidth))+"\n\n")
-		m.forgetGoal(false)
+		m.forgetGoal()
 		return nil
 	}
 	if msg.err != nil {

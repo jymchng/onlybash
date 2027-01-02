@@ -118,7 +118,7 @@ func TestHubKeepsTheSessionsFlags(t *testing.T) {
 	m.overlay = &overlayState{}
 	reply := func() []any {
 		return []any{m.replyToSession(hubSession{SessionID: "ses_b", AgentID: "agt_1"}, "go on")(),
-			m.sendToAgent(subagentEntry{TaskID: "tsk_b", SessionID: "ses_b", AgentID: "agt_1", HubSession: true}, "go on")()}
+			m.sendToAgent(subagentEntry{TaskID: "tsk_b", SessionID: "ses_b", AgentID: "agt_1"}, "go on")()}
 	}
 	reply()
 	if len(sent) != 2 {

@@ -50,9 +50,6 @@ func (m *model) sessionReply(command, text string, failed bool) {
 func (m *model) renameCommand(args string) tea.Cmd {
 	command := strings.TrimSpace("/rename " + args)
 	name := cleanTitle(args)
-	if e := m.openedSession(); e != nil {
-		return m.renameOpened(e, command, name)
-	}
 	if name == "" {
 		name = titleFromPrompt(m.firstPrompt())
 	}

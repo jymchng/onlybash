@@ -24,6 +24,7 @@ func keptFlags(s *core.Session, tasks []*core.Task, elsewhere bool) (map[string]
 		return nil, errs.Errorf("the flags this conversation was started with cannot be read, so it is not opened: %w", err)
 	}
 	kept = tui.PickFlags(kept)
+	delete(kept, core.MetaNarrowed) // of the terminal that sent that prompt
 	if _, err := config.ParseTaskFlag(kept["settings"], false); err != nil {
 		return nil, errs.Errorf("the --settings this conversation was started with cannot be read, so it is not opened: %w", err)
 	}

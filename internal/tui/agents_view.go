@@ -192,9 +192,7 @@ func (m *model) agentViewOrigin(e subagentEntry) string {
 	if e.Model != "" {
 		origin += " · " + termtext.Printable(e.Model)
 	}
-	if e.TaskID == "" || m.opts.AgentHub || e.HubSession {
-		// Opened from the agents hub: the session is the conversation,
-		// it did not come from a main one.
+	if e.TaskID == "" {
 		origin = i18n.F("› Session %s", e.SessionID)
 	}
 	return clipTo(m.styles.dim.Render(origin), m.contentWidth()) + "\n"
@@ -576,4 +574,25 @@ func toolContentPreview(s string) string {
 // without colour: what `onlybash logs <session>` prints.
 func PlainTranscript(entries []map[string]any, width int) string {
 	return renderTranscriptEntries(&Options{}, newStyles(true), entries, width)
+}
+
+// viewReply is sessionReply on the screen of an agent.
+func (m *model) viewReply(command, text string, failed bool) {
+	at := len(m.history)
+	m.sessionReply(command, text, failed)
+	said := strings.Join(m.history[at:], "")
+	m.history = m.history[:at]
+	m.goalViewNote(said)
+}
+
+// inMain runs f for the terminal's own conversation while an agent is on the
+// screen: what waited in its queue was typed there.
+func (m *model) inMain(f func() tea.Cmd) tea.Cmd {
+	key, entry := m.viewKey, m.viewEntry
+	m.viewKey, m.viewEntry = "", nil
+	cmd := f()
+	if m.viewKey == "" {
+		m.viewKey, m.viewEntry = key, entry
+	}
+	return cmd
 }

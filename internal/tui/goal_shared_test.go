@@ -154,9 +154,9 @@ func TestGoalIsSharedAcrossTerminals(t *testing.T) {
 		t.Fatal("stored goal not acknowledged")
 	}
 
-	// Terminal B: `onlybash agents`, opens ses_a.
-	b := goalModel(c, true)
-	b = update(t, b, agentHubLoadedMsg{sessions: []hubSession{{SessionID: "ses_a", TaskID: "tsk_a", AgentID: "agt_main", Name: "cli", State: core.TaskRunning}}}, tea.KeyMsg{Type: tea.KeyEnter})
+	// Terminal B has ses_a open too.
+	b := goalModel(c, false)
+	b.sessionID, b.opts.Attached = "ses_a", true
 	b = run(t, b, b.fetchGoal("ses_a"))
 	if !strings.Contains(b.goalIndicator(), "◎ /goal active") {
 		t.Fatalf("indicator = %q", b.goalIndicator())
@@ -200,55 +200,6 @@ func TestGoalClearDuringTurnActsAtOnce(t *testing.T) {
 	m = update(t, m, tea.KeyMsg{Type: tea.KeyEnter})
 	if m.goal != nil || len(m.queued) != 0 {
 		t.Fatalf("goal=%v queued=%v", m.goal, m.queued)
-	}
-}
-
-// A terminal that opened a session from the agents hub drives a goal set
-// there: it checks when the session's turn ends and sends the next turn.
-func TestHubSessionDrivesItsGoal(t *testing.T) {
-	t.Parallel()
-	d, c := newGoalDaemon(t)
-	m := goalModel(c, true)
-	m = update(t, m, agentHubLoadedMsg{sessions: []hubSession{{SessionID: "ses_h", TaskID: "tsk_1", AgentID: "agt_h", Name: "cli", State: core.TaskCompleted}}}, tea.KeyMsg{Type: tea.KeyEnter})
-	m, cmd := m.goalCommandCmd("two.txt exists")
-	if m.viewDrive == nil || m.goal != nil {
-		t.Fatal("the goal should belong to the viewed session, not main")
-	}
-	m = run(t, m, cmd)
-	m = run(t, m, m.syncGoals())
-	if g := d.goal("ses_h"); g == nil || g.Driver != m.clientID {
-		t.Fatalf("stored = %+v", g)
-	}
-	if len(d.sent) != 1 || d.sent[0] != goalPrompt("two.txt exists") {
-		t.Fatalf("sent %q", d.sent)
-	}
-	now := time.Now()
-	turn := func(id string) []replayTask {
-		return []replayTask{{ID: "tsk_1", State: core.TaskCompleted, Started: now.Add(-time.Hour), Finished: now.Add(-time.Hour)},
-			{ID: id, State: core.TaskCompleted, Started: now.Add(time.Second), Finished: now.Add(2 * time.Second),
-				Events: []*core.Event{{Data: map[string]any{"used_tokens": float64(1000)}}}}}
-	}
-	// An earlier, already finished turn is not checked.
-	if cmd := m.advanceViewGoal(turn("tsk_1")[:1]); cmd != nil {
-		t.Fatal("checked a turn from before the goal")
-	}
-	checked := m.advanceViewGoal(turn("tsk_2")) // check → not met
-	msg := checked().(goalCheckedMsg)
-	m = run(t, m, m.applyGoalCheck(msg)) // sends the next turn
-	if len(d.sent) != 2 || !strings.HasPrefix(d.sent[1], "Goal check: «two.txt exists» is not met yet") {
-		t.Fatalf("no continuation sent: %q", d.sent)
-	}
-	d.mu.Lock()
-	d.met = true
-	d.mu.Unlock()
-	m = run(t, m, m.advanceViewGoal(turn("tsk_3")))
-	if m.viewDrive != nil || !strings.Contains(strings.Join(m.viewNotes, ""), "Goal achieved") ||
-		!strings.Contains(strings.Join(m.viewNotes, ""), "2 turns · 2.0k tokens") {
-		t.Fatalf("goal not achieved: %+v notes=%q", m.viewDrive, m.viewNotes)
-	}
-	m = run(t, m, m.syncGoals())
-	if d.goal("ses_h") != nil {
-		t.Fatal("achieved goal still stored")
 	}
 }
 
@@ -319,32 +270,6 @@ func TestGoalProgressWaitsForStore(t *testing.T) {
 	if m.syncGoals() == nil {
 		t.Fatal("progress not sent after the store")
 	}
-}
-
-// A new goal on a viewed session must not carry the previous goal's
-// "Goal achieved" / "not met" lines: they are about the old condition, and
-// they stayed pinned under the transcript while the new goal ran (seen
-// live: "✔ Goal achieved" above a fresh "◎ /goal active").
-func TestNewGoalClearsPreviousNotes(t *testing.T) {
-	t.Parallel()
-	d, c := newGoalDaemon(t)
-	m := goalModel(c, true)
-	m = update(t, m, agentHubLoadedMsg{sessions: []hubSession{{SessionID: "ses_h", TaskID: "tsk_1", AgentID: "agt_h", Name: "cli", State: core.TaskCompleted}}}, tea.KeyMsg{Type: tea.KeyEnter})
-	if m.viewKey == "" {
-		t.Fatal("no session viewed")
-	}
-	m.viewNotes = []string{"✔ Goal achieved (2h 5m · 1 turn · 214.0k tokens)\n\n"}
-	m.viewDrive = nil
-	// The first goal's turn is done; setting a new one starts its own notes.
-	m, _ = m.goalCommandCmd("second condition")
-	notes := strings.Join(m.viewNotes, "")
-	if strings.Contains(notes, "Goal achieved") {
-		t.Fatalf("the previous goal's note carried over:\n%s", notes)
-	}
-	if !strings.Contains(notes, "/goal second condition") || !strings.Contains(notes, "Goal set: second condition") {
-		t.Fatalf("the new goal's notes are missing:\n%s", notes)
-	}
-	_ = d
 }
 
 // Esc and ctrl+c stop a turn on the server, not only in this terminal; the

@@ -72,20 +72,16 @@ func endLoop(ctx context.Context, c *client.Client, id string) error {
 	return nil
 }
 
-// stoppedMsg reports /stop. viewed: of a session opened from the agents hub.
+// stoppedMsg reports /stop.
 type stoppedMsg struct {
 	id, title, notes string
-	viewed           bool
 	err              error
 }
 
 // stopCommand runs /stop: this session's work ends and the terminal is free.
 // /exit leaves it running.
 func (m *model) stopCommand() tea.Cmd {
-	c, id, title, viewed := m.opts.Client, m.sessionID, m.opts.SessionTitle, false
-	if e := m.viewedEntry(); e != nil && e.HubSession {
-		id, title, viewed = e.SessionID, e.Name, true
-	}
+	c, id, title := m.opts.Client, m.sessionID, m.opts.SessionTitle
 	if id == "" || c == nil {
 		m.sessionReply("/stop", i18n.T("Nothing to stop yet. /exit leaves."), true)
 		return nil
@@ -93,7 +89,7 @@ func (m *model) stopCommand() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		defer cancel()
-		out := stoppedMsg{id: id, title: title, viewed: viewed}
+		out := stoppedMsg{id: id, title: title}
 		s, err := c.GetSession(ctx, id)
 		if err == nil {
 			var notes strings.Builder
@@ -105,16 +101,16 @@ func (m *model) stopCommand() tea.Cmd {
 	}
 }
 
-// applyStopped leaves the stopped session: for the hub it was opened from, or
-// for the shell.
+// applyStopped leaves the stopped session: for the hub it was opened from,
+// or for the shell.
 func (m *model) applyStopped(msg *stoppedMsg) tea.Cmd {
 	if msg.err != nil {
 		m.sessionReply("/stop", i18n.T("Not stopped. ")+m.errText(msg.err, "/stop"), true)
 		return nil
 	}
 	m.closeStream()
-	if msg.viewed {
-		return m.openAgentHub()
+	if m.home() != nil {
+		return m.openAgentHub() // it was opened from there
 	}
 	m.backgrounded = &BackgroundedError{SessionID: msg.id, Title: msg.title, Stopped: true, notes: msg.notes}
 	return tea.Quit

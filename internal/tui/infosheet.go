@@ -336,18 +336,15 @@ func (m *model) statusTab() []string {
 	if o.Client != nil {
 		server = o.Client.BaseURL()
 	}
-	// The conversation on screen: a session opened from the agents hub is
-	// its own, so /status names it (and its directory and agent), not the
-	// main conversation's.
+	// The conversation on screen: an agent's is named while it is shown.
 	session, agentID, kind := m.sessionID, o.AgentID, i18n.T("interactive")
 	if e := m.viewedEntry(); e != nil && e.SessionID != "" {
 		session, agentID = e.SessionID, e.AgentID
 		if e.Directory != "" {
 			cwd = e.Directory
 		}
-		if e.HubSession || m.opts.AgentHub {
-			kind = i18n.T("background job · attached")
-		}
+	} else if o.Attached {
+		kind = i18n.T("background job · attached")
 	}
 	if session == "" {
 		session = i18n.T("(starts with the first message)")

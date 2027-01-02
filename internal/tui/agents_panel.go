@@ -35,13 +35,9 @@ type panelRow struct {
 // panelRows lists the rows the panel shows: main, then live top-level agents
 // (with failed/stopped ones lingering briefly) and whichever agent is viewed.
 //
-// A session opened from the agents hub is its own conversation (whether via
-// `onlybash agents` or the in-chat hub): neither a `main` row (it would only
-// start a new, empty session) nor a row for the opened session itself is
-// listed. That way returning to a backgrounded session shows it like Claude
-// Code's, not as a subagent of `main`.
+// `onlybash agents` has no conversation of its own, so no `main` row.
 func (m *model) panelRows() []panelRow {
-	sessionView := m.opts.AgentHub || (m.viewEntry != nil && m.viewEntry.HubSession)
+	sessionView := m.opts.AgentHub
 	var rows []panelRow
 	if !sessionView {
 		rows = append(rows, panelRow{entry: -1})
@@ -56,8 +52,7 @@ func (m *model) panelRows() []panelRow {
 		if e.Dismissed && e.TaskID != m.viewKey && (e.Teammate == "" || !e.live()) {
 			continue
 		}
-		// Only the agents of the conversation on screen: main's own
-		// subagents, or the viewed hub session's.
+		// Only the agents of this conversation.
 		if !m.subagentInScope(e, roots) {
 			continue
 		}
@@ -110,12 +105,8 @@ func (m *model) idleShown(roots []string, now time.Time) bool {
 // tasks of the conversation on screen). Rows the event stream reported
 // without a parent (or from an older snapshot) belong to the main view.
 func (m *model) subagentInScope(e subagentEntry, roots []string) bool {
-	sessionView := m.viewEntry != nil && m.viewEntry.HubSession
-	if e.ParentTaskID == "" {
-		return !sessionView
-	}
-	if len(roots) == 0 {
-		return !sessionView
+	if e.ParentTaskID == "" || len(roots) == 0 {
+		return true
 	}
 	parent := func(id string) string {
 		for _, x := range m.subagents {
@@ -596,7 +587,7 @@ func (m *model) viewRow(idx int) tea.Cmd {
 
 // viewMain returns to the main conversation.
 func (m *model) viewMain() {
-	m.leaveViewGoal()
+	m.leaveViewNotes()
 	m.restoreMainPermission()
 	m.viewKey = ""
 	m.viewEntry = nil
@@ -610,7 +601,7 @@ func (m *model) viewMain() {
 // viewAgent shows an agent's session transcript in place of main's.
 func (m *model) viewAgent(e subagentEntry) tea.Cmd {
 	if m.viewedSessionID() != e.SessionID || e.SessionID == "" {
-		m.leaveViewGoal()
+		m.leaveViewNotes()
 	}
 	m.viewKey = e.TaskID
 	if m.viewKey == "" {
@@ -713,7 +704,7 @@ func (m *model) sendToAgent(e subagentEntry, text string) tea.Cmd {
 	if e.Directory != "" {
 		o.Workspace = e.Directory
 	}
-	if m.findEntry(e.TaskID) >= 0 && !e.HubSession {
+	if m.findEntry(e.TaskID) >= 0 {
 		o.SavedEffort = nil // a subagent: its own level or the session's, not a saved one
 	} else if e.Model != "" {
 		o.Model = e.Model

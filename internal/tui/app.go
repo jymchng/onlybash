@@ -209,27 +209,24 @@ type model struct {
 	goal           *goalState // /goal, while set
 	flow           *flowState // /goal-max: the session's run, while followed
 	// Shared goals (goal_shared.go): clientID names this terminal as a
-	// driver; goalSynced/viewGoalSynced are what was last stored, and on
-	// which session; mainRemote/viewRemote are goals other terminals
-	// stored; viewDrive is a goal this terminal drives on a viewed session,
-	// whose notes go under that session's transcript.
+	// driver; goalSynced is what was last stored, and on which session;
+	// mainRemote/viewRemote are goals that others drive. viewNotes go under
+	// the transcript of the agent on the screen.
 	clientID string
 	// The other terminals that show this conversation (two_places.go), and
 	// the session the notification stream was opened for.
-	others, othersGen                 int
-	notesFor                          string
-	goalSynced, goalSyncedSID         string
-	viewGoalSynced, viewGoalSyncedSID string
-	mainRemote, viewRemote            *core.SessionGoal
-	viewDrive                         *goalState
-	viewNotes                         []string
-	spending                          *spendingView // in /usage
-	info                              *infoSheet    // /status, /usage, /goal sheet
-	mcpPanel                          *mcpSheet     // the /mcp panel
-	login                             *loginSheet   // the /login panel
-	hooksPanel                        *hooksSheet   // the /hooks panel
-	permPanel                         *permSheet    // the /permissions dialog
-	permBlocks                        []permBlock   // "Recently blocked" in /permissions
+	others, othersGen         int
+	notesFor                  string
+	goalSynced, goalSyncedSID string
+	mainRemote, viewRemote    *core.SessionGoal
+	viewNotes                 []string
+	spending                  *spendingView // in /usage
+	info                      *infoSheet    // /status, /usage, /goal sheet
+	mcpPanel                  *mcpSheet     // the /mcp panel
+	login                     *loginSheet   // the /login panel
+	hooksPanel                *hooksSheet   // the /hooks panel
+	permPanel                 *permSheet    // the /permissions dialog
+	permBlocks                []permBlock   // "Recently blocked" in /permissions
 	// /rewind (PRD-059): the open preview, the prompt it last went back to,
 	// and the session files were last restored in.
 	rewindPanel *rewindSheet
@@ -617,7 +614,7 @@ func (m *model) openNotes() tea.Cmd {
 // dialNotes opens the stream, which also tells the server the session on
 // screen (two_places.go).
 func (m *model) dialNotes() tea.Cmd {
-	c, session := m.opts.Client, m.shownSession()
+	c, session := m.opts.Client, m.sessionID
 	filter := map[string]string{}
 	if session != "" {
 		filter = map[string]string{"terminal": m.clientID, "viewing": session}
@@ -1231,11 +1228,6 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 					m.dropQuestion(e.activeTask())
 					return m, m.stopAgent(*e)
 				}
-				if m.opts.AgentHub {
-					// `onlybash agents` has no main conversation to
-					// return to: back to the hub the session came from.
-					return m, m.openAgentHub()
-				}
 				m.viewMain()
 				return m, nil
 			}
@@ -1412,10 +1404,6 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
 				m.leaveShellMode()
-				if e := m.openedSession(); e != nil {
-					m.viewReply("!"+command, notHereText("!", e.SessionID), true)
-					return m, nil
-				}
 				return m, m.startShell(command)
 			}
 			// A command typed with arguments ("/compact focus on X") closes
@@ -1435,9 +1423,6 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				}
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
-				if g := m.viewDrive; g != nil && g.session == e.SessionID {
-					g.paused = false // a message resumes a paused goal
-				}
 				// A subagent that is still working takes the message at its
 				// next tool boundary, exactly as the main conversation does:
 				// post it to the child's running turn. Only when nothing is
@@ -1867,7 +1852,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 						e.Finished = *msg.done.FinishedAt
 					}
 				}
-				return m, m.advanceViewGoal(msg.tasks)
+				return m, nil
 			}
 		}
 		return m, nil
@@ -1949,11 +1934,6 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if m.viewEntry != nil && m.viewEntry.SessionID == msg.target {
 				m.viewEntry.Model, m.viewEntry.Provider = msg.model, msg.provider
 			}
-			for i := range m.subagents {
-				if m.subagents[i].SessionID == msg.target && m.subagents[i].HubSession {
-					m.subagents[i].Model, m.subagents[i].Provider = msg.model, msg.provider
-				}
-			}
 		}
 		if msg.saveErr != nil {
 			m.history = append(m.history, m.errorLine(i18n.T("Could not save the default for new conversations: ")+msg.saveErr.Error()))
@@ -1986,7 +1966,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 					msg.sessions[i].Name = m.agentNames[msg.sessions[i].AgentID]
 				}
 			}
-			var selected string
+			selected := m.sessionID // the one just left, first
 			flat := o.flat()
 			if o.sel < len(flat) {
 				selected = o.sessions[flat[o.sel]].SessionID
@@ -3520,9 +3500,6 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		if viewed != nil {
 			title = viewed.Brief
-		}
-		if e := m.openedSession(); e != nil && e.Title != "" {
-			title = e.Title
 		}
 		title = termtext.Printable(title)
 		if m.showHelp {

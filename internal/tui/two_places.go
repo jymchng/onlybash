@@ -27,19 +27,10 @@ type viewersGoneMsg struct{ gen int }
 // notifyRetryMsg opens a stream that could not be opened once more.
 type notifyRetryMsg struct{}
 
-// shownSession is the conversation on screen: the one opened from the agents
-// hub, or the main one.
-func (m *model) shownSession() string {
-	if e := m.viewedEntry(); e != nil && e.HubSession {
-		return e.SessionID
-	}
-	return m.sessionID
-}
-
 // followShown opens the stream anew when another session is on screen. The
 // old one is closed when the new one is open, so no change is missed.
 func (m *model) followShown() tea.Cmd {
-	s := m.shownSession()
+	s := m.sessionID
 	if m.notes == nil || m.opts.Client == nil || s == m.notesFor {
 		return nil
 	}
@@ -58,7 +49,7 @@ func (m *model) setOthers(n int) {
 
 // applyViewers takes the server's count of the other terminals.
 func (m *model) applyViewers(n client.Notification) tea.Cmd {
-	if n.SessionID != m.shownSession() {
+	if n.SessionID != m.sessionID {
 		return nil
 	}
 	if n.Others > 0 {

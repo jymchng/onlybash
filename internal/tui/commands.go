@@ -18,9 +18,6 @@ func (m *model) execCommand(name string) tea.Cmd { return m.execCommandArgs(name
 
 // execCommandArgs runs a slash command with the text typed after its name.
 func (m *model) execCommandArgs(name, args string) tea.Cmd {
-	if m.refusedHere(name, args) {
-		return nil
-	}
 	if hasCommand(m.skillCmds, name) { // before the builtins and their aliases
 		return m.runSkill(name, args)
 	}
