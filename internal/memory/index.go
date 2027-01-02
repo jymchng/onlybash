@@ -479,7 +479,7 @@ func (f File) isRule() bool {
 func unread(err error) string {
 	var why refused
 	switch {
-	case errors.As(err, &why), errors.Is(err, errLinkLeaves), errors.Is(err, errLinkForeign), errors.Is(err, errLinkLarge), errors.Is(err, errLinkCircle):
+	case errors.As(err, &why), errors.Is(err, errLinkLeaves), errors.Is(err, errLinkForeign), errors.Is(err, errLinkLarge), errors.Is(err, errLinkCircle), errors.Is(err, errLinkCrowded):
 		return err.Error()
 	case errors.Is(err, syscall.ELOOP):
 		return errLinkCircle.Error()
