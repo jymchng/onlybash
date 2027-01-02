@@ -703,7 +703,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Provider:       provider,
 		Executor:       executor,
 		Shells:         s.shells,
-		Unread:         func(m *runtime.UserMessage) { e.unread(session.ID, m) },
+		Unread:         func(m *runtime.UserMessage) { e.unread(task, session, m) },
 		Crashes:        s.crashes,
 		PricingFor:     s.pricesOf(ctx, agent.Provider),
 		Spent:          spent,

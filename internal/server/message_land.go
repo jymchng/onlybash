@@ -38,6 +38,7 @@ func (e *Executor) land(ctx context.Context, r *recipient, sender core.Permissio
 			if out.mode, err = e.senderCeiling(ctx, sender, r); err != nil {
 				return nil, err
 			}
+			m.Sender = sender
 		}
 		// A turn that begins or ends, but never shows: what has no limit waits
 		// for it like any queued message.

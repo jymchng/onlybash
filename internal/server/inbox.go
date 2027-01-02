@@ -449,7 +449,7 @@ func (in *inbox) submit(ctx context.Context, m *core.Message, hosted string) {
 			return
 		}
 		// The turn that reads it answers m too.
-		e.queueMessage(sess.ID, &runtime.SessionMessage{Text: text, Row: core.NoticeFrom(text), From: fromRef, Reply: replyMeta(m)})
+		e.queueMessage(sess.ID, &runtime.SessionMessage{Text: text, Row: core.NoticeFrom(text), From: fromRef, Sender: sender, Reply: replyMeta(m)})
 		in.reply(ctx, m, from, core.MsgTaskAccepted, map[string]any{"status": "queued", "session_id": sess.ID})
 		return
 	}

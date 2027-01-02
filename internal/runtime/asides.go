@@ -3,6 +3,8 @@ package runtime
 import (
 	"slices"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/core"
 )
 
 // aside is what an async hook said, until a request takes it.
@@ -37,8 +39,8 @@ func (r *Shells) Aside(sessionID, event, said string, once bool) {
 // nextNotices are takeNotices and the asides, for a request that goes on with
 // entries. A turn that is about to end does not take asides: they keep none
 // going.
-func (r *Shells) nextNotices(sessionID, turn string, entries func() []TranscriptEntry) notices {
-	out := r.takeNotices(sessionID, turn, true)
+func (r *Shells) nextNotices(sessionID, turn string, mode core.PermissionMode, entries func() []TranscriptEntry) notices {
+	out := r.takeNotices(sessionID, turn, mode, true)
 	out.texts = append(out.texts, r.takeAsides(sessionID, entries)...)
 	return out
 }

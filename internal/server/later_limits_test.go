@@ -2,12 +2,14 @@ package server
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/store"
 )
 
 // inMode is a conversation in the background in that mode.
@@ -100,6 +102,66 @@ func TestReminderKeepsTheLimitsOfItsTurn(t *testing.T) {
 					t.Errorf("skills grant nothing: %v", got)
 				}
 				w.quiet(sid)
+			}
+		})
+	}
+}
+
+// A message that waits is read by no turn in a looser mode than its sender's. It
+// gets one of its own after that.
+func TestAWaitingMessageKeepsItsLimit(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		sender core.PermissionMode
+		posted bool // into the inbox of the turn, as from another computer
+		own    bool
+	}{
+		{"limited", core.PermDontAsk, false, true},
+		{"limited, from another computer", core.PermDontAsk, true, true},
+		{"no limit", core.PermBypass, false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			running := make(chan struct{}, 1)
+			w := newHarnessWith(t, func(ctx context.Context, req model.Request) (*model.Response, error) {
+				if strings.Contains(lastMessage(req), "long work") {
+					running <- struct{}{}
+					<-ctx.Done()
+					return nil, ctx.Err()
+				}
+				return say("answer to " + lastMessage(req))
+			}, Options{Store: store.NewMemory()})
+			sid := w.inMode(core.PermBypass)
+			w.quiet(sid)
+			first := w.sent(sid, "long work", c.sender).taskID
+			<-running
+			if c.posted {
+				if !w.srv.shells.PostUserMessage(sid, runtime.UserMessage{ID: "msg_1", Text: "for later", TaskID: first, NotTyped: true, From: "ses_x"}) {
+					t.Fatal("not taken")
+				}
+			} else if at := w.sent(sid, "for later", c.sender); at.status != "queued" {
+				t.Fatalf("%+v", at)
+			}
+			w.srv.executor.Cancel(first)
+			waitTask(t, w.srv, first)
+			w.quiet(sid)
+			eventually(t, "tries over", func() bool { return w.srv.turns.pending() == 0 && w.srv.shells.NextMessage(sid) != nil })
+			if err := w.srv.modes.SetDuringWorkflow(sid, core.PermBypass); err != nil { // one that is over
+				t.Fatal(err)
+			}
+			id := w.mustSubmit(sid, "go on", inBackground)
+			if got := waitTask(t, w.srv, id); strings.Contains(got.Result, "for later") == c.own || got.State != core.TaskCompleted {
+				t.Fatalf("the person's turn: %s %q", got.State, got.Result)
+			}
+			if !c.own {
+				return
+			}
+			eventually(t, "a turn of its own", func() bool {
+				ts := w.messageTurns(sid)
+				return len(ts) == 2 && ts[1].State.Terminal()
+			})
+			k := w.messageTurns(sid)[1]
+			if got := w.modeOf(k); got != c.sender || !strings.Contains(k.Result, "for later") {
+				t.Errorf("it ran in %s: %q", got, k.Result)
 			}
 		})
 	}
