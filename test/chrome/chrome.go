@@ -20,7 +20,13 @@ import (
 	"time"
 )
 
-const waitLimit = 20 * time.Second
+const (
+	waitLimit = 20 * time.Second
+	// startLimit is for the browser to start, which is not the page's time: the
+	// first start on a machine reads some 300 MB of program from its disk, while
+	// other packages' tests keep the processors busy.
+	startLimit = 90 * time.Second
+)
 
 // Browser is one running browser with a profile of its own. Its pages reach
 // this computer only.
@@ -107,6 +113,10 @@ func Start(t testing.TB) *Browser {
 			time.Sleep(100 * time.Millisecond)
 		}
 	})
+	if err := b.callWithin(startLimit, "", "Browser.getVersion", obj{}, nil); err != nil {
+		said, _ := os.ReadFile(log.Name())
+		t.Fatalf("%s did not start: %v\n%s", exe, err, said[max(0, len(said)-4000):])
+	}
 	return b
 }
 
@@ -142,6 +152,10 @@ func (b *Browser) read(in *os.File) {
 }
 
 func (b *Browser) call(session, method string, params, out any) error {
+	return b.callWithin(waitLimit, session, method, params, out)
+}
+
+func (b *Browser) callWithin(limit time.Duration, session, method string, params, out any) error {
 	raw, err := json.Marshal(params)
 	if err != nil {
 		return err
@@ -173,8 +187,8 @@ func (b *Browser) call(session, method string, params, out any) error {
 			return json.Unmarshal(m.Result, out)
 		}
 		return nil
-	case <-time.After(waitLimit):
-		return fmt.Errorf("%s: no answer", method)
+	case <-time.After(limit):
+		return fmt.Errorf("%s: no answer in %s", method, limit)
 	}
 }
 
